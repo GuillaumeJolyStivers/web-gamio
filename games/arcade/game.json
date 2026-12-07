@@ -1,0 +1,8 @@
+{
+  "title": "Orbitale",
+  "description": "Change d'anneau autour d'une étoile instable pour esquiver débris et éruptions.",
+  "tags": ["2d", "arcade", "canvas"],
+  "tier": 1,
+  "build": "none",
+  "thumbnail": "thumb.png"
+}

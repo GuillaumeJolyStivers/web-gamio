@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#070814">
+  <title>Orbitale</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Orbitale, zone de jeu"></canvas>
+
+  <div class="topbar">
+    <a class="btn" href="../../" id="back">← Jeux</a>
+    <div class="right">
+      <button class="btn icon" id="btn-pause" type="button" aria-label="Pause" hidden>❚❚</button>
+      <button class="btn icon" id="btn-mute" type="button" aria-label="Couper le son">🔊</button>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay">
+    <section id="scr-title" class="panel">
+      <h1>ORBITALE</h1>
+      <p class="tag">Une sonde, trois anneaux, une étoile qui s'emballe.</p>
+      <ul class="help">
+        <li><b>↑</b> / <b>→</b> ou <b>toucher à droite</b> : anneau extérieur</li>
+        <li><b>↓</b> / <b>←</b> ou <b>toucher à gauche</b> : anneau intérieur</li>
+        <li>Ramasse les <span class="y">étincelles</span>, évite <span class="r">débris</span>, éruptions et météores.</li>
+      </ul>
+      <button class="btn big" id="btn-play" type="button">Jouer</button>
+      <p class="best">Meilleur score : <span id="best-title">0</span></p>
+    </section>
+
+    <section id="scr-pause" class="panel" hidden>
+      <h2>Pause</h2>
+      <button class="btn big" id="btn-resume" type="button">Reprendre</button>
+      <button class="btn" id="btn-restart" type="button">Recommencer</button>
+      <p class="hint">Échap / P pour reprendre · M pour le son</p>
+    </section>
+
+    <section id="scr-over" class="panel" hidden>
+      <h2>Orbite perdue</h2>
+      <p class="final"><span id="final-score">0</span></p>
+      <p class="record" id="new-record" hidden>Nouveau record !</p>
+      <p class="best">Meilleur : <span id="best-over">0</span> · Survie : <span id="final-time">0</span> s</p>
+      <button class="btn big" id="btn-again" type="button">Rejouer</button>
+    </section>
+  </div>
+
+  <script src="./game.js"></script>
+</body>
+</html>
