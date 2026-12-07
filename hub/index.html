@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Gamio — jeux dans le navigateur</title>
+  <link rel="stylesheet" href="hub.css">
+</head>
+<body>
+  <header>
+    <h1>Web<span>Gamio</span></h1>
+    <p>Des petits jeux à jouer directement dans le navigateur.</p>
+  </header>
+  <main>
+    <div id="filters" role="toolbar" aria-label="Filtrer par étiquette"></div>
+    <ul id="games" class="grid" aria-live="polite"></ul>
+    <p id="empty" hidden>Aucun jeu pour l'instant. Les premiers arrivent bientôt.</p>
+  </main>
+  <footer>Fait avec HTML, Canvas, Phaser et Three.js · hébergé sur GitHub Pages</footer>
+  <script src="hub.js" type="module"></script>
+</body>
+</html>
