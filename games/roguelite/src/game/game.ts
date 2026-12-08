@@ -9,7 +9,7 @@ import { audio } from '../core/audio';
 import { music } from '../core/music';
 import { hashSeed } from '../core/rng';
 import type { Stats } from '../core/stats';
-import { computeStats, computeRunXp, grantXp, runScore } from '../core/progression';
+import { computeStats, computeRunXp, extractionBonus, grantXp, runScore } from '../core/progression';
 import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
 import { classById, type ClassDef, type ClassId } from '../data/classes';
 import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
@@ -26,10 +26,10 @@ import { Rng } from '../core/rng';
 
 const ELEVATOR_TIME = 2.2;
 
-export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead';
+export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead' | 'overlay';
 
 export interface EndReport {
-  outcome: 'mort' | 'abandon';
+  outcome: 'mort' | 'abandon' | 'extraction';
   classId: ClassId;
   zone: ZoneId;
   floor: number;
@@ -46,13 +46,17 @@ export interface EndReport {
 
 export interface GameEvents {
   onPause(): void;
-  onChoice(options: ImplantDef[], floor: number): void;
+  onChoice(options: ImplantDef[], floor: number, extractBonus: number | null): void;
   onEnd(report: EndReport): void;
+  onShop(offers: ShopOffer[], cores: () => number, buy: (i: number) => boolean, close: () => void): void;
+  onAltar(pacts: PactDef[], pick: (id: string | null) => void): void;
+  onTerminal(title: string, text: string, isNew: boolean, close: () => void): void;
+  onReward(options: ImplantDef[], pick: (id: string | null) => void): void;
 }
 
 export interface Pickup {
   mesh: THREE.Object3D;
-  kind: 'health' | 'cores' | 'artifact' | 'core';
+  kind: 'health' | 'cores' | 'artifact' | 'core' | 'data';
   x: number;
   z: number;
   y: number;
@@ -74,6 +78,9 @@ import { Combat } from './combat';
 import { PlayerCtl } from './player';
 import { Loot } from './loot';
 import { Threats } from './threats';
+import { RunEvents, planFloor } from './runevents';
+import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
+import { finalizeStats } from '../core/stats';
 import { Tutorial } from '../ui/tutorial';
 import { keyName } from '../ui/keys';
 
@@ -114,6 +121,8 @@ export class Game {
   dmgNums: DamageNumbers;
   viewModel: ViewModel | null = null;
   threats: Threats;
+  ev = new RunEvents(this);
+  gravityMul = 1;
   tutorial: Tutorial;
   floorT = 0;
   shooter = '';
@@ -300,6 +309,7 @@ export class Game {
     this.input.bindButton($('t-jump'), () => this.input.press('act:jump'));
     this.input.bindButton($('t-pause'), () => this.input.press('act:pause'));
     this.input.bindButton($('t-map'), () => this.input.press('act:map'));
+    this.input.bindButton($('t-use'), () => this.input.press('act:interact'));
   }
 
   // ---------- Cycle de run
@@ -350,6 +360,7 @@ export class Game {
     this.dmgNums.clear();
     this.threats.clear();
     this.tutorial.clear();
+    this.ev.clear();
     this.boss = null;
     this.bossAlive = false;
     this.hud.boss(null);
@@ -359,11 +370,26 @@ export class Game {
     const run = this.run!;
     this.clearFloor();
     this.cls = classById(run.classId);
-    this.zone = zoneById(run.zone);
-    this.stats = computeStats(this.meta, run.classId, run.implants);
+    // plan de l'étage : événement, objectif, palier ; palette du palier
+    const plan = planFloor(run.seed, run.floor, run.zone);
+    this.ev.plan = plan;
+    const base = zoneById(run.zone);
+    const pal = TIER_PALETTES[run.zone][plan.tier % TIER_PALETTES[run.zone].length];
+    this.zone = { ...base, ...pal };
+    if (plan.modifier?.id === 'toxic') this.zone = { ...this.zone, fog: '#16260a', fogDensity: base.fogDensity * 1.35 };
+    this.gravityMul = plan.modifier?.id === 'lowgrav' ? 0.45 : 1;
+    this.recomputeStats();
     const isBoss = isBossFloor(run.floor);
     const seed = hashSeed(run.seed, run.floor, run.zone);
-    const lvl = generateLevel({ seed, floor: run.floor, boss: isBoss, vaultChance: 0.3 + run.floor * 0.02 });
+    const mod = plan.modifier?.id;
+    const lvl = generateLevel({
+      seed, floor: run.floor, boss: isBoss, vaultChance: 0.3 + run.floor * 0.02,
+      specials: plan.specials,
+      dataCount: plan.objective === 'data' ? 3 : 0,
+      enemyMult: mod === 'horde' ? 1.5 : 1,
+      rusherBias: mod === 'horde' ? 0.35 : 0,
+      eliteMult: mod === 'elites' ? 2 : 1,
+    });
     this.level = lvl;
     this.visuals = buildLevel(lvl, this.zone, seed);
     this.scene.add(this.visuals.group);
@@ -381,7 +407,10 @@ export class Game {
     this.scene.fog = new THREE.FogExp2(z.fog, z.fogDensity);
     this.hemi.color.set(z.ambient);
     this.hemi.groundColor.set('#050508');
-    this.hemi.intensity = z.ceiling ? 2.2 : 2.8;
+    const blackout = plan.modifier?.id === 'blackout';
+    this.hemi.intensity = (z.ceiling ? 2.2 : 2.8) * (blackout ? 0.45 : 1);
+    this.flashlight.intensity = blackout ? 120 : 70;
+    this.flashlight.distance = blackout ? 38 : 30;
     for (const l of this.lampLights) {
       l.color.set(z.lamp);
       l.intensity = 0;
@@ -408,6 +437,7 @@ export class Game {
       if (pk.kind === 'artifact' && looted) continue;
       this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0);
     }
+    this.ev.setup();
 
     // joueur
     const p = this.p;
@@ -442,7 +472,18 @@ export class Game {
     this.hud.setObjective(isBoss ? `Éliminer ${z.boss}` : 'Trouver l\'ascenseur');
     this.hud.show(true);
     document.getElementById('touch')!.classList.toggle('hidden', !this.input.touchMode);
-    this.hud.banner(isBoss ? z.boss.toUpperCase() : `ÉTAGE ${f}`, isBoss ? 'Signature hostile majeure détectée' : z.subtitle, 3.2);
+    const pm = plan.modifier;
+    const newTier = f > 1 && (f - 1) % 10 === 0;
+    const title = plan.guardian ? `GARDIEN — ${z.boss.toUpperCase()}` : isBoss ? z.boss.toUpperCase() : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
+    const sub = plan.guardian ? 'Le gardien du palier vous attend' : isBoss ? 'Signature hostile majeure détectée' : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : z.subtitle;
+    this.hud.banner(title, sub, 3.6);
+    if (newTier && plan.tier > (run.tierClaimed ?? 0)) {
+      run.tierClaimed = plan.tier;
+      // bonus de palier : noyaux proportionnels au palier atteint
+      const bonusCores = 100 * plan.tier;
+      run.stats.cores += bonusCores;
+      setTimeout(() => this.hud.notify(`<b>Palier ${plan.tier + 1} atteint</b><br>+${bonusCores} noyaux`, z.neon, 4), 1200);
+    }
 
     // sauvegarde de début d'étage
     run.hp = p.hp / this.stats.maxHp;
@@ -477,6 +518,11 @@ export class Game {
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
+  }
+
+  /** Extraction volontaire après un boss : termine la run avec un bonus d'XP. */
+  extract() {
+    this.endRun('extraction');
   }
 
   abandon() {
@@ -516,13 +562,17 @@ export class Game {
   floorComplete() {
     const run = this.run!;
     run.stats.floorsCleared++;
+    const mod = this.ev.plan.modifier;
+    if (mod) run.stats.bonusXp = (run.stats.bonusXp ?? 0) + Math.round(mod.xpBonus * 100 * run.floor);
     run.hp = this.p.hp / this.stats.maxHp;
     const z = this.zone;
     this.meta.best[z.id] = Math.max(this.meta.best[z.id] ?? 0, run.floor);
     saveMeta(this.meta);
     this.state = 'choice';
     this.input.releaseLock();
-    this.events.onChoice(this.implantOptions(), run.floor);
+    // après un boss, l'extraction est possible : fin de run avec bonus d'XP
+    const canExtract = isBossFloor(run.floor) && !this.bossAlive;
+    this.events.onChoice(this.implantOptions(), run.floor, canExtract ? extractionBonus(run.stats.bosses) : null);
   }
 
   endRun(outcome: EndReport['outcome']) {
@@ -537,6 +587,11 @@ export class Game {
     if (best) meta.bestScore = score;
     saveMeta(meta);
     clearRun();
+    // classement local
+    meta.board = [...(meta.board ?? []), { zone: run.zone, classId: run.classId, floor: run.floor, score, time: run.stats.time, kills: run.stats.kills, date: Date.now(), extracted: outcome === 'extraction' }]
+      .sort((a, b) => b.floor - a.floor || b.score - a.score)
+      .slice(0, 50);
+    saveMeta(meta);
     const report: EndReport = {
       outcome, classId: run.classId, zone: run.zone, floor: run.floor, xp,
       levelsGained: levels, newLevel: meta.classes[run.classId].level, cores,
@@ -612,6 +667,58 @@ export class Game {
     this.menuScene = g;
   }
 
+  /** Repères de la carte : salles spéciales, téléporteurs, cible marquée. */
+  mapMarks() {
+    const col: Record<string, string> = { shop: '#ffd166', challenge: '#ff3355', altar: '#b44dff', terminal: '#25d8ff', teleport: '#7df9ff' };
+    const out = this.ev.items.filter(i => !i.used).map(i => ({ x: i.x, z: i.z, color: col[i.kind] }));
+    const m = this.ev.marked;
+    if (m && !m.dead) out.push({ x: m.pos.x, z: m.pos.z, color: '#ffd400' });
+    return out;
+  }
+
+  /** Fait apparaître un ennemi en cours d'étage (renforts du boss, vagues de défi). */
+  spawnEnemy(kind: EnemyKind, x: number, z: number, elite: boolean): Enemy {
+    const p = { x, z };
+    collideCircle(this.level!, p, 0.5);
+    const sc = floorScaling(this.run!.floor);
+    const e = new Enemy(kind, elite, this.zone, p.x, p.z, this.zone.difficulty * sc.hp, Math.pow(this.zone.difficulty, 0.75) * sc.dmg, -1);
+    if (this.ev.plan.modifier?.id === 'overcharge') e.speed *= 1.25;
+    e.alert();
+    e.spawnT = 0.5;
+    this.enemies.push(e);
+    this.scene.add(e.model.root);
+    this.particles.emit(p.x, 1, p.z, 30, new THREE.Color(this.zone.neon2), 6, 0.6, 0.3, 2);
+    return e;
+  }
+
+  /** Recalcule les statistiques (méta + implants + pactes + événement d'étage). */
+  recomputeStats() {
+    const run = this.run!;
+    const old = this.stats?.maxHp;
+    const s = computeStats(this.meta, run.classId, run.implants);
+    this.ev.applyStats(s);
+    this.stats = finalizeStats(s);
+    if (old && this.p.hp > 0) this.p.hp = Math.min(this.stats.maxHp, this.p.hp * (this.stats.maxHp / old));
+    if (this.p.mag) this.p.mag = Math.max(1, Math.round(this.cls.weapon.mag * this.stats.magSize));
+    if (this.p.abilityMax) this.p.abilityMax = this.cls.ability.cooldown * this.stats.abilityCd;
+  }
+
+  /** Ouvre un écran par-dessus le jeu (boutique, autel, terminal, récompense). */
+  openOverlay() {
+    this.state = 'overlay';
+    this.input.mouseDown = false;
+    this.input.resetTouch();
+    this.input.releaseLock();
+  }
+
+  closeOverlay() {
+    if (this.state !== 'overlay') return;
+    this.state = 'playing';
+    this.input.requestLock();
+    this.clock.update();
+    this.ev.refreshObjective();
+  }
+
   /** Conseils contextuels déclenchés par la situation de jeu. */
   tutorialChecks() {
     const t = this.tutorial;
@@ -623,6 +730,10 @@ export class Game {
     if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', 'PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.');
     if (this.floorT > 30) t.hint('map', `<kbd>${keyName(this.meta.settings.keys.map)}</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.`, 'Bouton <b>▦</b> : carte complète de l\'étage.');
     if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
+    if (this.ev.items.some(i => i.kind !== 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 8)) t.hint('special', 'Salle spéciale ! Boutique (payée en noyaux de run), défi (vagues contre un implant), autel (pacte risqué) ou terminal (carte + journal). Approchez et interagissez.');
+    if (this.ev.items.some(i => i.kind === 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 6)) t.hint('teleport', 'Téléporteur : il relie deux salles éloignées de l\'étage. Marchez dessus.');
+    if (this.ev.plan.modifier) t.hint('modifier', 'Événement d\'étage actif (en jaune sous l\'objectif) : il change les règles mais rapporte plus d\'XP.');
+    if (this.ev.plan.objective) t.hint('bonusobj', 'Objectif bonus (en jaune) : réussissez-le pour gagner de l\'XP et des noyaux supplémentaires.');
     if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
   }
 
@@ -718,6 +829,7 @@ export class Game {
       }
       this.player.updatePlayer(dt);
       this.floorT += dt;
+      this.ev.update(dt, this.floorT);
       this.tutorialChecks();
       if (this.arriveT > 0) {
         // arrivée : l'ascenseur termine sa descente
@@ -882,9 +994,9 @@ export class Game {
       this.mapT = 0.1;
       this.revealMap();
       const visibleEnemies = this.enemies.filter(e => !e.dead && e.active && this.seen[worldToCell(e.pos.x, e.pos.z).j * level.w + worldToCell(e.pos.x, e.pos.z).i]).map(e => ({ x: e.pos.x, z: e.pos.z, boss: e.kind === 'boss' }));
-      this.hud.drawMap(level, this.seen, p.pos.x, p.pos.z, p.yaw, this.exitSeen, visibleEnemies, this.cls.color, false);
+      this.hud.drawMap(level, this.seen, p.pos.x, p.pos.z, p.yaw, this.exitSeen, visibleEnemies, this.cls.color, false, this.mapMarks());
       this.hud.bigmap.classList.toggle('hidden', !this.bigMap);
-      if (this.bigMap) this.hud.drawMap(level, this.seen, p.pos.x, p.pos.z, p.yaw, this.exitSeen, visibleEnemies, this.cls.color, true);
+      if (this.bigMap) this.hud.drawMap(level, this.seen, p.pos.x, p.pos.z, p.yaw, this.exitSeen, visibleEnemies, this.cls.color, true, this.mapMarks());
     }
   }
 
@@ -936,7 +1048,7 @@ export class Game {
       time: this.time,
       shoot(from, dir, speed, dmg, color, size, homing) {
         const vis = game.meta.settings.visibleShots;
-        game.projectiles.spawn(from, dir, speed, dmg, vis ? '#ffe600' : color, (size ?? 0.5) * (vis ? 1.35 : 1), homing, game.shooter);
+        game.projectiles.spawn(from, dir, speed * (game.gravityMul < 1 ? 0.8 : 1), dmg, vis ? '#ffe600' : color, (size ?? 0.5) * (vis ? 1.35 : 1), homing, game.shooter);
         game.particles.emit(from.x, from.y, from.z, 3, new THREE.Color(color), 1.5, 0.12, 0.3, 0);
         audio.play('enemyShot', 0.9, from);
       },
@@ -946,16 +1058,7 @@ export class Game {
         game.particles.emit(game.camera.position.x, game.camera.position.y - 0.4, game.camera.position.z, 6, c, 3, 0.3, 0.12);
       },
       summon(kind: EnemyKind, x, z) {
-        const p = { x, z };
-        collideCircle(game.level!, p, 0.5);
-        const run = game.run!;
-        const f = run.floor;
-        const e = new Enemy(kind, false, game.zone, p.x, p.z, game.zone.difficulty * floorScaling(f).hp, Math.pow(game.zone.difficulty, 0.75) * floorScaling(f).dmg, -1);
-        e.alert();
-        e.spawnT = 0.5;
-        game.enemies.push(e);
-        game.scene.add(e.model.root);
-        game.particles.emit(p.x, 1, p.z, 30, new THREE.Color(game.zone.neon2), 6, 0.6, 0.3, 2);
+        game.spawnEnemy(kind, x, z, false);
       },
       slam(e, radius, dmg) {
         game.combat.explosion(e.pos.clone().setY(0.5), radius, 0, new THREE.Color(game.zone.neon2), false);
@@ -1002,7 +1105,7 @@ export class Game {
       sorted.forEach((s, k) => this.lampLights[k].position.copy(s.a));
       for (let k = sorted.length; k < this.lampLights.length; k++) this.lampLights[k].position.set(0, -50, 0);
     }
-    const base = this.zone.ceiling ? 55 : 70;
+    const base = (this.zone.ceiling ? 55 : 70) * (this.ev.plan.modifier?.id === 'blackout' ? 0.12 : 1);
     this.lampLights.forEach((l, k) => {
       let i = base;
       // scintillement d'ambiance

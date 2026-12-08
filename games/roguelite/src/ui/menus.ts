@@ -4,8 +4,9 @@ import { ZONES, zoneById, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, artifactUpgradeCost } from '../data/artifacts';
 import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
 import type { EnemyKind } from '../world/levelgen';
-import { RARITY_COLORS, RARITY_NAMES, type ImplantDef } from '../data/implants';
-import { availablePoints, buyNode, computeStats, formatTime, nodeState, resetTree } from '../core/progression';
+import { RARITY_COLORS, RARITY_NAMES, implantById, type ImplantDef } from '../data/implants';
+import { LOGS, type PactDef, type ShopOffer } from '../data/run-events';
+import { availablePoints, buyNode, computeStats, extractionBonus, formatTime, nodeState, resetTree } from '../core/progression';
 import { loadRun, resetAll, saveMeta, clearRun, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/save';
 import { audio } from '../core/audio';
 import { keyName } from './keys';
@@ -65,6 +66,7 @@ export class Menus {
           ${cont}
           <button class="btn ${run ? '' : 'primary'}" id="b-new">Nouvelle run</button>
           <button class="btn" id="b-hangar">Hangar — compétences et artefacts</button>
+          <button class="btn" id="b-board">Classement</button>
           <button class="btn" id="b-options">Options</button>
           <a class="btn ghost" href="../../">← Jeux</a>
         </div>
@@ -89,6 +91,7 @@ export class Menus {
     });
     this.bind('#b-hangar', () => this.hangar());
     this.bind('#b-options', () => this.options(() => this.title()));
+    this.bind('#b-board', () => this.board());
     this.onKey = null;
   }
 
@@ -317,7 +320,11 @@ export class Menus {
         <div class="beasts">${beasts}</div></section>`;
     }).join('');
     const arts = ARTIFACTS.filter(a => meta.artifacts[a.id]).map(a => `<div class="beast" style="--c:${a.color}"><b>◆ ${esc(a.name)}</b><p>${esc(ARTIFACT_LORE[a.id] ?? '')}</p></div>`).join('');
+    const logs = ZONES.flatMap(z => LOGS[z.id].map((l, k) => ({ z, l, k }))).filter(x => (meta.logs ?? []).includes(`${x.z.id}:${x.k}`))
+      .map(x => `<div class="beast" style="--c:${x.z.neon}"><b>${esc(x.l.title)}</b><small class="kind">${esc(x.z.name)}</small><p>${esc(x.l.text)}</p></div>`).join('');
+    const logCount = (meta.logs ?? []).length;
     return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et en trouvant les artefacts.</p>${zones}
+      <section class="codex-zone" style="--c:#25d8ff"><h3>Journaux des terminaux <small>${logCount}/15</small></h3><div class="beasts">${logs || '<p class="hint">Lisez les terminaux trouvés pendant les runs.</p>'}</div></section>
       <section class="codex-zone" style="--c:#ff4fd8"><h3>Archives des artefacts</h3><div class="beasts">${arts || '<p class="hint">Aucun artefact découvert.</p>'}</div></section>`;
   }
 
@@ -472,7 +479,7 @@ export class Menus {
   }
 
   // ---------- Choix d'implant
-  choice(options: ImplantDef[], floor: number) {
+  choice(options: ImplantDef[], floor: number, extractBonus: number | null = null) {
     const cards = options.map(o => `<button class="card implant" data-imp="${o.id}" style="--c:${RARITY_COLORS[o.rarity]}">
       <small class="rar">${RARITY_NAMES[o.rarity]}</small><b>${esc(o.name)}</b><p>${esc(o.desc)}</p>
       <small>Possédé : ${this.game.run!.implants[o.id] ?? 0}/${o.max}</small></button>`).join('');
@@ -484,6 +491,9 @@ export class Menus {
         <div class="cards three">${cards || '<p>Aucun implant disponible.</p>'}</div>
         ${cards ? '' : '<div class="row end"><button class="btn primary" id="b-skip">Continuer</button></div>'}
         <p class="hint">Touches 1, 2, 3 pour choisir.</p>
+        ${extractBonus !== null ? `<div class="extract">
+          <div><b>Extraction disponible</b><small>La navette peut vous évacuer maintenant : la run se termine et l'XP gagnée reçoit <b>+${Math.round(extractBonus * 100)} %</b>. Plus vous battez de boss avant de partir, plus le bonus grandit (max +80 %).</small></div>
+          <button class="btn" id="b-extract">⇪ S'extraire (+${Math.round(extractBonus * 100)} % XP)</button></div>` : ''}
       </div>`);
     this.game.meta.tutorial.implant = true;
     saveMeta(this.game.meta);
@@ -493,9 +503,123 @@ export class Menus {
     };
     this.bind('[data-imp]', el => pick(el.dataset.imp!));
     this.bind('#b-skip', () => pick(null));
+    this.bind('#b-extract', () => {
+      if (!confirm(`S'extraire maintenant ? La run se termine avec +${Math.round((extractBonus ?? 0) * 100)} % d'XP.`)) return;
+      this.hide();
+      this.game.extract();
+    });
     this.onKey = e => {
       const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (k >= 0 && options[k]) pick(options[k].id);
+    };
+  }
+
+  // ---------- Boutique (noyaux de la run)
+  shop(offers: ShopOffer[], cores: () => number, buy: (i: number) => boolean, close: () => void) {
+    const render = () => {
+      const c = cores();
+      const cards = offers.map((o, k) => {
+        const imp = o.kind === 'implant' && o.id ? implantById(o.id) : null;
+        const color = imp ? RARITY_COLORS[imp.rarity] : o.kind === 'heal' ? '#3dff8b' : '#7df9ff';
+        return `<button class="card implant ${o.sold ? 'locked' : ''}" data-buy="${k}" style="--c:${color}" ${o.sold || c < o.price ? 'disabled' : ''}>
+          <small class="rar">${imp ? RARITY_NAMES[imp.rarity] : 'Service'}</small><b>${esc(o.name)}</b><p>${esc(o.desc)}</p>
+          <span class="price">${o.sold ? 'Vendu' : `<span class="core">◆ ${o.price}</span>`}</span></button>`;
+      }).join('');
+      this.show(`<div class="panel wide">
+        <h1>Boutique du marché noir</h1>
+        <p class="sub">Payée avec les noyaux de cette run : ce que vous dépensez ici ne sera pas conservé au hangar.</p>
+        <div class="points"><b class="core">${c}</b> noyaux disponibles</div>
+        <div class="cards shop">${cards}</div>
+        <div class="row end"><button class="btn primary" id="b-close">Reprendre ▸</button></div></div>`);
+      this.bind('[data-buy]', el => {
+        if (buy(Number(el.dataset.buy))) render();
+      });
+      this.bind('#b-close', done);
+    };
+    const done = () => {
+      this.hide();
+      close();
+    };
+    render();
+    this.onKey = e => {
+      if (e.code === 'Escape') done();
+    };
+  }
+
+  // ---------- Autel maudit
+  altar(pacts: PactDef[], pick: (id: string | null) => void) {
+    const cards = pacts.map(p => `<button class="card implant pact" data-pact="${p.id}" style="--c:#b44dff">
+      <small class="rar">Pacte</small><b>${esc(p.name)}</b><p class="curse">▼ ${esc(p.curse)}</p><p class="boon">▲ ${esc(p.boon)}</p></button>`).join('');
+    this.show(`<div class="panel">
+      <h1 style="color:#b44dff">Autel maudit</h1>
+      <p class="sub">Une voix murmure une offre. Le pacte dure jusqu'à la fin de la run.</p>
+      <div class="cards three">${cards}</div>
+      <div class="row end"><button class="btn" id="b-refuse">Refuser</button></div></div>`);
+    const done = (id: string | null) => {
+      this.hide();
+      pick(id);
+    };
+    this.bind('[data-pact]', el => done(el.dataset.pact!));
+    this.bind('#b-refuse', () => done(null));
+    this.onKey = e => {
+      if (e.code === 'Escape') done(null);
+    };
+  }
+
+  // ---------- Terminal
+  terminal(title: string, text: string, isNew: boolean, close: () => void) {
+    this.show(`<div class="panel terminal">
+      <p class="sub">TERMINAL // ${isNew ? 'nouveau journal ajouté au codex' : 'journal déjà archivé'} · carte de l'étage téléchargée</p>
+      <h1>${esc(title)}</h1>
+      <p class="log">${esc(text)}</p>
+      <div class="row end"><button class="btn primary" id="b-close">Fermer</button></div></div>`);
+    const done = () => {
+      this.hide();
+      close();
+    };
+    this.bind('#b-close', done);
+    this.onKey = e => {
+      if (e.code === 'Escape' || e.code === 'Enter') done();
+    };
+  }
+
+  // ---------- Récompense de défi
+  reward(options: ImplantDef[], pick: (id: string | null) => void) {
+    const cards = options.map(o => `<button class="card implant" data-imp="${o.id}" style="--c:${RARITY_COLORS[o.rarity]}">
+      <small class="rar">${RARITY_NAMES[o.rarity]}</small><b>${esc(o.name)}</b><p>${esc(o.desc)}</p></button>`).join('');
+    this.show(`<div class="panel"><h1>Défi réussi</h1><p class="sub">Choisissez un implant offert.</p>
+      <div class="cards three">${cards}</div>
+      ${cards ? '' : '<div class="row end"><button class="btn primary" id="b-skip">Continuer</button></div>'}</div>`);
+    const done = (id: string | null) => {
+      this.hide();
+      pick(id);
+    };
+    this.bind('[data-imp]', el => done(el.dataset.imp!));
+    this.bind('#b-skip', () => done(null));
+    this.onKey = e => {
+      const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      if (k >= 0 && options[k]) done(options[k].id);
+    };
+  }
+
+  // ---------- Classement local
+  board(zoneFilter: ZoneId | 'tous' = 'tous') {
+    const meta = this.game.meta;
+    const rows = (meta.board ?? []).filter(b => zoneFilter === 'tous' || b.zone === zoneFilter).slice(0, 15);
+    const tabs = [['tous', 'Toutes les zones'], ...ZONES.map(z => [z.id, z.name])].map(([id, name]) =>
+      `<button class="tab ${zoneFilter === id ? 'sel' : ''}" data-bz="${id}" style="--c:#25d8ff">${esc(name)}</button>`).join('');
+    const body = rows.length ? rows.map((b, k) => {
+      const c = classById(b.classId);
+      return `<tr><td>${k + 1}</td><td style="color:${c.color}">${esc(c.name)}</td><td>${esc(zoneById(b.zone).name)}</td><td><b>${b.floor}</b>${b.extracted ? ' <span title="Extraction" style="color:#3dff8b">⇪</span>' : ''}</td><td>${b.score}</td><td>${b.kills}</td><td>${formatTime(b.time)}</td><td>${new Date(b.date).toLocaleDateString('fr-FR')}</td></tr>`;
+    }).join('') : '<tr><td colspan="8" class="hint">Aucune run terminée pour l\'instant.</td></tr>';
+    this.show(`<div class="panel wide"><h1>Classement local</h1>
+      <div class="tabs">${tabs}</div>
+      <table class="board"><tr><th>#</th><th>Classe</th><th>Zone</th><th>Étage</th><th>Score</th><th>Élim.</th><th>Durée</th><th>Date</th></tr>${body}</table>
+      <div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
+    this.bind('[data-bz]', el => this.board(el.dataset.bz as ZoneId | 'tous'));
+    this.bind('#b-back', () => this.title());
+    this.onKey = e => {
+      if (e.code === 'Escape') this.title();
     };
   }
 
@@ -512,7 +636,7 @@ export class Menus {
   private reportHtml(r: EndReport) {
     const c = classById(r.classId);
     const z = zoneById(r.zone);
-    const titles = { mort: 'Opérateur perdu', abandon: 'Run abandonnée' };
+    const titles = { mort: 'Opérateur perdu', abandon: 'Run abandonnée', extraction: 'Extraction réussie' };
     const lines = r.xp.lines.filter(l => l.value > 0).map(l => `<tr><td>${esc(l.label)}</td><td>+${l.value}</td></tr>`).join('');
     const arts = r.artifacts.length
       ? `<div class="found">${r.artifacts.map(id => {
@@ -532,7 +656,7 @@ export class Menus {
         <p class="sub">${esc(c.name)} · ${esc(z.name)} · étage ${r.floor} atteint · ${formatTime(r.stats.time)}${r.outcome === 'mort' && r.stats.killedBy ? ` · tué par <b>${esc(r.stats.killedBy)}</b>` : ''}</p>
         <div class="end-grid">
           <table class="xp">${lines}
-            <tr class="mult"><td>Multiplicateur (zone, profondeur, bonus${r.outcome === 'abandon' ? ', abandon' : ''})</td><td>×${r.xp.mult.toFixed(2)}</td></tr>
+            <tr class="mult"><td>Multiplicateur (zone, profondeur, bonus${r.outcome === 'abandon' ? ', abandon' : r.outcome === 'extraction' ? `, extraction +${Math.round(extractionBonus(r.stats.bosses) * 100)} %` : ''})</td><td>×${r.xp.mult.toFixed(2)}</td></tr>
             <tr class="total"><td>XP ${esc(c.name)}</td><td>+${r.xp.total}</td></tr>
           </table>
           <div class="end-side">

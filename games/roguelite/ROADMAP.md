@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v0.4** (phases 1 et 2 terminées, en ligne) — prochaine étape : phase 3, la run sans fin — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v0.5** (phases 1, 2 et 3 terminées) — prochaine étape : phase 4, profondeur du combat — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -117,12 +117,15 @@ débloquent plus tard). Le bot ne se met pas à couvert : un joueur humain fait 
 
 Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, phase 4).
 
-### Phase 3 — La run sans fin · v0.5
-- B1 salles spéciales (boutique, défi, autel maudit, terminal), B2 modificateurs d'étage
-- B3 paliers de 10 étages + boss gardien, B4 navigation des grands étages
-- B5 objectifs secondaires, B6 classement local
-
-**Validé quand** : deux étages consécutifs ne se ressemblent jamais ; atteindre l'étage 30 demande des choix de build.
+### Phase 3 — La run sans fin · v0.5 · *terminée*
+- [x] B1 salles spéciales, touche « Interagir » (F par défaut, bouton UTILISER en tactile) :
+  boutique du marché noir (implants, soin, plan — payés en noyaux de run), défi (3 vagues → implant offert + noyaux + XP),
+  autel maudit (2 pactes malus/bonus jusqu'à la fin de la run), terminal (carte complète + journal de lore au codex)
+- [x] B2 événements d'étage dès l'étage 6 : coupure de courant, gravité faible, gaz toxique, horde, garde d'élite, surcharge (XP bonus)
+- [x] B3 paliers de 10 étages : palette de zone différente à chaque palier, bonus de noyaux, gardien de palier aux étages 10, 20… (PV ×1,5, plus grand)
+- [x] B4 navigation : balise de l'ascenseur (repère à l'écran avec distance) après 2 min 30 ou via terminal/plan, téléporteurs reliant deux salles éloignées dans les grands étages, repères des salles spéciales sur la carte
+- [x] B5 objectifs secondaires : cible marquée (élite dorée) ou 3 fragments de données → XP et noyaux bonus
+- [x] B6 classement local (50 meilleures runs, filtres par zone) depuis l'écran titre
 
 ### Phase 4 — Profondeur du combat · v0.6 *(ex-phase 2)*
 - A2 arsenal secondaire, A3 grenades
@@ -144,6 +147,9 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 ## 3. Décisions déjà prises
 - Titre : **NÉANT//PROTOCOLE**.
 - Mort (ou abandon) → retour direct à la sélection personnage/zone, avec rapport de run.
+- **Extraction** : après chaque boss (étages 5, 10, 15…), l'écran de fin d'étage propose de
+  s'extraire. La run se termine avec un bonus d'XP de +30 %, +10 % par boss supplémentaire
+  battu dans la run (max +80 %). Marquée ⇪ dans le classement.
   L'XP de la run est convertie en niveaux, donc en points de compétence, pour la classe jouée
   (100 % à la mort, 85 % en cas d'abandon).
 - Après l'étage 10, les étages continuent à l'infini : plus grands (jusqu'à 80×80 cases,

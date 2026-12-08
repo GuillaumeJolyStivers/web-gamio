@@ -50,6 +50,7 @@ let nextId = 1;
 
 export class Enemy {
   static flashStrength = 0.55;
+  marked = false;
   id = nextId++;
   def: KindDef;
   model: EnemyModel;

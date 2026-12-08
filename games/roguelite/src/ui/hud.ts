@@ -164,7 +164,7 @@ export class Hud {
     this.bannerT = dur;
   }
 
-  drawMap(level: Level, seen: Uint8Array, px: number, pz: number, yaw: number, exitSeen: boolean, enemies: { x: number; z: number; boss: boolean }[], neon: string, big: boolean) {
+  drawMap(level: Level, seen: Uint8Array, px: number, pz: number, yaw: number, exitSeen: boolean, enemies: { x: number; z: number; boss: boolean }[], neon: string, big: boolean, marks: { x: number; z: number; color: string }[] = []) {
     const cv = big ? this.bigmap : this.minimap;
     const g = big ? this.bm : this.mm;
     const W = cv.width;
@@ -192,6 +192,16 @@ export class Hud {
       g.beginPath();
       g.arc(ox + (level.exit.x / CELL) * scale, oz + (level.exit.z / CELL) * scale, Math.max(3, scale * 0.6), 0, Math.PI * 2);
       g.fill();
+    }
+    for (const m of marks) {
+      const k = Math.floor(m.z / CELL) * level.w + Math.floor(m.x / CELL);
+      if (!seen[k]) continue;
+      g.fillStyle = m.color;
+      g.save();
+      g.translate(ox + (m.x / CELL) * scale, oz + (m.z / CELL) * scale);
+      g.rotate(Math.PI / 4);
+      g.fillRect(-3, -3, 6, 6);
+      g.restore();
     }
     for (const e of enemies) {
       g.fillStyle = e.boss ? '#ff2e88' : '#ff4d4d';

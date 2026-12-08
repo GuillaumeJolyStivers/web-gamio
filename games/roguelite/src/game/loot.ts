@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { Game, Pickup } from './game';
 import { audio } from '../core/audio';
 import { hashSeed, Rng } from '../core/rng';
-import { computeStats } from '../core/progression';
 import { markLooted, saveMeta } from '../core/save';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL } from '../data/artifacts';
 import { collideCircle } from '../world/physics';
@@ -18,6 +17,15 @@ export class Loot {
       const m = new THREE.MeshBasicMaterial({ color: 0x3dff8b });
       g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.16), m));
       g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), m));
+      mesh = g;
+    } else if (kind === 'data') {
+      const g = new THREE.Group();
+      const m = new THREE.MeshBasicMaterial({ color: 0x7df9ff });
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), m);
+      cube.rotation.set(0.6, 0, 0.6);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.02, 4, 20), m);
+      ring.rotation.x = Math.PI / 2;
+      g.add(cube, ring);
       mesh = g;
     } else if (kind === 'artifact') {
       const g = new THREE.Group();
@@ -86,9 +94,7 @@ export class Loot {
     run.looted = [...(run.looted ?? []), run.floor];
     markLooted(run.floor);
     // applique immédiatement le bonus
-    const oldMax = this.g.stats.maxHp;
-    this.g.stats = computeStats(this.g.meta, run.classId, run.implants);
-    this.g.p.hp *= this.g.stats.maxHp / oldMax;
+    this.g.recomputeStats();
     this.g.hud.notify(msg, color, 5);
     audio.play('artifact');
   }
@@ -139,6 +145,8 @@ export class Loot {
           audio.play('pickup');
         } else if (pk.kind === 'artifact') {
           this.collectArtifact();
+        } else if (pk.kind === 'data') {
+          this.g.ev.onDataPicked();
         } else {
           const v = Math.max(1, Math.round(pk.value * (pk.kind === 'cores' ? this.g.stats.coreGain : 1)));
           run.stats.cores += v;

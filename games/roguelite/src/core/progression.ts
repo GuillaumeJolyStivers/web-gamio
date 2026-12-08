@@ -76,7 +76,7 @@ export interface XpBreakdown {
   mult: number;
 }
 
-export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outcome: 'mort' | 'abandon'): XpBreakdown {
+export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outcome: 'mort' | 'abandon' | 'extraction'): XpBreakdown {
   const z = zoneById(zone);
   const acc = stats.shots > 0 ? stats.hits / stats.shots : 0;
   const lines = [
@@ -88,13 +88,20 @@ export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outc
     { label: `Tirs à la tête (${stats.headshots})`, value: stats.headshots * 2 },
     { label: `Précision (${Math.round(acc * 100)} %)`, value: Math.round(acc * 100) },
     { label: `Temps de survie (${formatTime(stats.time)})`, value: Math.round(stats.time / 10) },
+    { label: 'Objectifs, défis et événements', value: Math.round(stats.bonusXp ?? 0) },
   ];
   const base = lines.reduce((a, l) => a + l.value, 0);
   // bonus de profondeur : plus on descend, plus chaque action rapporte
   const depth = 1 + 0.05 * stats.floorsCleared;
   let mult = z.xpMult * xpGain * depth;
   if (outcome === 'abandon') mult *= 0.85;
+  if (outcome === 'extraction') mult *= 1 + extractionBonus(stats.bosses);
   return { lines, total: Math.round(base * mult), mult };
+}
+
+/** Bonus d'XP d'une extraction volontaire après un boss : +30 %, puis +10 % par boss supplémentaire (max +80 %). */
+export function extractionBonus(bosses: number): number {
+  return Math.min(0.8, 0.3 + 0.1 * Math.max(0, bosses - 1));
 }
 
 export function grantXp(meta: MetaSave, classId: ClassId, xp: number): number {
