@@ -274,7 +274,7 @@ export class Combat {
     const p = this.g.p;
     run.stats.kills++;
     this.g.ev.onEnemyKilled(e);
-    const ck = `${this.g.zone.id}:${e.kind}`;
+    const ck = e.bossDef ? `boss:${e.bossDef.id}` : `${this.g.zone.id}:${e.kind}`;
     this.g.meta.codex[ck] = (this.g.meta.codex[ck] ?? 0) + 1;
     if (e.elite && e.kind !== 'boss') run.stats.elites++;
     this.g.hud.hit('kill');
@@ -316,6 +316,27 @@ export class Combat {
     if (!run.looted?.includes(run.floor)) this.g.loot.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
     this.g.hud.setObjective('Rejoindre l\'ascenseur');
     this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé — extraction possible à l'ascenseur`, 3.5);
+    // archive d'hôte : un fragment du récit de la Dérive, conservé au codex
+    const bd = e.bossDef;
+    if (bd) {
+      const meta = this.g.meta;
+      meta.logs = meta.logs ?? [];
+      const key = `boss:${bd.id}`;
+      const isNew = !meta.logs.includes(key);
+      if (isNew) {
+        meta.logs.push(key);
+        saveMeta(meta);
+        setTimeout(() => {
+          const g = this.g;
+          if (g.state !== 'playing') {
+            g.hud.notify(`<b>Archive récupérée :</b> ${bd.archive.title} (codex)`, g.zone.neon2, 5);
+            return;
+          }
+          g.openOverlay();
+          g.events.onTerminal(bd.archive.title, bd.archive.text, true, () => g.closeOverlay(), `ARCHIVE D'HÔTE // ${bd.name} — ${bd.title} · ajoutée au codex`);
+        }, 2600);
+      } else this.g.hud.notify(`Archive de ${bd.name} déjà au codex`, this.g.zone.neon2, 3);
+    }
     // déblocage de zone
     if (run.floor === 5) {
       const idx = ZONES.findIndex(z => z.id === run.zone);

@@ -378,3 +378,13 @@ table.xp tr.total td:last-child { color: var(--good); }
   #t-reload, #t-swap, #t-slide { bottom: 34px; }
   #t-aim { right: 100px; bottom: 172px; }
 }
+.codex-zone h4 { margin: 14px 0 6px; font: 600 12px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); opacity: 0.85; }
+.beast p.archive { margin-top: 8px; padding: 8px 10px; border-left: 2px solid var(--c); background: rgba(255, 255, 255, 0.03); color: #c8d2e4; font-size: 12px; }
+
+/* transmissions des hôtes de la Dérive */
+#transmission { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-width: min(300px, 60vw); }
+#transmission .tx { padding: 6px 10px; border-left: 2px solid var(--c); background: rgba(6, 8, 14, 0.62); font-size: 12.5px; line-height: 1.35; color: #d6deec; animation: txin 0.35s ease-out; transition: opacity 0.6s; }
+#transmission .tx b { display: block; font: 600 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); margin-bottom: 2px; }
+#transmission .tx.out { opacity: 0; }
+@keyframes txin { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+@media (max-height: 500px) { #transmission { max-width: 46vw; } #transmission .tx { font-size: 11px; } }

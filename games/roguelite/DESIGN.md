@@ -3,6 +3,23 @@
 **Pitch** : FPS roguelite incrémental en 3D low-poly néon. Un opérateur cybernétique
 est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dérive.
 
+## Lore
+La **Dérive** est une infection micro-organique. Elle conserve les connaissances de ses
+hôtes (souvenirs, compétences, codes d'accès), ce qui lui permet de s'introduire dans les
+systèmes informatiques et de les détourner. C'est le premier contact de l'humanité avec
+cet organisme ; son origine et son objectif ne sont pas connus.
+Chronologie découverte à rebours : forage 7 sur Thessa-IV (premier contact, Ilya
+Moretti) → colonie Aube-Grise (gouverneur Sato fait taire la colonie) → conteneur TH4-0
+envoyé à Kessler-9 → infection de l'équipage, puis d'IRIS avec leurs codes. Chaque
+opérateur tué transmet aussi son savoir : la réimpression nourrit la Dérive.
+
+## Boss (hôtes de la Dérive)
+5 par zone, aux étages 5, 10, 15, 20, 25 puis en cycle. Présentation à l'entrée en
+combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (codex).
+- Station : Superviseur IRIS, Dr Hélène Varga, Le Quart de nuit, Contremaître Okafor, ARCHIVE.
+- Colonie : La Moissonneuse, Gouverneur Sato, Les Jumeaux Reyes, La Foreuse-Mère, Le Relais Phare.
+- Ruche : La Matrone, Ilya Moretti, L'Architecte, La Voix, L'Œil du Puits.
+
 ## Boucle
 - **Run sans fin** : on choisit une classe + une zone débloquée. Étages générés (grille de
   salles + couloirs), boss tous les 5 étages. Trouver l'ascenseur pour descendre. Après

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { BossDef, BossPattern } from '../data/bosses';
 import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
 import { CELL, Cell, cellAt, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { collideCircle, lineOfSight } from '../world/physics';
@@ -43,7 +44,6 @@ export const AFFIXES: Record<Affix, { name: string; color: number; desc: string 
   miroir: { name: 'Miroir', color: 0xc77dff, desc: 'Bouclier d\'invulnérabilité périodique' },
 };
 
-type BossPattern = 'ring' | 'burst' | 'charge' | 'homing' | 'fan' | 'laser' | 'drones' | 'mortar' | 'blades' | 'acid' | 'larvae' | 'burrow';
 
 const BOSS_PATTERNS: Record<'station' | 'colonie' | 'ruche', BossPattern[]> = {
   station: ['ring', 'laser', 'burst', 'drones', 'homing', 'laser', 'fan'],
@@ -140,22 +140,27 @@ export class Enemy {
     hpMult: number,
     dmgMult: number,
     public room: number,
+    public bossDef?: BossDef,
   ) {
     this.def = KINDS[kind];
     this.scale = elite && kind !== 'boss' ? 1.2 : 1;
     this.maxHp = this.hp = this.def.hp * hpMult * (elite && kind !== 'boss' ? 2.6 : 1);
     this.dmg = this.def.dmg * dmgMult * (elite && kind !== 'boss' ? 1.3 : 1);
     this.speed = this.def.speed * (elite ? 1.08 : 1) * (0.92 + Math.random() * 0.16);
-    this.model = buildEnemyModel(kind, zone, elite);
+    if (bossDef) {
+      this.maxHp = this.hp = this.maxHp * bossDef.hp;
+      this.speed *= bossDef.speed;
+    }
+    this.model = buildEnemyModel(kind, zone, elite, bossDef?.model);
     if (kind === 'shielder') this.shieldHp = this.maxHp * 0.9;
     this.model.root.scale.setScalar(this.scale);
     this.pos.set(x, this.def.hover, z);
     this.model.root.position.copy(this.pos);
     this.yaw = Math.random() * Math.PI * 2;
     this.attackT = 0.5 + Math.random() * this.def.cd;
-    this.name = kind === 'boss' ? zone.boss : zone.enemies[kind] ?? kind;
+    this.name = kind === 'boss' ? bossDef?.name ?? zone.boss : zone.enemies[kind] ?? kind;
     if (elite && kind !== 'boss') this.name += ' (élite)';
-    this.shotColor = new THREE.Color(kind === 'boss' ? zone.neon2 : zone.style === 'ruche' ? '#9dff3a' : zone.style === 'colonie' ? '#ff7b2e' : '#ff2e6a');
+    this.shotColor = new THREE.Color(kind === 'boss' ? bossDef?.color ?? zone.neon2 : zone.style === 'ruche' ? '#9dff3a' : zone.style === 'colonie' ? '#ff7b2e' : '#ff2e6a');
   }
 
   get radius() {
@@ -499,9 +504,10 @@ export class Enemy {
       ctx.onBossPhase(this, newPhase);
       // invoque des sbires
       const n = 2 + newPhase;
+      const minion = this.bossDef?.minions[newPhase - 1] ?? (newPhase === 2 ? 'gunner' : 'rusher');
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2;
-        ctx.summon(newPhase === 2 ? 'gunner' : 'rusher', this.pos.x + Math.cos(a) * 4, this.pos.z + Math.sin(a) * 4);
+        ctx.summon(minion, this.pos.x + Math.cos(a) * 4, this.pos.z + Math.sin(a) * 4);
       }
     }
     const toP = new THREE.Vector3(ctx.player.x - this.pos.x, 0, ctx.player.z - this.pos.z);
@@ -558,10 +564,10 @@ export class Enemy {
     }
     if (this.patternT > 0 || this.chargeT > 0) return;
     const speedUp = 1 - this.phase * 0.18;
-    const seq = BOSS_PATTERNS[style];
+    const seq = this.bossDef?.patterns ?? BOSS_PATTERNS[style];
     this.pattern = (this.pattern + 1) % seq.length;
     let pat = seq[this.pattern];
-    if (pat === 'burst' && style === 'ruche' && this.phase > 0) pat = 'charge';
+    if (pat === 'burst' && this.bossDef?.model === 'matrone' && this.phase > 0) pat = 'charge';
     const from = new THREE.Vector3();
     this.model.muzzle.getWorldPosition(from);
     const UPV = new THREE.Vector3(0, 1, 0);
@@ -641,6 +647,39 @@ export class Enemy {
         for (let k = 0; k < 3 + this.phase; k++) ctx.summon('rusher', this.pos.x + Math.cos(k * 1.7) * 3, this.pos.z + Math.sin(k * 1.7) * 3);
         this.patternT = 2.4 * speedUp;
         break;
+      case 'nova': {
+        // ondes concentriques : anneaux d'impacts qui se referment autour du boss
+        const rings = this.phase >= 1 ? [4, 7.5, 11] : [4.5, 9];
+        rings.forEach((r, ri) => {
+          const n = Math.round(r * 1.7);
+          const off = ri * 0.5;
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * Math.PI * 2 + off;
+            ctx.blast(this.pos.x + Math.cos(a) * r, this.pos.z + Math.sin(a) * r, 1.6, 0.9 + ri * 0.55, this.dmg * 0.9, this.shotColor, this.name);
+          }
+        });
+        this.patternT = 2.8 * speedUp;
+        break;
+      }
+      case 'rain': {
+        // pluie de frappes dispersées dans toute l'arène
+        const n = 9 + this.phase * 4;
+        for (let k = 0; k < n; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.random() * 13;
+          const x = k === 0 ? ctx.player.x : this.pos.x + Math.cos(a) * r;
+          const z = k === 0 ? ctx.player.z : this.pos.z + Math.sin(a) * r;
+          ctx.blast(x, z, 2.1, 1.1 + Math.random() * 0.9, this.dmg, this.shotColor, this.name);
+        }
+        this.patternT = 2.8 * speedUp;
+        break;
+      }
+      case 'clones': {
+        const kind = this.bossDef?.minions[0] ?? 'gunner';
+        for (let k = 0; k < 2 + this.phase; k++) ctx.summon(kind, this.pos.x + Math.cos(k * 2.3) * 3.5, this.pos.z + Math.sin(k * 2.3) * 3.5);
+        this.patternT = 2.6 * speedUp;
+        break;
+      }
       case 'burrow':
         this.burrowT = 2.0;
         this.burrowTo = { x: ctx.player.x, z: ctx.player.z };

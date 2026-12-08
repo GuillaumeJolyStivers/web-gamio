@@ -3,6 +3,7 @@ import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, type Class
 import { ZONES, zoneById, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, ARTIFACT_SETS, artifactUpgradeCost } from '../data/artifacts';
 import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
+import { BOSSES } from '../data/bosses';
 import { ACHIEVEMENTS, COSMETICS, cosmeticUnlocked } from '../data/achievements';
 import type { EnemyKind } from '../world/levelgen';
 import { RARITY_COLORS, RARITY_NAMES, implantById, type ImplantDef } from '../data/implants';
@@ -19,6 +20,12 @@ const screen = document.getElementById('screen')!;
 
 function esc(s: string) {
   return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+}
+
+const CODEX_TOTAL = ZONES.reduce((n, z) => n + 4 + z.extra.length, 0) + BOSSES.length;
+function codexCount(meta: { codex: Record<string, number> }) {
+  const keys = new Set([...ZONES.flatMap(z => ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra].map(k => `${z.id}:${k}`)), ...BOSSES.map(b => `boss:${b.id}`)]);
+  return Object.keys(meta.codex).filter(k => keys.has(k)).length;
 }
 
 export class Menus {
@@ -202,7 +209,7 @@ export class Menus {
       ${CLASSES.map(c => `<button class="tab ${this.hangarTab === 'arbre' && this.selClass === c.id ? 'sel' : ''}" data-tabclass="${c.id}" style="--c:${c.color}">${c.name} <small>niv. ${meta.classes[c.id].level}</small></button>`).join('')}
       <button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>
       <button class="tab ${this.hangarTab === 'succes' ? 'sel' : ''}" id="tab-ach" style="--c:#ffd400">Succès <small>${Object.keys(meta.achievements ?? {}).length}/${ACHIEVEMENTS.length}</small></button>
-      <button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${Object.keys(meta.codex).length}/21</small></button>
+      <button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${codexCount(meta)}/${CODEX_TOTAL}</small></button>
     </div>`;
     const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.hangarTab === 'succes' ? this.achievementsHtml() : this.artifactsHtml();
     this.show(`<div class="panel wide">${tabs}${body}<div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
@@ -368,7 +375,7 @@ export class Menus {
     const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', kamikaze: 'Kamikaze', sniper: 'Tireur d\'élite', shielder: 'Bouclier', summoner: 'Invocateur', boss: 'Boss' };
     const zones = ZONES.map(z => {
       const open = meta.unlocked.includes(z.id);
-      const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra, 'boss'];
+      const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra];
       const beasts = kinds.map(k => {
         const n = meta.codex[`${z.id}:${k}`];
         const name = k === 'boss' ? z.boss : z.enemies[k] ?? k;
@@ -376,16 +383,25 @@ export class Menus {
         const e = BESTIARY[z.id][k] ?? { lore: '', tip: '' };
         return `<div class="beast" style="--c:${k === 'boss' ? z.neon2 : z.neon}"><b>${esc(name)}</b><small class="kind">${kindLabel[k]} · ${n} éliminé${n > 1 ? 's' : ''}</small><p>${esc(e.lore)}</p><p class="tip">▸ ${esc(e.tip)}</p></div>`;
       }).join('');
+      // hôtes de la Dérive : les 5 boss de la zone, dans l'ordre de rencontre
+      const hosts = BOSSES.filter(b => b.zone === z.id).map((b, k) => {
+        const n = meta.codex[`boss:${b.id}`];
+        if (n === undefined) return `<div class="beast locked"><b>???</b><small>Hôte n° ${k + 1} — étage ${(k + 1) * 5}</small></div>`;
+        const arch = (meta.logs ?? []).includes(`boss:${b.id}`);
+        return `<div class="beast" style="--c:${z.neon2}"><b>${esc(b.name)}</b><small class="kind">${esc(b.title)} · étage ${(k + 1) * 5} · ${n} victoire${n > 1 ? 's' : ''}</small><p>${esc(b.lore)}</p><p class="tip">▸ ${esc(b.tip)}</p>${arch ? `<p class="archive"><b>${esc(b.archive.title)}</b><br>${esc(b.archive.text)}</p>` : '<p class="hint">Archive : vaincre cet hôte.</p>'}</div>`;
+      }).join('');
       return `<section class="codex-zone" style="--c:${z.neon}">
         <h3>${esc(z.name)} <small>${esc(z.subtitle)}</small></h3>
         <p class="lore">${open ? esc(z.lore) : '🔒 ' + esc(z.unlock)}</p>
-        <div class="beasts">${beasts}</div></section>`;
+        <div class="beasts">${beasts}</div>
+        <h4>Hôtes de la Dérive</h4>
+        <div class="beasts">${hosts}</div></section>`;
     }).join('');
     const arts = ARTIFACTS.filter(a => meta.artifacts[a.id]).map(a => `<div class="beast" style="--c:${a.color}"><b>◆ ${esc(a.name)}</b><p>${esc(ARTIFACT_LORE[a.id] ?? '')}</p></div>`).join('');
     const logs = ZONES.flatMap(z => LOGS[z.id].map((l, k) => ({ z, l, k }))).filter(x => (meta.logs ?? []).includes(`${x.z.id}:${x.k}`))
       .map(x => `<div class="beast" style="--c:${x.z.neon}"><b>${esc(x.l.title)}</b><small class="kind">${esc(x.z.name)}</small><p>${esc(x.l.text)}</p></div>`).join('');
-    const logCount = (meta.logs ?? []).length;
-    return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et en trouvant les artefacts.</p>${zones}
+    const logCount = (meta.logs ?? []).filter(l => !l.startsWith('boss:')).length;
+    return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et les hôtes de la Dérive, et en trouvant les artefacts. La Dérive est une infection micro-organique qui conserve le savoir de ses hôtes : chaque hôte vaincu livre une archive.</p>${zones}
       <section class="codex-zone" style="--c:#25d8ff"><h3>Journaux des terminaux <small>${logCount}/15</small></h3><div class="beasts">${logs || '<p class="hint">Lisez les terminaux trouvés pendant les runs.</p>'}</div></section>
       <section class="codex-zone" style="--c:#ff4fd8"><h3>Archives des artefacts</h3><div class="beasts">${arts || '<p class="hint">Aucun artefact découvert.</p>'}</div></section>`;
   }
@@ -664,9 +680,9 @@ export class Menus {
   }
 
   // ---------- Terminal
-  terminal(title: string, text: string, isNew: boolean, close: () => void) {
+  terminal(title: string, text: string, isNew: boolean, close: () => void, header?: string) {
     this.show(`<div class="panel terminal">
-      <p class="sub">TERMINAL // ${isNew ? 'nouveau journal ajouté au codex' : 'journal déjà archivé'} · carte de l'étage téléchargée</p>
+      <p class="sub">${esc(header ?? `TERMINAL // ${isNew ? 'nouveau journal ajouté au codex' : 'journal déjà archivé'} · carte de l'étage téléchargée`)}</p>
       <h1>${esc(title)}</h1>
       <p class="log">${esc(text)}</p>
       <div class="row end"><button class="btn primary" id="b-close">Fermer</button></div></div>`);

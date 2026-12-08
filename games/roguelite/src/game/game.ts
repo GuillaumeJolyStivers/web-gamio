@@ -57,7 +57,7 @@ export interface GameEvents {
   onEnd(report: EndReport): void;
   onShop(offers: ShopOffer[], cores: () => number, buy: (i: number) => boolean, close: () => void): void;
   onAltar(pacts: PactDef[], pick: (id: string | null) => void): void;
-  onTerminal(title: string, text: string, isNew: boolean, close: () => void): void;
+  onTerminal(title: string, text: string, isNew: boolean, close: () => void, header?: string): void;
   onReward(options: ImplantDef[], pick: (id: string | null) => void): void;
 }
 
@@ -95,6 +95,7 @@ import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
 import { ROOM_THEMES } from '../data/themes';
+import { bossFor } from '../data/bosses';
 import { finalizeStats } from '../core/stats';
 import { Tutorial } from '../ui/tutorial';
 import { keyName } from '../ui/keys';
@@ -175,6 +176,7 @@ export class Game {
   arriveT = 0;
   deadT = 0;
   bossAlive = false;
+  bossIntro = false;
   boss: Enemy | null = null;
   floorCores = 0;
   pendingEnd: EndReport | null = null;
@@ -402,6 +404,8 @@ export class Game {
     this.grenades.clear();
     this.hazards.clear();
     this.doors.clear();
+    const tx = document.getElementById('transmission');
+    if (tx) tx.innerHTML = '';
     this.boss = null;
     this.bossAlive = false;
     this.hud.boss(null);
@@ -469,7 +473,7 @@ export class Game {
     const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg;
     for (const s of lvl.spawns) {
       const bossMult = s.kind === 'boss' ? sc.boss : 1;
-      const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room);
+      const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room, s.kind === 'boss' ? bossFor(run.zone, f) : undefined);
       if (s.elite && s.kind !== 'boss' && f >= 4) e.setAffix(affixRng.pick(s.kind === 'kamikaze' ? AFFIX_LIST.filter(a => a !== 'volatile') : AFFIX_LIST));
       this.enemies.push(e);
       this.scene.add(e.model.root);
@@ -519,13 +523,15 @@ export class Game {
 
     this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : keyName(this.meta.settings.keys.ability));
     this.hud.setImplants(run.implants);
-    this.hud.setObjective(isBoss ? `Éliminer ${z.boss}` : 'Trouver l\'ascenseur');
+    const bdef = isBoss ? bossFor(run.zone, f) : null;
+    this.bossIntro = false;
+    this.hud.setObjective(bdef ? `Éliminer ${bdef.name}` : 'Trouver l\'ascenseur');
     this.hud.show(true);
     document.getElementById('touch')!.classList.toggle('hidden', !this.input.touchMode);
     const pm = plan.modifier;
     const newTier = f > 1 && (f - 1) % 10 === 0;
-    const title = plan.guardian ? `GARDIEN — ${z.boss.toUpperCase()}` : isBoss ? z.boss.toUpperCase() : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
-    const sub = plan.guardian ? 'Le gardien du palier vous attend' : isBoss ? 'Signature hostile majeure détectée' : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : z.subtitle;
+    const title = plan.guardian && bdef ? `GARDIEN — ${bdef.name.toUpperCase()}` : bdef ? `ÉTAGE ${f} — ${bdef.name.toUpperCase()}` : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
+    const sub = plan.guardian && bdef ? `${bdef.title} · gardien du palier` : bdef ? bdef.title : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : z.subtitle;
     this.hud.banner(title, sub, 3.6);
     if (newTier && plan.tier > (run.tierClaimed ?? 0)) {
       run.tierClaimed = plan.tier;
@@ -1028,7 +1034,16 @@ export class Game {
     if (this.boss) {
       if (this.boss.dead) {
         this.hud.boss(null);
-      } else if (this.boss.active) this.hud.boss(this.boss.name, this.boss.hp / this.boss.maxHp);
+      } else if (this.boss.active) {
+        this.hud.boss(this.boss.name, this.boss.hp / this.boss.maxHp);
+        // présentation de l'hôte : une fois, quand il entre en combat
+        const bd = this.boss.bossDef;
+        if (!this.bossIntro && bd) {
+          this.bossIntro = true;
+          this.hud.banner(this.boss.name.toUpperCase(), bd.intro, 3.2);
+          this.hud.transmit(bd.title, bd.lore, this.zone.neon2, 8);
+        }
+      }
     }
 
     // sortie
@@ -1060,10 +1075,10 @@ export class Game {
     // codex : ennemis rencontrés
     for (const e of this.enemies) {
       if (!e.active) continue;
-      const ck = `${this.zone.id}:${e.kind}`;
+      const ck = e.bossDef ? `boss:${e.bossDef.id}` : `${this.zone.id}:${e.kind}`;
       if (this.meta.codex[ck] === undefined) {
         this.meta.codex[ck] = 0;
-        this.hud.notify(`<b>Codex :</b> ${e.kind === 'boss' ? this.zone.boss : this.zone.enemies[e.kind]} ajouté au bestiaire`, this.zone.neon, 2.5);
+        this.hud.notify(`<b>Codex :</b> ${e.bossDef ? e.bossDef.name : this.zone.enemies[e.kind]} ajouté ${e.bossDef ? 'aux hôtes de la Dérive' : 'au bestiaire'}`, this.zone.neon, 2.5);
       }
     }
 
@@ -1158,6 +1173,10 @@ export class Game {
         game.particles.emit(game.camera.position.x, game.camera.position.y - 0.4, game.camera.position.z, 6, c, 3, 0.3, 0.12);
       },
       summon(kind: EnemyKind, x, z) {
+        // plafond de renforts : l'arène d'un boss ne doit pas être submergée
+        let alive = 0;
+        for (const o of game.enemies) if (!o.dead) alive++;
+        if (alive >= (game.bossAlive ? 11 : 16)) return;
         game.spawnEnemy(kind, x, z, false);
       },
       blast(x, z, radius, delay, dmg, color, source, hurtsEnemies) {
@@ -1186,6 +1205,8 @@ export class Game {
       },
       onBossPhase(e, phase) {
         game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
+        const line = e.bossDef?.phases[phase - 1];
+        if (line) game.hud.transmit(`Transmission — ${e.bossDef!.name}`, line, game.zone.neon2, 8);
         game.trauma = Math.min(1, game.trauma + 0.6);
         audio.play('boss', 0.7);
       },
