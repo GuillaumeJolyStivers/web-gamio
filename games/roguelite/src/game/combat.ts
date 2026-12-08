@@ -14,7 +14,7 @@ export class Combat {
   aimDir(spread: number): THREE.Vector3 {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.g.camera.quaternion);
     // visée assistée tactile
-    if (this.g.input.touchMode) {
+    if (this.g.input.touchMode || this.g.input.pad.active) {
       let best: Enemy | null = null;
       let bestDot = Math.cos(0.12);
       const tmp = new THREE.Vector3();
@@ -64,12 +64,14 @@ export class Combat {
     g.camera.updateMatrixWorld();
     g.camera.localToWorld(muzzle);
     const heavy = w.kind === 'rail' || w.kind === 'shotgun' || w.kind === 'launcher';
-    g.viewModel!.fire(w.kind === 'rail' ? 1.2 : w.kind === 'shotgun' ? 1 : w.kind === 'launcher' ? 0.8 : w.kind === 'plasma' ? 0.05 : 0.35);
+    g.viewModel!.fire(w.kind === 'rail' ? 1.5 : w.kind === 'shotgun' ? 1.35 : w.kind === 'launcher' ? 1.1 : w.kind === 'plasma' ? 0.08 : w.kind === 'minigun' ? 0.28 : 0.5);
     if (w.kind !== 'plasma') g.muzzleLight.intensity = (heavy ? 60 : 25) * (g.meta.settings.reduceFlashes ? 0.3 : 1);
-    p.kick += w.recoil * (0.6 + Math.random() * 0.4) * (1 - 0.4 * g.player.aimK);
-    p.pitch += w.recoil * 0.15;
-    p.yaw += (Math.random() - 0.5) * w.recoil * 0.5;
-    g.trauma = Math.min(1, g.trauma + (heavy ? 0.25 : 0.06));
+    // recul plus marqué : relèvement, dérive latérale, secousse
+    p.kick += w.recoil * (0.9 + Math.random() * 0.5) * (1 - 0.4 * g.player.aimK);
+    p.pitch += w.recoil * 0.24 * (1 - 0.35 * g.player.aimK);
+    p.yaw += (Math.random() - 0.5) * w.recoil * 0.8;
+    g.trauma = Math.min(1, g.trauma + (heavy ? 0.32 : 0.08));
+    g.input.pad.rumble(heavy ? 0.55 : 0.12, heavy ? 140 : 50);
     audio.play(w.kind);
     this.alertNearby(origin, 18);
 
@@ -119,6 +121,31 @@ export class Combat {
     } else if (firstHit && s.chainChance > 0 && Math.random() < s.chainChance / pellets) {
       this.chainFrom(firstHit, dmg * 0.6, 1);
     }
+  }
+
+  /** Un ennemi visible est-il sous le réticule (tir automatique) ? */
+  enemyInSights(): boolean {
+    const g = this.g;
+    const cam = g.camera;
+    const o = cam.position;
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    const range = Math.min(80, g.arsenal.weapon.range ?? 60);
+    const tmp = new THREE.Vector3();
+    let best = Infinity;
+    for (const e of g.enemies) {
+      if (e.dead || e.hidden || e.spawnT > 0) continue;
+      e.bodyCenter(tmp);
+      if (tmp.distanceToSquared(o) > range * range) continue;
+      let t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, tmp.x, tmp.y, tmp.z, e.bodyR * 1.15);
+      if (t < 0) {
+        e.headCenter(tmp);
+        t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, tmp.x, tmp.y, tmp.z, e.headR * 1.4);
+      }
+      if (t >= 0 && t < best) best = t;
+    }
+    if (best === Infinity) return false;
+    const wall = raycastWorld(g.level!, o.x, o.y, o.z, d.x, d.y, d.z, best + 0.5, g.zone.ceiling ? g.zone.wallHeight : 0);
+    return wall.dist >= best;
   }
 
   /** Tir instantané le long d'un rayon (perforation possible). */
@@ -398,6 +425,7 @@ export class Combat {
       if (p.shield <= 0) audio.play('shieldBreak');
     }
     p.hp -= dmg;
+    this.g.input.pad.rumble(0.25 + Math.min(0.6, dmg / Math.max(1, s.maxHp) * 3), 160);
     const rs = this.g.run!.stats;
     rs.damageTaken += dmg;
     rs.dmgBy = rs.dmgBy ?? {};

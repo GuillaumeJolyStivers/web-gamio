@@ -75,6 +75,13 @@ export interface Level {
   specials: Special[];
   teleporters: { x: number; z: number }[];
   doors: Door[];
+  /** Tyroliennes extérieures : remplacent certains couloirs (station). */
+  ziplines: Zipline[];
+}
+
+export interface Zipline {
+  a: { x: number; z: number; room: number };
+  b: { x: number; z: number; room: number };
 }
 
 export interface GenOptions {
@@ -90,6 +97,7 @@ export interface GenOptions {
   extraKinds?: EnemyKind[]; // ennemis propres à la zone
   ambushChance?: number; // probabilité qu'une salle de combat soit une embuscade (sas)
   themes?: { id: string; layout: string; weight: number }[]; // thèmes de salle de la zone
+  ziplines?: number; // nombre max de couloirs remplacés par des tyroliennes extérieures
 }
 
 export function cellCenter(i: number, j: number) {
@@ -198,6 +206,49 @@ function tryGenerate(opts: GenOptions): Level | null {
 
   for (const r of rooms) carveRoom(r);
 
+  // Tyroliennes : quelques liaisons longues passent par l'extérieur au lieu d'un couloir.
+  // Tirage séparé pour ne pas perturber le reste de la génération.
+  const zipEdges = new Set<string>();
+  const zipPads: { a: { i: number; j: number; room: number }; b: { i: number; j: number; room: number } }[] = [];
+  const reserved = new Set<number>();
+  const zipLink = new Map<number, number>();
+  if (opts.ziplines && !opts.boss) {
+    const zr = new Rng(opts.seed ^ 0x2b1d);
+    const span = (a: Room, b: Room) => Math.abs(a.x + a.w / 2 - b.x - b.w / 2) + Math.abs(a.y + a.h / 2 - b.y - b.h / 2);
+    const cands: [Room, Room][] = [];
+    for (const a of rooms) for (const bid of a.links) if (a.id < bid && span(a, rooms[bid]) >= 11) cands.push([a, rooms[bid]]);
+    zr.shuffle(cands);
+    const used = new Set<number>();
+    for (const [a, b] of cands) {
+      if (zipPads.length >= opts.ziplines) break;
+      if (used.has(a.id) || used.has(b.id)) continue; // une seule tyrolienne par salle
+      // case de bord de salle tournée vers l'autre salle
+      const pad = (r: Room, o: Room) => {
+        const ti = Math.floor(o.x + o.w / 2);
+        const tj = Math.floor(o.y + o.h / 2);
+        const dx = ti - (r.x + r.w / 2);
+        const dz = tj - (r.y + r.h / 2);
+        let i = Math.floor(r.x + r.w / 2);
+        let j = Math.floor(r.y + r.h / 2);
+        if (Math.abs(dx) * r.h > Math.abs(dz) * r.w) i = dx > 0 ? r.x + r.w - 1 : r.x;
+        else j = dz > 0 ? r.y + r.h - 1 : r.y;
+        return { i, j, room: r.id };
+      };
+      const pa = pad(a, b);
+      const pb = pad(b, a);
+      used.add(a.id);
+      used.add(b.id);
+      zipEdges.add(`${a.id}-${b.id}`);
+      zipPads.push({ a: pa, b: pb });
+      const ka = pa.j * w + pa.i;
+      const kb = pb.j * w + pb.i;
+      zipLink.set(ka, kb);
+      zipLink.set(kb, ka);
+      reserved.add(ka);
+      reserved.add(kb);
+    }
+  }
+
   // Couloirs en L entre les centres des salles reliées
   const carved = new Set<string>();
   for (const a of rooms)
@@ -205,6 +256,7 @@ function tryGenerate(opts: GenOptions): Level | null {
       const key = a.id < bid ? `${a.id}-${bid}` : `${bid}-${a.id}`;
       if (carved.has(key)) continue;
       carved.add(key);
+      if (zipEdges.has(key)) continue;
       const b = rooms[bid];
       const ax = Math.floor(a.x + a.w / 2);
       const ay = Math.floor(a.y + a.h / 2);
@@ -255,6 +307,11 @@ function tryGenerate(opts: GenOptions): Level | null {
         if (d[n] >= 0 || cells[n] !== Cell.Floor) continue;
         d[n] = d[c] + 1;
         q.push(n);
+      }
+      const z = zipLink.get(c);
+      if (z !== undefined && d[z] < 0) {
+        d[z] = d[c] + 6;
+        q.push(z);
       }
     }
     return d;
@@ -332,6 +389,7 @@ function tryGenerate(opts: GenOptions): Level | null {
   const inRect = (r: Room, i: number, j: number) => i >= r.x && j >= r.y && i < r.x + r.w && j < r.y + r.h;
   const nearCenter = (r: Room, i: number, j: number) => {
     const c = center(r);
+    if (reserved.has(j * w + i)) return true; // pad de tyrolienne
     return Math.abs(i - c.i) + Math.abs(j - c.j) <= 1;
   };
   /** Pose un obstacle si la case est libre, hors passage, et que tout reste accessible. */
@@ -468,7 +526,7 @@ function tryGenerate(opts: GenOptions): Level | null {
   const freeCells = (r: Room) => {
     const out: { i: number; j: number }[] = [];
     for (let j = r.y; j < r.y + r.h; j++)
-      for (let i = r.x; i < r.x + r.w; i++) if (cells[j * w + i] === Cell.Floor) out.push({ i, j });
+      for (let i = r.x; i < r.x + r.w; i++) if (cells[j * w + i] === Cell.Floor && !reserved.has(j * w + i)) out.push({ i, j });
     return rng.shuffle(out);
   };
   const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...(opts.extraKinds ?? [])];
@@ -615,12 +673,22 @@ function tryGenerate(opts: GenOptions): Level | null {
     specials,
     teleporters,
     doors,
+    ziplines: zipPads.map(z => ({ a: { ...cellCenter(z.a.i, z.a.j), room: z.a.room }, b: { ...cellCenter(z.b.i, z.b.j), room: z.b.room } })),
   };
 }
 
 // Champ de distance BFS (8 directions sans couper les coins) pour la navigation des ennemis.
-export function flowField(level: Level, si: number, sj: number, maxDist = 40): Int16Array {
+export function flowField(level: Level, si: number, sj: number, maxDist = 40, zips = false): Int16Array {
   const { w, h, cells } = level;
+  // option : les tyroliennes relient leurs deux pads (navigation du joueur automatique)
+  const link = new Map<number, number>();
+  if (zips)
+    for (const z of level.ziplines ?? []) {
+      const ka = Math.floor(z.a.z / CELL) * w + Math.floor(z.a.x / CELL);
+      const kb = Math.floor(z.b.z / CELL) * w + Math.floor(z.b.x / CELL);
+      link.set(ka, kb);
+      link.set(kb, ka);
+    }
   const d = new Int16Array(w * h).fill(-1);
   if (si < 0 || sj < 0 || si >= w || sj >= h) return d;
   const q = new Int32Array(w * h);
@@ -645,6 +713,11 @@ export function flowField(level: Level, si: number, sj: number, maxDist = 40): I
         d[n] = d[c] + 1;
         q[tail++] = n;
       }
+    const z = link.get(c);
+    if (z !== undefined && d[z] < 0) {
+      d[z] = d[c] + 1;
+      q[tail++] = z;
+    }
   }
   return d;
 }

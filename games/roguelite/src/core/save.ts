@@ -23,8 +23,25 @@ export const DEFAULT_KEYS: Record<Action, string> = {
   sprint: 'ShiftLeft', crouch: 'KeyC', reload: 'KeyR', ability: 'KeyE', grenade: 'KeyG', swap: 'KeyQ', interact: 'KeyF', map: 'Tab', pause: 'KeyP',
 };
 
+/** Actions de la manette (déplacement et visée aux sticks). */
+export type PadAction = 'fire' | 'aim' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'pause';
+
+export const PAD_LABELS: Record<PadAction, string> = {
+  fire: 'Tirer', aim: 'Viser à la mire', jump: 'Sauter', sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger',
+  ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', pause: 'Pause',
+};
+
+/** Disposition « standard » (Xbox / PlayStation) : index des boutons de la Gamepad API. */
+export const DEFAULT_PAD: Record<PadAction, number> = {
+  fire: 7, aim: 6, jump: 0, interact: 1, reload: 2, swap: 3, grenade: 4, ability: 5,
+  map: 8, pause: 9, sprint: 10, crouch: 11,
+};
+
 export interface Settings {
   keys: Record<Action, string>;
+  padMap: Record<PadAction, number>;
+  padSens: number; // sensibilité du stick de visée
+  touchLayout: Record<string, { x: number; y: number; s: number }>; // disposition tactile personnalisée
   sensitivity: number;
   fov: number;
   quality: 'auto' | 'bas' | 'moyen' | 'haut';
@@ -38,12 +55,17 @@ export interface Settings {
   threats: boolean;
   aimToggle: boolean; // visée à la mire : basculer au lieu de maintenir
   retro: boolean; // style PS1 : tremblement des sommets et tramage
+  ziplines: boolean; // tyroliennes extérieures à la place de certains couloirs (station)
+  autoFire: boolean; // tactile : tir automatique quand un ennemi est sous le réticule
+  touchSens: number; // tactile : sensibilité du glisser
   musicVolume: number;
   cosmetic: { weapon: string; hud: string };
 }
 
 export interface MetaSave {
   v: 1;
+  /** Version du schéma (migrations successives, jamais de remise à zéro). */
+  schema?: number;
   classes: Record<ClassId, ClassProgress>;
   artifacts: Record<string, number>; // id -> niveau
   cores: number;
@@ -124,7 +146,7 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { keys: { ...DEFAULT_KEYS }, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
+    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, ziplines: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
     tutorial: {},
     codex: {},
     logs: [],
@@ -151,17 +173,50 @@ function write(key: string, value: unknown) {
   }
 }
 
+/** Version actuelle du schéma de sauvegarde. */
+export const SAVE_SCHEMA = 2;
+
+const isMeta = (m: unknown): m is MetaSave => !!m && typeof m === 'object' && typeof (m as MetaSave).classes === 'object';
+
+/**
+ * Chargement tolérant : la sauvegarde survit à toutes les versions du jeu.
+ * Aucune sauvegarde n'est jamais écartée pour une question de version : les champs
+ * manquants prennent leur valeur par défaut, les champs inconnus sont conservés, et une
+ * copie de secours (meta.bak) prend le relais si la sauvegarde principale est illisible.
+ */
 export function loadMeta(): MetaSave {
   const d = defaultMeta();
-  const m = read<MetaSave>('meta');
-  if (!m || m.v !== 1) return d;
-  // Fusion défensive avec les valeurs par défaut
-  return migrateCodex({
+  let m = read<MetaSave>('meta');
+  if (!isMeta(m)) m = read<MetaSave>('meta.bak');
+  if (!isMeta(m)) return d;
+  const merged = normalizeMeta(m, d);
+  write('meta.bak', merged); // copie de secours de la dernière sauvegarde lisible
+  return merged;
+}
+
+const num = (v: unknown, def: number) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
+
+function normalizeMeta(m: MetaSave, d: MetaSave): MetaSave {
+  const classes = { ...d.classes } as MetaSave['classes'];
+  for (const id of Object.keys(m.classes ?? {}) as ClassId[]) {
+    const c = m.classes[id];
+    if (!c || typeof c !== 'object') continue;
+    classes[id] = { ...d.classes[id], ...c, level: Math.max(1, num(c.level, 1)), xp: num(c.xp, 0), ranks: { ...(c.ranks ?? {}) } };
+  }
+  const st = { ...d.settings, ...(m.settings ?? {}) } as Settings;
+  for (const k of Object.keys(d.settings) as (keyof Settings)[]) {
+    const dv = d.settings[k];
+    if (typeof dv === 'number') (st as unknown as Record<string, number>)[k] = num(st[k], dv);
+    else if (typeof dv === 'boolean' && typeof st[k] !== 'boolean') (st as unknown as Record<string, unknown>)[k] = dv;
+  }
+  return migrate({
     ...d,
     ...m,
-    classes: { ...d.classes, ...m.classes },
+    v: 1,
+    cores: num(m.cores, 0),
+    classes,
     best: { ...d.best, ...m.best },
-    settings: { ...d.settings, ...m.settings, keys: { ...DEFAULT_KEYS, ...(m.settings?.keys ?? {}) } },
+    settings: { ...st, keys: { ...DEFAULT_KEYS, ...(m.settings?.keys ?? {}) }, padMap: { ...DEFAULT_PAD, ...(m.settings?.padMap ?? {}) }, touchLayout: { ...(m.settings?.touchLayout ?? {}) }, cosmetic: { ...d.settings.cosmetic, ...(m.settings?.cosmetic ?? {}) } },
     tutorial: { ...m.tutorial },
     codex: { ...m.codex },
     logs: [...(m.logs ?? [])],
@@ -171,6 +226,17 @@ export function loadMeta(): MetaSave {
     artifacts: { ...m.artifacts },
     unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
   });
+}
+
+/** Migrations successives du schéma (on ne revient jamais en arrière). */
+function migrate(m: MetaSave): MetaSave {
+  let v = m.schema ?? 1;
+  if (v < 2) {
+    migrateCodex(m);
+    v = 2;
+  }
+  m.schema = Math.max(v, SAVE_SCHEMA);
+  return m;
 }
 
 /** Anciennes entrées « boss » du codex (un boss par zone) → premier hôte de chaque zone. */
@@ -192,7 +258,16 @@ export function saveMeta(m: MetaSave) {
 
 export function loadRun(): RunSave | null {
   const r = read<RunSave>('run');
-  return r && r.v === 1 ? r : null;
+  // run en cours : acceptée quelle que soit la version, champs manquants complétés
+  if (!r || typeof r !== 'object' || !r.classId || !r.zone || typeof r.floor !== 'number') return null;
+  return {
+    ...r,
+    v: 1,
+    seed: num(r.seed, 1),
+    hp: Math.min(1, Math.max(0.05, num(r.hp, 1))),
+    implants: { ...(r.implants ?? {}) },
+    stats: { ...emptyRunStats(), ...(r.stats ?? {}) },
+  };
 }
 
 export function saveRun(r: RunSave) {
@@ -228,12 +303,13 @@ export function exportSave(m: MetaSave): string {
 export function importSave(code: string): boolean {
   try {
     const raw = code.trim();
-    if (!raw.startsWith('NP1:')) return false;
-    const bin = atob(raw.slice(4));
+    const head = /^NP\d+:/.exec(raw);
+    if (!head) return false;
+    const bin = atob(raw.slice(head[0].length));
     const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
     const m = JSON.parse(new TextDecoder().decode(bytes)) as MetaSave;
-    if (m.v !== 1 || !m.classes || !m.settings) return false;
-    write('meta', m);
+    if (!isMeta(m)) return false;
+    write('meta', normalizeMeta(m, defaultMeta()));
     write('best', m.bestScore ?? 0);
     return true;
   } catch {

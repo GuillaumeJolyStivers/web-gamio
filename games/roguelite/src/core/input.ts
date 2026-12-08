@@ -1,4 +1,6 @@
-// Entrées clavier/souris (pointer lock) et tactiles (joystick + glisser pour viser).
+import { Gamepads } from './gamepad';
+
+// Entrées clavier/souris (pointer lock), tactiles (joystick + glisser pour viser) et manettes.
 // Les touches utilisent e.code (position physique) : ZQSD en AZERTY = WASD en QWERTY.
 
 export class Input {
@@ -14,6 +16,10 @@ export class Input {
   moveY = 0;
   touchFire = false;
   touchAim = false;
+  /** Sensibilité du glisser tactile (réglage). */
+  touchSens = 1;
+  private fireId: number | null = null;
+  private fireLast = { x: 0, y: 0 };
   private stickId: number | null = null;
   private stickOrigin = { x: 0, y: 0 };
   private lookId: number | null = null;
@@ -25,7 +31,10 @@ export class Input {
   spikes = 0;
   locked = false;
 
+  pad: Gamepads;
+
   constructor(private canvas: HTMLCanvasElement, private touchLayer: HTMLElement) {
+    this.pad = new Gamepads(this);
     window.addEventListener('keydown', e => {
       if (e.code === 'Tab') e.preventDefault();
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
@@ -180,11 +189,41 @@ export class Input {
         if (knob) knob.style.transform = `translate(${dx}px, ${dy}px)`;
       } else if (t.identifier === this.lookId) {
         e.preventDefault();
-        this.lookX += (t.clientX - this.lookLast.x) * 2.2;
-        this.lookY += (t.clientY - this.lookLast.y) * 2.2;
+        this.lookX += (t.clientX - this.lookLast.x) * 2.2 * this.touchSens;
+        this.lookY += (t.clientY - this.lookLast.y) * 2.2 * this.touchSens;
         this.lookLast = { x: t.clientX, y: t.clientY };
+      } else if (t.identifier === this.fireId) {
+        // glisser le doigt posé sur TIR fait viser en même temps
+        e.preventDefault();
+        this.lookX += (t.clientX - this.fireLast.x) * 2.2 * this.touchSens;
+        this.lookY += (t.clientY - this.fireLast.y) * 2.2 * this.touchSens;
+        this.fireLast = { x: t.clientX, y: t.clientY };
       }
     }
+  }
+
+  /** Bouton de tir : maintenu = tir, et le doigt peut glisser pour viser. */
+  bindFire(el: HTMLElement) {
+    el.addEventListener('touchstart', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      this.fireId = t.identifier;
+      this.fireLast = { x: t.clientX, y: t.clientY };
+      this.touchFire = true;
+      el.classList.add('down');
+    }, { passive: false });
+    const up = (e: TouchEvent) => {
+      for (const t of Array.from(e.changedTouches)) {
+        if (t.identifier !== this.fireId) continue;
+        e.preventDefault();
+        this.fireId = null;
+        this.touchFire = false;
+        el.classList.remove('down');
+      }
+    };
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('touchcancel', up, { passive: false });
   }
 
   private onTouchEnd(e: TouchEvent) {
@@ -246,5 +285,6 @@ export class Input {
     this.lookId = null;
     this.moveX = this.moveY = 0;
     this.touchFire = false;
+    this.fireId = null;
   }
 }

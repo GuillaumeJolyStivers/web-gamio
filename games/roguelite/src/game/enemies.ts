@@ -3,6 +3,11 @@ import type { BossDef, BossPattern } from '../data/bosses';
 import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
 import { CELL, Cell, cellAt, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { collideCircle, lineOfSight } from '../world/physics';
+
+const ELITE_GLOW = new THREE.Color(0xffd400);
+const WHITE = new THREE.Color(1, 1, 1);
+/** Intensité des néons ennemis hors attaque (1 = plein éclat, qui « bave » avec le bloom). */
+const GLOW_IDLE = 0.4;
 import type { ZoneDef } from '../data/zones';
 
 interface KindDef {
@@ -143,6 +148,9 @@ export class Enemy {
     public bossDef?: BossDef,
   ) {
     this.def = KINDS[kind];
+    // colons de la colonie (contaminé, piégé) : humanoïdes voûtés, pas des rampants au ras du sol
+    if (zone.style === 'colonie' && (kind === 'rusher' || kind === 'kamikaze'))
+      this.def = { ...this.def, bodyY: 1.2, bodyR: 0.52, headY: kind === 'rusher' ? 1.7 : 1.74, headR: 0.24, headF: kind === 'rusher' ? 0.34 : 0.19 };
     this.scale = elite && kind !== 'boss' ? 1.2 : 1;
     this.maxHp = this.hp = this.def.hp * hpMult * (elite && kind !== 'boss' ? 2.6 : 1);
     this.dmg = this.def.dmg * dmgMult * (elite && kind !== 'boss' ? 1.3 : 1);
@@ -278,10 +286,11 @@ export class Enemy {
       a.rotation.x = -wind * 0.8 + Math.sin(this.animT * 2) * 0.05;
     });
     // télégraphie : l'œil s'illumine avant de tirer
-    const charge = this.attackT < 0.45 && this.hasLos ? 1 - this.attackT / 0.45 : 0;
-    const base = this.elite && this.kind !== 'boss' ? new THREE.Color(0xffd400) : null;
-    if (base) m.glowMat.color.copy(base).lerp(new THREE.Color(1, 1, 1), charge * 0.7);
-    else m.glowMat.color.copy(this.shotColor).lerp(new THREE.Color(1, 1, 1), charge * 0.7);
+    const charge = this.attackT < 0.45 && this.hasLos ? Math.min(1, Math.max(0, 1 - this.attackT / 0.45)) : 0;
+    // néons tamisés au repos (sous le seuil du bloom) : seule la télégraphie brille
+    m.glowMat.color.copy(this.elite && this.kind !== 'boss' ? ELITE_GLOW : this.shotColor)
+      .multiplyScalar(GLOW_IDLE + (1 - GLOW_IDLE) * charge)
+      .lerp(WHITE, charge * 0.6);
 
     const bob = this.def.hover > 0 ? Math.sin(this.animT * 2.2) * 0.25 : Math.abs(Math.sin(walk)) * 0.05 * Math.min(1, speed);
     m.root.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
@@ -701,7 +710,7 @@ export class Enemy {
     this.model.root.add(ring);
     this.model.spinners.push(ring);
     if (a === 'miroir') {
-      this.bubble = new THREE.Mesh(new THREE.SphereGeometry(this.bodyR * 1.6 / this.scale, 16, 12), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.bubble = new THREE.Mesh(new THREE.SphereGeometry(this.bodyR * 1.6 / this.scale, 16, 12), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
       this.bubble.position.y = this.def.bodyY + this.def.hover * 0;
       this.bubble.visible = false;
       this.model.root.add(this.bubble);

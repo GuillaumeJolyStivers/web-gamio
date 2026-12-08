@@ -444,8 +444,9 @@ export class RunEvents {
       if (it.kind === 'teleport' || it.used) continue;
       if (Math.hypot(p.pos.x - it.x, p.pos.z - it.z) < 2.2) this.near = it;
     }
-    const wpk = !this.near && g.arsenal.secondary ? g.loot.nearWeapon() : null;
-    const label = this.near ? LABELS[this.near.kind as SpecialKind] : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
+    const zip = !this.near && !g.zip.ride ? g.zip.padNear(p.pos.x, p.pos.z) : null;
+    const wpk = !this.near && !zip && g.arsenal.secondary ? g.loot.nearWeapon() : null;
+    const label = this.near ? LABELS[this.near.kind as SpecialKind] : zip ? 'S\'accrocher à la tyrolienne' : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
     if (label) {
       const key = g.input.touchMode ? '' : `<kbd>${keyName(g.meta.settings.keys.interact)}</kbd> `;
       this.promptEl.innerHTML = `${key}${label}`;
@@ -457,7 +458,8 @@ export class RunEvents {
       this.useBtn.classList.add('hidden');
     }
     if (g.input.wasPressed(g.meta.settings.keys.interact, 'act:interact')) {
-      if (wpk) g.loot.takeWeapon(wpk);
+      if (zip) g.zip.start(zip.from, zip.to);
+      else if (wpk) g.loot.takeWeapon(wpk);
       else this.interact();
     }
     // téléporteurs

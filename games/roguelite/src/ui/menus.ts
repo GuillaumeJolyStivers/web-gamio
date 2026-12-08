@@ -10,7 +10,9 @@ import { RARITY_COLORS, RARITY_NAMES, implantById, type ImplantDef } from '../da
 import { LOGS, type PactDef, type ShopOffer } from '../data/run-events';
 import { weaponById } from '../data/weapons';
 import { availablePoints, buyNode, computeStats, extractionBonus, formatTime, nodeState, resetTree } from '../core/progression';
-import { loadRun, resetAll, saveMeta, clearRun, exportSave, importSave, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/save';
+import { loadRun, resetAll, saveMeta, clearRun, exportSave, importSave, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_PAD, PAD_LABELS, type Action, type PadAction } from '../core/save';
+import { padButtonName } from '../core/gamepad';
+import { applyTouchLayout, editTouchLayout } from './touchLayout';
 import { audio } from '../core/audio';
 import { keyName } from './keys';
 import { music } from '../core/music';
@@ -451,9 +453,18 @@ export class Menus {
         <h3>Touches <small>(position physique : ZQSD en AZERTY = WASD en QWERTY)</small></h3>
         <div class="keys">${(Object.keys(ACTION_LABELS) as Action[]).map(a => `<button class="keybind" data-act="${a}"><span>${ACTION_LABELS[a]}</span><kbd>${keyName(s.keys[a])}</kbd></button>`).join('')}</div>
         <div class="row"><button class="btn small" id="b-keyreset">Touches par défaut</button></div>
+        <h3>Manette <small>(disposition standard Xbox / PlayStation ; sticks : déplacement et visée)</small></h3>
+        <label class="opt">Sensibilité manette <input type="range" id="o-psens" min="0.3" max="2.5" step="0.05" value="${s.padSens}"><output>${Math.round(s.padSens * 100)} %</output></label>
+        <div class="keys">${(Object.keys(PAD_LABELS) as PadAction[]).map(a => `<button class="keybind" data-pad="${a}"><span>${PAD_LABELS[a]}</span><kbd>${padButtonName(s.padMap[a])}</kbd></button>`).join('')}</div>
+        <div class="row"><button class="btn small" id="b-padreset">Manette par défaut</button></div>
+        <h3>Commandes tactiles</h3>
+        <div class="row"><button class="btn small" id="b-touchlayout">Modifier la disposition des boutons</button><button class="btn small" id="b-touchreset">Disposition par défaut</button></div>
         <h3>Accessibilité</h3>
         <label class="opt">Secousses d'écran <input type="range" id="o-shake" min="0" max="1" step="0.05" value="${s.shake}"><output>${Math.round(s.shake * 100)} %</output></label>
-        <label class="opt">Visée assistée (tactile) <input type="range" id="o-aim" min="0" max="1" step="0.05" value="${s.aimAssist}"><output>${Math.round(s.aimAssist * 100)} %</output></label>
+        <label class="opt">Visée assistée (tactile, manette) <input type="range" id="o-aim" min="0" max="1" step="0.05" value="${s.aimAssist}"><output>${Math.round(s.aimAssist * 100)} %</output></label>
+        <label class="opt">Sensibilité tactile <input type="range" id="o-tsens" min="0.4" max="2.5" step="0.05" value="${s.touchSens}"><output>${Math.round(s.touchSens * 100)} %</output></label>
+        <label class="opt">Tyroliennes extérieures (station) : certains couloirs passent par l'extérieur, en apesanteur <input type="checkbox" id="o-zip" ${s.ziplines !== false ? 'checked' : ''}></label>
+        <label class="opt">Tir automatique (tactile) : tire quand un ennemi est sous le réticule <input type="checkbox" id="o-autofire" ${s.autoFire ? 'checked' : ''}></label>
         <label class="opt">Réduire les flashs lumineux <input type="checkbox" id="o-flash" ${s.reduceFlashes ? 'checked' : ''}></label>
         <label class="opt">Projectiles ennemis haute visibilité <input type="checkbox" id="o-shots" ${s.visibleShots ? 'checked' : ''}></label>
         <label class="opt">Indicateurs de menace (flèches, lasers) <input type="checkbox" id="o-threats" ${s.threats ? 'checked' : ''}></label>
@@ -482,6 +493,11 @@ export class Menus {
       s.retro = (document.getElementById('o-retro') as HTMLInputElement).checked;
       s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
       s.aimAssist = Number((document.getElementById('o-aim') as HTMLInputElement).value);
+      s.padSens = Number((document.getElementById('o-psens') as HTMLInputElement).value);
+      s.touchSens = Number((document.getElementById('o-tsens') as HTMLInputElement).value);
+      s.autoFire = (document.getElementById('o-autofire') as HTMLInputElement).checked;
+      s.ziplines = (document.getElementById('o-zip') as HTMLInputElement).checked;
+      this.game.input.touchSens = s.touchSens;
       s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;
       s.visibleShots = (document.getElementById('o-shots') as HTMLInputElement).checked;
       s.threats = (document.getElementById('o-threats') as HTMLInputElement).checked;
@@ -534,6 +550,35 @@ export class Menus {
       saveMeta(meta);
       this.options(back);
     });
+    // remappage manette : le prochain bouton pressé est attribué (échange en cas de conflit)
+    this.bind('[data-pad]', el => {
+      const act = el.dataset.pad as PadAction;
+      el.classList.add('wait');
+      el.querySelector('kbd')!.textContent = 'Bouton…';
+      this.game.input.pad.capture = btn => {
+        const other = (Object.keys(s.padMap) as PadAction[]).find(a => a !== act && s.padMap[a] === btn);
+        if (other) s.padMap[other] = s.padMap[act];
+        s.padMap[act] = btn;
+        saveMeta(meta);
+        this.options(back);
+      };
+    });
+    this.bind('#b-padreset', () => {
+      s.padMap = { ...DEFAULT_PAD };
+      saveMeta(meta);
+      this.options(back);
+    });
+    this.bind('#b-touchlayout', () => {
+      editTouchLayout(s, () => {
+        saveMeta(meta);
+        this.options(back);
+      });
+    });
+    this.bind('#b-touchreset', () => {
+      s.touchLayout = {};
+      applyTouchLayout(s.touchLayout);
+      saveMeta(meta);
+    });
     this.onKey = e => {
       if (this.capturing) {
         e.preventDefault();
@@ -565,6 +610,7 @@ export class Menus {
         <h1>Pause</h1>
         <p class="sub">${esc(g.zone.name)} — étage ${run.floor} · ${formatTime(run.stats.time)}</p>
         <div class="statline">${statSummary(g.stats)}</div>
+        ${music.current ? `<p class="sub">♪ ${esc(music.current)}</p>` : ''}
         <div class="menu-col">
           <button class="btn primary" id="b-resume">Reprendre</button>
           <button class="btn" id="b-opt">Options</button>
