@@ -364,6 +364,10 @@ export class RunEvents {
       g.openOverlay();
       g.events.onTerminal(log.title, log.text, idx >= 0, () => g.closeOverlay());
     } else if (it.kind === 'challenge') {
+      if (g.coop.isGuest && g.coop.active) {
+        g.hud.notify('En coopération, seul l\'hôte peut lancer un défi', '#ff3355', 2.5);
+        return;
+      }
       it.used = true;
       it.glow.color.setHex(0x441018);
       const room = g.level!.roomOf[worldToCell(it.x, it.z).j * g.level!.w + worldToCell(it.x, it.z).i];

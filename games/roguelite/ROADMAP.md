@@ -164,6 +164,15 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] **Récit** : chaque boss est un hôte de la Dérive — présentation à l'entrée en combat, transmissions à 66 % et 33 % de PV (encart discret), **archive** récupérée à la mort et conservée au codex (« Hôtes de la Dérive »)
 - [x] Canon : la Dérive est une infection micro-organique qui conserve le savoir de ses hôtes et s'en sert pour détourner les systèmes informatiques ; premier contact, origine et objectif inconnus
 
+### v1.4 — Coopération, manette, station orbitale · *terminée*
+- [x] **Coopération 2 à 4 joueurs** hébergée par un joueur (WebRTC, codes échangés à la main), à terre / réanimation, progression propre à chacun, artefacts au premier qui les prend
+- [x] **Manette** (remappable, menus au pad, vibrations) ; **tactile** : viser en tirant, tir automatique, disposition des boutons modifiable
+- [x] **Recharges animées** par arme (chargeur, barillet, cartouches une à une, cellule…) et selon la vitesse de rechargement ; sons d'armes plus percutants, recul accru
+- [x] **Musiques** : six morceaux darksynth / cyberwave / darkwave / synthwave noire / industriel / boss
+- [x] **Station** : baies vitrées sur Thessa-IV en orbite basse ; **tyroliennes extérieures** en apesanteur
+- [x] Lisibilité : néons ennemis tamisés hors attaque, bloom adouci ; collisions des accessoires muraux ; butin ramassé automatiquement après nettoyage ; soins et munitions −40 %
+- [x] Hitbox du colon contaminé ; sauvegardes conservées d'une version à l'autre (migrations, secours)
+
 ---
 
 ## 3. Décisions déjà prises

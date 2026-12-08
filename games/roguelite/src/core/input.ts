@@ -36,6 +36,7 @@ export class Input {
   constructor(private canvas: HTMLCanvasElement, private touchLayer: HTMLElement) {
     this.pad = new Gamepads(this);
     window.addEventListener('keydown', e => {
+      if ((e as KeyboardEvent & { padNav?: boolean }).padNav) return; // « retour » de la manette dans les menus
       if (e.code === 'Tab') e.preventDefault();
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);

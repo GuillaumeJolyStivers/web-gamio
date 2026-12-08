@@ -77,6 +77,16 @@ export interface Level {
   doors: Door[];
   /** Tyroliennes extérieures : remplacent certains couloirs (station). */
   ziplines: Zipline[];
+  /** Obstacles fins posés contre les murs (accessoires muraux), ajoutés à la construction. */
+  obstacles?: Obstacle[];
+}
+
+export interface Obstacle {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  h: number;
 }
 
 export interface Zipline {
@@ -563,12 +573,13 @@ function tryGenerate(opts: GenOptions): Level | null {
     }
     if (r.type === 'loot' && free.length > 3) {
       if (opts.floor >= 2 && rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: 'weapon' });
-      if (rng.chance(0.5)) pickups.push({ ...at(free.pop()!), kind: rng.chance(0.5) ? 'ammo' : 'grenade' });
-      pickups.push({ ...at(free.pop()!), kind: 'health' });
+      // soins et munitions réduits de 40 % (grenades inchangées)
+      if (rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: rng.chance(0.375) ? 'ammo' : 'grenade' });
+      if (rng.chance(0.6)) pickups.push({ ...at(free.pop()!), kind: 'health' });
       pickups.push({ ...at(free.pop()!), kind: 'cores' });
-      if (rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: 'health' });
+      if (rng.chance(0.24)) pickups.push({ ...at(free.pop()!), kind: 'health' });
     } else if (r.type === 'combat' && free.length > 1 && rng.chance(0.25)) {
-      pickups.push({ ...at(free.pop()!), kind: rng.chance(0.5) ? 'health' : 'cores' });
+      pickups.push({ ...at(free.pop()!), kind: rng.chance(0.3) ? 'health' : 'cores' });
     }
     if (r.type === 'vault') {
       const c = cellCenter(Math.floor(r.x + r.w / 2), Math.floor(r.y + r.h / 2));

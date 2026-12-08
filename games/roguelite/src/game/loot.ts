@@ -146,12 +146,71 @@ export class Loot {
     audio.play('artifact');
   }
 
+  private clearT = 0;
+  private busy = new Set<number>();
+  private busyNear: { x: number; z: number }[] = [];
+
+  /** Le butin d'une salle est ramassé automatiquement quand plus aucun ennemi ne l'occupe. */
+  private wantsAuto(pk: Pickup) {
+    const g = this.g;
+    if (pk.drop === undefined || pk.kind === 'weapon') return false;
+    if (pk.kind === 'artifact' && g.coop.active) return false; // en coopération : au premier qui le prend
+    if (pk.kind === 'health') return g.p.hp < g.stats.maxHp;
+    if (pk.kind === 'ammo') return !!g.arsenal.secondary;
+    if (pk.kind === 'grenade') return g.arsenal.grenades < g.arsenal.maxGrenades;
+    if (g.coop.downed) return false;
+    return true;
+  }
+
+  private updateCleared(dt: number) {
+    this.clearT -= dt;
+    if (this.clearT > 0) return;
+    this.clearT = 0.3;
+    const lvl = this.g.level!;
+    this.busy.clear();
+    this.busyNear = [];
+    for (const e of this.g.enemies) {
+      if (e.dead) continue;
+      const i = Math.floor(e.pos.x / 4);
+      const j = Math.floor(e.pos.z / 4);
+      const r = i >= 0 && j >= 0 && i < lvl.w && j < lvl.h ? lvl.roomOf[j * lvl.w + i] : -1;
+      if (r >= 0) this.busy.add(r);
+      this.busyNear.push({ x: e.pos.x, z: e.pos.z });
+    }
+  }
+
+  private cleared(pk: Pickup) {
+    if (pk.drop === undefined) return false;
+    if (pk.drop >= 0) return !this.busy.has(pk.drop) && !this.busyNear.some(e => Math.hypot(e.x - pk.x, e.z - pk.z) < 6);
+    return !this.busyNear.some(e => Math.hypot(e.x - pk.x, e.z - pk.z) < 14);
+  }
+
   updatePickups(dt: number) {
     const p = this.g.p;
     const run = this.g.run!;
+    this.updateCleared(dt);
     for (let k = this.g.pickups.length - 1; k >= 0; k--) {
       const pk = this.g.pickups[k];
       pk.t += dt;
+      // salle nettoyée : le butin file vers le joueur (à travers le décor)
+      if (!pk.magnet && pk.t > 0.8 && this.cleared(pk) && this.wantsAuto(pk)) {
+        pk.magnet = true;
+        pk.vel = undefined;
+      }
+      if (pk.magnet) {
+        if (!this.wantsAuto(pk)) pk.magnet = false;
+        else {
+          const tx = p.pos.x - pk.x;
+          const tz = p.pos.z - pk.z;
+          const ty = p.pos.y + 0.9 - pk.y;
+          const dd = Math.hypot(tx, tz, ty) || 1;
+          const sp = Math.min(dd, (10 + pk.t * 6) * dt);
+          pk.x += (tx / dd) * sp;
+          pk.z += (tz / dd) * sp;
+          pk.y += (ty / dd) * sp;
+          pk.t += dt;
+        }
+      }
       if (pk.vel) {
         pk.vel.y -= 14 * dt;
         pk.x += pk.vel.x * dt;
@@ -192,6 +251,7 @@ export class Loot {
           audio.play('pickup');
         } else if (pk.kind === 'artifact') {
           this.collectArtifact();
+          this.g.coop.onArtifactTaken(pk.x, pk.z);
         } else if (pk.kind === 'data') {
           this.g.ev.onDataPicked();
         } else if (pk.kind === 'weapon') {

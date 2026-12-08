@@ -134,7 +134,8 @@ export class Gamepads {
     const screen = document.getElementById('screen');
     if (!screen || !screen.classList.contains('on')) return;
     if (pressed(1) || pressed(9)) {
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+      const ev = Object.assign(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }), { padNav: true });
+      window.dispatchEvent(ev);
       return;
     }
     const items = Array.from(screen.querySelectorAll<HTMLElement>('button, input, select, [data-node], [data-class], [data-zone]')).filter(el => {

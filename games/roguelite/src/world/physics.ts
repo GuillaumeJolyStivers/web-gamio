@@ -123,6 +123,32 @@ export function collideCircle(level: Level, pos: { x: number; z: number }, r: nu
       pos.x = cx + ddx * r;
       pos.z = cz + ddz * r;
     }
+  // accessoires muraux : boîtes alignées sur les axes
+  for (const o of level.obstacles ?? []) {
+    if (y > o.h - 0.05) continue;
+    if (pos.x < o.x0 - r || pos.x > o.x1 + r || pos.z < o.z0 - r || pos.z > o.z1 + r) continue;
+    const cx = Math.max(o.x0, Math.min(pos.x, o.x1));
+    const cz = Math.max(o.z0, Math.min(pos.z, o.z1));
+    let ddx = pos.x - cx;
+    let ddz = pos.z - cz;
+    const d2 = ddx * ddx + ddz * ddz;
+    if (d2 >= r * r) continue;
+    if (d2 < 1e-8) {
+      // centre dans la boîte : sortie par la face la plus proche
+      const opts = [[pos.x - o.x0, 0], [o.x1 - pos.x, 1], [pos.z - o.z0, 2], [o.z1 - pos.z, 3]].sort((a, b) => a[0] - b[0]);
+      const side = opts[0][1];
+      if (side === 0) pos.x = o.x0 - r;
+      else if (side === 1) pos.x = o.x1 + r;
+      else if (side === 2) pos.z = o.z0 - r;
+      else pos.z = o.z1 + r;
+      continue;
+    }
+    const d = Math.sqrt(d2);
+    ddx /= d;
+    ddz /= d;
+    pos.x = cx + ddx * r;
+    pos.z = cz + ddz * r;
+  }
 }
 
 /** Hauteur du sol sous un point (caisses = plateformes). */

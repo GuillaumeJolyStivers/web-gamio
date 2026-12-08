@@ -272,7 +272,58 @@ export class Enemy {
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
     this.yaw += dy * Math.min(1, dt * (this.kind === 'boss' ? 2.5 : 8));
+    this.animateModel(dt);
+  }
 
+  /** Coopération (invité) : l'hôte simule l'ennemi, on interpole et on anime. */
+  remote = false;
+  netPos = new THREE.Vector3();
+  netYaw = 0;
+  netCharge = 0;
+  /** Joueur visé (coopération, côté hôte) : 0 = hôte. */
+  netTarget = 0;
+
+  netUpdate(dt: number) {
+    const m = this.model;
+    this.animT += dt;
+    if (this.dead) {
+      this.deadT += dt;
+      m.root.rotation.z = Math.min(Math.PI / 2, this.deadT * 5) * (this.id % 2 ? 1 : -1);
+      m.root.scale.setScalar(this.scale * Math.max(0.001, 1 - this.deadT * 3));
+      m.root.position.y = this.pos.y - this.deadT * (this.def.hover > 0 ? 6 : 0.8);
+      if (this.def.hover > 0) m.root.position.y = Math.max(0.2, m.root.position.y);
+      return;
+    }
+    if (this.spawnT > 0) {
+      this.spawnT = Math.max(0, this.spawnT - dt);
+      const k = 1 - this.spawnT / 0.5;
+      m.root.scale.setScalar(this.scale * (k < 1 ? 0.2 + 0.8 * (1 - Math.pow(1 - k, 3)) * 1.08 : 1));
+    }
+    if (this.twitch > 0) this.twitch = Math.max(0, this.twitch - dt);
+    if (this.flashT > 0) {
+      this.flashT -= dt;
+      const f = this.flashT > 0 ? Enemy.flashStrength : 0;
+      for (const mat of m.materials) mat.emissive.setRGB(f, f, f);
+    }
+    const k = Math.min(1, dt * 12);
+    const ox = this.pos.x;
+    const oz = this.pos.z;
+    // grand écart (téléportation, premier état) : on saute directement
+    if (this.pos.distanceToSquared(this.netPos) > 64) this.pos.copy(this.netPos);
+    else this.pos.lerp(this.netPos, k);
+    if (dt > 0) this.vel.set((this.pos.x - ox) / dt, 0, (this.pos.z - oz) / dt);
+    let dy = this.netYaw - this.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    this.yaw += dy * k;
+    // télégraphie transmise par l'hôte
+    this.attackT = this.netCharge > 0 ? 0.45 * (1 - this.netCharge) : 9;
+    this.hasLos = this.netCharge > 0 || this.hasLos;
+    this.animateModel(dt);
+  }
+
+  private animateModel(dt: number) {
+    const m = this.model;
     // animation
     const speed = Math.hypot(this.vel.x, this.vel.z);
     const walk = this.animT * (4 + speed * 2);
