@@ -2,10 +2,14 @@ import type { Game, EndReport } from '../game/game';
 import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, type ClassId } from '../data/classes';
 import { ZONES, zoneById, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, artifactUpgradeCost } from '../data/artifacts';
+import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
+import type { EnemyKind } from '../world/levelgen';
 import { RARITY_COLORS, RARITY_NAMES, type ImplantDef } from '../data/implants';
 import { availablePoints, buyNode, computeStats, formatTime, nodeState, resetTree } from '../core/progression';
-import { loadRun, resetAll, saveMeta, clearRun } from '../core/save';
+import { loadRun, resetAll, saveMeta, clearRun, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/save';
 import { audio } from '../core/audio';
+import { keyName } from './keys';
+import { music } from '../core/music';
 import type { Stats } from '../core/stats';
 
 const screen = document.getElementById('screen')!;
@@ -17,8 +21,10 @@ function esc(s: string) {
 export class Menus {
   private selClass: ClassId = 'sentinelle';
   private selZone: ZoneId = 'station';
-  private hangarTab: 'arbre' | 'artefacts' = 'arbre';
+  private hangarTab: 'arbre' | 'artefacts' | 'codex' = 'arbre';
   private report: EndReport | null = null;
+  private selNode: string | null = null;
+  private capturing: Action | null = null;
   private onKey: ((e: KeyboardEvent) => void) | null = null;
 
   constructor(private game: Game) {
@@ -45,6 +51,7 @@ export class Menus {
   // ---------- Titre
   title() {
     this.game.showMenuScene(true);
+    music.start('menu');
     const run = loadRun();
     const meta = this.game.meta;
     const cont = run
@@ -167,12 +174,17 @@ export class Menus {
     const tabs = `<div class="tabs">
       ${CLASSES.map(c => `<button class="tab ${this.hangarTab === 'arbre' && this.selClass === c.id ? 'sel' : ''}" data-tabclass="${c.id}" style="--c:${c.color}">${c.name} <small>niv. ${meta.classes[c.id].level}</small></button>`).join('')}
       <button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>
+      <button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${Object.keys(meta.codex).length}/15</small></button>
     </div>`;
-    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.artifactsHtml();
+    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.artifactsHtml();
     this.show(`<div class="panel wide">${tabs}${body}<div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
     this.bind('[data-tabclass]', el => {
       this.hangarTab = 'arbre';
       this.selClass = el.dataset.tabclass as ClassId;
+      this.hangar(back);
+    });
+    this.bind('#tab-codex', () => {
+      this.hangarTab = 'codex';
       this.hangar(back);
     });
     this.bind('#tab-art', () => {
@@ -180,10 +192,15 @@ export class Menus {
       this.hangar(back);
     });
     this.bind('#b-back', back);
+    // un clic sélectionne le nœud (détail lisible sur mobile), le bouton l'achète
     this.bind('[data-node]', el => {
+      this.selNode = el.dataset.node!;
+      this.hangar(back);
+    });
+    this.bind('#b-buy', () => {
       const c = classById(this.selClass);
-      const node = c.tree.find(n => n.id === el.dataset.node)!;
-      if (buyNode(meta, this.selClass, node)) {
+      const node = c.tree.find(n => n.id === this.selNode);
+      if (node && buyNode(meta, this.selClass, node)) {
         saveMeta(meta);
         audio.play('levelup');
       }
@@ -231,7 +248,7 @@ export class Menus {
       const val = n.value(Math.max(1, r));
       const desc = n.desc.replace('{v}', val);
       const color = n.spec !== undefined ? c.specs[n.spec].color : c.color;
-      return `<button class="node ${st} ${n.keystone ? 'key' : ''}" data-node="${n.id}" style="--x:${n.x};--y:${n.y};--c:${color}" title="${esc(n.name)} — ${esc(desc)}">
+      return `<button class="node ${st} ${n.keystone ? 'key' : ''} ${this.selNode === n.id ? 'picked' : ''}" data-node="${n.id}" style="--x:${n.x};--y:${n.y};--c:${color}" title="${esc(n.name)} — ${esc(desc)}">
         <b>${esc(n.name)}</b><small>${esc(desc)}</small><span class="rank">${r}/${n.maxRank}${n.cost > 1 ? ` · ${n.cost} pts` : ''}</span></button>`;
     }).join('');
     // liens
@@ -249,9 +266,59 @@ export class Menus {
       </div>
       <div class="specs">${specBtns}</div>
       <p class="hint">${prog.level < SPEC_LEVEL ? `Les spécialisations se débloquent au niveau ${SPEC_LEVEL}.` : prog.spec === -1 ? 'Choisissez une spécialisation (changement gratuit à tout moment).' : 'Seuls les nœuds de la spécialisation active s\'appliquent. Changement gratuit.'}</p>
+      ${this.nodeDetail(classId)}
       <div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>${nodes}</div>
       <div class="statline">${statSummary(st)}</div>
       <div class="row"><button class="btn small" id="b-reset">Réinitialiser l'arbre (gratuit)</button></div>`;
+  }
+
+  private nodeDetail(classId: ClassId) {
+    const meta = this.game.meta;
+    const c = classById(classId);
+    const n = c.tree.find(x => x.id === this.selNode) ?? c.tree[0];
+    this.selNode = n.id;
+    const r = meta.classes[classId].ranks[n.id] ?? 0;
+    const st = nodeState(meta, classId, n);
+    const cur = r > 0 ? n.desc.replace('{v}', n.value(r)) : '—';
+    const next = r < n.maxRank ? n.desc.replace('{v}', n.value(r + 1)) : 'Rang maximal';
+    const why: Record<string, string> = {
+      maxed: 'Nœud au rang maximal.',
+      buyable: '',
+      locked: 'Débloquez d\'abord un nœud relié au-dessus.',
+      nopoints: 'Pas assez de points : gagnez des niveaux en jouant des runs.',
+      otherspec: 'Appartient à l\'autre spécialisation (changez-la ci-dessus, gratuitement).',
+      nospec: `Spécialisation requise (niveau ${SPEC_LEVEL}).`,
+    };
+    const color = n.spec !== undefined ? c.specs[n.spec].color : c.color;
+    return `<div class="node-detail" style="--c:${color}">
+      <div><b>${esc(n.name)}</b>${n.keystone ? ' <span class="kw">clé de voûte</span>' : ''}${n.spec !== undefined ? ` <span class="kw">${esc(c.specs[n.spec].name)}</span>` : ''}
+      <p>Actuel : ${esc(cur)}<br>Rang suivant : ${esc(next)}</p>
+      <small>${why[st]}</small></div>
+      <button class="btn primary small" id="b-buy" ${st === 'buyable' ? '' : 'disabled'}>Améliorer · ${n.cost} pt${n.cost > 1 ? 's' : ''} <span class="rank">${r}/${n.maxRank}</span></button>
+    </div>`;
+  }
+
+  private codexHtml() {
+    const meta = this.game.meta;
+    const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', 'boss'];
+    const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', boss: 'Boss' };
+    const zones = ZONES.map(z => {
+      const open = meta.unlocked.includes(z.id);
+      const beasts = kinds.map(k => {
+        const n = meta.codex[`${z.id}:${k}`];
+        const name = k === 'boss' ? z.boss : z.enemies[k];
+        if (n === undefined) return `<div class="beast locked"><b>???</b><small>${kindLabel[k]} — pas encore rencontré</small></div>`;
+        const e = BESTIARY[z.id][k];
+        return `<div class="beast" style="--c:${k === 'boss' ? z.neon2 : z.neon}"><b>${esc(name)}</b><small class="kind">${kindLabel[k]} · ${n} éliminé${n > 1 ? 's' : ''}</small><p>${esc(e.lore)}</p><p class="tip">▸ ${esc(e.tip)}</p></div>`;
+      }).join('');
+      return `<section class="codex-zone" style="--c:${z.neon}">
+        <h3>${esc(z.name)} <small>${esc(z.subtitle)}</small></h3>
+        <p class="lore">${open ? esc(z.lore) : '🔒 ' + esc(z.unlock)}</p>
+        <div class="beasts">${beasts}</div></section>`;
+    }).join('');
+    const arts = ARTIFACTS.filter(a => meta.artifacts[a.id]).map(a => `<div class="beast" style="--c:${a.color}"><b>◆ ${esc(a.name)}</b><p>${esc(ARTIFACT_LORE[a.id] ?? '')}</p></div>`).join('');
+    return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et en trouvant les artefacts.</p>${zones}
+      <section class="codex-zone" style="--c:#ff4fd8"><h3>Archives des artefacts</h3><div class="beasts">${arts || '<p class="hint">Aucun artefact découvert.</p>'}</div></section>`;
   }
 
   private artifactsHtml() {
@@ -280,9 +347,13 @@ export class Menus {
         <h1>Options</h1>
         <label class="opt">Sensibilité <input type="range" id="o-sens" min="0.2" max="3" step="0.05" value="${s.sensitivity}"><output>${s.sensitivity.toFixed(2)}</output></label>
         <label class="opt">Champ de vision <input type="range" id="o-fov" min="60" max="105" step="1" value="${s.fov}"><output>${s.fov}°</output></label>
-        <label class="opt">Volume <input type="range" id="o-vol" min="0" max="1" step="0.05" value="${s.volume}"><output>${Math.round(s.volume * 100)} %</output></label>
+        <label class="opt">Volume général <input type="range" id="o-vol" min="0" max="1" step="0.05" value="${s.volume}"><output>${Math.round(s.volume * 100)} %</output></label>
+        <label class="opt">Musique <input type="range" id="o-music" min="0" max="1" step="0.05" value="${s.musicVolume}"><output>${Math.round(s.musicVolume * 100)} %</output></label>
         <label class="opt">Qualité <select id="o-q">${['auto', 'bas', 'moyen', 'haut'].map(q => `<option ${q === s.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
         <label class="opt">Inverser l'axe vertical <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
+        <h3>Touches <small>(position physique : ZQSD en AZERTY = WASD en QWERTY)</small></h3>
+        <div class="keys">${(Object.keys(ACTION_LABELS) as Action[]).map(a => `<button class="keybind" data-act="${a}"><span>${ACTION_LABELS[a]}</span><kbd>${keyName(s.keys[a])}</kbd></button>`).join('')}</div>
+        <div class="row"><button class="btn small" id="b-keyreset">Touches par défaut</button></div>
         <h3>Accessibilité</h3>
         <label class="opt">Secousses d'écran <input type="range" id="o-shake" min="0" max="1" step="0.05" value="${s.shake}"><output>${Math.round(s.shake * 100)} %</output></label>
         <label class="opt">Visée assistée (tactile) <input type="range" id="o-aim" min="0" max="1" step="0.05" value="${s.aimAssist}"><output>${Math.round(s.aimAssist * 100)} %</output></label>
@@ -300,6 +371,10 @@ export class Menus {
       s.sensitivity = Number((document.getElementById('o-sens') as HTMLInputElement).value);
       s.fov = Number((document.getElementById('o-fov') as HTMLInputElement).value);
       s.volume = Number((document.getElementById('o-vol') as HTMLInputElement).value);
+      s.musicVolume = Number((document.getElementById('o-music') as HTMLInputElement).value);
+      music.setVolume(s.musicVolume);
+      audio.volume = s.volume;
+      audio.applyVolume();
       s.quality = (document.getElementById('o-q') as HTMLSelectElement).value as typeof s.quality;
       s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;
       s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
@@ -329,7 +404,32 @@ export class Menus {
       resetAll();
       location.reload();
     });
+    // remappage des touches
+    this.bind('[data-act]', el => {
+      this.capturing = el.dataset.act as Action;
+      el.classList.add('wait');
+      el.querySelector('kbd')!.textContent = 'Appuyez…';
+    });
+    this.bind('#b-keyreset', () => {
+      s.keys = { ...DEFAULT_KEYS };
+      saveMeta(meta);
+      this.options(back);
+    });
     this.onKey = e => {
+      if (this.capturing) {
+        e.preventDefault();
+        const act = this.capturing;
+        this.capturing = null;
+        if (e.code !== 'Escape') {
+          // échange si la touche est déjà utilisée
+          const other = (Object.keys(s.keys) as Action[]).find(a => a !== act && s.keys[a] === e.code);
+          if (other) s.keys[other] = s.keys[act];
+          s.keys[act] = e.code;
+          saveMeta(meta);
+        }
+        this.options(back);
+        return;
+      }
       if (e.code === 'Escape') {
         this.game.applyQuality();
         back();

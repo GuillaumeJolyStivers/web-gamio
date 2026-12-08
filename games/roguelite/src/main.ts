@@ -3,6 +3,7 @@ import { Game } from './game/game';
 import { Menus } from './ui/menus';
 import { loadMeta, saveMeta } from './core/save';
 import { audio } from './core/audio';
+import { music } from './core/music';
 import { CLASSES } from './data/classes';
 import { buyNode } from './core/progression';
 import { flowField } from './world/levelgen';
@@ -44,7 +45,10 @@ window.addEventListener('keydown', e => {
 });
 
 // L'audio ne démarre qu'après une interaction
-const unlock = () => audio.unlock();
+const unlock = () => {
+  audio.unlock();
+  music.resumePending();
+};
 window.addEventListener('pointerdown', unlock);
 window.addEventListener('keydown', unlock);
 

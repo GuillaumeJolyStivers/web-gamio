@@ -118,7 +118,9 @@ export class Combat {
     }
     if (n === 0 || endT === wall.dist) {
       if (wall.dist < range) {
-        this.g.particles.emit(end.x, end.y, end.z, w.kind === 'rail' ? 14 : 5, col, 4, 0.3, 0.1, 8, 0.6, new THREE.Vector3(wall.nx, wall.ny, wall.nz));
+        const nrm = new THREE.Vector3(wall.nx, wall.ny, wall.nz);
+        this.g.particles.emit(end.x, end.y, end.z, w.kind === 'rail' ? 14 : 5, col, 4, 0.3, 0.1, 8, 0.6, nrm);
+        this.g.decals.add(end, nrm, w.kind === 'rail' ? 1.8 : w.kind === 'arc' ? 1.2 : 1);
       }
     }
     // l'arc électrique rebondit vers les ennemis proches
@@ -192,12 +194,18 @@ export class Combat {
     const run = this.g.run!;
     const p = this.g.p;
     run.stats.kills++;
+    const ck = `${this.g.zone.id}:${e.kind}`;
+    this.g.meta.codex[ck] = (this.g.meta.codex[ck] ?? 0) + 1;
     if (e.elite && e.kind !== 'boss') run.stats.elites++;
     this.g.hud.hit('kill');
     const c = e.bodyCenter(new THREE.Vector3());
     audio.play('kill', 1, c);
     this.g.particles.emit(c.x, c.y, c.z, e.kind === 'boss' ? 120 : 26, new THREE.Color(this.g.zone.neon2), e.kind === 'boss' ? 12 : 6, 0.8, 0.25, 6);
     this.g.particles.emit(c.x, c.y, c.z, 12, new THREE.Color('#ffffff'), 3, 0.4, 0.15, 2);
+    // le corps se brise en débris aux couleurs du modèle
+    const cols = [e.model.materials[0].color.clone(), e.model.materials[1].color.clone(), e.model.glowMat.color.clone()];
+    const big = e.kind === 'boss' ? 40 : e.kind === 'heavy' ? 14 : e.elite ? 12 : 8;
+    this.g.debris.spawn(c, cols, big, e.kind === 'boss' ? 11 : 6, e.kind === 'boss' ? 0.4 : 0.14 * e.scale);
     // butin
     const cores = Math.round(e.cores * s.coreGain * (1 + run.floor * 0.08) * (0.8 + Math.random() * 0.4));
     this.g.loot.dropCores(e.pos.x, e.pos.z, cores);

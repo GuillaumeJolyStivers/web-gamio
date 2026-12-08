@@ -9,6 +9,8 @@ import { CELL, CRATE_HEIGHT, Cell, cellAt } from '../world/levelgen';
 
 // Joueur : déplacements, caméra, arme, capacité, tourelles.
 export class PlayerCtl {
+  sprinting = false;
+
   constructor(private g: Game) {}
 
   updatePlayer(dt: number) {
@@ -28,10 +30,11 @@ export class PlayerCtl {
     // déplacement
     let mx = 0;
     let mz = 0;
-    if (input.down('KeyW', 'ArrowUp')) mz += 1;
-    if (input.down('KeyS', 'ArrowDown')) mz -= 1;
-    if (input.down('KeyA', 'ArrowLeft')) mx -= 1;
-    if (input.down('KeyD', 'ArrowRight')) mx += 1;
+    const K = set.keys;
+    if (input.down(K.forward, 'ArrowUp')) mz += 1;
+    if (input.down(K.back, 'ArrowDown')) mz -= 1;
+    if (input.down(K.left, 'ArrowLeft')) mx -= 1;
+    if (input.down(K.right, 'ArrowRight')) mx += 1;
     mx += input.moveX;
     mz += input.moveY;
     const ml = Math.hypot(mx, mz);
@@ -44,7 +47,8 @@ export class PlayerCtl {
     const rx = Math.cos(p.yaw);
     const rz = -Math.sin(p.yaw);
     const firing = input.mouseDown || input.touchFire;
-    const sprint = (input.down('ShiftLeft', 'ShiftRight') || (input.touchMode && ml > 0.95)) && mz > 0.3 && !firing;
+    const sprint = (input.down(K.sprint, 'ShiftRight') || (input.touchMode && ml > 0.95)) && mz > 0.3 && !firing;
+    this.sprinting = sprint && p.onGround;
     const speed = s.moveSpeed * (sprint ? 1.45 : 1);
     const wantX = (fx * mz + rx * mx) * speed;
     const wantZ = (fz * mz + rz * mx) * speed;
@@ -91,7 +95,7 @@ export class PlayerCtl {
 
     // saut et gravité (les caisses servent de plateformes)
     const gh = groundHeight(level, p.pos.x, p.pos.z, PLAYER_R);
-    if (input.wasPressed('Space') && p.onGround) {
+    if (input.wasPressed(K.jump, 'act:jump') && p.onGround) {
       p.vy = 7;
       p.onGround = false;
     }
@@ -152,7 +156,7 @@ export class PlayerCtl {
       p.reloadT -= dt;
       if (p.reloadT <= 0) p.ammo = p.mag;
     }
-    if (input.wasPressed('KeyR') && p.ammo < p.mag && p.reloadT <= 0) this.reload();
+    if (input.wasPressed(K.reload, 'act:reload') && p.ammo < p.mag && p.reloadT <= 0) this.reload();
     if (firing && p.reloadT <= 0 && p.fireT <= 0) {
       if (p.ammo > 0) {
         if (w.auto || !p.triggerHeld) this.g.combat.fire();
@@ -164,10 +168,10 @@ export class PlayerCtl {
     p.triggerHeld = firing;
 
     // capacité
-    if (input.wasPressed('KeyE', 'Mouse2', 'KeyQ', 'KeyF') && p.abilityT <= 0) this.useAbility(mx, mz);
+    if (input.wasPressed(K.ability, 'Mouse2', 'act:ability') && p.abilityT <= 0) this.useAbility(mx, mz);
 
     const ready = 1 - p.fireT / (60 / (w.rpm * s.fireRate));
-    this.g.viewModel?.update(dt, hs, look, ready);
+    this.g.viewModel?.update(dt, hs, look, ready, this.sprinting);
   }
 
   reload() {
@@ -180,6 +184,7 @@ export class PlayerCtl {
   }
 
   useAbility(mx: number, mz: number) {
+    this.g.viewModel?.cast();
     const p = this.g.p;
     const s = this.g.stats;
     const ab = this.g.cls.ability;
