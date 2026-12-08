@@ -62,6 +62,7 @@ export interface BoardEntry {
   time: number;
   kills: number;
   date: number;
+  extracted?: boolean;
 }
 
 export interface RunStats {

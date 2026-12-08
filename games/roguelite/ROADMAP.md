@@ -147,6 +147,9 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 ## 3. Décisions déjà prises
 - Titre : **NÉANT//PROTOCOLE**.
 - Mort (ou abandon) → retour direct à la sélection personnage/zone, avec rapport de run.
+- **Extraction** : après chaque boss (étages 5, 10, 15…), l'écran de fin d'étage propose de
+  s'extraire. La run se termine avec un bonus d'XP de +30 %, +10 % par boss supplémentaire
+  battu dans la run (max +80 %). Marquée ⇪ dans le classement.
   L'XP de la run est convertie en niveaux, donc en points de compétence, pour la classe jouée
   (100 % à la mort, 85 % en cas d'abandon).
 - Après l'étage 10, les étages continuent à l'infini : plus grands (jusqu'à 80×80 cases,

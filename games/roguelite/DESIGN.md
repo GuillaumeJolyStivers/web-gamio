@@ -14,7 +14,8 @@ est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dériv
 - **Fin de run** (mort ou abandon) : retour direct à la sélection personnage/zone avec un
   rapport. L'XP (éliminations, élites, boss, étages, dégâts, précision, temps, × zone ×
   profondeur) est convertie en niveaux → points de compétence de la classe jouée
-  (abandon = 85 %).
+  (abandon = 85 %). Après un boss, on peut **s'extraire** : fin de run avec +30 % d'XP
+  (+10 % par boss supplémentaire, max +80 %).
 - **Méta** : niveaux de classe → points → arbre de compétences (tronc commun + 2
   spécialisations, une seule active, changement gratuit au hangar).
 - **Artefacts** : objets uniques trouvés en run (salles-coffres, boss), conservés à vie,

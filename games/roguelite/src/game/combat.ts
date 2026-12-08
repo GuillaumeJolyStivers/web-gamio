@@ -231,7 +231,7 @@ export class Combat {
     // artefact garanti (une seule fois par étage)
     if (!run.looted?.includes(run.floor)) this.g.loot.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
     this.g.hud.setObjective('Rejoindre l\'ascenseur');
-    this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé`, 3);
+    this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé — extraction possible à l'ascenseur`, 3.5);
     // déblocage de zone
     if (run.floor === 5) {
       const idx = ZONES.findIndex(z => z.id === run.zone);

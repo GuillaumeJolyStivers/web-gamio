@@ -9,7 +9,7 @@ import { audio } from '../core/audio';
 import { music } from '../core/music';
 import { hashSeed } from '../core/rng';
 import type { Stats } from '../core/stats';
-import { computeStats, computeRunXp, grantXp, runScore } from '../core/progression';
+import { computeStats, computeRunXp, extractionBonus, grantXp, runScore } from '../core/progression';
 import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
 import { classById, type ClassDef, type ClassId } from '../data/classes';
 import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
@@ -29,7 +29,7 @@ const ELEVATOR_TIME = 2.2;
 export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead' | 'overlay';
 
 export interface EndReport {
-  outcome: 'mort' | 'abandon';
+  outcome: 'mort' | 'abandon' | 'extraction';
   classId: ClassId;
   zone: ZoneId;
   floor: number;
@@ -46,7 +46,7 @@ export interface EndReport {
 
 export interface GameEvents {
   onPause(): void;
-  onChoice(options: ImplantDef[], floor: number): void;
+  onChoice(options: ImplantDef[], floor: number, extractBonus: number | null): void;
   onEnd(report: EndReport): void;
   onShop(offers: ShopOffer[], cores: () => number, buy: (i: number) => boolean, close: () => void): void;
   onAltar(pacts: PactDef[], pick: (id: string | null) => void): void;
@@ -520,6 +520,11 @@ export class Game {
     this.clock.update();
   }
 
+  /** Extraction volontaire après un boss : termine la run avec un bonus d'XP. */
+  extract() {
+    this.endRun('extraction');
+  }
+
   abandon() {
     this.endRun('abandon');
   }
@@ -565,7 +570,9 @@ export class Game {
     saveMeta(this.meta);
     this.state = 'choice';
     this.input.releaseLock();
-    this.events.onChoice(this.implantOptions(), run.floor);
+    // après un boss, l'extraction est possible : fin de run avec bonus d'XP
+    const canExtract = isBossFloor(run.floor) && !this.bossAlive;
+    this.events.onChoice(this.implantOptions(), run.floor, canExtract ? extractionBonus(run.stats.bosses) : null);
   }
 
   endRun(outcome: EndReport['outcome']) {
@@ -581,7 +588,7 @@ export class Game {
     saveMeta(meta);
     clearRun();
     // classement local
-    meta.board = [...(meta.board ?? []), { zone: run.zone, classId: run.classId, floor: run.floor, score, time: run.stats.time, kills: run.stats.kills, date: Date.now() }]
+    meta.board = [...(meta.board ?? []), { zone: run.zone, classId: run.classId, floor: run.floor, score, time: run.stats.time, kills: run.stats.kills, date: Date.now(), extracted: outcome === 'extraction' }]
       .sort((a, b) => b.floor - a.floor || b.score - a.score)
       .slice(0, 50);
     saveMeta(meta);
