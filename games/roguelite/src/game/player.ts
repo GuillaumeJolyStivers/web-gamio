@@ -44,8 +44,8 @@ export class PlayerCtl {
     if (input.down(K.back, 'ArrowDown')) mz -= 1;
     if (input.down(K.left, 'ArrowLeft')) mx -= 1;
     if (input.down(K.right, 'ArrowRight')) mx += 1;
-    mx += input.moveX;
-    mz += input.moveY;
+    mx += input.moveX + input.pad.moveX;
+    mz += input.moveY + input.pad.moveY;
     const ml = Math.hypot(mx, mz);
     if (ml > 1) {
       mx /= ml;
@@ -55,10 +55,13 @@ export class PlayerCtl {
     const fz = -Math.cos(p.yaw);
     const rx = Math.cos(p.yaw);
     const rz = -Math.sin(p.yaw);
-    const firing = input.mouseDown || input.touchFire;
+    // tir automatique (tactile) : tire dès qu'un ennemi est sous le réticule
+    const autoOnly = input.touchMode && set.autoFire && !input.touchFire && !input.mouseDown && this.g.combat.enemyInSights();
+    document.getElementById('crosshair')?.classList.toggle('target', autoOnly);
+    const firing = input.mouseDown || input.touchFire || input.pad.fire || autoOnly;
     // visée à la mire : clic droit (maintenir ou basculer) ou bouton tactile
     if (set.aimToggle && input.wasPressed('Mouse2')) this.aimLatch = !this.aimLatch;
-    const wantAim = (set.aimToggle ? this.aimLatch : input.mouseRight) || input.touchAim;
+    const wantAim = (set.aimToggle ? this.aimLatch : input.mouseRight) || input.touchAim || input.pad.aim;
     const sprintKey = input.down(K.sprint, 'ShiftRight');
     if (sprintKey && this.aimLatch && mz > 0.3) this.aimLatch = false;
     const sprint = (sprintKey || (input.touchMode && ml > 0.95 && !wantAim)) && mz > 0.3 && !firing;
@@ -234,7 +237,8 @@ export class PlayerCtl {
         }
       }
     }
-    p.triggerHeld = firing;
+    // en tir automatique, la gâchette est « relâchée » entre deux coups (armes semi-automatiques)
+    p.triggerHeld = firing && !autoOnly;
     // grenade
     if (input.wasPressed(K.grenade, 'act:grenade') && ars.grenades > 0) this.throwGrenade();
 
@@ -260,8 +264,8 @@ export class PlayerCtl {
     if (p.reloadT > 0) return;
     const t = this.g.arsenal.weapon.reload * this.g.stats.reloadTime;
     p.reloadT = t;
-    this.g.viewModel?.startReload(t);
-    audio.play('reload');
+    // l'animation joue ses propres sons (chargeur, cartouches, armement…)
+    this.g.viewModel?.startReload(t, p.mag - p.ammo);
   }
 
   useAbility(mx: number, mz: number) {

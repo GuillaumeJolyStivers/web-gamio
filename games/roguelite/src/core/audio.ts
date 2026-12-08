@@ -4,7 +4,8 @@ type Sfx =
   | 'rifle' | 'rail' | 'arc' | 'reload' | 'empty' | 'hit' | 'crit' | 'kill' | 'hurt'
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
   | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
-  | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim';
+  | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim'
+  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge';
 
 export interface Vec3 {
   x: number;
@@ -30,7 +31,14 @@ export class Audio {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.connect(this.ctx.destination);
+    // compresseur en sortie : des tirs plus forts sans saturer
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 10;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.16;
+    this.master.connect(comp).connect(this.ctx.destination);
     this.applyVolume();
     const len = this.ctx.sampleRate;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -67,6 +75,21 @@ export class Audio {
     o.connect(g).connect(this.out ?? this.master!);
     o.start(t);
     o.stop(t + dur + 0.05);
+  }
+
+  /** Claquement très court (attaque d'un tir). */
+  private crack(vol: number, delay = 0) {
+    this.noise(0.018, vol, 'highpass', 3500, 1800, 0.7, delay);
+  }
+
+  /** Coup sourd dans les basses (corps d'un tir). */
+  private thump(f0: number, f1: number, dur: number, vol: number, delay = 0) {
+    this.tone('sine', f0, f1, dur, vol, delay);
+  }
+
+  /** Queue d'écho : bruit filtré qui s'éteint lentement. */
+  private tail(dur: number, vol: number, f0: number, f1: number, delay = 0.02) {
+    this.noise(dur, vol, 'lowpass', f0, f1, 0.8, delay);
   }
 
   private noise(dur: number, vol: number, filterType: BiquadFilterType, f0: number, f1: number, q = 1, delay = 0) {
@@ -145,17 +168,25 @@ export class Audio {
     const v = vol;
     switch (s) {
       case 'rifle':
-        this.noise(0.12, 0.5 * v, 'lowpass', 3200, 300, 1);
-        this.tone('square', 180, 60, 0.08, 0.18 * v);
+        this.crack(0.55 * v);
+        this.noise(0.09, 0.75 * v, 'lowpass', 4200, 500, 1);
+        this.thump(150, 45, 0.13, 0.6 * v);
+        this.tone('square', 230, 70, 0.06, 0.12 * v);
+        this.tail(0.35, 0.16 * v, 900, 180);
         break;
       case 'rail':
-        this.tone('sawtooth', 1800, 90, 0.35, 0.25 * v);
-        this.noise(0.25, 0.45 * v, 'bandpass', 5000, 400, 2);
-        this.tone('sine', 90, 40, 0.3, 0.4 * v);
+        this.crack(0.7 * v);
+        this.tone('sawtooth', 2400, 60, 0.3, 0.26 * v);
+        this.noise(0.3, 0.5 * v, 'bandpass', 6000, 300, 2);
+        this.thump(110, 30, 0.42, 0.85 * v);
+        this.tone('sine', 2600, 2400, 0.22, 0.06 * v, 0.02);
+        this.tail(0.8, 0.24 * v, 1400, 140);
         break;
       case 'arc':
-        this.noise(0.07, 0.25 * v, 'bandpass', 2600 + Math.random() * 1500, 1200, 6);
-        this.tone('square', 900 + Math.random() * 400, 300, 0.05, 0.06 * v);
+        this.noise(0.06, 0.32 * v, 'bandpass', 2600 + Math.random() * 1800, 1100, 6);
+        this.tone('square', 900 + Math.random() * 500, 260, 0.05, 0.08 * v);
+        this.thump(95, 60, 0.05, 0.18 * v);
+        this.noise(0.03, 0.18 * v, 'highpass', 5000, 3000, 1, 0.03);
         break;
       case 'reload':
         this.noise(0.05, 0.25 * v, 'highpass', 2000, 2000, 1);
@@ -221,19 +252,27 @@ export class Audio {
         this.noise(2, 0.2 * v, 'lowpass', 400, 60, 1);
         break;
       case 'shotgun':
-        this.noise(0.25, 0.8 * v, 'lowpass', 2600, 150, 0.8);
-        this.tone('sine', 120, 40, 0.2, 0.45 * v);
+        this.crack(0.85 * v);
+        this.noise(0.2, 1.0 * v, 'lowpass', 2600, 180, 1);
+        this.thump(95, 32, 0.28, 0.95 * v);
+        this.tone('square', 140, 50, 0.1, 0.12 * v);
+        this.tail(0.65, 0.3 * v, 650, 110);
         break;
       case 'launcher':
-        this.noise(0.15, 0.4 * v, 'bandpass', 900, 300, 2);
-        this.tone('square', 220, 90, 0.18, 0.15 * v);
+        this.thump(75, 38, 0.22, 0.85 * v);
+        this.noise(0.16, 0.55 * v, 'bandpass', 420, 150, 1.5);
+        this.tone('sine', 320, 80, 0.09, 0.3 * v);
+        this.noise(0.04, 0.25 * v, 'highpass', 2500, 2000, 1);
         break;
       case 'plasma':
-        this.noise(0.08, 0.15 * v, 'bandpass', 1200 + Math.random() * 600, 700, 3);
+        this.noise(0.09, 0.28 * v, 'bandpass', 1600 + Math.random() * 600, 900, 1.2);
+        this.tone('sawtooth', 75, 55, 0.08, 0.09 * v);
+        this.noise(0.05, 0.1 * v, 'highpass', 4000, 6000, 1);
         break;
       case 'minigun':
-        this.noise(0.05, 0.3 * v, 'lowpass', 3600, 600, 1);
-        this.tone('square', 160, 90, 0.04, 0.08 * v);
+        this.crack(0.32 * v);
+        this.noise(0.05, 0.5 * v, 'lowpass', 3200, 600, 1);
+        this.thump(130, 60, 0.05, 0.32 * v);
         break;
       case 'throw':
         this.noise(0.15, 0.2 * v, 'bandpass', 700, 2500, 2);
@@ -260,6 +299,46 @@ export class Audio {
       case 'hint':
         this.tone('sine', 1320, 1320, 0.08, 0.06 * v);
         this.tone('sine', 1760, 1760, 0.1, 0.05 * v, 0.07);
+        break;
+      case 'magOut':
+        this.noise(0.04, 0.32 * v, 'highpass', 2600, 2200, 1);
+        this.tone('square', 620, 380, 0.03, 0.08 * v);
+        this.noise(0.09, 0.16 * v, 'bandpass', 1200, 700, 2, 0.04);
+        break;
+      case 'magIn':
+        this.noise(0.05, 0.55 * v, 'lowpass', 1900, 500, 1);
+        this.tone('square', 300, 180, 0.035, 0.16 * v);
+        this.noise(0.02, 0.35 * v, 'highpass', 3500, 3000, 1, 0.035);
+        break;
+      case 'cock':
+        this.noise(0.03, 0.42 * v, 'highpass', 3000, 2500, 1);
+        this.tone('square', 820, 520, 0.03, 0.1 * v);
+        this.noise(0.04, 0.48 * v, 'highpass', 2000, 1500, 1, 0.1);
+        this.tone('square', 600, 380, 0.03, 0.1 * v, 0.1);
+        break;
+      case 'shell':
+        this.noise(0.04, 0.3 * v, 'bandpass', 2600, 1500, 3);
+        this.tone('triangle', 1250, 900, 0.035, 0.09 * v);
+        break;
+      case 'breakOpen':
+        this.noise(0.05, 0.36 * v, 'highpass', 1800, 1400, 1);
+        this.tone('sine', 320, 170, 0.09, 0.16 * v);
+        break;
+      case 'breakClose':
+        this.noise(0.05, 0.6 * v, 'lowpass', 2600, 500, 1);
+        this.tone('square', 230, 120, 0.05, 0.2 * v);
+        break;
+      case 'cellOut':
+        this.noise(0.28, 0.25 * v, 'highpass', 3000, 6500, 1);
+        this.tone('sine', 620, 190, 0.22, 0.1 * v);
+        break;
+      case 'cellIn':
+        this.noise(0.06, 0.5 * v, 'lowpass', 1600, 300, 1);
+        this.tone('square', 260, 150, 0.045, 0.16 * v);
+        break;
+      case 'charge':
+        this.tone('sawtooth', 120, 900, 0.45, 0.1 * v);
+        this.tone('sine', 400, 1700, 0.45, 0.07 * v);
         break;
       case 'shieldBreak':
         this.noise(0.3, 0.4 * v, 'highpass', 3000, 800, 1);

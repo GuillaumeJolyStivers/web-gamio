@@ -2,7 +2,7 @@
 //
 //   node scripts/build-site.mjs && npx http-server _site -p 8080 -s   (à la racine du dépôt)
 //   node games/roguelite/tests/bot.mjs [--url URL] [--class sentinelle] [--zone station]
-//        [--level 5] [--floors 10] [--minutes 25] [--runs 1]
+//        [--level 5] [--floors 10] [--minutes 25] [--runs 1] [--zip off]
 //
 // Le bot navigue avec un champ de distances (BFS), vise l'ennemi visible le plus proche,
 // utilise sa capacité, ramasse les objets et prend la sortie. La simulation avance à pas
@@ -29,6 +29,8 @@ const opts = {
   minutes: Number(args.minutes ?? 25),
   runs: Number(args.runs ?? 1),
   seed: args.seed !== undefined ? Number(args.seed) : null,
+  zip: args.zip !== 'off',
+  debug: args.debug === '1',
 };
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -55,6 +57,7 @@ for (let r = 0; r < opts.runs; r++) {
     prog.ranks = {};
     prog.spec = o.level >= 3 ? 0 : -1;
     g.meta.unlocked = ['station', 'colonie', 'ruche'];
+    g.meta.settings.ziplines = o.zip;
     return { ok: true };
   }, opts);
   if (!result.ok) break;
@@ -108,6 +111,7 @@ for (let r = 0; r < opts.runs; r++) {
         lastStats = g.run.stats;
         if (g.run.floor !== floorNo) { floorNo = g.run.floor; floorT = 0; lastKillT = 0; stuckLogged = false; }
         floorT += 1 / 60;
+        if (o.debug && Math.round(floorT * 60) % 300 === 0) log.push(`  [${Math.round(floorT)} s] joueur ${p.pos.x.toFixed(1)},${p.pos.y.toFixed(1)},${p.pos.z.toFixed(1)} tyrolienne=${!!g.zip.ride} ennemis=${g.enemies.filter(e => !e.dead).length}`);
         if (g.run.stats.kills !== lastKills) { lastKills = g.run.stats.kills; lastKillT = floorT; }
         const frustrated = floorT - lastKillT > 40 && !g.bossAlive;
         if (frustrated && !stuckLogged) {
@@ -148,7 +152,7 @@ for (let r = 0; r < opts.runs; r++) {
         if (goal) {
           const gi = Math.floor(goal.x / CELL), gj = Math.floor(goal.z / CELL);
           const key = gj * lvl.w + gi;
-          if (key !== flowTarget || !flow) { flow = window.__flowField(lvl, gi, gj, 200); flowTarget = key; }
+          if (key !== flowTarget || !flow) { flow = window.__flowField(lvl, gi, gj, 200, true); flowTarget = key; }
           const pi = Math.floor(p.pos.x / CELL), pj = Math.floor(p.pos.z / CELL);
           let best = flow[pj * lvl.w + pi], bx = goal.x, bz = goal.z;
           for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
@@ -161,6 +165,17 @@ for (let r = 0; r < opts.runs; r++) {
             }
           }
           if (best === 0) { bx = goal.x; bz = goal.z; }
+          // tyrolienne : si le pad d'en face rapproche du but, on s'y accroche
+          for (const z of lvl.ziplines ?? []) for (const [a, o] of [[z.a, z.b], [z.b, z.a]]) {
+            const ka = Math.floor(a.z / CELL) * lvl.w + Math.floor(a.x / CELL);
+            const ko = Math.floor(o.z / CELL) * lvl.w + Math.floor(o.x / CELL);
+            // la tyrolienne est sur le chemin si le champ l'a empruntée
+            if (flow[ko] < 0 || flow[ka] !== flow[ko] + 1 || flow[ka] > flow[pj * lvl.w + pi]) continue;
+            const ai = Math.floor(a.x / CELL), aj = Math.floor(a.z / CELL);
+            if (Math.abs(ai - pi) > 1 || Math.abs(aj - pj) > 1) continue;
+            if (Math.hypot(p.pos.x - a.x, p.pos.z - a.z) < 1.4) { if (!g.zip.ride) g.zip.start(a, o); }
+            else { bx = a.x; bz = a.z; }
+          }
           // direction monde -> axes locaux (avant / droite)
           const dx = bx - p.pos.x, dz = bz - p.pos.z;
           const l = Math.hypot(dx, dz) || 1;

@@ -241,11 +241,39 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
 
   // --- Accessoires muraux des salles thématiques
   const faces = wallFaces(level);
+  level.obstacles = [];
+  const footprint = new Map<string, THREE.Box3 | null>();
   for (const f of faces) {
     const th = themeOfRoom(f.room);
     if (!th || !th.props.length || !rng.chance(0.2)) continue;
     const m = th.props[rng.int(0, th.props.length - 1)];
+    // pas d'accessoire sur un pad de tyrolienne
+    if ((level.ziplines ?? []).some(z => [z.a, z.b].some(e => Math.hypot(e.x - (f.x + f.nx * 2), e.z - (f.z + f.nz * 2)) < 1))) continue;
     placeModel(`w:${m}`, () => propModel(m, wallH), th, { x: f.x, z: f.z, rotY: f.rotY });
+    // collision : emprise au sol des accessoires qui dépassent du mur (lits, casiers, bacs…)
+    if (!footprint.has(m)) {
+      const box = new THREE.Box3();
+      for (const q of partCache.get(`w:${m}`) ?? []) {
+        q.geo.computeBoundingBox();
+        // seules les pièces qui partent du sol gênent le passage
+        if (q.geo.boundingBox!.min.y < 1.0) box.union(q.geo.boundingBox!);
+      }
+      footprint.set(m, !box.isEmpty() && box.max.z > 0.25 && box.max.y > 0.35 ? box : null);
+    }
+    const b = footprint.get(m);
+    if (!b) continue;
+    const c = Math.cos(f.rotY);
+    const s = Math.sin(f.rotY);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [lx, lz] of [[b.min.x, 0], [b.max.x, 0], [b.min.x, b.max.z], [b.max.x, b.max.z]]) {
+      const wx = f.x + lx * c + lz * s;
+      const wz = f.z - lx * s + lz * c;
+      x0 = Math.min(x0, wx);
+      x1 = Math.max(x1, wx);
+      z0 = Math.min(z0, wz);
+      z1 = Math.max(z1, wz);
+    }
+    level.obstacles.push({ x0, z0, x1, z1, h: b.max.y });
   }
 
   // --- Élément central (salles de combat et de ravitaillement sans téléporteur)

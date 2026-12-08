@@ -72,6 +72,10 @@ export interface Pickup {
   value: number;
   t: number;
   vel?: THREE.Vector3;
+  /** Lâché par un ennemi : salle d'origine (-1 = couloir), ramassé seul une fois la zone nettoyée. */
+  drop?: number;
+  /** En vol vers le joueur (ramassage automatique). */
+  magnet?: boolean;
 }
 
 export interface Turret {
@@ -96,9 +100,13 @@ import { RunEvents, planFloor } from './runevents';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
 import { ROOM_THEMES } from '../data/themes';
 import { bossFor } from '../data/bosses';
+import { Ziplines } from './zipline';
+import { Coop, type NetPlayer } from './coop';
 import { finalizeStats } from '../core/stats';
 import { Tutorial } from '../ui/tutorial';
 import { keyName } from '../ui/keys';
+import { padButtonName } from '../core/gamepad';
+import { applyTouchLayout } from '../ui/touchLayout';
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -145,6 +153,8 @@ export class Game {
   doors = new Doors(this);
   gravityMul = 1;
   tutorial: Tutorial;
+  zip: Ziplines;
+  coop: Coop;
   floorT = 0;
   shooter = '';
   combatT = 0;
@@ -256,13 +266,21 @@ export class Game {
     this.dmgNums = new DamageNumbers(document.getElementById('dmgnums')!);
     this.threats = new Threats(this.scene, this.hud.root);
     this.tutorial = new Tutorial(meta, this.hud.root);
+    this.zip = new Ziplines(this);
+    this.coop = new Coop(this);
 
     this.input = new Input(canvas, document.getElementById('touch')!);
     this.input.onModeChange = () => {
       const playing = this.state !== 'menu';
       document.getElementById('touch')!.classList.toggle('hidden', !(this.input.touchMode && playing));
       this.tutorial.touch = this.input.touchMode;
-      if (this.cls) this.hud.setStatic(document.getElementById('zonelabel')!.textContent ?? '', this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : keyName(this.meta.settings.keys.ability));
+      if (this.cls) this.hud.setStatic(document.getElementById('zonelabel')!.textContent ?? '', this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
+    };
+    this.input.pad.onActive = () => {
+      // manette : on masque les commandes tactiles et on affiche les boutons de la manette
+      const playing = this.state !== 'menu';
+      document.getElementById('touch')!.classList.toggle('hidden', !(this.input.touchMode && playing) || this.input.pad.active);
+      if (this.cls) this.hud.setStatic(document.getElementById('zonelabel')!.textContent ?? '', this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
     };
     this.input.onPointerLockLost = () => {
       if (this.state === 'playing') this.pause();
@@ -274,6 +292,7 @@ export class Game {
       if (document.hidden && this.state === 'playing') this.pause();
     });
     this.bindTouchButtons();
+    applyTouchLayout(meta.settings.touchLayout ?? {});
 
     this.applyQuality();
     window.addEventListener('resize', () => this.resize());
@@ -297,7 +316,7 @@ export class Game {
     } else {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q === 'haut' ? 0.85 : 0.7, 0.5, 0.62);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q === 'haut' ? 0.62 : 0.5, 0.4, 0.7);
       this.composer.addPass(this.bloom);
       // l'arme est rendue après le bloom pour rester nette
       const vmPass = new RenderPass(this.vmScene, this.vmCamera);
@@ -309,6 +328,7 @@ export class Game {
       if (s.retro) this.composer.addPass(new ShaderPass(DitherShader));
     }
     this.camera.fov = s.fov;
+    this.input.touchSens = s.touchSens;
     Enemy.flashStrength = s.reduceFlashes ? 0.2 : 0.55;
     this.flashes.scale = s.reduceFlashes ? 0.35 : 1;
     audio.volume = s.volume;
@@ -336,7 +356,7 @@ export class Game {
 
   bindTouchButtons() {
     const $ = (id: string) => document.getElementById(id)!;
-    this.input.bindButton($('t-fire'), () => (this.input.touchFire = true), () => (this.input.touchFire = false));
+    this.input.bindFire($('t-fire'));
     this.input.bindButton($('t-ability'), () => this.input.press('act:ability'));
     this.input.bindButton($('t-reload'), () => this.input.press('act:reload'));
     this.input.bindButton($('t-jump'), () => this.input.press('act:jump'));
@@ -353,13 +373,13 @@ export class Game {
   }
 
   // ---------- Cycle de run
-  startRun(classId: ClassId, zone: ZoneId) {
+  startRun(classId: ClassId, zone: ZoneId, seed = (Math.random() * 2 ** 31) | 0) {
     this.run = {
       v: 1,
       classId,
       zone,
       floor: 1,
-      seed: (Math.random() * 2 ** 31) | 0,
+      seed,
       hp: 1,
       implants: {},
       stats: emptyRunStats(),
@@ -375,6 +395,7 @@ export class Game {
   }
 
   clearFloor() {
+    this.zip.clear();
     for (const e of this.enemies) e.dispose(this.scene);
     this.enemies = [];
     for (const p of this.pickups) this.scene.remove(p.mesh);
@@ -438,10 +459,12 @@ export class Game {
       extraKinds: base.extra,
       ambushChance: run.floor >= 2 ? Math.min(0.45, 0.2 + run.floor * 0.02) : 0,
       themes: ROOM_THEMES[base.style],
+      ziplines: base.style === 'station' && (this.coop.isGuest ? this.coop.zip : this.meta.settings.ziplines !== false) ? Math.min(3, 1 + Math.floor(run.floor / 4)) : 0,
     });
     this.level = lvl;
     this.visuals = buildLevel(lvl, this.zone, seed);
     this.scene.add(this.visuals.group);
+    this.zip.build(lvl, this.zone, seed);
     this.seen = new Uint8Array(lvl.w * lvl.h);
     this.exitSeen = false;
     this.flow = null;
@@ -471,7 +494,8 @@ export class Game {
     const affixRng = new Rng(hashSeed(run.seed, f, 'affix'));
     const hpMult = z.difficulty * sc.hp;
     const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg;
-    for (const s of lvl.spawns) {
+    // coopération : l'invité reçoit les ennemis de l'hôte
+    for (const s of this.coop.isGuest ? [] : lvl.spawns) {
       const bossMult = s.kind === 'boss' ? sc.boss : 1;
       const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room, s.kind === 'boss' ? bossFor(run.zone, f) : undefined);
       if (s.elite && s.kind !== 'boss' && f >= 4) e.setAffix(affixRng.pick(s.kind === 'kamikaze' ? AFFIX_LIST.filter(a => a !== 'volatile') : AFFIX_LIST));
@@ -521,7 +545,7 @@ export class Game {
     this.muzzleLight.color.set(this.cls.color);
     this.vmMuzzleLight.color.set(this.cls.color);
 
-    this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : keyName(this.meta.settings.keys.ability));
+    this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
     this.hud.setImplants(run.implants);
     const bdef = isBoss ? bossFor(run.zone, f) : null;
     this.bossIntro = false;
@@ -547,7 +571,7 @@ export class Game {
     saveRun(run);
 
     audio.startAmbient(z.style);
-    music.start(z.style);
+    music.start(z.style, (seed >>> 0) + f, !!bdef);
     if (isBoss) audio.play('boss');
     this.fadeEl.classList.remove('on');
     this.arriveT = 1;
@@ -560,6 +584,7 @@ export class Game {
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
+    this.coop.onFloorLoaded();
   }
 
   pause() {
@@ -588,6 +613,7 @@ export class Game {
 
   quitToTitle() {
     // la run reste sauvegardée au début de l'étage courant
+    if (this.coop.role !== 'off') this.coop.leave();
     this.clearFloor();
     this.state = 'menu';
     this.hud.show(false);
@@ -635,6 +661,7 @@ export class Game {
 
   endRun(outcome: EndReport['outcome']) {
     const run = this.run!;
+    this.coop.leave();
     const meta = this.meta;
     const xp = computeRunXp(run.stats, run.zone, this.stats?.xpGain ?? 1, outcome);
     const levels = grantXp(meta, run.classId, xp.total);
@@ -678,8 +705,11 @@ export class Game {
     this.clock.update();
     const realDt = this.clock.getDelta();
     let dt = Math.min(0.05, realDt);
+    const st = this.meta.settings;
+    this.input.pad.lookScale = st.padSens / Math.max(0.2, st.sensitivity);
+    this.input.pad.poll(dt, this.state !== 'playing', st.padMap, st.keys);
     if (this.state === 'playing') this.adaptQuality(realDt);
-    if (this.state === 'playing' || this.state === 'transition' || this.state === 'dead') {
+    if (this.state === 'playing' || this.state === 'transition' || this.state === 'dead' || (this.state === 'paused' && this.coop.active)) {
       if (this.hitstop > 0) {
         this.hitstop -= dt;
         dt *= 0.08;
@@ -750,6 +780,12 @@ export class Game {
   }
 
   /** Couleur de lueur d'une arme (cosmétique pour l'arme principale). */
+  /** Libellé de la touche de capacité selon le périphérique. */
+  abilityLabel(): string {
+    if (this.input.pad.active) return padButtonName(this.meta.settings.padMap.ability);
+    return this.input.touchMode ? '' : keyName(this.meta.settings.keys.ability);
+  }
+
   weaponGlow(w: WeaponDef): string {
     if (w !== this.cls.weapon) return w.color ?? this.cls.color;
     const c = COSMETICS.find(x => x.id === this.meta.settings.cosmetic.weapon);
@@ -762,6 +798,8 @@ export class Game {
   mapMarks() {
     const col: Record<string, string> = { shop: '#ffd166', challenge: '#ff3355', altar: '#b44dff', terminal: '#25d8ff', teleport: '#7df9ff' };
     const out = this.ev.items.filter(i => !i.used).map(i => ({ x: i.x, z: i.z, color: col[i.kind] }));
+    out.push(...this.coop.mapMarks());
+    for (const z of this.zip.lines) out.push({ x: z.a.x, z: z.a.z, color: '#ffb400' }, { x: z.b.x, z: z.b.z, color: '#ffb400' });
     const m = this.ev.marked;
     if (m && !m.dead) out.push({ x: m.pos.x, z: m.pos.z, color: '#ffd400' });
     return out;
@@ -780,6 +818,7 @@ export class Game {
     this.enemies.push(e);
     this.scene.add(e.model.root);
     this.particles.emit(p.x, 1, p.z, 30, new THREE.Color(this.zone.neon2), 6, 0.6, 0.3, 2);
+    this.coop.onSpawn(e);
     return e;
   }
 
@@ -823,6 +862,7 @@ export class Game {
     if (this.floorT > 30) t.hint('map', `<kbd>${keyName(this.meta.settings.keys.map)}</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.`, 'Bouton <b>▦</b> : carte complète de l\'étage.');
     if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
     if (this.ev.items.some(i => i.kind !== 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 8)) t.hint('special', 'Salle spéciale ! Boutique (payée en noyaux de run), défi (vagues contre un implant), autel (pacte risqué) ou terminal (carte + journal). Approchez et interagissez.');
+    if (this.zip.lines.some(z => Math.hypot(z.a.x - this.p.pos.x, z.a.z - this.p.pos.z) < 6 || Math.hypot(z.b.x - this.p.pos.x, z.b.z - this.p.pos.z) < 6)) t.hint('zipline', 'Tyrolienne extérieure : ce passage n\'a pas de couloir. Interagissez avec le pad jaune pour traverser par l\'extérieur de la station.');
     if (this.ev.items.some(i => i.kind === 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 6)) t.hint('teleport', 'Téléporteur : il relie deux salles éloignées de l\'étage. Marchez dessus.');
     if (this.ev.plan.modifier) t.hint('modifier', 'Événement d\'étage actif (en jaune sous l\'objectif) : il change les règles mais rapporte plus d\'XP.');
     if (this.ev.plan.objective) t.hint('bonusobj', 'Objectif bonus (en jaune) : réussissez-le pour gagner de l\'XP et des noyaux supplémentaires.');
@@ -834,6 +874,16 @@ export class Game {
   }
 
   /** Descente animée dans l'ascenseur, puis fondu. */
+  /** Départ de l'ascenseur (fin d'étage). */
+  beginElevator() {
+    this.state = 'transition';
+    this.transitionT = ELEVATOR_TIME;
+    this.input.mouseDown = false;
+    audio.play('elevator');
+    this.input.releaseLock();
+    this.zip.ride = null;
+  }
+
   updateElevator(dt: number) {
     const p = this.p;
     const level = this.level!;
@@ -923,7 +973,9 @@ export class Game {
         saveMeta(this.meta);
         document.dispatchEvent(new Event('mutechange'));
       }
-      this.player.updatePlayer(dt);
+      if (this.coop.downed) this.coop.updateDowned(dt);
+      else if (this.zip.ride) this.zip.update(dt);
+      else this.player.updatePlayer(dt);
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
       this.tutorialChecks();
@@ -935,12 +987,24 @@ export class Game {
       }
     }
 
-    // ennemis
+    // ennemis (en coopération, l'invité reçoit leur état de l'hôte)
+    this.coop.update(dt);
     this.updateFlow();
     const ctx = this.enemyCtx(dt);
-    for (const e of this.enemies) {
+    const ctxs = new Map<number, EnemyCtx>();
+    for (const e of this.coop.isGuest ? [] : this.enemies) {
       this.shooter = e.name;
-      e.update(ctx);
+      if (e.remote) {
+        e.netUpdate(dt);
+        continue;
+      }
+      const tgt = this.coop.pickTarget(e);
+      if (!tgt) e.update(ctx);
+      else {
+        let c = ctxs.get(tgt.id);
+        if (!c) ctxs.set(tgt.id, (c = this.enemyCtx(dt, tgt)));
+        e.update(c);
+      }
     }
     // séparation
     for (let a = 0; a < this.enemies.length; a++) {
@@ -1028,7 +1092,8 @@ export class Game {
     (v.exitBeam.material as THREE.MeshBasicMaterial).color.set(exitCol);
     (v.exitBeam.material as THREE.MeshBasicMaterial).opacity = 0.32 + Math.sin(this.time * 3) * 0.1;
     v.decor.update(this.time, dt, this.camera.position);
-    if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = this.zone.fogDensity * v.decor.fogMul;
+    this.zip.animate(this.time);
+    if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = this.zone.fogDensity * v.decor.fogMul * this.zip.fogMul;
 
     // boss
     if (this.boss) {
@@ -1050,16 +1115,11 @@ export class Game {
     if (this.state === 'playing') {
       const dx = p.pos.x - level.exit.x;
       const dz = p.pos.z - level.exit.z;
-      if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5) {
+      if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
         if (this.bossAlive) {
           if (this.time % 2 < dt) this.hud.notify('Ascenseur verrouillé : éliminez le boss', '#ff3355', 1.5);
-        } else {
-          this.state = 'transition';
-          this.transitionT = ELEVATOR_TIME;
-          this.input.mouseDown = false;
-          audio.play('elevator');
-          this.input.releaseLock();
-        }
+        } else if (this.coop.active) this.coop.reachExit();
+        else this.beginElevator();
       }
     } else if (this.state === 'transition') {
       this.updateElevator(dt);
@@ -1151,26 +1211,38 @@ export class Game {
     }
   }
 
-  enemyCtx(dt: number): EnemyCtx {
+  /** Contexte des ennemis ; `target` : invité visé (coopération, côté hôte). */
+  enemyCtx(dt: number, target: NetPlayer | null = null): EnemyCtx {
     const game = this;
+    const coop = this.coop;
+    const tid = target ? target.id : 0;
+    const eye = target ? target.eye : this.camera.position;
+    const hurtTarget = (dmg: number, from: THREE.Vector3 | null, source: string) => {
+      if (target) coop.hurt(target.id, dmg, from, source);
+      else game.combat.damagePlayer(dmg, from, source);
+    };
     return {
       level: this.level!,
       zone: this.zone,
-      player: this.camera.position,
-      playerFeet: this.p.pos.y,
-      flow: this.flow,
+      player: eye,
+      playerFeet: target ? target.pos.y : this.p.pos.y,
+      flow: target ? target.flow : this.flow,
       dt,
       time: this.time,
       shoot(from, dir, speed, dmg, color, size, homing) {
         const vis = game.meta.settings.visibleShots;
-        game.projectiles.spawn(from, dir, speed * (game.gravityMul < 1 ? 0.8 : 1), dmg, vis ? '#ffe600' : color, (size ?? 0.5) * (vis ? 1.35 : 1), homing, game.shooter);
+        const col = new THREE.Color(color).getStyle();
+        const sp = speed * (game.gravityMul < 1 ? 0.8 : 1);
+        // un tir guidé ne poursuit que le joueur visé (chaque machine rejoue le tir)
+        game.projectiles.spawn(from, dir, sp, dmg, vis ? '#ffe600' : color, (size ?? 0.5) * (vis ? 1.35 : 1), target ? 0 : homing, game.shooter);
+        coop.onEnemyShot(from, dir, sp, dmg, vis ? '#ffe600' : col, (size ?? 0.5) * (vis ? 1.35 : 1), homing ?? 0, game.shooter, tid);
         game.particles.emit(from.x, from.y, from.z, 3, new THREE.Color(color), 1.5, 0.12, 0.3, 0);
         audio.play('enemyShot', 0.9, from);
       },
       melee(e, dmg) {
-        game.combat.damagePlayer(dmg, e.pos, e.name);
+        hurtTarget(dmg, e.pos, e.name);
         const c = new THREE.Color(game.zone.neon2);
-        game.particles.emit(game.camera.position.x, game.camera.position.y - 0.4, game.camera.position.z, 6, c, 3, 0.3, 0.12);
+        game.particles.emit(eye.x, eye.y - 0.4, eye.z, 6, c, 3, 0.3, 0.12);
       },
       summon(kind: EnemyKind, x, z) {
         // plafond de renforts : l'arène d'un boss ne doit pas être submergée
@@ -1181,12 +1253,15 @@ export class Game {
       },
       blast(x, z, radius, delay, dmg, color, source, hurtsEnemies) {
         game.hazards.blast(x, z, radius, delay, dmg, color, source, hurtsEnemies);
+        coop.onHazard('blast', x, z, radius, delay, dmg, new THREE.Color(color).getStyle(), source);
       },
       pool(x, z, radius, duration, dps, color, source) {
         game.hazards.pool(x, z, radius, duration, dps, color, source);
+        coop.onHazard('pool', x, z, radius, duration, dps, new THREE.Color(color).getStyle(), source);
       },
       beam(a, b, color, width, life) {
         game.beams.line(a, b, color, width, life);
+        coop.onBeam(a, b, new THREE.Color(color).getStyle(), width, life);
       },
       wallDist(x, y, z, dx, dz, max) {
         return raycastWorld(game.level!, x, y, z, dx, 0, dz, max, 0).dist;
@@ -1197,13 +1272,18 @@ export class Game {
         e.hp = 0;
         e.deadT = 2;
         e.model.root.visible = false;
+        coop.onVanish(e);
       },
       slam(e, radius, dmg) {
         game.combat.explosion(e.pos.clone().setY(0.5), radius, 0, new THREE.Color(game.zone.neon2), false);
         const d = Math.hypot(game.p.pos.x - e.pos.x, game.p.pos.z - e.pos.z);
         if (d < radius + e.radius) game.combat.damagePlayer(dmg, e.pos, e.name);
+        // onde de choc : touche aussi les alliés proches
+        for (const o of coop.isHost ? coop.players.values() : [])
+          if (!o.downed && Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < radius + e.radius) coop.hurt(o.id, dmg, e.pos, e.name);
       },
       onBossPhase(e, phase) {
+        coop.onBossPhase(e.name, phase);
         game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
         const line = e.bossDef?.phases[phase - 1];
         if (line) game.hud.transmit(`Transmission — ${e.bossDef!.name}`, line, game.zone.neon2, 8);

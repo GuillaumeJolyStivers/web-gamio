@@ -10,7 +10,9 @@ import { RARITY_COLORS, RARITY_NAMES, implantById, type ImplantDef } from '../da
 import { LOGS, type PactDef, type ShopOffer } from '../data/run-events';
 import { weaponById } from '../data/weapons';
 import { availablePoints, buyNode, computeStats, extractionBonus, formatTime, nodeState, resetTree } from '../core/progression';
-import { loadRun, resetAll, saveMeta, clearRun, exportSave, importSave, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/save';
+import { loadRun, resetAll, saveMeta, clearRun, exportSave, importSave, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_PAD, PAD_LABELS, type Action, type PadAction } from '../core/save';
+import { padButtonName } from '../core/gamepad';
+import { applyTouchLayout, editTouchLayout } from './touchLayout';
 import { audio } from '../core/audio';
 import { keyName } from './keys';
 import { music } from '../core/music';
@@ -74,6 +76,7 @@ export class Menus {
         <div class="menu-col">
           ${cont}
           <button class="btn ${run ? '' : 'primary'}" id="b-new">Nouvelle run</button>
+          <button class="btn" id="b-coop">Coopération<small>2 à 4 joueurs, hébergée par un joueur</small></button>
           <button class="btn" id="b-hangar">Hangar — compétences et artefacts</button>
           <button class="btn" id="b-board">Classement</button>
           <button class="btn" id="b-options">Options</button>
@@ -99,6 +102,7 @@ export class Menus {
       this.prep();
     });
     this.bind('#b-hangar', () => this.hangar());
+    this.bind('#b-coop', () => (this.game.coop.role === 'host' ? this.coopHost() : this.game.coop.role === 'guest' ? this.coopJoin() : this.coopMenu()));
     this.bind('#b-options', () => this.options(() => this.title()));
     this.bind('#b-board', () => this.board());
     this.onKey = null;
@@ -156,7 +160,8 @@ export class Menus {
     });
     this.bind('#b-back', () => {
       this.report = null;
-      this.title();
+      if (this.game.coop.isHost) this.coopHost();
+      else this.title();
     });
     this.bind('#b-closerep', () => {
       this.report = null;
@@ -199,7 +204,207 @@ export class Menus {
     audio.unlock();
     this.hide();
     this.game.showMenuScene(false);
-    this.game.startRun(this.selClass, this.selZone);
+    const coop = this.game.coop;
+    if (coop.isHost && coop.active) {
+      clearRun();
+      const seed = (Math.random() * 2 ** 31) | 0;
+      coop.myCls = this.selClass;
+      coop.startRun(seed, this.selZone);
+      this.game.startRun(this.selClass, this.selZone, seed);
+    } else this.game.startRun(this.selClass, this.selZone);
+  }
+
+  // ---------- Coopération
+  private coopView: 'host' | 'join' | null = null;
+  private invite: { code: string; accept: (a: string) => Promise<void>; answer: string; status: string } | null = null;
+  private joinState = { invite: '', answer: '', status: '' };
+
+  private coopMenu() {
+    this.coopView = null;
+    this.show(`
+      <div class="panel">
+        <h1>Coopération</h1>
+        <p class="sub">Jusqu'à 4 joueurs. L'hôte crée une invitation par joueur ; chacun garde sa propre progression. Les codes s'échangent à la main (messagerie, mail…) : aucun serveur de partie.</p>
+        <div class="menu-col">
+          <button class="btn primary" id="b-host">Héberger une partie</button>
+          <button class="btn" id="b-join">Rejoindre une partie</button>
+          <button class="btn ghost" id="b-back">Retour</button>
+        </div>
+        <p class="hint">À terre, un allié peut vous relever (maintenir l'interaction). Si toute l'équipe tombe, la run s'arrête. Les artefacts reviennent au premier qui les ramasse.</p>
+      </div>`);
+    this.bind('#b-host', () => {
+      this.game.coop.host(this.selClass);
+      this.coopHost();
+    });
+    this.bind('#b-join', () => {
+      this.joinState = { invite: '', answer: '', status: '' };
+      this.coopJoin();
+    });
+    this.bind('#b-back', () => this.title());
+    this.onKey = e => {
+      if (e.code === 'Escape') this.title();
+    };
+  }
+
+  private classPicker() {
+    return `<div class="coop-list">${CLASSES.map(c => `<button class="btn ${this.selClass === c.id ? 'primary' : ''}" data-cc="${c.id}" style="--c:${c.color}">${esc(c.name)} <small>niv. ${this.game.meta.classes[c.id].level}</small></button>`).join('')}</div>`;
+  }
+
+  private lobbyHtml() {
+    return `<div class="coop-list">${this.game.coop.lobby().map(p => `<span style="--c:${p.color}">${esc(p.name)}${p.me ? ' (vous)' : ''}</span>`).join('')}</div>`;
+  }
+
+  private copyBtn(sel: string, btn: string) {
+    this.bind(btn, async () => {
+      const ta = document.querySelector<HTMLTextAreaElement>(sel);
+      if (!ta) return;
+      ta.select();
+      try {
+        await navigator.clipboard.writeText(ta.value);
+      } catch {
+        document.execCommand('copy');
+      }
+      const b = document.querySelector(btn);
+      if (b) b.textContent = 'Copié ✓';
+    });
+  }
+
+  private coopHost() {
+    const coop = this.game.coop;
+    this.coopView = 'host';
+    coop.onLobby = () => {
+      if (this.coopView === 'host' && !this.game.run) this.coopHost();
+    };
+    const n = coop.lobby().length;
+    const inv = this.invite;
+    this.show(`
+      <div class="panel">
+        <h1>Héberger</h1>
+        <h3>Équipe (${n}/4)</h3>
+        ${this.lobbyHtml()}
+        <h3>Votre opérateur</h3>
+        ${this.classPicker()}
+        ${n < 4 ? inv ? `
+          <div class="coop-step"><p>1. Envoyez ce code d'invitation au joueur :</p>
+            <textarea class="coop-code" id="c-offer" readonly>${inv.code}</textarea>
+            <button class="btn" id="b-copy">Copier</button></div>
+          <div class="coop-step"><p>2. Collez ici le code de réponse qu'il vous renvoie :</p>
+            <textarea class="coop-code" id="c-answer" placeholder="NPC1…">${esc(inv.answer)}</textarea>
+            <button class="btn primary" id="b-accept">Connecter</button>
+            <p class="coop-err">${esc(inv.status)}</p></div>` : `<div class="row"><button class="btn" id="b-invite">Inviter un joueur</button></div>` : '<p class="hint">Salon complet.</p>'}
+        <div class="row end">
+          <button class="btn ghost" id="b-leave">Quitter le salon</button>
+          <button class="btn primary" id="b-prep" ${coop.active ? '' : 'disabled'}>Choisir la zone et lancer ▸</button>
+        </div>
+      </div>`);
+    this.bind('[data-cc]', el => {
+      this.selClass = el.dataset.cc as ClassId;
+      coop.setClass(this.selClass);
+      this.coopHost();
+    });
+    this.bind('#b-invite', async () => {
+      try {
+        const r = await coop.invite();
+        this.invite = { ...r, answer: '', status: '' };
+      } catch (err) {
+        this.invite = null;
+        this.game.hud.notify(String((err as Error).message), '#ff3355', 3);
+      }
+      this.coopHost();
+    });
+    this.copyBtn('#c-offer', '#b-copy');
+    document.getElementById('c-answer')?.addEventListener('input', e => {
+      if (this.invite) this.invite.answer = (e.target as HTMLTextAreaElement).value;
+    });
+    this.bind('#b-accept', async () => {
+      const inv2 = this.invite;
+      if (!inv2) return;
+      try {
+        await inv2.accept(inv2.answer.trim());
+        inv2.status = 'Connexion en cours…';
+        // l'invitation est consommée : la suivante repartira de zéro
+        setTimeout(() => {
+          if (this.invite === inv2) this.invite = null;
+          if (this.coopView === 'host' && !this.game.run) this.coopHost();
+        }, 1500);
+      } catch (err) {
+        inv2.status = `Code refusé : ${(err as Error).message}`;
+      }
+      this.coopHost();
+    });
+    this.bind('#b-leave', () => {
+      coop.leave();
+      this.invite = null;
+      this.coopView = null;
+      this.title();
+    });
+    this.bind('#b-prep', () => {
+      if (!coop.active) return;
+      this.coopView = null;
+      this.prep();
+    });
+    this.onKey = null;
+  }
+
+  private coopJoin() {
+    const coop = this.game.coop;
+    const js = this.joinState;
+    this.coopView = 'join';
+    coop.onLobby = () => {
+      if (this.coopView === 'join' && !this.game.run) this.coopJoin();
+    };
+    coop.onStart = (seed, zone) => {
+      this.coopView = null;
+      this.report = null;
+      audio.unlock();
+      this.hide();
+      this.game.showMenuScene(false);
+      clearRun();
+      this.game.startRun(coop.myCls, zone, seed);
+    };
+    const connected = coop.isGuest && coop.active;
+    this.show(`
+      <div class="panel">
+        <h1>Rejoindre</h1>
+        <h3>Votre opérateur</h3>
+        ${this.classPicker()}
+        ${connected ? `
+          <h3>Équipe</h3>${this.lobbyHtml()}
+          <p class="sub">Connecté. En attente du lancement par l'hôte…</p>` : `
+          <div class="coop-step"><p>1. Collez le code d'invitation reçu de l'hôte :</p>
+            <textarea class="coop-code" id="c-invite" placeholder="NPC1…">${esc(js.invite)}</textarea>
+            <button class="btn primary" id="b-answer">Générer ma réponse</button></div>
+          ${js.answer ? `<div class="coop-step"><p>2. Renvoyez ce code de réponse à l'hôte, puis attendez la connexion :</p>
+            <textarea class="coop-code" id="c-reply" readonly>${js.answer}</textarea>
+            <button class="btn" id="b-copy">Copier</button></div>` : ''}
+          <p class="coop-err">${esc(js.status)}</p>`}
+        <div class="row end"><button class="btn ghost" id="b-leave">Quitter</button></div>
+      </div>`);
+    this.bind('[data-cc]', el => {
+      this.selClass = el.dataset.cc as ClassId;
+      coop.setClass(this.selClass);
+      if (!coop.isGuest) coop.myCls = this.selClass;
+      this.coopJoin();
+    });
+    document.getElementById('c-invite')?.addEventListener('input', e => (js.invite = (e.target as HTMLTextAreaElement).value));
+    this.bind('#b-answer', async () => {
+      js.status = 'Préparation de la réponse…';
+      this.coopJoin();
+      try {
+        js.answer = await coop.join(js.invite.trim(), this.selClass);
+        js.status = 'En attente de la connexion de l\'hôte…';
+      } catch (err) {
+        js.status = `Code refusé : ${(err as Error).message}`;
+      }
+      this.coopJoin();
+    });
+    this.copyBtn('#c-reply', '#b-copy');
+    this.bind('#b-leave', () => {
+      coop.leave();
+      this.coopView = null;
+      this.title();
+    });
+    this.onKey = null;
   }
 
   // ---------- Hangar
@@ -451,9 +656,18 @@ export class Menus {
         <h3>Touches <small>(position physique : ZQSD en AZERTY = WASD en QWERTY)</small></h3>
         <div class="keys">${(Object.keys(ACTION_LABELS) as Action[]).map(a => `<button class="keybind" data-act="${a}"><span>${ACTION_LABELS[a]}</span><kbd>${keyName(s.keys[a])}</kbd></button>`).join('')}</div>
         <div class="row"><button class="btn small" id="b-keyreset">Touches par défaut</button></div>
+        <h3>Manette <small>(disposition standard Xbox / PlayStation ; sticks : déplacement et visée)</small></h3>
+        <label class="opt">Sensibilité manette <input type="range" id="o-psens" min="0.3" max="2.5" step="0.05" value="${s.padSens}"><output>${Math.round(s.padSens * 100)} %</output></label>
+        <div class="keys">${(Object.keys(PAD_LABELS) as PadAction[]).map(a => `<button class="keybind" data-pad="${a}"><span>${PAD_LABELS[a]}</span><kbd>${padButtonName(s.padMap[a])}</kbd></button>`).join('')}</div>
+        <div class="row"><button class="btn small" id="b-padreset">Manette par défaut</button></div>
+        <h3>Commandes tactiles</h3>
+        <div class="row"><button class="btn small" id="b-touchlayout">Modifier la disposition des boutons</button><button class="btn small" id="b-touchreset">Disposition par défaut</button></div>
         <h3>Accessibilité</h3>
         <label class="opt">Secousses d'écran <input type="range" id="o-shake" min="0" max="1" step="0.05" value="${s.shake}"><output>${Math.round(s.shake * 100)} %</output></label>
-        <label class="opt">Visée assistée (tactile) <input type="range" id="o-aim" min="0" max="1" step="0.05" value="${s.aimAssist}"><output>${Math.round(s.aimAssist * 100)} %</output></label>
+        <label class="opt">Visée assistée (tactile, manette) <input type="range" id="o-aim" min="0" max="1" step="0.05" value="${s.aimAssist}"><output>${Math.round(s.aimAssist * 100)} %</output></label>
+        <label class="opt">Sensibilité tactile <input type="range" id="o-tsens" min="0.4" max="2.5" step="0.05" value="${s.touchSens}"><output>${Math.round(s.touchSens * 100)} %</output></label>
+        <label class="opt">Tyroliennes extérieures (station) : certains couloirs passent par l'extérieur, en apesanteur <input type="checkbox" id="o-zip" ${s.ziplines !== false ? 'checked' : ''}></label>
+        <label class="opt">Tir automatique (tactile) : tire quand un ennemi est sous le réticule <input type="checkbox" id="o-autofire" ${s.autoFire ? 'checked' : ''}></label>
         <label class="opt">Réduire les flashs lumineux <input type="checkbox" id="o-flash" ${s.reduceFlashes ? 'checked' : ''}></label>
         <label class="opt">Projectiles ennemis haute visibilité <input type="checkbox" id="o-shots" ${s.visibleShots ? 'checked' : ''}></label>
         <label class="opt">Indicateurs de menace (flèches, lasers) <input type="checkbox" id="o-threats" ${s.threats ? 'checked' : ''}></label>
@@ -482,6 +696,11 @@ export class Menus {
       s.retro = (document.getElementById('o-retro') as HTMLInputElement).checked;
       s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
       s.aimAssist = Number((document.getElementById('o-aim') as HTMLInputElement).value);
+      s.padSens = Number((document.getElementById('o-psens') as HTMLInputElement).value);
+      s.touchSens = Number((document.getElementById('o-tsens') as HTMLInputElement).value);
+      s.autoFire = (document.getElementById('o-autofire') as HTMLInputElement).checked;
+      s.ziplines = (document.getElementById('o-zip') as HTMLInputElement).checked;
+      this.game.input.touchSens = s.touchSens;
       s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;
       s.visibleShots = (document.getElementById('o-shots') as HTMLInputElement).checked;
       s.threats = (document.getElementById('o-threats') as HTMLInputElement).checked;
@@ -534,6 +753,35 @@ export class Menus {
       saveMeta(meta);
       this.options(back);
     });
+    // remappage manette : le prochain bouton pressé est attribué (échange en cas de conflit)
+    this.bind('[data-pad]', el => {
+      const act = el.dataset.pad as PadAction;
+      el.classList.add('wait');
+      el.querySelector('kbd')!.textContent = 'Bouton…';
+      this.game.input.pad.capture = btn => {
+        const other = (Object.keys(s.padMap) as PadAction[]).find(a => a !== act && s.padMap[a] === btn);
+        if (other) s.padMap[other] = s.padMap[act];
+        s.padMap[act] = btn;
+        saveMeta(meta);
+        this.options(back);
+      };
+    });
+    this.bind('#b-padreset', () => {
+      s.padMap = { ...DEFAULT_PAD };
+      saveMeta(meta);
+      this.options(back);
+    });
+    this.bind('#b-touchlayout', () => {
+      editTouchLayout(s, () => {
+        saveMeta(meta);
+        this.options(back);
+      });
+    });
+    this.bind('#b-touchreset', () => {
+      s.touchLayout = {};
+      applyTouchLayout(s.touchLayout);
+      saveMeta(meta);
+    });
     this.onKey = e => {
       if (this.capturing) {
         e.preventDefault();
@@ -565,6 +813,7 @@ export class Menus {
         <h1>Pause</h1>
         <p class="sub">${esc(g.zone.name)} — étage ${run.floor} · ${formatTime(run.stats.time)}</p>
         <div class="statline">${statSummary(g.stats)}</div>
+        ${music.current ? `<p class="sub">♪ ${esc(music.current)}</p>` : ''}
         <div class="menu-col">
           <button class="btn primary" id="b-resume">Reprendre</button>
           <button class="btn" id="b-opt">Options</button>
@@ -586,7 +835,7 @@ export class Menus {
       if (confirm('Abandonner cette run ?')) g.abandon();
     });
     this.onKey = e => {
-      if (e.code === 'KeyP') resume();
+      if (e.code === 'KeyP' || e.code === 'Escape') resume();
     };
   }
 

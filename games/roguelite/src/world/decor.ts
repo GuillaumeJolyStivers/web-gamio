@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CELL, Cell, cellAt, type Level } from './levelgen';
 import type { ZoneDef } from '../data/zones';
 import type { Rng } from '../core/rng';
+import { spaceMaterial, updateSpace } from './space';
 
 // Décors d'identité par zone : hublots et balises (station), tempête et mâts (colonie),
 // œufs, vrilles et flaques bioluminescentes (ruche). Rien ici n'a de collision.
@@ -45,58 +46,6 @@ export function wallFaces(level: Level): Face[] {
   return out;
 }
 
-function starTexture(seed: Rng, planet: boolean) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
-  const g = c.getContext('2d')!;
-  const grd = g.createLinearGradient(0, 0, 256, 128);
-  grd.addColorStop(0, '#02030a');
-  grd.addColorStop(1, '#0a0820');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 256, 128);
-  for (let k = 0; k < 160; k++) {
-    g.globalAlpha = seed.range(0.3, 1);
-    g.fillStyle = seed.chance(0.15) ? '#9fd8ff' : '#ffffff';
-    const s = seed.chance(0.08) ? 2 : 1;
-    g.fillRect(seed.range(0, 256), seed.range(0, 128), s, s);
-  }
-  g.globalAlpha = 1;
-  if (planet) {
-    const x = seed.range(60, 200);
-    const y = seed.range(70, 140);
-    const r = seed.range(40, 70);
-    const pg = g.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
-    pg.addColorStop(0, '#6fb3ff');
-    pg.addColorStop(0.6, '#1d3f7a');
-    pg.addColorStop(1, '#050a18');
-    g.fillStyle = pg;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-    // atmosphère
-    g.strokeStyle = 'rgba(120,200,255,0.5)';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.arc(x, y, r + 1, Math.PI * 1.05, Math.PI * 1.75);
-    g.stroke();
-  } else {
-    // nébuleuse
-    for (let k = 0; k < 5; k++) {
-      const x = seed.range(0, 256);
-      const y = seed.range(0, 128);
-      const ng = g.createRadialGradient(x, y, 0, x, y, seed.range(30, 70));
-      ng.addColorStop(0, seed.chance(0.5) ? 'rgba(255,46,136,0.25)' : 'rgba(37,216,255,0.2)');
-      ng.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = ng;
-      g.fillRect(0, 0, 256, 128);
-    }
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 export function buildDecor(
   level: Level,
   zone: ZoneDef,
@@ -130,23 +79,55 @@ export function buildDecor(
   };
 
   if (zone.style === 'station') {
-    // --- Hublots donnant sur l'espace
-    const picks = roomFaces.filter(() => rng.chance(0.16));
-    const texA = track(starTexture(rng, true));
-    const texB = track(starTexture(rng, false));
-    const winGeo = track(new THREE.PlaneGeometry(2.6, 1.3));
-    const frameGeo = track(new THREE.BoxGeometry(2.9, 1.6, 0.12));
+    // --- Baies vitrées donnant sur Thessa-IV (seulement sur les murs extérieurs)
+    const outside = (f: Face) => {
+      const ci = Math.floor(f.x / CELL - f.nx * 0.5);
+      const cj = Math.floor(f.z / CELL - f.nz * 0.5);
+      for (let k = 0; k < 3; k++) {
+        const c = cellAt(level, ci - f.nx * k, cj - f.nz * k);
+        if (c !== Cell.Wall) return false;
+      }
+      return true;
+    };
+    const corrFaces = faces.filter(f => f.room < 0 && outside(f));
+    const roomWin = roomFaces.filter(f => outside(f) && rng.chance(0.3));
+    // couloirs d'observation : des sections entières sont vitrées
+    const corrWin = corrFaces.filter(f => (Math.floor(f.x / (CELL * 3)) + Math.floor(f.z / (CELL * 3)) + (rng.chance(0.2) ? 1 : 0)) % 2 === 0);
+    const glassMat = track(spaceMaterial(1));
     const frameMat = track(new THREE.MeshStandardMaterial({ color: 0x141a26, metalness: 0.8, roughness: 0.35 }));
-    const halves = [picks.filter((_, k) => k % 2 === 0), picks.filter((_, k) => k % 2 === 1)];
-    halves.forEach((list, h) => {
-      const mat = track(new THREE.MeshBasicMaterial({ map: h ? texB : texA, fog: false }));
-      const wins = instanced(winGeo, mat, list.length);
-      const frames = instanced(frameGeo, frameMat, list.length);
-      list.forEach((f, k) => {
-        place(frames, k, f.x + f.nx * 0.02, 2.1, f.z + f.nz * 0.02, f.rotY);
-        place(wins, k, f.x + f.nx * 0.09, 2.1, f.z + f.nz * 0.09, f.rotY);
-      });
+    const roomH = Math.min(2.6, wallH - 1.2);
+    const winGeo = track(new THREE.PlaneGeometry(CELL - 0.5, roomH));
+    const corrGeo = track(new THREE.PlaneGeometry(CELL - 0.2, wallH - 1.0));
+    const all = [...roomWin.map(f => ({ f, corr: false })), ...corrWin.map(f => ({ f, corr: true }))];
+    const winsR = instanced(winGeo, glassMat, roomWin.length);
+    const winsC = instanced(corrGeo, glassMat, corrWin.length);
+    // cadres : linteau, allège et montants
+    const barGeo = track(new THREE.BoxGeometry(1, 1, 1));
+    const bars = instanced(barGeo, frameMat, all.length * 4);
+    let kr = 0;
+    let kc = 0;
+    all.forEach(({ f, corr }, k) => {
+      const hgt = corr ? wallH - 1.0 : roomH;
+      const wdt = corr ? CELL - 0.2 : CELL - 0.5;
+      const yc = corr ? 0.55 + hgt / 2 : 0.9 + hgt / 2;
+      if (corr) place(winsC, kc++, f.x + f.nx * 0.03, yc, f.z + f.nz * 0.03, f.rotY);
+      else place(winsR, kr++, f.x + f.nx * 0.03, yc, f.z + f.nz * 0.03, f.rotY);
+      const tx = -f.nz; // tangente le long du mur
+      const tz = f.nx;
+      const ax = Math.abs(tx) > 0.5;
+      const sx = (w: number, d: number) => (ax ? w : d);
+      const sz = (w: number, d: number) => (ax ? d : w);
+      // linteau et allège
+      for (const [y, th] of [[yc + hgt / 2 + 0.08, 0.18], [yc - hgt / 2 - 0.08, 0.18]] as const)
+        place(bars, k * 4 + (y > yc ? 0 : 1), f.x + f.nx * 0.08, y, f.z + f.nz * 0.08, 0, sx(wdt + 0.2, 0.18), th, sz(wdt + 0.2, 0.18));
+      // montants (les couloirs ont un meneau central)
+      const posts = corr ? [0] : [-wdt / 2, wdt / 2];
+      for (let q = 0; q < 2; q++) {
+        const o = posts[q] ?? wdt / 2;
+        place(bars, k * 4 + 2 + q, f.x + f.nx * 0.08 + tx * o, yc, f.z + f.nz * 0.08 + tz * o, 0, sx(0.14, 0.16), hgt, sz(0.14, 0.16));
+      }
     });
+    updaters.push(t => updateSpace(t));
     // --- Conduites au plafond des couloirs
     const pipes: { x: number; z: number; rot: number }[] = [];
     for (let j = 1; j < level.h - 1; j++)

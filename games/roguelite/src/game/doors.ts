@@ -195,7 +195,8 @@ export class Doors {
     for (const l of this.locks) {
       const r = l.room;
       if (l.state === 'idle' && g.state === 'playing') {
-        const inside = this.inRoom(r, p.x, p.z);
+        // en coopération, l'hôte ferme aussi les sas quand un allié entre
+        const inside = this.inRoom(r, p.x, p.z) || (g.coop.isHost && [...g.coop.players.values()].some(o => !o.downed && o.floor === g.run?.floor && this.inRoom(r, o.pos.x, o.pos.z)));
         if (inside && r.lock === 'ambush' && this.enemiesInside(r) >= 2) this.lockRoom(r.id, 'ambush');
         else if (inside && r.lock === 'boss' && g.bossAlive && g.boss?.active) this.lockRoom(r.id, 'boss');
       } else if (l.state === 'locked') {

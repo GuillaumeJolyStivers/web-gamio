@@ -68,7 +68,22 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
   G grenade, A(Q)/molette/1-2 arme,
   F interagir, Tab carte, Échap/P pause, M son.
 - Tactile : joystick gauche, glisser à droite pour viser, boutons tir/capacité/recharge/
-  saut/visée à la mire (◎, bascule), visée assistée légère.
+  saut/visée à la mire (◎, bascule), visée assistée légère. Glisser depuis TIR vise en
+  tirant ; tir automatique optionnel dès qu'un ennemi est sous le réticule ; disposition et
+  taille des boutons modifiables (Options → Commandes tactiles).
+- Manette (API Gamepad, disposition standard) : sticks, gâchettes tir/visée, actions
+  remappables, navigation des menus au pad, vibrations.
+
+## Coopération
+- 2 à 4 joueurs, hébergée par un joueur, en WebRTC pair-à-pair : l'hôte crée un code
+  d'invitation par joueur, l'invité renvoie un code de réponse (échange manuel, aucun
+  serveur de partie ; un STUN public sert seulement à traverser les NAT).
+- L'hôte simule les ennemis (ils visent le joueur le plus proche) et diffuse l'état ~15 fois
+  par seconde ; chacun simule ses déplacements et ses tirs, l'hôte applique les dégâts.
+- Progression propre à chacun (classe, implants, noyaux, XP) ; butin instancié, sauf les
+  artefacts, au premier qui les ramasse. Les éliminations récompensent tout le monde.
+- 0 PV → à terre 35 s : un allié relève (≈2,5 s). Équipe entièrement à terre → fin de run.
+- Un joueur sur l'ascenseur fait descendre tout le groupe. Hôte perdu → l'invité continue seul.
 - **Visée à la mire** : chaque arme porte une mire holographique. À la mire : zoom (×1,5 ;
   ×2 au fusil à rail, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,
   déplacement −35 %, sensibilité réduite d'autant que le zoom ; incompatible avec le sprint.
@@ -79,10 +94,22 @@ procéduraux, filtrage « nearest »), armes en profils extrudés biseautés, so
 armes et des ennemis calés sur une grille d'écran (léger tremblement), tramage ordonné
 4×4 discret en fin d'image. Option « Style rétro » pour désactiver tremblement et tramage.
 
+## Station orbitale
+Baies vitrées et couloirs d'observation sur Thessa-IV en orbite basse : planète, nuages,
+tempêtes de rouille, lumières de la colonie et veines de la Dérive côté nuit, nébuleuse et
+étoiles, calculés dans un shader à partir de la direction de vue. **Tyroliennes** : certains
+couloirs sont remplacés par un câble extérieur (pad jaune, montée par une trappe, traversée
+en apesanteur au-dessus de la coque, intouchable pendant le trajet ; désactivables).
+
 ## Technique
 Tier 3, Three.js + Vite. Niveau en grille (collisions cercle/grille, raycast DDA pour le
 tir), murs en InstancedMesh, pool de lumières ponctuelles, bloom optionnel (qualité).
 SFX synthétisés en WebAudio. Tout est procédural, aucun asset externe.
+Musique procédurale : six morceaux (darksynth, cyberwave, darkwave, synthwave noire,
+industriel, boss) en rotation par étage, couches selon l'intensité, délai, réverbération et
+compression « pompée ». Sauvegardes versionnées (schéma, migrations, copie de secours).
+Accessoires muraux avec boîtes de collision ; butin des ennemis ramassé automatiquement
+une fois la salle nettoyée.
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des

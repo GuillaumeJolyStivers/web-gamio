@@ -1,3 +1,4 @@
+import { CELL } from '../world/levelgen';
 import * as THREE from 'three';
 import type { Game } from './game';
 import { Enemy } from './enemies';
@@ -14,7 +15,7 @@ export class Combat {
   aimDir(spread: number): THREE.Vector3 {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.g.camera.quaternion);
     // visée assistée tactile
-    if (this.g.input.touchMode) {
+    if (this.g.input.touchMode || this.g.input.pad.active) {
       let best: Enemy | null = null;
       let bestDot = Math.cos(0.12);
       const tmp = new THREE.Vector3();
@@ -64,12 +65,14 @@ export class Combat {
     g.camera.updateMatrixWorld();
     g.camera.localToWorld(muzzle);
     const heavy = w.kind === 'rail' || w.kind === 'shotgun' || w.kind === 'launcher';
-    g.viewModel!.fire(w.kind === 'rail' ? 1.2 : w.kind === 'shotgun' ? 1 : w.kind === 'launcher' ? 0.8 : w.kind === 'plasma' ? 0.05 : 0.35);
+    g.viewModel!.fire(w.kind === 'rail' ? 1.5 : w.kind === 'shotgun' ? 1.35 : w.kind === 'launcher' ? 1.1 : w.kind === 'plasma' ? 0.08 : w.kind === 'minigun' ? 0.28 : 0.5);
     if (w.kind !== 'plasma') g.muzzleLight.intensity = (heavy ? 60 : 25) * (g.meta.settings.reduceFlashes ? 0.3 : 1);
-    p.kick += w.recoil * (0.6 + Math.random() * 0.4) * (1 - 0.4 * g.player.aimK);
-    p.pitch += w.recoil * 0.15;
-    p.yaw += (Math.random() - 0.5) * w.recoil * 0.5;
-    g.trauma = Math.min(1, g.trauma + (heavy ? 0.25 : 0.06));
+    // recul plus marqué : relèvement, dérive latérale, secousse
+    p.kick += w.recoil * (0.9 + Math.random() * 0.5) * (1 - 0.4 * g.player.aimK);
+    p.pitch += w.recoil * 0.24 * (1 - 0.35 * g.player.aimK);
+    p.yaw += (Math.random() - 0.5) * w.recoil * 0.8;
+    g.trauma = Math.min(1, g.trauma + (heavy ? 0.32 : 0.08));
+    g.input.pad.rumble(heavy ? 0.55 : 0.12, heavy ? 140 : 50);
     audio.play(w.kind);
     this.alertNearby(origin, 18);
 
@@ -98,6 +101,7 @@ export class Combat {
         firstHit = firstHit ?? r.first;
       }
       // visuels
+      if (k === 0) g.coop.onLocalShot(muzzle, r.end, typeof color === 'string' ? color : new THREE.Color(color).getStyle());
       if (w.kind === 'rail') {
         g.beams.line(muzzle, r.end, color, 0.05, 0.35);
         g.beams.line(muzzle, r.end, 0xffffff, 0.015, 0.2);
@@ -119,6 +123,31 @@ export class Combat {
     } else if (firstHit && s.chainChance > 0 && Math.random() < s.chainChance / pellets) {
       this.chainFrom(firstHit, dmg * 0.6, 1);
     }
+  }
+
+  /** Un ennemi visible est-il sous le réticule (tir automatique) ? */
+  enemyInSights(): boolean {
+    const g = this.g;
+    const cam = g.camera;
+    const o = cam.position;
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    const range = Math.min(80, g.arsenal.weapon.range ?? 60);
+    const tmp = new THREE.Vector3();
+    let best = Infinity;
+    for (const e of g.enemies) {
+      if (e.dead || e.hidden || e.spawnT > 0) continue;
+      e.bodyCenter(tmp);
+      if (tmp.distanceToSquared(o) > range * range) continue;
+      let t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, tmp.x, tmp.y, tmp.z, e.bodyR * 1.15);
+      if (t < 0) {
+        e.headCenter(tmp);
+        t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, tmp.x, tmp.y, tmp.z, e.headR * 1.4);
+      }
+      if (t >= 0 && t < best) best = t;
+    }
+    if (best === Infinity) return false;
+    const wall = raycastWorld(g.level!, o.x, o.y, o.z, d.x, d.y, d.z, best + 0.5, g.zone.ceiling ? g.zone.wallHeight : 0);
+    return wall.dist >= best;
   }
 
   /** Tir instantané le long d'un rayon (perforation possible). */
@@ -243,17 +272,37 @@ export class Combat {
     }
   }
 
-  applyDamage(e: Enemy, dmg: number, crit: boolean, head: boolean, point: THREE.Vector3, dir: THREE.Vector3 | null) {
+  /** `from` : joueur distant à l'origine du coup (coopération, côté hôte), -1 = moi. */
+  applyDamage(e: Enemy, dmg: number, crit: boolean, head: boolean, point: THREE.Vector3, dir: THREE.Vector3 | null, from = -1) {
     if (e.dead || e.hidden) return;
     const s = this.g.stats;
-    if (e.elite || e.kind === 'boss') dmg *= s.eliteDamage;
     // variantes d'élite
     if (e.affix === 'miroir' && e.mirrorT > 0) {
-      this.g.particles.emit(point.x, point.y, point.z, 4, new THREE.Color(0xc77dff), 3, 0.25, 0.1, 6);
+      if (from < 0) this.g.particles.emit(point.x, point.y, point.z, 4, new THREE.Color(0xc77dff), 3, 0.25, 0.1, 6);
       return;
     }
+    if (from >= 0) {
+      // coup d'un invité : ses multiplicateurs sont déjà appliqués
+      const killed = e.takeHit(dmg, undefined);
+      if (killed) this.onKill(e);
+      return;
+    }
+    if (e.elite || e.kind === 'boss') dmg *= s.eliteDamage;
     if (e.affix === 'blinde' && !head) dmg *= 0.6;
     const run = this.g.run!;
+    if (this.g.coop.isGuest && this.g.coop.active) {
+      // invité : l'hôte applique les dégâts et annonce l'élimination
+      this.g.coop.sendHit(e, dmg, crit, head, point);
+      run.stats.damageDealt += Math.min(dmg, e.hp);
+      if (s.lifesteal > 0) this.heal(Math.min(dmg, e.hp) * s.lifesteal, false);
+      e.flashT = 0.07;
+      e.twitch = 0.12;
+      this.g.dmgNums.spawn(point, dmg, head ? 'head' : crit ? 'crit' : 'normal');
+      this.g.particles.emit(point.x, point.y, point.z, head || crit ? 10 : 5, new THREE.Color('#ffd27a'), 4, 0.35, 0.12, 8, 0.8, dir ? dir.clone().negate() : undefined);
+      audio.play(head || crit ? 'crit' : 'hit');
+      this.g.hud.hit(head || crit ? 'crit' : 'hit');
+      return;
+    }
     const dealt = Math.min(dmg, e.hp);
     run.stats.damageDealt += dealt;
     if (s.lifesteal > 0) this.heal(dealt * s.lifesteal, false);
@@ -273,6 +322,7 @@ export class Combat {
     const run = this.g.run!;
     const p = this.g.p;
     run.stats.kills++;
+    this.g.coop.onKill(e);
     this.g.ev.onEnemyKilled(e);
     const ck = e.bossDef ? `boss:${e.bossDef.id}` : `${this.g.zone.id}:${e.kind}`;
     this.g.meta.codex[ck] = (this.g.meta.codex[ck] ?? 0) + 1;
@@ -286,11 +336,13 @@ export class Combat {
     const cols = [e.model.materials[0].color.clone(), e.model.materials[1].color.clone(), e.model.glowMat.color.clone()];
     const big = e.kind === 'boss' ? 40 : e.kind === 'heavy' ? 14 : e.elite ? 12 : 8;
     this.g.debris.spawn(c, cols, big, e.kind === 'boss' ? 11 : 6, e.kind === 'boss' ? 0.4 : 0.14 * e.scale);
-    // butin
+    // butin (marqué « lâché » : ramassage automatique une fois la salle nettoyée)
+    const before = this.g.pickups.length;
     const cores = Math.round(e.cores * s.coreGain * (1 + run.floor * 0.08) * (0.8 + Math.random() * 0.4));
     this.g.loot.dropCores(e.pos.x, e.pos.z, cores);
-    if (Math.random() < (e.elite ? 0.5 : 0.07)) this.g.loot.spawnPickup('health', e.pos.x, e.pos.z, 0);
-    if (this.g.arsenal.secondary && Math.random() < (e.elite ? 0.5 : 0.12)) this.g.loot.spawnPickup('ammo', e.pos.x + 0.5, e.pos.z, 0);
+    // taux de butin réduits de 40 % (soins et munitions trop abondants)
+    if (Math.random() < (e.elite ? 0.3 : 0.042)) this.g.loot.spawnPickup('health', e.pos.x, e.pos.z, 0);
+    if (this.g.arsenal.secondary && Math.random() < (e.elite ? 0.3 : 0.072)) this.g.loot.spawnPickup('ammo', e.pos.x + 0.5, e.pos.z, 0);
     if (Math.random() < (e.elite ? 0.25 : 0.04)) this.g.loot.spawnPickup('grenade', e.pos.x - 0.5, e.pos.z, 0);
     if (e.affix === 'volatile') this.g.hazards.blast(e.pos.x, e.pos.z, 3.8, 0.9, e.dmg * 2.2, 0xff5a1f, e.name, false);
     // un kamikaze abattu explose quand même (et blesse ses alliés)
@@ -300,6 +352,16 @@ export class Combat {
     if (s.killExplode > 0 && e.kind !== 'boss') this.explosion(c, 3.5, e.maxHp * s.killExplode, new THREE.Color('#ff8a3d'), true);
     if (e.elite) this.g.hitstop = 0.08;
     if (e.kind === 'boss') this.onBossKilled(e);
+    this.markDrops(e, before);
+  }
+
+  /** Marque les objets apparus depuis `from` comme butin de l'ennemi (salle de sa mort). */
+  private markDrops(e: Enemy, from: number) {
+    const lvl = this.g.level!;
+    const i = Math.floor(e.pos.x / CELL);
+    const j = Math.floor(e.pos.z / CELL);
+    const room = i >= 0 && j >= 0 && i < lvl.w && j < lvl.h ? lvl.roomOf[j * lvl.w + i] : -1;
+    for (let k = from; k < this.g.pickups.length; k++) if (this.g.pickups[k].drop === undefined) this.g.pickups[k].drop = room;
   }
 
   onBossKilled(e: Enemy) {
@@ -380,7 +442,9 @@ export class Combat {
   }
 
   damagePlayer(amount: number, from: THREE.Vector3 | null, source = 'Inconnu') {
-    if (this.g.state !== 'playing') return;
+    const coop = this.g.coop;
+    if (this.g.state !== 'playing' && !(this.g.state === 'paused' && coop.active)) return;
+    if (coop.downed) return;
     const p = this.g.p;
     const s = this.g.stats;
     if (p.invulnT > 0 || p.dashT > 0) return;
@@ -398,6 +462,7 @@ export class Combat {
       if (p.shield <= 0) audio.play('shieldBreak');
     }
     p.hp -= dmg;
+    this.g.input.pad.rumble(0.25 + Math.min(0.6, dmg / Math.max(1, s.maxHp) * 3), 160);
     const rs = this.g.run!.stats;
     rs.damageTaken += dmg;
     rs.dmgBy = rs.dmgBy ?? {};
@@ -418,6 +483,10 @@ export class Combat {
       p.invulnT = 1.5;
       this.g.hud.banner('SECONDE VIE', 'Les nanites vous ont relevé', 1.8);
       audio.play('levelup');
+    }
+    if (p.hp <= 0 && coop.active) {
+      coop.goDown();
+      return;
     }
     if (p.hp <= 0) {
       p.hp = 0;
