@@ -9,15 +9,19 @@ import { audio } from '../core/audio';
 import { music } from '../core/music';
 import { hashSeed } from '../core/rng';
 import type { Stats } from '../core/stats';
+import { checkAchievements } from '../data/achievements';
 import { computeStats, computeRunXp, extractionBonus, grantXp, runScore } from '../core/progression';
 import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
-import { classById, type ClassDef, type ClassId } from '../data/classes';
+import { classWithLoadout, type ClassDef, type ClassId, type WeaponDef } from '../data/classes';
+import { COSMETICS } from '../data/achievements';
 import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
 import { IMPLANTS, type ImplantDef } from '../data/implants';
 import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { buildLevel, type LevelVisuals } from '../world/levelbuild';
-import { collideCircle, lineOfSight } from '../world/physics';
-import { Enemy, type EnemyCtx } from './enemies';
+import { collideCircle, lineOfSight, raycastWorld } from '../world/physics';
+import { AFFIXES, Enemy, type Affix, type EnemyCtx } from './enemies';
+
+const AFFIX_LIST = Object.keys(AFFIXES) as Affix[];
 import { Projectiles } from './projectiles';
 import { Beams, DamageNumbers, Debris, Decals, FlashLights, Particles } from './fx';
 import { ViewModel } from './viewmodel';
@@ -42,6 +46,7 @@ export interface EndReport {
   stats: RunSave['stats'];
   unlocked: ZoneId | null;
   best: boolean;
+  achievements: { name: string; xp: number; cosmetic: string | null }[];
 }
 
 export interface GameEvents {
@@ -56,7 +61,9 @@ export interface GameEvents {
 
 export interface Pickup {
   mesh: THREE.Object3D;
-  kind: 'health' | 'cores' | 'artifact' | 'core' | 'data';
+  kind: 'health' | 'cores' | 'artifact' | 'core' | 'data' | 'weapon' | 'ammo' | 'grenade';
+  wid?: string; // arme au sol
+  level?: number;
   x: number;
   z: number;
   y: number;
@@ -78,8 +85,14 @@ import { Combat } from './combat';
 import { PlayerCtl } from './player';
 import { Loot } from './loot';
 import { Threats } from './threats';
+import { Arsenal } from './arsenal';
+import { Grenades } from './grenades';
+import { Hazards } from './hazards';
+import { Doors } from './doors';
+import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
+import { ROOM_THEMES } from '../data/themes';
 import { finalizeStats } from '../core/stats';
 import { Tutorial } from '../ui/tutorial';
 import { keyName } from '../ui/keys';
@@ -91,6 +104,7 @@ export class Game {
   composer: EffectComposer | null = null;
   vmScene = new THREE.Scene();
   vmCamera = new THREE.PerspectiveCamera(62, 1, 0.01, 10);
+  baseFov = 78;
   vmMuzzleLight = new THREE.PointLight(0xffaa55, 0, 3, 1.5);
   bloom: UnrealBloomPass | null = null;
   input: Input;
@@ -122,11 +136,16 @@ export class Game {
   viewModel: ViewModel | null = null;
   threats: Threats;
   ev = new RunEvents(this);
+  arsenal = new Arsenal(this);
+  grenades = new Grenades(this);
+  hazards = new Hazards(this);
+  doors = new Doors(this);
   gravityMul = 1;
   tutorial: Tutorial;
   floorT = 0;
   shooter = '';
   combatT = 0;
+  secondWindLeft = 0;
   seen: Uint8Array = new Uint8Array(0);
   exitSeen = false;
 
@@ -235,6 +254,12 @@ export class Game {
     this.tutorial = new Tutorial(meta, this.hud.root);
 
     this.input = new Input(canvas, document.getElementById('touch')!);
+    this.input.onModeChange = () => {
+      const playing = this.state !== 'menu';
+      document.getElementById('touch')!.classList.toggle('hidden', !(this.input.touchMode && playing));
+      this.tutorial.touch = this.input.touchMode;
+      if (this.cls) this.hud.setStatic(document.getElementById('zonelabel')!.textContent ?? '', this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : keyName(this.meta.settings.keys.ability));
+    };
     this.input.onPointerLockLost = () => {
       if (this.state === 'playing') this.pause();
     };
@@ -295,6 +320,7 @@ export class Game {
     // en portrait, on conserve un champ horizontal confortable
     const fov = this.meta.settings.fov;
     this.camera.fov = w < h ? Math.min(110, (2 * Math.atan(Math.tan((fov * 0.85 * Math.PI) / 360) * (h / w)) * 180) / Math.PI) : fov;
+    this.baseFov = this.camera.fov;
     this.camera.updateProjectionMatrix();
     this.vmCamera.aspect = w / h;
     this.vmCamera.updateProjectionMatrix();
@@ -310,6 +336,13 @@ export class Game {
     this.input.bindButton($('t-pause'), () => this.input.press('act:pause'));
     this.input.bindButton($('t-map'), () => this.input.press('act:map'));
     this.input.bindButton($('t-use'), () => this.input.press('act:interact'));
+    this.input.bindButton($('t-swap'), () => this.input.press('act:swap'));
+    this.input.bindButton($('t-grenade'), () => this.input.press('act:grenade'));
+    this.input.bindButton($('t-slide'), () => this.input.press('act:crouch'));
+    this.input.bindButton($('t-aim'), () => {
+      this.input.touchAim = !this.input.touchAim;
+      $('t-aim').classList.toggle('on', this.input.touchAim);
+    });
   }
 
   // ---------- Cycle de run
@@ -361,6 +394,9 @@ export class Game {
     this.threats.clear();
     this.tutorial.clear();
     this.ev.clear();
+    this.grenades.clear();
+    this.hazards.clear();
+    this.doors.clear();
     this.boss = null;
     this.bossAlive = false;
     this.hud.boss(null);
@@ -369,7 +405,8 @@ export class Game {
   loadFloor() {
     const run = this.run!;
     this.clearFloor();
-    this.cls = classById(run.classId);
+    const prog = this.meta.classes[run.classId];
+    this.cls = classWithLoadout(run.classId, prog.level, prog.loadout);
     // plan de l'étage : événement, objectif, palier ; palette du palier
     const plan = planFloor(run.seed, run.floor, run.zone);
     this.ev.plan = plan;
@@ -389,6 +426,9 @@ export class Game {
       enemyMult: mod === 'horde' ? 1.5 : 1,
       rusherBias: mod === 'horde' ? 0.35 : 0,
       eliteMult: mod === 'elites' ? 2 : 1,
+      extraKinds: base.extra,
+      ambushChance: run.floor >= 2 ? Math.min(0.45, 0.2 + run.floor * 0.02) : 0,
+      themes: ROOM_THEMES[base.style],
     });
     this.level = lvl;
     this.visuals = buildLevel(lvl, this.zone, seed);
@@ -419,11 +459,13 @@ export class Game {
     // ennemis
     const f = run.floor;
     const sc = floorScaling(f);
+    const affixRng = new Rng(hashSeed(run.seed, f, 'affix'));
     const hpMult = z.difficulty * sc.hp;
     const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg;
     for (const s of lvl.spawns) {
       const bossMult = s.kind === 'boss' ? sc.boss : 1;
       const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room);
+      if (s.elite && s.kind !== 'boss' && f >= 4) e.setAffix(affixRng.pick(s.kind === 'kamikaze' ? AFFIX_LIST.filter(a => a !== 'volatile') : AFFIX_LIST));
       this.enemies.push(e);
       this.scene.add(e.model.root);
       if (s.kind === 'boss') {
@@ -435,9 +477,11 @@ export class Game {
     const looted = run.looted?.includes(f) ?? false;
     for (const pk of lvl.pickups) {
       if (pk.kind === 'artifact' && looted) continue;
-      this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0);
+      const wid = pk.kind === 'weapon' ? SECONDARY_WEAPONS[Math.floor(new Rng(hashSeed(run.seed, f, pk.x, pk.z)).next() * SECONDARY_WEAPONS.length)].id : undefined;
+      this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0, { wid, level: f });
     }
     this.ev.setup();
+    this.doors.setup();
 
     // joueur
     const p = this.p;
@@ -448,8 +492,7 @@ export class Game {
     p.pitch = 0;
     p.hp = Math.max(1, run.hp * this.stats.maxHp);
     p.shield = this.stats.shieldMax;
-    p.mag = Math.max(1, Math.round(this.cls.weapon.mag * this.stats.magSize));
-    p.ammo = p.mag;
+    this.arsenal.init();
     p.reloadT = 0;
     p.fireT = 0;
     p.abilityMax = this.cls.ability.cooldown * this.stats.abilityCd;
@@ -462,8 +505,10 @@ export class Game {
     this.trauma = 0;
     this.floorCores = 0;
 
-    this.viewModel = new ViewModel(this.cls.weapon.kind, this.cls.color);
+    this.viewModel = new ViewModel(this.cls.weapon.kind, this.weaponGlow(this.cls.weapon));
     this.vmCamera.add(this.viewModel.root);
+    this.hud.setGrenades(this.arsenal.grenades, this.arsenal.maxGrenades);
+    this.secondWindLeft = this.stats.secondWind;
     this.muzzleLight.color.set(this.cls.color);
     this.vmMuzzleLight.color.set(this.cls.color);
 
@@ -487,6 +532,7 @@ export class Game {
 
     // sauvegarde de début d'étage
     run.hp = p.hp / this.stats.maxHp;
+    this.arsenal.save();
     saveRun(run);
 
     audio.startAmbient(z.style);
@@ -497,8 +543,8 @@ export class Game {
     this.floorT = 0;
     this.tutorial.touch = this.input.touchMode;
     this.tutorial.hint('move',
-      `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
-      'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer. La visée est légèrement assistée.');
+      `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer, <kbd>clic droit</kbd> pour viser à la mire. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
+      'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer, <b>◎</b> pour viser à la mire. La visée est légèrement assistée.');
     if (isBoss) this.tutorial.hint('boss', 'Étage de boss : l\'ascenseur reste verrouillé tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
     this.state = 'playing';
     this.input.requestLock();
@@ -565,6 +611,7 @@ export class Game {
     const mod = this.ev.plan.modifier;
     if (mod) run.stats.bonusXp = (run.stats.bonusXp ?? 0) + Math.round(mod.xpBonus * 100 * run.floor);
     run.hp = this.p.hp / this.stats.maxHp;
+    this.arsenal.save();
     const z = this.zone;
     this.meta.best[z.id] = Math.max(this.meta.best[z.id] ?? 0, run.floor);
     saveMeta(this.meta);
@@ -587,6 +634,14 @@ export class Game {
     if (best) meta.bestScore = score;
     saveMeta(meta);
     clearRun();
+    // cumuls et succès
+    meta.lifetime.kills += run.stats.kills;
+    meta.lifetime.bosses += run.stats.bosses;
+    meta.lifetime.challenges += run.stats.challenges ?? 0;
+    if (outcome === 'extraction') meta.lifetime.extractions++;
+    const achieved = checkAchievements(meta, { zone: run.zone, floor: run.floor, outcome, stats: run.stats, pacts: run.pacts?.length ?? 0 });
+    const achXp = achieved.reduce((a, b) => a + b.xp, 0);
+    const levels2 = achXp ? grantXp(meta, run.classId, achXp) : 0;
     // classement local
     meta.board = [...(meta.board ?? []), { zone: run.zone, classId: run.classId, floor: run.floor, score, time: run.stats.time, kills: run.stats.kills, date: Date.now(), extracted: outcome === 'extraction' }]
       .sort((a, b) => b.floor - a.floor || b.score - a.score)
@@ -594,7 +649,7 @@ export class Game {
     saveMeta(meta);
     const report: EndReport = {
       outcome, classId: run.classId, zone: run.zone, floor: run.floor, xp,
-      levelsGained: levels, newLevel: meta.classes[run.classId].level, cores,
+      levelsGained: levels + levels2, newLevel: meta.classes[run.classId].level, cores, achievements: achieved.map(a => ({ name: a.name, xp: a.xp, cosmetic: a.cosmetic ?? null })),
       artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked: null, best,
     };
     this.pendingEnd = report;
@@ -667,6 +722,31 @@ export class Game {
     this.menuScene = g;
   }
 
+  /** Brûlures du lance-plasma : dégâts par paquets toutes les 0,3 s. */
+  updateBurns(dt: number) {
+    for (const e of this.enemies) {
+      if (e.dead || e.burnT <= 0) continue;
+      e.burnT -= dt;
+      e.burnAcc += dt;
+      if (e.burnAcc >= 0.3) {
+        e.burnAcc = 0;
+        this.combat.applyDamage(e, e.burnDps * 0.3, false, false, e.bodyCenter(new THREE.Vector3()), null);
+        const c = e.bodyCenter(new THREE.Vector3());
+        this.particles.emit(c.x, c.y, c.z, 3, new THREE.Color(0x39ff9f), 2, 0.4, 0.2, -3);
+      }
+      if (e.burnT <= 0) e.burnDps = 0;
+    }
+  }
+
+  /** Couleur de lueur d'une arme (cosmétique pour l'arme principale). */
+  weaponGlow(w: WeaponDef): string {
+    if (w !== this.cls.weapon) return w.color ?? this.cls.color;
+    const c = COSMETICS.find(x => x.id === this.meta.settings.cosmetic.weapon);
+    if (!c || !c.color) return this.cls.color;
+    if (c.color === 'prisme') return `hsl(${Math.round((this.time * 70) % 360)}, 100%, 62%)`;
+    return c.color;
+  }
+
   /** Repères de la carte : salles spéciales, téléporteurs, cible marquée. */
   mapMarks() {
     const col: Record<string, string> = { shop: '#ffd166', challenge: '#ff3355', altar: '#b44dff', terminal: '#25d8ff', teleport: '#7df9ff' };
@@ -683,6 +763,7 @@ export class Game {
     const sc = floorScaling(this.run!.floor);
     const e = new Enemy(kind, elite, this.zone, p.x, p.z, this.zone.difficulty * sc.hp, Math.pow(this.zone.difficulty, 0.75) * sc.dmg, -1);
     if (this.ev.plan.modifier?.id === 'overcharge') e.speed *= 1.25;
+    if (elite && this.run!.floor >= 4) e.setAffix(AFFIX_LIST[Math.floor(Math.random() * AFFIX_LIST.length)]);
     e.alert();
     e.spawnT = 0.5;
     this.enemies.push(e);
@@ -699,7 +780,7 @@ export class Game {
     this.ev.applyStats(s);
     this.stats = finalizeStats(s);
     if (old && this.p.hp > 0) this.p.hp = Math.min(this.stats.maxHp, this.p.hp * (this.stats.maxHp / old));
-    if (this.p.mag) this.p.mag = Math.max(1, Math.round(this.cls.weapon.mag * this.stats.magSize));
+    if (this.p.mag) this.arsenal.refreshMag();
     if (this.p.abilityMax) this.p.abilityMax = this.cls.ability.cooldown * this.stats.abilityCd;
   }
 
@@ -723,7 +804,7 @@ export class Game {
   tutorialChecks() {
     const t = this.tutorial;
     const run = this.run!;
-    if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> ou <kbd>clic droit</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
+    if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
     if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', 'Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.');
     if (run.stats.cores > 0) t.hint('cores', 'Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.');
     if (this.exitSeen) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
@@ -734,6 +815,10 @@ export class Game {
     if (this.ev.items.some(i => i.kind === 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 6)) t.hint('teleport', 'Téléporteur : il relie deux salles éloignées de l\'étage. Marchez dessus.');
     if (this.ev.plan.modifier) t.hint('modifier', 'Événement d\'étage actif (en jaune sous l\'objectif) : il change les règles mais rapporte plus d\'XP.');
     if (this.ev.plan.objective) t.hint('bonusobj', 'Objectif bonus (en jaune) : réussissez-le pour gagner de l\'XP et des noyaux supplémentaires.');
+    if (this.arsenal.secondary) t.hint('weapon2', `Arme secondaire équipée : <kbd>${keyName(this.meta.settings.keys.swap)}</kbd>, la molette ou <kbd>1</kbd>/<kbd>2</kbd> pour changer. Ses munitions sont limitées : les ennemis lâchent des chargeurs jaunes.`, 'Arme secondaire équipée : bouton <b>⇄</b> pour changer. Munitions limitées : ramassez les chargeurs jaunes.');
+    if (this.floorT > 20) t.hint('grenade', `<kbd>${keyName(this.meta.settings.keys.grenade)}</kbd> : lancer une grenade (3 max, orange sur le sol). Elle rebondit et explose au contact d'un ennemi.`, 'Bouton <b>GRN</b> : lancer une grenade (3 max).');
+    if (this.floorT > 45) t.hint('slide', `En sprint, <kbd>${keyName(this.meta.settings.keys.crouch)}</kbd> : glissade rapide. Sautez contre une caisse pour l'escalader.`, 'En sprint, bouton <b>⤓</b> : glissade. Sautez contre une caisse pour l\'escalader.');
+    if (this.enemies.some(e => e.active && e.affix && e.hasLos)) t.hint('affix', 'Élite à variante (halo coloré) : Blindé, Rapide, Volatile, Régénérant ou Miroir. Son nom indique sa particularité.');
     if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
   }
 
@@ -906,6 +991,10 @@ export class Game {
     this.threats.update(this.enemies, this.camera, eye, this.time);
     this.cullFar();
     this.player.updateTurrets(dt);
+    this.grenades.update(dt);
+    this.hazards.update(dt);
+    this.doors.update(dt, this.time);
+    this.updateBurns(dt);
     this.loot.updatePickups(dt);
     this.updateLights(dt);
     this.particles.update(dt);
@@ -917,6 +1006,7 @@ export class Game {
     this.tutorial.update(dt);
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 120);
     this.vmMuzzleLight.intensity = this.muzzleLight.intensity * 0.15;
+    if (this.arsenal.active === 0 && this.meta.settings.cosmetic.weapon === 'prisme') this.viewModel?.setGlow(this.weaponGlow(this.cls.weapon));
 
     // décor animé
     const v = this.visuals;
@@ -968,7 +1058,7 @@ export class Game {
       const ck = `${this.zone.id}:${e.kind}`;
       if (this.meta.codex[ck] === undefined) {
         this.meta.codex[ck] = 0;
-        this.hud.notify(`<b>Codex :</b> ${e.kind === 'boss' ? this.zone.boss : this.zone.enemies[e.kind as 'rusher']} ajouté au bestiaire`, this.zone.neon, 2.5);
+        this.hud.notify(`<b>Codex :</b> ${e.kind === 'boss' ? this.zone.boss : this.zone.enemies[e.kind]} ajouté au bestiaire`, this.zone.neon, 2.5);
       }
     }
 
@@ -985,6 +1075,11 @@ export class Game {
     this.hud.update(dt, {
       hp: p.hp, maxHp: s.maxHp, shield: p.shield, shieldMax: s.shieldMax,
       ammo: p.ammo, mag: p.mag, reloading: p.reloadT,
+      weapon: `${this.arsenal.weapon.name}${this.arsenal.level > 1 ? ` niv. ${this.arsenal.level}` : ''}`,
+      reserve: this.arsenal.reserve,
+      other: this.arsenal.secondary ? (this.arsenal.active === 0 ? this.arsenal.secondary.def.name : this.cls.weapon.name) : null,
+      grenades: this.arsenal.grenades,
+      grenadeMax: this.arsenal.maxGrenades,
       abilityReady: 1 - p.abilityT / p.abilityMax, abilityActive: p.abilityActiveT > 0,
       cores: run.stats.cores, time: run.stats.time, lowHp: p.hp / s.maxHp < 0.3,
     });
@@ -1060,6 +1155,25 @@ export class Game {
       summon(kind: EnemyKind, x, z) {
         game.spawnEnemy(kind, x, z, false);
       },
+      blast(x, z, radius, delay, dmg, color, source, hurtsEnemies) {
+        game.hazards.blast(x, z, radius, delay, dmg, color, source, hurtsEnemies);
+      },
+      pool(x, z, radius, duration, dps, color, source) {
+        game.hazards.pool(x, z, radius, duration, dps, color, source);
+      },
+      beam(a, b, color, width, life) {
+        game.beams.line(a, b, color, width, life);
+      },
+      wallDist(x, y, z, dx, dz, max) {
+        return raycastWorld(game.level!, x, y, z, dx, 0, dz, max, 0).dist;
+      },
+      vanish(e) {
+        // disparition sans butin (kamikaze qui explose)
+        e.dead = true;
+        e.hp = 0;
+        e.deadT = 2;
+        e.model.root.visible = false;
+      },
       slam(e, radius, dmg) {
         game.combat.explosion(e.pos.clone().setY(0.5), radius, 0, new THREE.Color(game.zone.neon2), false);
         const d = Math.hypot(game.p.pos.x - e.pos.x, game.p.pos.z - e.pos.z);
@@ -1102,7 +1216,11 @@ export class Game {
         .map(a => ({ a, d: (a.x - px) ** 2 + (a.z - pz) ** 2 }))
         .sort((x, y) => x.d - y.d)
         .slice(0, this.lampLights.length);
-      sorted.forEach((s, k) => this.lampLights[k].position.copy(s.a));
+      const cols = this.visuals!.lampColors;
+      sorted.forEach((s, k) => {
+        this.lampLights[k].position.copy(s.a);
+        this.lampLights[k].color.copy(cols[anchors.indexOf(s.a)] ?? this.lampLights[k].color);
+      });
       for (let k = sorted.length; k < this.lampLights.length; k++) this.lampLights[k].position.set(0, -50, 0);
     }
     const base = (this.zone.ceiling ? 55 : 70) * (this.ev.plan.modifier?.id === 'blackout' ? 0.12 : 1);

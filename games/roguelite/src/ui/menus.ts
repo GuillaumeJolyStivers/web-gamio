@@ -1,13 +1,15 @@
 import type { Game, EndReport } from '../game/game';
 import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, type ClassId } from '../data/classes';
 import { ZONES, zoneById, type ZoneId } from '../data/zones';
-import { ARTIFACTS, ARTIFACT_MAX_LEVEL, artifactUpgradeCost } from '../data/artifacts';
+import { ARTIFACTS, ARTIFACT_MAX_LEVEL, ARTIFACT_SETS, artifactUpgradeCost } from '../data/artifacts';
 import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
+import { ACHIEVEMENTS, COSMETICS, cosmeticUnlocked } from '../data/achievements';
 import type { EnemyKind } from '../world/levelgen';
 import { RARITY_COLORS, RARITY_NAMES, implantById, type ImplantDef } from '../data/implants';
 import { LOGS, type PactDef, type ShopOffer } from '../data/run-events';
+import { weaponById } from '../data/weapons';
 import { availablePoints, buyNode, computeStats, extractionBonus, formatTime, nodeState, resetTree } from '../core/progression';
-import { loadRun, resetAll, saveMeta, clearRun, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/save';
+import { loadRun, resetAll, saveMeta, clearRun, exportSave, importSave, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/save';
 import { audio } from '../core/audio';
 import { keyName } from './keys';
 import { music } from '../core/music';
@@ -22,7 +24,7 @@ function esc(s: string) {
 export class Menus {
   private selClass: ClassId = 'sentinelle';
   private selZone: ZoneId = 'station';
-  private hangarTab: 'arbre' | 'artefacts' | 'codex' = 'arbre';
+  private hangarTab: 'arbre' | 'artefacts' | 'codex' | 'succes' = 'arbre';
   private report: EndReport | null = null;
   private selNode: string | null = null;
   private capturing: Action | null = null;
@@ -75,7 +77,7 @@ export class Menus {
           <span>Noyaux <b class="core">${meta.cores}</b></span>
           <span>Runs <b>${meta.runs}</b></span>
         </div>
-        <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · R : recharger · E/clic droit : capacité · Maj : sprint · Espace : saut · Tab : carte · Échap : pause</p>
+        <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · Tab : carte · Échap : pause</p>
       </div>`, 'title');
     this.bind('#b-continue', () => {
       if (!run) return;
@@ -127,6 +129,7 @@ export class Menus {
         <h1>Préparer le déploiement</h1>
         <h3>Opérateur</h3>
         <div class="cards">${classCards}</div>
+        ${this.loadoutHtml()}
         <div class="statline">${statSummary(st)}</div>
         <h3>Zone</h3>
         <div class="cards">${zoneCards}</div>
@@ -152,6 +155,14 @@ export class Menus {
       this.report = null;
       this.prep();
     });
+    this.bind('[data-loadout]', el => {
+      const prog = meta.classes[this.selClass];
+      const v = el.dataset.loadout as 'base' | 'alt';
+      if (v === 'alt' && prog.level < classById(this.selClass).alt.level) return;
+      prog.loadout = v;
+      saveMeta(meta);
+      this.prep();
+    });
     this.bind('#b-tree', () => {
       this.hangarTab = 'arbre';
       this.hangar(() => this.prep());
@@ -161,6 +172,19 @@ export class Menus {
       if (e.code === 'Enter') this.launch();
       if (e.code === 'Escape') this.title();
     };
+  }
+
+  private loadoutHtml() {
+    const c = classById(this.selClass);
+    const prog = this.game.meta.classes[this.selClass];
+    const altOk = prog.level >= c.alt.level;
+    const cur = altOk && prog.loadout === 'alt' ? 'alt' : 'base';
+    const w = (k: 'base' | 'alt', name: string, desc: string, ok: boolean) =>
+      `<button class="loadout ${cur === k ? 'sel' : ''}" data-loadout="${k}" ${ok ? '' : 'disabled'} style="--c:${c.color}"><b>${ok ? '' : '🔒 '}${esc(name)}</b><small>${esc(desc)}</small></button>`;
+    const kindDesc: Record<string, string> = { rifle: 'Automatique polyvalent', rail: 'Précision perforante', arc: 'Arc électrique à rebonds', shotgun: 'Plombs à courte portée', plasma: 'Cône brûlant à courte portée' };
+    return `<div class="loadouts"><span class="lbl">Arme de départ</span>
+      ${w('base', c.weapon.name, kindDesc[c.weapon.kind] ?? '', true)}
+      ${w('alt', c.alt.weapon.name, altOk ? kindDesc[c.alt.weapon.kind] ?? '' : `Débloquée au niveau ${c.alt.level}`, altOk)}</div>`;
   }
 
   private launch() {
@@ -177,13 +201,26 @@ export class Menus {
     const tabs = `<div class="tabs">
       ${CLASSES.map(c => `<button class="tab ${this.hangarTab === 'arbre' && this.selClass === c.id ? 'sel' : ''}" data-tabclass="${c.id}" style="--c:${c.color}">${c.name} <small>niv. ${meta.classes[c.id].level}</small></button>`).join('')}
       <button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>
-      <button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${Object.keys(meta.codex).length}/15</small></button>
+      <button class="tab ${this.hangarTab === 'succes' ? 'sel' : ''}" id="tab-ach" style="--c:#ffd400">Succès <small>${Object.keys(meta.achievements ?? {}).length}/${ACHIEVEMENTS.length}</small></button>
+      <button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${Object.keys(meta.codex).length}/21</small></button>
     </div>`;
-    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.artifactsHtml();
+    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.hangarTab === 'succes' ? this.achievementsHtml() : this.artifactsHtml();
     this.show(`<div class="panel wide">${tabs}${body}<div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
     this.bind('[data-tabclass]', el => {
       this.hangarTab = 'arbre';
       this.selClass = el.dataset.tabclass as ClassId;
+      this.hangar(back);
+    });
+    this.bind('#tab-ach', () => {
+      this.hangarTab = 'succes';
+      this.hangar(back);
+    });
+    this.bind('[data-cos]', el => {
+      const [slot, id] = el.dataset.cos!.split(':');
+      if (!cosmeticUnlocked(meta, id)) return;
+      meta.settings.cosmetic[slot as 'weapon' | 'hud'] = id;
+      saveMeta(meta);
+      applyHudColor(meta);
       this.hangar(back);
     });
     this.bind('#tab-codex', () => {
@@ -252,13 +289,13 @@ export class Menus {
       const desc = n.desc.replace('{v}', val);
       const color = n.spec !== undefined ? c.specs[n.spec].color : c.color;
       return `<button class="node ${st} ${n.keystone ? 'key' : ''} ${this.selNode === n.id ? 'picked' : ''}" data-node="${n.id}" style="--x:${n.x};--y:${n.y};--c:${color}" title="${esc(n.name)} — ${esc(desc)}">
-        <b>${esc(n.name)}</b><small>${esc(desc)}</small><span class="rank">${r}/${n.maxRank}${n.cost > 1 ? ` · ${n.cost} pts` : ''}</span></button>`;
+        <b>${esc(n.name)}</b><small>${esc(desc)}</small><span class="rank">${n.minLevel && meta.classes[classId].level < n.minLevel ? `🔒 niv. ${n.minLevel}` : `${r}/${n.maxRank}${n.cost > 1 ? ` · ${n.cost} pts` : ''}`}</span></button>`;
     }).join('');
     // liens
     const links = c.tree.flatMap(n => n.requires.map(rid => {
       const r = c.tree.find(x => x.id === rid)!;
       const on = (prog.ranks[rid] ?? 0) > 0;
-      return `<line x1="${r.x * 20 + 10}" y1="${r.y * 16.6 + 8}" x2="${n.x * 20 + 10}" y2="${n.y * 16.6 + 8}" class="${on ? 'on' : ''}"/>`;
+      return `<line x1="${r.x * 20 + 10}" y1="${r.y * 11.5 + 5}" x2="${n.x * 20 + 10}" y2="${n.y * 11.5 + 5}" class="${on ? 'on' : ''}"/>`;
     })).join('');
     const st = computeStats(meta, classId);
     return `
@@ -291,6 +328,7 @@ export class Menus {
       nopoints: 'Pas assez de points : gagnez des niveaux en jouant des runs.',
       otherspec: 'Appartient à l\'autre spécialisation (changez-la ci-dessus, gratuitement).',
       nospec: `Spécialisation requise (niveau ${SPEC_LEVEL}).`,
+      level: `Niveau de classe ${n.minLevel} requis.`,
     };
     const color = n.spec !== undefined ? c.specs[n.spec].color : c.color;
     return `<div class="node-detail" style="--c:${color}">
@@ -301,17 +339,41 @@ export class Menus {
     </div>`;
   }
 
+  private achievementsHtml() {
+    const meta = this.game.meta;
+    const list = ACHIEVEMENTS.map(a => {
+      const done = !!meta.achievements?.[a.id];
+      const cos = a.cosmetic ? COSMETICS.find(c => c.id === a.cosmetic) : null;
+      return `<div class="ach ${done ? 'on' : ''}"><b>${done ? '🏆' : '🔒'} ${esc(a.name)}</b><small>${esc(a.desc)}</small>
+        <span class="rew">+${a.xp} XP${cos ? ` · couleur « ${esc(cos.name)} »` : ''}</span></div>`;
+    }).join('');
+    const swatches = (slot: 'weapon' | 'hud') => COSMETICS.map(c => {
+      const ok = cosmeticUnlocked(meta, c.id);
+      const sel = meta.settings.cosmetic[slot] === c.id;
+      const bg = c.color === 'prisme' ? 'conic-gradient(#ff2e88, #ffd400, #39ff9f, #25d8ff, #b44dff, #ff2e88)' : c.color || 'linear-gradient(135deg, #4fd1ff, #c77dff, #ffd166)';
+      return `<button class="swatch ${sel ? 'sel' : ''}" data-cos="${slot}:${c.id}" ${ok ? '' : 'disabled'} title="${esc(c.name)}${ok ? '' : ' (verrouillé)'}" style="--bg:${bg}">${ok ? '' : '🔒'}</button>`;
+    }).join('');
+    const l = meta.lifetime;
+    return `<h2>Succès</h2>
+      <p class="hint">Vérifiés à la fin de chaque run. L'XP va à la classe jouée ; certaines récompenses sont des couleurs cosmétiques.</p>
+      <div class="statline"><span>Éliminations <b>${l.kills}</b></span><span>Boss <b>${l.bosses}</b></span><span>Défis <b>${l.challenges}</b></span><span>Extractions <b>${l.extractions}</b></span><span>Runs <b>${meta.runs}</b></span></div>
+      <div class="achs-grid">${list}</div>
+      <h3>Cosmétiques</h3>
+      <p class="hint">Lueur de l'arme principale :</p><div class="swatches">${swatches('weapon')}</div>
+      <p class="hint">Couleur d'accent de l'interface :</p><div class="swatches">${swatches('hud')}</div>`;
+  }
+
   private codexHtml() {
     const meta = this.game.meta;
-    const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', 'boss'];
-    const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', boss: 'Boss' };
+    const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', kamikaze: 'Kamikaze', sniper: 'Tireur d\'élite', shielder: 'Bouclier', summoner: 'Invocateur', boss: 'Boss' };
     const zones = ZONES.map(z => {
       const open = meta.unlocked.includes(z.id);
+      const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra, 'boss'];
       const beasts = kinds.map(k => {
         const n = meta.codex[`${z.id}:${k}`];
-        const name = k === 'boss' ? z.boss : z.enemies[k];
+        const name = k === 'boss' ? z.boss : z.enemies[k] ?? k;
         if (n === undefined) return `<div class="beast locked"><b>???</b><small>${kindLabel[k]} — pas encore rencontré</small></div>`;
-        const e = BESTIARY[z.id][k];
+        const e = BESTIARY[z.id][k] ?? { lore: '', tip: '' };
         return `<div class="beast" style="--c:${k === 'boss' ? z.neon2 : z.neon}"><b>${esc(name)}</b><small class="kind">${kindLabel[k]} · ${n} éliminé${n > 1 ? 's' : ''}</small><p>${esc(e.lore)}</p><p class="tip">▸ ${esc(e.tip)}</p></div>`;
       }).join('');
       return `<section class="codex-zone" style="--c:${z.neon}">
@@ -341,9 +403,19 @@ export class Menus {
         ${max ? '<span class="maxed">MAX</span>' : `<button class="btn small" data-art="${a.id}" ${meta.cores >= cost ? '' : 'disabled'}>Améliorer · <span class="core">${cost}</span></button>`}
       </div>`;
     }).join('');
+    const sets = ARTIFACT_SETS.map(set => {
+      const have = set.pieces.filter(p => (meta.artifacts[p] ?? 0) > 0).length;
+      const done = have === set.pieces.length;
+      const names = set.pieces.map(p => {
+        const a = ARTIFACTS.find(x => x.id === p)!;
+        return (meta.artifacts[p] ?? 0) > 0 ? esc(a.name) : '???';
+      }).join(' · ');
+      return `<div class="set ${done ? 'on' : ''}"><b>${esc(set.name)}</b> <small>${have}/${set.pieces.length}</small><p>${names}</p><p class="tip">${done ? '✓ ' : ''}${esc(set.desc)}</p></div>`;
+    }).join('');
     return `<div class="art-head"><h2>Artefacts</h2><div class="points"><b class="core">${meta.cores}</b> noyaux</div></div>
       <p class="hint">Les artefacts sont permanents et actifs pour toutes les classes. Les noyaux se récoltent sur les ennemis pendant les runs.</p>
-      <div class="arts">${cards}</div>`;
+      <div class="arts">${cards}</div>
+      <h3>Ensembles</h3><p class="hint">Possédez toutes les pièces d'un ensemble pour activer son bonus.</p><div class="sets">${sets}</div>`;
   }
 
   // ---------- Options
@@ -358,6 +430,7 @@ export class Menus {
         <label class="opt">Musique <input type="range" id="o-music" min="0" max="1" step="0.05" value="${s.musicVolume}"><output>${Math.round(s.musicVolume * 100)} %</output></label>
         <label class="opt">Qualité <select id="o-q">${['auto', 'bas', 'moyen', 'haut'].map(q => `<option ${q === s.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
         <label class="opt">Inverser l'axe vertical <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
+        <label class="opt">Visée à la mire (clic droit) : basculer au lieu de maintenir <input type="checkbox" id="o-aimtoggle" ${s.aimToggle ? 'checked' : ''}></label>
         <h3>Touches <small>(position physique : ZQSD en AZERTY = WASD en QWERTY)</small></h3>
         <div class="keys">${(Object.keys(ACTION_LABELS) as Action[]).map(a => `<button class="keybind" data-act="${a}"><span>${ACTION_LABELS[a]}</span><kbd>${keyName(s.keys[a])}</kbd></button>`).join('')}</div>
         <div class="row"><button class="btn small" id="b-keyreset">Touches par défaut</button></div>
@@ -368,6 +441,10 @@ export class Menus {
         <label class="opt">Projectiles ennemis haute visibilité <input type="checkbox" id="o-shots" ${s.visibleShots ? 'checked' : ''}></label>
         <label class="opt">Indicateurs de menace (flèches, lasers) <input type="checkbox" id="o-threats" ${s.threats ? 'checked' : ''}></label>
         <div class="row"><button class="btn small" id="b-tuto">Revoir le tutoriel</button></div>
+        <h3>Sauvegarde</h3>
+        <p class="hint">Copiez ce code pour transférer votre progression (niveaux, artefacts, succès) vers un autre appareil ou navigateur.</p>
+        <textarea id="o-save" rows="3" spellcheck="false" placeholder="Code de sauvegarde (NP1:…)"></textarea>
+        <div class="row"><button class="btn small" id="b-export">Exporter (copier)</button><button class="btn small" id="b-import">Importer le code collé</button><span id="o-save-msg" class="hint"></span></div>
         <div class="row end">
           <button class="btn danger small" id="b-wipe">Effacer toute la progression</button>
           <button class="btn primary" id="b-back">Retour</button>
@@ -384,6 +461,7 @@ export class Menus {
       audio.applyVolume();
       s.quality = (document.getElementById('o-q') as HTMLSelectElement).value as typeof s.quality;
       s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;
+      s.aimToggle = (document.getElementById('o-aimtoggle') as HTMLInputElement).checked;
       s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
       s.aimAssist = Number((document.getElementById('o-aim') as HTMLInputElement).value);
       s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;
@@ -400,6 +478,22 @@ export class Menus {
     this.bind('#b-back', () => {
       this.game.applyQuality();
       back();
+    });
+    const msg = (t: string) => {
+      const el = document.getElementById('o-save-msg');
+      if (el) el.textContent = t;
+    };
+    this.bind('#b-export', () => {
+      const code = exportSave(meta);
+      (document.getElementById('o-save') as HTMLTextAreaElement).value = code;
+      navigator.clipboard?.writeText(code).then(() => msg('Code copié ✓'), () => msg('Code affiché ci-dessus'));
+    });
+    this.bind('#b-import', () => {
+      const code = (document.getElementById('o-save') as HTMLTextAreaElement).value;
+      if (!code.trim()) return msg('Collez d\'abord un code.');
+      if (!confirm('Remplacer la progression actuelle par celle du code ?')) return;
+      if (importSave(code)) location.reload();
+      else msg('Code invalide.');
     });
     this.bind('#b-tuto', el => {
       meta.tutorial = {};
@@ -520,9 +614,10 @@ export class Menus {
       const c = cores();
       const cards = offers.map((o, k) => {
         const imp = o.kind === 'implant' && o.id ? implantById(o.id) : null;
-        const color = imp ? RARITY_COLORS[imp.rarity] : o.kind === 'heal' ? '#3dff8b' : '#7df9ff';
+        const wdef = o.kind === 'weapon' && o.id ? weaponById(o.id) : null;
+        const color = imp ? RARITY_COLORS[imp.rarity] : wdef ? wdef.color ?? '#fff' : o.kind === 'heal' ? '#3dff8b' : '#7df9ff';
         return `<button class="card implant ${o.sold ? 'locked' : ''}" data-buy="${k}" style="--c:${color}" ${o.sold || c < o.price ? 'disabled' : ''}>
-          <small class="rar">${imp ? RARITY_NAMES[imp.rarity] : 'Service'}</small><b>${esc(o.name)}</b><p>${esc(o.desc)}</p>
+          <small class="rar">${imp ? RARITY_NAMES[imp.rarity] : wdef ? 'Arme' : 'Service'}</small><b>${esc(o.name)}</b><p>${esc(o.desc)}</p>
           <span class="price">${o.sold ? 'Vendu' : `<span class="core">◆ ${o.price}</span>`}</span></button>`;
       }).join('');
       this.show(`<div class="panel wide">
@@ -668,6 +763,7 @@ export class Menus {
             <div class="big">Score <b>${r.score}</b>${r.best ? '<em>Nouveau record !</em>' : ''}</div>
             <div class="big">Noyaux <b class="core">+${r.cores}</b></div>
             ${arts}
+            ${r.achievements.length ? `<div class="achs">${r.achievements.map(a => `<span>🏆 <b>${esc(a.name)}</b> +${a.xp} XP${a.cosmetic ? ' · couleur débloquée' : ''}</span>`).join('')}</div>` : ''}
           </div>
         </div>
       </div>`;
@@ -691,4 +787,12 @@ function statSummary(s: Stats) {
   if (s.dodge > 0) items.push(['Esquive', `${Math.round(s.dodge * 100)} %`]);
   if (s.pierce > 0) items.push(['Perforation', String(s.pierce)]);
   return items.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
+}
+
+/** Applique la couleur d'accent cosmétique de l'interface. */
+export function applyHudColor(meta: { settings: { cosmetic: { hud: string } } }) {
+  const c = COSMETICS.find(x => x.id === meta.settings.cosmetic.hud);
+  const col = c && c.color && c.color !== 'prisme' ? c.color : '';
+  if (col) document.documentElement.style.setProperty('--accent', col);
+  else document.documentElement.style.removeProperty('--accent');
 }

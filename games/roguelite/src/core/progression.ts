@@ -1,6 +1,6 @@
 import { baseStats, finalizeStats, type Stats } from './stats';
 import { classById, xpForLevel, MAX_CLASS_LEVEL, SPEC_LEVEL, type ClassId, type SkillNode } from '../data/classes';
-import { ARTIFACTS } from '../data/artifacts';
+import { ARTIFACTS, activeSets } from '../data/artifacts';
 import { implantById } from '../data/implants';
 import type { MetaSave, RunStats } from './save';
 import { zoneById, type ZoneId } from '../data/zones';
@@ -20,6 +20,7 @@ export function computeStats(meta: MetaSave, classId: ClassId, implants: Record<
     const lvl = meta.artifacts[a.id] ?? 0;
     if (lvl > 0) a.apply(s, lvl);
   }
+  for (const set of activeSets(meta.artifacts)) set.apply(s);
   for (const [id, n] of Object.entries(implants)) {
     const imp = implantById(id);
     if (imp && n > 0) imp.apply(s, n);
@@ -43,7 +44,7 @@ export function availablePoints(meta: MetaSave, classId: ClassId): number {
   return totalPoints(meta, classId) - spentPoints(meta, classId);
 }
 
-export type NodeState = 'maxed' | 'buyable' | 'locked' | 'nopoints' | 'otherspec' | 'nospec';
+export type NodeState = 'maxed' | 'buyable' | 'locked' | 'nopoints' | 'otherspec' | 'nospec' | 'level';
 
 export function nodeState(meta: MetaSave, classId: ClassId, node: SkillNode): NodeState {
   const prog = meta.classes[classId];
@@ -53,6 +54,7 @@ export function nodeState(meta: MetaSave, classId: ClassId, node: SkillNode): No
     if (prog.level < SPEC_LEVEL || prog.spec === -1) return 'nospec';
     if (prog.spec !== node.spec) return 'otherspec';
   }
+  if (node.minLevel && prog.level < node.minLevel) return 'level';
   const reqOk = node.requires.length === 0 || node.requires.some(id => (prog.ranks[id] ?? 0) > 0);
   if (!reqOk) return 'locked';
   if (availablePoints(meta, classId) < node.cost) return 'nopoints';

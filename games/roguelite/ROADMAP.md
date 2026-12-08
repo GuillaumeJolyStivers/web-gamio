@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v0.5** (phases 1, 2 et 3 terminées) — prochaine étape : phase 4, profondeur du combat — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v1.1** — les 5 phases du plan de route et les retours de jeu (v1.1) sont terminés — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -127,20 +127,30 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] B5 objectifs secondaires : cible marquée (élite dorée) ou 3 fragments de données → XP et noyaux bonus
 - [x] B6 classement local (50 meilleures runs, filtres par zone) depuis l'écran titre
 
-### Phase 4 — Profondeur du combat · v0.6 *(ex-phase 2)*
-- A2 arsenal secondaire, A3 grenades
-- A4 affixes d'élites, A5 deux nouveaux ennemis par zone
-- A6 boss uniques par zone, A7 glissade / escalade
+### Phase 4 — Profondeur du combat · v0.6 *(ex-phase 2)* · *terminée*
+- [x] A2 arsenal secondaire : Brise-Coque (pompe), Pilon (lance-grenades), Halo (lance-plasma, brûlure), Moulin (mitrailleuse rotative à montée en régime) ; 2e emplacement, niveau d'arme = étage de découverte, réserve limitée (chargeurs jaunes), échange au sol, offre en boutique
+- [x] A3 grenades à main (3 max, rebondissent, explosent au contact), touche dédiée
+- [x] A4 variantes d'élites dès l'étage 4 : Blindé, Rapide, Volatile, Régénérant, Miroir (halo coloré)
+- [x] A5 nouveaux ennemis : kamikaze (cercle d'explosion), tireur d'élite (longue visée), porteur de bouclier (bloque de face), pondeuse (invoque des larves) — 2 par zone, au codex
+- [x] A6 boss uniques : IRIS (balayage laser à sauter, drones), Moissonneuse (charges, mortiers, lames), Matrone (enfouissement, flaques d'acide, larves)
+- [x] A7 glissade en sprint, escalade des caisses
+- [x] D6 animation de changement d'arme (reportée de la phase 2)
 
-**Validé quand** : chaque zone a 6 ennemis + 1 boss propre ; une run d'1 h propose au moins 3 armes différentes.
+### Phase 5 — Méta étendue · v1.0 *(ex-phase 4)* · *terminée*
+- [x] C1 arbres plus profonds : Maîtrise de combat (niv. 15), Vétéran (niv. 25), 2 nœuds profonds par spécialisation (niv. 20 et 30) et une 2e clé de voûte (niv. 40) — dont « Seconde vie » pour les Nanites ; niveau max 70, courbe d'XP adoucie
+- [x] C2 10 nouveaux artefacts (25 au total) et 6 ensembles à bonus (Arsenal, Reliques, Chasseur, Survie, Machinerie, Pyrotechnie)
+- [x] C3 17 succès vérifiés en fin de run (XP pour la classe jouée), statistiques cumulées
+- [x] C4 arme de départ alternative par classe au niveau 12 : Fléau (pompe), Écho (fléchettes), Halo-0 (plasma)
+- [x] C5 cosmétiques : 12 couleurs de lueur d'arme et d'accent d'interface (dont « Prisme » animée), débloquées par les succès
+- [x] E6 export/import de la sauvegarde (code NP1:…) dans les options
+- [x] Passe d'équilibrage (bot) : porteurs de bouclier destructibles, kamikazes, boss de la colonie
+- [ ] E3 pools/instancing des ennemis — reporté : le masquage par distance suffit pour l'instant ; à reprendre si la fluidité sur mobile pose problème
 
-### Phase 5 — Méta étendue · v1.0 *(ex-phase 4)*
-- C1 arbres plus profonds, C2 nouveaux artefacts + synergies
-- C3 défis/succès, C4 armes de départ, C5 cosmétiques
-- E3 pools/instancing, E6 export/import de sauvegarde
-- Passe d'équilibrage globale
-
-**Validé quand** : une classe demande plus de 20 h pour être complète ; chaque spécialisation permet au moins 2 builds viables.
+### v1.1 — Retours de jeu · *terminée*
+- [x] Visée souris stable : filtre des à-coups du pointer lock, mouvement brut, détection tactile/souris corrigée sur les appareils hybrides
+- [x] **Visée à la mire** (clic droit, maintenir ou basculer ; bouton ◎ en tactile) : mire holographique sur chaque arme, zoom, précision et recul améliorés
+- [x] **Sas** : salles d'embuscade, défis et arène du boss se verrouillent jusqu'au nettoyage — on ne peut plus fuir pour se régénérer
+- [x] **Diversité des environnements** : 18 thèmes de salle (6 par zone) avec agencements, modèles, sols, teintes et éclairages propres ; salles aux angles découpés ; arches de couloir
 
 ---
 

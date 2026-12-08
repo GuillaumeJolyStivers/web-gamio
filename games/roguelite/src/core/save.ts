@@ -8,18 +8,19 @@ export interface ClassProgress {
   xp: number;
   ranks: Record<string, number>;
   spec: 0 | 1 | -1;
+  loadout?: 'base' | 'alt'; // arme de départ
 }
 
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'reload' | 'ability' | 'interact' | 'map' | 'pause';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'pause';
 
 export const ACTION_LABELS: Record<Action, string> = {
   forward: 'Avancer', back: 'Reculer', left: 'Gauche', right: 'Droite', jump: 'Sauter',
-  sprint: 'Sprint', reload: 'Recharger', ability: 'Capacité', interact: 'Interagir', map: 'Carte', pause: 'Pause',
+  sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger', ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', pause: 'Pause',
 };
 
 export const DEFAULT_KEYS: Record<Action, string> = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space',
-  sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyE', interact: 'KeyF', map: 'Tab', pause: 'KeyP',
+  sprint: 'ShiftLeft', crouch: 'KeyC', reload: 'KeyR', ability: 'KeyE', grenade: 'KeyG', swap: 'KeyQ', interact: 'KeyF', map: 'Tab', pause: 'KeyP',
 };
 
 export interface Settings {
@@ -35,7 +36,9 @@ export interface Settings {
   visibleShots: boolean;
   aimAssist: number; // 0..1, tactile
   threats: boolean;
+  aimToggle: boolean; // visée à la mire : basculer au lieu de maintenir
   musicVolume: number;
+  cosmetic: { weapon: string; hud: string };
 }
 
 export interface MetaSave {
@@ -52,6 +55,8 @@ export interface MetaSave {
   codex: Record<string, number>; // « zone:type » -> éliminations (0 = rencontré)
   logs: string[]; // journaux de terminal lus (« zone:index »)
   board: BoardEntry[]; // classement local
+  achievements: Record<string, number>; // id -> date d'obtention
+  lifetime: { kills: number; challenges: number; extractions: number; bosses: number };
 }
 
 export interface BoardEntry {
@@ -80,6 +85,7 @@ export interface RunStats {
   artifactsFound: string[];
   dmgBy?: Record<string, number>; // dégâts reçus par source
   bonusXp?: number; // objectifs secondaires, défis
+  challenges?: number;
   killedBy?: string;
 }
 
@@ -95,6 +101,8 @@ export interface RunSave {
   looted?: number[]; // étages dont l'artefact a déjà été pris
   pacts?: string[]; // pactes de l'autel maudit
   tierClaimed?: number; // dernier palier dont le bonus a été versé
+  secondary?: { id: string; level: number; ammo: number; reserve: number } | null;
+  grenades?: number;
 }
 
 export function emptyRunStats(): RunStats {
@@ -115,11 +123,13 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { keys: { ...DEFAULT_KEYS }, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, musicVolume: 0.5 },
+    settings: { keys: { ...DEFAULT_KEYS }, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
     tutorial: {},
     codex: {},
     logs: [],
     board: [],
+    achievements: {},
+    lifetime: { kills: 0, challenges: 0, extractions: 0, bosses: 0 },
   };
 }
 
@@ -155,6 +165,8 @@ export function loadMeta(): MetaSave {
     codex: { ...m.codex },
     logs: [...(m.logs ?? [])],
     board: [...(m.board ?? [])],
+    achievements: { ...m.achievements },
+    lifetime: { ...d.lifetime, ...m.lifetime },
     artifacts: { ...m.artifacts },
     unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
   };
@@ -187,6 +199,32 @@ export function clearRun() {
     localStorage.removeItem(PREFIX + 'run');
   } catch {
     /* ignoré */
+  }
+}
+
+/** Code de sauvegarde transférable (progression permanente uniquement). */
+export function exportSave(m: MetaSave): string {
+  const json = JSON.stringify(m);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return 'NP1:' + btoa(bin);
+}
+
+/** Importe un code ; renvoie false s'il est invalide. */
+export function importSave(code: string): boolean {
+  try {
+    const raw = code.trim();
+    if (!raw.startsWith('NP1:')) return false;
+    const bin = atob(raw.slice(4));
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const m = JSON.parse(new TextDecoder().decode(bytes)) as MetaSave;
+    if (m.v !== 1 || !m.classes || !m.settings) return false;
+    write('meta', m);
+    write('best', m.bestScore ?? 0);
+    return true;
+  } catch {
+    return false;
   }
 }
 

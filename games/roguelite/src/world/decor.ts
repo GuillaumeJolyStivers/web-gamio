@@ -28,7 +28,7 @@ const tmpP = new THREE.Vector3();
 const tmpE = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
 
-function wallFaces(level: Level): Face[] {
+export function wallFaces(level: Level): Face[] {
   const out: Face[] = [];
   for (let j = 0; j < level.h; j++)
     for (let i = 0; i < level.w; i++) {

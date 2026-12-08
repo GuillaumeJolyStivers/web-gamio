@@ -7,11 +7,12 @@ export const enum Cell {
   Wall = 1,
   Pillar = 2,
   Crate = 3,
+  Door = 4, // sas fermé (dynamique : n'existe qu'à l'exécution)
 }
 
 export const CRATE_HEIGHT = 1.15;
 
-export type EnemyKind = 'rusher' | 'gunner' | 'flyer' | 'heavy' | 'boss';
+export type EnemyKind = 'rusher' | 'gunner' | 'flyer' | 'heavy' | 'kamikaze' | 'sniper' | 'shielder' | 'summoner' | 'boss';
 export type RoomType = 'start' | 'exit' | 'combat' | 'loot' | 'vault' | 'boss' | 'shop' | 'challenge' | 'altar' | 'terminal';
 export type SpecialKind = 'shop' | 'challenge' | 'altar' | 'terminal';
 
@@ -30,6 +31,16 @@ export interface Room {
   h: number;
   type: RoomType;
   links: number[];
+  /** Thème visuel et d'agencement (voir data/themes). */
+  theme?: string;
+  /** Salle verrouillable par des sas : embuscade, défi ou arène du boss. */
+  lock?: 'ambush' | 'challenge' | 'boss';
+}
+
+export interface Door {
+  i: number;
+  j: number;
+  room: number;
 }
 
 export interface Spawn {
@@ -40,7 +51,7 @@ export interface Spawn {
   room: number;
 }
 
-export type PickupKind = 'health' | 'cores' | 'artifact' | 'data';
+export type PickupKind = 'health' | 'cores' | 'artifact' | 'data' | 'weapon' | 'ammo' | 'grenade';
 
 export interface PickupSpawn {
   x: number;
@@ -63,6 +74,7 @@ export interface Level {
   vault: boolean;
   specials: Special[];
   teleporters: { x: number; z: number }[];
+  doors: Door[];
 }
 
 export interface GenOptions {
@@ -75,6 +87,9 @@ export interface GenOptions {
   enemyMult?: number;
   eliteMult?: number;
   rusherBias?: number;
+  extraKinds?: EnemyKind[]; // ennemis propres à la zone
+  ambushChance?: number; // probabilité qu'une salle de combat soit une embuscade (sas)
+  themes?: { id: string; layout: string; weight: number }[]; // thèmes de salle de la zone
 }
 
 export function cellCenter(i: number, j: number) {
@@ -304,6 +319,33 @@ function tryGenerate(opts: GenOptions): Level | null {
     }
     return false;
   };
+  // Thèmes : une ambiance par salle, différente de ses voisines si possible
+  const themes = opts.themes ?? [];
+  if (themes.length)
+    for (const r of rooms) {
+      if (r.type === 'boss') continue;
+      const used = new Set(r.links.map(l => rooms[l].theme).filter(Boolean));
+      const pool = themes.filter(t => !used.has(t.id));
+      r.theme = rng.weighted(pool.length ? pool : themes, t => t.weight).id;
+    }
+  const layoutOf = (r: Room) => themes.find(t => t.id === r.theme)?.layout ?? 'columns';
+  const inRect = (r: Room, i: number, j: number) => i >= r.x && j >= r.y && i < r.x + r.w && j < r.y + r.h;
+  const nearCenter = (r: Room, i: number, j: number) => {
+    const c = center(r);
+    return Math.abs(i - c.i) + Math.abs(j - c.j) <= 1;
+  };
+  /** Pose un obstacle si la case est libre, hors passage, et que tout reste accessible. */
+  const block = (r: Room, i: number, j: number, kind: Cell) => {
+    if (!inRect(r, i, j) || nearCenter(r, i, j)) return false;
+    const k = j * w + i;
+    if (cells[k] !== Cell.Floor || isDoorway(i, j)) return false;
+    cells[k] = kind;
+    if (!reachableAll()) {
+      cells[k] = Cell.Floor;
+      return false;
+    }
+    return true;
+  };
   for (const r of rooms) {
     if (r.type === 'start') continue;
     const area = r.w * r.h;
@@ -314,24 +356,84 @@ function tryGenerate(opts: GenOptions): Level | null {
       for (const [oi, oj] of [[7, 6], [4, 9], [10, 9]]) cells[(r.y + oj) * w + r.x + oi] = Cell.Crate;
       continue;
     }
-    if (r.w >= 6 && r.h >= 6 && rng.chance(0.6)) {
-      const oi = 1 + rng.int(1, 2);
-      const oj = 1 + rng.int(1, 2);
-      for (const [pi, pj] of [[r.x + oi, r.y + oj], [r.x + r.w - 1 - oi, r.y + r.h - 1 - oj]]) {
-        const k = pj * w + pi;
-        if (isDoorway(pi, pj)) continue;
-        cells[k] = Cell.Pillar;
-        if (!reachableAll()) cells[k] = Cell.Floor;
+    // Angles découpés : salles en L, en T ou en croix
+    if ((r.type === 'combat' || r.type === 'loot') && r.w >= 6 && r.h >= 6 && rng.chance(0.35)) {
+      const corners = rng.shuffle([[0, 0], [1, 0], [0, 1], [1, 1]]).slice(0, rng.chance(0.4) ? 2 : 1);
+      for (const [cxSide, cySide] of corners) {
+        const cw = rng.int(1, Math.max(1, Math.floor(r.w / 3)));
+        const ch = rng.int(1, Math.max(1, Math.floor(r.h / 3)));
+        const cut: number[] = [];
+        let ok = true;
+        for (let dj = 0; dj < ch && ok; dj++)
+          for (let di = 0; di < cw; di++) {
+            const i = cxSide ? r.x + r.w - 1 - di : r.x + di;
+            const j = cySide ? r.y + r.h - 1 - dj : r.y + dj;
+            if (isDoorway(i, j) || nearCenter(r, i, j)) { ok = false; break; }
+            cut.push(j * w + i);
+          }
+        if (!ok) continue;
+        for (const k of cut) cells[k] = Cell.Wall;
+        if (!reachableAll()) for (const k of cut) cells[k] = Cell.Floor;
       }
     }
-    const crates = Math.floor(area / 10) + rng.int(0, 2);
-    for (let c = 0; c < crates; c++) {
-      const pi = rng.int(r.x + 1, r.x + r.w - 2);
-      const pj = rng.int(r.y + 1, r.y + r.h - 2);
-      const k = pj * w + pi;
-      if (cells[k] !== Cell.Floor || isDoorway(pi, pj)) continue;
-      cells[k] = Cell.Crate;
-      if (!reachableAll()) cells[k] = Cell.Floor;
+    const lay = layoutOf(r);
+    const x0 = r.x + 1;
+    const x1 = r.x + r.w - 2;
+    const y0 = r.y + 1;
+    const y1 = r.y + r.h - 2;
+    if (lay === 'rows' && r.w >= 5 && r.h >= 5) {
+      // rangées de baies avec allées transversales
+      const alongX = r.w >= r.h;
+      if (alongX) {
+        for (let j = y0; j <= y1; j += 2) for (let i = x0; i <= x1; i++) if ((i - r.x) % 4 !== 0) block(r, i, j, Cell.Pillar);
+      } else {
+        for (let i = x0; i <= x1; i += 2) for (let j = y0; j <= y1; j++) if ((j - r.y) % 4 !== 0) block(r, i, j, Cell.Pillar);
+      }
+    } else if (lay === 'grid' && r.w >= 5 && r.h >= 5) {
+      // bacs en damier (franchissables)
+      for (let j = y0; j <= y1; j++)
+        for (let i = x0; i <= x1; i++) if ((i - r.x) % 2 === 1 && (j - r.y) % 2 === 1) block(r, i, j, Cell.Crate);
+    } else if (lay === 'ring' && r.w >= 5 && r.h >= 5) {
+      // couronne autour du centre
+      const c = center(r);
+      const d = Math.min(r.w, r.h) >= 7 ? 2 : 1;
+      for (const [di, dj] of [[-d, -d], [d, -d], [-d, d], [d, d]]) block(r, c.i + di, c.j + dj, Cell.Pillar);
+      if (d === 2) for (const [di, dj] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) block(r, c.i + di, c.j + dj, Cell.Crate);
+    } else if (lay === 'clusters') {
+      // îlots de 2×2 : caisses et une pile haute
+      const n = 1 + Math.floor(area / 22);
+      for (let c = 0; c < n; c++) {
+        const ai = rng.int(x0, Math.max(x0, x1 - 1));
+        const aj = rng.int(y0, Math.max(y0, y1 - 1));
+        const tall = rng.int(0, 3);
+        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([di, dj], k) => {
+          if (k === 3 && rng.chance(0.4)) return;
+          block(r, ai + di, aj + dj, k === tall && rng.chance(0.6) ? Cell.Pillar : Cell.Crate);
+        });
+      }
+    } else if (lay === 'perimeter' && r.w >= 5 && r.h >= 5) {
+      // équipements alignés le long des murs, centre dégagé
+      for (let i = r.x + 1; i < r.x + r.w - 1; i += 2) {
+        if (rng.chance(0.75)) block(r, i, r.y, Cell.Pillar);
+        if (rng.chance(0.75)) block(r, i, r.y + r.h - 1, Cell.Pillar);
+      }
+      for (let j = r.y + 1; j < r.y + r.h - 1; j += 2) {
+        if (rng.chance(0.75)) block(r, r.x, j, Cell.Pillar);
+        if (rng.chance(0.75)) block(r, r.x + r.w - 1, j, Cell.Pillar);
+      }
+      for (let c = 0; c < Math.floor(area / 25); c++) block(r, rng.int(x0, x1), rng.int(y0, y1), Cell.Crate);
+    } else if (lay === 'sparse') {
+      for (let c = 0; c < Math.floor(area / 18) + 1; c++) block(r, rng.int(x0, x1), rng.int(y0, y1), Cell.Crate);
+    } else {
+      // colonnes : deux piliers en diagonale + caisses éparses
+      if (r.w >= 6 && r.h >= 6 && rng.chance(0.6)) {
+        const oi = 1 + rng.int(1, 2);
+        const oj = 1 + rng.int(1, 2);
+        block(r, r.x + oi, r.y + oj, Cell.Pillar);
+        block(r, r.x + r.w - 1 - oi, r.y + r.h - 1 - oj, Cell.Pillar);
+      }
+      const crates = Math.floor(area / 10) + rng.int(0, 2);
+      for (let c = 0; c < crates; c++) block(r, rng.int(x0, x1), rng.int(y0, y1), Cell.Crate);
     }
   }
 
@@ -340,10 +442,16 @@ function tryGenerate(opts: GenOptions): Level | null {
   for (const r of rooms) {
     const c = { x: (r.x + r.w / 2) * CELL, z: (r.y + r.h / 2) * CELL };
     if (r.w * r.h >= 49) {
-      lights.push({ x: (r.x + r.w * 0.28) * CELL, z: (r.y + r.h * 0.28) * CELL, room: r.id });
-      lights.push({ x: (r.x + r.w * 0.72) * CELL, z: (r.y + r.h * 0.72) * CELL, room: r.id });
-      lights.push({ x: (r.x + r.w * 0.28) * CELL, z: (r.y + r.h * 0.72) * CELL, room: r.id });
-      lights.push({ x: (r.x + r.w * 0.72) * CELL, z: (r.y + r.h * 0.28) * CELL, room: r.id });
+      let n = 0;
+      for (const [fx, fz] of [[0.28, 0.28], [0.72, 0.72], [0.28, 0.72], [0.72, 0.28]]) {
+        const lx = (r.x + r.w * fx) * CELL;
+        const lz = (r.y + r.h * fz) * CELL;
+        const lc = cells[Math.floor(lz / CELL) * w + Math.floor(lx / CELL)];
+        if (lc !== Cell.Floor && lc !== Cell.Crate) continue; // pas de lampe dans un angle découpé
+        lights.push({ x: lx, z: lz, room: r.id });
+        n++;
+      }
+      if (!n) lights.push({ ...c, room: r.id });
     } else lights.push({ ...c, room: r.id });
   }
   // Lumières de couloir espacées
@@ -363,9 +471,10 @@ function tryGenerate(opts: GenOptions): Level | null {
       for (let i = r.x; i < r.x + r.w; i++) if (cells[j * w + i] === Cell.Floor) out.push({ i, j });
     return rng.shuffle(out);
   };
-  const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy'];
+  const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...(opts.extraKinds ?? [])];
   const weight = (k: EnemyKind) => {
     const f = opts.floor;
+    if (opts.extraKinds?.includes(k)) return f >= 3 ? 7 + f * 0.8 : f >= 2 ? 5 : 0;
     if (k === 'rusher') return 34;
     if (k === 'gunner') return 34;
     if (k === 'flyer') return f >= 2 ? 18 + f : 0;
@@ -395,6 +504,8 @@ function tryGenerate(opts: GenOptions): Level | null {
       spawns.push({ ...at(c), kind, elite: r.type === 'vault' ? n < 2 : rng.chance(eliteChance * (opts.eliteMult ?? 1)), room: r.id });
     }
     if (r.type === 'loot' && free.length > 3) {
+      if (opts.floor >= 2 && rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: 'weapon' });
+      if (rng.chance(0.5)) pickups.push({ ...at(free.pop()!), kind: rng.chance(0.5) ? 'ammo' : 'grenade' });
       pickups.push({ ...at(free.pop()!), kind: 'health' });
       pickups.push({ ...at(free.pop()!), kind: 'cores' });
       if (rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: 'health' });
@@ -457,6 +568,35 @@ function tryGenerate(opts: GenOptions): Level | null {
     }
   }
 
+  // Sas : cases de couloir adjacentes aux salles verrouillables
+  const doors: Door[] = [];
+  const doorCellsOf = (r: Room) => {
+    const out: { i: number; j: number }[] = [];
+    for (let j = r.y - 1; j <= r.y + r.h; j++)
+      for (let i = r.x - 1; i <= r.x + r.w; i++) {
+        const inX = i >= r.x && i < r.x + r.w;
+        const inY = j >= r.y && j < r.y + r.h;
+        if (inX === inY) continue; // intérieur ou coin
+        if (i <= 0 || j <= 0 || i >= w - 1 || j >= h - 1) continue;
+        const k = j * w + i;
+        if (cells[k] === Cell.Floor && roomOf[k] === -1) out.push({ i, j });
+      }
+    return out;
+  };
+  for (const r of rooms) {
+    if (r.type === 'boss') r.lock = 'boss';
+    else if (r.type === 'challenge') r.lock = 'challenge';
+    else if (r.type === 'combat' && r.w * r.h >= 20 && rng.chance(opts.ambushChance ?? 0)) r.lock = 'ambush';
+    if (!r.lock) continue;
+    const dc = doorCellsOf(r);
+    // couloir longeant la salle : trop de sas, on renonce à l'embuscade
+    if (!dc.length || (r.lock === 'ambush' && dc.length > 6)) {
+      r.lock = undefined;
+      continue;
+    }
+    for (const c of dc) doors.push({ ...c, room: r.id });
+  }
+
   const sc = cellCenter(startC.i, startC.j);
   const ec = center(exitRoom);
   // Sortie : au centre de la salle (libérée si besoin)
@@ -474,6 +614,7 @@ function tryGenerate(opts: GenOptions): Level | null {
     vault: rooms.some(r => r.type === 'vault'),
     specials,
     teleporters,
+    doors,
   };
 }
 

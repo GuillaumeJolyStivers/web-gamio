@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import { CELL, CRATE_HEIGHT, Cell, cellAt, type Level } from './levelgen';
+import { CELL, Cell, cellAt, type Level } from './levelgen';
 import type { ZoneDef } from '../data/zones';
 import { Rng } from '../core/rng';
-import { buildDecor, type Decor } from './decor';
-import { crateTexture, floorTexture, glowSprite, skyTexture, wallTexture } from './textures';
+import { buildDecor, wallFaces, type Decor } from './decor';
+import { crateTexture, floorTexture, glowSprite, overlayTexture, skyTexture, wallTexture } from './textures';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { themeById, type RoomTheme } from '../data/themes';
+import { archModel, centerModel, crateModel, pillarModel, propModel, type MatKey, type Part } from './props';
 
 export interface LevelVisuals {
   group: THREE.Group;
@@ -11,6 +14,7 @@ export interface LevelVisuals {
   exitBeam: THREE.Mesh;
   exitRing: THREE.Mesh;
   lampAnchors: THREE.Vector3[];
+  lampColors: THREE.Color[];
   animated: { mesh: THREE.Object3D; kind: 'spin' | 'pulse'; phase: number }[];
   dust: THREE.Points | null;
   sky: THREE.Texture | null;
@@ -23,6 +27,7 @@ const tmpQ = new THREE.Quaternion();
 const tmpS = new THREE.Vector3();
 const tmpP = new THREE.Vector3();
 const tmpE = new THREE.Euler();
+const UP = new THREE.Vector3(0, 1, 0);
 
 export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisuals {
   const group = new THREE.Group();
@@ -133,55 +138,180 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     group.add(rocks);
   }
 
-  // --- Piliers
-  const pillarCells: { i: number; j: number }[] = [];
-  const crateCells: { i: number; j: number }[] = [];
+  // --- Thèmes de salle : matériaux, modèles instanciés par (modèle, thème)
+  const style = zone.style;
+  const themeOfRoom = (rid: number): RoomTheme | null => (rid >= 0 ? themeById(style, level.rooms[rid]?.theme) : null);
+  const themeAt = (i: number, j: number) => themeOfRoom(level.roomOf[j * level.w + i]);
+  // teinte des murs selon la salle voisine
+  {
+    const col = new THREE.Color();
+    visibleWalls.forEach((c, k) => {
+      let th = themeAt(c.i, c.j);
+      for (let dj = -1; dj <= 1 && !th; dj++)
+        for (let di = -1; di <= 1 && !th; di++) {
+          const ni = c.i + di;
+          const nj = c.j + dj;
+          if (ni >= 0 && nj >= 0 && ni < level.w && nj < level.h) th = themeAt(ni, nj);
+        }
+      walls.setColorAt(k, col.set(th?.tint ?? '#ffffff'));
+    });
+    if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
+  }
+  const crateTex = track(crateTexture(zone.style, zone.wallLine, zone.neon2));
+  const matCache = new Map<string, THREE.Material>();
+  const blinkMats: THREE.MeshBasicMaterial[] = [];
+  const pulseMats: { m: THREE.Material & { opacity: number }; base: number }[] = [];
+  const material = (key: MatKey, th: RoomTheme | null): THREE.Material => {
+    const accent = th?.accent ?? zone.neon;
+    const id = `${key}|${accent}`;
+    const hit = matCache.get(id);
+    if (hit) return hit;
+    let m: THREE.Material;
+    switch (key) {
+      case 'body': m = new THREE.MeshStandardMaterial({ color: zone.wallLine, roughness: 0.5, metalness: 0.5, flatShading: true }); break;
+      case 'dark': m = new THREE.MeshStandardMaterial({ color: 0x1b1f28, roughness: 0.6, metalness: 0.5, flatShading: true }); break;
+      case 'accent': m = new THREE.MeshBasicMaterial({ color: accent }); break;
+      case 'blink': {
+        const b = new THREE.MeshBasicMaterial({ color: accent });
+        blinkMats.push(b);
+        m = b;
+        break;
+      }
+      case 'screen': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(0.55), side: THREE.DoubleSide }); break;
+      case 'glass': m = new THREE.MeshStandardMaterial({ color: 0x9fd0ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }); break;
+      case 'fluid': {
+        const f = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        pulseMats.push({ m: f, base: 0.3 });
+        m = f;
+        break;
+      }
+      case 'additive': {
+        const f = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        pulseMats.push({ m: f, base: 0.22 });
+        m = f;
+        break;
+      }
+      case 'crystal': m = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.88 }); break;
+      case 'plant': m = new THREE.MeshStandardMaterial({ color: style === 'colonie' ? 0x6a7a2c : 0x2f7a3c, roughness: 0.8, flatShading: true }); break;
+      case 'bone': m = new THREE.MeshStandardMaterial({ color: 0xd2c6a8, roughness: 0.85, flatShading: true }); break;
+      case 'organic': m = new THREE.MeshStandardMaterial({ color: new THREE.Color(zone.wall).multiplyScalar(1.4), roughness: 0.9, flatShading: true }); break;
+      case 'soil': m = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 }); break;
+      case 'crate': m = new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.7, metalness: 0.3 }); break;
+      default: m = wallMat;
+    }
+    if (m !== wallMat) track(m);
+    matCache.set(id, m);
+    return m;
+  };
+  type Placement = { x: number; z: number; rotY: number; s?: number };
+  const groups = new Map<string, { parts: Part[]; th: RoomTheme | null; list: Placement[] }>();
+  const partCache = new Map<string, Part[]>();
+  const placeModel = (kind: string, build: () => Part[], th: RoomTheme | null, pl: Placement) => {
+    const key = `${kind}|${th?.accent ?? '-'}`;
+    let gr = groups.get(key);
+    if (!gr) {
+      let parts = partCache.get(kind);
+      if (!parts) {
+        parts = build();
+        for (const q of parts) track(q.geo);
+        partCache.set(kind, parts);
+      }
+      gr = { parts, th, list: [] };
+      groups.set(key, gr);
+    }
+    gr.list.push(pl);
+  };
+
+  // --- Piliers et caisses (modèle selon le thème de la salle)
   for (let j = 0; j < level.h; j++)
     for (let i = 0; i < level.w; i++) {
       const c = cellAt(level, i, j);
-      if (c === Cell.Pillar) pillarCells.push({ i, j });
-      else if (c === Cell.Crate) crateCells.push({ i, j });
+      if (c !== Cell.Pillar && c !== Cell.Crate) continue;
+      const th = themeAt(i, j);
+      const at = { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, rotY: (((i * 7 + j * 13) % 4) * Math.PI) / 2 };
+      if (c === Cell.Pillar) {
+        const m = th?.pillar ?? 'column';
+        placeModel(`p:${m}`, () => pillarModel(m, wallH), th, at);
+      } else {
+        const m = th?.crate ?? 'crate';
+        placeModel(`c:${m}`, () => crateModel(m), th, { ...at, rotY: m === 'crate' ? (rng.next() - 0.5) * 0.08 : at.rotY });
+      }
     }
-  const neonMat = track(new THREE.MeshBasicMaterial({ color: zone.neon }));
-  const neon2Mat = track(new THREE.MeshBasicMaterial({ color: zone.neon2 }));
-  if (pillarCells.length) {
-    const sides = zone.style === 'ruche' ? 7 : 6;
-    const pg = track(new THREE.CylinderGeometry(CELL * 0.42, CELL * 0.5, wallH, sides));
-    pg.translate(0, wallH / 2, 0);
-    const pillars = new THREE.InstancedMesh(pg, wallMat, pillarCells.length);
-    const rg = track(new THREE.TorusGeometry(CELL * 0.47, 0.06, 4, sides));
-    rg.rotateX(Math.PI / 2);
-    const rings = new THREE.InstancedMesh(rg, neonMat, pillarCells.length * 2);
-    pillarCells.forEach((c, k) => {
-      tmpP.set((c.i + 0.5) * CELL, 0, (c.j + 0.5) * CELL);
-      tmpM.compose(tmpP, tmpQ.identity(), tmpS.set(1, 1, 1));
-      pillars.setMatrixAt(k, tmpM);
-      tmpP.y = 0.4;
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      rings.setMatrixAt(k * 2, tmpM);
-      tmpP.y = wallH - 0.4;
-      tmpM.compose(tmpP, tmpQ, tmpS);
-      rings.setMatrixAt(k * 2 + 1, tmpM);
-    });
-    group.add(pillars, rings);
+
+  // --- Accessoires muraux des salles thématiques
+  const faces = wallFaces(level);
+  for (const f of faces) {
+    const th = themeOfRoom(f.room);
+    if (!th || !th.props.length || !rng.chance(0.2)) continue;
+    const m = th.props[rng.int(0, th.props.length - 1)];
+    placeModel(`w:${m}`, () => propModel(m, wallH), th, { x: f.x, z: f.z, rotY: f.rotY });
   }
 
-  // --- Caisses
-  if (crateCells.length) {
-    const ct = track(crateTexture(zone.style, zone.wallLine, zone.neon2));
-    const cm = track(new THREE.MeshStandardMaterial({ map: ct, roughness: 0.7, metalness: 0.3 }));
-    const cg = track(new THREE.BoxGeometry(CELL * 0.94, CRATE_HEIGHT, CELL * 0.94));
-    cg.translate(0, CRATE_HEIGHT / 2, 0);
-    const crates = new THREE.InstancedMesh(cg, cm, crateCells.length);
-    crateCells.forEach((c, k) => {
-      tmpP.set((c.i + 0.5) * CELL, 0, (c.j + 0.5) * CELL);
-      tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (rng.next() - 0.5) * 0.08);
-      tmpM.compose(tmpP, tmpQ, tmpS.set(1, 1, 1));
-      crates.setMatrixAt(k, tmpM);
-    });
-    group.add(crates);
+  // --- Élément central (salles de combat et de ravitaillement sans téléporteur)
+  for (const r of level.rooms) {
+    const th = themeOfRoom(r.id);
+    if (!th || th.center === 'none' || (r.type !== 'combat' && r.type !== 'loot')) continue;
+    const ci = Math.floor(r.x + r.w / 2);
+    const cj = Math.floor(r.y + r.h / 2);
+    const x = (ci + 0.5) * CELL;
+    const z = (cj + 0.5) * CELL;
+    if (level.teleporters.some(t => Math.abs(t.x - x) < 1 && Math.abs(t.z - z) < 1)) continue;
+    if (Math.abs(level.exit.x - x) < 1 && Math.abs(level.exit.z - z) < 1) continue;
+    placeModel(`m:${th.center}`, () => centerModel(th.center, wallH), th, { x, z, rotY: 0 });
   }
 
+  // --- Arches rythmant les couloirs droits
+  const doorSet = new Set(level.doors.map(d => d.j * level.w + d.i));
+  for (let j = 1; j < level.h - 1; j++)
+    for (let i = 1; i < level.w - 1; i++) {
+      const k = j * level.w + i;
+      if (cellAt(level, i, j) !== Cell.Floor || level.roomOf[k] !== -1 || doorSet.has(k) || (i * 3 + j * 5) % 4 !== 0) continue;
+      const wallX = cellAt(level, i - 1, j) === Cell.Wall && cellAt(level, i + 1, j) === Cell.Wall;
+      const wallZ = cellAt(level, i, j - 1) === Cell.Wall && cellAt(level, i, j + 1) === Cell.Wall;
+      if (wallX === wallZ) continue;
+      placeModel('arch', () => archModel(style, wallH), null, { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, rotY: wallX ? 0 : Math.PI / 2 });
+    }
+
+  for (const gr of groups.values())
+    for (const part of gr.parts) {
+      const m = new THREE.InstancedMesh(part.geo, material(part.mat, gr.th), gr.list.length);
+      gr.list.forEach((pl, k) => {
+        tmpP.set(pl.x, 0, pl.z);
+        tmpQ.setFromAxisAngle(UP, pl.rotY);
+        tmpM.compose(tmpP, tmpQ, tmpS.setScalar(pl.s ?? 1));
+        m.setMatrixAt(k, tmpM);
+      });
+      group.add(m);
+    }
+
+  // --- Revêtements de sol par salle (une géométrie fusionnée par type)
+  {
+    const byKind = new Map<string, { th: RoomTheme; geos: THREE.BufferGeometry[] }>();
+    for (const r of level.rooms) {
+      const th = themeOfRoom(r.id);
+      if (!th || th.floor === 'none') continue;
+      const g = new THREE.PlaneGeometry(r.w * CELL - 0.1, r.h * CELL - 0.1);
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * r.w, uv.getY(k) * r.h);
+      g.rotateX(-Math.PI / 2);
+      g.translate((r.x + r.w / 2) * CELL, 0.012, (r.y + r.h / 2) * CELL);
+      const key = `${th.floor}|${th.accent}`;
+      if (!byKind.has(key)) byKind.set(key, { th, geos: [] });
+      byKind.get(key)!.geos.push(g);
+    }
+    for (const { th, geos } of byKind.values()) {
+      const geo = track(mergeGeometries(geos)!);
+      for (const g of geos) g.dispose();
+      const tex = track(overlayTexture(th.floor, th.accent));
+      const alpha = th.floor === 'moss' || th.floor === 'acid' || th.floor === 'sand';
+      const mat = track(th.floor === 'acid'
+        ? new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
+        : new THREE.MeshStandardMaterial({ map: tex, transparent: alpha, depthWrite: !alpha, roughness: 0.7, metalness: th.floor === 'grate' || th.floor === 'plates' ? 0.6 : 0.15, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 1;
+      group.add(mesh);
+    }
+  }
   // --- Bandes néon au pied des murs
   type Strip = { x: number; z: number; rotY: number; room: number };
   const strips: Strip[] = [];
@@ -197,26 +327,28 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
       if (cellAt(level, i, j - 1) === Cell.Wall) strips.push({ x: cx, z: cz - CELL / 2 + 0.03, rotY: 0, room });
     }
   const stripGeo = track(new THREE.BoxGeometry(CELL * 0.98, 0.07, 0.05));
-  const stripsA = strips.filter(s => s.room >= 0 ? s.room % 3 !== 0 : true);
-  const stripsB = strips.filter(s => s.room >= 0 && s.room % 3 === 0);
-  const placeStrips = (list: Strip[], mat: THREE.Material, y: number) => {
-    const m = new THREE.InstancedMesh(stripGeo, mat, Math.max(1, list.length));
+  const stripMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const stripCol = new THREE.Color();
+  const placeStrips = (list: Strip[], y: number) => {
+    const m = new THREE.InstancedMesh(stripGeo, stripMat, Math.max(1, list.length));
     m.count = list.length;
     list.forEach((s, k) => {
       tmpP.set(s.x, y, s.z);
-      tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY);
+      tmpQ.setFromAxisAngle(UP, s.rotY);
       tmpM.compose(tmpP, tmpQ, tmpS.set(1, 1, 1));
       m.setMatrixAt(k, tmpM);
+      // salles thématiques : couleur d'accent ; couloirs : néon de zone
+      m.setColorAt(k, stripCol.set(themeOfRoom(s.room)?.accent ?? (s.room >= 0 && s.room % 3 === 0 ? zone.neon2 : zone.neon)));
     });
     group.add(m);
   };
-  placeStrips(stripsA, neonMat, 0.25);
-  placeStrips(stripsB, neon2Mat, 0.25);
-  if (zone.style === 'station') placeStrips(strips.filter((_, k) => k % 3 === 0), neonMat, wallH - 0.5);
+  placeStrips(strips, 0.25);
+  if (zone.style === 'station') placeStrips(strips.filter((_, k) => k % 3 === 0), wallH - 0.5);
 
   // --- Lampes (repères des lumières dynamiques)
   const lampAnchors: THREE.Vector3[] = [];
-  const lampMat = track(new THREE.MeshBasicMaterial({ color: zone.lamp }));
+  const lampColors: THREE.Color[] = [];
+  const lampMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
   const lampGeo = zone.style === 'ruche'
     ? track(new THREE.SphereGeometry(0.35, 8, 6))
     : track(new THREE.BoxGeometry(1.6, 0.1, 0.5));
@@ -224,9 +356,12 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   level.lights.forEach((l, k) => {
     const y = zone.ceiling ? wallH - 0.08 : 3.2;
     lampAnchors.push(new THREE.Vector3(l.x, y - 0.4, l.z));
+    const lc = new THREE.Color(themeOfRoom(l.room)?.light ?? zone.lamp);
+    lampColors.push(lc);
     tmpP.set(l.x, y, l.z);
     tmpM.compose(tmpP, tmpQ.identity(), tmpS.set(1, 1, 1));
     lamps.setMatrixAt(k, tmpM);
+    lamps.setColorAt(k, lc);
   });
   group.add(lamps);
   // Lampadaires en surface
@@ -346,6 +481,14 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   }
 
   const decor = buildDecor(level, zone, group, rng, track, dust);
+  // animation des matériaux de thème : voyants clignotants, fluides pulsants
+  const baseUpdate = decor.update.bind(decor);
+  const blinkBase = blinkMats.map(m => m.color.clone());
+  decor.update = (t, dt, eye) => {
+    baseUpdate(t, dt, eye);
+    blinkMats.forEach((m, k) => m.color.copy(blinkBase[k]).multiplyScalar(Math.sin(t * (5 + k * 1.3) + k) > 0.2 ? 1 : 0.15));
+    for (const p of pulseMats) p.m.opacity = p.base * (0.75 + 0.25 * Math.sin(t * 1.6));
+  };
 
   return {
     group,
@@ -354,6 +497,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     exitBeam,
     exitRing,
     lampAnchors,
+    lampColors,
     animated,
     dust,
     sky,

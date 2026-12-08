@@ -196,6 +196,88 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean):
       arms.push(armR, armL);
     }
     muzzle.position.set(-0.95, 1.7, 1);
+  } else if (kind === 'kamikaze') {
+    if (style === 'colonie') {
+      // colon piégé : gilet de charges lumineuses
+      body.add(mesh(box(0.55, 0.7, 0.38), mat, 0, 1.1, 0));
+      body.add(mesh(sph(0.22, 6, 5), dark, 0, 1.6, 0.05));
+      for (let k = 0; k < 4; k++) body.add(mesh(cyl(0.07, 0.07, 0.35, 6), glowMat, -0.21 + k * 0.14, 1.05, 0.24));
+      leg(0.15, 0, 0.75, 0.08);
+      leg(-0.15, 0, 0.75, 0.08);
+      muzzle.position.set(0, 1.1, 0.3);
+    } else {
+      // bulbe explosif (ruche) / générique
+      const bulb = mesh(sph(0.5, 10, 8), mat, 0, 0.7, 0);
+      body.add(bulb);
+      body.add(mesh(sph(0.32, 8, 6), glowMat, 0, 0.75, 0.25));
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + 0.4;
+        const l = leg(Math.cos(ang) * 0.35, Math.sin(ang) * 0.35, 0.4, 0.05);
+        l.rotation.z = Math.cos(ang) * 0.5;
+      }
+      spinners.push(bulb);
+      muzzle.position.set(0, 0.7, 0.4);
+    }
+  } else if (kind === 'sniper') {
+    if (style === 'station') {
+      // œil de veille : trépied et long canon
+      body.add(mesh(box(0.5, 0.4, 0.5), mat, 0, 1.6, 0));
+      body.add(mesh(sph(0.16, 8, 6), glowMat, 0, 1.65, 0.28));
+      body.add(mesh(box(0.08, 0.08, 1.3), dark, 0.12, 1.55, 0.6));
+      for (let k = 0; k < 3; k++) {
+        const ang = (k / 3) * Math.PI * 2;
+        const l = leg(Math.cos(ang) * 0.2, Math.sin(ang) * 0.2, 1.4, 0.05);
+        l.rotation.z = Math.cos(ang) * 0.35;
+        l.rotation.x = -Math.sin(ang) * 0.35;
+      }
+      muzzle.position.set(0.12, 1.55, 1.25);
+    } else {
+      // tireur des crêtes : capuche et fusil long
+      body.add(mesh(box(0.5, 0.8, 0.35), mat, 0, 1.25, 0));
+      body.add(mesh(cone(0.28, 0.5, 6), dark, 0, 1.85, 0));
+      body.add(mesh(sph(0.07, 6, 4), glowMat, 0.08, 1.78, 0.2));
+      leg(0.15, 0, 0.8, 0.09);
+      leg(-0.15, 0, 0.8, 0.09);
+      const gun = new THREE.Group();
+      gun.position.set(0.3, 1.35, 0.2);
+      gun.add(mesh(box(0.07, 0.09, 1.3), dark, 0, 0, 0.45));
+      gun.add(mesh(cyl(0.05, 0.05, 0.25, 6), glowMat, 0, 0.1, 0.25));
+      body.add(gun);
+      arms.push(gun);
+      muzzle.position.set(0.3, 1.35, 1.1);
+    }
+  } else if (kind === 'shielder') {
+    body.add(mesh(box(0.7, 0.8, 0.42), mat, 0, 1.25, 0));
+    body.add(mesh(box(0.36, 0.34, 0.36), dark, 0, 1.82, 0));
+    body.add(mesh(box(0.3, 0.06, 0.05), glowMat, 0, 1.84, 0.19));
+    leg(0.18, 0, 0.8, 0.11);
+    leg(-0.18, 0, 0.8, 0.11);
+    // grand bouclier frontal à liseré lumineux
+    const sh = new THREE.Group();
+    sh.name = 'shield';
+    sh.position.set(0, 1.15, 0.55);
+    sh.add(mesh(box(1.25, 1.7, 0.08), dark, 0, 0, 0));
+    sh.add(mesh(box(1.3, 0.06, 0.1), glowMat, 0, 0.85, 0));
+    sh.add(mesh(box(1.3, 0.06, 0.1), glowMat, 0, -0.85, 0));
+    sh.add(mesh(box(0.5, 0.12, 0.1), glowMat, 0, 0.35, 0.02));
+    body.add(sh);
+    muzzle.position.set(0, 1.2, 0.7);
+  } else if (kind === 'summoner') {
+    // pondeuse : corps allongé et œufs sur le dos
+    body.add(mesh(sph(0.7, 10, 8), mat, 0, 1.0, 0));
+    body.add(mesh(sph(0.35, 8, 6), dark, 0, 1.1, 0.7));
+    body.add(mesh(sph(0.12, 6, 4), glowMat, 0.12, 1.2, 1.0));
+    body.add(mesh(sph(0.12, 6, 4), glowMat, -0.12, 1.2, 1.0));
+    for (let k = 0; k < 6; k++) {
+      const egg = mesh(sph(0.2, 7, 5), glowMat, Math.cos(k) * 0.35, 1.6 + Math.sin(k * 2) * 0.1, Math.sin(k) * 0.35 - 0.2);
+      egg.scale.set(1, 1.3, 1);
+      body.add(egg);
+    }
+    for (let k = 0; k < 3; k++) {
+      leg(0.55, 0.4 - k * 0.4, 0.7, 0.07);
+      leg(-0.55, 0.4 - k * 0.4, 0.7, 0.07);
+    }
+    muzzle.position.set(0, 1.1, 1.0);
   } else {
     // BOSS
     if (style === 'station') {

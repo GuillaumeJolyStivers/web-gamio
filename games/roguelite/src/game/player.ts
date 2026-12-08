@@ -6,10 +6,19 @@ import { clamp } from '../core/rng';
 import { collideCircle, groundHeight, lineOfSight } from '../world/physics';
 import { EYE, GRAVITY, PLAYER_R } from './constants';
 import { CELL, CRATE_HEIGHT, Cell, cellAt } from '../world/levelgen';
+import { GRENADE, grenadeDamage } from '../data/weapons';
 
 // Joueur : déplacements, caméra, arme, capacité, tourelles.
 export class PlayerCtl {
   sprinting = false;
+  slideT = 0;
+  slideCd = 0;
+  crouchK = 0;
+  slideDir = new THREE.Vector3();
+  /** Visée à la mire : 0 = hanche, 1 = mire. */
+  aimK = 0;
+  aiming = false;
+  private aimLatch = false;
 
   constructor(private g: Game) {}
 
@@ -20,9 +29,9 @@ export class PlayerCtl {
     const input = this.g.input;
     const set = this.g.meta.settings;
 
-    // visée
+    // visée (sensibilité réduite à la mire, proportionnellement au zoom)
     const look = input.consumeLook();
-    const sens = 0.0022 * set.sensitivity;
+    const sens = 0.0022 * set.sensitivity * (this.g.camera.fov / this.g.baseFov);
     p.yaw -= look.x * sens;
     p.pitch -= look.y * sens * (set.invertY ? -1 : 1);
     p.pitch = clamp(p.pitch, -1.45, 1.45);
@@ -47,14 +56,50 @@ export class PlayerCtl {
     const rx = Math.cos(p.yaw);
     const rz = -Math.sin(p.yaw);
     const firing = input.mouseDown || input.touchFire;
-    const sprint = (input.down(K.sprint, 'ShiftRight') || (input.touchMode && ml > 0.95)) && mz > 0.3 && !firing;
+    // visée à la mire : clic droit (maintenir ou basculer) ou bouton tactile
+    if (set.aimToggle && input.wasPressed('Mouse2')) this.aimLatch = !this.aimLatch;
+    const wantAim = (set.aimToggle ? this.aimLatch : input.mouseRight) || input.touchAim;
+    const sprintKey = input.down(K.sprint, 'ShiftRight');
+    if (sprintKey && this.aimLatch && mz > 0.3) this.aimLatch = false;
+    const sprint = (sprintKey || (input.touchMode && ml > 0.95 && !wantAim)) && mz > 0.3 && !firing;
+    const curWk = this.g.arsenal.weapon;
+    this.aiming = wantAim && !sprint && p.reloadT <= 0 && this.slideT <= 0 && p.dashT <= 0;
+    const prevAim = this.aimK;
+    this.aimK += ((this.aiming ? 1 : 0) - this.aimK) * Math.min(1, dt * 14);
+    if (prevAim < 0.5 && this.aimK >= 0.5) audio.play('aim', 0.6);
+    document.body.classList.toggle('ads', this.aimK > 0.6);
+    const zoom = curWk.kind === 'rail' ? 0.45 : curWk.kind === 'minigun' ? 0.12 : curWk.kind === 'shotgun' ? 0.15 : 0.28;
+    const fov = this.g.baseFov * (1 - zoom * this.aimK);
+    if (Math.abs(fov - this.g.camera.fov) > 0.01) {
+      this.g.camera.fov = fov;
+      this.g.camera.updateProjectionMatrix();
+    }
     this.sprinting = sprint && p.onGround;
-    const speed = s.moveSpeed * (sprint ? 1.45 : 1);
+    const curW = this.g.arsenal.weapon;
+    const slowFire = firing && curW.kind === 'minigun' ? 1 - (curW.moveSlow ?? 0) : 1;
+    const speed = s.moveSpeed * (sprint ? 1.45 : 1) * slowFire * (1 - 0.35 * this.aimK);
+    // glissade : en sprint, touche accroupi → élan bas et rapide
+    this.slideCd = Math.max(0, this.slideCd - dt);
+    if (input.wasPressed(K.crouch, 'act:crouch') && this.sprinting && this.slideT <= 0 && this.slideCd <= 0) {
+      this.slideT = 0.75;
+      this.slideCd = 1.1;
+      this.slideDir.set(p.vel.x, 0, p.vel.z).normalize();
+      audio.play('slide');
+    }
     const wantX = (fx * mz + rx * mx) * speed;
     const wantZ = (fz * mz + rz * mx) * speed;
     const accel = p.onGround ? 14 : 4;
-    p.vel.x += (wantX - p.vel.x) * Math.min(1, accel * dt);
-    p.vel.z += (wantZ - p.vel.z) * Math.min(1, accel * dt);
+    if (this.slideT > 0) {
+      this.slideT -= dt;
+      const k = Math.max(0, this.slideT / 0.75);
+      const v = s.moveSpeed * (1.1 + 1.0 * k);
+      p.vel.x = this.slideDir.x * v + rx * mx * 2;
+      p.vel.z = this.slideDir.z * v + rz * mx * 2;
+    } else {
+      p.vel.x += (wantX - p.vel.x) * Math.min(1, accel * dt);
+      p.vel.z += (wantZ - p.vel.z) * Math.min(1, accel * dt);
+    }
+    this.crouchK += ((this.slideT > 0 ? 1 : 0) - this.crouchK) * Math.min(1, dt * 12);
 
     if (p.dashT > 0) {
       p.dashT -= dt;
@@ -101,6 +146,19 @@ export class PlayerCtl {
     }
     p.vy -= GRAVITY * this.g.gravityMul * dt;
     p.pos.y += p.vy * dt;
+    // escalade : en l'air face à une caisse, on se hisse dessus
+    if (!p.onGround && p.pos.y > 0.3 && p.pos.y < CRATE_HEIGHT && mz > 0.2) {
+      const ax = p.pos.x + fx * (PLAYER_R + 0.35);
+      const az = p.pos.z + fz * (PLAYER_R + 0.35);
+      if (cellAt(level, Math.floor(ax / CELL), Math.floor(az / CELL)) === Cell.Crate) {
+        p.pos.y = CRATE_HEIGHT + 0.02;
+        p.vy = 1.5;
+        p.pos.x += fx * 0.25;
+        p.pos.z += fz * 0.25;
+        p.landDip = 0.12;
+        audio.play('land', 0.4);
+      }
+    }
     if (p.pos.y <= gh) {
       if (!p.onGround && p.vy < -6) {
         p.landDip = Math.min(0.25, -p.vy * 0.02);
@@ -131,7 +189,7 @@ export class PlayerCtl {
     const bob = p.onGround ? Math.sin(p.stepT * Math.PI * 2) * 0.045 * Math.min(1, hs / 6) : 0;
     this.g.camera.position.set(
       p.pos.x + Math.sin(tt * 1.1) * shake * 0.08,
-      p.pos.y + EYE + bob - p.landDip + Math.sin(tt * 1.7 + 3) * shake * 0.08,
+      p.pos.y + EYE + bob - p.landDip - this.crouchK * 0.6 + Math.sin(tt * 1.7 + 3) * shake * 0.08,
       p.pos.z,
     );
     p.kick = Math.max(0, p.kick - dt * (2 + p.kick * 12));
@@ -150,34 +208,57 @@ export class PlayerCtl {
     else if (p.shield < s.shieldMax) p.shield = Math.min(s.shieldMax, p.shield + s.shieldRegen * dt);
 
     // arme
-    const w = this.g.cls.weapon;
+    const ars = this.g.arsenal;
+    if (input.wasPressed(K.swap, 'Wheel', 'act:swap')) ars.swap();
+    if (input.wasPressed('Digit1')) ars.swap(0);
+    if (input.wasPressed('Digit2')) ars.swap(1);
+    const w = ars.weapon;
     p.fireT = Math.max(0, p.fireT - dt);
     if (p.reloadT > 0) {
       p.reloadT -= dt;
-      if (p.reloadT <= 0) p.ammo = p.mag;
+      if (p.reloadT <= 0) ars.finishReload();
     }
-    if (input.wasPressed(K.reload, 'act:reload') && p.ammo < p.mag && p.reloadT <= 0) this.reload();
+    if (input.wasPressed(K.reload, 'act:reload') && p.ammo < p.mag && p.reloadT <= 0 && ars.canReload()) this.reload();
+    // mitrailleuse rotative : montée en régime
+    if (w.kind === 'minigun') ars.spin = firing && p.reloadT <= 0 ? Math.min(1, ars.spin + dt / (w.spinUp ?? 0.7)) : Math.max(0, ars.spin - dt * 1.5);
+    if (this.g.viewModel) this.g.viewModel.spinSpeed = w.kind === 'minigun' ? ars.spin : 0;
     if (firing && p.reloadT <= 0 && p.fireT <= 0) {
       if (p.ammo > 0) {
-        if (w.auto || !p.triggerHeld) this.g.combat.fire();
+        if (w.kind !== 'minigun' || ars.spin > 0.15) if (w.auto || !p.triggerHeld) this.g.combat.fire();
       } else {
         if (!p.triggerHeld) audio.play('empty');
-        this.reload();
+        if (ars.canReload()) this.reload();
+        else if (!p.triggerHeld) {
+          this.g.hud.notify('Plus de munitions : retour à l\'arme principale', '#ff8a3d', 2);
+          ars.swap(0);
+        }
       }
     }
     p.triggerHeld = firing;
+    // grenade
+    if (input.wasPressed(K.grenade, 'act:grenade') && ars.grenades > 0) this.throwGrenade();
 
     // capacité
-    if (input.wasPressed(K.ability, 'Mouse2', 'act:ability') && p.abilityT <= 0) this.useAbility(mx, mz);
+    if (input.wasPressed(K.ability, 'act:ability') && p.abilityT <= 0) this.useAbility(mx, mz);
 
     const ready = 1 - p.fireT / (60 / (w.rpm * s.fireRate));
-    this.g.viewModel?.update(dt, hs, look, ready, this.sprinting);
+    this.g.viewModel?.update(dt, hs, look, ready, this.sprinting, this.aimK);
+  }
+
+  throwGrenade() {
+    const g = this.g;
+    g.arsenal.grenades--;
+    const dir = new THREE.Vector3(0, 0.15, -1).applyQuaternion(g.camera.quaternion).normalize();
+    const from = g.camera.position.clone().addScaledVector(dir, 0.6);
+    g.grenades.throw(from, dir, GRENADE.speed, grenadeDamage(g.run!.floor) * g.stats.damage * g.stats.grenadeDamage, GRENADE.radius, GRENADE.fuse, false, '#ff5a1f');
+    g.viewModel?.cast();
+    audio.play('throw');
   }
 
   reload() {
     const p = this.g.p;
     if (p.reloadT > 0) return;
-    const t = this.g.cls.weapon.reload * this.g.stats.reloadTime;
+    const t = this.g.arsenal.weapon.reload * this.g.stats.reloadTime;
     p.reloadT = t;
     this.g.viewModel?.startReload(t);
     audio.play('reload');

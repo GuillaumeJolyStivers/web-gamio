@@ -7,6 +7,7 @@ import { saveMeta } from '../core/save';
 import type { Stats } from '../core/stats';
 import { BOSS_EVERY, type ZoneId } from '../data/zones';
 import { IMPLANTS } from '../data/implants';
+import { SECONDARY_WEAPONS, weaponById } from '../data/weapons';
 import { LOGS, MODIFIERS, PACTS, pactById, type ModifierDef, type PactDef, type ShopOffer } from '../data/run-events';
 import { CELL, Cell, cellAt, worldToCell, type EnemyKind, type Special, type SpecialKind } from '../world/levelgen';
 import { keyName } from '../ui/keys';
@@ -271,6 +272,10 @@ export class RunEvents {
       pool.splice(pool.indexOf(imp), 1);
       out.push({ kind: 'implant', id: imp.id, name: imp.name, desc: imp.desc, price: Math.round([40, 80, 140][imp.rarity] * scale) });
     }
+    if (rng.chance(0.6)) {
+      const wdef = rng.pick(SECONDARY_WEAPONS);
+      out.push({ kind: 'weapon', id: wdef.id, name: `${wdef.name} niv. ${f + 1}`, desc: wdef.desc ?? '', price: Math.round(70 * scale) });
+    }
     out.push({ kind: 'heal', name: 'Kit de réparation', desc: 'Restaure tous les PV et le bouclier.', price: Math.round(25 * scale) });
     out.push({ kind: 'map', name: 'Plan de l\'étage', desc: 'Révèle la carte et active la balise de l\'ascenseur.', price: Math.round(15 * scale) });
     return out;
@@ -290,6 +295,12 @@ export class RunEvents {
     } else if (o.kind === 'heal') {
       g.p.hp = g.stats.maxHp;
       g.p.shield = g.stats.shieldMax;
+    } else if (o.kind === 'weapon' && o.id) {
+      const def = weaponById(o.id);
+      if (def) {
+        const old = g.arsenal.equip(def, run.floor + 1);
+        if (old) g.loot.spawnPickup('weapon', g.p.pos.x, g.p.pos.z, 0, { wid: old.def.id, level: old.level });
+      }
     } else if (o.kind === 'map') {
       this.revealAll();
     }
@@ -357,6 +368,7 @@ export class RunEvents {
       it.glow.color.setHex(0x441018);
       const room = g.level!.roomOf[worldToCell(it.x, it.z).j * g.level!.w + worldToCell(it.x, it.z).i];
       this.challenge = { wave: 0, waves: 3, ids: new Set(), room, done: false };
+      g.doors.lockRoom(room, 'challenge');
       g.hud.banner('DÉFI', 'Survivez à trois vagues', 2);
       audio.play('boss', 0.5);
       this.nextWave();
@@ -370,6 +382,7 @@ export class RunEvents {
     const run = g.run!;
     if (c.wave >= c.waves) {
       c.done = true;
+      run.stats.challenges = (run.stats.challenges ?? 0) + 1;
       const cores = 12 * run.floor;
       run.stats.cores += cores;
       run.stats.bonusXp = (run.stats.bonusXp ?? 0) + 20 * run.floor;
@@ -431,17 +444,22 @@ export class RunEvents {
       if (it.kind === 'teleport' || it.used) continue;
       if (Math.hypot(p.pos.x - it.x, p.pos.z - it.z) < 2.2) this.near = it;
     }
-    if (this.near) {
+    const wpk = !this.near && g.arsenal.secondary ? g.loot.nearWeapon() : null;
+    const label = this.near ? LABELS[this.near.kind as SpecialKind] : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
+    if (label) {
       const key = g.input.touchMode ? '' : `<kbd>${keyName(g.meta.settings.keys.interact)}</kbd> `;
-      this.promptEl.innerHTML = `${key}${LABELS[this.near.kind as SpecialKind]}`;
+      this.promptEl.innerHTML = `${key}${label}`;
       this.promptEl.classList.add('show');
       this.useBtn.classList.toggle('hidden', !g.input.touchMode);
-      this.useBtn.textContent = LABELS[this.near.kind as SpecialKind];
+      this.useBtn.textContent = label;
     } else {
       this.promptEl.classList.remove('show');
       this.useBtn.classList.add('hidden');
     }
-    if (g.input.wasPressed(g.meta.settings.keys.interact, 'act:interact')) this.interact();
+    if (g.input.wasPressed(g.meta.settings.keys.interact, 'act:interact')) {
+      if (wpk) g.loot.takeWeapon(wpk);
+      else this.interact();
+    }
     // téléporteurs
     this.tpCooldown = Math.max(0, this.tpCooldown - dt);
     const pads = this.items.filter(i => i.kind === 'teleport');
