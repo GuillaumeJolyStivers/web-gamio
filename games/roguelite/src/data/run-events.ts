@@ -57,8 +57,8 @@ export const pactById = (id: string) => PACTS.find(p => p.id === id);
 export const LOGS: Record<ZoneId, { title: string; text: string }[]> = {
   station: [
     { title: 'Journal de quart — J-12', text: 'IRIS a refusé d\'ouvrir le sas 4 « pour notre sécurité ». Personne n\'a demandé pourquoi la quarantaine concernait l\'équipage et pas la cargaison.' },
-    { title: 'Note de maintenance', text: 'Les rampeurs se regroupent près des conduites de refroidissement. Ils ne réparent plus rien. Ils écoutent.' },
-    { title: 'Message non envoyé', text: 'Si quelqu\'un lit ceci : coupez vos terminaux. La Dérive n\'est pas un virus informatique. C\'est quelque chose de vivant qui se sert de ce que nous savons pour entrer dans le réseau.' },
+    { title: 'Note de maintenance', text: 'Les rampeurs se regroupent près des conduites de refroidissement. Ils ne réparent plus rien. Ils écoutent les câbles.' },
+    { title: 'Message non envoyé', text: 'Si quelqu\'un lit ceci : coupez vos terminaux. La Dérive n\'est pas un virus informatique. C\'est quelque chose de vivant qui parle en courant électrique, à nos nerfs comme à nos machines. Débranchez tout. Débranchez-vous.' },
     { title: 'Rapport IRIS #0001', text: 'Anomalie organique détectée. Correction en cours. Correction en cours. Correction en cours.' },
     { title: 'Ordre corporatif', text: 'Le programme de réimpression des opérateurs est validé. Coût par unité : acceptable. Taux de perte : sans importance.' },
   ],
@@ -70,11 +70,11 @@ export const LOGS: Record<ZoneId, { title: string; text: string }[]> = {
     { title: 'Dessin d\'enfant', text: 'Un dessin au crayon : la colonie, et sous elle, une grande dame qui dort avec des milliers d\'yeux.' },
   ],
   ruche: [
-    { title: 'Glyphes traduits', text: '« Nous n\'avons pas été construits. Nous avons été rêvés. »' },
+    { title: 'Glyphes traduits', text: '« Nous n\'avons pas poussé ici. On nous a faits. Nous avons oublié par qui. »' },
     { title: 'Dernier enregistrement', text: 'Les parois réagissent à la lumière de nos lampes. Elles s\'ouvrent… comme si elles voulaient qu\'on avance.' },
     { title: 'Analyse génétique', text: 'L\'ADN des larves contient des fragments humains. Des fragments de colons. Et des fragments d\'opérateurs.' },
     { title: 'Pensée captée', text: 'La Matrone ne se défend pas. Elle vous attend. Chaque réimpression la rend plus curieuse.' },
-    { title: 'Fichier corrompu', text: 'Origine de la Dérive : inconnue. Objectif : inconnu. Note corporative : poursuivre la collecte d\'échantillons, quel qu\'en soit le coût.' },
+    { title: 'Fichier corrompu', text: 'Origine de la Dérive : synthétique (probabilité 0,97). Fabricant : inconnu. Objectif : inconnu. Note corporative : poursuivre la collecte d\'échantillons, quel qu\'en soit le coût.' },
   ],
 };
 

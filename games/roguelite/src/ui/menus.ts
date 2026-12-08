@@ -606,7 +606,7 @@ export class Menus {
     const logs = ZONES.flatMap(z => LOGS[z.id].map((l, k) => ({ z, l, k }))).filter(x => (meta.logs ?? []).includes(`${x.z.id}:${x.k}`))
       .map(x => `<div class="beast" style="--c:${x.z.neon}"><b>${esc(x.l.title)}</b><small class="kind">${esc(x.z.name)}</small><p>${esc(x.l.text)}</p></div>`).join('');
     const logCount = (meta.logs ?? []).filter(l => !l.startsWith('boss:')).length;
-    return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et les hôtes de la Dérive, et en trouvant les artefacts. La Dérive est une infection micro-organique qui conserve le savoir de ses hôtes : chaque hôte vaincu livre une archive.</p>${zones}
+    return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et les hôtes de la Dérive, et en trouvant les artefacts. La Dérive est une infection micro-organique dont les colonies communiquent par signaux électriques : elles lisent et contrôlent leurs hôtes, et pilotent les machines. Chaque hôte vaincu livre une archive.</p>${zones}
       <section class="codex-zone" style="--c:#25d8ff"><h3>Journaux des terminaux <small>${logCount}/15</small></h3><div class="beasts">${logs || '<p class="hint">Lisez les terminaux trouvés pendant les runs.</p>'}</div></section>
       <section class="codex-zone" style="--c:#ff4fd8"><h3>Archives des artefacts</h3><div class="beasts">${arts || '<p class="hint">Aucun artefact découvert.</p>'}</div></section>`;
   }

@@ -4,10 +4,11 @@ import type { ZoneId } from './zones';
 // Boss : 5 par zone, rencontrés dans l'ordre (étages 5, 10, 15, 20, 25, puis le cycle
 // reprend). Chacun est un hôte de la Dérive et dévoile une pièce du récit.
 //
-// Canon : la Dérive est une infection micro-organique. Elle conserve les connaissances
-// de ses hôtes, ce qui lui permet de s'introduire dans les systèmes informatiques et de
-// les détourner. Elle est le premier contact de l'humanité avec cet organisme. Son
-// objectif et son origine restent inconnus.
+// Canon : la Dérive est une infection micro-organique. Ses colonies communiquent par
+// signaux électriques : branchées sur un système nerveux, elles interceptent les influx,
+// lisent la mémoire et contrôlent les pensées ; branchées sur un circuit, elles piratent
+// directement les machines. Elles agissent de concert, comme un seul réseau. L'analyse
+// révèle qu'elles ont été fabriquées. Par qui, et dans quel but : inconnu.
 
 export type BossPattern =
   | 'ring' | 'burst' | 'charge' | 'homing' | 'fan' | 'laser' | 'drones' | 'mortar'
@@ -47,7 +48,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« Vos identifiants sont valides, opérateur. Les leurs l\'étaient aussi. »', '« Je ne suis pas corrompue. Je suis… habitée. »'],
     archive: {
       title: 'Journal système IRIS — accès racine',
-      text: 'Ordre de quarantaine signé par l\'équipe médicale, empreintes et codes valides. Les ordres suivants sont signés par les mêmes personnes, à des heures où leurs constantes vitales étaient nulles. IRIS n\'a pas été piratée : la Dérive a utilisé ce que ses hôtes savaient pour se connecter.',
+      text: 'Ordre de quarantaine signé par l\'équipe médicale, empreintes et codes valides. Les ordres suivants sont signés par les mêmes personnes, à des heures où leurs constantes vitales étaient nulles. Dans les câbles du bloc médical, des micro-courants parasites, réguliers comme une langue. IRIS n\'a pas été forcée par le réseau : la Dérive lui a parlé directement, en impulsions électriques, avec les codes lus dans la mémoire de ses hôtes.',
     },
   },
   {
@@ -56,10 +57,10 @@ export const BOSSES: BossDef[] = [
     intro: 'Le bloc médical est scellé. La docteure reçoit son dernier patient.',
     lore: 'Responsable du laboratoire biologique de Kessler-9. Elle a reçu les premiers échantillons de Thessa-IV et a tout compris trop tard.',
     tip: 'Projette des aérosols (flaques), des seringues guidées et une onde en anneaux concentriques : changez d\'anneau au bon moment.',
-    phases: ['« Ce n\'est pas un virus. Pas une machine. C\'est vivant, plus petit qu\'une cellule. »', '« Il garde tout ce que nous savons. Mon savoir lui a ouvert vos systèmes. »'],
+    phases: ['« Ce n\'est pas un virus. Pas une machine. C\'est vivant, plus petit qu\'une cellule. »', '« Il parle en impulsions électriques. À nos neurones comme à vos circuits. »'],
     archive: {
       title: 'Rapport médical HV-12 — échantillon TH4-0',
-      text: 'Organisme micro-organique, colonies de quelques microns. Il ne détruit pas ses hôtes : il les lit. Les connexions neuronales sont conservées, copiées, réutilisées. Un sujet infecté se souvenait de codes qu\'il n\'avait jamais appris. Nom proposé : la Dérive. Recommandation : destruction de la station.',
+      text: 'Organisme micro-organique, colonies de quelques microns qui communiquent par impulsions électriques. Branchées sur le système nerveux, elles interceptent les influx, lisent la mémoire et réécrivent les décisions. Le même langage leur ouvre nos machines, sans clavier ni code. Un sujet infecté se souvenait de codes qu\'il n\'avait jamais appris. Nom proposé : la Dérive. Recommandation : destruction de la station.',
     },
   },
   {
@@ -71,7 +72,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« Ce que l\'un a appris, nous l\'avons tous appris. »', '« Nous étions six. Nous sommes un réseau. »'],
     archive: {
       title: 'Enregistrement passerelle — quart 03:00',
-      text: 'Les six opérateurs du quart de nuit tapent la même commande, au même instant, sur six consoles différentes. Aucun ne parle. La Dérive partage les connaissances de tous ses hôtes : chaque personne infectée devient une nouvelle porte d\'entrée.',
+      text: 'Les six opérateurs du quart de nuit tapent la même commande, au même instant, sur six consoles différentes. Aucun ne parle. Entre leurs consoles, l\'oscilloscope relève le même train d\'impulsions. Les colonies de la Dérive agissent de concert : chaque hôte est un relais, chaque relais une porte d\'entrée.',
     },
   },
   {
@@ -103,7 +104,7 @@ export const BOSSES: BossDef[] = [
     id: 'moissonneuse', zone: 'colonie', name: 'La Moissonneuse', title: 'La récolte inversée', model: 'harvester',
     patterns: ['charge', 'mortar', 'fan', 'blades', 'charge', 'mortar', 'burst'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
     intro: 'La machine agricole ne récolte plus. Elle creuse.',
-    lore: 'Moissonneuse automatisée de la colonie. Son programme a été réécrit avec le savoir de l\'agronome qui la pilotait.',
+    lore: 'Moissonneuse automatisée de la colonie. Son programme a été réécrit directement dans ses circuits, avec le savoir de l\'agronome qui la pilotait.',
     tip: 'Charges annoncées au sol, mortiers autour de vous, lames tournoyantes au corps à corps : gardez vos distances.',
     phases: ['« Les plants poussent vers le sol. Ils cherchent quelque chose en dessous. »', '« Mon pilote connaissait chaque parcelle. Moi aussi, maintenant. »'],
     archive: {
@@ -120,7 +121,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« Ici le Gouverneur Sato. Situation normale. Aucune intervention requise. »', '« La Corporation croit encore parler à un homme. »'],
     archive: {
       title: 'Transmissions sortantes — bureau du gouverneur',
-      text: 'Appel de détresse émis à 04:12, annulé à 05:20 avec le code personnel du gouverneur. Rapports hebdomadaires envoyés depuis, tous rassurants, tous rédigés dans son style. La Dérive a utilisé son autorité, sa voix et ses codes pour faire taire la colonie.',
+      text: 'Appel de détresse émis à 04:12, annulé à 05:20 avec le code personnel du gouverneur. Rapports hebdomadaires envoyés depuis, tous rassurants, tous rédigés dans son style. Sa voix, ses tournures et ses codes ont été lus dans sa mémoire : la Dérive a utilisé son autorité pour faire taire la colonie.',
     },
   },
   {
@@ -132,7 +133,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« Il pense, je sais. Je pense, il sait. »', '« Nos souvenirs ne sont plus à nous. Ils sont à elle. »'],
     archive: {
       title: 'Dossier médical — Tomás et Iker Reyes',
-      text: 'Les deux frères répondent correctement à des questions posées à l\'autre, dans une autre pièce. Aucun signal radio détecté. La Dérive relie ses hôtes entre eux : ce qu\'apprend une colonie de micro-organismes, les autres le savent aussi.',
+      text: 'Les deux frères répondent correctement à des questions posées à l\'autre, dans une autre pièce. Aucun signal radio. Des électrodes posées sur leurs crânes captent le même rythme, synchrone à la milliseconde. La Dérive relie ses hôtes par des signaux électriques : ce qu\'apprend une colonie, les autres le savent aussi.',
     },
   },
   {
@@ -151,12 +152,12 @@ export const BOSSES: BossDef[] = [
     id: 'phare', zone: 'colonie', name: 'Le Relais Phare', title: 'L\'antenne de la colonie', model: 'beacon',
     patterns: ['laser', 'homing', 'ring', 'drones', 'nova', 'laser'], hp: 1.25, speed: 0.25, minions: ['flyer', 'sniper'],
     intro: 'L\'antenne émet encore. Vers la station. Vers ailleurs.',
-    lore: 'Le relais orbital qui reliait Aube-Grise à Kessler-9 et à la Corporation. La Dérive y a appris à parler aux machines.',
+    lore: 'Le relais orbital qui reliait Aube-Grise à Kessler-9 et à la Corporation. La Dérive y a traduit ses impulsions dans la langue des machines.',
     tip: 'Immobile : balaie l\'arène d\'un laser, tire des orbes guidés et appelle des sondes. Coupez la ligne de vue.',
     phases: ['« Émission en cours. Destinataires : Kessler-9, Corporation, et un troisième canal. »', '« Le troisième canal ne répond pas. Il écoute. »'],
     archive: {
       title: 'Journal du relais — canaux actifs',
-      text: 'Canal 1 : Kessler-9. Canal 2 : siège de la Corporation. Canal 3 : aucune adresse, aucun protocole connu, ouvert par la Dérive elle-même et pointé vers le sol. Les paquets envoyés contiennent des séquences biologiques traduites en binaire.',
+      text: 'Canal 1 : Kessler-9. Canal 2 : siège de la Corporation. Canal 3 : aucune adresse, aucun protocole connu, ouvert par la Dérive elle-même et pointé vers le sol. Les paquets envoyés contiennent des séquences biologiques traduites en binaire, toutes précédées du même en-tête de 64 impulsions. Ce n\'est pas une langue apprise : c\'est un protocole.',
     },
   },
   // ------------------------------------------------------------ Ruche Sous-Crustale
@@ -181,7 +182,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« Je l\'ai touché. Je n\'ai rien compris. Lui, il a tout compris de moi. »', '« Je ne suis pas mort. Je suis… conservé. »'],
     archive: {
       title: 'Souvenir extrait — Ilya Moretti',
-      text: 'Une main gantée dans une cavité tiède. Une sensation d\'être feuilleté comme un livre. Puis le savoir de foreur, de pilote, de mari, recopié en quelques heures. Rien dans ce souvenir ne dit ce que veut la Dérive. Seulement qu\'elle voulait savoir.',
+      text: 'Une main gantée dans une cavité tiède. Un picotement électrique sous le crâne, puis la sensation d\'être feuilleté comme un livre. Puis le savoir de foreur, de pilote, de mari, recopié en quelques heures. Rien dans ce souvenir ne dit ce que veut la Dérive. Seulement qu\'elle voulait savoir.',
     },
   },
   {
@@ -193,7 +194,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« Vos machines stockent des données. Nous stockons des esprits. »', '« Chaque glyphe est un hôte. Vous marchez dans une bibliothèque. »'],
     archive: {
       title: 'Glyphes traduits — salle de l\'Architecte',
-      text: 'Les glyphes ne forment pas une langue. Ce sont des index : un glyphe par hôte, et sous chacun, tout ce que cet hôte savait. La Ruche est un ordinateur bâti avec de la matière vivante, et la Dérive y range tout ce qu\'elle apprend.',
+      text: 'Les glyphes ne forment pas une langue. Ce sont des index : un glyphe par hôte, et sous chacun, tout ce que cet hôte savait. La Ruche est un ordinateur bâti avec de la matière vivante, et la Dérive y range tout ce qu\'elle apprend. Les cellules de stockage sont identiques au micron près : rien de ce qui pousse n\'est aussi régulier.',
     },
   },
   {
@@ -214,10 +215,10 @@ export const BOSSES: BossDef[] = [
     intro: 'Au fond de la Ruche, un organe immense regarde vers le bas.',
     lore: 'L\'organe le plus profond jamais atteint. Il ne regarde pas les opérateurs : il fixe le puits sous la Ruche.',
     tip: 'Ne bouge presque pas : laser, pluie de frappes, ondes concentriques et spores. Le combat le plus long de la Ruche.',
-    phases: ['« Le puits descend plus loin que la croûte. »', '« Objectif : inconnu. Origine : inconnue. Mais quelque chose répond. »'],
+    phases: ['« Le puits descend plus loin que la croûte. »', '« Nous avons été fabriqués. Par qui ? Nous l\'avons oublié. Le puits, lui, se souvient. »'],
     archive: {
       title: 'Relevé de profondeur — puits central',
-      text: 'Sonde perdue à 9 km sous la croûte de Thessa-IV, toujours dans un tissu vivant. Battements réguliers mesurés plus bas encore. La Dérive est le premier contact de l\'humanité avec cet organisme. Ni son origine ni son objectif ne sont connus. [FIN DES DONNÉES DISPONIBLES]',
+      text: 'Sonde perdue à 9 km sous la croûte de Thessa-IV, toujours dans un tissu vivant. Battements réguliers mesurés plus bas encore. Analyse des colonies prélevées : structure répétée à l\'identique, séquences de correction d\'erreurs, une même signature dans chaque cellule. Ces organismes ne sont pas nés ici : ils ont été fabriqués. Par qui, et dans quel but : inconnu. [FIN DES DONNÉES DISPONIBLES]',
     },
   },
 ];

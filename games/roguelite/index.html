@@ -24,7 +24,8 @@
       </div>
       <div id="bossbar" class="hidden"><span id="bossname"></span><div class="bar"><div id="bossfill"></div></div></div>
       <div id="topright">
-        <canvas id="minimap" width="150" height="150"></canvas>
+        <canvas id="minimap" width="150" height="150" title="Agrandir la carte"></canvas>
+        <button id="b-map" type="button">▦ Carte <kbd id="mapkey">Tab</kbd></button>
         <div id="hudcores"><span class="gem"></span><b id="corecount">0</b></div>
         <div id="hudtime">00:00</div>
       </div>
@@ -41,7 +42,17 @@
       <div id="prompt"></div>
       <div id="waypoint"><i></i><span></span></div>
       <div id="banner"></div>
-      <canvas id="bigmap" class="hidden" width="600" height="600"></canvas>
+      <div id="bigmapwrap" class="hidden">
+        <div id="bigmaphead"><b>CARTE</b><span id="bigmapzone"></span><button id="b-mapclose" type="button">✕</button></div>
+        <canvas id="bigmap" width="720" height="720"></canvas>
+        <div id="maplegend">
+          <span><i class="tri"></i>Vous</span><span><i style="background:#3dff8b;border-radius:50%"></i>Ascenseur</span>
+          <span><i style="background:#ffd166" class="dia"></i>Boutique</span><span><i style="background:#ff3355" class="dia"></i>Défi</span>
+          <span><i style="background:#b44dff" class="dia"></i>Autel</span><span><i style="background:#25d8ff" class="dia"></i>Terminal</span>
+          <span><i style="background:#7df9ff" class="dia"></i>Téléporteur</span><span><i style="background:#ffb400" class="dia"></i>Tyrolienne</span>
+          <span><i style="background:#ff4d4d"></i>Ennemi</span>
+        </div>
+      </div>
     </div>
 
     <div id="touch" class="hidden">
@@ -51,7 +62,7 @@
       <button class="tbtn" id="t-reload" type="button">R</button>
       <button class="tbtn" id="t-jump" type="button">⤒</button>
       <button class="tbtn" id="t-pause" type="button">❚❚</button>
-      <button class="tbtn" id="t-map" type="button">▦</button>
+      <button class="tbtn" id="t-map" type="button">▦ Carte</button>
       <button class="tbtn hidden" id="t-use" type="button">UTILISER</button>
       <button class="tbtn" id="t-swap" type="button">⇄</button>
       <button class="tbtn" id="t-grenade" type="button">GRN</button>

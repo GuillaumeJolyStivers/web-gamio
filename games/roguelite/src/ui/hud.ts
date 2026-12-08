@@ -38,6 +38,7 @@ export class Hud {
   private minimap = $('minimap') as HTMLCanvasElement;
   private mm = this.minimap.getContext('2d')!;
   bigmap = $('bigmap') as HTMLCanvasElement;
+  bigmapWrap = $('bigmapwrap');
   private bm = this.bigmap.getContext('2d')!;
   private ghostHp = 1;
   private hurtA = 0;
@@ -193,15 +194,33 @@ export class Hud {
     const g = big ? this.bm : this.mm;
     const W = cv.width;
     g.clearRect(0, 0, W, W);
-    const scale = big ? Math.min(W / level.w, W / level.h) : 6;
-    const ox = big ? (W - level.w * scale) / 2 : W / 2 - (px / CELL) * scale;
-    const oz = big ? (W - level.h * scale) / 2 : W / 2 - (pz / CELL) * scale;
-    g.fillStyle = big ? 'rgba(5,8,14,0.85)' : 'rgba(5,8,14,0.6)';
+    // grande carte : cadrée sur la partie explorée (plus lisible qu'un étage entier vide)
+    let bi0 = 0, bj0 = 0, bi1 = level.w, bj1 = level.h;
+    if (big) {
+      bi0 = level.w; bj0 = level.h; bi1 = 0; bj1 = 0;
+      for (let j = 0; j < level.h; j++)
+        for (let i = 0; i < level.w; i++)
+          if (seen[j * level.w + i]) {
+            bi0 = Math.min(bi0, i); bi1 = Math.max(bi1, i + 1);
+            bj0 = Math.min(bj0, j); bj1 = Math.max(bj1, j + 1);
+          }
+      const pi = px / CELL, pj = pz / CELL;
+      bi0 = Math.max(0, Math.min(bi0, pi - 6) - 2); bi1 = Math.min(level.w, Math.max(bi1, pi + 6) + 2);
+      bj0 = Math.max(0, Math.min(bj0, pj - 6) - 2); bj1 = Math.min(level.h, Math.max(bj1, pj + 6) + 2);
+      // carré minimal pour ne pas trop zoomer en début d'étage
+      const span = Math.max(bi1 - bi0, bj1 - bj0, 24);
+      const ci = (bi0 + bi1) / 2, cj = (bj0 + bj1) / 2;
+      bi0 = ci - span / 2; bi1 = ci + span / 2; bj0 = cj - span / 2; bj1 = cj + span / 2;
+    }
+    const scale = big ? W / (bi1 - bi0) : 6;
+    const ox = big ? -bi0 * scale : W / 2 - (px / CELL) * scale;
+    const oz = big ? -bj0 * scale : W / 2 - (pz / CELL) * scale;
+    g.fillStyle = big ? 'rgba(5,8,14,0.96)' : 'rgba(5,8,14,0.6)';
     g.fillRect(0, 0, W, W);
-    const i0 = big ? 0 : Math.max(0, Math.floor(px / CELL - W / scale / 2) - 1);
-    const i1 = big ? level.w : Math.min(level.w, Math.ceil(px / CELL + W / scale / 2) + 1);
-    const j0 = big ? 0 : Math.max(0, Math.floor(pz / CELL - W / scale / 2) - 1);
-    const j1 = big ? level.h : Math.min(level.h, Math.ceil(pz / CELL + W / scale / 2) + 1);
+    const i0 = big ? Math.max(0, Math.floor(bi0)) : Math.max(0, Math.floor(px / CELL - W / scale / 2) - 1);
+    const i1 = big ? Math.min(level.w, Math.ceil(bi1)) : Math.min(level.w, Math.ceil(px / CELL + W / scale / 2) + 1);
+    const j0 = big ? Math.max(0, Math.floor(bj0)) : Math.max(0, Math.floor(pz / CELL - W / scale / 2) - 1);
+    const j1 = big ? Math.min(level.h, Math.ceil(bj1)) : Math.min(level.h, Math.ceil(pz / CELL + W / scale / 2) + 1);
     for (let j = j0; j < j1; j++)
       for (let i = i0; i < i1; i++) {
         const k = j * level.w + i;
@@ -211,6 +230,21 @@ export class Hud {
         g.fillStyle = c === Cell.Floor ? (level.roomOf[k] >= 0 ? '#2a3a52' : '#1e2a3c') : c === Cell.Door ? '#ff3355' : '#4a5a70';
         g.fillRect(ox + i * scale, oz + j * scale, scale + 0.5, scale + 0.5);
       }
+    // tyroliennes : liaison en pointillés entre les deux pads
+    g.save();
+    g.strokeStyle = '#ffb400';
+    g.lineWidth = big ? 2 : 1;
+    g.setLineDash([4, 4]);
+    for (const z of level.ziplines ?? []) {
+      const sa = seen[Math.floor(z.a.z / CELL) * level.w + Math.floor(z.a.x / CELL)];
+      const sb = seen[Math.floor(z.b.z / CELL) * level.w + Math.floor(z.b.x / CELL)];
+      if (!sa && !sb) continue;
+      g.beginPath();
+      g.moveTo(ox + (z.a.x / CELL) * scale, oz + (z.a.z / CELL) * scale);
+      g.lineTo(ox + (z.b.x / CELL) * scale, oz + (z.b.z / CELL) * scale);
+      g.stroke();
+    }
+    g.restore();
     if (exitSeen) {
       g.fillStyle = '#3dff8b';
       g.beginPath();
@@ -224,7 +258,8 @@ export class Hud {
       g.save();
       g.translate(ox + (m.x / CELL) * scale, oz + (m.z / CELL) * scale);
       g.rotate(Math.PI / 4);
-      g.fillRect(-3, -3, 6, 6);
+      const ms = big ? 5 : 3;
+      g.fillRect(-ms, -ms, ms * 2, ms * 2);
       g.restore();
     }
     for (const e of enemies) {
@@ -237,6 +272,7 @@ export class Hud {
     g.save();
     g.translate(ppx, ppz);
     g.rotate(-yaw);
+    if (big) g.scale(1.8, 1.8);
     g.fillStyle = neon;
     g.beginPath();
     g.moveTo(0, -6);
@@ -245,6 +281,11 @@ export class Hud {
     g.lineTo(-4, 4);
     g.closePath();
     g.fill();
+    if (big) {
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 0.8;
+      g.stroke();
+    }
     g.restore();
   }
 }
