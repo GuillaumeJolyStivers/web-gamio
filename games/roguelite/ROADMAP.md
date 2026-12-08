@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v1.2** — les 5 phases du plan de route, les retours de jeu (v1.1) et la refonte graphique PS1 (v1.2) sont terminés — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v1.3** — les 5 phases du plan de route, les retours de jeu (v1.1), la refonte graphique PS1 (v1.2) et les 15 boss (v1.3) sont terminés — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -157,6 +157,12 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] **Ennemis** : textures pixel par zone, humanoïdes articulés (cuisses, genouillères, tibias, bottes, épaulettes, casques à visière, masques à gaz, capuches), araignées à pattes à deux segments, drones à rotors, mécas à cockpit, créatures bosselées, boss enrichis
 - [x] **Décors** : textures de murs, sols et caisses redessinées (relief, boulons, grilles, pochoirs, coulures de rouille, pores organiques) ; accessoires de thème texturés
 - [x] **Effet PS1 léger** (option « Style rétro ») : sommets légèrement tremblants des armes et des ennemis, textures nettes au grossissement, tramage ordonné discret
+
+### v1.3 — Les hôtes de la Dérive · *terminée*
+- [x] **15 boss** (5 par zone), rencontrés dans l'ordre aux étages 5, 10, 15, 20, 25 puis en cycle ; chacun avec son modèle, sa séquence d'attaques et ses renforts
+- [x] Nouveaux schémas : ondes concentriques, pluie de frappes, invocation de copies ; plafond de renforts dans l'arène
+- [x] **Récit** : chaque boss est un hôte de la Dérive — présentation à l'entrée en combat, transmissions à 66 % et 33 % de PV (encart discret), **archive** récupérée à la mort et conservée au codex (« Hôtes de la Dérive »)
+- [x] Canon : la Dérive est une infection micro-organique qui conserve le savoir de ses hôtes et s'en sert pour détourner les systèmes informatiques ; premier contact, origine et objectif inconnus
 
 ---
 

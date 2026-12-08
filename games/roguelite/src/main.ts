@@ -19,7 +19,7 @@ const game = new Game(canvas, meta, {
   onEnd: report => menus.end(report),
   onShop: (offers, cores, buy, close) => menus.shop(offers, cores, buy, close),
   onAltar: (pacts, pick) => menus.altar(pacts, pick),
-  onTerminal: (title, text, isNew, close) => menus.terminal(title, text, isNew, close),
+  onTerminal: (title, text, isNew, close, header) => menus.terminal(title, text, isNew, close, header),
   onReward: (opts, pick) => menus.reward(opts, pick),
 });
 menus = new Menus(game);

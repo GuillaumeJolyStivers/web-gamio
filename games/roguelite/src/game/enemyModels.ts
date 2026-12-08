@@ -188,7 +188,7 @@ function tex(style: Style, part: 'body' | 'dark' | 'trim'): THREE.Texture {
   return t;
 }
 
-export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean): EnemyModel {
+export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossModel?: string): EnemyModel {
   const style = zone.style as Style;
   const palette = {
     station: { body: 0x9aa4b6, dark: 0x3a4250, trim: 0xffffff, glow: kind === 'flyer' ? 0xff3355 : 0xff2e88 },
@@ -208,6 +208,18 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean):
   const arms: THREE.Object3D[] = [];
   const spinners: THREE.Object3D[] = [];
   const muzzle = new THREE.Object3D();
+  const extra: THREE.Material[] = [];
+  /** Fait tourner un groupe autour de l'axe vertical (les « spinners » tournent en z). */
+  const yspin = (g: THREE.Group) => {
+    const w = new THREE.Group();
+    w.position.copy(g.position);
+    w.rotation.x = -Math.PI / 2;
+    g.position.set(0, 0, 0);
+    g.rotation.x = Math.PI / 2;
+    w.add(g);
+    body.add(w);
+    spinners.push(w);
+  };
   const add = (o: THREE.Object3D, parent: THREE.Object3D = body) => {
     parent.add(o);
     return o;
@@ -603,8 +615,12 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean):
     }
     muzzle.position.set(0, 1.1, 1.0);
   } else {
-    // BOSS
-    if (style === 'station') {
+    // BOSS : un modèle par hôte de la Dérive
+    const model = bossModel ?? (style === 'station' ? 'iris' : style === 'colonie' ? 'harvester' : 'matrone');
+    const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false });
+    extra.push(glass);
+    muzzle.position.set(0, 3, 1.4);
+    if (model === 'iris') {
       // Superviseur IRIS : noyau à facettes, œil, anneaux, panneaux orbitaux
       body.add(mesh(ico(1.3, 1), mat, 0, 3, 0));
       body.add(mesh(ico(1.36, 0), dark, 0, 3, 0)).scale.set(1, 1, 0.6);
@@ -625,7 +641,97 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean):
       }
       body.add(orbit);
       spinners.push(orbit);
-    } else if (style === 'colonie') {
+    } else if (model === 'surgeon') {
+      // Dr Varga : capsule de soins suspendue, corps fusionné, six bras chirurgicaux
+      body.add(mesh(cyl(0.35, 0.5, 2.6, 8), dark, 0, 5.4, 0));
+      body.add(mesh(cyl(1.1, 1.1, 0.35, 10), mat, 0, 4.25, 0));
+      body.add(mesh(cyl(1.1, 1.1, 0.35, 10), mat, 0, 1.75, 0));
+      body.add(mesh(tor(1.12, 0.06), trim, 0, 4.05, 0, Math.PI / 2));
+      body.add(mesh(cyl(1.0, 1.0, 2.2, 10, ), glass, 0, 3, 0));
+      const fig = mesh(blob(0.6, 31), mat, 0, 3.1, 0.1);
+      fig.scale.set(0.9, 1.5, 0.8);
+      body.add(fig);
+      body.add(mesh(sph(0.28, 7, 5), dark, 0, 3.95, 0.25));
+      body.add(mesh(box(0.4, 0.06, 0.06), glowMat, 0, 3.98, 0.5));
+      for (let k = 0; k < 4; k++) body.add(mesh(cyl(0.12, 0.12, 0.5, 6), glowMat, Math.cos(k * 1.6) * 1.2, 1.4, Math.sin(k * 1.6) * 1.2));
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + 0.3;
+        const armp = new THREE.Group();
+        armp.position.set(Math.cos(a) * 1.05, 3.9, Math.sin(a) * 1.05);
+        armp.rotation.y = -a + Math.PI / 2;
+        armp.add(mesh(box(0.14, 0.14, 1.1), mat, 0, 0.1, 0.5, -0.4));
+        armp.add(mesh(box(0.1, 1.0, 0.1), dark, 0, -0.35, 1.0, 0.25));
+        armp.add(mesh(cone(0.06, 0.4, 4), trim, 0, -0.95, 1.15, Math.PI));
+        body.add(armp);
+        legs.push(armp);
+      }
+    } else if (model === 'choir') {
+      // Le Quart de nuit : six bustes soudés autour d'une colonne de câbles
+      body.add(mesh(cyl(1.6, 1.8, 0.4, 8), dark, 0, 0.2, 0));
+      body.add(mesh(cyl(0.5, 0.6, 5.2, 8), dark, 0, 2.8, 0));
+      for (const y of [1.2, 2.6, 4.0]) body.add(mesh(tor(0.6, 0.06), trim, 0, y, 0, Math.PI / 2));
+      for (let k = 0; k < 6; k++) {
+        const a = -1.6 + (k / 5) * 3.2;
+        const y = 2.2 + (k % 2) * 1.2;
+        const bust = new THREE.Group();
+        bust.position.set(Math.sin(a) * 0.9, y, Math.cos(a) * 0.9);
+        bust.rotation.y = a;
+        const ch = mesh(cyl(0.38, 0.26, 0.55, 4), mat, 0, 0, 0.1, 0, Math.PI / 4);
+        ch.scale.set(1, 1, 0.6);
+        bust.add(ch);
+        bust.add(mesh(box(0.26, 0.28, 0.28), mat, 0, 0.45, 0.12));
+        bust.add(mesh(box(0.28, 0.06, 0.05), glowMat, 0, 0.47, 0.27));
+        bust.add(mesh(box(0.5, 0.08, 0.3), dark, 0, 0.26, 0.1));
+        body.add(bust);
+      }
+      for (let k = 0; k < 8; k++) body.add(mesh(tor(0.7 + k * 0.05, 0.03, Math.PI), dark, 0, 1.2 + k * 0.5, 0, 0, k, Math.PI / 2));
+      const halo = mesh(tor(1.6, 0.05), glowMat, 0, 5.3, 0, Math.PI / 2);
+      body.add(halo);
+      spinners.push(halo);
+    } else if (model === 'loader') {
+      // Contremaître Okafor : exosquelette de chargement, conteneur dorsal, fourches
+      body.add(mesh(box(2.6, 1.6, 1.8), mat, 0, 2.9, 0));
+      body.add(mesh(box(2.65, 0.25, 1.85), trim, 0, 2.15, 0));
+      body.add(mesh(box(1.4, 0.9, 0.1), glass, 0, 3.1, 0.92));
+      const pilot = mesh(blob(0.35, 41), dark, 0, 3.05, 0.5);
+      body.add(pilot);
+      body.add(mesh(box(0.5, 0.08, 0.05), glowMat, 0, 3.35, 0.97));
+      body.add(mesh(box(2.4, 1.5, 1.6), dark, 0, 4.4, -0.6));
+      body.add(mesh(box(2.45, 0.2, 1.65), trim, 0, 4.4, -0.6));
+      body.add(mesh(sph(0.15, 6, 4), glowMat, 0.9, 5.25, -0.1));
+      for (const x of [-0.7, 0.7]) {
+        const l = leg2(x, 2.1, 0.32);
+        l.add(mesh(box(0.9, 0.2, 1.2), dark, 0, -2.0, 0.2));
+      }
+      for (const s of [-1, 1]) {
+        const a = new THREE.Group();
+        a.position.set(s * 1.55, 3.2, 0.3);
+        a.add(mesh(box(0.45, 0.45, 0.45), dark));
+        a.add(mesh(box(0.3, 1.4, 0.3), mat, 0, -0.7, 0.3));
+        a.add(mesh(box(0.5, 0.12, 1.3), trim, 0, -1.4, 0.9));
+        a.add(mesh(box(0.1, 0.08, 1.3), dark, -0.15, -1.32, 0.9));
+        a.add(mesh(box(0.1, 0.08, 1.3), dark, 0.15, -1.32, 0.9));
+        body.add(a);
+        arms.push(a);
+      }
+      muzzle.position.set(0, 3.2, 1.6);
+    } else if (model === 'archive') {
+      // ARCHIVE : monolithe de serveurs, anneaux de données, câbles
+      for (let k = 0; k < 6; k++) {
+        body.add(mesh(box(2.4 - k * 0.12, 0.75, 1.7 - k * 0.06), k % 2 ? dark : mat, 0, 0.4 + k * 0.8, 0));
+        for (let l = 0; l < 4; l++) body.add(mesh(box(0.3, 0.05, 0.04), l === 1 ? glowMat : trim, -0.75 + l * 0.5, 0.4 + k * 0.8, 0.88 - k * 0.03));
+      }
+      body.add(mesh(cyl(0.7, 0.7, 0.3, 10), dark, 0, 3, 0.95, Math.PI / 2));
+      body.add(mesh(sph(0.5, 10, 8), glowMat, 0, 3, 1.05));
+      body.add(mesh(cyl(0.06, 0.06, 1.6, 4), dark, 0, 5.4, 0));
+      body.add(mesh(sph(0.15, 6, 4), glowMat, 0, 6.25, 0));
+      for (let k = 0; k < 2; k++) {
+        const r = mesh(tor(2.0 + k * 0.4, 0.06), k ? glowMat : trim, 0, 2.4 + k * 1.4, 0, Math.PI / 2 + k * 0.2);
+        body.add(r);
+        spinners.push(r);
+      }
+      for (let k = 0; k < 6; k++) body.add(mesh(cyl(0.07, 0.07, 3.0, 4), dark, Math.cos(k) * 1.4, 1.2, Math.sin(k) * 0.9, Math.sin(k) * 0.3, 0, Math.cos(k) * 0.4));
+    } else if (model === 'harvester') {
       // La Moissonneuse : méca agricole géant, rotor à lames, silos, cabine
       body.add(mesh(box(3, 1.8, 2.4), mat, 0, 2.6, 0));
       body.add(mesh(box(3.05, 0.2, 2.45), trim, 0, 1.8, 0));
@@ -653,33 +759,206 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean):
       body.add(blade);
       spinners.push(blade);
       muzzle.position.set(0, 3.9, 1);
-    } else {
+    } else if (model === 'governor') {
+      // Gouverneur Sato : blindé de parade quadrupède, tribune, haut-parleurs, étendard
+      body.add(mesh(box(2.6, 1.0, 2.2), mat, 0, 2.1, 0));
+      body.add(mesh(box(2.65, 0.18, 2.25), trim, 0, 1.65, 0));
+      for (const [x, z] of [[-1.0, 0.8], [1.0, 0.8], [-1.0, -0.8], [1.0, -0.8]]) {
+        const l = leg(x, z, 1.6, 0.22);
+        l.add(mesh(box(0.55, 0.2, 0.7), dark, 0, -1.55, 0));
+      }
+      body.add(mesh(box(1.6, 0.9, 1.2), dark, 0, 3.05, -0.2));
+      const torso = mesh(cyl(0.45, 0.32, 0.7, 4), mat, 0, 3.85, 0.15, 0, Math.PI / 4);
+      torso.scale.set(1, 1, 0.6);
+      body.add(torso);
+      body.add(mesh(sph(0.24, 7, 5), dark, 0, 4.45, 0.15));
+      body.add(mesh(box(0.3, 0.05, 0.05), glowMat, 0, 4.48, 0.38));
+      body.add(mesh(box(1.8, 0.12, 1.5), trim, 0, 4.95, -0.1));
+      for (const s of [-1, 1]) {
+        body.add(mesh(cone(0.35, 0.7, 8), dark, s * 1.15, 3.4, 0.4, Math.PI / 2 - 0.2, 0, s * -0.2));
+        body.add(mesh(cyl(0.18, 0.18, 0.1, 8), glowMat, s * 1.0, 2.2, 1.12, Math.PI / 2));
+      }
+      body.add(mesh(cyl(0.04, 0.04, 2.4, 4), dark, -1.0, 4.3, -0.9));
+      const flag = mesh(box(0.9, 0.55, 0.04), trim, -0.5, 5.2, -0.9);
+      body.add(flag);
+      muzzle.position.set(0, 3.4, 1.2);
+    } else if (model === 'twins') {
+      // Les Jumeaux Reyes : géant à deux torses, deux têtes, quatre bras
+      body.add(mesh(box(1.9, 0.8, 1.2), dark, 0, 2.1, 0));
+      for (const s of [-1, 1]) {
+        const ch = mesh(cyl(1.15, 0.75, 1.6, 4), mat, s * 0.78, 3.0, 0, 0, Math.PI / 4, s * -0.12);
+        ch.scale.set(1, 1, 0.7);
+        body.add(ch);
+        body.add(mesh(box(0.7, 0.3, 0.1), trim, s * 0.62, 3.1, 0.38));
+        body.add(mesh(cyl(0.16, 0.2, 0.25, 6), dark, s * 0.68, 3.8, 0));
+      }
+      body.add(mesh(sph(0.36, 7, 5), dark, -0.72, 4.15, 0.05));
+      body.add(mesh(box(0.44, 0.08, 0.06), glowMat, -0.72, 4.2, 0.34));
+      const h2 = mesh(blob(0.36, 51), mat, 0.75, 4.15, 0.05);
+      body.add(h2);
+      body.add(mesh(sph(0.07, 5, 4), glowMat, 0.66, 4.22, 0.36));
+      body.add(mesh(sph(0.07, 5, 4), glowMat, 0.86, 4.22, 0.36));
+      body.add(mesh(blob(0.4, 52), glowMat, 0, 3.2, 0.3)).scale.set(0.6, 1.6, 0.4);
+      for (const x of [-0.6, 0.6]) leg2(x, 1.75, 0.32);
+      for (const [x, y] of [[-1.75, 3.7], [1.75, 3.7], [-1.45, 2.8], [1.45, 2.8]]) arm(x, y, 1.7, 0.18, 0.5);
+      muzzle.position.set(0, 3.3, 1.0);
+    } else if (model === 'driller') {
+      // La Foreuse-Mère : engin à chenilles, foret géant, excroissances organiques
+      for (const s of [-1, 1]) {
+        body.add(mesh(box(0.7, 1.0, 3.6), dark, s * 1.4, 0.55, 0));
+        for (let k = 0; k < 4; k++) body.add(mesh(cyl(0.38, 0.38, 0.75, 8), trim, s * 1.4, 0.55, -1.3 + k * 0.87, 0, 0, Math.PI / 2));
+      }
+      body.add(mesh(box(2.4, 1.6, 3.0), mat, 0, 1.9, -0.2));
+      body.add(mesh(box(1.4, 1.0, 1.0), dark, 0, 3.1, -0.8));
+      body.add(mesh(box(1.0, 0.4, 0.06), glowMat, 0, 3.2, -0.29));
+      for (const s of [-1, 1]) body.add(mesh(cyl(0.16, 0.2, 1.6, 6), dark, s * 0.8, 3.6, -1.3));
+      body.add(mesh(cyl(0.9, 1.0, 0.6, 10), dark, 0, 2.0, 1.5, Math.PI / 2));
+      const drill = mesh(cone(0.9, 2.6, 10), trim, 0, 2.0, 3.0, Math.PI / 2);
+      body.add(drill);
+      spinners.push(drill);
+      for (let k = 0; k < 7; k++) body.add(mesh(blob(0.35 + (k % 3) * 0.1, 60 + k), k % 2 ? glowMat : mat, Math.cos(k * 1.3) * 1.0, 2.7 + Math.sin(k) * 0.2, Math.sin(k * 1.3) * 1.2 - 0.3));
+      muzzle.position.set(0, 2.0, 3.2);
+    } else if (model === 'beacon') {
+      // Le Relais Phare : pylône en treillis, parabole tournante, cœur émetteur
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        body.add(mesh(cyl(0.1, 0.16, 5.4, 5), dark, Math.cos(a) * 0.9, 2.6, Math.sin(a) * 0.9, Math.sin(a) * 0.17, 0, -Math.cos(a) * 0.17));
+      }
+      for (const y of [1.2, 2.4, 3.6]) body.add(mesh(tor(1.1 - y * 0.1, 0.05), trim, 0, y, 0, Math.PI / 2));
+      body.add(mesh(ico(0.6, 0), glowMat, 0, 3, 0));
+      body.add(mesh(box(1.6, 0.2, 1.6), mat, 0, 5.2, 0));
+      const dish = new THREE.Group();
+      dish.position.set(0, 5.9, 0);
+      const d = mesh(sph(1.3, 10, 4, ), mat, 0, 0, 0);
+      d.scale.set(1, 0.35, 1);
+      d.rotation.x = Math.PI / 2.2;
+      dish.add(d);
+      dish.add(mesh(cyl(0.05, 0.05, 1.0, 4), dark, 0, 0, 0.6, Math.PI / 2.2));
+      dish.add(mesh(sph(0.12, 6, 4), glowMat, 0, 0.3, 1.1));
+      yspin(dish);
+      for (let k = 0; k < 4; k++) body.add(mesh(sph(0.1, 5, 4), glowMat, Math.cos(k * 1.57) * 0.85, 5.35, Math.sin(k * 1.57) * 0.85));
+      body.add(mesh(cyl(1.6, 1.8, 0.4, 8), dark, 0, 0.2, 0));
+    } else if (model === 'matrone') {
       // La Matrone : masse organique, couronne d'épines, yeux, tentacules
       body.add(mesh(blob(1.6, 21), mat, 0, 2.6, 0));
       body.add(mesh(blob(1.0, 22), dark, 0, 3.8, 0.5));
       for (let k = 0; k < 7; k++) {
-        const s = mesh(cone(0.18, 1.1, 5), trim, Math.cos(k * 0.9) * 0.8, 4.5, Math.sin(k * 0.9) * 0.6 + 0.3);
-        s.rotation.set(Math.sin(k * 0.9) * 0.5 - 0.2, 0, -Math.cos(k * 0.9) * 0.5);
-        body.add(s);
+        const sp = mesh(cone(0.18, 1.1, 5), trim, Math.cos(k * 0.9) * 0.8, 4.5, Math.sin(k * 0.9) * 0.6 + 0.3);
+        sp.rotation.set(Math.sin(k * 0.9) * 0.5 - 0.2, 0, -Math.cos(k * 0.9) * 0.5);
+        body.add(sp);
       }
       for (let k = 0; k < 7; k++) body.add(mesh(sph(0.16 + (k % 3) * 0.05, 6, 4), glowMat, Math.cos(k) * 0.55, 3.9 + Math.sin(k * 2) * 0.35, 1.35));
-      for (let k = 0; k < 4; k++) {
-        const band = mesh(tor(1.4 - k * 0.15, 0.06), dark, 0, 2.0 + k * 0.4, 0, Math.PI / 2);
-        body.add(band);
-      }
+      for (let k = 0; k < 4; k++) body.add(mesh(tor(1.4 - k * 0.15, 0.06), dark, 0, 2.0 + k * 0.4, 0, Math.PI / 2));
       for (let k = 0; k < 8; k++) {
         const ang = (k / 8) * Math.PI * 2;
         const t = new THREE.Group();
         t.position.set(Math.cos(ang) * 1.4, 1.8, Math.sin(ang) * 1.4);
         t.add(mesh(cone(0.25, 2.2, 5), dark, 0, -0.9, 0, Math.PI));
-        for (let s = 0; s < 3; s++) t.add(mesh(sph(0.1, 5, 4), glowMat, 0.15, -0.4 - s * 0.5, 0));
+        for (let q = 0; q < 3; q++) t.add(mesh(sph(0.1, 5, 4), glowMat, 0.15, -0.4 - q * 0.5, 0));
         t.rotation.z = Math.cos(ang) * 0.5;
         t.rotation.x = -Math.sin(ang) * 0.5;
         body.add(t);
         legs.push(t);
       }
+    } else if (model === 'firsthost') {
+      // Ilya Moretti : torse de foreur émergeant d'une masse de racines
+      const mass = mesh(blob(1.7, 71), dark, 0, 1.0, 0);
+      mass.scale.set(1.1, 0.7, 1.1);
+      body.add(mass);
+      for (let k = 0; k < 6; k++) body.add(mesh(cone(0.3, 2.4, 5), mat, Math.cos(k) * 1.3, 1.2, Math.sin(k) * 1.3, Math.sin(k) * 0.9, 0, -Math.cos(k) * 0.9));
+      const torso = mesh(cyl(0.75, 0.55, 1.3, 4), mat, 0, 2.7, 0.2, 0.15, Math.PI / 4);
+      torso.scale.set(1, 1, 0.6);
+      body.add(torso);
+      body.add(mesh(box(1.0, 0.12, 0.1), trim, 0, 2.8, 0.62));
+      body.add(mesh(box(1.0, 0.12, 0.1), trim, 0, 2.4, 0.6));
+      body.add(mesh(sph(0.42, 8, 6), dark, 0, 3.7, 0.35));
+      body.add(mesh(box(0.5, 0.18, 0.1), glass, 0, 3.68, 0.74));
+      body.add(mesh(cyl(0.08, 0.13, 0.18, 8), glowMat, 0, 4.05, 0.62, Math.PI / 2 - 0.3));
+      for (const s of [-1, 1]) {
+        const a = new THREE.Group();
+        a.position.set(s * 0.8, 3.2, 0.2);
+        a.add(mesh(box(0.28, 0.9, 0.28), mat, 0, -0.4, 0.1));
+        a.add(mesh(cone(0.2, 1.4, 5), dark, 0, -1.4, 0.3, Math.PI));
+        body.add(a);
+        arms.push(a);
+      }
+      for (let k = 0; k < 9; k++) body.add(mesh(sph(0.12, 5, 4), glowMat, Math.cos(k * 2.1) * 1.4, 0.9 + (k % 3) * 0.3, Math.sin(k * 2.1) * 1.4));
+      for (let k = 0; k < 5; k++) {
+        const t = new THREE.Group();
+        const ang = (k / 5) * Math.PI * 2;
+        t.position.set(Math.cos(ang) * 1.6, 0.9, Math.sin(ang) * 1.6);
+        t.add(mesh(cone(0.18, 1.6, 5), dark, 0, -0.4, 0, Math.PI));
+        t.rotation.z = Math.cos(ang) * 0.6;
+        body.add(t);
+        legs.push(t);
+      }
+    } else if (model === 'architect') {
+      // L'Architecte : treillis de cristal flottant, éclats en orbite
+      body.add(mesh(oct(1.0), glowMat, 0, 3, 0));
+      const cage = new THREE.Group();
+      cage.position.y = 3;
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        cage.add(mesh(box(0.08, 2.6, 0.08), trim, Math.cos(a) * 1.3, 0, Math.sin(a) * 1.3, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4));
+      }
+      cage.add(mesh(tor(1.4, 0.06), mat, 0, 1.2, 0, Math.PI / 2));
+      cage.add(mesh(tor(1.4, 0.06), mat, 0, -1.2, 0, Math.PI / 2));
+      yspin(cage);
+      const shards = new THREE.Group();
+      shards.position.y = 3;
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const sh = mesh(oct(0.45), mat, Math.cos(a) * 2.4, Math.sin(k * 2) * 0.6, Math.sin(a) * 2.4);
+        sh.scale.set(0.5, 1.5, 0.5);
+        shards.add(sh);
+      }
+      yspin(shards);
+      for (let k = 0; k < 4; k++) body.add(mesh(cone(0.2, 1.2, 4), dark, Math.cos(k * 1.57) * 0.5, 1.2, Math.sin(k * 1.57) * 0.5, Math.PI));
+    } else if (model === 'voice') {
+      // La Voix : long cou aux gorges multiples, collerette, pattes grêles
+      const bodyB = mesh(blob(1.0, 81), mat, 0, 2.0, -0.3);
+      bodyB.scale.set(1, 0.8, 1.3);
+      body.add(bodyB);
+      for (let k = 0; k < 5; k++) {
+        body.add(mesh(cyl(0.3 - k * 0.03, 0.34 - k * 0.03, 0.55, 6), k % 2 ? dark : mat, 0, 2.6 + k * 0.5, 0.2 + k * 0.12, -0.25));
+        body.add(mesh(sph(0.2, 6, 4), glowMat, 0, 2.6 + k * 0.5, 0.45 + k * 0.12));
+      }
+      body.add(mesh(blob(0.55, 82), mat, 0, 5.2, 0.9));
+      for (let k = 0; k < 5; k++) body.add(mesh(cone(0.08, 0.35, 4), glowMat, Math.cos(k * 1.2) * 0.35, 5.15 + Math.sin(k * 1.2) * 0.25, 1.4, Math.PI / 2));
+      const frill = new THREE.Group();
+      frill.position.set(0, 5.2, 0.7);
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        frill.add(mesh(cone(0.15, 1.0, 4), trim, Math.cos(a) * 0.7, Math.sin(a) * 0.7, 0, 0, 0, a - Math.PI / 2));
+      }
+      body.add(frill);
+      spinners.push(frill);
+      for (const [x, z] of [[0.8, 0.5], [-0.8, 0.5], [0.8, -0.9], [-0.8, -0.9]]) {
+        const l = leg(x, z, 2.0, 0.08);
+        l.rotation.z = x > 0 ? -0.35 : 0.35;
+      }
+      muzzle.position.set(0, 5.1, 1.5);
+    } else {
+      // L'Œil du Puits : œil géant dans un anneau de chair, pétales tentaculaires
+      body.add(mesh(sph(1.5, 12, 10), trim, 0, 3, 0));
+      body.add(mesh(cyl(0.8, 0.8, 0.12, 16), glowMat, 0, 3, 1.42, Math.PI / 2));
+      body.add(mesh(cyl(0.35, 0.35, 0.14, 12), dark, 0, 3, 1.48, Math.PI / 2));
+      const lid = mesh(tor(1.55, 0.35), mat, 0, 3, 0.2);
+      body.add(lid);
+      body.add(mesh(tor(1.9, 0.2), dark, 0, 3, -0.1));
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const t = new THREE.Group();
+        t.position.set(Math.cos(a) * 1.9, 3 + Math.sin(a) * 1.9, -0.2);
+        t.rotation.z = a - Math.PI / 2;
+        t.add(mesh(cone(0.3, 1.8, 5), mat, 0, 0.9, -0.3, -0.4));
+        t.add(mesh(sph(0.09, 5, 4), glowMat, 0, 1.4, -0.1));
+        body.add(t);
+        legs.push(t);
+      }
+      body.add(mesh(cyl(0.5, 1.4, 2.2, 8), dark, 0, 0.9, -0.3));
+      muzzle.position.set(0, 3, 1.6);
     }
-    if (style !== 'colonie') muzzle.position.set(0, 3, 1.4);
   }
 
   add(muzzle);
@@ -688,7 +967,7 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean):
     root.add(aura);
     spinners.push(aura);
   }
-  return { root, body, legs, arms, spinners, muzzle, materials: [mat, dark, trim], glowMat };
+  return { root, body, legs, arms, spinners, muzzle, materials: [mat, dark, trim, ...extra.map(m => ps1(m) as THREE.MeshStandardMaterial)], glowMat };
 }
 
 export function disposeEnemyModel(m: EnemyModel) {

@@ -166,6 +166,20 @@ export class Hud {
     setTimeout(() => el.remove(), dur * 1000 + 600);
   }
 
+  /** Transmission de lore : encart discret sous l'objectif, ne masque pas le combat. */
+  transmit(title: string, text: string, color: string, dur = 7) {
+    const el = document.getElementById('transmission');
+    if (!el) return;
+    const t = document.createElement('div');
+    t.className = 'tx';
+    t.style.setProperty('--c', color);
+    t.innerHTML = `<b>${title}</b><span>${text}</span>`;
+    el.appendChild(t);
+    while (el.children.length > 2) el.firstElementChild?.remove();
+    setTimeout(() => t.classList.add('out'), dur * 1000);
+    setTimeout(() => t.remove(), dur * 1000 + 600);
+  }
+
   banner(title: string, sub: string, dur = 3) {
     this.bannerEl.innerHTML = `<h2>${title}</h2><p>${sub}</p>`;
     this.bannerEl.classList.remove('show');

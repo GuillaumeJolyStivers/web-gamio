@@ -156,7 +156,7 @@ export function loadMeta(): MetaSave {
   const m = read<MetaSave>('meta');
   if (!m || m.v !== 1) return d;
   // Fusion défensive avec les valeurs par défaut
-  return {
+  return migrateCodex({
     ...d,
     ...m,
     classes: { ...d.classes, ...m.classes },
@@ -170,7 +170,19 @@ export function loadMeta(): MetaSave {
     lifetime: { ...d.lifetime, ...m.lifetime },
     artifacts: { ...m.artifacts },
     unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
-  };
+  });
+}
+
+/** Anciennes entrées « boss » du codex (un boss par zone) → premier hôte de chaque zone. */
+function migrateCodex(m: MetaSave): MetaSave {
+  const first: Record<string, string> = { station: 'iris', colonie: 'moissonneuse', ruche: 'matrone' };
+  for (const [z, id] of Object.entries(first)) {
+    const old = m.codex[`${z}:boss`];
+    if (old === undefined) continue;
+    m.codex[`boss:${id}`] = Math.max(old, m.codex[`boss:${id}`] ?? 0);
+    delete m.codex[`${z}:boss`];
+  }
+  return m;
 }
 
 export function saveMeta(m: MetaSave) {
