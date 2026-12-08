@@ -18,8 +18,10 @@ est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dériv
   (+10 % par boss supplémentaire, max +80 %).
 - **Méta** : niveaux de classe → points → arbre de compétences (tronc commun + 2
   spécialisations, une seule active, changement gratuit au hangar).
-- **Artefacts** : objets uniques trouvés en run (salles-coffres, boss), conservés à vie,
-  bonus passifs, améliorables (niv. 1-5) avec des Noyaux récoltés en run.
+- **Artefacts** : 25 objets uniques trouvés en run (salles-coffres, boss), conservés à vie,
+  bonus passifs, améliorables (niv. 1-5) avec des Noyaux ; 6 ensembles à bonus.
+- **Succès** (17) : XP et couleurs cosmétiques. Arme de départ alternative au niveau 12.
+  Niveau max 70. Sauvegarde exportable (code).
 - **Zones** : Station orbitale Kessler-9 → Colonie Aube-Grise (boss étage 5 de la station)
   → Ruche Sous-Crustale (boss étage 5 de la colonie).
 

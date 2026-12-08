@@ -229,7 +229,7 @@ export class PlayerCtl {
     g.arsenal.grenades--;
     const dir = new THREE.Vector3(0, 0.15, -1).applyQuaternion(g.camera.quaternion).normalize();
     const from = g.camera.position.clone().addScaledVector(dir, 0.6);
-    g.grenades.throw(from, dir, GRENADE.speed, grenadeDamage(g.run!.floor) * g.stats.damage, GRENADE.radius, GRENADE.fuse, false, '#ff5a1f');
+    g.grenades.throw(from, dir, GRENADE.speed, grenadeDamage(g.run!.floor) * g.stats.damage * g.stats.grenadeDamage, GRENADE.radius, GRENADE.fuse, false, '#ff5a1f');
     g.viewModel?.cast();
     audio.play('throw');
   }

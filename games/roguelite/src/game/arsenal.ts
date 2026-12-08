@@ -23,6 +23,10 @@ export class Arsenal {
 
   constructor(private g: Game) {}
 
+  get maxGrenades(): number {
+    return this.g.stats.grenadeMax;
+  }
+
   get weapon(): WeaponDef {
     return this.active === 1 && this.secondary ? this.secondary.def : this.g.cls.weapon;
   }
@@ -32,7 +36,7 @@ export class Arsenal {
   }
 
   get dmgMult(): number {
-    return weaponLevelMult(this.level);
+    return weaponLevelMult(this.level) * (this.active === 1 ? this.g.stats.secondaryDamage : 1);
   }
 
   /** Munitions de réserve de l'arme active (null = infinies). */
@@ -49,7 +53,7 @@ export class Arsenal {
     const run = this.g.run!;
     this.active = 0;
     this.spin = 0;
-    this.grenades = Math.min(GRENADE.maxCharges, Math.max(run.grenades ?? GRENADE.startCharges, GRENADE.startCharges));
+    this.grenades = Math.min(this.maxGrenades, Math.max(run.grenades ?? GRENADE.startCharges, GRENADE.startCharges));
     const s = run.secondary;
     const def = s ? weaponById(s.id) : undefined;
     this.secondary = def && s ? { def, level: s.level, ammo: Math.min(s.ammo, this.magOf(def)), reserve: s.reserve } : null;
@@ -98,7 +102,7 @@ export class Arsenal {
       g.viewModel.dispose();
     }
     const w = this.weapon;
-    g.viewModel = new ViewModel(w.kind, w.color ?? g.cls.color);
+    g.viewModel = new ViewModel(w.kind, g.weaponGlow(w));
     g.viewModel.raise();
     g.vmCamera.add(g.viewModel.root);
   }
@@ -107,7 +111,7 @@ export class Arsenal {
   equip(def: WeaponDef, level: number): { def: WeaponDef; level: number } | null {
     const old = this.secondary ? { def: this.secondary.def, level: this.secondary.level } : null;
     const mag = this.magOf(def);
-    this.secondary = { def, level, ammo: mag, reserve: mag * (def.reserve ?? 3) };
+    this.secondary = { def, level, ammo: mag, reserve: Math.round(mag * (def.reserve ?? 3) * this.g.stats.ammoGain) };
     if (this.active === 1) {
       this.g.p.mag = mag;
       this.g.p.ammo = mag;
@@ -133,7 +137,7 @@ export class Arsenal {
   /** Munitions trouvées : un chargeur de réserve pour l'arme secondaire. */
   addAmmo(mags: number) {
     if (!this.secondary) return false;
-    this.secondary.reserve += this.magOf(this.secondary.def) * mags;
+    this.secondary.reserve += Math.round(this.magOf(this.secondary.def) * mags * this.g.stats.ammoGain);
     return true;
   }
 }

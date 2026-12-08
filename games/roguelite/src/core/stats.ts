@@ -33,6 +33,11 @@ export interface Stats {
   turretCount: number;
   shieldDamage: number; // bonus de dégâts tant que le bouclier est > 0
   dashDamage: number; // dégâts infligés en traversant (Spectre)
+  grenadeDamage: number;
+  grenadeMax: number;
+  secondaryDamage: number;
+  ammoGain: number;
+  secondWind: number; // survie à un coup fatal (une fois par étage)
 }
 
 export function baseStats(): Stats {
@@ -68,6 +73,11 @@ export function baseStats(): Stats {
     turretCount: 1,
     shieldDamage: 0,
     dashDamage: 0,
+    grenadeDamage: 1,
+    grenadeMax: 3,
+    secondaryDamage: 1,
+    ammoGain: 1,
+    secondWind: 0,
   };
 }
 

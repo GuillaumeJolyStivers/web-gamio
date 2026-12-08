@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v0.6** (phases 1 à 4 terminées) — prochaine étape : phase 5, méta étendue — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v1.0** — les 5 phases du plan de route sont terminées — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -136,13 +136,15 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] A7 glissade en sprint, escalade des caisses
 - [x] D6 animation de changement d'arme (reportée de la phase 2)
 
-### Phase 5 — Méta étendue · v1.0 *(ex-phase 4)*
-- C1 arbres plus profonds, C2 nouveaux artefacts + synergies
-- C3 défis/succès, C4 armes de départ, C5 cosmétiques
-- E3 pools/instancing, E6 export/import de sauvegarde
-- Passe d'équilibrage globale
-
-**Validé quand** : une classe demande plus de 20 h pour être complète ; chaque spécialisation permet au moins 2 builds viables.
+### Phase 5 — Méta étendue · v1.0 *(ex-phase 4)* · *terminée*
+- [x] C1 arbres plus profonds : Maîtrise de combat (niv. 15), Vétéran (niv. 25), 2 nœuds profonds par spécialisation (niv. 20 et 30) et une 2e clé de voûte (niv. 40) — dont « Seconde vie » pour les Nanites ; niveau max 70, courbe d'XP adoucie
+- [x] C2 10 nouveaux artefacts (25 au total) et 6 ensembles à bonus (Arsenal, Reliques, Chasseur, Survie, Machinerie, Pyrotechnie)
+- [x] C3 17 succès vérifiés en fin de run (XP pour la classe jouée), statistiques cumulées
+- [x] C4 arme de départ alternative par classe au niveau 12 : Fléau (pompe), Écho (fléchettes), Halo-0 (plasma)
+- [x] C5 cosmétiques : 12 couleurs de lueur d'arme et d'accent d'interface (dont « Prisme » animée), débloquées par les succès
+- [x] E6 export/import de la sauvegarde (code NP1:…) dans les options
+- [x] Passe d'équilibrage (bot) : porteurs de bouclier destructibles, kamikazes, boss de la colonie
+- [ ] E3 pools/instancing des ennemis — reporté : le masquage par distance suffit pour l'instant ; à reprendre si la fluidité sur mobile pose problème
 
 ---
 

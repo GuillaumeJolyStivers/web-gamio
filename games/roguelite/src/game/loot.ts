@@ -5,7 +5,7 @@ import { hashSeed, Rng } from '../core/rng';
 import { markLooted, saveMeta } from '../core/save';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL } from '../data/artifacts';
 import { collideCircle } from '../world/physics';
-import { GRENADE, SECONDARY_WEAPONS, weaponById } from '../data/weapons';
+import { SECONDARY_WEAPONS, weaponById } from '../data/weapons';
 
 // Objets : soins, noyaux, artefacts.
 export class Loot {
@@ -201,7 +201,7 @@ export class Loot {
           audio.play('reload');
           this.g.hud.notify('+1 chargeur de réserve', '#ffd400', 1.5);
         } else if (pk.kind === 'grenade') {
-          if (this.g.arsenal.grenades >= GRENADE.maxCharges) continue;
+          if (this.g.arsenal.grenades >= this.g.arsenal.maxGrenades) continue;
           this.g.arsenal.grenades++;
           audio.play('pickup');
         } else {

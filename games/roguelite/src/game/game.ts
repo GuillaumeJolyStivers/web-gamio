@@ -9,9 +9,11 @@ import { audio } from '../core/audio';
 import { music } from '../core/music';
 import { hashSeed } from '../core/rng';
 import type { Stats } from '../core/stats';
+import { checkAchievements } from '../data/achievements';
 import { computeStats, computeRunXp, extractionBonus, grantXp, runScore } from '../core/progression';
 import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
-import { classById, type ClassDef, type ClassId } from '../data/classes';
+import { classWithLoadout, type ClassDef, type ClassId, type WeaponDef } from '../data/classes';
+import { COSMETICS } from '../data/achievements';
 import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
 import { IMPLANTS, type ImplantDef } from '../data/implants';
 import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
@@ -44,6 +46,7 @@ export interface EndReport {
   stats: RunSave['stats'];
   unlocked: ZoneId | null;
   best: boolean;
+  achievements: { name: string; xp: number; cosmetic: string | null }[];
 }
 
 export interface GameEvents {
@@ -138,6 +141,7 @@ export class Game {
   floorT = 0;
   shooter = '';
   combatT = 0;
+  secondWindLeft = 0;
   seen: Uint8Array = new Uint8Array(0);
   exitSeen = false;
 
@@ -385,7 +389,8 @@ export class Game {
   loadFloor() {
     const run = this.run!;
     this.clearFloor();
-    this.cls = classById(run.classId);
+    const prog = this.meta.classes[run.classId];
+    this.cls = classWithLoadout(run.classId, prog.level, prog.loadout);
     // plan de l'étage : événement, objectif, palier ; palette du palier
     const plan = planFloor(run.seed, run.floor, run.zone);
     this.ev.plan = plan;
@@ -481,9 +486,10 @@ export class Game {
     this.trauma = 0;
     this.floorCores = 0;
 
-    this.viewModel = new ViewModel(this.cls.weapon.kind, this.cls.color);
+    this.viewModel = new ViewModel(this.cls.weapon.kind, this.weaponGlow(this.cls.weapon));
     this.vmCamera.add(this.viewModel.root);
-    this.hud.setGrenades(this.arsenal.grenades);
+    this.hud.setGrenades(this.arsenal.grenades, this.arsenal.maxGrenades);
+    this.secondWindLeft = this.stats.secondWind;
     this.muzzleLight.color.set(this.cls.color);
     this.vmMuzzleLight.color.set(this.cls.color);
 
@@ -609,6 +615,14 @@ export class Game {
     if (best) meta.bestScore = score;
     saveMeta(meta);
     clearRun();
+    // cumuls et succès
+    meta.lifetime.kills += run.stats.kills;
+    meta.lifetime.bosses += run.stats.bosses;
+    meta.lifetime.challenges += run.stats.challenges ?? 0;
+    if (outcome === 'extraction') meta.lifetime.extractions++;
+    const achieved = checkAchievements(meta, { zone: run.zone, floor: run.floor, outcome, stats: run.stats, pacts: run.pacts?.length ?? 0 });
+    const achXp = achieved.reduce((a, b) => a + b.xp, 0);
+    const levels2 = achXp ? grantXp(meta, run.classId, achXp) : 0;
     // classement local
     meta.board = [...(meta.board ?? []), { zone: run.zone, classId: run.classId, floor: run.floor, score, time: run.stats.time, kills: run.stats.kills, date: Date.now(), extracted: outcome === 'extraction' }]
       .sort((a, b) => b.floor - a.floor || b.score - a.score)
@@ -616,7 +630,7 @@ export class Game {
     saveMeta(meta);
     const report: EndReport = {
       outcome, classId: run.classId, zone: run.zone, floor: run.floor, xp,
-      levelsGained: levels, newLevel: meta.classes[run.classId].level, cores,
+      levelsGained: levels + levels2, newLevel: meta.classes[run.classId].level, cores, achievements: achieved.map(a => ({ name: a.name, xp: a.xp, cosmetic: a.cosmetic ?? null })),
       artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked: null, best,
     };
     this.pendingEnd = report;
@@ -703,6 +717,15 @@ export class Game {
       }
       if (e.burnT <= 0) e.burnDps = 0;
     }
+  }
+
+  /** Couleur de lueur d'une arme (cosmétique pour l'arme principale). */
+  weaponGlow(w: WeaponDef): string {
+    if (w !== this.cls.weapon) return w.color ?? this.cls.color;
+    const c = COSMETICS.find(x => x.id === this.meta.settings.cosmetic.weapon);
+    if (!c || !c.color) return this.cls.color;
+    if (c.color === 'prisme') return `hsl(${Math.round((this.time * 70) % 360)}, 100%, 62%)`;
+    return c.color;
   }
 
   /** Repères de la carte : salles spéciales, téléporteurs, cible marquée. */
@@ -963,6 +986,7 @@ export class Game {
     this.tutorial.update(dt);
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 120);
     this.vmMuzzleLight.intensity = this.muzzleLight.intensity * 0.15;
+    if (this.arsenal.active === 0 && this.meta.settings.cosmetic.weapon === 'prisme') this.viewModel?.setGlow(this.weaponGlow(this.cls.weapon));
 
     // décor animé
     const v = this.visuals;
@@ -1035,6 +1059,7 @@ export class Game {
       reserve: this.arsenal.reserve,
       other: this.arsenal.secondary ? (this.arsenal.active === 0 ? this.arsenal.secondary.def.name : this.cls.weapon.name) : null,
       grenades: this.arsenal.grenades,
+      grenadeMax: this.arsenal.maxGrenades,
       abilityReady: 1 - p.abilityT / p.abilityMax, abilityActive: p.abilityActiveT > 0,
       cores: run.stats.cores, time: run.stats.time, lowHp: p.hp / s.maxHp < 0.3,
     });

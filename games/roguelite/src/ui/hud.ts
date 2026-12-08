@@ -63,8 +63,8 @@ export class Hud {
     $('abilitykey').textContent = abilityKey;
   }
 
-  setGrenades(n: number) {
-    this.text(this.grenadeEl, 'gren', '●'.repeat(n) + '○'.repeat(Math.max(0, 3 - n)));
+  setGrenades(n: number, max = 3) {
+    this.text(this.grenadeEl, 'gren', '●'.repeat(n) + '○'.repeat(Math.max(0, max - n)));
   }
 
   setObjective(t: string) {
@@ -88,7 +88,7 @@ export class Hud {
   update(dt: number, s: {
     hp: number; maxHp: number; shield: number; shieldMax: number;
     ammo: number; mag: number; reloading: number;
-    weapon: string; reserve: number | null; other: string | null; grenades: number;
+    weapon: string; reserve: number | null; other: string | null; grenades: number; grenadeMax: number;
     abilityReady: number; abilityActive: boolean;
     cores: number; time: number; lowHp: boolean;
   }) {
@@ -106,7 +106,7 @@ export class Hud {
     this.text(this.ammoMax, 'mag', s.reserve === null ? `/${s.mag}` : `/${s.reserve}`);
     this.text(this.weaponName, 'weapon', s.weapon);
     this.text(this.otherWeapon, 'other', s.other ? `⇄ ${s.other}` : '');
-    this.setGrenades(s.grenades);
+    this.setGrenades(s.grenades, s.grenadeMax);
     this.ammoCount.classList.toggle('low', s.ammo <= Math.ceil(s.mag * 0.25));
     const C = 2 * Math.PI * 17;
     this.abilityRing.style.strokeDasharray = `${C}`;

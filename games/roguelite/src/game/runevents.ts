@@ -381,6 +381,7 @@ export class RunEvents {
     const run = g.run!;
     if (c.wave >= c.waves) {
       c.done = true;
+      run.stats.challenges = (run.stats.challenges ?? 0) + 1;
       const cores = 12 * run.floor;
       run.stats.cores += cores;
       run.stats.bonusXp = (run.stats.bonusXp ?? 0) + 20 * run.floor;

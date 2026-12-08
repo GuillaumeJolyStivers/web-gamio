@@ -1,6 +1,6 @@
 import './styles.css';
 import { Game } from './game/game';
-import { Menus } from './ui/menus';
+import { Menus, applyHudColor } from './ui/menus';
 import { loadMeta, saveMeta } from './core/save';
 import { audio } from './core/audio';
 import { music } from './core/music';
@@ -22,6 +22,7 @@ const game = new Game(canvas, meta, {
   onReward: (opts, pick) => menus.reward(opts, pick),
 });
 menus = new Menus(game);
+applyHudColor(meta);
 menus.title();
 
 // Bouton son
@@ -40,6 +41,8 @@ muteBtn.addEventListener('click', e => {
 });
 document.addEventListener('mutechange', refreshMute);
 window.addEventListener('keydown', e => {
+  const tag = (e.target as HTMLElement | null)?.tagName;
+  if (tag === 'TEXTAREA' || tag === 'INPUT') return;
   if (e.code === 'KeyM' && game.state !== 'playing') {
     meta.settings.muted = !meta.settings.muted;
     audio.setMuted(meta.settings.muted);

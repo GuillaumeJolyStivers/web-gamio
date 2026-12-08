@@ -41,6 +41,7 @@ export interface SkillNode {
   value: (rank: number) => string;
   apply: StatFn;
   keystone?: boolean;
+  minLevel?: number; // niveau de classe requis
 }
 
 export interface SpecDef {
@@ -56,6 +57,7 @@ export interface ClassDef {
   lore: string;
   color: string;
   weapon: WeaponDef;
+  alt: { weapon: WeaponDef; level: number }; // arme de départ alternative
   ability: { id: AbilityId; name: string; desc: string; cooldown: number };
   base: (s: Stats) => void;
   specs: [SpecDef, SpecDef];
@@ -104,6 +106,16 @@ function trunk(prefix: string, sigName: string): SkillNode[] {
       maxRank: 3, cost: 1, requires: [`${prefix}-regen`, `${prefix}-sig`], x: 2, y: 2,
       value: r => pct(0.03 * r), apply: (s, r) => { s.critChance += 0.03 * r; },
     },
+    {
+      id: `${prefix}-mastery`, name: 'Maîtrise de combat', desc: '+{v} dégâts et PV max',
+      maxRank: 5, cost: 1, requires: [`${prefix}-crit`], x: 2, y: 3.4, minLevel: 15,
+      value: r => pct(0.04 * r), apply: (s, r) => { s.damage *= 1 + 0.04 * r; s.maxHp *= 1 + 0.04 * r; },
+    },
+    {
+      id: `${prefix}-veteran`, name: 'Vétéran', desc: '+{v} dégâts des grenades, +1 grenade max au rang 3',
+      maxRank: 3, cost: 1, requires: [`${prefix}-mastery`], x: 2, y: 4.8, minLevel: 25,
+      value: r => pct(0.15 * r), apply: (s, r) => { s.grenadeDamage *= 1 + 0.15 * r; if (r >= 3) s.grenadeMax += 1; },
+    },
   ];
 }
 
@@ -119,6 +131,10 @@ export const CLASSES: ClassDef[] = [
       name: 'Fusil Marteau-K', kind: 'rifle', damage: 14, rpm: 600, mag: 32, reload: 1.6,
       spread: 0.014, range: 80, auto: true, recoil: 0.012, chain: 0,
     },
+    alt: { level: 12, weapon: {
+      name: 'Fusil à pompe Fléau', kind: 'shotgun', damage: 9, pellets: 8, rpm: 95, mag: 8, reload: 2.0,
+      spread: 0.08, range: 28, auto: true, recoil: 0.06, chain: 0,
+    } },
     ability: {
       id: 'shield', name: 'Bouclier cinétique', cooldown: 16,
       desc: 'Surcharge de bouclier pendant 6 s : -60 % de dégâts reçus et onde de choc.',
@@ -146,6 +162,18 @@ export const CLASSES: ClassDef[] = [
         value: r => pct(0.06 * r), apply: (s, r) => { s.fireRate *= 1 + 0.06 * r; } },
       { id: 'se-d4', name: 'Chaîne de détonation', desc: 'Les ennemis éliminés explosent ({v} de leurs PV max)', maxRank: 1, cost: 3, requires: ['se-d2', 'se-d3'], spec: 1, x: 3.5, y: 5, keystone: true,
         value: () => '35 %', apply: s => { s.killExplode += 0.35; } },
+      { id: 'se-b5', name: 'Égide', desc: '+{v} régénération du bouclier', maxRank: 3, cost: 1, requires: ['se-b4'], spec: 0, x: 0, y: 6.2, minLevel: 20,
+        value: r => `${6 * r}/s`, apply: (s, r) => { s.shieldRegen += 6 * r; } },
+      { id: 'se-b6', name: 'Contre-attaque', desc: '+{v} dégâts', maxRank: 3, cost: 1, requires: ['se-b4'], spec: 0, x: 1, y: 6.2, minLevel: 30,
+        value: r => pct(0.05 * r), apply: (s, r) => { s.damage *= 1 + 0.05 * r; } },
+      { id: 'se-b7', name: 'Rempart', desc: '+60 bouclier max, +20 % dégâts tant qu\'il tient', maxRank: 1, cost: 3, requires: ['se-b5', 'se-b6'], spec: 0, x: 0.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.shieldMax += 60; s.shieldDamage += 0.2; } },
+      { id: 'se-d5', name: 'Charges lourdes', desc: '+{v} dégâts des grenades', maxRank: 3, cost: 1, requires: ['se-d4'], spec: 1, x: 3, y: 6.2, minLevel: 20,
+        value: r => pct(0.2 * r), apply: (s, r) => { s.grenadeDamage *= 1 + 0.2 * r; } },
+      { id: 'se-d6', name: 'Amorces sensibles', desc: '+{v} chance d\'explosion', maxRank: 3, cost: 1, requires: ['se-d4'], spec: 1, x: 4, y: 6.2, minLevel: 30,
+        value: r => pct(0.05 * r), apply: (s, r) => { s.explosiveChance += 0.05 * r; } },
+      { id: 'se-d7', name: 'Pluie de feu', desc: '+2 grenades max, explosions +50 %', maxRank: 1, cost: 3, requires: ['se-d5', 'se-d6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.grenadeMax += 2; s.explosiveDamage += 0.5; } },
     ],
   },
   {
@@ -158,6 +186,10 @@ export const CLASSES: ClassDef[] = [
       name: 'Fusil à rail Aiguille', kind: 'rail', damage: 64, rpm: 105, mag: 6, reload: 1.8,
       spread: 0, range: 120, auto: true, recoil: 0.045, chain: 0,
     },
+    alt: { level: 12, weapon: {
+      name: 'Fusil à fléchettes Écho', kind: 'rail', damage: 30, rpm: 240, mag: 12, reload: 1.6,
+      spread: 0.004, range: 100, auto: true, recoil: 0.025, chain: 0,
+    } },
     ability: {
       id: 'dash', name: 'Saut phasique', cooldown: 6,
       desc: 'Bond de 9 m, intangible. Le tir suivant (2 s) inflige double dégâts.',
@@ -185,6 +217,18 @@ export const CLASSES: ClassDef[] = [
         value: r => pct(0.2 * r), apply: (s, r) => { s.magSize *= 1 + 0.2 * r; } },
       { id: 'sp-t4', name: 'Perforateur', desc: 'Les tirs traversent {v} ennemis de plus', maxRank: 1, cost: 3, requires: ['sp-t2', 'sp-t3'], spec: 1, x: 3.5, y: 5, keystone: true,
         value: () => '3', apply: s => { s.pierce += 3; } },
+      { id: 'sp-l5', name: 'Pas de l\'ombre', desc: '+{v} esquive', maxRank: 3, cost: 1, requires: ['sp-l4'], spec: 0, x: 0, y: 6.2, minLevel: 20,
+        value: r => pct(0.03 * r), apply: (s, r) => { s.dodge += 0.03 * r; } },
+      { id: 'sp-l6', name: 'Instinct', desc: '+{v} chance de critique', maxRank: 3, cost: 1, requires: ['sp-l4'], spec: 0, x: 1, y: 6.2, minLevel: 30,
+        value: r => pct(0.03 * r), apply: (s, r) => { s.critChance += 0.03 * r; } },
+      { id: 'sp-l7', name: 'Exécuteur', desc: '+100 % dégâts critiques, +25 % de recharge rendue par élimination', maxRank: 1, cost: 3, requires: ['sp-l5', 'sp-l6'], spec: 0, x: 0.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.critMult += 1; s.killResetCd += 0.25; } },
+      { id: 'sp-t5', name: 'Balistique', desc: '+{v} dégâts des tirs à la tête', maxRank: 3, cost: 1, requires: ['sp-t4'], spec: 1, x: 3, y: 6.2, minLevel: 20,
+        value: r => pct(0.15 * r), apply: (s, r) => { s.headshotMult += 0.15 * r; } },
+      { id: 'sp-t6', name: 'Armurier', desc: '+{v} dégâts des armes secondaires', maxRank: 3, cost: 1, requires: ['sp-t4'], spec: 1, x: 4, y: 6.2, minLevel: 30,
+        value: r => pct(0.08 * r), apply: (s, r) => { s.secondaryDamage *= 1 + 0.08 * r; } },
+      { id: 'sp-t7', name: 'Œil du vide', desc: '+2 perforations, +15 % dégâts', maxRank: 1, cost: 3, requires: ['sp-t5', 'sp-t6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.pierce += 2; s.damage *= 1.15; } },
     ],
   },
   {
@@ -197,6 +241,10 @@ export const CLASSES: ClassDef[] = [
       name: 'Lance-arc Ohm-3', kind: 'arc', damage: 10, rpm: 760, mag: 48, reload: 1.7,
       spread: 0.02, range: 32, auto: true, recoil: 0.006, chain: 1,
     },
+    alt: { level: 12, weapon: {
+      name: 'Projecteur Halo-0', kind: 'plasma', damage: 6, rpm: 900, mag: 100, reload: 1.8,
+      spread: 0, range: 9, auto: true, recoil: 0.002, chain: 0, cone: 0.2,
+    } },
     ability: {
       id: 'turret', name: 'Drone-tourelle', cooldown: 12,
       desc: 'Déploie une tourelle autonome pendant 12 s.',
@@ -224,16 +272,34 @@ export const CLASSES: ClassDef[] = [
         value: r => `${15 * r}`, apply: (s, r) => { s.maxHp += 15 * r; } },
       { id: 'in-n4', name: 'Nuée réparatrice', desc: 'Chaque élimination rend {v} PV', maxRank: 1, cost: 3, requires: ['in-n2', 'in-n3'], spec: 1, x: 3.5, y: 5, keystone: true,
         value: () => '6', apply: s => { s.killHeal += 6; } },
+      { id: 'in-e5', name: 'Surcadençage', desc: '+{v} puissance des tourelles', maxRank: 3, cost: 1, requires: ['in-e4'], spec: 0, x: 0, y: 6.2, minLevel: 20,
+        value: r => pct(0.1 * r), apply: (s, r) => { s.abilityPower *= 1 + 0.1 * r; } },
+      { id: 'in-e6', name: 'Conducteurs', desc: '+{v} chance de rebond d\'arc', maxRank: 3, cost: 1, requires: ['in-e4'], spec: 0, x: 1, y: 6.2, minLevel: 30,
+        value: r => pct(0.05 * r), apply: (s, r) => { s.chainChance += 0.05 * r; } },
+      { id: 'in-e7', name: 'Usine autonome', desc: '+1 tourelle, -20 % recharge', maxRank: 1, cost: 3, requires: ['in-e5', 'in-e6'], spec: 0, x: 0.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.turretCount += 1; s.abilityCd *= 0.8; } },
+      { id: 'in-n5', name: 'Bain de nanites', desc: '+{v} PV/s', maxRank: 3, cost: 1, requires: ['in-n4'], spec: 1, x: 3, y: 6.2, minLevel: 20,
+        value: r => (0.8 * r).toFixed(1), apply: (s, r) => { s.regen += 0.8 * r; } },
+      { id: 'in-n6', name: 'Sangsues', desc: '+{v} vol de vie', maxRank: 3, cost: 1, requires: ['in-n4'], spec: 1, x: 4, y: 6.2, minLevel: 30,
+        value: r => pct(0.01 * r), apply: (s, r) => { s.lifesteal += 0.01 * r; } },
+      { id: 'in-n7', name: 'Seconde vie', desc: 'Une fois par étage, survit à un coup fatal avec 30 % PV', maxRank: 1, cost: 3, requires: ['in-n5', 'in-n6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.secondWind += 1; } },
     ],
   },
 ];
 
 export const classById = (id: ClassId) => CLASSES.find(c => c.id === id)!;
 
+/** Classe avec l'arme de départ choisie au hangar (si débloquée). */
+export function classWithLoadout(id: ClassId, level: number, loadout: 'base' | 'alt' | undefined): ClassDef {
+  const c = classById(id);
+  return loadout === 'alt' && level >= c.alt.level ? { ...c, weapon: c.alt.weapon } : c;
+}
+
 export const SPEC_LEVEL = 3;
-export const MAX_CLASS_LEVEL = 50;
+export const MAX_CLASS_LEVEL = 70;
 
 export function xpForLevel(level: number): number {
   // XP nécessaire pour passer de level à level+1
-  return Math.round(150 * Math.pow(level, 1.45));
+  return Math.round(120 * Math.pow(level, 1.15) + 80);
 }

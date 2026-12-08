@@ -74,7 +74,7 @@ export class Combat {
     const bonus = p.bonusShotT > 0 ? 2 : 1;
     p.bonusShotT = 0;
     const dmg = w.damage * s.damage * bonus * g.arsenal.dmgMult;
-    const color = w.color ?? g.cls.color;
+    const color = g.weaponGlow(w);
 
     if (w.kind === 'launcher') {
       const dir = this.aimDir(spread);
@@ -389,6 +389,13 @@ export class Combat {
     this.g.hud.hurt(dmg + amount * 0.3, angle);
     this.g.trauma = Math.min(1, this.g.trauma + 0.18 + amount * 0.01);
     audio.play('hurt');
+    if (p.hp <= 0 && this.g.secondWindLeft > 0) {
+      this.g.secondWindLeft--;
+      p.hp = this.g.stats.maxHp * 0.3;
+      p.invulnT = 1.5;
+      this.g.hud.banner('SECONDE VIE', 'Les nanites vous ont relevé', 1.8);
+      audio.play('levelup');
+    }
     if (p.hp <= 0) {
       p.hp = 0;
       this.g.state = 'dead';
