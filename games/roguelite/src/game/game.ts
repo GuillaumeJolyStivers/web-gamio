@@ -6,6 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import { Input } from '../core/input';
 import { audio } from '../core/audio';
+import { music } from '../core/music';
 import { hashSeed } from '../core/rng';
 import type { Stats } from '../core/stats';
 import { computeStats, computeRunXp, grantXp, runScore } from '../core/progression';
@@ -18,7 +19,7 @@ import { buildLevel, type LevelVisuals } from '../world/levelbuild';
 import { collideCircle, lineOfSight } from '../world/physics';
 import { Enemy, type EnemyCtx } from './enemies';
 import { Projectiles } from './projectiles';
-import { Beams, DamageNumbers, FlashLights, Particles } from './fx';
+import { Beams, DamageNumbers, Debris, Decals, FlashLights, Particles } from './fx';
 import { ViewModel } from './viewmodel';
 import { Hud } from '../ui/hud';
 import { Rng } from '../core/rng';
@@ -74,6 +75,7 @@ import { PlayerCtl } from './player';
 import { Loot } from './loot';
 import { Threats } from './threats';
 import { Tutorial } from '../ui/tutorial';
+import { keyName } from '../ui/keys';
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -107,12 +109,15 @@ export class Game {
   particles: Particles;
   beams: Beams;
   flashes: FlashLights;
+  debris: Debris;
+  decals: Decals;
   dmgNums: DamageNumbers;
   viewModel: ViewModel | null = null;
   threats: Threats;
   tutorial: Tutorial;
   floorT = 0;
   shooter = '';
+  combatT = 0;
   seen: Uint8Array = new Uint8Array(0);
   exitSeen = false;
 
@@ -214,6 +219,8 @@ export class Game {
     this.particles = new Particles(this.scene);
     this.beams = new Beams(this.scene);
     this.flashes = new FlashLights(this.scene, 3);
+    this.debris = new Debris(this.scene);
+    this.decals = new Decals(this.scene);
     this.dmgNums = new DamageNumbers(document.getElementById('dmgnums')!);
     this.threats = new Threats(this.scene, this.hud.root);
     this.tutorial = new Tutorial(meta, this.hud.root);
@@ -265,6 +272,7 @@ export class Game {
     Enemy.flashStrength = s.reduceFlashes ? 0.2 : 0.55;
     this.flashes.scale = s.reduceFlashes ? 0.35 : 1;
     audio.volume = s.volume;
+    music.setVolume(s.musicVolume);
     audio.setMuted(s.muted);
     this.resize();
   }
@@ -287,11 +295,11 @@ export class Game {
   bindTouchButtons() {
     const $ = (id: string) => document.getElementById(id)!;
     this.input.bindButton($('t-fire'), () => (this.input.touchFire = true), () => (this.input.touchFire = false));
-    this.input.bindButton($('t-ability'), () => this.input.press('KeyE'));
-    this.input.bindButton($('t-reload'), () => this.input.press('KeyR'));
-    this.input.bindButton($('t-jump'), () => this.input.press('Space'));
-    this.input.bindButton($('t-pause'), () => this.input.press('KeyP'));
-    this.input.bindButton($('t-map'), () => this.input.press('Tab'));
+    this.input.bindButton($('t-ability'), () => this.input.press('act:ability'));
+    this.input.bindButton($('t-reload'), () => this.input.press('act:reload'));
+    this.input.bindButton($('t-jump'), () => this.input.press('act:jump'));
+    this.input.bindButton($('t-pause'), () => this.input.press('act:pause'));
+    this.input.bindButton($('t-map'), () => this.input.press('act:map'));
   }
 
   // ---------- Cycle de run
@@ -337,6 +345,8 @@ export class Game {
     this.particles.clear();
     this.beams.clear();
     this.flashes.clear();
+    this.debris.clear();
+    this.decals.clear();
     this.dmgNums.clear();
     this.threats.clear();
     this.tutorial.clear();
@@ -427,7 +437,7 @@ export class Game {
     this.muzzleLight.color.set(this.cls.color);
     this.vmMuzzleLight.color.set(this.cls.color);
 
-    this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : 'E');
+    this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : keyName(this.meta.settings.keys.ability));
     this.hud.setImplants(run.implants);
     this.hud.setObjective(isBoss ? `Éliminer ${z.boss}` : 'Trouver l\'ascenseur');
     this.hud.show(true);
@@ -439,13 +449,14 @@ export class Game {
     saveRun(run);
 
     audio.startAmbient(z.style);
+    music.start(z.style);
     if (isBoss) audio.play('boss');
     this.fadeEl.classList.remove('on');
     this.arriveT = 1;
     this.floorT = 0;
     this.tutorial.touch = this.input.touchMode;
     this.tutorial.hint('move',
-      'Déplacement <kbd>Z Q S D</kbd> / <kbd>W A S D</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer. <kbd>Maj</kbd> sprint, <kbd>Espace</kbd> saut (on peut monter sur les caisses).',
+      `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
       'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer. La visée est légèrement assistée.');
     if (isBoss) this.tutorial.hint('boss', 'Étage de boss : l\'ascenseur reste verrouillé tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
     this.state = 'playing';
@@ -605,12 +616,12 @@ export class Game {
   tutorialChecks() {
     const t = this.tutorial;
     const run = this.run!;
-    if (this.floorT > 8) t.hint('ability', `<kbd>E</kbd> ou <kbd>clic droit</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
+    if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> ou <kbd>clic droit</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
     if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', 'Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.');
     if (run.stats.cores > 0) t.hint('cores', 'Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.');
     if (this.exitSeen) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
     if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', 'PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.');
-    if (this.floorT > 30) t.hint('map', '<kbd>Tab</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.', 'Bouton <b>▦</b> : carte complète de l\'étage.');
+    if (this.floorT > 30) t.hint('map', `<kbd>${keyName(this.meta.settings.keys.map)}</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.`, 'Bouton <b>▦</b> : carte complète de l\'étage.');
     if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
     if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
   }
@@ -693,11 +704,12 @@ export class Game {
 
     if (this.state === 'playing') {
       run.stats.time += dt;
-      if (this.input.wasPressed('Escape', 'KeyP')) {
+      const K = this.meta.settings.keys;
+      if (this.input.wasPressed('Escape', K.pause, 'act:pause')) {
         this.pause();
         return;
       }
-      if (this.input.wasPressed('Tab')) this.bigMap = !this.bigMap;
+      if (this.input.wasPressed(K.map, 'act:map')) this.bigMap = !this.bigMap;
       if (this.input.wasPressed('KeyM')) {
         this.meta.settings.muted = !this.meta.settings.muted;
         audio.setMuted(this.meta.settings.muted);
@@ -787,6 +799,8 @@ export class Game {
     this.particles.update(dt);
     this.beams.update(dt);
     this.flashes.update(dt);
+    this.debris.update(dt);
+    this.decals.update(dt);
     this.dmgNums.update(dt, this.camera, window.innerWidth, window.innerHeight);
     this.tutorial.update(dt);
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 120);
@@ -799,8 +813,9 @@ export class Game {
     const exitCol = locked ? 0xff3355 : 0x3dff8b;
     (v.exitRing.material as THREE.MeshBasicMaterial).color.set(exitCol);
     (v.exitBeam.material as THREE.MeshBasicMaterial).color.set(exitCol);
-    (v.exitBeam.material as THREE.MeshBasicMaterial).opacity = 0.05 + Math.sin(this.time * 3) * 0.025;
-    if (v.dust) v.dust.position.y = Math.sin(this.time * 0.3) * 0.3;
+    (v.exitBeam.material as THREE.MeshBasicMaterial).opacity = 0.32 + Math.sin(this.time * 3) * 0.1;
+    v.decor.update(this.time, dt, this.camera.position);
+    if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = this.zone.fogDensity * v.decor.fogMul;
 
     // boss
     if (this.boss) {
@@ -834,6 +849,21 @@ export class Game {
       if (this.deadT <= 0) this.endRun('mort');
       return;
     }
+
+    // codex : ennemis rencontrés
+    for (const e of this.enemies) {
+      if (!e.active) continue;
+      const ck = `${this.zone.id}:${e.kind}`;
+      if (this.meta.codex[ck] === undefined) {
+        this.meta.codex[ck] = 0;
+        this.hud.notify(`<b>Codex :</b> ${e.kind === 'boss' ? this.zone.boss : this.zone.enemies[e.kind as 'rusher']} ajouté au bestiaire`, this.zone.neon, 2.5);
+      }
+    }
+
+    // intensité musicale : boss > combat récent > exploration
+    if (this.enemies.some(e => e.active && !e.dead && e.hasLos && e.pos.distanceTo(eye) < 26)) this.combatT = 4;
+    else this.combatT = Math.max(0, this.combatT - dt);
+    music.setIntensity(this.bossAlive && this.boss?.active ? 2 : this.combatT > 0 ? 1 : 0);
 
     // auditeur audio = caméra
     const fwd = this.tmpFwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -907,6 +937,7 @@ export class Game {
       shoot(from, dir, speed, dmg, color, size, homing) {
         const vis = game.meta.settings.visibleShots;
         game.projectiles.spawn(from, dir, speed, dmg, vis ? '#ffe600' : color, (size ?? 0.5) * (vis ? 1.35 : 1), homing, game.shooter);
+        game.particles.emit(from.x, from.y, from.z, 3, new THREE.Color(color), 1.5, 0.12, 0.3, 0);
         audio.play('enemyShot', 0.9, from);
       },
       melee(e, dmg) {
@@ -921,6 +952,7 @@ export class Game {
         const f = run.floor;
         const e = new Enemy(kind, false, game.zone, p.x, p.z, game.zone.difficulty * floorScaling(f).hp, Math.pow(game.zone.difficulty, 0.75) * floorScaling(f).dmg, -1);
         e.alert();
+        e.spawnT = 0.5;
         game.enemies.push(e);
         game.scene.add(e.model.root);
         game.particles.emit(p.x, 1, p.z, 30, new THREE.Color(game.zone.neon2), 6, 0.6, 0.3, 2);

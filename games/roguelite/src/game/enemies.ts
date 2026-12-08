@@ -69,6 +69,8 @@ export class Enemy {
   burst = 0;
   burstT = 0;
   flashT = 0;
+  spawnT = 0;
+  twitch = 0;
   stagger = 0;
   strafe = 1;
   strafeT = 0;
@@ -147,10 +149,17 @@ export class Enemy {
       this.deadT += dt;
       // chute et dissolution
       m.root.rotation.z = Math.min(Math.PI / 2, this.deadT * 5) * (this.id % 2 ? 1 : -1);
+      m.root.scale.setScalar(this.scale * Math.max(0.001, 1 - this.deadT * 3));
       m.root.position.y = this.pos.y - this.deadT * (this.def.hover > 0 ? 6 : 0.8);
       if (this.def.hover > 0) m.root.position.y = Math.max(0.2, m.root.position.y);
       return;
     }
+    if (this.spawnT > 0) {
+      this.spawnT = Math.max(0, this.spawnT - dt);
+      const k = 1 - this.spawnT / 0.5;
+      m.root.scale.setScalar(this.scale * (k < 1 ? 0.2 + 0.8 * (1 - Math.pow(1 - k, 3)) * 1.08 : 1));
+    }
+    if (this.twitch > 0) this.twitch = Math.max(0, this.twitch - dt);
     if (this.flashT > 0) {
       this.flashT -= dt;
       const on = this.flashT > 0;
@@ -209,6 +218,9 @@ export class Enemy {
     const bob = this.def.hover > 0 ? Math.sin(this.animT * 2.2) * 0.25 : Math.abs(Math.sin(walk)) * 0.05 * Math.min(1, speed);
     m.root.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     m.root.rotation.y = this.yaw;
+    // sursaut à l'impact
+    m.body.rotation.z = this.twitch > 0 ? Math.sin(this.twitch * 80) * this.twitch * 1.6 : 0;
+    m.body.rotation.x = this.twitch * 1.2;
   }
 
   private idleAnim(dt: number) {
@@ -440,6 +452,7 @@ export class Enemy {
   takeHit(amount: number, knock?: THREE.Vector3) {
     this.hp -= amount;
     this.flashT = 0.07;
+    this.twitch = 0.12;
     this.active = true;
     if (knock && this.kind !== 'boss' && this.kind !== 'heavy') {
       this.vel.addScaledVector(knock, 1.5);

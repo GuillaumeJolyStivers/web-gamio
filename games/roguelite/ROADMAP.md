@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v0.3** (phase 1 terminée) — prochaine étape : phase 2, polish et identité — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v0.4** (phases 1 et 2 terminées, en ligne) — prochaine étape : phase 3, la run sans fin — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -105,14 +105,17 @@ débloquent plus tard). Le bot ne se met pas à couvert : un joueur humain fait 
 
 **Validé quand** : le bot atteint l'étage 10 avec une méta de niveau 5 ; on joue de façon fluide sur mobile en qualité « bas » ; aucune erreur console.
 
-### Phase 2 — Polish et identité · v0.4 *(ex-phase 5)*
-- D4 décors par zone (hublots sur l'espace, tempête de sable, œufs pulsants)
-- D6 animations d'arme et d'ennemis, D3 morts en débris et impacts
-- D2 musique procédurale dynamique
-- F2 remappage des touches, F4 arbre lisible sur mobile, F5 codex (zones, ennemis, artefacts)
-- QA mobile complète, nouvelle miniature
+### Phase 2 — Polish et identité · v0.4 *(ex-phase 5)* · *terminée*
+- [x] D4 décors par zone : hublots sur l'espace, conduites et gyrophares (station) ; tempête de sable qui suit le joueur, rafales de brouillard, fûts et mâts clignotants (colonie) ; œufs pulsants, vrilles et flaques bioluminescentes, spores (ruche)
+- [x] D3 morts en débris (couleurs du modèle), impacts incandescents persistants sur les murs
+- [x] D6 sursaut des ennemis touchés, apparition animée des renforts, pose de sprint et geste de capacité de l'arme, lueur de bouche des ennemis
+- [x] D2 musique procédurale à couches (exploration → combat → boss), gamme et tempo propres à chaque zone, volume séparé
+- [x] F2 remappage des touches (échange automatique en cas de conflit, noms selon la disposition du clavier)
+- [x] F4 arbre de compétences : sélection + panneau de détail + bouton « Améliorer » (lisible sur mobile)
+- [x] F5 codex : bestiaire par zone (lore, conseils, éliminations), archives des artefacts
+- [x] QA mobile (portrait et paysage), faisceau d'ascenseur en dégradé, nouvelle miniature
 
-**Validé quand** : chaque zone se reconnaît sur une capture sans HUD ; la musique suit l'intensité du combat.
+Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, phase 4).
 
 ### Phase 3 — La run sans fin · v0.5
 - B1 salles spéciales (boutique, défi, autel maudit, terminal), B2 modificateurs d'étage

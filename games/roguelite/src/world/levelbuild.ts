@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CELL, CRATE_HEIGHT, Cell, cellAt, type Level } from './levelgen';
 import type { ZoneDef } from '../data/zones';
 import { Rng } from '../core/rng';
+import { buildDecor, type Decor } from './decor';
 import { crateTexture, floorTexture, glowSprite, skyTexture, wallTexture } from './textures';
 
 export interface LevelVisuals {
@@ -13,6 +14,7 @@ export interface LevelVisuals {
   animated: { mesh: THREE.Object3D; kind: 'spin' | 'pulse'; phase: number }[];
   dust: THREE.Points | null;
   sky: THREE.Texture | null;
+  decor: Decor;
   dispose(): void;
 }
 
@@ -304,7 +306,20 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const exitRing = new THREE.Mesh(ringGeo, exitRingMat);
   exitRing.position.y = 0.2;
   const beamGeo = track(new THREE.CylinderGeometry(1.3, 1.3, wallH, 24, 1, true));
-  const beamMat = track(new THREE.MeshBasicMaterial({ color: 0x3dff8b, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  // faisceau : dégradé vertical (intense en bas, s'efface vers le haut)
+  const bc = document.createElement('canvas');
+  bc.width = 4;
+  bc.height = 128;
+  const bg = bc.getContext('2d')!;
+  const grad = bg.createLinearGradient(0, 0, 0, 128);
+  // alphaMap lit le canal vert : dégradé opaque du noir (haut) au blanc (bas)
+  grad.addColorStop(0, '#000');
+  grad.addColorStop(0.7, '#555');
+  grad.addColorStop(1, '#fff');
+  bg.fillStyle = grad;
+  bg.fillRect(0, 0, 4, 128);
+  const beamTex = track(new THREE.CanvasTexture(bc));
+  const beamMat = track(new THREE.MeshBasicMaterial({ color: 0x3dff8b, alphaMap: beamTex, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   const exitBeam = new THREE.Mesh(beamGeo, beamMat);
   exitBeam.position.y = wallH / 2;
   exitMesh.add(pad, exitRing, exitBeam);
@@ -314,7 +329,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   // --- Poussière / spores en suspension
   let dust: THREE.Points | null = null;
   {
-    const n = 700;
+    const n = zone.style === 'colonie' ? 1600 : 700;
     const pos = new Float32Array(n * 3);
     for (let k = 0; k < n; k++) {
       pos[k * 3] = rng.range(0, W);
@@ -326,11 +341,15 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     const sprite = track(glowSprite(zone.style === 'ruche' ? '#9fffcf' : zone.style === 'colonie' ? '#ffb27a' : '#a0d8ff'));
     const m = track(new THREE.PointsMaterial({ size: 0.12, map: sprite, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
     dust = new THREE.Points(g, m);
+    dust.frustumCulled = false;
     group.add(dust);
   }
 
+  const decor = buildDecor(level, zone, group, rng, track, dust);
+
   return {
     group,
+    decor,
     exitMesh,
     exitBeam,
     exitRing,

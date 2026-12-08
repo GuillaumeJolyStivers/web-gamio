@@ -301,3 +301,163 @@ export class DamageNumbers {
     for (const d of this.pool) d.life = 0;
   }
 }
+
+/** Débris physiques (morts d'ennemis) : un seul InstancedMesh, couleurs par instance. */
+const MAX_D = 220;
+export class Debris {
+  mesh: THREE.InstancedMesh;
+  private pos = new Float32Array(MAX_D * 3);
+  private vel = new Float32Array(MAX_D * 3);
+  private rot = new Float32Array(MAX_D * 3);
+  private spin = new Float32Array(MAX_D * 3);
+  private size = new Float32Array(MAX_D);
+  private life = new Float32Array(MAX_D);
+  private cursor = 0;
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private e = new THREE.Euler();
+  private s = new THREE.Vector3();
+  private p = new THREE.Vector3();
+
+  constructor(scene: THREE.Scene) {
+    const geo = new THREE.TetrahedronGeometry(1, 0);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.4, flatShading: true });
+    this.mesh = new THREE.InstancedMesh(geo, mat, MAX_D);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let k = 0; k < MAX_D; k++) {
+      this.mesh.setMatrixAt(k, zero);
+      this.mesh.setColorAt(k, new THREE.Color(0xffffff));
+    }
+    scene.add(this.mesh);
+  }
+
+  spawn(at: THREE.Vector3, colors: THREE.Color[], count: number, speed: number, size: number) {
+    for (let n = 0; n < count; n++) {
+      const k = this.cursor;
+      this.cursor = (this.cursor + 1) % MAX_D;
+      this.pos[k * 3] = at.x + (Math.random() - 0.5) * size * 3;
+      this.pos[k * 3 + 1] = at.y + (Math.random() - 0.5) * size * 3;
+      this.pos[k * 3 + 2] = at.z + (Math.random() - 0.5) * size * 3;
+      const a = Math.random() * Math.PI * 2;
+      const up = 0.4 + Math.random() * 0.8;
+      const sp = speed * (0.4 + Math.random() * 0.8);
+      this.vel[k * 3] = Math.cos(a) * sp;
+      this.vel[k * 3 + 1] = up * sp;
+      this.vel[k * 3 + 2] = Math.sin(a) * sp;
+      for (let j = 0; j < 3; j++) {
+        this.rot[k * 3 + j] = Math.random() * 6;
+        this.spin[k * 3 + j] = (Math.random() - 0.5) * 18;
+      }
+      this.size[k] = size * (0.5 + Math.random() * 0.9);
+      this.life[k] = 2.2 + Math.random() * 0.8;
+      this.mesh.setColorAt(k, colors[n % colors.length]);
+    }
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  update(dt: number) {
+    let any = false;
+    for (let k = 0; k < MAX_D; k++) {
+      if (this.life[k] <= 0) continue;
+      any = true;
+      this.life[k] -= dt;
+      const i = k * 3;
+      this.vel[i + 1] -= 18 * dt;
+      this.pos[i] += this.vel[i] * dt;
+      this.pos[i + 1] += this.vel[i + 1] * dt;
+      this.pos[i + 2] += this.vel[i + 2] * dt;
+      const sz = this.size[k];
+      if (this.pos[i + 1] < sz * 0.5) {
+        this.pos[i + 1] = sz * 0.5;
+        this.vel[i + 1] *= -0.35;
+        this.vel[i] *= 0.6;
+        this.vel[i + 2] *= 0.6;
+        for (let j = 0; j < 3; j++) this.spin[i + j] *= 0.6;
+      }
+      for (let j = 0; j < 3; j++) this.rot[i + j] += this.spin[i + j] * dt;
+      const fade = Math.min(1, this.life[k] / 0.5);
+      this.e.set(this.rot[i], this.rot[i + 1], this.rot[i + 2]);
+      this.q.setFromEuler(this.e);
+      this.s.setScalar(this.life[k] > 0 ? sz * fade : 0);
+      this.p.set(this.pos[i], this.pos[i + 1], this.pos[i + 2]);
+      this.m.compose(this.p, this.q, this.s);
+      this.mesh.setMatrixAt(k, this.m);
+    }
+    if (any) this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  clear() {
+    this.life.fill(0);
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let k = 0; k < MAX_D; k++) this.mesh.setMatrixAt(k, zero);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** Impacts persistants sur les murs : brûlure sombre au cœur incandescent qui refroidit. */
+const MAX_DECALS = 70;
+export class Decals {
+  mesh: THREE.InstancedMesh;
+  private heat = new Float32Array(MAX_DECALS);
+  private cursor = 0;
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private c = new THREE.Color();
+  private hot = new THREE.Color(1.6, 0.7, 0.25);
+  private cold = new THREE.Color(0.05, 0.05, 0.06);
+
+  constructor(scene: THREE.Scene) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d')!;
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.35, 'rgba(200,200,200,0.85)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.3, 0.3), mat, MAX_DECALS);
+    this.mesh.frustumCulled = false;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let k = 0; k < MAX_DECALS; k++) {
+      this.mesh.setMatrixAt(k, zero);
+      this.mesh.setColorAt(k, this.cold);
+    }
+    scene.add(this.mesh);
+  }
+
+  add(at: THREE.Vector3, normal: THREE.Vector3, scale = 1) {
+    const k = this.cursor;
+    this.cursor = (this.cursor + 1) % MAX_DECALS;
+    this.q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    const p = at.clone().addScaledVector(normal, 0.015);
+    const s = scale * (0.7 + Math.random() * 0.6);
+    this.m.compose(p, this.q, new THREE.Vector3(s, s, s));
+    this.mesh.setMatrixAt(k, this.m);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.heat[k] = 1;
+  }
+
+  update(dt: number) {
+    let any = false;
+    for (let k = 0; k < MAX_DECALS; k++) {
+      if (this.heat[k] <= 0) continue;
+      this.heat[k] = Math.max(0, this.heat[k] - dt * 1.2);
+      this.c.copy(this.cold).lerp(this.hot, this.heat[k] * this.heat[k]);
+      this.mesh.setColorAt(k, this.c);
+      any = true;
+    }
+    if (any && this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  clear() {
+    this.heat.fill(0);
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let k = 0; k < MAX_DECALS; k++) this.mesh.setMatrixAt(k, zero);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

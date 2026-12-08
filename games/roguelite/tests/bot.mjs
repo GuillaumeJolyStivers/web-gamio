@@ -131,8 +131,8 @@ for (let r = 0; r < opts.runs; r++) {
           p.pitch = Math.atan2(c.y - eye.y, Math.hypot(c.x - eye.x, c.z - eye.z));
           g.input.mouseDown = true;
         } else g.input.mouseDown = false;
-        if (p.ammo === 0) g.input.press('KeyR');
-        if (target && p.abilityT <= 0 && (td < 10 || target.kind === 'boss')) g.input.press('KeyE');
+        if (p.ammo === 0) g.input.press('act:reload');
+        if (target && p.abilityT <= 0 && (td < 10 || target.kind === 'boss')) g.input.press('act:ability');
         // navigation : vers un ennemi vivant connu, un soin si blessé, sinon la sortie
         let goal = null;
         const alive = g.enemies.filter(e => !e.dead);
@@ -181,7 +181,7 @@ for (let r = 0; r < opts.runs; r++) {
         // anti-blocage
         stuckT += 1 / 60;
         if (stuckT > 2) {
-          if (p.pos.distanceTo(lastPos) < 0.5) { strafe = -strafe; g.input.press('Space'); }
+          if (p.pos.distanceTo(lastPos) < 0.5) { strafe = -strafe; g.input.press('act:jump'); }
           lastPos.copy(p.pos);
           stuckT = 0;
         }

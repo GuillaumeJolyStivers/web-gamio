@@ -10,7 +10,20 @@ export interface ClassProgress {
   spec: 0 | 1 | -1;
 }
 
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'reload' | 'ability' | 'map' | 'pause';
+
+export const ACTION_LABELS: Record<Action, string> = {
+  forward: 'Avancer', back: 'Reculer', left: 'Gauche', right: 'Droite', jump: 'Sauter',
+  sprint: 'Sprint', reload: 'Recharger', ability: 'Capacité', map: 'Carte', pause: 'Pause',
+};
+
+export const DEFAULT_KEYS: Record<Action, string> = {
+  forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space',
+  sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyE', map: 'Tab', pause: 'KeyP',
+};
+
 export interface Settings {
+  keys: Record<Action, string>;
   sensitivity: number;
   fov: number;
   quality: 'auto' | 'bas' | 'moyen' | 'haut';
@@ -22,6 +35,7 @@ export interface Settings {
   visibleShots: boolean;
   aimAssist: number; // 0..1, tactile
   threats: boolean;
+  musicVolume: number;
 }
 
 export interface MetaSave {
@@ -35,6 +49,7 @@ export interface MetaSave {
   runs: number;
   settings: Settings;
   tutorial: Record<string, boolean>;
+  codex: Record<string, number>; // « zone:type » -> éliminations (0 = rencontré)
 }
 
 export interface RunStats {
@@ -84,8 +99,9 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true },
+    settings: { keys: { ...DEFAULT_KEYS }, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, musicVolume: 0.5 },
     tutorial: {},
+    codex: {},
   };
 }
 
@@ -116,8 +132,9 @@ export function loadMeta(): MetaSave {
     ...m,
     classes: { ...d.classes, ...m.classes },
     best: { ...d.best, ...m.best },
-    settings: { ...d.settings, ...m.settings },
+    settings: { ...d.settings, ...m.settings, keys: { ...DEFAULT_KEYS, ...(m.settings?.keys ?? {}) } },
     tutorial: { ...m.tutorial },
+    codex: { ...m.codex },
     artifacts: { ...m.artifacts },
     unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
   };

@@ -13,6 +13,8 @@ export class ViewModel {
   private recoil = 0;
   private reloadT = 0;
   private reloadMax = 1;
+  private sprintK = 0;
+  private castT = 0;
   private bobT = 0;
   private sway = new THREE.Vector2();
   private glow: THREE.MeshBasicMaterial;
@@ -95,7 +97,15 @@ export class ViewModel {
     this.reloadT = 0;
   }
 
-  update(dt: number, moveSpeed: number, look: { x: number; y: number }, ready: number) {
+  /** Petit geste de lancement de capacité (l'arme plonge puis revient). */
+  cast() {
+    this.castT = 0.45;
+  }
+
+  update(dt: number, moveSpeed: number, look: { x: number; y: number }, ready: number, sprint = false) {
+    this.sprintK += ((sprint ? 1 : 0) - this.sprintK) * Math.min(1, dt * 8);
+    this.castT = Math.max(0, this.castT - dt);
+    const cast = Math.sin((this.castT / 0.45) * Math.PI);
     this.recoil = Math.max(0, this.recoil - dt * 6 * (this.recoil + 0.3));
     if (this.flashT > 0) {
       this.flashT -= dt;
@@ -112,11 +122,11 @@ export class ViewModel {
       reloadDip = Math.sin(p * Math.PI);
     }
     this.gun.position.set(
-      Math.sin(this.bobT) * bobA + this.sway.x,
-      Math.abs(Math.cos(this.bobT)) * bobA - reloadDip * 0.18 + this.sway.y,
-      this.recoil * 0.09,
+      Math.sin(this.bobT) * bobA * (1 + this.sprintK) + this.sway.x - this.sprintK * 0.06,
+      Math.abs(Math.cos(this.bobT)) * bobA - reloadDip * 0.18 + this.sway.y - this.sprintK * 0.08 - cast * 0.22,
+      this.recoil * 0.09 + this.sprintK * 0.04,
     );
-    this.gun.rotation.set(this.recoil * 0.25 + reloadDip * 0.6, 0, reloadDip * 0.4);
+    this.gun.rotation.set(this.recoil * 0.25 + reloadDip * 0.6 - this.sprintK * 0.35 + cast * 0.5, this.sprintK * 0.7, reloadDip * 0.4 + this.sprintK * 0.25);
     for (const c of this.coil) c.scale.setScalar(0.6 + 0.4 * ready);
   }
 

@@ -1,0 +1,319 @@
+import * as THREE from 'three';
+import { CELL, Cell, cellAt, type Level } from './levelgen';
+import type { ZoneDef } from '../data/zones';
+import type { Rng } from '../core/rng';
+
+// Décors d'identité par zone : hublots et balises (station), tempête et mâts (colonie),
+// œufs, vrilles et flaques bioluminescentes (ruche). Rien ici n'a de collision.
+
+export interface Decor {
+  update(t: number, dt: number, eye: THREE.Vector3): void;
+  /** Multiplicateur de densité du brouillard (rafales de la tempête). */
+  fogMul: number;
+}
+
+interface Face {
+  x: number;
+  z: number;
+  rotY: number; // orientation de la face vers l'intérieur de la salle
+  nx: number;
+  nz: number;
+  room: number;
+}
+
+const tmpM = new THREE.Matrix4();
+const tmpQ = new THREE.Quaternion();
+const tmpS = new THREE.Vector3();
+const tmpP = new THREE.Vector3();
+const tmpE = new THREE.Euler();
+const UP = new THREE.Vector3(0, 1, 0);
+
+function wallFaces(level: Level): Face[] {
+  const out: Face[] = [];
+  for (let j = 0; j < level.h; j++)
+    for (let i = 0; i < level.w; i++) {
+      if (cellAt(level, i, j) !== Cell.Floor) continue;
+      const room = level.roomOf[j * level.w + i];
+      const cx = (i + 0.5) * CELL;
+      const cz = (j + 0.5) * CELL;
+      const h = CELL / 2;
+      if (cellAt(level, i + 1, j) === Cell.Wall) out.push({ x: cx + h, z: cz, rotY: -Math.PI / 2, nx: -1, nz: 0, room });
+      if (cellAt(level, i - 1, j) === Cell.Wall) out.push({ x: cx - h, z: cz, rotY: Math.PI / 2, nx: 1, nz: 0, room });
+      if (cellAt(level, i, j + 1) === Cell.Wall) out.push({ x: cx, z: cz + h, rotY: Math.PI, nx: 0, nz: -1, room });
+      if (cellAt(level, i, j - 1) === Cell.Wall) out.push({ x: cx, z: cz - h, rotY: 0, nx: 0, nz: 1, room });
+    }
+  return out;
+}
+
+function starTexture(seed: Rng, planet: boolean) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  const grd = g.createLinearGradient(0, 0, 256, 128);
+  grd.addColorStop(0, '#02030a');
+  grd.addColorStop(1, '#0a0820');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 128);
+  for (let k = 0; k < 160; k++) {
+    g.globalAlpha = seed.range(0.3, 1);
+    g.fillStyle = seed.chance(0.15) ? '#9fd8ff' : '#ffffff';
+    const s = seed.chance(0.08) ? 2 : 1;
+    g.fillRect(seed.range(0, 256), seed.range(0, 128), s, s);
+  }
+  g.globalAlpha = 1;
+  if (planet) {
+    const x = seed.range(60, 200);
+    const y = seed.range(70, 140);
+    const r = seed.range(40, 70);
+    const pg = g.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
+    pg.addColorStop(0, '#6fb3ff');
+    pg.addColorStop(0.6, '#1d3f7a');
+    pg.addColorStop(1, '#050a18');
+    g.fillStyle = pg;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+    // atmosphère
+    g.strokeStyle = 'rgba(120,200,255,0.5)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(x, y, r + 1, Math.PI * 1.05, Math.PI * 1.75);
+    g.stroke();
+  } else {
+    // nébuleuse
+    for (let k = 0; k < 5; k++) {
+      const x = seed.range(0, 256);
+      const y = seed.range(0, 128);
+      const ng = g.createRadialGradient(x, y, 0, x, y, seed.range(30, 70));
+      ng.addColorStop(0, seed.chance(0.5) ? 'rgba(255,46,136,0.25)' : 'rgba(37,216,255,0.2)');
+      ng.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = ng;
+      g.fillRect(0, 0, 256, 128);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function buildDecor(
+  level: Level,
+  zone: ZoneDef,
+  group: THREE.Group,
+  rng: Rng,
+  track: <T extends { dispose(): void }>(o: T) => T,
+  dust: THREE.Points | null,
+): Decor {
+  const faces = wallFaces(level);
+  const roomFaces = faces.filter(f => f.room >= 0);
+  const wallH = zone.wallHeight;
+  const updaters: ((t: number, dt: number, eye: THREE.Vector3) => void)[] = [];
+  const decor: Decor = {
+    fogMul: 1,
+    update(t, dt, eye) {
+      for (const u of updaters) u(t, dt, eye);
+    },
+  };
+  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
+    const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
+    m.count = n;
+    group.add(m);
+    return m;
+  };
+  const place = (m: THREE.InstancedMesh, k: number, x: number, y: number, z: number, rotY = 0, sx = 1, sy = 1, sz = 1) => {
+    tmpP.set(x, y, z);
+    tmpQ.setFromAxisAngle(UP, rotY);
+    tmpS.set(sx, sy, sz);
+    tmpM.compose(tmpP, tmpQ, tmpS);
+    m.setMatrixAt(k, tmpM);
+  };
+
+  if (zone.style === 'station') {
+    // --- Hublots donnant sur l'espace
+    const picks = roomFaces.filter(() => rng.chance(0.16));
+    const texA = track(starTexture(rng, true));
+    const texB = track(starTexture(rng, false));
+    const winGeo = track(new THREE.PlaneGeometry(2.6, 1.3));
+    const frameGeo = track(new THREE.BoxGeometry(2.9, 1.6, 0.12));
+    const frameMat = track(new THREE.MeshStandardMaterial({ color: 0x141a26, metalness: 0.8, roughness: 0.35 }));
+    const halves = [picks.filter((_, k) => k % 2 === 0), picks.filter((_, k) => k % 2 === 1)];
+    halves.forEach((list, h) => {
+      const mat = track(new THREE.MeshBasicMaterial({ map: h ? texB : texA, fog: false }));
+      const wins = instanced(winGeo, mat, list.length);
+      const frames = instanced(frameGeo, frameMat, list.length);
+      list.forEach((f, k) => {
+        place(frames, k, f.x + f.nx * 0.02, 2.1, f.z + f.nz * 0.02, f.rotY);
+        place(wins, k, f.x + f.nx * 0.09, 2.1, f.z + f.nz * 0.09, f.rotY);
+      });
+    });
+    // --- Conduites au plafond des couloirs
+    const pipes: { x: number; z: number; rot: number }[] = [];
+    for (let j = 1; j < level.h - 1; j++)
+      for (let i = 1; i < level.w - 1; i++) {
+        if (cellAt(level, i, j) !== Cell.Floor || level.roomOf[j * level.w + i] !== -1) continue;
+        const horiz = cellAt(level, i - 1, j) === Cell.Floor || cellAt(level, i + 1, j) === Cell.Floor;
+        pipes.push({ x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, rot: horiz ? Math.PI / 2 : 0 });
+      }
+    const pipeGeo = track(new THREE.CylinderGeometry(0.12, 0.12, CELL, 6));
+    pipeGeo.rotateX(Math.PI / 2);
+    const pipeMat = track(new THREE.MeshStandardMaterial({ color: 0x3a4458, metalness: 0.7, roughness: 0.4 }));
+    const pm = instanced(pipeGeo, pipeMat, pipes.length * 2);
+    pipes.forEach((p, k) => {
+      const ox = p.rot ? 0 : 1;
+      const oz = p.rot ? 1 : 0;
+      place(pm, k * 2, p.x + ox * 0.9, wallH - 0.25, p.z + oz * 0.9, p.rot);
+      place(pm, k * 2 + 1, p.x + ox * 1.2, wallH - 0.4, p.z + oz * 1.2, p.rot, 0.7, 0.7, 1);
+    });
+    // --- Gyrophares d'alerte autour de l'ascenseur
+    const beaconMat = track(new THREE.MeshBasicMaterial({ color: 0xff2030 }));
+    const beaconGeo = track(new THREE.SphereGeometry(0.16, 8, 6));
+    const exitRoom = level.rooms.find(r => r.type === 'exit' || r.type === 'boss');
+    const beaconFaces = exitRoom ? roomFaces.filter(f => f.room === exitRoom.id && rng.chance(0.35)).slice(0, 8) : [];
+    const bm = instanced(beaconGeo, beaconMat, beaconFaces.length);
+    beaconFaces.forEach((f, k) => place(bm, k, f.x + f.nx * 0.2, wallH - 0.6, f.z + f.nz * 0.2));
+    updaters.push(t => {
+      const on = Math.sin(t * 6) > 0;
+      beaconMat.color.setHex(on ? 0xff2030 : 0x300508);
+    });
+  } else if (zone.style === 'colonie') {
+    // --- Tempête : la poussière file avec le vent, rafales de brouillard
+    if (dust) {
+      const pos = dust.geometry.attributes.position as THREE.BufferAttribute;
+      const R = 26; // la tempête suit le joueur : boîte de 52 m autour de la caméra
+      (dust.material as THREE.PointsMaterial).size = 0.16;
+      (dust.material as THREE.PointsMaterial).opacity = 0.7;
+      updaters.push((t, dt, eye) => {
+        const gust = 0.6 + 0.4 * Math.max(0, Math.sin(t * 0.35)) + 0.3 * Math.sin(t * 1.7);
+        decor.fogMul = 0.85 + gust * 0.35;
+        const wx = 9 * gust;
+        const wz = 3 * gust;
+        for (let k = 0; k < pos.count; k++) {
+          let x = pos.getX(k) + wx * dt;
+          let z = pos.getZ(k) + wz * dt;
+          const y = pos.getY(k) + Math.sin(t * 2 + k) * 0.6 * dt;
+          if (x > eye.x + R) x -= 2 * R;
+          else if (x < eye.x - R) x += 2 * R;
+          if (z > eye.z + R) z -= 2 * R;
+          else if (z < eye.z - R) z += 2 * R;
+          pos.setXYZ(k, x, y, z);
+        }
+        pos.needsUpdate = true;
+      });
+    }
+    // --- Fûts et caisses de colons le long des murs
+    const barrelFaces = roomFaces.filter(() => rng.chance(0.12));
+    const barrelGeo = track(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 10));
+    barrelGeo.translate(0, 0.475, 0);
+    const barrelMat = track(new THREE.MeshStandardMaterial({ color: 0x8a3a1c, roughness: 0.8, metalness: 0.3 }));
+    const stripeGeo = track(new THREE.CylinderGeometry(0.33, 0.33, 0.08, 10));
+    const stripeMat = track(new THREE.MeshBasicMaterial({ color: zone.neon }));
+    const bars = instanced(barrelGeo, barrelMat, barrelFaces.length * 2);
+    const stripes = instanced(stripeGeo, stripeMat, barrelFaces.length * 2);
+    barrelFaces.forEach((f, k) => {
+      const tx = -f.nz;
+      const tz = f.nx;
+      for (let b = 0; b < 2; b++) {
+        const off = (b - 0.5) * 0.75;
+        const x = f.x + f.nx * 0.45 + tx * off;
+        const z = f.z + f.nz * 0.45 + tz * off;
+        const tilt = rng.chance(0.2);
+        place(bars, k * 2 + b, x, 0, z, rng.next() * 6, 1, tilt ? 0.6 : 1, 1);
+        place(stripes, k * 2 + b, x, tilt ? 0.4 : 0.7, z);
+      }
+    });
+    // --- Mâts d'antenne au sommet des murs, feux clignotants
+    const masts = faces.filter(() => rng.chance(0.03));
+    const mastGeo = track(new THREE.CylinderGeometry(0.05, 0.09, 4, 5));
+    mastGeo.translate(0, 2, 0);
+    const mastMat = track(new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: 0.6 }));
+    const lightGeo = track(new THREE.SphereGeometry(0.14, 6, 4));
+    const lightMat = track(new THREE.MeshBasicMaterial({ color: 0xff3020 }));
+    const mm = instanced(mastGeo, mastMat, masts.length);
+    const lm = instanced(lightGeo, lightMat, masts.length);
+    masts.forEach((f, k) => {
+      const top = wallH * 1.9;
+      place(mm, k, f.x - f.nx * 1.5, 0, f.z - f.nz * 1.5, 0, 1, top / 4, 1);
+      place(lm, k, f.x - f.nx * 1.5, top, f.z - f.nz * 1.5);
+    });
+    updaters.push(t => lightMat.color.setHex(t % 1.6 < 0.15 ? 0xff5030 : 0x401008));
+  } else {
+    // --- Grappes d'œufs pulsants
+    const eggFaces = roomFaces.filter(() => rng.chance(0.1));
+    const eggGeo = track(new THREE.SphereGeometry(0.4, 10, 8));
+    eggGeo.scale(1, 1.4, 1);
+    eggGeo.translate(0, 0.5, 0);
+    const eggMat = track(new THREE.MeshStandardMaterial({ color: 0x2a3a30, emissive: new THREE.Color(zone.neon2), emissiveIntensity: 0.4, roughness: 0.3, metalness: 0 }));
+    const per = 4;
+    const eggs = instanced(eggGeo, eggMat, eggFaces.length * per);
+    eggFaces.forEach((f, k) => {
+      const tx = -f.nz;
+      const tz = f.nx;
+      for (let e = 0; e < per; e++) {
+        const off = rng.range(-1.2, 1.2);
+        const out = rng.range(0.4, 1.1);
+        const s = rng.range(0.6, 1.25);
+        place(eggs, k * per + e, f.x + f.nx * out + tx * off, 0, f.z + f.nz * out + tz * off, rng.next() * 6, s, s * rng.range(0.85, 1.2), s);
+      }
+    });
+    updaters.push(t => {
+      eggMat.emissiveIntensity = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.8));
+    });
+    // --- Vrilles pendant du plafond
+    const tendrils: { x: number; z: number }[] = [];
+    for (const r of level.rooms) {
+      const n = Math.floor((r.w * r.h) / 6);
+      for (let k = 0; k < n; k++) {
+        const i = rng.int(r.x, r.x + r.w - 1);
+        const j = rng.int(r.y, r.y + r.h - 1);
+        if (cellAt(level, i, j) !== Cell.Floor) continue;
+        tendrils.push({ x: (i + rng.next()) * CELL, z: (j + rng.next()) * CELL });
+      }
+    }
+    const tGeo = track(new THREE.ConeGeometry(0.12, 1, 5));
+    tGeo.rotateX(Math.PI);
+    tGeo.translate(0, -0.5, 0);
+    const tMat = track(new THREE.MeshStandardMaterial({ color: 0x1c2b22, roughness: 0.9, flatShading: true }));
+    const tm = instanced(tGeo, tMat, tendrils.length);
+    tendrils.forEach((p, k) => {
+      const len = rng.range(0.6, 1.8);
+      tmpP.set(p.x, wallH, p.z);
+      tmpE.set(rng.range(-0.15, 0.15), rng.next() * 6, rng.range(-0.15, 0.15));
+      tmpQ.setFromEuler(tmpE);
+      tmpS.set(1, len, 1);
+      tmpM.compose(tmpP, tmpQ, tmpS);
+      tm.setMatrixAt(k, tmpM);
+    });
+    // --- Flaques bioluminescentes
+    const pools: { x: number; z: number; r: number }[] = [];
+    for (const r of level.rooms) {
+      if (!rng.chance(0.7)) continue;
+      const i = rng.int(r.x, r.x + r.w - 1);
+      const j = rng.int(r.y, r.y + r.h - 1);
+      if (cellAt(level, i, j) !== Cell.Floor) continue;
+      pools.push({ x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, r: rng.range(0.8, 1.6) });
+    }
+    const poolGeo = track(new THREE.CircleGeometry(1, 16));
+    poolGeo.rotateX(-Math.PI / 2);
+    const poolMat = track(new THREE.MeshBasicMaterial({ color: zone.neon, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const pm = instanced(poolGeo, poolMat, pools.length);
+    pools.forEach((p, k) => place(pm, k, p.x, 0.02, p.z, 0, p.r, 1, p.r * rng.range(0.6, 1)));
+    updaters.push(t => {
+      poolMat.opacity = 0.25 + 0.12 * Math.sin(t * 1.1);
+    });
+    // spores qui montent lentement
+    if (dust) {
+      const pos = dust.geometry.attributes.position as THREE.BufferAttribute;
+      updaters.push((t, dt) => {
+        for (let k = 0; k < pos.count; k++) {
+          let y = pos.getY(k) + 0.25 * dt;
+          if (y > wallH) y = 0.1;
+          pos.setY(k, y);
+          pos.setX(k, pos.getX(k) + Math.sin(t * 0.7 + k) * 0.1 * dt);
+        }
+        pos.needsUpdate = true;
+      });
+    }
+  }
+  return decor;
+}
