@@ -28,9 +28,15 @@ est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dériv
 - **Spectre** (fusil à rail, saut phasique) : Lame fantôme / Tireur d'élite.
 - **Ingénieur** (lance-arc, drone-tourelle) : Essaim / Nanites.
 
+## Combat
+- Arme de classe (munitions infinies) + arme secondaire trouvée (pompe, lance-grenades,
+  lance-plasma, mitrailleuse rotative), grenades, glissade, escalade des caisses.
+- Ennemis : 4 archétypes communs + 2 propres à chaque zone, élites à variantes, boss uniques.
+
 ## Contrôles
-- Clavier/souris : ZQSD/WASD, souris (pointer lock), clic tir, R recharge, Maj sprint,
-  Espace saut, E/clic droit capacité, Échap/P pause, M son.
+- Clavier/souris (remappable) : ZQSD/WASD, souris, clic tir, R recharge, Maj sprint,
+  C glissade, Espace saut, E/clic droit capacité, G grenade, A(Q)/molette/1-2 arme,
+  F interagir, Tab carte, Échap/P pause, M son.
 - Tactile : joystick gauche, glisser à droite pour viser, boutons tir/capacité/recharge/
   saut, visée assistée légère.
 

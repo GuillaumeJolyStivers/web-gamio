@@ -10,16 +10,16 @@ export interface ClassProgress {
   spec: 0 | 1 | -1;
 }
 
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'reload' | 'ability' | 'interact' | 'map' | 'pause';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'pause';
 
 export const ACTION_LABELS: Record<Action, string> = {
   forward: 'Avancer', back: 'Reculer', left: 'Gauche', right: 'Droite', jump: 'Sauter',
-  sprint: 'Sprint', reload: 'Recharger', ability: 'Capacité', interact: 'Interagir', map: 'Carte', pause: 'Pause',
+  sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger', ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', pause: 'Pause',
 };
 
 export const DEFAULT_KEYS: Record<Action, string> = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space',
-  sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyE', interact: 'KeyF', map: 'Tab', pause: 'KeyP',
+  sprint: 'ShiftLeft', crouch: 'KeyC', reload: 'KeyR', ability: 'KeyE', grenade: 'KeyG', swap: 'KeyQ', interact: 'KeyF', map: 'Tab', pause: 'KeyP',
 };
 
 export interface Settings {
@@ -95,6 +95,8 @@ export interface RunSave {
   looted?: number[]; // étages dont l'artefact a déjà été pris
   pacts?: string[]; // pactes de l'autel maudit
   tierClaimed?: number; // dernier palier dont le bonus a été versé
+  secondary?: { id: string; level: number; ammo: number; reserve: number } | null;
+  grenades?: number;
 }
 
 export function emptyRunStats(): RunStats {

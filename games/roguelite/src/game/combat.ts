@@ -4,7 +4,8 @@ import { Enemy } from './enemies';
 import { audio } from '../core/audio';
 import { ZONES } from '../data/zones';
 import { saveMeta } from '../core/save';
-import { raycastWorld, raySphere } from '../world/physics';
+import { lineOfSight, raycastWorld, raySphere } from '../world/physics';
+import type { WeaponDef } from '../data/classes';
 
 // Combat : tir du joueur, dégâts infligés et reçus, éliminations, explosions.
 export class Combat {
@@ -43,93 +44,163 @@ export class Combat {
   }
 
   fire() {
-    const p = this.g.p;
-    const s = this.g.stats;
-    const w = this.g.cls.weapon;
-    const run = this.g.run!;
-    p.fireT = 60 / (w.rpm * s.fireRate);
+    const g = this.g;
+    const p = g.p;
+    const s = g.stats;
+    const w = g.arsenal.weapon;
+    const run = g.run!;
+    const rateMult = w.kind === 'minigun' ? Math.max(0.2, g.arsenal.spin) : 1;
+    p.fireT = 60 / (w.rpm * s.fireRate * rateMult);
     p.ammo--;
     run.stats.shots++;
     const moving = Math.hypot(p.vel.x, p.vel.z) > 1 ? 1.6 : 1;
     const spread = w.spread * moving + p.spreadBloom;
     p.spreadBloom = Math.min(0.05, p.spreadBloom + w.spread * 0.35);
-    const dir = this.aimDir(spread);
-    const origin = this.g.camera.position.clone();
+    const origin = g.camera.position.clone();
     const muzzle = new THREE.Vector3();
-    this.g.viewModel!.muzzle.getWorldPosition(muzzle);
-    this.g.camera.updateMatrixWorld();
-    this.g.camera.localToWorld(muzzle);
-    this.g.viewModel!.fire(w.kind === 'rail' ? 1.2 : 0.35);
-    this.g.muzzleLight.intensity = (w.kind === 'rail' ? 60 : 25) * (this.g.meta.settings.reduceFlashes ? 0.3 : 1);
+    g.viewModel!.muzzle.getWorldPosition(muzzle);
+    g.camera.updateMatrixWorld();
+    g.camera.localToWorld(muzzle);
+    const heavy = w.kind === 'rail' || w.kind === 'shotgun' || w.kind === 'launcher';
+    g.viewModel!.fire(w.kind === 'rail' ? 1.2 : w.kind === 'shotgun' ? 1 : w.kind === 'launcher' ? 0.8 : w.kind === 'plasma' ? 0.05 : 0.35);
+    if (w.kind !== 'plasma') g.muzzleLight.intensity = (heavy ? 60 : 25) * (g.meta.settings.reduceFlashes ? 0.3 : 1);
     p.kick += w.recoil * (0.6 + Math.random() * 0.4);
     p.pitch += w.recoil * 0.15;
     p.yaw += (Math.random() - 0.5) * w.recoil * 0.5;
-    this.g.trauma = Math.min(1, this.g.trauma + (w.kind === 'rail' ? 0.25 : 0.06));
+    g.trauma = Math.min(1, g.trauma + (heavy ? 0.25 : 0.06));
     audio.play(w.kind);
     this.alertNearby(origin, 18);
 
     const bonus = p.bonusShotT > 0 ? 2 : 1;
     p.bonusShotT = 0;
-    const range = w.range;
-    const wall = raycastWorld(this.g.level!, origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, range, this.g.zone.ceiling ? this.g.zone.wallHeight : 0);
-    // ennemis touchés le long du rayon
+    const dmg = w.damage * s.damage * bonus * g.arsenal.dmgMult;
+    const color = w.color ?? g.cls.color;
+
+    if (w.kind === 'launcher') {
+      const dir = this.aimDir(spread);
+      g.grenades.throw(muzzle, dir, w.projectileSpeed ?? 26, dmg, w.radius ?? 3.8, 3, true, color);
+      return;
+    }
+    if (w.kind === 'plasma') {
+      this.plasma(origin, muzzle, w, dmg, color);
+      return;
+    }
+    let anyHit = false;
+    const pellets = w.pellets ?? 1;
+    let firstHit: Enemy | null = null;
+    for (let k = 0; k < pellets; k++) {
+      const dir = this.aimDir(pellets > 1 ? w.spread : spread);
+      const r = this.hitscan(origin, dir, w.range, pellets > 1 ? 1 : 1 + s.pierce, dmg, w.kind === 'rail');
+      if (r.first) {
+        anyHit = true;
+        firstHit = firstHit ?? r.first;
+      }
+      // visuels
+      if (w.kind === 'rail') {
+        g.beams.line(muzzle, r.end, color, 0.05, 0.35);
+        g.beams.line(muzzle, r.end, 0xffffff, 0.015, 0.2);
+      } else if (w.kind === 'arc') {
+        g.beams.bolt(muzzle, r.end, color, 6);
+      } else if (pellets === 1 || k % 2 === 0) {
+        if (Math.random() < 0.7) g.beams.line(muzzle, r.end, w.kind === 'shotgun' ? 0xffb070 : 0xffd9a0, 0.012, 0.06);
+      }
+      if (r.wall) {
+        const col = new THREE.Color(color);
+        g.particles.emit(r.end.x, r.end.y, r.end.z, w.kind === 'rail' ? 14 : pellets > 1 ? 2 : 5, col, 4, 0.3, 0.1, 8, 0.6, r.normal);
+        if (pellets === 1 || k % 3 === 0) g.decals.add(r.end, r.normal, w.kind === 'rail' ? 1.8 : w.kind === 'arc' ? 1.2 : 1);
+      }
+    }
+    if (anyHit) run.stats.hits++;
+    // l'arc électrique rebondit vers les ennemis proches
+    if (firstHit && w.kind === 'arc') {
+      this.chainFrom(firstHit, dmg * 0.7, w.chain + (Math.random() < s.chainChance ? 1 : 0));
+    } else if (firstHit && s.chainChance > 0 && Math.random() < s.chainChance / pellets) {
+      this.chainFrom(firstHit, dmg * 0.6, 1);
+    }
+  }
+
+  /** Tir instantané le long d'un rayon (perforation possible). */
+  hitscan(origin: THREE.Vector3, dir: THREE.Vector3, range: number, maxHits: number, dmg: number, throughAll: boolean) {
+    const g = this.g;
+    const wall = raycastWorld(g.level!, origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, range, g.zone.ceiling ? g.zone.wallHeight : 0);
     const hits: { e: Enemy; t: number; head: boolean }[] = [];
     const tmp = new THREE.Vector3();
-    for (const e of this.g.enemies) {
-      if (e.dead) continue;
+    for (const e of g.enemies) {
+      if (e.dead || e.hidden) continue;
       e.headCenter(tmp);
       let t = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, tmp.x, tmp.y, tmp.z, e.headR * 1.15);
-      let head = t >= 0;
+      const head = t >= 0;
       if (!head) {
         e.bodyCenter(tmp);
         t = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, tmp.x, tmp.y, tmp.z, e.bodyR);
         // le corps couvre aussi le bas : deuxième sphère
-        if (t < 0 && e.def.hover === 0) {
-          t = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, tmp.x, tmp.y * 0.45, tmp.z, e.bodyR * 0.8);
-        }
+        if (t < 0 && e.def.hover === 0) t = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, tmp.x, tmp.y * 0.45, tmp.z, e.bodyR * 0.8);
       }
       if (t >= 0 && t < wall.dist) hits.push({ e, t, head });
     }
     hits.sort((a, b) => a.t - b.t);
-    const maxHits = 1 + s.pierce;
     let endT = wall.dist;
     let n = 0;
+    let first: Enemy | null = null;
     for (const h of hits) {
       if (n >= maxHits) {
         endT = h.t;
         break;
       }
       n++;
+      first = first ?? h.e;
       const point = origin.clone().addScaledVector(dir, h.t);
-      this.hitEnemy(h.e, w.damage * s.damage * bonus, h.head, point, dir);
-      if (n === maxHits && w.kind !== 'rail') endT = h.t;
-    }
-    if (n > 0) run.stats.hits++;
-    const end = origin.clone().addScaledVector(dir, endT);
-    // visuels
-    const col = new THREE.Color(this.g.cls.color);
-    if (w.kind === 'rail') {
-      this.g.beams.line(muzzle, end, this.g.cls.color, 0.05, 0.35);
-      this.g.beams.line(muzzle, end, 0xffffff, 0.015, 0.2);
-    } else if (w.kind === 'arc') {
-      this.g.beams.bolt(muzzle, end, this.g.cls.color, 6);
-    } else {
-      if (Math.random() < 0.7) this.g.beams.line(muzzle, end, 0xffd9a0, 0.012, 0.06);
-    }
-    if (n === 0 || endT === wall.dist) {
-      if (wall.dist < range) {
-        const nrm = new THREE.Vector3(wall.nx, wall.ny, wall.nz);
-        this.g.particles.emit(end.x, end.y, end.z, w.kind === 'rail' ? 14 : 5, col, 4, 0.3, 0.1, 8, 0.6, nrm);
-        this.g.decals.add(end, nrm, w.kind === 'rail' ? 1.8 : w.kind === 'arc' ? 1.2 : 1);
+      // bouclier frontal : bloque les tirs venant de face
+      if (h.e.blocks(origin)) {
+        g.particles.emit(point.x, point.y, point.z, 4, new THREE.Color(0x9be7ff), 3, 0.25, 0.1, 6);
+        audio.play('hit', 0.4);
+        if (h.e.hitShield(dmg)) {
+          g.hud.notify('Bouclier brisé !', '#9be7ff', 1.2);
+          g.particles.emit(point.x, point.y, point.z, 30, new THREE.Color(0x9be7ff), 7, 0.5, 0.2, 6);
+          audio.play('shieldBreak');
+        }
+        endT = h.t;
+        break;
       }
+      this.hitEnemy(h.e, dmg, h.head, point, dir);
+      if (n === maxHits && !throughAll) endT = h.t;
     }
-    // l'arc électrique rebondit vers les ennemis proches
-    if (w.kind === 'arc' && n > 0) {
-      this.chainFrom(hits[0].e, w.damage * s.damage * 0.7, w.chain + (Math.random() < s.chainChance ? 1 : 0));
-    } else if (n > 0 && s.chainChance > 0 && Math.random() < s.chainChance) {
-      this.chainFrom(hits[0].e, w.damage * s.damage * 0.6, 1);
-    }
+    return {
+      end: origin.clone().addScaledVector(dir, endT),
+      wall: endT === wall.dist && wall.dist < range,
+      normal: new THREE.Vector3(wall.nx, wall.ny, wall.nz),
+      first,
+    };
   }
+
+  /** Lance-plasma : cône à courte portée qui touche tous les ennemis visibles dedans. */
+  plasma(origin: THREE.Vector3, muzzle: THREE.Vector3, w: WeaponDef, dmg: number, color: string) {
+    const g = this.g;
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(g.camera.quaternion);
+    const cone = Math.cos(w.cone ?? 0.22);
+    const c = new THREE.Color(color);
+    // flammes
+    const dir = fwd.clone();
+    g.particles.emit(muzzle.x, muzzle.y, muzzle.z, 3, c, 14, 0.4, 0.35, -2, 0.12, dir);
+    g.particles.emit(muzzle.x, muzzle.y, muzzle.z, 1, new THREE.Color(0xffffff), 12, 0.25, 0.2, -2, 0.08, dir);
+    let hit = false;
+    const tmp = new THREE.Vector3();
+    for (const e of g.enemies) {
+      if (e.dead) continue;
+      e.bodyCenter(tmp);
+      const to = tmp.clone().sub(origin);
+      const d = to.length();
+      if (d > w.range + e.bodyR) continue;
+      if (to.normalize().dot(fwd) < cone) continue;
+      if (!lineOfSight(g.level!, origin.x, origin.y, origin.z, tmp.x, tmp.y, tmp.z)) continue;
+      hit = true;
+      e.burnT = 2;
+      e.burnDps = Math.max(e.burnDps, dmg * 2.5);
+      this.hitEnemy(e, dmg, false, tmp.clone(), fwd, true);
+    }
+    if (hit) g.run!.stats.hits++;
+  }
+
 
   chainFrom(from: Enemy, dmg: number, count: number) {
     const done = new Set<number>([from.id]);
@@ -171,9 +242,15 @@ export class Combat {
   }
 
   applyDamage(e: Enemy, dmg: number, crit: boolean, head: boolean, point: THREE.Vector3, dir: THREE.Vector3 | null) {
-    if (e.dead) return;
+    if (e.dead || e.hidden) return;
     const s = this.g.stats;
     if (e.elite || e.kind === 'boss') dmg *= s.eliteDamage;
+    // variantes d'élite
+    if (e.affix === 'miroir' && e.mirrorT > 0) {
+      this.g.particles.emit(point.x, point.y, point.z, 4, new THREE.Color(0xc77dff), 3, 0.25, 0.1, 6);
+      return;
+    }
+    if (e.affix === 'blinde' && !head) dmg *= 0.6;
     const run = this.g.run!;
     const dealt = Math.min(dmg, e.hp);
     run.stats.damageDealt += dealt;
@@ -211,6 +288,11 @@ export class Combat {
     const cores = Math.round(e.cores * s.coreGain * (1 + run.floor * 0.08) * (0.8 + Math.random() * 0.4));
     this.g.loot.dropCores(e.pos.x, e.pos.z, cores);
     if (Math.random() < (e.elite ? 0.5 : 0.07)) this.g.loot.spawnPickup('health', e.pos.x, e.pos.z, 0);
+    if (this.g.arsenal.secondary && Math.random() < (e.elite ? 0.5 : 0.12)) this.g.loot.spawnPickup('ammo', e.pos.x + 0.5, e.pos.z, 0);
+    if (Math.random() < (e.elite ? 0.25 : 0.04)) this.g.loot.spawnPickup('grenade', e.pos.x - 0.5, e.pos.z, 0);
+    if (e.affix === 'volatile') this.g.hazards.blast(e.pos.x, e.pos.z, 3.8, 0.9, e.dmg * 2.2, 0xff5a1f, e.name, false);
+    // un kamikaze abattu explose quand même (et blesse ses alliés)
+    if (e.kind === 'kamikaze' && e.windup <= 0) this.g.hazards.blast(e.pos.x, e.pos.z, 3.0, 0.2, e.dmg * 0.6, e.shotColor, e.name, true);
     if (s.killHeal > 0) this.heal(s.killHeal, true);
     if (s.killResetCd > 0) p.abilityT = Math.max(0, p.abilityT - p.abilityMax * s.killResetCd);
     if (s.killExplode > 0 && e.kind !== 'boss') this.explosion(c, 3.5, e.maxHp * s.killExplode, new THREE.Color('#ff8a3d'), true);

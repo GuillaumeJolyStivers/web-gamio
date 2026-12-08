@@ -92,6 +92,8 @@ body.touch #prompt { display: none; }
 #ammocount { font-size: 38px; line-height: 1; color: #fff; text-shadow: 0 0 10px rgba(37, 216, 255, 0.5); }
 #ammocount.low { color: var(--bad); }
 #ammomax { font-size: 16px; color: var(--dim); }
+#otherweapon { color: #6a7890 !important; }
+#grenades { color: #ff5a1f !important; letter-spacing: 2px; font-size: 12px !important; }
 #ammo small, #ability small { display: block; font-size: 11px; color: var(--dim); }
 #ability { position: relative; width: 64px; text-align: center; }
 #ability svg { width: 52px; height: 52px; transform: rotate(-90deg); }
@@ -131,10 +133,13 @@ body:has(#screen:not(.on)) #mute { bottom: auto; top: 14px; right: 176px; }
 #knob { position: absolute; left: 30px; top: 30px; width: 46px; height: 46px; border-radius: 50%; background: rgba(37, 216, 255, 0.35); border: 2px solid rgba(37, 216, 255, 0.8); }
 .tbtn { position: absolute; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); background: rgba(10, 14, 24, 0.5); color: #fff; font: 700 13px var(--mono); touch-action: none; }
 .tbtn.down { background: rgba(37, 216, 255, 0.4); }
-#t-fire { right: 28px; bottom: 120px; width: 84px; height: 84px; border-color: rgba(255, 51, 85, 0.7); }
-#t-ability { right: 124px; bottom: 150px; width: 58px; height: 58px; border-color: rgba(37, 216, 255, 0.7); }
-#t-reload { right: 120px; bottom: 82px; width: 46px; height: 46px; }
-#t-jump { right: 40px; bottom: 216px; width: 52px; height: 52px; font-size: 20px; }
+#t-fire { right: 24px; bottom: 100px; width: 84px; height: 84px; border-color: rgba(255, 51, 85, 0.7); }
+#t-jump { right: 40px; bottom: 200px; width: 52px; height: 52px; font-size: 20px; }
+#t-ability { right: 122px; bottom: 150px; width: 58px; height: 58px; border-color: rgba(37, 216, 255, 0.7); }
+#t-reload { right: 128px; bottom: 80px; width: 46px; height: 46px; }
+#t-swap { right: 186px; bottom: 80px; width: 46px; height: 46px; font-size: 18px; }
+#t-grenade { right: 190px; bottom: 152px; width: 50px; height: 50px; border-color: rgba(255, 90, 31, 0.7); font-size: 11px; }
+#t-slide { right: 244px; bottom: 80px; width: 46px; height: 46px; font-size: 18px; }
 #t-pause { right: 14px; top: 176px; width: 42px; height: 42px; font-size: 12px; }
 #t-map { right: 64px; top: 176px; width: 42px; height: 42px; font-size: 16px; }
 #t-ability { background: conic-gradient(rgba(37, 216, 255, 0.35) calc(var(--cd, 1) * 360deg), rgba(10, 14, 24, 0.5) 0); }
@@ -334,8 +339,9 @@ table.xp tr.total td:last-child { color: var(--good); }
   #topright #minimap { width: 90px; height: 90px; }
   #t-pause { top: 12px; right: 118px; }
   #t-map { top: 12px; right: 168px; }
-  #t-fire { bottom: 70px; }
-  #t-ability { bottom: 100px; }
-  #t-reload { bottom: 30px; }
-  #t-jump { bottom: 160px; }
+  #t-fire { bottom: 80px; }
+  #t-jump { bottom: 172px; }
+  #t-ability { bottom: 104px; }
+  #t-grenade { bottom: 108px; }
+  #t-reload, #t-swap, #t-slide { bottom: 34px; }
 }

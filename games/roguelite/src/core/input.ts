@@ -50,6 +50,10 @@ export class Input {
       if (e.button === 2) this.mouseRight = false;
     });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('wheel', e => {
+      if (this.locked) this.pressed.add('Wheel');
+      e.preventDefault();
+    }, { passive: false });
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;

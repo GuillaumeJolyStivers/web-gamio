@@ -3,7 +3,8 @@
 type Sfx =
   | 'rifle' | 'rail' | 'arc' | 'reload' | 'empty' | 'hit' | 'crit' | 'kill' | 'hurt'
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
-  | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint';
+  | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
+  | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide';
 
 export interface Vec3 {
   x: number;
@@ -137,7 +138,7 @@ export class Audio {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     // limite de répétition pour éviter la saturation
-    const minGap: Partial<Record<Sfx, number>> = { hit: 0.03, enemyShot: 0.04, core: 0.04, hurt: 0.08, kill: 0.03 };
+    const minGap: Partial<Record<Sfx, number>> = { plasma: 0.06, minigun: 0.05, hit: 0.03, enemyShot: 0.04, core: 0.04, hurt: 0.08, kill: 0.03 };
     const gap = minGap[s] ?? 0;
     if (gap && now - (this.last[s] ?? 0) < gap) return;
     this.last[s] = now;
@@ -218,6 +219,31 @@ export class Audio {
         this.tone('sawtooth', 55, 40, 2, 0.35 * v);
         this.tone('sawtooth', 58, 41, 2, 0.3 * v);
         this.noise(2, 0.2 * v, 'lowpass', 400, 60, 1);
+        break;
+      case 'shotgun':
+        this.noise(0.25, 0.8 * v, 'lowpass', 2600, 150, 0.8);
+        this.tone('sine', 120, 40, 0.2, 0.45 * v);
+        break;
+      case 'launcher':
+        this.noise(0.15, 0.4 * v, 'bandpass', 900, 300, 2);
+        this.tone('square', 220, 90, 0.18, 0.15 * v);
+        break;
+      case 'plasma':
+        this.noise(0.08, 0.15 * v, 'bandpass', 1200 + Math.random() * 600, 700, 3);
+        break;
+      case 'minigun':
+        this.noise(0.05, 0.3 * v, 'lowpass', 3600, 600, 1);
+        this.tone('square', 160, 90, 0.04, 0.08 * v);
+        break;
+      case 'throw':
+        this.noise(0.15, 0.2 * v, 'bandpass', 700, 2500, 2);
+        break;
+      case 'swap':
+        this.noise(0.05, 0.2 * v, 'highpass', 2500, 2500, 1);
+        this.noise(0.05, 0.25 * v, 'highpass', 1800, 1800, 1, 0.12);
+        break;
+      case 'slide':
+        this.noise(0.4, 0.25 * v, 'lowpass', 1500, 300, 1);
         break;
       case 'step':
         this.noise(0.06, 0.12 * v, 'lowpass', 700 + Math.random() * 300, 150, 1);

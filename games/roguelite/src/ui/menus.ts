@@ -6,6 +6,7 @@ import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
 import type { EnemyKind } from '../world/levelgen';
 import { RARITY_COLORS, RARITY_NAMES, implantById, type ImplantDef } from '../data/implants';
 import { LOGS, type PactDef, type ShopOffer } from '../data/run-events';
+import { weaponById } from '../data/weapons';
 import { availablePoints, buyNode, computeStats, extractionBonus, formatTime, nodeState, resetTree } from '../core/progression';
 import { loadRun, resetAll, saveMeta, clearRun, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/save';
 import { audio } from '../core/audio';
@@ -177,7 +178,7 @@ export class Menus {
     const tabs = `<div class="tabs">
       ${CLASSES.map(c => `<button class="tab ${this.hangarTab === 'arbre' && this.selClass === c.id ? 'sel' : ''}" data-tabclass="${c.id}" style="--c:${c.color}">${c.name} <small>niv. ${meta.classes[c.id].level}</small></button>`).join('')}
       <button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>
-      <button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${Object.keys(meta.codex).length}/15</small></button>
+      <button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${Object.keys(meta.codex).length}/21</small></button>
     </div>`;
     const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.artifactsHtml();
     this.show(`<div class="panel wide">${tabs}${body}<div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
@@ -303,15 +304,15 @@ export class Menus {
 
   private codexHtml() {
     const meta = this.game.meta;
-    const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', 'boss'];
-    const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', boss: 'Boss' };
+    const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', kamikaze: 'Kamikaze', sniper: 'Tireur d\'élite', shielder: 'Bouclier', summoner: 'Invocateur', boss: 'Boss' };
     const zones = ZONES.map(z => {
       const open = meta.unlocked.includes(z.id);
+      const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra, 'boss'];
       const beasts = kinds.map(k => {
         const n = meta.codex[`${z.id}:${k}`];
-        const name = k === 'boss' ? z.boss : z.enemies[k];
+        const name = k === 'boss' ? z.boss : z.enemies[k] ?? k;
         if (n === undefined) return `<div class="beast locked"><b>???</b><small>${kindLabel[k]} — pas encore rencontré</small></div>`;
-        const e = BESTIARY[z.id][k];
+        const e = BESTIARY[z.id][k] ?? { lore: '', tip: '' };
         return `<div class="beast" style="--c:${k === 'boss' ? z.neon2 : z.neon}"><b>${esc(name)}</b><small class="kind">${kindLabel[k]} · ${n} éliminé${n > 1 ? 's' : ''}</small><p>${esc(e.lore)}</p><p class="tip">▸ ${esc(e.tip)}</p></div>`;
       }).join('');
       return `<section class="codex-zone" style="--c:${z.neon}">
@@ -520,9 +521,10 @@ export class Menus {
       const c = cores();
       const cards = offers.map((o, k) => {
         const imp = o.kind === 'implant' && o.id ? implantById(o.id) : null;
-        const color = imp ? RARITY_COLORS[imp.rarity] : o.kind === 'heal' ? '#3dff8b' : '#7df9ff';
+        const wdef = o.kind === 'weapon' && o.id ? weaponById(o.id) : null;
+        const color = imp ? RARITY_COLORS[imp.rarity] : wdef ? wdef.color ?? '#fff' : o.kind === 'heal' ? '#3dff8b' : '#7df9ff';
         return `<button class="card implant ${o.sold ? 'locked' : ''}" data-buy="${k}" style="--c:${color}" ${o.sold || c < o.price ? 'disabled' : ''}>
-          <small class="rar">${imp ? RARITY_NAMES[imp.rarity] : 'Service'}</small><b>${esc(o.name)}</b><p>${esc(o.desc)}</p>
+          <small class="rar">${imp ? RARITY_NAMES[imp.rarity] : wdef ? 'Arme' : 'Service'}</small><b>${esc(o.name)}</b><p>${esc(o.desc)}</p>
           <span class="price">${o.sold ? 'Vendu' : `<span class="core">◆ ${o.price}</span>`}</span></button>`;
       }).join('');
       this.show(`<div class="panel wide">

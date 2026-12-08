@@ -5,18 +5,45 @@ import { hashSeed, Rng } from '../core/rng';
 import { markLooted, saveMeta } from '../core/save';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL } from '../data/artifacts';
 import { collideCircle } from '../world/physics';
+import { GRENADE, SECONDARY_WEAPONS, weaponById } from '../data/weapons';
 
 // Objets : soins, noyaux, artefacts.
 export class Loot {
   constructor(private g: Game) {}
 
-  spawnPickup(kind: Pickup['kind'], x: number, z: number, value: number) {
+  spawnPickup(kind: Pickup['kind'], x: number, z: number, value: number, opts?: { wid?: string; level?: number }) {
     let mesh: THREE.Object3D;
     if (kind === 'health') {
       const g = new THREE.Group();
       const m = new THREE.MeshBasicMaterial({ color: 0x3dff8b });
       g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.16), m));
       g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), m));
+      mesh = g;
+    } else if (kind === 'weapon') {
+      // caisse d'arme : boîtier + hologramme de l'arme
+      const g = new THREE.Group();
+      const def = weaponById(opts?.wid ?? '') ?? SECONDARY_WEAPONS[0];
+      const glow = new THREE.MeshBasicMaterial({ color: def.color ?? '#ffffff' });
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.5), new THREE.MeshStandardMaterial({ color: 0x20262f, metalness: 0.5, roughness: 0.6 }));
+      box.position.y = -0.45;
+      const holo = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.12), glow);
+      holo.name = 'gem';
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.02, 4, 24), glow);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -0.25;
+      g.add(box, holo, ring);
+      mesh = g;
+    } else if (kind === 'ammo' || kind === 'grenade') {
+      const g = new THREE.Group();
+      const c = kind === 'ammo' ? 0xffd400 : 0xff5a1f;
+      const m = new THREE.MeshBasicMaterial({ color: c });
+      if (kind === 'ammo') {
+        for (let k = 0; k < 3; k++) {
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), m);
+          b.position.x = (k - 1) * 0.12;
+          g.add(b);
+        }
+      } else g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), m));
       mesh = g;
     } else if (kind === 'data') {
       const g = new THREE.Group();
@@ -52,8 +79,26 @@ export class Loot {
     const y = kind === 'artifact' ? 1.3 : kind === 'core' ? 0.6 : 0.7;
     mesh.position.set(x, y, z);
     this.g.scene.add(mesh);
-    this.g.pickups.push({ mesh, kind, x, z, y, value, t: Math.random() * 6 });
+    this.g.pickups.push({ mesh, kind, x, z, y, value, t: Math.random() * 6, wid: opts?.wid, level: opts?.level });
     return this.g.pickups[this.g.pickups.length - 1];
+  }
+
+  /** Équipe l'arme au sol ; l'ancienne arme secondaire est déposée à sa place. */
+  takeWeapon(pk: Pickup) {
+    const def = weaponById(pk.wid ?? '');
+    if (!def) return;
+    const old = this.g.arsenal.equip(def, pk.level ?? 1);
+    this.g.scene.remove(pk.mesh);
+    this.g.pickups.splice(this.g.pickups.indexOf(pk), 1);
+    if (old) this.spawnPickup('weapon', pk.x, pk.z, 0, { wid: old.def.id, level: old.level });
+    this.g.hud.notify(`<b>${def.name}</b> niv. ${pk.level ?? 1}<br>${def.desc ?? ''}`, def.color ?? '#ffffff', 3.5);
+  }
+
+  /** Arme au sol à portée (pour l'invite d'échange). */
+  nearWeapon(): Pickup | null {
+    const p = this.g.p.pos;
+    for (const pk of this.g.pickups) if (pk.kind === 'weapon' && Math.hypot(pk.x - p.x, pk.z - p.z) < 1.6) return pk;
+    return null;
   }
 
   dropCores(x: number, z: number, n: number) {
@@ -147,6 +192,18 @@ export class Loot {
           this.collectArtifact();
         } else if (pk.kind === 'data') {
           this.g.ev.onDataPicked();
+        } else if (pk.kind === 'weapon') {
+          // ramassage automatique seulement si l'emplacement est libre
+          if (!this.g.arsenal.secondary) this.takeWeapon(pk);
+          continue;
+        } else if (pk.kind === 'ammo') {
+          if (!this.g.arsenal.addAmmo(1)) continue;
+          audio.play('reload');
+          this.g.hud.notify('+1 chargeur de réserve', '#ffd400', 1.5);
+        } else if (pk.kind === 'grenade') {
+          if (this.g.arsenal.grenades >= GRENADE.maxCharges) continue;
+          this.g.arsenal.grenades++;
+          audio.play('pickup');
         } else {
           const v = Math.max(1, Math.round(pk.value * (pk.kind === 'cores' ? this.g.stats.coreGain : 1)));
           run.stats.cores += v;

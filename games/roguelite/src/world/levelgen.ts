@@ -11,7 +11,7 @@ export const enum Cell {
 
 export const CRATE_HEIGHT = 1.15;
 
-export type EnemyKind = 'rusher' | 'gunner' | 'flyer' | 'heavy' | 'boss';
+export type EnemyKind = 'rusher' | 'gunner' | 'flyer' | 'heavy' | 'kamikaze' | 'sniper' | 'shielder' | 'summoner' | 'boss';
 export type RoomType = 'start' | 'exit' | 'combat' | 'loot' | 'vault' | 'boss' | 'shop' | 'challenge' | 'altar' | 'terminal';
 export type SpecialKind = 'shop' | 'challenge' | 'altar' | 'terminal';
 
@@ -40,7 +40,7 @@ export interface Spawn {
   room: number;
 }
 
-export type PickupKind = 'health' | 'cores' | 'artifact' | 'data';
+export type PickupKind = 'health' | 'cores' | 'artifact' | 'data' | 'weapon' | 'ammo' | 'grenade';
 
 export interface PickupSpawn {
   x: number;
@@ -75,6 +75,7 @@ export interface GenOptions {
   enemyMult?: number;
   eliteMult?: number;
   rusherBias?: number;
+  extraKinds?: EnemyKind[]; // ennemis propres à la zone
 }
 
 export function cellCenter(i: number, j: number) {
@@ -363,9 +364,10 @@ function tryGenerate(opts: GenOptions): Level | null {
       for (let i = r.x; i < r.x + r.w; i++) if (cells[j * w + i] === Cell.Floor) out.push({ i, j });
     return rng.shuffle(out);
   };
-  const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy'];
+  const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...(opts.extraKinds ?? [])];
   const weight = (k: EnemyKind) => {
     const f = opts.floor;
+    if (opts.extraKinds?.includes(k)) return f >= 3 ? 7 + f * 0.8 : f >= 2 ? 5 : 0;
     if (k === 'rusher') return 34;
     if (k === 'gunner') return 34;
     if (k === 'flyer') return f >= 2 ? 18 + f : 0;
@@ -395,6 +397,8 @@ function tryGenerate(opts: GenOptions): Level | null {
       spawns.push({ ...at(c), kind, elite: r.type === 'vault' ? n < 2 : rng.chance(eliteChance * (opts.eliteMult ?? 1)), room: r.id });
     }
     if (r.type === 'loot' && free.length > 3) {
+      if (opts.floor >= 2 && rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: 'weapon' });
+      if (rng.chance(0.5)) pickups.push({ ...at(free.pop()!), kind: rng.chance(0.5) ? 'ammo' : 'grenade' });
       pickups.push({ ...at(free.pop()!), kind: 'health' });
       pickups.push({ ...at(free.pop()!), kind: 'cores' });
       if (rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: 'health' });

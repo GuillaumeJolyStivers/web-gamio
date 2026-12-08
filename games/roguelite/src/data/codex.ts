@@ -8,7 +8,7 @@ export interface BeastEntry {
   tip: string;
 }
 
-export const BESTIARY: Record<ZoneId, Record<EnemyKind, BeastEntry>> = {
+export const BESTIARY: Record<ZoneId, Partial<Record<EnemyKind, BeastEntry>>> = {
   station: {
     rusher: {
       lore: 'Robot de maintenance à six pattes, reprogrammé par la Dérive pour « nettoyer » toute présence organique.',
@@ -28,7 +28,15 @@ export const BESTIARY: Record<ZoneId, Record<EnemyKind, BeastEntry>> = {
     },
     boss: {
       lore: 'IRIS, l\'intelligence qui administrait Kessler-9. Elle considère désormais chaque vivant comme une anomalie à corriger.',
-      tip: 'Anneaux de projectiles, rafales et orbes chercheurs. Appelle des renforts à 66 % et 33 % de PV.',
+      tip: 'Balayage laser rotatif (sautez ou mettez-vous à couvert), anneaux de projectiles, drones de soutien. Renforts à 66 % et 33 % de PV.',
+    },
+    sniper: {
+      lore: 'Drone d\'observation monté sur trépied, son canon électromagnétique perce les cloisons de service.',
+      tip: 'Un laser épais annonce son tir pendant plus d\'une seconde : sortez de sa ligne de mire.',
+    },
+    shielder: {
+      lore: 'Garde équipé d\'un bouclier anti-émeute en alliage de coque. Il avance sans jamais reculer.',
+      tip: 'Son bouclier bloque les tirs de face : contournez-le, visez les côtés ou utilisez explosions et grenades.',
     },
   },
   colonie: {
@@ -50,7 +58,15 @@ export const BESTIARY: Record<ZoneId, Record<EnemyKind, BeastEntry>> = {
     },
     boss: {
       lore: 'La Moissonneuse : la grande machine agricole de la colonie, transformée en sanctuaire mobile de la Dérive.',
-      tip: 'Charge en ligne droite puis frappe le sol : sortez du cercle rouge. Ses lames tournent sans fin.',
+      tip: 'Charge en ligne droite, pilonne la zone avec des obus de mortier (cercles rouges) et fait tourner ses lames au contact.',
+    },
+    kamikaze: {
+      lore: 'Un colon bardé de charges minières. Il ne marche pas : il court vers vous.',
+      tip: 'S\'arrête et clignote avant d\'exploser : reculez hors du cercle. Abattu à temps, il explose sur ses alliés.',
+    },
+    sniper: {
+      lore: 'Tireur embusqué sur les crêtes de rouille. Sa lunette brille dans la tempête.',
+      tip: 'Garde ses distances. Le long laser de visée laisse le temps de se mettre à couvert.',
     },
   },
   ruche: {
@@ -72,7 +88,15 @@ export const BESTIARY: Record<ZoneId, Record<EnemyKind, BeastEntry>> = {
     },
     boss: {
       lore: 'La Matrone, cœur pensant de la Ruche. Chaque œuf de la galerie porte un fragment de sa volonté.',
-      tip: 'Rapide en dernière phase et capable de charger. Elle invoque des tireurs quand elle faiblit.',
+      tip: 'S\'enfouit puis surgit sous vos pieds (cercle au sol), répand des flaques d\'acide et pond des larves.',
+    },
+    kamikaze: {
+      lore: 'Un bulbe gonflé de gaz, mû par des racines nerveuses. Il éclate au contact de la chaleur.',
+      tip: 'Rapide et fragile : abattez-le de loin. Son explosion blesse aussi les autres créatures.',
+    },
+    summoner: {
+      lore: 'La Pondeuse transporte des dizaines d\'œufs sur son dos et les dépose au rythme des combats.',
+      tip: 'Reste à l\'écart et pond des larves en continu : éliminez-la en priorité.',
     },
   },
 };

@@ -16,8 +16,10 @@ import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '
 import { IMPLANTS, type ImplantDef } from '../data/implants';
 import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { buildLevel, type LevelVisuals } from '../world/levelbuild';
-import { collideCircle, lineOfSight } from '../world/physics';
-import { Enemy, type EnemyCtx } from './enemies';
+import { collideCircle, lineOfSight, raycastWorld } from '../world/physics';
+import { AFFIXES, Enemy, type Affix, type EnemyCtx } from './enemies';
+
+const AFFIX_LIST = Object.keys(AFFIXES) as Affix[];
 import { Projectiles } from './projectiles';
 import { Beams, DamageNumbers, Debris, Decals, FlashLights, Particles } from './fx';
 import { ViewModel } from './viewmodel';
@@ -56,7 +58,9 @@ export interface GameEvents {
 
 export interface Pickup {
   mesh: THREE.Object3D;
-  kind: 'health' | 'cores' | 'artifact' | 'core' | 'data';
+  kind: 'health' | 'cores' | 'artifact' | 'core' | 'data' | 'weapon' | 'ammo' | 'grenade';
+  wid?: string; // arme au sol
+  level?: number;
   x: number;
   z: number;
   y: number;
@@ -78,6 +82,10 @@ import { Combat } from './combat';
 import { PlayerCtl } from './player';
 import { Loot } from './loot';
 import { Threats } from './threats';
+import { Arsenal } from './arsenal';
+import { Grenades } from './grenades';
+import { Hazards } from './hazards';
+import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
 import { finalizeStats } from '../core/stats';
@@ -122,6 +130,9 @@ export class Game {
   viewModel: ViewModel | null = null;
   threats: Threats;
   ev = new RunEvents(this);
+  arsenal = new Arsenal(this);
+  grenades = new Grenades(this);
+  hazards = new Hazards(this);
   gravityMul = 1;
   tutorial: Tutorial;
   floorT = 0;
@@ -310,6 +321,9 @@ export class Game {
     this.input.bindButton($('t-pause'), () => this.input.press('act:pause'));
     this.input.bindButton($('t-map'), () => this.input.press('act:map'));
     this.input.bindButton($('t-use'), () => this.input.press('act:interact'));
+    this.input.bindButton($('t-swap'), () => this.input.press('act:swap'));
+    this.input.bindButton($('t-grenade'), () => this.input.press('act:grenade'));
+    this.input.bindButton($('t-slide'), () => this.input.press('act:crouch'));
   }
 
   // ---------- Cycle de run
@@ -361,6 +375,8 @@ export class Game {
     this.threats.clear();
     this.tutorial.clear();
     this.ev.clear();
+    this.grenades.clear();
+    this.hazards.clear();
     this.boss = null;
     this.bossAlive = false;
     this.hud.boss(null);
@@ -389,6 +405,7 @@ export class Game {
       enemyMult: mod === 'horde' ? 1.5 : 1,
       rusherBias: mod === 'horde' ? 0.35 : 0,
       eliteMult: mod === 'elites' ? 2 : 1,
+      extraKinds: base.extra,
     });
     this.level = lvl;
     this.visuals = buildLevel(lvl, this.zone, seed);
@@ -419,11 +436,13 @@ export class Game {
     // ennemis
     const f = run.floor;
     const sc = floorScaling(f);
+    const affixRng = new Rng(hashSeed(run.seed, f, 'affix'));
     const hpMult = z.difficulty * sc.hp;
     const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg;
     for (const s of lvl.spawns) {
       const bossMult = s.kind === 'boss' ? sc.boss : 1;
       const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room);
+      if (s.elite && s.kind !== 'boss' && f >= 4) e.setAffix(affixRng.pick(s.kind === 'kamikaze' ? AFFIX_LIST.filter(a => a !== 'volatile') : AFFIX_LIST));
       this.enemies.push(e);
       this.scene.add(e.model.root);
       if (s.kind === 'boss') {
@@ -435,7 +454,8 @@ export class Game {
     const looted = run.looted?.includes(f) ?? false;
     for (const pk of lvl.pickups) {
       if (pk.kind === 'artifact' && looted) continue;
-      this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0);
+      const wid = pk.kind === 'weapon' ? SECONDARY_WEAPONS[Math.floor(new Rng(hashSeed(run.seed, f, pk.x, pk.z)).next() * SECONDARY_WEAPONS.length)].id : undefined;
+      this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0, { wid, level: f });
     }
     this.ev.setup();
 
@@ -448,8 +468,7 @@ export class Game {
     p.pitch = 0;
     p.hp = Math.max(1, run.hp * this.stats.maxHp);
     p.shield = this.stats.shieldMax;
-    p.mag = Math.max(1, Math.round(this.cls.weapon.mag * this.stats.magSize));
-    p.ammo = p.mag;
+    this.arsenal.init();
     p.reloadT = 0;
     p.fireT = 0;
     p.abilityMax = this.cls.ability.cooldown * this.stats.abilityCd;
@@ -464,6 +483,7 @@ export class Game {
 
     this.viewModel = new ViewModel(this.cls.weapon.kind, this.cls.color);
     this.vmCamera.add(this.viewModel.root);
+    this.hud.setGrenades(this.arsenal.grenades);
     this.muzzleLight.color.set(this.cls.color);
     this.vmMuzzleLight.color.set(this.cls.color);
 
@@ -487,6 +507,7 @@ export class Game {
 
     // sauvegarde de début d'étage
     run.hp = p.hp / this.stats.maxHp;
+    this.arsenal.save();
     saveRun(run);
 
     audio.startAmbient(z.style);
@@ -565,6 +586,7 @@ export class Game {
     const mod = this.ev.plan.modifier;
     if (mod) run.stats.bonusXp = (run.stats.bonusXp ?? 0) + Math.round(mod.xpBonus * 100 * run.floor);
     run.hp = this.p.hp / this.stats.maxHp;
+    this.arsenal.save();
     const z = this.zone;
     this.meta.best[z.id] = Math.max(this.meta.best[z.id] ?? 0, run.floor);
     saveMeta(this.meta);
@@ -667,6 +689,22 @@ export class Game {
     this.menuScene = g;
   }
 
+  /** Brûlures du lance-plasma : dégâts par paquets toutes les 0,3 s. */
+  updateBurns(dt: number) {
+    for (const e of this.enemies) {
+      if (e.dead || e.burnT <= 0) continue;
+      e.burnT -= dt;
+      e.burnAcc += dt;
+      if (e.burnAcc >= 0.3) {
+        e.burnAcc = 0;
+        this.combat.applyDamage(e, e.burnDps * 0.3, false, false, e.bodyCenter(new THREE.Vector3()), null);
+        const c = e.bodyCenter(new THREE.Vector3());
+        this.particles.emit(c.x, c.y, c.z, 3, new THREE.Color(0x39ff9f), 2, 0.4, 0.2, -3);
+      }
+      if (e.burnT <= 0) e.burnDps = 0;
+    }
+  }
+
   /** Repères de la carte : salles spéciales, téléporteurs, cible marquée. */
   mapMarks() {
     const col: Record<string, string> = { shop: '#ffd166', challenge: '#ff3355', altar: '#b44dff', terminal: '#25d8ff', teleport: '#7df9ff' };
@@ -683,6 +721,7 @@ export class Game {
     const sc = floorScaling(this.run!.floor);
     const e = new Enemy(kind, elite, this.zone, p.x, p.z, this.zone.difficulty * sc.hp, Math.pow(this.zone.difficulty, 0.75) * sc.dmg, -1);
     if (this.ev.plan.modifier?.id === 'overcharge') e.speed *= 1.25;
+    if (elite && this.run!.floor >= 4) e.setAffix(AFFIX_LIST[Math.floor(Math.random() * AFFIX_LIST.length)]);
     e.alert();
     e.spawnT = 0.5;
     this.enemies.push(e);
@@ -699,7 +738,7 @@ export class Game {
     this.ev.applyStats(s);
     this.stats = finalizeStats(s);
     if (old && this.p.hp > 0) this.p.hp = Math.min(this.stats.maxHp, this.p.hp * (this.stats.maxHp / old));
-    if (this.p.mag) this.p.mag = Math.max(1, Math.round(this.cls.weapon.mag * this.stats.magSize));
+    if (this.p.mag) this.arsenal.refreshMag();
     if (this.p.abilityMax) this.p.abilityMax = this.cls.ability.cooldown * this.stats.abilityCd;
   }
 
@@ -734,6 +773,10 @@ export class Game {
     if (this.ev.items.some(i => i.kind === 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 6)) t.hint('teleport', 'Téléporteur : il relie deux salles éloignées de l\'étage. Marchez dessus.');
     if (this.ev.plan.modifier) t.hint('modifier', 'Événement d\'étage actif (en jaune sous l\'objectif) : il change les règles mais rapporte plus d\'XP.');
     if (this.ev.plan.objective) t.hint('bonusobj', 'Objectif bonus (en jaune) : réussissez-le pour gagner de l\'XP et des noyaux supplémentaires.');
+    if (this.arsenal.secondary) t.hint('weapon2', `Arme secondaire équipée : <kbd>${keyName(this.meta.settings.keys.swap)}</kbd>, la molette ou <kbd>1</kbd>/<kbd>2</kbd> pour changer. Ses munitions sont limitées : les ennemis lâchent des chargeurs jaunes.`, 'Arme secondaire équipée : bouton <b>⇄</b> pour changer. Munitions limitées : ramassez les chargeurs jaunes.');
+    if (this.floorT > 20) t.hint('grenade', `<kbd>${keyName(this.meta.settings.keys.grenade)}</kbd> : lancer une grenade (3 max, orange sur le sol). Elle rebondit et explose au contact d'un ennemi.`, 'Bouton <b>GRN</b> : lancer une grenade (3 max).');
+    if (this.floorT > 45) t.hint('slide', `En sprint, <kbd>${keyName(this.meta.settings.keys.crouch)}</kbd> : glissade rapide. Sautez contre une caisse pour l'escalader.`, 'En sprint, bouton <b>⤓</b> : glissade. Sautez contre une caisse pour l\'escalader.');
+    if (this.enemies.some(e => e.active && e.affix && e.hasLos)) t.hint('affix', 'Élite à variante (halo coloré) : Blindé, Rapide, Volatile, Régénérant ou Miroir. Son nom indique sa particularité.');
     if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
   }
 
@@ -906,6 +949,9 @@ export class Game {
     this.threats.update(this.enemies, this.camera, eye, this.time);
     this.cullFar();
     this.player.updateTurrets(dt);
+    this.grenades.update(dt);
+    this.hazards.update(dt);
+    this.updateBurns(dt);
     this.loot.updatePickups(dt);
     this.updateLights(dt);
     this.particles.update(dt);
@@ -968,7 +1014,7 @@ export class Game {
       const ck = `${this.zone.id}:${e.kind}`;
       if (this.meta.codex[ck] === undefined) {
         this.meta.codex[ck] = 0;
-        this.hud.notify(`<b>Codex :</b> ${e.kind === 'boss' ? this.zone.boss : this.zone.enemies[e.kind as 'rusher']} ajouté au bestiaire`, this.zone.neon, 2.5);
+        this.hud.notify(`<b>Codex :</b> ${e.kind === 'boss' ? this.zone.boss : this.zone.enemies[e.kind]} ajouté au bestiaire`, this.zone.neon, 2.5);
       }
     }
 
@@ -985,6 +1031,10 @@ export class Game {
     this.hud.update(dt, {
       hp: p.hp, maxHp: s.maxHp, shield: p.shield, shieldMax: s.shieldMax,
       ammo: p.ammo, mag: p.mag, reloading: p.reloadT,
+      weapon: `${this.arsenal.weapon.name}${this.arsenal.level > 1 ? ` niv. ${this.arsenal.level}` : ''}`,
+      reserve: this.arsenal.reserve,
+      other: this.arsenal.secondary ? (this.arsenal.active === 0 ? this.arsenal.secondary.def.name : this.cls.weapon.name) : null,
+      grenades: this.arsenal.grenades,
       abilityReady: 1 - p.abilityT / p.abilityMax, abilityActive: p.abilityActiveT > 0,
       cores: run.stats.cores, time: run.stats.time, lowHp: p.hp / s.maxHp < 0.3,
     });
@@ -1059,6 +1109,25 @@ export class Game {
       },
       summon(kind: EnemyKind, x, z) {
         game.spawnEnemy(kind, x, z, false);
+      },
+      blast(x, z, radius, delay, dmg, color, source, hurtsEnemies) {
+        game.hazards.blast(x, z, radius, delay, dmg, color, source, hurtsEnemies);
+      },
+      pool(x, z, radius, duration, dps, color, source) {
+        game.hazards.pool(x, z, radius, duration, dps, color, source);
+      },
+      beam(a, b, color, width, life) {
+        game.beams.line(a, b, color, width, life);
+      },
+      wallDist(x, y, z, dx, dz, max) {
+        return raycastWorld(game.level!, x, y, z, dx, 0, dz, max, 0).dist;
+      },
+      vanish(e) {
+        // disparition sans butin (kamikaze qui explose)
+        e.dead = true;
+        e.hp = 0;
+        e.deadT = 2;
+        e.model.root.visible = false;
       },
       slam(e, radius, dmg) {
         game.combat.explosion(e.pos.clone().setY(0.5), radius, 0, new THREE.Color(game.zone.neon2), false);

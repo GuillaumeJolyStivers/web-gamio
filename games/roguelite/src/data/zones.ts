@@ -1,3 +1,5 @@
+import type { EnemyKind } from '../world/levelgen';
+
 export type ZoneId = 'station' | 'colonie' | 'ruche';
 
 export interface ZoneDef {
@@ -21,7 +23,8 @@ export interface ZoneDef {
   neon2: string;
   lamp: string;
   ambient: string;
-  enemies: { rusher: string; gunner: string; flyer: string; heavy: string };
+  enemies: Partial<Record<EnemyKind, string>>;
+  extra: EnemyKind[]; // ennemis propres à la zone
   boss: string;
   style: 'station' | 'colonie' | 'ruche';
 }
@@ -35,7 +38,8 @@ export const ZONES: ZoneDef[] = [
     fog: '#05070d', fogDensity: 0.045, sky: '#020308',
     floor: '#1a1f2b', floorLine: '#2d3648', wall: '#202838', wallLine: '#3a4660',
     neon: '#25d8ff', neon2: '#ff2e88', lamp: '#9fdcff', ambient: '#1c2a44',
-    enemies: { rusher: 'Rampeur de maintenance', gunner: 'Garde synthétique', flyer: 'Drone de sécurité', heavy: 'Unité de confinement' },
+    enemies: { rusher: 'Rampeur de maintenance', gunner: 'Garde synthétique', flyer: 'Drone de sécurité', heavy: 'Unité de confinement', sniper: 'Œil de veille', shielder: 'Garde anti-émeute' },
+    extra: ['sniper', 'shielder'],
     boss: 'Superviseur IRIS', style: 'station',
   },
   {
@@ -46,7 +50,8 @@ export const ZONES: ZoneDef[] = [
     fog: '#1a0d08', fogDensity: 0.04, sky: '#2a120a',
     floor: '#2b2420', floorLine: '#3d332c', wall: '#3a3230', wallLine: '#5a4a40',
     neon: '#ffae35', neon2: '#ff3b2e', lamp: '#ffc27a', ambient: '#3a2418',
-    enemies: { rusher: 'Colon contaminé', gunner: 'Pillard mercenaire', flyer: 'Sonde de prospection', heavy: 'Exo-foreuse' },
+    enemies: { rusher: 'Colon contaminé', gunner: 'Pillard mercenaire', flyer: 'Sonde de prospection', heavy: 'Exo-foreuse', kamikaze: 'Colon piégé', sniper: 'Tireur des crêtes' },
+    extra: ['kamikaze', 'sniper'],
     boss: 'La Moissonneuse', style: 'colonie',
   },
   {
@@ -57,7 +62,8 @@ export const ZONES: ZoneDef[] = [
     fog: '#03080a', fogDensity: 0.055, sky: '#010304',
     floor: '#121a16', floorLine: '#1e2c24', wall: '#16211c', wallLine: '#264034',
     neon: '#39ff9f', neon2: '#b44dff', lamp: '#7dffc4', ambient: '#0f2a20',
-    enemies: { rusher: 'Larve fouisseuse', gunner: 'Cracheur acide', flyer: 'Spore flottante', heavy: 'Gardien chitineux' },
+    enemies: { rusher: 'Larve fouisseuse', gunner: 'Cracheur acide', flyer: 'Spore flottante', heavy: 'Gardien chitineux', kamikaze: 'Bulbe explosif', summoner: 'Pondeuse' },
+    extra: ['kamikaze', 'summoner'],
     boss: 'La Matrone', style: 'ruche',
   },
 ];

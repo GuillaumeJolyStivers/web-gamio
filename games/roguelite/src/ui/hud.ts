@@ -15,6 +15,8 @@ export class Hud {
   private ammoCount = $('ammocount');
   private ammoMax = $('ammomax');
   private weaponName = $('weaponname');
+  private otherWeapon = $('otherweapon');
+  private grenadeEl = $('grenades');
   private abilityRing = $('abilityring') as unknown as SVGCircleElement;
   private abilityName = $('abilityname');
   private ability = $('ability');
@@ -61,6 +63,10 @@ export class Hud {
     $('abilitykey').textContent = abilityKey;
   }
 
+  setGrenades(n: number) {
+    this.text(this.grenadeEl, 'gren', '●'.repeat(n) + '○'.repeat(Math.max(0, 3 - n)));
+  }
+
   setObjective(t: string) {
     this.text(this.objective, 'obj', t);
   }
@@ -82,6 +88,7 @@ export class Hud {
   update(dt: number, s: {
     hp: number; maxHp: number; shield: number; shieldMax: number;
     ammo: number; mag: number; reloading: number;
+    weapon: string; reserve: number | null; other: string | null; grenades: number;
     abilityReady: number; abilityActive: boolean;
     cores: number; time: number; lowHp: boolean;
   }) {
@@ -96,7 +103,10 @@ export class Hud {
       this.text(this.shieldText, 'sh', `${Math.ceil(s.shield)}`);
     }
     this.text(this.ammoCount, 'ammo', s.reloading > 0 ? '…' : String(s.ammo));
-    this.text(this.ammoMax, 'mag', `/${s.mag}`);
+    this.text(this.ammoMax, 'mag', s.reserve === null ? `/${s.mag}` : `/${s.reserve}`);
+    this.text(this.weaponName, 'weapon', s.weapon);
+    this.text(this.otherWeapon, 'other', s.other ? `⇄ ${s.other}` : '');
+    this.setGrenades(s.grenades);
     this.ammoCount.classList.toggle('low', s.ammo <= Math.ceil(s.mag * 0.25));
     const C = 2 * Math.PI * 17;
     this.abilityRing.style.strokeDasharray = `${C}`;

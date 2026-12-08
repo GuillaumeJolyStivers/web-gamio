@@ -1,7 +1,7 @@
 import type { Stats, StatFn } from '../core/stats';
 
 export type ClassId = 'sentinelle' | 'spectre' | 'ingenieur';
-export type WeaponKind = 'rifle' | 'rail' | 'arc';
+export type WeaponKind = 'rifle' | 'rail' | 'arc' | 'shotgun' | 'launcher' | 'plasma' | 'minigun';
 export type AbilityId = 'shield' | 'dash' | 'turret';
 
 export interface WeaponDef {
@@ -16,6 +16,16 @@ export interface WeaponDef {
   auto: boolean;
   recoil: number;
   chain: number; // rebonds d'arc intégrés
+  id?: string;
+  pellets?: number; // fusil à pompe
+  reserve?: number; // chargeurs de réserve (armes secondaires)
+  projectileSpeed?: number; // lance-grenades
+  radius?: number; // rayon d'explosion
+  cone?: number; // demi-angle du lance-plasma
+  spinUp?: number; // secondes pour atteindre la cadence max (mitrailleuse)
+  moveSlow?: number; // ralentissement pendant le tir
+  color?: string;
+  desc?: string;
 }
 
 export interface SkillNode {

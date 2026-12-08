@@ -49,7 +49,8 @@ export class Threats {
       const dist = e.pos.distanceTo(eye);
       // laser de visée : l'ennemi charge son tir et voit le joueur
       const ranged = e.kind !== 'rusher';
-      const charging = ranged && e.hasLos && e.attackT < 0.6 && dist < e.def.range && e.burst === 0;
+      const ranged2 = ranged && e.kind !== 'kamikaze' && e.kind !== 'shielder' && e.kind !== 'summoner';
+      const charging = ranged2 && e.hasLos && e.attackT < e.aimWindow && dist < e.def.range && e.burst === 0;
       if (this.enabled && charging && nl < MAX_LASERS) {
         e.model.muzzle.getWorldPosition(this.m);
         const k = nl * 6;
@@ -59,7 +60,7 @@ export class Threats {
         this.laserPos[k + 3] = eye.x;
         this.laserPos[k + 4] = eye.y - 0.35;
         this.laserPos[k + 5] = eye.z;
-        const f = 1 - Math.max(0, e.attackT) / 0.6;
+        const f = 1 - Math.max(0, e.attackT) / e.aimWindow;
         const flick = 0.5 + 0.5 * Math.sin(time * 40);
         const c = e.shotColor;
         for (let j = 0; j < 2; j++) {

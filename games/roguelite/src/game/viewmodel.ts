@@ -14,6 +14,9 @@ export class ViewModel {
   private reloadT = 0;
   private reloadMax = 1;
   private sprintK = 0;
+  private raiseT = 0;
+  private spinner = new THREE.Group();
+  spinSpeed = 0;
   private castT = 0;
   private bobT = 0;
   private sway = new THREE.Vector2();
@@ -54,6 +57,44 @@ export class ViewModel {
       }
       add(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 6), dark, 0, 0.12, -0.2, Math.PI / 2);
       this.muzzle.position.set(0, 0.02, -1.0);
+    } else if (kind === 'shotgun') {
+      add(new THREE.BoxGeometry(0.11, 0.12, 0.45), body, 0, 0, -0.15);
+      add(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), dark, 0.025, 0.035, -0.6, Math.PI / 2);
+      add(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), dark, -0.025, 0.035, -0.6, Math.PI / 2);
+      add(new THREE.BoxGeometry(0.1, 0.07, 0.22), dark, 0, -0.05, -0.5);
+      add(new THREE.BoxGeometry(0.03, 0.02, 0.3), this.glow, 0, 0.075, -0.2);
+      add(new THREE.BoxGeometry(0.07, 0.17, 0.07), dark, 0, -0.13, 0.04, -0.3);
+      this.muzzle.position.set(0, 0.035, -0.86);
+    } else if (kind === 'launcher') {
+      add(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 10), body, 0, 0.02, -0.35, Math.PI / 2);
+      add(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10), this.glow, 0, 0.02, -0.66, Math.PI / 2);
+      add(new THREE.BoxGeometry(0.1, 0.1, 0.25), dark, 0, -0.06, -0.05);
+      add(new THREE.BoxGeometry(0.07, 0.17, 0.07), dark, 0, -0.15, 0.02, -0.3);
+      add(new THREE.BoxGeometry(0.03, 0.08, 0.04), dark, 0, 0.12, -0.2);
+      this.muzzle.position.set(0, 0.02, -0.72);
+    } else if (kind === 'plasma') {
+      add(new THREE.BoxGeometry(0.12, 0.13, 0.42), body, 0, 0, -0.18);
+      add(new THREE.SphereGeometry(0.04, 10, 8), this.glow, 0, 0.09, -0.12);
+      add(new THREE.ConeGeometry(0.07, 0.25, 8), dark, 0, 0, -0.5, -Math.PI / 2);
+      add(new THREE.TorusGeometry(0.06, 0.012, 4, 12), this.glow, 0, 0, -0.56);
+      add(new THREE.BoxGeometry(0.07, 0.17, 0.07), dark, 0, -0.14, 0.02, -0.3);
+      this.muzzle.position.set(0, 0, -0.66);
+    } else if (kind === 'minigun') {
+      add(new THREE.BoxGeometry(0.14, 0.14, 0.32), body, 0, 0, -0.1);
+      this.spinner.position.set(0, 0, -0.5);
+      this.gun.add(this.spinner);
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const g = new THREE.CylinderGeometry(0.018, 0.018, 0.5, 6);
+        g.rotateX(Math.PI / 2);
+        this.disposables.push(g);
+        const b = new THREE.Mesh(g, dark);
+        b.position.set(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0);
+        this.spinner.add(b);
+      }
+      add(new THREE.TorusGeometry(0.07, 0.015, 4, 12), this.glow, 0, 0, -0.62);
+      add(new THREE.BoxGeometry(0.07, 0.17, 0.07), dark, 0, -0.14, 0.02, -0.3);
+      this.muzzle.position.set(0, 0, -0.78);
     } else {
       add(new THREE.BoxGeometry(0.14, 0.14, 0.4), body, 0, 0, -0.15);
       add(new THREE.CylinderGeometry(0.07, 0.09, 0.2, 8), dark, 0, 0, -0.45, Math.PI / 2);
@@ -61,7 +102,7 @@ export class ViewModel {
         const a = (k / 3) * Math.PI * 2;
         add(new THREE.BoxGeometry(0.018, 0.018, 0.28), this.glow, Math.cos(a) * 0.06, Math.sin(a) * 0.06, -0.64);
       }
-      add(new THREE.SphereGeometry(0.035, 8, 6), this.glow, 0, 0.09, -0.1);
+      add(new THREE.SphereGeometry(0.025, 8, 6), this.glow, 0, 0.085, -0.1);
       add(new THREE.BoxGeometry(0.07, 0.17, 0.07), dark, 0, -0.14, 0.0, -0.3);
       this.muzzle.position.set(0, 0, -0.8);
     }
@@ -102,7 +143,15 @@ export class ViewModel {
     this.castT = 0.45;
   }
 
+  /** Animation de sortie de l'arme après un changement. */
+  raise() {
+    this.raiseT = 0.35;
+  }
+
   update(dt: number, moveSpeed: number, look: { x: number; y: number }, ready: number, sprint = false) {
+    this.raiseT = Math.max(0, this.raiseT - dt);
+    const raise = Math.pow(this.raiseT / 0.35, 2);
+    this.spinner.rotation.z += dt * this.spinSpeed * 40;
     this.sprintK += ((sprint ? 1 : 0) - this.sprintK) * Math.min(1, dt * 8);
     this.castT = Math.max(0, this.castT - dt);
     const cast = Math.sin((this.castT / 0.45) * Math.PI);
@@ -123,10 +172,10 @@ export class ViewModel {
     }
     this.gun.position.set(
       Math.sin(this.bobT) * bobA * (1 + this.sprintK) + this.sway.x - this.sprintK * 0.06,
-      Math.abs(Math.cos(this.bobT)) * bobA - reloadDip * 0.18 + this.sway.y - this.sprintK * 0.08 - cast * 0.22,
+      Math.abs(Math.cos(this.bobT)) * bobA - reloadDip * 0.18 + this.sway.y - this.sprintK * 0.08 - cast * 0.22 - raise * 0.45,
       this.recoil * 0.09 + this.sprintK * 0.04,
     );
-    this.gun.rotation.set(this.recoil * 0.25 + reloadDip * 0.6 - this.sprintK * 0.35 + cast * 0.5, this.sprintK * 0.7, reloadDip * 0.4 + this.sprintK * 0.25);
+    this.gun.rotation.set(this.recoil * 0.25 + reloadDip * 0.6 - this.sprintK * 0.35 + cast * 0.5 - raise * 0.8, this.sprintK * 0.7, reloadDip * 0.4 + this.sprintK * 0.25);
     for (const c of this.coil) c.scale.setScalar(0.6 + 0.4 * ready);
   }
 

@@ -26,7 +26,29 @@ const KINDS: Record<EnemyKind, KindDef> = {
   gunner: { hp: 60, speed: 3.3, dmg: 7, range: 24, cd: 2.0, radius: 0.45, bodyY: 1.15, bodyR: 0.5, headY: 1.78, headR: 0.24, headF: 0, hover: 0, prefer: 11, cores: 2 },
   flyer: { hp: 34, speed: 4.2, dmg: 9, range: 20, cd: 2.1, radius: 0.5, bodyY: 0, bodyR: 0.6, headY: 0, headR: 0.22, headF: 0.35, hover: 2.6, prefer: 8, cores: 2 },
   heavy: { hp: 230, speed: 2.3, dmg: 6, range: 15, cd: 2.5, radius: 0.8, bodyY: 1.6, bodyR: 1.0, headY: 2.45, headR: 0.32, headF: 0.05, hover: 0, prefer: 7, cores: 5 },
+  kamikaze: { hp: 30, speed: 7.6, dmg: 24, range: 2.6, cd: 1, radius: 0.42, bodyY: 0.65, bodyR: 0.55, headY: 0.75, headR: 0.26, headF: 0.35, hover: 0, prefer: 0, cores: 1 },
+  sniper: { hp: 55, speed: 2.8, dmg: 26, range: 48, cd: 3.6, radius: 0.45, bodyY: 1.2, bodyR: 0.5, headY: 1.85, headR: 0.24, headF: 0, hover: 0, prefer: 22, cores: 3 },
+  shielder: { hp: 130, speed: 2.7, dmg: 15, range: 2.3, cd: 1.2, radius: 0.6, bodyY: 1.15, bodyR: 0.6, headY: 1.8, headR: 0.25, headF: 0, hover: 0, prefer: 0, cores: 3 },
+  summoner: { hp: 95, speed: 2.2, dmg: 6, range: 30, cd: 6, radius: 0.7, bodyY: 1.1, bodyR: 0.8, headY: 1.5, headR: 0.3, headF: 0.6, hover: 0, prefer: 17, cores: 4 },
   boss: { hp: 1800, speed: 2.4, dmg: 12, range: 40, cd: 2.2, radius: 1.6, bodyY: 3, bodyR: 2.0, headY: 3, headR: 0.75, headF: 1.0, hover: 0, prefer: 12, cores: 60 },
+};
+
+export type Affix = 'blinde' | 'rapide' | 'volatile' | 'regen' | 'miroir';
+
+export const AFFIXES: Record<Affix, { name: string; color: number; desc: string }> = {
+  blinde: { name: 'Blindé', color: 0x8d99ae, desc: '-40 % de dégâts reçus, sauf à la tête' },
+  rapide: { name: 'Rapide', color: 0x7df9ff, desc: '+40 % de vitesse et de cadence' },
+  volatile: { name: 'Volatile', color: 0xff5a1f, desc: 'Explose à sa mort : éloignez-vous' },
+  regen: { name: 'Régénérant', color: 0x3dff8b, desc: 'Se soigne s\'il n\'est pas touché pendant 2 s' },
+  miroir: { name: 'Miroir', color: 0xc77dff, desc: 'Bouclier d\'invulnérabilité périodique' },
+};
+
+type BossPattern = 'ring' | 'burst' | 'charge' | 'homing' | 'fan' | 'laser' | 'drones' | 'mortar' | 'blades' | 'acid' | 'larvae' | 'burrow';
+
+const BOSS_PATTERNS: Record<'station' | 'colonie' | 'ruche', BossPattern[]> = {
+  station: ['ring', 'laser', 'burst', 'drones', 'homing', 'laser', 'fan'],
+  colonie: ['charge', 'mortar', 'fan', 'blades', 'charge', 'mortar', 'burst'],
+  ruche: ['acid', 'larvae', 'burrow', 'ring', 'acid', 'burst', 'burrow'],
 };
 
 export interface EnemyCtx {
@@ -40,6 +62,11 @@ export interface EnemyCtx {
   shoot(from: THREE.Vector3, dir: THREE.Vector3, speed: number, dmg: number, color: THREE.ColorRepresentation, size?: number, homing?: number): void;
   melee(e: Enemy, dmg: number): void;
   summon(kind: EnemyKind, x: number, z: number): void;
+  blast(x: number, z: number, radius: number, delay: number, dmg: number, color: THREE.ColorRepresentation, source: string, hurtsEnemies?: boolean): void;
+  pool(x: number, z: number, radius: number, duration: number, dps: number, color: THREE.ColorRepresentation, source: string): void;
+  vanish(e: Enemy): void;
+  beam(a: THREE.Vector3, b: THREE.Vector3, color: THREE.ColorRepresentation, width: number, life: number): void;
+  wallDist(x: number, y: number, z: number, dx: number, dz: number, max: number): number;
   slam(e: Enemy, radius: number, dmg: number): void;
   onBossPhase(e: Enemy, phase: number): void;
 }
@@ -51,6 +78,23 @@ let nextId = 1;
 export class Enemy {
   static flashStrength = 0.55;
   marked = false;
+  burnT = 0;
+  burnDps = 0;
+  burnAcc = 0;
+  summoned = 0;
+  hidden = false;
+  shieldHp = 0;
+  sweepT = 0;
+  sweepA = 0;
+  sweepDir = 1;
+  sweepTick = 0;
+  burrowT = 0;
+  burrowTo: { x: number; z: number } | null = null;
+  affix: Affix | null = null;
+  mirrorT = 0;
+  mirrorCd = 4;
+  sinceHit = 99;
+  private bubble: THREE.Mesh | null = null;
   id = nextId++;
   def: KindDef;
   model: EnemyModel;
@@ -103,12 +147,13 @@ export class Enemy {
     this.dmg = this.def.dmg * dmgMult * (elite && kind !== 'boss' ? 1.3 : 1);
     this.speed = this.def.speed * (elite ? 1.08 : 1) * (0.92 + Math.random() * 0.16);
     this.model = buildEnemyModel(kind, zone, elite);
+    if (kind === 'shielder') this.shieldHp = this.maxHp * 0.9;
     this.model.root.scale.setScalar(this.scale);
     this.pos.set(x, this.def.hover, z);
     this.model.root.position.copy(this.pos);
     this.yaw = Math.random() * Math.PI * 2;
     this.attackT = 0.5 + Math.random() * this.def.cd;
-    this.name = kind === 'boss' ? zone.boss : zone.enemies[kind];
+    this.name = kind === 'boss' ? zone.boss : zone.enemies[kind] ?? kind;
     if (elite && kind !== 'boss') this.name += ' (élite)';
     this.shotColor = new THREE.Color(kind === 'boss' ? zone.neon2 : zone.style === 'ruche' ? '#9dff3a' : zone.style === 'colonie' ? '#ff7b2e' : '#ff2e6a');
   }
@@ -161,6 +206,23 @@ export class Enemy {
       m.root.scale.setScalar(this.scale * (k < 1 ? 0.2 + 0.8 * (1 - Math.pow(1 - k, 3)) * 1.08 : 1));
     }
     if (this.twitch > 0) this.twitch = Math.max(0, this.twitch - dt);
+    this.sinceHit += dt;
+    if (this.affix === 'regen' && this.sinceHit > 2 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.04 * dt);
+    if (this.affix === 'rapide') this.attackT -= dt * 0.4;
+    if (this.affix === 'miroir' && this.active) {
+      if (this.mirrorT > 0) this.mirrorT -= dt;
+      else {
+        this.mirrorCd -= dt;
+        if (this.mirrorCd <= 0) {
+          this.mirrorT = 1.8;
+          this.mirrorCd = 5;
+        }
+      }
+      if (this.bubble) {
+        this.bubble.visible = this.mirrorT > 0;
+        (this.bubble.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.1 * Math.sin(this.animT * 20);
+      }
+    }
     if (this.flashT > 0) {
       this.flashT -= dt;
       const on = this.flashT > 0;
@@ -283,7 +345,8 @@ export class Enemy {
     } else if (!this.flowDir(ctx, desired)) {
       if (this.hasLos) desired.copy(toP);
     }
-    if (this.kind === 'rusher' && dist < this.def.range * 0.8) desired.set(0, 0, 0);
+    if ((this.kind === 'rusher' || this.kind === 'shielder') && dist < this.def.range * 0.8) desired.set(0, 0, 0);
+    if (this.kind === 'kamikaze' && this.windup > 0) desired.set(0, 0, 0);
     const spd = this.speed * (this.stagger > 0 ? 0.25 : 1) * (this.windup > 0 ? 0.2 : 1);
     if (desired.lengthSq() > 1) desired.normalize();
     const accel = 10;
@@ -313,6 +376,42 @@ export class Enemy {
       }
       return;
     }
+    if (this.kind === 'kamikaze') {
+      // s'arrête, clignote puis explose (le cercle au sol l'annonce)
+      if (this.windup > 0) {
+        this.windup -= dt;
+        if (this.windup <= 0) ctx.vanish(this);
+        return;
+      }
+      if (dist < this.def.range) {
+        this.windup = 0.75;
+        ctx.blast(this.pos.x, this.pos.z, 3.6, 0.75, this.dmg, this.shotColor, this.name, true);
+      }
+      return;
+    }
+    if (this.kind === 'shielder') {
+      if (this.windup > 0) {
+        this.windup -= dt;
+        if (this.windup <= 0 && dist < this.def.range + 0.6) ctx.melee(this, this.dmg);
+        return;
+      }
+      if (dist < this.def.range && this.attackT <= 0) {
+        this.windup = 0.4;
+        this.attackT = this.def.cd;
+      }
+      return;
+    }
+    if (this.kind === 'summoner') {
+      if (this.attackT <= 0 && this.hasLos && dist < this.def.range && this.summoned < 6) {
+        this.attackT = this.def.cd * (0.8 + Math.random() * 0.4);
+        for (let k = 0; k < 2; k++) {
+          const a = Math.random() * Math.PI * 2;
+          ctx.summon('rusher', this.pos.x + Math.cos(a) * 1.6, this.pos.z + Math.sin(a) * 1.6);
+          this.summoned++;
+        }
+      }
+      return;
+    }
     if (this.kind === 'rusher') {
       if (this.windup > 0) {
         this.windup -= dt;
@@ -325,6 +424,8 @@ export class Enemy {
       }
       return;
     }
+    // pas de tir sans visée préalable : la ligne de vue réarme le télégraphe
+    if (!this.hasLos) this.attackT = Math.max(this.attackT, this.aimWindow);
     if (!this.hasLos || dist > this.def.range || this.attackT > 0) return;
     this.attackT = this.def.cd * (0.8 + Math.random() * 0.4);
     if (this.kind === 'gunner') {
@@ -337,7 +438,42 @@ export class Enemy {
       this.fireAt(ctx, 0.02, 11, 0.8, 0.8);
     } else if (this.kind === 'heavy') {
       for (let k = -2; k <= 2; k++) this.fireAt(ctx, 0.02, 17, 0.55, 0, k * 0.11);
+    } else if (this.kind === 'sniper') {
+      // tir unique très rapide, précédé d'une longue visée (voir Threats)
+      this.fireAt(ctx, 0.004, 70, 0.4);
     }
+  }
+
+  /** Balayage laser d'IRIS : avertissement puis rayon tournant. */
+  private updateSweep(ctx: EnemyCtx) {
+    const dt = ctx.dt;
+    const total = 3.4 + this.phase * 0.6;
+    const warm = total - this.sweepT < 0.9;
+    this.sweepT -= dt;
+    if (!warm) this.sweepA += this.sweepDir * dt * (0.9 + this.phase * 0.2);
+    const from = new THREE.Vector3(this.pos.x, 1.0, this.pos.z);
+    const dx = Math.sin(this.sweepA);
+    const dz = Math.cos(this.sweepA);
+    const len = ctx.wallDist(from.x, 1.0, from.z, dx, dz, 40);
+    const to = new THREE.Vector3(from.x + dx * len, 1.0, from.z + dz * len);
+    ctx.beam(from, to, warm ? 0xff8899 : this.shotColor, warm ? 0.02 : 0.14, 0.05);
+    if (warm) return;
+    // dégâts si le joueur coupe le rayon (sauter au-dessus l'évite)
+    const px = ctx.player.x - from.x;
+    const pz = ctx.player.z - from.z;
+    const along = px * dx + pz * dz;
+    const perp = Math.abs(px * dz - pz * dx);
+    const feet = ctx.playerFeet;
+    this.sweepTick -= dt;
+    if (along > 0 && along < len && perp < 0.7 && feet < 0.6 && this.sweepTick <= 0) {
+      this.sweepTick = 0.25;
+      ctx.melee(this, this.dmg * 0.7);
+    }
+  }
+
+  /** Durée de visée annoncée par le laser (secondes avant le tir). */
+  get aimWindow() {
+    return this.kind === 'sniper' ? 1.4 : 0.6;
   }
 
   private fireAt(ctx: EnemyCtx, spread: number, speed: number, size = 0.45, homing = 0, yawOff = 0, dmgMult = 1) {
@@ -402,14 +538,35 @@ export class Enemy {
         this.fireAt(ctx, 0.07, 22, 0.6, 0, 0, 0.45);
       }
     }
+    // balayage laser en cours (IRIS)
+    if (this.sweepT > 0) {
+      this.updateSweep(ctx);
+      return;
+    }
+    // enfouissement (Matrone)
+    if (this.burrowT > 0) {
+      this.burrowT -= dt;
+      this.model.root.visible = this.burrowT > 1.3 || this.burrowT < 0.3;
+      this.hidden = this.burrowT <= 1.3 && this.burrowT >= 0.3;
+      if (this.burrowT < 0.3 && this.burrowTo) {
+        this.pos.x = this.burrowTo.x;
+        this.pos.z = this.burrowTo.z;
+        this.burrowTo = null;
+      }
+      if (this.burrowT <= 0) this.hidden = false;
+      return;
+    }
     if (this.patternT > 0 || this.chargeT > 0) return;
     const speedUp = 1 - this.phase * 0.18;
-    this.pattern = (this.pattern + 1) % 4;
+    const seq = BOSS_PATTERNS[style];
+    this.pattern = (this.pattern + 1) % seq.length;
+    let pat = seq[this.pattern];
+    if (pat === 'burst' && style === 'ruche' && this.phase > 0) pat = 'charge';
     const from = new THREE.Vector3();
     this.model.muzzle.getWorldPosition(from);
-    switch (this.pattern) {
-      case 0: {
-        // anneau de projectiles
+    const UPV = new THREE.Vector3(0, 1, 0);
+    switch (pat) {
+      case 'ring': {
         const n = 16 + this.phase * 6;
         for (let k = 0; k < n; k++) {
           const a = (k / n) * Math.PI * 2 + ctx.time;
@@ -418,39 +575,125 @@ export class Enemy {
         this.patternT = 2.4 * speedUp;
         break;
       }
-      case 1:
+      case 'burst':
         this.burst = 5 + this.phase * 2;
         this.burstT = 0;
         this.patternT = 2.6 * speedUp;
         break;
-      case 2:
-        if (style === 'colonie' || (style === 'ruche' && this.phase > 0)) {
-          this.chargeT = 1.1;
-          this.chargeDir.copy(dirP);
-          this.patternT = 2.2 * speedUp;
-        } else {
-          // orbes à tête chercheuse
-          for (let k = 0; k < 3 + this.phase; k++) {
-            const a = (k - 1) * 0.5;
-            ctx.shoot(from.clone(), dirP.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a).setY(0.3), 7, this.dmg, this.shotColor, 1.0, 1.4);
-          }
-          this.patternT = 3 * speedUp;
-        }
+      case 'charge':
+        this.chargeT = 1.1;
+        this.chargeDir.copy(dirP);
+        this.patternT = 2.2 * speedUp;
         break;
-      case 3: {
-        // éventail
+      case 'homing':
+        for (let k = 0; k < 3 + this.phase; k++) {
+          const a = (k - 1) * 0.5;
+          ctx.shoot(from.clone(), dirP.clone().applyAxisAngle(UPV, a).setY(0.3), 7, this.dmg, this.shotColor, 1.0, 1.4);
+        }
+        this.patternT = 3 * speedUp;
+        break;
+      case 'fan':
         for (let k = -4; k <= 4; k++) {
-          const d = dirP.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), k * 0.12);
+          const d = dirP.clone().applyAxisAngle(UPV, k * 0.12);
           d.y = (ctx.player.y - 0.5 - from.y) / Math.max(1, dist);
           ctx.shoot(from.clone(), d, 16, this.dmg * 0.8, this.shotColor, 0.6);
         }
         this.patternT = 2.2 * speedUp;
         break;
+      case 'laser':
+        // balayage : 0,9 s d'avertissement puis rayon tournant à hauteur de hanche (on peut sauter par-dessus)
+        this.sweepT = 3.4 + this.phase * 0.6;
+        this.sweepA = Math.atan2(dirP.x, dirP.z) - 1.3;
+        this.sweepDir = Math.random() < 0.5 ? 1 : -1;
+        if (this.sweepDir < 0) this.sweepA += 2.6;
+        this.sweepTick = 0;
+        this.patternT = 1.2;
+        break;
+      case 'drones':
+        for (let k = 0; k < 2 + this.phase; k++) ctx.summon('flyer', this.pos.x + Math.cos(k * 2) * 3, this.pos.z + Math.sin(k * 2) * 3);
+        this.patternT = 2.5 * speedUp;
+        break;
+      case 'mortar': {
+        // pilonnage : cercles d'impact autour du joueur
+        const n = 4 + this.phase * 2;
+        for (let k = 0; k < n; k++) {
+          const r = k === 0 ? 0 : 2 + Math.random() * 5;
+          const a = Math.random() * Math.PI * 2;
+          ctx.blast(ctx.player.x + Math.cos(a) * r, ctx.player.z + Math.sin(a) * r, 2.4, 1.1 + k * 0.12, this.dmg, this.shotColor, this.name);
+        }
+        this.patternT = 2.8 * speedUp;
+        break;
       }
+      case 'blades':
+        // lames tournoyantes : grande zone autour de la machine
+        ctx.blast(this.pos.x, this.pos.z, 6.5, 0.9, this.dmg * 1.4, this.shotColor, this.name);
+        this.patternT = 2 * speedUp;
+        break;
+      case 'acid':
+        for (let k = 0; k < 3 + this.phase; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = k === 0 ? 0.5 : 2.5 + Math.random() * 4;
+          ctx.pool(ctx.player.x + Math.cos(a) * r, ctx.player.z + Math.sin(a) * r, 2.2, 6, this.dmg * 0.9, this.shotColor, this.name);
+        }
+        this.patternT = 2.6 * speedUp;
+        break;
+      case 'larvae':
+        for (let k = 0; k < 3 + this.phase; k++) ctx.summon('rusher', this.pos.x + Math.cos(k * 1.7) * 3, this.pos.z + Math.sin(k * 1.7) * 3);
+        this.patternT = 2.4 * speedUp;
+        break;
+      case 'burrow':
+        this.burrowT = 2.0;
+        this.burrowTo = { x: ctx.player.x, z: ctx.player.z };
+        ctx.blast(ctx.player.x, ctx.player.z, 3.6, 1.6, this.dmg * 1.6, this.shotColor, this.name);
+        this.patternT = 2.6 * speedUp;
+        break;
     }
   }
 
+  /** Donne une variante d'élite (affixe) : stats, nom et halo coloré. */
+  setAffix(a: Affix) {
+    this.affix = a;
+    const def = AFFIXES[a];
+    this.name = this.name.replace(' (élite)', '') + ` (élite · ${def.name})`;
+    if (a === 'rapide') this.speed *= 1.4;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.04, 4, 24), new THREE.MeshBasicMaterial({ color: def.color }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.15;
+    this.model.root.add(ring);
+    this.model.spinners.push(ring);
+    if (a === 'miroir') {
+      this.bubble = new THREE.Mesh(new THREE.SphereGeometry(this.bodyR * 1.6 / this.scale, 16, 12), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.bubble.position.y = this.def.bodyY + this.def.hover * 0;
+      this.bubble.visible = false;
+      this.model.root.add(this.bubble);
+    }
+  }
+
+  /** Le bouclier absorbe un tir ; il se brise quand sa résistance tombe à zéro. */
+  hitShield(dmg: number): boolean {
+    this.shieldHp -= dmg;
+    this.flashT = 0.04;
+    if (this.shieldHp <= 0) {
+      const sh = this.model.body.getObjectByName('shield');
+      if (sh) sh.visible = false;
+      this.stagger = 0.8;
+      return true;
+    }
+    return false;
+  }
+
+  /** Le bouclier frontal (porteur de bouclier) bloque-t-il un tir venant de ce point ? */
+  blocks(from: THREE.Vector3): boolean {
+    if (this.kind !== 'shielder' || this.dead) return false;
+    const a = Math.atan2(from.x - this.pos.x, from.z - this.pos.z);
+    let d = a - this.yaw;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return Math.abs(d) < 1.0 && this.shieldHp > 0;
+  }
+
   takeHit(amount: number, knock?: THREE.Vector3) {
+    this.sinceHit = 0;
     this.hp -= amount;
     this.flashT = 0.07;
     this.twitch = 0.12;

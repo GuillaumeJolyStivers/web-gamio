@@ -99,7 +99,7 @@ export const TIER_PALETTES: Record<ZoneId, { neon: string; neon2: string; lamp: 
 
 // ---------- Boutique
 export interface ShopOffer {
-  kind: 'implant' | 'heal' | 'map' | 'reroll';
+  kind: 'implant' | 'heal' | 'map' | 'reroll' | 'weapon';
   id?: string;
   name: string;
   desc: string;
