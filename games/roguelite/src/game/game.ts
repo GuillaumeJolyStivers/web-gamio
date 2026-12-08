@@ -250,6 +250,12 @@ export class Game {
     this.tutorial = new Tutorial(meta, this.hud.root);
 
     this.input = new Input(canvas, document.getElementById('touch')!);
+    this.input.onModeChange = () => {
+      const playing = this.state !== 'menu';
+      document.getElementById('touch')!.classList.toggle('hidden', !(this.input.touchMode && playing));
+      this.tutorial.touch = this.input.touchMode;
+      if (this.cls) this.hud.setStatic(document.getElementById('zonelabel')!.textContent ?? '', this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : keyName(this.meta.settings.keys.ability));
+    };
     this.input.onPointerLockLost = () => {
       if (this.state === 'playing') this.pause();
     };

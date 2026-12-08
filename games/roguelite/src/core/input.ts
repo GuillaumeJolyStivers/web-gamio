@@ -18,6 +18,10 @@ export class Input {
   private lookId: number | null = null;
   private lookLast = { x: 0, y: 0 };
   onPointerLockLost: (() => void) | null = null;
+  onModeChange: (() => void) | null = null;
+  private lockTime = 0;
+  private avgMove = 0;
+  spikes = 0;
   locked = false;
 
   constructor(private canvas: HTMLCanvasElement, private touchLayer: HTMLElement) {
@@ -34,8 +38,28 @@ export class Input {
     });
     document.addEventListener('mousemove', e => {
       if (!this.locked) return;
-      this.lookX += e.movementX;
-      this.lookY += e.movementY;
+      // Certains navigateurs (Chrome sous Windows notamment) envoient des mouvements
+      // aberrants en souris capturée : juste après la capture, ou par à-coups isolés.
+      // On ignore ces pics pour garder une visée stable.
+      if (performance.now() - this.lockTime < 120) return;
+      const dx = e.movementX;
+      const dy = e.movementY;
+      const mag = Math.hypot(dx, dy);
+      if (mag > 280 && mag > this.avgMove * 10) {
+        this.spikes++;
+        return;
+      }
+      this.avgMove = this.avgMove * 0.85 + mag * 0.15;
+      this.lookX += dx;
+      this.lookY += dy;
+    });
+    // un vrai mouvement de souris sur un appareil hybride repasse en mode clavier/souris
+    window.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse' && this.touchMode && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2)) {
+        this.touchMode = false;
+        document.body.classList.remove('touch');
+        this.onModeChange?.();
+      }
     });
     canvas.addEventListener('mousedown', e => {
       if (this.touchMode) return;
@@ -57,6 +81,10 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
+      if (this.locked) {
+        this.lockTime = performance.now();
+        this.lookX = this.lookY = 0;
+      }
       if (was && !this.locked) {
         this.mouseDown = false;
         this.onPointerLockLost?.();
@@ -64,7 +92,8 @@ export class Input {
     });
 
     // Tactile
-    const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    // tactile seulement si le pointeur principal est grossier et qu'aucune souris n'est présente
+    const isTouch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
     this.touchMode = isTouch;
     touchLayer.addEventListener('touchstart', e => this.onTouchStart(e), { passive: false });
     touchLayer.addEventListener('touchmove', e => this.onTouchMove(e), { passive: false });
@@ -74,6 +103,7 @@ export class Input {
       if (!this.touchMode) {
         this.touchMode = true;
         document.body.classList.add('touch');
+        this.onModeChange?.();
       }
     }, { passive: true });
     if (isTouch) document.body.classList.add('touch');
@@ -81,11 +111,24 @@ export class Input {
 
   requestLock() {
     if (this.touchMode) return;
+    // mouvement « brut » (sans accélération du système) quand le navigateur le permet :
+    // plus précis et évite une partie des à-coups
+    const plain = () => {
+      try {
+        const p = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+        if (p && typeof p.catch === 'function') p.catch(() => undefined);
+      } catch {
+        /* refus hors geste utilisateur */
+      }
+    };
     try {
-      const p = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
-      if (p && typeof p.catch === 'function') p.catch(() => undefined);
+      const req = this.canvas.requestPointerLock as unknown as (o?: { unadjustedMovement?: boolean }) => Promise<void> | undefined;
+      const p = req.call(this.canvas, { unadjustedMovement: true });
+      if (p && typeof p.catch === 'function') p.catch((err: Error) => {
+        if (err?.name === 'NotSupportedError') plain();
+      });
     } catch {
-      /* certains navigateurs refusent hors geste utilisateur */
+      plain();
     }
   }
 
