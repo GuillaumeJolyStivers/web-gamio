@@ -64,5 +64,16 @@ export const ZONES: ZoneDef[] = [
 
 export const zoneById = (id: ZoneId) => ZONES.find(z => z.id === id)!;
 
-export const FLOORS_PER_RUN = 10;
-export const BOSS_FLOORS = [5, 10];
+// Run sans fin : un boss tous les 5 étages, difficulté et taille croissantes.
+export const BOSS_EVERY = 5;
+export const isBossFloor = (f: number) => f % BOSS_EVERY === 0;
+
+/** Multiplicateurs de difficulté d'un étage (linéaire jusqu'à 10, puis exponentiel). */
+export function floorScaling(f: number) {
+  const over = Math.max(0, f - 10);
+  return {
+    hp: (1 + 0.15 * (f - 1)) * Math.pow(1.07, over),
+    dmg: (1 + 0.09 * (f - 1)) * Math.pow(1.04, over),
+    boss: 1 + 0.4 * Math.max(0, Math.floor(f / BOSS_EVERY) - 1),
+  };
+}

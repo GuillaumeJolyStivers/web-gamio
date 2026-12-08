@@ -159,7 +159,15 @@ body.touch .controls-hint { display: none; }
 .panel.wide { width: min(1080px, 100%); }
 .panel h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 2px; text-transform: uppercase; }
 .panel h1.mort { color: var(--bad); }
-.panel h1.victoire { color: var(--good); }
+.panel h2.mort { color: var(--bad); }
+.report { margin: -4px 0 22px; padding: 16px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 6%, rgba(6, 9, 16, 0.9)); animation: notein 0.4s ease-out; }
+.report-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.report-head h2 { text-transform: uppercase; letter-spacing: 2px; }
+.convert { padding: 10px 12px; border: 1px solid var(--line); font-size: 14px; color: var(--dim); }
+.convert b { font-size: 28px; color: #fff; margin-right: 6px; }
+.convert small { display: block; font-size: 12px; }
+.convert.on { border-color: var(--good); box-shadow: 0 0 16px rgba(61, 255, 139, 0.25); }
+.convert.on b { color: var(--good); }
 .panel h2 { margin: 0; font-size: 20px; }
 .panel h2 small { color: var(--dim); font-weight: 400; font-size: 14px; }
 .panel h3 { margin: 18px 0 8px; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); }

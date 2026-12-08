@@ -4,12 +4,15 @@
 est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dérive.
 
 ## Boucle
-- **Run** : on choisit une classe + une zone débloquée. 10 étages générés (grille de salles
-  + couloirs), boss aux étages 5 et 10. Trouver l'ascenseur pour descendre.
+- **Run sans fin** : on choisit une classe + une zone débloquée. Étages générés (grille de
+  salles + couloirs), boss tous les 5 étages. Trouver l'ascenseur pour descendre. Après
+  l'étage 10, étages plus grands et difficulté exponentielle.
   Entre deux étages : choisir 1 implant parmi 3 (bonus de run).
 - **Sauvegarde** automatique au début de chaque étage (« Reprendre » sur l'écran titre).
-- **Fin de run** (mort, abandon ou victoire) : l'XP de la classe est calculée à partir des
-  stats (éliminations, élites, boss, étages, dégâts, précision, temps) ; mort = 70 %.
+- **Fin de run** (mort ou abandon) : retour direct à la sélection personnage/zone avec un
+  rapport. L'XP (éliminations, élites, boss, étages, dégâts, précision, temps, × zone ×
+  profondeur) est convertie en niveaux → points de compétence de la classe jouée
+  (abandon = 85 %).
 - **Méta** : niveaux de classe → points → arbre de compétences (tronc commun + 2
   spécialisations, une seule active, changement gratuit au hangar).
 - **Artefacts** : objets uniques trouvés en run (salles-coffres, boss), conservés à vie,

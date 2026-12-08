@@ -91,7 +91,7 @@ export function generateLevel(opts: GenOptions): Level {
 
 function tryGenerate(opts: GenOptions): Level | null {
   const rng = new Rng(opts.seed);
-  const size = opts.boss ? 40 : Math.min(56, 40 + opts.floor * 2);
+  const size = opts.boss ? 40 : Math.min(80, 40 + opts.floor * 2);
   const w = size;
   const h = size;
   const cells = new Uint8Array(w * h).fill(Cell.Wall);
@@ -123,7 +123,7 @@ function tryGenerate(opts: GenOptions): Level | null {
     ante.links.push(0, 2);
     start.links.push(1);
   } else {
-    const target = Math.min(14, 7 + Math.floor(opts.floor * 0.7));
+    const target = Math.min(24, 7 + Math.floor(opts.floor * 0.7));
     for (let tries = 0; tries < 600 && rooms.length < target; tries++) {
       const big = rng.chance(0.2);
       const rw = big ? rng.int(7, 10) : rng.int(4, 7);
@@ -349,8 +349,8 @@ function tryGenerate(opts: GenOptions): Level | null {
     if (k === 'heavy') return f >= 3 ? 6 + f * 1.5 : 0;
     return 0;
   };
-  const density = 0.09 + opts.floor * 0.012;
-  const eliteChance = 0.06 + opts.floor * 0.012;
+  const density = Math.min(0.22, 0.09 + opts.floor * 0.012);
+  const eliteChance = Math.min(0.45, 0.06 + opts.floor * 0.012);
   const pickups: PickupSpawn[] = [];
   for (const r of rooms) {
     const free = freeCells(r);
@@ -383,6 +383,13 @@ function tryGenerate(opts: GenOptions): Level | null {
       cells[Math.floor(r.y + r.h / 2) * w + Math.floor(r.x + r.w / 2)] = Cell.Floor;
       pickups.push({ ...c, kind: 'artifact' });
     }
+  }
+  // plafond de performance : au-delà, on garde les élites et on retire des ennemis communs
+  const MAX_ENEMIES = 60;
+  while (spawns.length > MAX_ENEMIES) {
+    const commons = spawns.map((sp, idx) => (sp.elite ? -1 : idx)).filter(idx => idx >= 0);
+    if (!commons.length) break;
+    spawns.splice(rng.pick(commons), 1);
   }
   if (opts.boss) {
     const ante = rooms[1];

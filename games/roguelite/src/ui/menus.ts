@@ -1,6 +1,6 @@
 import type { Game, EndReport } from '../game/game';
 import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, type ClassId } from '../data/classes';
-import { ZONES, zoneById, FLOORS_PER_RUN, type ZoneId } from '../data/zones';
+import { ZONES, zoneById, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, artifactUpgradeCost } from '../data/artifacts';
 import { RARITY_COLORS, RARITY_NAMES, type ImplantDef } from '../data/implants';
 import { availablePoints, buyNode, computeStats, formatTime, nodeState, resetTree } from '../core/progression';
@@ -18,6 +18,7 @@ export class Menus {
   private selClass: ClassId = 'sentinelle';
   private selZone: ZoneId = 'station';
   private hangarTab: 'arbre' | 'artefacts' = 'arbre';
+  private report: EndReport | null = null;
   private onKey: ((e: KeyboardEvent) => void) | null = null;
 
   constructor(private game: Game) {
@@ -106,12 +107,13 @@ export class Menus {
         <div class="card-head"><b>${z.name}</b><span class="lvl">×${z.xpMult} XP</span></div>
         <small class="role">${z.subtitle}</small>
         <p>${ok ? esc(z.lore) : '🔒 ' + esc(z.unlock)}</p>
-        ${ok ? `<small>Record : étage ${meta.best[z.id] ?? 0}/${FLOORS_PER_RUN}</small>` : ''}
+        ${ok ? `<small>Record : étage ${meta.best[z.id] ?? 0}</small>` : ''}
       </button>`;
     }).join('');
     const st = computeStats(meta, this.selClass);
     this.show(`
       <div class="panel wide">
+        ${this.report ? this.reportHtml(this.report) : ''}
         <h1>Préparer le déploiement</h1>
         <h3>Opérateur</h3>
         <div class="cards">${classCards}</div>
@@ -132,7 +134,14 @@ export class Menus {
       this.selZone = el.dataset.zone as ZoneId;
       this.prep();
     });
-    this.bind('#b-back', () => this.title());
+    this.bind('#b-back', () => {
+      this.report = null;
+      this.title();
+    });
+    this.bind('#b-closerep', () => {
+      this.report = null;
+      this.prep();
+    });
     this.bind('#b-tree', () => {
       this.hangarTab = 'arbre';
       this.hangar(() => this.prep());
@@ -145,6 +154,7 @@ export class Menus {
   }
 
   private launch() {
+    this.report = null;
     audio.unlock();
     this.hide();
     this.game.showMenuScene(false);
@@ -317,13 +327,13 @@ export class Menus {
     this.show(`
       <div class="panel">
         <h1>Pause</h1>
-        <p class="sub">${esc(g.zone.name)} — étage ${run.floor}/${FLOORS_PER_RUN} · ${formatTime(run.stats.time)}</p>
+        <p class="sub">${esc(g.zone.name)} — étage ${run.floor} · ${formatTime(run.stats.time)}</p>
         <div class="statline">${statSummary(g.stats)}</div>
         <div class="menu-col">
           <button class="btn primary" id="b-resume">Reprendre</button>
           <button class="btn" id="b-opt">Options</button>
           <button class="btn" id="b-quit">Sauvegarder et quitter<small>Reprise au début de l'étage</small></button>
-          <button class="btn danger" id="b-abandon">Abandonner la run<small>Gain d'XP réduit (70 %)</small></button>
+          <button class="btn danger" id="b-abandon">Abandonner la run<small>XP convertie à 85 %</small></button>
         </div>
       </div>`);
     const resume = () => {
@@ -369,13 +379,21 @@ export class Menus {
     };
   }
 
-  // ---------- Fin de run
+  // ---------- Fin de run : retour direct à la sélection, avec le rapport
   end(r: EndReport) {
+    this.selClass = r.classId;
+    this.selZone = r.zone;
+    this.report = r;
     this.game.showMenuScene(true);
+    if (r.levelsGained) audio.play('levelup');
+    this.prep();
+  }
+
+  private reportHtml(r: EndReport) {
     const c = classById(r.classId);
     const z = zoneById(r.zone);
-    const titles = { mort: 'Opérateur perdu', abandon: 'Run abandonnée', victoire: 'Zone nettoyée' };
-    const lines = r.xp.lines.map(l => `<tr><td>${esc(l.label)}</td><td>+${l.value}</td></tr>`).join('');
+    const titles = { mort: 'Opérateur perdu', abandon: 'Run abandonnée' };
+    const lines = r.xp.lines.filter(l => l.value > 0).map(l => `<tr><td>${esc(l.label)}</td><td>+${l.value}</td></tr>`).join('');
     const arts = r.artifacts.length
       ? `<div class="found">${r.artifacts.map(id => {
         const a = ARTIFACTS.find(x => x.id === id)!;
@@ -384,38 +402,31 @@ export class Menus {
       : '';
     const prog = this.game.meta.classes[r.classId];
     const need = prog.level >= MAX_CLASS_LEVEL ? 0 : xpForLevel(prog.level);
-    this.show(`
-      <div class="panel">
-        <h1 class="${r.outcome}">${titles[r.outcome]}</h1>
-        <p class="sub">${esc(c.name)} · ${esc(z.name)} · étage ${r.floor}/${FLOORS_PER_RUN} · ${formatTime(r.stats.time)}</p>
+    const pts = r.levelsGained;
+    return `
+      <div class="report" style="--c:${c.color}">
+        <div class="report-head">
+          <h2 class="${r.outcome}">${titles[r.outcome]}</h2>
+          <button class="btn small ghost" id="b-closerep">Masquer ✕</button>
+        </div>
+        <p class="sub">${esc(c.name)} · ${esc(z.name)} · étage ${r.floor} atteint · ${formatTime(r.stats.time)}</p>
         <div class="end-grid">
           <table class="xp">${lines}
-            <tr class="mult"><td>Multiplicateur (zone, bonus${r.outcome === 'victoire' ? ', victoire' : ', fin prématurée'})</td><td>×${r.xp.mult.toFixed(2)}</td></tr>
+            <tr class="mult"><td>Multiplicateur (zone, profondeur, bonus${r.outcome === 'abandon' ? ', abandon' : ''})</td><td>×${r.xp.mult.toFixed(2)}</td></tr>
             <tr class="total"><td>XP ${esc(c.name)}</td><td>+${r.xp.total}</td></tr>
           </table>
           <div class="end-side">
+            <div class="convert ${pts ? 'on' : ''}">
+              <b>+${pts}</b> point${pts > 1 ? 's' : ''} de compétence
+              <small>${pts ? `${esc(c.name)} passe niveau ${r.newLevel}` : `Prochain point dans ${need - prog.xp} XP`}</small>
+            </div>
+            <div class="xpbar"><div style="width:${need ? (prog.xp / need) * 100 : 100}%"></div><span>${need ? `${prog.xp} / ${need} XP` : 'max'}</span></div>
             <div class="big">Score <b>${r.score}</b>${r.best ? '<em>Nouveau record !</em>' : ''}</div>
             <div class="big">Noyaux <b class="core">+${r.cores}</b></div>
-            <div class="big">Niveau <b>${r.newLevel}</b>${r.levelsGained ? `<em>+${r.levelsGained} niveau${r.levelsGained > 1 ? 'x' : ''} — ${r.levelsGained} point${r.levelsGained > 1 ? 's' : ''} de compétence</em>` : ''}</div>
-            <div class="xpbar" style="--c:${c.color}"><div style="width:${need ? (prog.xp / need) * 100 : 100}%"></div><span>${need ? `${prog.xp} / ${need}` : 'max'}</span></div>
             ${arts}
           </div>
         </div>
-        <div class="row end">
-          <button class="btn" id="b-title">Titre</button>
-          <button class="btn" id="b-hangar">Hangar</button>
-          <button class="btn primary" id="b-again">Rejouer ▸</button>
-        </div>
-      </div>`);
-    if (r.levelsGained) audio.play('levelup');
-    this.selClass = r.classId;
-    this.selZone = r.zone;
-    this.bind('#b-title', () => this.title());
-    this.bind('#b-hangar', () => this.hangar());
-    this.bind('#b-again', () => this.prep());
-    this.onKey = e => {
-      if (e.code === 'Enter') this.prep();
-    };
+      </div>`;
   }
 }
 

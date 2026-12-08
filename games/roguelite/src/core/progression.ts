@@ -76,7 +76,7 @@ export interface XpBreakdown {
   mult: number;
 }
 
-export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outcome: 'mort' | 'abandon' | 'victoire'): XpBreakdown {
+export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outcome: 'mort' | 'abandon'): XpBreakdown {
   const z = zoneById(zone);
   const acc = stats.shots > 0 ? stats.hits / stats.shots : 0;
   const lines = [
@@ -90,9 +90,10 @@ export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outc
     { label: `Temps de survie (${formatTime(stats.time)})`, value: Math.round(stats.time / 10) },
   ];
   const base = lines.reduce((a, l) => a + l.value, 0);
-  let mult = z.xpMult * xpGain;
-  if (outcome === 'victoire') mult *= 1.5;
-  else mult *= 0.7;
+  // bonus de profondeur : plus on descend, plus chaque action rapporte
+  const depth = 1 + 0.05 * stats.floorsCleared;
+  let mult = z.xpMult * xpGain * depth;
+  if (outcome === 'abandon') mult *= 0.85;
   return { lines, total: Math.round(base * mult), mult };
 }
 

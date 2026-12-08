@@ -11,7 +11,7 @@ import type { Stats } from '../core/stats';
 import { computeStats, computeRunXp, grantXp, runScore } from '../core/progression';
 import { clearRun, emptyRunStats, markLooted, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
 import { classById, type ClassDef, type ClassId } from '../data/classes';
-import { zoneById, ZONES, FLOORS_PER_RUN, BOSS_FLOORS, type ZoneDef, type ZoneId } from '../data/zones';
+import { zoneById, ZONES, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, artifactById } from '../data/artifacts';
 import { IMPLANTS, type ImplantDef } from '../data/implants';
 import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
@@ -27,7 +27,7 @@ import { Rng } from '../core/rng';
 export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead';
 
 export interface EndReport {
-  outcome: 'mort' | 'abandon' | 'victoire';
+  outcome: 'mort' | 'abandon';
   classId: ClassId;
   zone: ZoneId;
   floor: number;
@@ -325,7 +325,7 @@ export class Game {
     this.cls = classById(run.classId);
     this.zone = zoneById(run.zone);
     this.stats = computeStats(this.meta, run.classId, run.implants);
-    const isBoss = BOSS_FLOORS.includes(run.floor);
+    const isBoss = isBossFloor(run.floor);
     const seed = hashSeed(run.seed, run.floor, run.zone);
     const lvl = generateLevel({ seed, floor: run.floor, boss: isBoss, vaultChance: 0.3 + run.floor * 0.02 });
     this.level = lvl;
@@ -350,10 +350,11 @@ export class Game {
 
     // ennemis
     const f = run.floor;
-    const hpMult = z.difficulty * (1 + 0.15 * (f - 1));
-    const dmgMult = Math.pow(z.difficulty, 0.75) * (1 + 0.09 * (f - 1));
+    const sc = floorScaling(f);
+    const hpMult = z.difficulty * sc.hp;
+    const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg;
     for (const s of lvl.spawns) {
-      const bossMult = s.kind === 'boss' ? (f >= 10 ? 1.4 : 1) : 1;
+      const bossMult = s.kind === 'boss' ? sc.boss : 1;
       const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room);
       this.enemies.push(e);
       this.scene.add(e.model.root);
@@ -397,7 +398,7 @@ export class Game {
     this.muzzleLight.color.set(this.cls.color);
     this.vmMuzzleLight.color.set(this.cls.color);
 
-    this.hud.setStatic(`${z.name} — étage ${f}/${FLOORS_PER_RUN}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : 'E');
+    this.hud.setStatic(`${z.name} — étage ${f}${f > (this.meta.best[z.id] ?? 0) ? ' · nouveau record' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : 'E');
     this.hud.setImplants(run.implants);
     this.hud.setObjective(isBoss ? `Éliminer ${z.boss}` : 'Trouver l\'ascenseur');
     this.hud.show(true);
@@ -472,10 +473,6 @@ export class Game {
     const z = this.zone;
     this.meta.best[z.id] = Math.max(this.meta.best[z.id] ?? 0, run.floor);
     saveMeta(this.meta);
-    if (run.floor >= FLOORS_PER_RUN) {
-      this.endRun('victoire');
-      return;
-    }
     this.state = 'choice';
     this.input.releaseLock();
     this.events.onChoice(this.implantOptions(), run.floor);
@@ -865,7 +862,7 @@ export class Game {
         collideCircle(game.level!, p, 0.5);
         const run = game.run!;
         const f = run.floor;
-        const e = new Enemy(kind, false, game.zone, p.x, p.z, game.zone.difficulty * (1 + 0.15 * (f - 1)), Math.pow(game.zone.difficulty, 0.75) * (1 + 0.09 * (f - 1)), -1);
+        const e = new Enemy(kind, false, game.zone, p.x, p.z, game.zone.difficulty * floorScaling(f).hp, Math.pow(game.zone.difficulty, 0.75) * floorScaling(f).dmg, -1);
         e.alert();
         game.enemies.push(e);
         game.scene.add(e.model.root);
