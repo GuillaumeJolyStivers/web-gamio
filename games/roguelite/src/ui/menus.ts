@@ -77,7 +77,7 @@ export class Menus {
           <span>Noyaux <b class="core">${meta.cores}</b></span>
           <span>Runs <b>${meta.runs}</b></span>
         </div>
-        <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · R : recharger · E/clic droit : capacité · Maj : sprint · Espace : saut · Tab : carte · Échap : pause</p>
+        <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · Tab : carte · Échap : pause</p>
       </div>`, 'title');
     this.bind('#b-continue', () => {
       if (!run) return;
@@ -430,6 +430,7 @@ export class Menus {
         <label class="opt">Musique <input type="range" id="o-music" min="0" max="1" step="0.05" value="${s.musicVolume}"><output>${Math.round(s.musicVolume * 100)} %</output></label>
         <label class="opt">Qualité <select id="o-q">${['auto', 'bas', 'moyen', 'haut'].map(q => `<option ${q === s.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
         <label class="opt">Inverser l'axe vertical <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
+        <label class="opt">Visée à la mire (clic droit) : basculer au lieu de maintenir <input type="checkbox" id="o-aimtoggle" ${s.aimToggle ? 'checked' : ''}></label>
         <h3>Touches <small>(position physique : ZQSD en AZERTY = WASD en QWERTY)</small></h3>
         <div class="keys">${(Object.keys(ACTION_LABELS) as Action[]).map(a => `<button class="keybind" data-act="${a}"><span>${ACTION_LABELS[a]}</span><kbd>${keyName(s.keys[a])}</kbd></button>`).join('')}</div>
         <div class="row"><button class="btn small" id="b-keyreset">Touches par défaut</button></div>
@@ -460,6 +461,7 @@ export class Menus {
       audio.applyVolume();
       s.quality = (document.getElementById('o-q') as HTMLSelectElement).value as typeof s.quality;
       s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;
+      s.aimToggle = (document.getElementById('o-aimtoggle') as HTMLInputElement).checked;
       s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
       s.aimAssist = Number((document.getElementById('o-aim') as HTMLInputElement).value);
       s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;

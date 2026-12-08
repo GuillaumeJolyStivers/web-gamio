@@ -368,6 +368,7 @@ export class RunEvents {
       it.glow.color.setHex(0x441018);
       const room = g.level!.roomOf[worldToCell(it.x, it.z).j * g.level!.w + worldToCell(it.x, it.z).i];
       this.challenge = { wave: 0, waves: 3, ids: new Set(), room, done: false };
+      g.doors.lockRoom(room, 'challenge');
       g.hud.banner('DÉFI', 'Survivez à trois vagues', 2);
       audio.play('boss', 0.5);
       this.nextWave();

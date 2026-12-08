@@ -194,7 +194,7 @@ export class Hud {
         if (!seen[k]) continue;
         const c = level.cells[k];
         if (c === Cell.Wall) continue;
-        g.fillStyle = c === Cell.Floor ? (level.roomOf[k] >= 0 ? '#2a3a52' : '#1e2a3c') : '#4a5a70';
+        g.fillStyle = c === Cell.Floor ? (level.roomOf[k] >= 0 ? '#2a3a52' : '#1e2a3c') : c === Cell.Door ? '#ff3355' : '#4a5a70';
         g.fillRect(ox + i * scale, oz + j * scale, scale + 0.5, scale + 0.5);
       }
     if (exitSeen) {

@@ -10,6 +10,16 @@ est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dériv
   Entre deux étages : choisir 1 implant parmi 3 (bonus de run).
 - **Étages** : salles spéciales (boutique, défi, autel maudit, terminal), événements dès
   l'étage 6, objectifs bonus, paliers de 10 étages avec gardien, téléporteurs et balise.
+- **Thèmes de salle** : 6 par zone (ex. salle des serveurs, cœur du réacteur, hydroponie,
+  raffinerie, serre, nid de cristal, ossuaire…). Chacun a son agencement d'obstacles
+  (rangées, damier, couronne, îlots, équipements le long des murs), ses modèles de
+  piliers et de caisses, ses accessoires muraux, son sol, sa teinte de murs et la
+  couleur de ses lampes. Certaines salles ont des angles découpés (formes en L, T, croix),
+  les couloirs droits sont rythmés d'arches.
+- **Sas** : portes blindées qui se ferment pendant un défi, contre le boss (arène scellée)
+  et dans les **salles d'embuscade** (dès l'étage 2, 20 à 45 % des salles de combat) :
+  impossible de fuir pour se régénérer. Les sas se rouvrent quand la salle est nettoyée
+  (bonus de noyaux et d'XP) ; sécurité : réouverture après 90 s (embuscade) ou 180 s (défi).
 - **Sauvegarde** automatique au début de chaque étage (« Reprendre » sur l'écran titre).
 - **Fin de run** (mort ou abandon) : retour direct à la sélection personnage/zone avec un
   rapport. L'XP (éliminations, élites, boss, étages, dégâts, précision, temps, × zone ×
@@ -37,10 +47,14 @@ est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dériv
 
 ## Contrôles
 - Clavier/souris (remappable) : ZQSD/WASD, souris, clic tir, R recharge, Maj sprint,
-  C glissade, Espace saut, E/clic droit capacité, G grenade, A(Q)/molette/1-2 arme,
+  C glissade, Espace saut, clic droit visée à la mire (maintenir ou basculer), E capacité,
+  G grenade, A(Q)/molette/1-2 arme,
   F interagir, Tab carte, Échap/P pause, M son.
 - Tactile : joystick gauche, glisser à droite pour viser, boutons tir/capacité/recharge/
-  saut, visée assistée légère.
+  saut/visée à la mire (◎, bascule), visée assistée légère.
+- **Visée à la mire** : chaque arme porte une mire holographique. À la mire : zoom (×1,4 ;
+  ×1,8 au fusil à rail, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,
+  déplacement −35 %, sensibilité réduite d'autant que le zoom ; incompatible avec le sprint.
 
 ## Technique
 Tier 3, Three.js + Vite. Niveau en grille (collisions cercle/grille, raycast DDA pour le

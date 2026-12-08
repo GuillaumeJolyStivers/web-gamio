@@ -256,3 +256,146 @@ export function skyTexture(top: string, bottom: string, seed: number) {
   t.mapping = THREE.EquirectangularReflectionMapping;
   return t;
 }
+
+/** Panneau de sas : bandes de danger en bas, rainures, hublot lumineux (masque d'émission en blanc). */
+export function doorTexture(style: string, base: string) {
+  const size = 256;
+  const { c, g } = canvas(size);
+  g.fillStyle = style === 'ruche' ? '#1a2620' : base;
+  g.fillRect(0, 0, size, size);
+  // rainures verticales
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  for (let x = 32; x < size; x += 64) g.fillRect(x - 2, 0, 4, size);
+  // joint central
+  g.fillStyle = '#05070a';
+  g.fillRect(size / 2 - 3, 0, 6, size);
+  // bandes de danger
+  g.save();
+  g.beginPath();
+  g.rect(0, size - 54, size, 44);
+  g.clip();
+  g.fillStyle = '#d8a414';
+  g.fillRect(0, size - 54, size, 44);
+  g.fillStyle = '#111';
+  for (let x = -60; x < size + 60; x += 36) {
+    g.beginPath();
+    g.moveTo(x, size - 10);
+    g.lineTo(x + 18, size - 10);
+    g.lineTo(x + 62, size - 54);
+    g.lineTo(x + 44, size - 54);
+    g.fill();
+  }
+  g.restore();
+  // hublots
+  g.fillStyle = '#0a0f16';
+  g.fillRect(size * 0.2, 46, 40, 64);
+  g.fillRect(size * 0.8 - 40, 46, 40, 64);
+  g.strokeStyle = 'rgba(255,255,255,0.25)';
+  g.lineWidth = 3;
+  g.strokeRect(size * 0.2, 46, 40, 64);
+  g.strokeRect(size * 0.8 - 40, 46, 40, 64);
+  noise(g, size, new Rng(11), 18);
+  return toTexture(c);
+}
+
+/** Revêtement de sol d'un thème de salle (une tuile = une case). Canal alpha pour les taches. */
+export function overlayTexture(kind: string, accent: string) {
+  const size = 128;
+  const { c, g } = canvas(size);
+  const rng = new Rng(kind.length * 97 + 13);
+  if (kind === 'grate') {
+    g.fillStyle = '#0c1018';
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = '#2a3242';
+    for (let y = 6; y < size; y += 12) for (let x = 6; x < size; x += 30) g.fillRect(x, y, 24, 6);
+    g.strokeStyle = '#3a4458';
+    g.lineWidth = 4;
+    g.strokeRect(2, 2, size - 4, size - 4);
+  } else if (kind === 'hazard') {
+    g.fillStyle = '#20242c';
+    g.fillRect(0, 0, size, size);
+    g.strokeStyle = '#11141a';
+    g.lineWidth = 3;
+    g.strokeRect(1, 1, size - 2, size - 2);
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, size, 18);
+    g.clip();
+    g.fillStyle = '#d8a414';
+    g.fillRect(0, 0, size, 18);
+    g.fillStyle = '#111';
+    for (let x = -20; x < size + 20; x += 24) {
+      g.beginPath();
+      g.moveTo(x, 18);
+      g.lineTo(x + 12, 18);
+      g.lineTo(x + 30, 0);
+      g.lineTo(x + 18, 0);
+      g.fill();
+    }
+    g.restore();
+  } else if (kind === 'tiles') {
+    g.fillStyle = '#8f9aa8';
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = '#5c6572';
+    for (let k = 0; k <= size; k += 32) {
+      g.fillRect(k - 1, 0, 2, size);
+      g.fillRect(0, k - 1, size, 2);
+    }
+    g.globalAlpha = 0.15;
+    for (let k = 0; k < 6; k++) {
+      g.fillStyle = rng.chance(0.5) ? '#ffffff' : '#3a4452';
+      g.fillRect(Math.floor(rng.range(0, 4)) * 32, Math.floor(rng.range(0, 4)) * 32, 32, 32);
+    }
+    g.globalAlpha = 1;
+  } else if (kind === 'carpet') {
+    g.fillStyle = '#3a1820';
+    g.fillRect(0, 0, size, size);
+    g.strokeStyle = '#5a2a30';
+    g.lineWidth = 3;
+    for (let k = 8; k < size; k += 20) {
+      g.beginPath();
+      g.moveTo(0, k);
+      g.lineTo(size, k);
+      g.stroke();
+    }
+    g.fillStyle = accent;
+    g.globalAlpha = 0.35;
+    g.fillRect(0, size - 10, size, 3);
+    g.globalAlpha = 1;
+  } else if (kind === 'plates') {
+    g.fillStyle = '#3a3f4a';
+    g.fillRect(0, 0, size, size);
+    g.strokeStyle = '#1c2028';
+    g.lineWidth = 4;
+    g.strokeRect(2, 2, size / 2 - 2, size - 4);
+    g.strokeRect(size / 2, 2, size / 2 - 2, size / 2 - 2);
+    g.strokeRect(size / 2, size / 2, size / 2 - 2, size / 2 - 2);
+    g.fillStyle = '#6a7280';
+    for (const [x, y] of [[10, 10], [size / 2 - 10, 10], [10, size - 10], [size / 2 - 10, size - 10], [size - 10, 10], [size - 10, size - 10]]) {
+      g.beginPath();
+      g.arc(x, y, 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else {
+    // taches à canal alpha : mousse, acide, sable
+    g.clearRect(0, 0, size, size);
+    const col = kind === 'moss' ? '#2f5a2a' : kind === 'acid' ? accent : '#b8875a';
+    for (let k = 0; k < 14; k++) {
+      const x = rng.range(0, size);
+      const y = rng.range(0, size);
+      const r = rng.range(12, 34);
+      for (const [ox, oy] of [[0, 0], [size, 0], [-size, 0], [0, size], [0, -size]]) {
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        gr.addColorStop(0, col);
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr;
+        g.globalAlpha = kind === 'acid' ? 0.7 : 0.6;
+        g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
+    }
+    g.globalAlpha = 1;
+    return toTexture(c);
+  }
+  noise(g, size, rng, 14);
+  return toTexture(c);
+}

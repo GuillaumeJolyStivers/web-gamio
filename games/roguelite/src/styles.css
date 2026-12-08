@@ -140,6 +140,10 @@ body:has(#screen:not(.on)) #mute { bottom: auto; top: 14px; right: 176px; }
 #t-swap { right: 186px; bottom: 80px; width: 46px; height: 46px; font-size: 18px; }
 #t-grenade { right: 190px; bottom: 152px; width: 50px; height: 50px; border-color: rgba(255, 90, 31, 0.7); font-size: 11px; }
 #t-slide { right: 244px; bottom: 80px; width: 46px; height: 46px; font-size: 18px; }
+#t-aim { right: 104px; bottom: 224px; width: 50px; height: 50px; font-size: 22px; border-color: rgba(255, 212, 0, 0.6); }
+#t-aim.on { background: rgba(255, 212, 0, 0.35); }
+body.ads #crosshair { opacity: 0; }
+#crosshair { transition: opacity 0.12s; }
 #t-pause { right: 14px; top: 176px; width: 42px; height: 42px; font-size: 12px; }
 #t-map { right: 64px; top: 176px; width: 42px; height: 42px; font-size: 16px; }
 #t-ability { background: conic-gradient(rgba(37, 216, 255, 0.35) calc(var(--cd, 1) * 360deg), rgba(10, 14, 24, 0.5) 0); }
@@ -372,4 +376,5 @@ table.xp tr.total td:last-child { color: var(--good); }
   #t-ability { bottom: 104px; }
   #t-grenade { bottom: 108px; }
   #t-reload, #t-swap, #t-slide { bottom: 34px; }
+  #t-aim { right: 100px; bottom: 172px; }
 }

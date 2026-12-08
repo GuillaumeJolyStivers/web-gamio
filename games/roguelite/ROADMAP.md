@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v1.0** — les 5 phases du plan de route sont terminées — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v1.1** — les 5 phases du plan de route et les retours de jeu (v1.1) sont terminés — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -145,6 +145,12 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] E6 export/import de la sauvegarde (code NP1:…) dans les options
 - [x] Passe d'équilibrage (bot) : porteurs de bouclier destructibles, kamikazes, boss de la colonie
 - [ ] E3 pools/instancing des ennemis — reporté : le masquage par distance suffit pour l'instant ; à reprendre si la fluidité sur mobile pose problème
+
+### v1.1 — Retours de jeu · *terminée*
+- [x] Visée souris stable : filtre des à-coups du pointer lock, mouvement brut, détection tactile/souris corrigée sur les appareils hybrides
+- [x] **Visée à la mire** (clic droit, maintenir ou basculer ; bouton ◎ en tactile) : mire holographique sur chaque arme, zoom, précision et recul améliorés
+- [x] **Sas** : salles d'embuscade, défis et arène du boss se verrouillent jusqu'au nettoyage — on ne peut plus fuir pour se régénérer
+- [x] **Diversité des environnements** : 18 thèmes de salle (6 par zone) avec agencements, modèles, sols, teintes et éclairages propres ; salles aux angles découpés ; arches de couloir
 
 ---
 

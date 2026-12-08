@@ -54,8 +54,10 @@ export class Combat {
     p.ammo--;
     run.stats.shots++;
     const moving = Math.hypot(p.vel.x, p.vel.z) > 1 ? 1.6 : 1;
-    const spread = w.spread * moving + p.spreadBloom;
-    p.spreadBloom = Math.min(0.05, p.spreadBloom + w.spread * 0.35);
+    // à la mire : dispersion et recul de visée nettement réduits
+    const ads = 1 - 0.65 * g.player.aimK;
+    const spread = (w.spread * moving + p.spreadBloom) * ads;
+    p.spreadBloom = Math.min(0.05, p.spreadBloom + w.spread * 0.35 * ads);
     const origin = g.camera.position.clone();
     const muzzle = new THREE.Vector3();
     g.viewModel!.muzzle.getWorldPosition(muzzle);
@@ -64,7 +66,7 @@ export class Combat {
     const heavy = w.kind === 'rail' || w.kind === 'shotgun' || w.kind === 'launcher';
     g.viewModel!.fire(w.kind === 'rail' ? 1.2 : w.kind === 'shotgun' ? 1 : w.kind === 'launcher' ? 0.8 : w.kind === 'plasma' ? 0.05 : 0.35);
     if (w.kind !== 'plasma') g.muzzleLight.intensity = (heavy ? 60 : 25) * (g.meta.settings.reduceFlashes ? 0.3 : 1);
-    p.kick += w.recoil * (0.6 + Math.random() * 0.4);
+    p.kick += w.recoil * (0.6 + Math.random() * 0.4) * (1 - 0.4 * g.player.aimK);
     p.pitch += w.recoil * 0.15;
     p.yaw += (Math.random() - 0.5) * w.recoil * 0.5;
     g.trauma = Math.min(1, g.trauma + (heavy ? 0.25 : 0.06));
@@ -89,7 +91,7 @@ export class Combat {
     const pellets = w.pellets ?? 1;
     let firstHit: Enemy | null = null;
     for (let k = 0; k < pellets; k++) {
-      const dir = this.aimDir(pellets > 1 ? w.spread : spread);
+      const dir = this.aimDir(pellets > 1 ? w.spread * (1 - 0.3 * g.player.aimK) : spread);
       const r = this.hitscan(origin, dir, w.range, pellets > 1 ? 1 : 1 + s.pierce, dmg, w.kind === 'rail');
       if (r.first) {
         anyHit = true;

@@ -36,6 +36,7 @@ export interface Settings {
   visibleShots: boolean;
   aimAssist: number; // 0..1, tactile
   threats: boolean;
+  aimToggle: boolean; // visée à la mire : basculer au lieu de maintenir
   musicVolume: number;
   cosmetic: { weapon: string; hud: string };
 }
@@ -122,7 +123,7 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { keys: { ...DEFAULT_KEYS }, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
+    settings: { keys: { ...DEFAULT_KEYS }, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
     tutorial: {},
     codex: {},
     logs: [],

@@ -4,7 +4,7 @@ type Sfx =
   | 'rifle' | 'rail' | 'arc' | 'reload' | 'empty' | 'hit' | 'crit' | 'kill' | 'hurt'
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
   | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
-  | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide';
+  | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim';
 
 export interface Vec3 {
   x: number;
@@ -264,6 +264,21 @@ export class Audio {
       case 'shieldBreak':
         this.noise(0.3, 0.4 * v, 'highpass', 3000, 800, 1);
         this.tone('triangle', 1600, 200, 0.3, 0.12 * v);
+        break;
+      case 'doorLock':
+        // vérins + claquement + alarme courte
+        this.noise(0.5, 0.35 * v, 'bandpass', 400, 120, 1.5);
+        this.tone('sawtooth', 110, 55, 0.45, 0.14 * v);
+        this.noise(0.08, 0.5 * v, 'lowpass', 900, 100, 1, 0.45);
+        [0, 0.22].forEach(d => this.tone('square', 880, 660, 0.14, 0.05 * v, 0.55 + d));
+        break;
+      case 'doorOpen':
+        this.noise(0.6, 0.28 * v, 'bandpass', 180, 600, 1.5);
+        this.tone('sine', 80, 160, 0.6, 0.12 * v);
+        this.tone('sine', 990, 1320, 0.12, 0.05 * v, 0.6);
+        break;
+      case 'aim':
+        this.noise(0.05, 0.12 * v, 'highpass', 2500, 2500, 1);
         break;
     }
   }

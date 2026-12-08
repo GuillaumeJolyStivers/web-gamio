@@ -13,6 +13,7 @@ export class Input {
   moveX = 0;
   moveY = 0;
   touchFire = false;
+  touchAim = false;
   private stickId: number | null = null;
   private stickOrigin = { x: 0, y: 0 };
   private lookId: number | null = null;

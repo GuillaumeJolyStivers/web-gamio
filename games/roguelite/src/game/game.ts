@@ -88,9 +88,11 @@ import { Threats } from './threats';
 import { Arsenal } from './arsenal';
 import { Grenades } from './grenades';
 import { Hazards } from './hazards';
+import { Doors } from './doors';
 import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
+import { ROOM_THEMES } from '../data/themes';
 import { finalizeStats } from '../core/stats';
 import { Tutorial } from '../ui/tutorial';
 import { keyName } from '../ui/keys';
@@ -102,6 +104,7 @@ export class Game {
   composer: EffectComposer | null = null;
   vmScene = new THREE.Scene();
   vmCamera = new THREE.PerspectiveCamera(62, 1, 0.01, 10);
+  baseFov = 78;
   vmMuzzleLight = new THREE.PointLight(0xffaa55, 0, 3, 1.5);
   bloom: UnrealBloomPass | null = null;
   input: Input;
@@ -136,6 +139,7 @@ export class Game {
   arsenal = new Arsenal(this);
   grenades = new Grenades(this);
   hazards = new Hazards(this);
+  doors = new Doors(this);
   gravityMul = 1;
   tutorial: Tutorial;
   floorT = 0;
@@ -316,6 +320,7 @@ export class Game {
     // en portrait, on conserve un champ horizontal confortable
     const fov = this.meta.settings.fov;
     this.camera.fov = w < h ? Math.min(110, (2 * Math.atan(Math.tan((fov * 0.85 * Math.PI) / 360) * (h / w)) * 180) / Math.PI) : fov;
+    this.baseFov = this.camera.fov;
     this.camera.updateProjectionMatrix();
     this.vmCamera.aspect = w / h;
     this.vmCamera.updateProjectionMatrix();
@@ -334,6 +339,10 @@ export class Game {
     this.input.bindButton($('t-swap'), () => this.input.press('act:swap'));
     this.input.bindButton($('t-grenade'), () => this.input.press('act:grenade'));
     this.input.bindButton($('t-slide'), () => this.input.press('act:crouch'));
+    this.input.bindButton($('t-aim'), () => {
+      this.input.touchAim = !this.input.touchAim;
+      $('t-aim').classList.toggle('on', this.input.touchAim);
+    });
   }
 
   // ---------- Cycle de run
@@ -387,6 +396,7 @@ export class Game {
     this.ev.clear();
     this.grenades.clear();
     this.hazards.clear();
+    this.doors.clear();
     this.boss = null;
     this.bossAlive = false;
     this.hud.boss(null);
@@ -417,6 +427,8 @@ export class Game {
       rusherBias: mod === 'horde' ? 0.35 : 0,
       eliteMult: mod === 'elites' ? 2 : 1,
       extraKinds: base.extra,
+      ambushChance: run.floor >= 2 ? Math.min(0.45, 0.2 + run.floor * 0.02) : 0,
+      themes: ROOM_THEMES[base.style],
     });
     this.level = lvl;
     this.visuals = buildLevel(lvl, this.zone, seed);
@@ -469,6 +481,7 @@ export class Game {
       this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0, { wid, level: f });
     }
     this.ev.setup();
+    this.doors.setup();
 
     // joueur
     const p = this.p;
@@ -530,8 +543,8 @@ export class Game {
     this.floorT = 0;
     this.tutorial.touch = this.input.touchMode;
     this.tutorial.hint('move',
-      `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
-      'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer. La visée est légèrement assistée.');
+      `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer, <kbd>clic droit</kbd> pour viser à la mire. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
+      'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer, <b>◎</b> pour viser à la mire. La visée est légèrement assistée.');
     if (isBoss) this.tutorial.hint('boss', 'Étage de boss : l\'ascenseur reste verrouillé tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
     this.state = 'playing';
     this.input.requestLock();
@@ -791,7 +804,7 @@ export class Game {
   tutorialChecks() {
     const t = this.tutorial;
     const run = this.run!;
-    if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> ou <kbd>clic droit</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
+    if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
     if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', 'Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.');
     if (run.stats.cores > 0) t.hint('cores', 'Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.');
     if (this.exitSeen) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
@@ -980,6 +993,7 @@ export class Game {
     this.player.updateTurrets(dt);
     this.grenades.update(dt);
     this.hazards.update(dt);
+    this.doors.update(dt, this.time);
     this.updateBurns(dt);
     this.loot.updatePickups(dt);
     this.updateLights(dt);
@@ -1202,7 +1216,11 @@ export class Game {
         .map(a => ({ a, d: (a.x - px) ** 2 + (a.z - pz) ** 2 }))
         .sort((x, y) => x.d - y.d)
         .slice(0, this.lampLights.length);
-      sorted.forEach((s, k) => this.lampLights[k].position.copy(s.a));
+      const cols = this.visuals!.lampColors;
+      sorted.forEach((s, k) => {
+        this.lampLights[k].position.copy(s.a);
+        this.lampLights[k].color.copy(cols[anchors.indexOf(s.a)] ?? this.lampLights[k].color);
+      });
       for (let k = sorted.length; k < this.lampLights.length; k++) this.lampLights[k].position.set(0, -50, 0);
     }
     const base = (this.zone.ceiling ? 55 : 70) * (this.ev.plan.modifier?.id === 'blackout' ? 0.12 : 1);

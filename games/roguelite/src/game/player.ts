@@ -15,6 +15,10 @@ export class PlayerCtl {
   slideCd = 0;
   crouchK = 0;
   slideDir = new THREE.Vector3();
+  /** Visée à la mire : 0 = hanche, 1 = mire. */
+  aimK = 0;
+  aiming = false;
+  private aimLatch = false;
 
   constructor(private g: Game) {}
 
@@ -25,9 +29,9 @@ export class PlayerCtl {
     const input = this.g.input;
     const set = this.g.meta.settings;
 
-    // visée
+    // visée (sensibilité réduite à la mire, proportionnellement au zoom)
     const look = input.consumeLook();
-    const sens = 0.0022 * set.sensitivity;
+    const sens = 0.0022 * set.sensitivity * (this.g.camera.fov / this.g.baseFov);
     p.yaw -= look.x * sens;
     p.pitch -= look.y * sens * (set.invertY ? -1 : 1);
     p.pitch = clamp(p.pitch, -1.45, 1.45);
@@ -52,11 +56,28 @@ export class PlayerCtl {
     const rx = Math.cos(p.yaw);
     const rz = -Math.sin(p.yaw);
     const firing = input.mouseDown || input.touchFire;
-    const sprint = (input.down(K.sprint, 'ShiftRight') || (input.touchMode && ml > 0.95)) && mz > 0.3 && !firing;
+    // visée à la mire : clic droit (maintenir ou basculer) ou bouton tactile
+    if (set.aimToggle && input.wasPressed('Mouse2')) this.aimLatch = !this.aimLatch;
+    const wantAim = (set.aimToggle ? this.aimLatch : input.mouseRight) || input.touchAim;
+    const sprintKey = input.down(K.sprint, 'ShiftRight');
+    if (sprintKey && this.aimLatch && mz > 0.3) this.aimLatch = false;
+    const sprint = (sprintKey || (input.touchMode && ml > 0.95 && !wantAim)) && mz > 0.3 && !firing;
+    const curWk = this.g.arsenal.weapon;
+    this.aiming = wantAim && !sprint && p.reloadT <= 0 && this.slideT <= 0 && p.dashT <= 0;
+    const prevAim = this.aimK;
+    this.aimK += ((this.aiming ? 1 : 0) - this.aimK) * Math.min(1, dt * 14);
+    if (prevAim < 0.5 && this.aimK >= 0.5) audio.play('aim', 0.6);
+    document.body.classList.toggle('ads', this.aimK > 0.6);
+    const zoom = curWk.kind === 'rail' ? 0.45 : curWk.kind === 'minigun' ? 0.12 : curWk.kind === 'shotgun' ? 0.15 : 0.28;
+    const fov = this.g.baseFov * (1 - zoom * this.aimK);
+    if (Math.abs(fov - this.g.camera.fov) > 0.01) {
+      this.g.camera.fov = fov;
+      this.g.camera.updateProjectionMatrix();
+    }
     this.sprinting = sprint && p.onGround;
     const curW = this.g.arsenal.weapon;
     const slowFire = firing && curW.kind === 'minigun' ? 1 - (curW.moveSlow ?? 0) : 1;
-    const speed = s.moveSpeed * (sprint ? 1.45 : 1) * slowFire;
+    const speed = s.moveSpeed * (sprint ? 1.45 : 1) * slowFire * (1 - 0.35 * this.aimK);
     // glissade : en sprint, touche accroupi → élan bas et rapide
     this.slideCd = Math.max(0, this.slideCd - dt);
     if (input.wasPressed(K.crouch, 'act:crouch') && this.sprinting && this.slideT <= 0 && this.slideCd <= 0) {
@@ -218,10 +239,10 @@ export class PlayerCtl {
     if (input.wasPressed(K.grenade, 'act:grenade') && ars.grenades > 0) this.throwGrenade();
 
     // capacité
-    if (input.wasPressed(K.ability, 'Mouse2', 'act:ability') && p.abilityT <= 0) this.useAbility(mx, mz);
+    if (input.wasPressed(K.ability, 'act:ability') && p.abilityT <= 0) this.useAbility(mx, mz);
 
     const ready = 1 - p.fireT / (60 / (w.rpm * s.fireRate));
-    this.g.viewModel?.update(dt, hs, look, ready, this.sprinting);
+    this.g.viewModel?.update(dt, hs, look, ready, this.sprinting, this.aimK);
   }
 
   throwGrenade() {
