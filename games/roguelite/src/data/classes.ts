@@ -145,14 +145,14 @@ export const CLASSES: ClassDef[] = [
     lore: 'Prototype de reconnaissance à phase instable. Frappe une fois, frappe juste.',
     color: '#c77dff',
     weapon: {
-      name: 'Fusil à rail Aiguille', kind: 'rail', damage: 58, rpm: 105, mag: 6, reload: 1.8,
+      name: 'Fusil à rail Aiguille', kind: 'rail', damage: 64, rpm: 105, mag: 6, reload: 1.8,
       spread: 0, range: 120, auto: true, recoil: 0.045, chain: 0,
     },
     ability: {
       id: 'dash', name: 'Saut phasique', cooldown: 6,
       desc: 'Bond de 9 m, intangible. Le tir suivant (2 s) inflige double dégâts.',
     },
-    base: s => { s.maxHp = 90; s.moveSpeed = 7.2; s.critChance = 0.15; s.critMult = 2.2; s.pierce = 1; s.headshotMult = 2; },
+    base: s => { s.maxHp = 105; s.dodge = 0.08; s.killHeal = 4; s.regen = 0.5; s.moveSpeed = 7.2; s.critChance = 0.15; s.critMult = 2.2; s.pierce = 1; s.headshotMult = 2; },
     specs: [
       { name: 'Lame fantôme', desc: 'Critiques dévastateurs et sauts qui tranchent.', color: '#c77dff' },
       { name: 'Tireur d\'élite', desc: 'Perforation, tirs à la tête et cadence.', color: '#7dffb2' },
@@ -184,14 +184,14 @@ export const CLASSES: ClassDef[] = [
     lore: 'Technicien de maintenance reprogrammé. Ses machines se battent pour lui.',
     color: '#ffd166',
     weapon: {
-      name: 'Lance-arc Ohm-3', kind: 'arc', damage: 9, rpm: 760, mag: 48, reload: 1.7,
-      spread: 0.02, range: 26, auto: true, recoil: 0.006, chain: 1,
+      name: 'Lance-arc Ohm-3', kind: 'arc', damage: 10, rpm: 760, mag: 48, reload: 1.7,
+      spread: 0.02, range: 32, auto: true, recoil: 0.006, chain: 1,
     },
     ability: {
-      id: 'turret', name: 'Drone-tourelle', cooldown: 14,
+      id: 'turret', name: 'Drone-tourelle', cooldown: 12,
       desc: 'Déploie une tourelle autonome pendant 12 s.',
     },
-    base: s => { s.maxHp = 110; s.moveSpeed = 6.3; s.chainChance = 0.15; },
+    base: s => { s.maxHp = 115; s.armor = 0.06; s.regen = 0.8; s.moveSpeed = 6.3; s.chainChance = 0.15; },
     specs: [
       { name: 'Essaim', desc: 'Plus de tourelles, plus puissantes.', color: '#ffd166' },
       { name: 'Nanites', desc: 'Vol de vie, soins et survie.', color: '#5cffa0' },

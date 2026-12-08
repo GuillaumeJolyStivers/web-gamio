@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v0.2** — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v0.3 en cours** (phase 1) — base **v0.2** — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -74,43 +74,54 @@ Effort : S ≈ quelques heures · M ≈ une demi-session · L ≈ une session ou
 
 ## 2. Plan de route
 
-### Phase 1 — Fondations et ressenti · v0.3
+Ordre validé : **1 → 5 → 3 → 2 → 4** (renumérotées ci-dessous dans l'ordre de réalisation).
+
+### Phase 1 — Fondations et ressenti · v0.3 · *en cours*
 But : que les 30 premières minutes soient solides et lisibles.
-- E4 découpage du code, E5 bot de régression
-- A1 indicateurs de menace, D1 audio spatial + pas, D5 transition d'ascenseur
-- E1 masquage par salle, E2 qualité adaptative
-- F1 tutoriel, F3 options d'accessibilité
-- Équilibrage des étages 1-15 avec le bot
+- [x] E4 découpage du code (`combat.ts`, `player.ts`, `loot.ts`, `threats.ts`)
+- [x] E5 bot de régression (`tests/bot.mjs`, `npm run test:bot`)
+- [x] A1 indicateurs de menace (flèches hors écran, lasers de visée, zone de charge du boss)
+- [x] D1 audio spatial + bruits de pas et d'atterrissage
+- [x] D5 descente animée de l'ascenseur et arrivée
+- [x] E1 masquage des objets lointains, ciel de surface en arrière-plan
+- [x] E2 qualité adaptative (réglage « auto »)
+- [x] F1 tutoriel contextuel (conseils uniques, réactivables)
+- [x] F3 accessibilité : secousses, flashs, projectiles haute visibilité, visée assistée, indicateurs
+- [x] Rapport de fin : « tué par… », dégâts reçus par source
+- [ ] Équilibrage des étages 1-15 avec le bot
 
 **Validé quand** : le bot atteint l'étage 10 avec une méta de niveau 5 ; on joue de façon fluide sur mobile en qualité « bas » ; aucune erreur console.
 
-### Phase 2 — Profondeur du combat · v0.4
-- A2 arsenal secondaire, A3 grenades
-- A4 affixes d'élites, A5 deux nouveaux ennemis par zone
-- A6 boss uniques par zone
-- D3 débris et impacts
+### Phase 2 — Polish et identité · v0.4 *(ex-phase 5)*
+- D4 décors par zone (hublots sur l'espace, tempête de sable, œufs pulsants)
+- D6 animations d'arme et d'ennemis, D3 morts en débris et impacts
+- D2 musique procédurale dynamique
+- F2 remappage des touches, F4 arbre lisible sur mobile, F5 codex (zones, ennemis, artefacts)
+- QA mobile complète, nouvelle miniature
 
-**Validé quand** : chaque zone a 6 ennemis + 1 boss propre ; une run d'1 h propose au moins 3 armes différentes.
+**Validé quand** : chaque zone se reconnaît sur une capture sans HUD ; la musique suit l'intensité du combat.
 
 ### Phase 3 — La run sans fin · v0.5
-- B1 salles spéciales, B2 modificateurs d'étage
-- B3 paliers de 10 étages + boss gardien, B4 navigation
+- B1 salles spéciales (boutique, défi, autel maudit, terminal), B2 modificateurs d'étage
+- B3 paliers de 10 étages + boss gardien, B4 navigation des grands étages
 - B5 objectifs secondaires, B6 classement local
-- D2 musique dynamique
 
 **Validé quand** : deux étages consécutifs ne se ressemblent jamais ; atteindre l'étage 30 demande des choix de build.
 
-### Phase 4 — Méta étendue · v0.6
+### Phase 4 — Profondeur du combat · v0.6 *(ex-phase 2)*
+- A2 arsenal secondaire, A3 grenades
+- A4 affixes d'élites, A5 deux nouveaux ennemis par zone
+- A6 boss uniques par zone, A7 glissade / escalade
+
+**Validé quand** : chaque zone a 6 ennemis + 1 boss propre ; une run d'1 h propose au moins 3 armes différentes.
+
+### Phase 5 — Méta étendue · v1.0 *(ex-phase 4)*
 - C1 arbres plus profonds, C2 nouveaux artefacts + synergies
 - C3 défis/succès, C4 armes de départ, C5 cosmétiques
-- E6 export/import de sauvegarde
+- E3 pools/instancing, E6 export/import de sauvegarde
+- Passe d'équilibrage globale
 
 **Validé quand** : une classe demande plus de 20 h pour être complète ; chaque spécialisation permet au moins 2 builds viables.
-
-### Phase 5 — Polish et contenu · v1.0
-- D4 décors par zone, D6 animations
-- F2 remappage, F4 arbre mobile, F5 codex
-- Passe d'équilibrage globale, QA mobile complète, nouvelle miniature
 
 ---
 

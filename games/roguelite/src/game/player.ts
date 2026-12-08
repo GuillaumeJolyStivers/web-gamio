@@ -1,0 +1,278 @@
+import * as THREE from 'three';
+import type { Game } from './game';
+import { Enemy } from './enemies';
+import { audio } from '../core/audio';
+import { clamp } from '../core/rng';
+import { collideCircle, groundHeight, lineOfSight } from '../world/physics';
+import { EYE, GRAVITY, PLAYER_R } from './constants';
+
+// Joueur : déplacements, caméra, arme, capacité, tourelles.
+export class PlayerCtl {
+  constructor(private g: Game) {}
+
+  updatePlayer(dt: number) {
+    const p = this.g.p;
+    const s = this.g.stats;
+    const level = this.g.level!;
+    const input = this.g.input;
+    const set = this.g.meta.settings;
+
+    // visée
+    const look = input.consumeLook();
+    const sens = 0.0022 * set.sensitivity;
+    p.yaw -= look.x * sens;
+    p.pitch -= look.y * sens * (set.invertY ? -1 : 1);
+    p.pitch = clamp(p.pitch, -1.45, 1.45);
+
+    // déplacement
+    let mx = 0;
+    let mz = 0;
+    if (input.down('KeyW', 'ArrowUp')) mz += 1;
+    if (input.down('KeyS', 'ArrowDown')) mz -= 1;
+    if (input.down('KeyA', 'ArrowLeft')) mx -= 1;
+    if (input.down('KeyD', 'ArrowRight')) mx += 1;
+    mx += input.moveX;
+    mz += input.moveY;
+    const ml = Math.hypot(mx, mz);
+    if (ml > 1) {
+      mx /= ml;
+      mz /= ml;
+    }
+    const fx = -Math.sin(p.yaw);
+    const fz = -Math.cos(p.yaw);
+    const rx = Math.cos(p.yaw);
+    const rz = -Math.sin(p.yaw);
+    const firing = input.mouseDown || input.touchFire;
+    const sprint = (input.down('ShiftLeft', 'ShiftRight') || (input.touchMode && ml > 0.95)) && mz > 0.3 && !firing;
+    const speed = s.moveSpeed * (sprint ? 1.45 : 1);
+    const wantX = (fx * mz + rx * mx) * speed;
+    const wantZ = (fz * mz + rz * mx) * speed;
+    const accel = p.onGround ? 14 : 4;
+    p.vel.x += (wantX - p.vel.x) * Math.min(1, accel * dt);
+    p.vel.z += (wantZ - p.vel.z) * Math.min(1, accel * dt);
+
+    if (p.dashT > 0) {
+      p.dashT -= dt;
+      p.vel.copy(p.dashDir).multiplyScalar(50);
+      // dégâts de traversée
+      if (s.dashDamage > 0)
+        for (const e of this.g.enemies) {
+          if (e.dead || p.dashHit.has(e.id)) continue;
+          if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < e.radius + 1.4) {
+            p.dashHit.add(e.id);
+            this.g.combat.applyDamage(e, s.dashDamage * s.damage, false, false, e.bodyCenter(new THREE.Vector3()), null);
+          }
+        }
+      if (p.dashT <= 0) p.vel.multiplyScalar(0.25);
+    }
+
+    p.pos.x += p.vel.x * dt;
+    p.pos.z += p.vel.z * dt;
+    const c = { x: p.pos.x, z: p.pos.z };
+    collideCircle(level, c, PLAYER_R, p.pos.y);
+    p.pos.x = c.x;
+    p.pos.z = c.z;
+
+    // saut et gravité (les caisses servent de plateformes)
+    const gh = groundHeight(level, p.pos.x, p.pos.z, PLAYER_R);
+    if (input.wasPressed('Space') && p.onGround) {
+      p.vy = 7;
+      p.onGround = false;
+    }
+    p.vy -= GRAVITY * dt;
+    p.pos.y += p.vy * dt;
+    if (p.pos.y <= gh) {
+      if (!p.onGround && p.vy < -6) {
+        p.landDip = Math.min(0.25, -p.vy * 0.02);
+        audio.play('land', 0.7);
+      }
+      p.pos.y = gh;
+      p.vy = 0;
+      p.onGround = true;
+    } else if (p.pos.y > gh + 0.05) p.onGround = false;
+
+    // pas
+    const hs = Math.hypot(p.vel.x, p.vel.z);
+    if (p.onGround && hs > 1) {
+      const before = p.stepT;
+      p.stepT += dt * hs * 0.32;
+      if (before < 0.5 && p.stepT >= 0.5) audio.play('step', 0.8);
+      if (p.stepT > 1) {
+        p.stepT -= 1;
+        audio.play('step', 0.8);
+      }
+    }
+    p.landDip = Math.max(0, p.landDip - dt * 1.2);
+
+    // caméra
+    this.g.trauma = Math.max(0, this.g.trauma - dt * 1.6);
+    const shake = this.g.trauma * this.g.trauma * this.g.meta.settings.shake;
+    const tt = this.g.time * 30;
+    const bob = p.onGround ? Math.sin(p.stepT * Math.PI * 2) * 0.045 * Math.min(1, hs / 6) : 0;
+    this.g.camera.position.set(
+      p.pos.x + Math.sin(tt * 1.1) * shake * 0.08,
+      p.pos.y + EYE + bob - p.landDip + Math.sin(tt * 1.7 + 3) * shake * 0.08,
+      p.pos.z,
+    );
+    p.kick = Math.max(0, p.kick - dt * (2 + p.kick * 12));
+    this.g.camera.rotation.set(clamp(p.pitch + p.kick, -1.5, 1.5) + Math.sin(tt * 1.3 + 1) * shake * 0.04, p.yaw + Math.sin(tt * 0.9 + 2) * shake * 0.04, Math.sin(tt * 0.7) * shake * 0.05);
+
+    // timers
+    p.invulnT = Math.max(0, p.invulnT - dt);
+    p.bonusShotT = Math.max(0, p.bonusShotT - dt);
+    if (p.abilityT > 0) p.abilityT = Math.max(0, p.abilityT - dt);
+    if (p.abilityActiveT > 0) p.abilityActiveT = Math.max(0, p.abilityActiveT - dt);
+    p.spreadBloom = Math.max(0, p.spreadBloom - dt * 0.12);
+
+    // régénération
+    if (s.regen > 0 && p.hp < s.maxHp) this.g.combat.heal(s.regen * dt, false);
+    if (p.shieldDelay > 0) p.shieldDelay -= dt;
+    else if (p.shield < s.shieldMax) p.shield = Math.min(s.shieldMax, p.shield + s.shieldRegen * dt);
+
+    // arme
+    const w = this.g.cls.weapon;
+    p.fireT = Math.max(0, p.fireT - dt);
+    if (p.reloadT > 0) {
+      p.reloadT -= dt;
+      if (p.reloadT <= 0) p.ammo = p.mag;
+    }
+    if (input.wasPressed('KeyR') && p.ammo < p.mag && p.reloadT <= 0) this.reload();
+    if (firing && p.reloadT <= 0 && p.fireT <= 0) {
+      if (p.ammo > 0) {
+        if (w.auto || !p.triggerHeld) this.g.combat.fire();
+      } else {
+        if (!p.triggerHeld) audio.play('empty');
+        this.reload();
+      }
+    }
+    p.triggerHeld = firing;
+
+    // capacité
+    if (input.wasPressed('KeyE', 'Mouse2', 'KeyQ', 'KeyF') && p.abilityT <= 0) this.useAbility(mx, mz);
+
+    const ready = 1 - p.fireT / (60 / (w.rpm * s.fireRate));
+    this.g.viewModel?.update(dt, hs, look, ready);
+  }
+
+  reload() {
+    const p = this.g.p;
+    if (p.reloadT > 0) return;
+    const t = this.g.cls.weapon.reload * this.g.stats.reloadTime;
+    p.reloadT = t;
+    this.g.viewModel?.startReload(t);
+    audio.play('reload');
+  }
+
+  useAbility(mx: number, mz: number) {
+    const p = this.g.p;
+    const s = this.g.stats;
+    const ab = this.g.cls.ability;
+    p.abilityT = p.abilityMax;
+    if (ab.id === 'shield') {
+      p.abilityActiveT = 6;
+      p.shield = s.shieldMax;
+      audio.play('ability');
+      const c = this.g.p.pos.clone().setY(1);
+      this.g.particles.emit(c.x, c.y, c.z, 60, new THREE.Color(this.g.cls.color), 10, 0.5, 0.3, 0);
+      this.g.flashes.flash(c, this.g.cls.color, 30, 14, 0.4);
+      for (const e of this.g.enemies) {
+        if (e.dead) continue;
+        const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z);
+        if (d < 6) {
+          const dir = new THREE.Vector3(e.pos.x - c.x, 0, e.pos.z - c.z).normalize();
+          this.g.combat.applyDamage(e, 40 * s.abilityPower * s.damage, false, false, e.bodyCenter(new THREE.Vector3()), dir.multiplyScalar(3));
+        }
+      }
+      this.g.trauma = Math.min(1, this.g.trauma + 0.4);
+    } else if (ab.id === 'dash') {
+      const fx = -Math.sin(p.yaw);
+      const fz = -Math.cos(p.yaw);
+      const rx = Math.cos(p.yaw);
+      const rz = -Math.sin(p.yaw);
+      let dx = fx * mz + rx * mx;
+      let dz = fz * mz + rz * mx;
+      if (Math.hypot(dx, dz) < 0.1) {
+        dx = fx;
+        dz = fz;
+      }
+      p.dashDir.set(dx, 0, dz).normalize();
+      p.dashT = 0.18 * Math.sqrt(s.abilityPower);
+      p.invulnT = Math.max(p.invulnT, 0.35);
+      p.bonusShotT = 2;
+      p.dashHit.clear();
+      audio.play('dash');
+      this.g.particles.emit(p.pos.x, 1, p.pos.z, 30, new THREE.Color(this.g.cls.color), 4, 0.5, 0.2, 0);
+    } else {
+      audio.play('ability');
+      for (let k = 0; k < s.turretCount; k++) {
+        const a = p.yaw + (k - (s.turretCount - 1) / 2) * 0.8;
+        const pos = { x: p.pos.x - Math.sin(a) * 1.5, z: p.pos.z - Math.cos(a) * 1.5 };
+        collideCircle(this.g.level!, pos, 0.5);
+        this.spawnTurret(pos.x, pos.z);
+      }
+    }
+  }
+
+  spawnTurret(x: number, z: number) {
+    const g = new THREE.Group();
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, metalness: 0.8, roughness: 0.4, flatShading: true });
+    const glow = new THREE.MeshBasicMaterial({ color: this.g.cls.color });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.4, 0.8, 6), dark);
+    base.position.y = 0.4;
+    const head = new THREE.Group();
+    head.position.y = 0.95;
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.3, 0.5), dark));
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), glow);
+    eye.position.set(0, 0, -0.28);
+    head.add(eye);
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.4), glow);
+    barrel.position.set(0, -0.05, -0.4);
+    head.add(barrel);
+    g.add(base, head);
+    g.position.set(x, 0, z);
+    this.g.scene.add(g);
+    this.g.particles.emit(x, 0.5, z, 20, new THREE.Color(this.g.cls.color), 4, 0.4, 0.2, 2);
+    this.g.turrets.push({ group: g, head, pos: new THREE.Vector3(x, 0.95, z), life: 12 * Math.sqrt(this.g.stats.abilityPower), fireT: 0.3 });
+  }
+
+  updateTurrets(dt: number) {
+    const s = this.g.stats;
+    for (let k = this.g.turrets.length - 1; k >= 0; k--) {
+      const t = this.g.turrets[k];
+      t.life -= dt;
+      if (t.life <= 0) {
+        this.g.particles.emit(t.pos.x, t.pos.y, t.pos.z, 20, new THREE.Color(this.g.cls.color), 3, 0.4, 0.2, 4);
+        this.g.scene.remove(t.group);
+        this.g.turrets.splice(k, 1);
+        continue;
+      }
+      t.fireT -= dt;
+      let best: Enemy | null = null;
+      let bd = 24;
+      for (const e of this.g.enemies) {
+        if (e.dead) continue;
+        const d = e.pos.distanceTo(t.pos);
+        if (d < bd) {
+          const c = e.bodyCenter(new THREE.Vector3());
+          if (!lineOfSight(this.g.level!, t.pos.x, t.pos.y, t.pos.z, c.x, c.y, c.z)) continue;
+          bd = d;
+          best = e;
+        }
+      }
+      if (!best) {
+        t.head.rotation.y += dt;
+        continue;
+      }
+      const c = best.bodyCenter(new THREE.Vector3());
+      t.head.rotation.y = Math.atan2(-(c.x - t.pos.x), -(c.z - t.pos.z));
+      if (t.fireT <= 0) {
+        t.fireT = 0.22;
+        best.alert();
+        this.g.beams.bolt(t.pos.clone().add(new THREE.Vector3(0, -0.05, 0)), c, this.g.cls.color, 4);
+        audio.play('arc', 0.5, t.pos);
+        this.g.combat.applyDamage(best, this.g.cls.weapon.damage * 1.1 * s.abilityPower * s.damage, false, false, c, null);
+        if (s.chainChance > 0 && Math.random() < s.chainChance * 0.5 && !best.dead) this.g.combat.chainFrom(best, this.g.cls.weapon.damage * s.damage * 0.6, 1);
+      }
+    }
+  }
+}

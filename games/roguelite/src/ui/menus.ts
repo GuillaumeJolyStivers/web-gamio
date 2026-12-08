@@ -283,6 +283,13 @@ export class Menus {
         <label class="opt">Volume <input type="range" id="o-vol" min="0" max="1" step="0.05" value="${s.volume}"><output>${Math.round(s.volume * 100)} %</output></label>
         <label class="opt">Qualité <select id="o-q">${['auto', 'bas', 'moyen', 'haut'].map(q => `<option ${q === s.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
         <label class="opt">Inverser l'axe vertical <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
+        <h3>Accessibilité</h3>
+        <label class="opt">Secousses d'écran <input type="range" id="o-shake" min="0" max="1" step="0.05" value="${s.shake}"><output>${Math.round(s.shake * 100)} %</output></label>
+        <label class="opt">Visée assistée (tactile) <input type="range" id="o-aim" min="0" max="1" step="0.05" value="${s.aimAssist}"><output>${Math.round(s.aimAssist * 100)} %</output></label>
+        <label class="opt">Réduire les flashs lumineux <input type="checkbox" id="o-flash" ${s.reduceFlashes ? 'checked' : ''}></label>
+        <label class="opt">Projectiles ennemis haute visibilité <input type="checkbox" id="o-shots" ${s.visibleShots ? 'checked' : ''}></label>
+        <label class="opt">Indicateurs de menace (flèches, lasers) <input type="checkbox" id="o-threats" ${s.threats ? 'checked' : ''}></label>
+        <div class="row"><button class="btn small" id="b-tuto">Revoir le tutoriel</button></div>
         <div class="row end">
           <button class="btn danger small" id="b-wipe">Effacer toute la progression</button>
           <button class="btn primary" id="b-back">Retour</button>
@@ -295,10 +302,15 @@ export class Menus {
       s.volume = Number((document.getElementById('o-vol') as HTMLInputElement).value);
       s.quality = (document.getElementById('o-q') as HTMLSelectElement).value as typeof s.quality;
       s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;
+      s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
+      s.aimAssist = Number((document.getElementById('o-aim') as HTMLInputElement).value);
+      s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;
+      s.visibleShots = (document.getElementById('o-shots') as HTMLInputElement).checked;
+      s.threats = (document.getElementById('o-threats') as HTMLInputElement).checked;
       screen.querySelectorAll('label.opt').forEach(l => {
         const i = l.querySelector('input[type=range]') as HTMLInputElement | null;
         const o = l.querySelector('output');
-        if (i && o) o.textContent = i.id === 'o-fov' ? `${i.value}°` : i.id === 'o-vol' ? `${Math.round(Number(i.value) * 100)} %` : Number(i.value).toFixed(2);
+        if (i && o) o.textContent = i.id === 'o-fov' ? `${i.value}°` : i.id === 'o-sens' ? Number(i.value).toFixed(2) : `${Math.round(Number(i.value) * 100)} %`;
       });
       saveMeta(meta);
     };
@@ -306,6 +318,11 @@ export class Menus {
     this.bind('#b-back', () => {
       this.game.applyQuality();
       back();
+    });
+    this.bind('#b-tuto', el => {
+      meta.tutorial = {};
+      saveMeta(meta);
+      el.textContent = 'Tutoriel réactivé ✓';
     });
     this.bind('#b-wipe', () => {
       if (!confirm('Effacer définitivement toute la progression (niveaux, artefacts, noyaux) ?')) return;
@@ -363,10 +380,13 @@ export class Menus {
       <div class="panel">
         <h1>Étage ${floor} terminé</h1>
         <p class="sub">Choisissez un implant pour la suite de la run.</p>
+        ${this.game.meta.tutorial.implant ? '' : '<p class="hint tuto">Les implants sont des bonus <b>temporaires</b> : ils se cumulent pendant la run et disparaissent à la mort. La progression permanente vient des points de compétence et des artefacts.</p>'}
         <div class="cards three">${cards || '<p>Aucun implant disponible.</p>'}</div>
         ${cards ? '' : '<div class="row end"><button class="btn primary" id="b-skip">Continuer</button></div>'}
         <p class="hint">Touches 1, 2, 3 pour choisir.</p>
       </div>`);
+    this.game.meta.tutorial.implant = true;
+    saveMeta(this.game.meta);
     const pick = (id: string | null) => {
       this.hide();
       this.game.chooseImplant(id);
@@ -409,7 +429,7 @@ export class Menus {
           <h2 class="${r.outcome}">${titles[r.outcome]}</h2>
           <button class="btn small ghost" id="b-closerep">Masquer ✕</button>
         </div>
-        <p class="sub">${esc(c.name)} · ${esc(z.name)} · étage ${r.floor} atteint · ${formatTime(r.stats.time)}</p>
+        <p class="sub">${esc(c.name)} · ${esc(z.name)} · étage ${r.floor} atteint · ${formatTime(r.stats.time)}${r.outcome === 'mort' && r.stats.killedBy ? ` · tué par <b>${esc(r.stats.killedBy)}</b>` : ''}</p>
         <div class="end-grid">
           <table class="xp">${lines}
             <tr class="mult"><td>Multiplicateur (zone, profondeur, bonus${r.outcome === 'abandon' ? ', abandon' : ''})</td><td>×${r.xp.mult.toFixed(2)}</td></tr>

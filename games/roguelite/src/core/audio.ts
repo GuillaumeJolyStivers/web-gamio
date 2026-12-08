@@ -3,7 +3,13 @@
 type Sfx =
   | 'rifle' | 'rail' | 'arc' | 'reload' | 'empty' | 'hit' | 'crit' | 'kill' | 'hurt'
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
-  | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak';
+  | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint';
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
 
 export class Audio {
   ctx: AudioContext | null = null;
@@ -46,6 +52,8 @@ export class Audio {
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   }
 
+  private out: AudioNode | null = null;
+
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
     const ctx = this.ctx!;
     const t = ctx.currentTime + delay;
@@ -55,7 +63,7 @@ export class Audio {
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     this.env(g, t, 0.005, vol, dur);
-    o.connect(g).connect(this.master!);
+    o.connect(g).connect(this.out ?? this.master!);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
@@ -73,13 +81,60 @@ export class Audio {
     f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     const g = ctx.createGain();
     this.env(g, t, 0.003, vol, dur);
-    src.connect(f).connect(g).connect(this.master!);
+    src.connect(f).connect(g).connect(this.out ?? this.master!);
     src.start(t, Math.random() * 0.5);
     src.stop(t + dur + 0.05);
   }
 
-  play(s: Sfx, vol = 1) {
+  /** Position et orientation de l'auditeur (la caméra). */
+  setListener(x: number, y: number, z: number, fx: number, fy: number, fz: number) {
+    const l = this.ctx?.listener;
+    if (!l) return;
+    if (l.positionX) {
+      const t = this.ctx!.currentTime;
+      l.positionX.setValueAtTime(x, t);
+      l.positionY.setValueAtTime(y, t);
+      l.positionZ.setValueAtTime(z, t);
+      l.forwardX.setValueAtTime(fx, t);
+      l.forwardY.setValueAtTime(fy, t);
+      l.forwardZ.setValueAtTime(fz, t);
+      l.upX.setValueAtTime(0, t);
+      l.upY.setValueAtTime(1, t);
+      l.upZ.setValueAtTime(0, t);
+    } else {
+      l.setPosition(x, y, z);
+      l.setOrientation(fx, fy, fz, 0, 1, 0);
+    }
+  }
+
+  /** Joue un son, spatialisé si une position est fournie. */
+  play(s: Sfx, vol = 1, pos?: Vec3) {
     if (!this.ctx || !this.master || this.muted) return;
+    if (pos) {
+      const pan = this.ctx.createPanner();
+      pan.panningModel = 'equalpower';
+      pan.distanceModel = 'inverse';
+      pan.refDistance = 3;
+      pan.maxDistance = 60;
+      pan.rolloffFactor = 1.1;
+      if (pan.positionX) {
+        pan.positionX.value = pos.x;
+        pan.positionY.value = pos.y;
+        pan.positionZ.value = pos.z;
+      } else pan.setPosition(pos.x, pos.y, pos.z);
+      pan.connect(this.master);
+      this.out = pan;
+      // le panner est libéré par le ramasse-miettes une fois les sources terminées
+    }
+    try {
+      this.playRaw(s, vol);
+    } finally {
+      this.out = null;
+    }
+  }
+
+  private playRaw(s: Sfx, vol: number) {
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
     // limite de répétition pour éviter la saturation
     const minGap: Partial<Record<Sfx, number>> = { hit: 0.03, enemyShot: 0.04, core: 0.04, hurt: 0.08, kill: 0.03 };
@@ -163,6 +218,22 @@ export class Audio {
         this.tone('sawtooth', 55, 40, 2, 0.35 * v);
         this.tone('sawtooth', 58, 41, 2, 0.3 * v);
         this.noise(2, 0.2 * v, 'lowpass', 400, 60, 1);
+        break;
+      case 'step':
+        this.noise(0.06, 0.12 * v, 'lowpass', 700 + Math.random() * 300, 150, 1);
+        break;
+      case 'land':
+        this.noise(0.12, 0.3 * v, 'lowpass', 600, 80, 1);
+        this.tone('sine', 90, 40, 0.1, 0.2 * v);
+        break;
+      case 'elevator':
+        this.tone('sawtooth', 70, 45, 2.2, 0.15 * v);
+        this.noise(2.2, 0.25 * v, 'bandpass', 200, 900, 2);
+        [330, 440, 554].forEach((f, k) => this.tone('sine', f, f, 0.3, 0.08 * v, 0.2 + k * 0.12));
+        break;
+      case 'hint':
+        this.tone('sine', 1320, 1320, 0.08, 0.06 * v);
+        this.tone('sine', 1760, 1760, 0.1, 0.05 * v, 0.07);
         break;
       case 'shieldBreak':
         this.noise(0.3, 0.4 * v, 'highpass', 3000, 800, 1);

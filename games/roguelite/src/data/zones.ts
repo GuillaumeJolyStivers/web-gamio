@@ -73,7 +73,7 @@ export function floorScaling(f: number) {
   const over = Math.max(0, f - 10);
   return {
     hp: (1 + 0.15 * (f - 1)) * Math.pow(1.07, over),
-    dmg: (1 + 0.09 * (f - 1)) * Math.pow(1.04, over),
+    dmg: (1 + 0.07 * (f - 1)) * Math.pow(1.04, over),
     boss: 1 + 0.4 * Math.max(0, Math.floor(f / BOSS_EVERY) - 1),
   };
 }

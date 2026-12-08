@@ -17,6 +17,11 @@ export interface Settings {
   volume: number;
   muted: boolean;
   invertY: boolean;
+  shake: number; // 0..1
+  reduceFlashes: boolean;
+  visibleShots: boolean;
+  aimAssist: number; // 0..1, tactile
+  threats: boolean;
 }
 
 export interface MetaSave {
@@ -29,6 +34,7 @@ export interface MetaSave {
   bestScore: number;
   runs: number;
   settings: Settings;
+  tutorial: Record<string, boolean>;
 }
 
 export interface RunStats {
@@ -44,6 +50,8 @@ export interface RunStats {
   time: number;
   cores: number;
   artifactsFound: string[];
+  dmgBy?: Record<string, number>; // dégâts reçus par source
+  killedBy?: string;
 }
 
 export interface RunSave {
@@ -76,7 +84,8 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false },
+    settings: { sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true },
+    tutorial: {},
   };
 }
 
@@ -108,6 +117,7 @@ export function loadMeta(): MetaSave {
     classes: { ...d.classes, ...m.classes },
     best: { ...d.best, ...m.best },
     settings: { ...d.settings, ...m.settings },
+    tutorial: { ...m.tutorial },
     artifacts: { ...m.artifacts },
     unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
   };

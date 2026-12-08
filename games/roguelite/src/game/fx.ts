@@ -224,7 +224,9 @@ export class FlashLights {
       this.lights.push({ l, life: 0, max: 1, peak: 0 });
     }
   }
+  scale = 1;
   flash(pos: THREE.Vector3, color: THREE.ColorRepresentation, intensity: number, range: number, life: number) {
+    intensity *= this.scale;
     const f = this.lights[this.idx];
     this.idx = (this.idx + 1) % this.lights.length;
     f.l.position.copy(pos);

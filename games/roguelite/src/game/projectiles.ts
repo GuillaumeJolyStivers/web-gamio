@@ -14,6 +14,7 @@ export interface Projectile {
   homing: number;
   active: boolean;
   color: THREE.Color;
+  owner: string;
 }
 
 export class Projectiles {
@@ -28,11 +29,11 @@ export class Projectiles {
       const sprite = new THREE.Sprite(mat);
       sprite.visible = false;
       scene.add(sprite);
-      this.list.push({ sprite, pos: sprite.position, vel: new THREE.Vector3(), dmg: 0, radius: 0.2, life: 0, homing: 0, active: false, color: new THREE.Color() });
+      this.list.push({ sprite, pos: sprite.position, vel: new THREE.Vector3(), dmg: 0, radius: 0.2, life: 0, homing: 0, active: false, color: new THREE.Color(), owner: '' });
     }
   }
 
-  spawn(from: THREE.Vector3, dir: THREE.Vector3, speed: number, dmg: number, color: THREE.ColorRepresentation, size = 0.5, homing = 0) {
+  spawn(from: THREE.Vector3, dir: THREE.Vector3, speed: number, dmg: number, color: THREE.ColorRepresentation, size = 0.5, homing = 0, owner = '') {
     // cherche un emplacement libre
     let p: Projectile | null = null;
     for (let n = 0; n < this.list.length; n++) {
@@ -51,6 +52,7 @@ export class Projectiles {
     p.radius = size * 0.4;
     p.life = 4;
     p.homing = homing;
+    p.owner = owner;
     p.color.set(color);
     (p.sprite.material as THREE.SpriteMaterial).color.copy(p.color).multiplyScalar(1.6);
     p.sprite.scale.setScalar(size);

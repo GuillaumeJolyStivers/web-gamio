@@ -3,6 +3,9 @@ import { Game } from './game/game';
 import { Menus } from './ui/menus';
 import { loadMeta, saveMeta } from './core/save';
 import { audio } from './core/audio';
+import { CLASSES } from './data/classes';
+import { buyNode } from './core/progression';
+import { flowField } from './world/levelgen';
 
 const meta = loadMeta();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -45,5 +48,5 @@ const unlock = () => audio.unlock();
 window.addEventListener('pointerdown', unlock);
 window.addEventListener('keydown', unlock);
 
-// Accès debug pour les tests automatisés
-(window as unknown as { __game: Game }).__game = game;
+// Accès debug pour les tests automatisés (tests/bot.mjs)
+Object.assign(window as object, { __game: game, __classes: CLASSES, __buyNode: buyNode, __flowField: flowField });

@@ -12,6 +12,7 @@ export interface LevelVisuals {
   lampAnchors: THREE.Vector3[];
   animated: { mesh: THREE.Object3D; kind: 'spin' | 'pulse'; phase: number }[];
   dust: THREE.Points | null;
+  sky: THREE.Texture | null;
   dispose(): void;
 }
 
@@ -29,6 +30,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     disposables.push(o);
     return o;
   };
+  let sky: THREE.Texture | null = null;
   const W = level.w * CELL;
   const H = level.h * CELL;
   const wallH = zone.wallHeight;
@@ -55,13 +57,8 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     group.add(ceil);
   } else {
     // ciel de surface
-    const skyTex = track(skyTexture(zone.sky, zone.fog, seed));
-    const skyMat = track(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false }));
-    const skyGeo = track(new THREE.SphereGeometry(280, 32, 16));
-    const sky = new THREE.Mesh(skyGeo, skyMat);
-    sky.position.set(W / 2, 0, H / 2);
-    sky.renderOrder = -1;
-    group.add(sky);
+    // ciel en arrière-plan de scène : jamais coupé par le plan lointain de la caméra
+    sky = track(skyTexture(zone.sky, zone.fog, seed));
     // terrain extérieur
     const outGeo = track(new THREE.PlaneGeometry(W * 6, H * 6, 40, 40));
     outGeo.rotateX(-Math.PI / 2);
@@ -340,6 +337,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     lampAnchors,
     animated,
     dust,
+    sky,
     dispose() {
       for (const d of disposables) d.dispose();
       group.traverse(o => {

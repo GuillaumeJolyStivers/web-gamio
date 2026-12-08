@@ -6,23 +6,24 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import { Input } from '../core/input';
 import { audio } from '../core/audio';
-import { hashSeed, clamp } from '../core/rng';
+import { hashSeed } from '../core/rng';
 import type { Stats } from '../core/stats';
 import { computeStats, computeRunXp, grantXp, runScore } from '../core/progression';
-import { clearRun, emptyRunStats, markLooted, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
+import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
 import { classById, type ClassDef, type ClassId } from '../data/classes';
-import { zoneById, ZONES, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
-import { ARTIFACTS, ARTIFACT_MAX_LEVEL, artifactById } from '../data/artifacts';
+import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
 import { IMPLANTS, type ImplantDef } from '../data/implants';
 import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { buildLevel, type LevelVisuals } from '../world/levelbuild';
-import { collideCircle, groundHeight, raycastWorld, raySphere, lineOfSight } from '../world/physics';
+import { collideCircle, lineOfSight } from '../world/physics';
 import { Enemy, type EnemyCtx } from './enemies';
 import { Projectiles } from './projectiles';
 import { Beams, DamageNumbers, FlashLights, Particles } from './fx';
 import { ViewModel } from './viewmodel';
 import { Hud } from '../ui/hud';
 import { Rng } from '../core/rng';
+
+const ELEVATOR_TIME = 2.2;
 
 export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead';
 
@@ -48,7 +49,7 @@ export interface GameEvents {
   onEnd(report: EndReport): void;
 }
 
-interface Pickup {
+export interface Pickup {
   mesh: THREE.Object3D;
   kind: 'health' | 'cores' | 'artifact' | 'core';
   x: number;
@@ -59,7 +60,7 @@ interface Pickup {
   vel?: THREE.Vector3;
 }
 
-interface Turret {
+export interface Turret {
   group: THREE.Group;
   head: THREE.Object3D;
   pos: THREE.Vector3;
@@ -67,9 +68,12 @@ interface Turret {
   fireT: number;
 }
 
-const PLAYER_R = 0.38;
-const EYE = 1.62;
-const GRAVITY = 22;
+import { PLAYER_R } from './constants';
+import { Combat } from './combat';
+import { PlayerCtl } from './player';
+import { Loot } from './loot';
+import { Threats } from './threats';
+import { Tutorial } from '../ui/tutorial';
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -78,10 +82,14 @@ export class Game {
   composer: EffectComposer | null = null;
   vmScene = new THREE.Scene();
   vmCamera = new THREE.PerspectiveCamera(62, 1, 0.01, 10);
-  private vmMuzzleLight = new THREE.PointLight(0xffaa55, 0, 3, 1.5);
+  vmMuzzleLight = new THREE.PointLight(0xffaa55, 0, 3, 1.5);
   bloom: UnrealBloomPass | null = null;
   input: Input;
   hud = new Hud();
+  tmpFwd = new THREE.Vector3();
+  combat = new Combat(this);
+  player = new PlayerCtl(this);
+  loot = new Loot(this);
   state: GameState = 'menu';
   events: GameEvents;
 
@@ -101,30 +109,40 @@ export class Game {
   flashes: FlashLights;
   dmgNums: DamageNumbers;
   viewModel: ViewModel | null = null;
+  threats: Threats;
+  tutorial: Tutorial;
+  floorT = 0;
+  shooter = '';
   seen: Uint8Array = new Uint8Array(0);
   exitSeen = false;
 
-  private lampLights: THREE.PointLight[] = [];
-  private hemi: THREE.HemisphereLight;
-  private flashlight: THREE.SpotLight;
-  private muzzleLight: THREE.PointLight;
-  private clock = new THREE.Timer();
-  private time = 0;
-  private lightT = 0;
-  private flowT = 0;
-  private flow: Int16Array | null = null;
-  private flowCell = -1;
-  private mapT = 0;
-  private bigMap = false;
-  private hitstop = 0;
-  private trauma = 0;
-  private fadeEl = document.getElementById('fade')!;
-  private transitionT = 0;
-  private deadT = 0;
-  private bossAlive = false;
-  private boss: Enemy | null = null;
-  private floorCores = 0;
-  private pendingEnd: EndReport | null = null;
+  lampLights: THREE.PointLight[] = [];
+  hemi: THREE.HemisphereLight;
+  flashlight: THREE.SpotLight;
+  muzzleLight: THREE.PointLight;
+  clock = new THREE.Timer();
+  time = 0;
+  lightT = 0;
+  flowT = 0;
+  flow: Int16Array | null = null;
+  flowCell = -1;
+  mapT = 0;
+  bigMap = false;
+  hitstop = 0;
+  trauma = 0;
+  fadeEl = document.getElementById('fade')!;
+  transitionT = 0;
+  cullDist = 60;
+  maxRatio = 1;
+  autoQuality = false;
+  perfT = 0;
+  perfFrames = 0;
+  arriveT = 0;
+  deadT = 0;
+  bossAlive = false;
+  boss: Enemy | null = null;
+  floorCores = 0;
+  pendingEnd: EndReport | null = null;
 
   // état du joueur
   p = {
@@ -197,6 +215,8 @@ export class Game {
     this.beams = new Beams(this.scene);
     this.flashes = new FlashLights(this.scene, 3);
     this.dmgNums = new DamageNumbers(document.getElementById('dmgnums')!);
+    this.threats = new Threats(this.scene, this.hud.root);
+    this.tutorial = new Tutorial(meta, this.hud.root);
 
     this.input = new Input(canvas, document.getElementById('touch')!);
     this.input.onPointerLockLost = () => {
@@ -224,6 +244,8 @@ export class Game {
     const dpr = window.devicePixelRatio || 1;
     const ratio = q === 'bas' ? Math.min(dpr, 1) * 0.8 : q === 'moyen' ? Math.min(dpr, 1.25) : Math.min(dpr, 2);
     this.renderer.setPixelRatio(ratio);
+    this.maxRatio = ratio;
+    this.autoQuality = s.quality === 'auto';
     if (q === 'bas') {
       this.composer = null;
       this.bloom = null;
@@ -240,6 +262,8 @@ export class Game {
       this.composer.addPass(new OutputPass());
     }
     this.camera.fov = s.fov;
+    Enemy.flashStrength = s.reduceFlashes ? 0.2 : 0.55;
+    this.flashes.scale = s.reduceFlashes ? 0.35 : 1;
     audio.volume = s.volume;
     audio.setMuted(s.muted);
     this.resize();
@@ -260,7 +284,7 @@ export class Game {
     this.particles.setScale(h * this.renderer.getPixelRatio());
   }
 
-  private bindTouchButtons() {
+  bindTouchButtons() {
     const $ = (id: string) => document.getElementById(id)!;
     this.input.bindButton($('t-fire'), () => (this.input.touchFire = true), () => (this.input.touchFire = false));
     this.input.bindButton($('t-ability'), () => this.input.press('KeyE'));
@@ -292,7 +316,7 @@ export class Game {
     this.loadFloor();
   }
 
-  private clearFloor() {
+  clearFloor() {
     for (const e of this.enemies) e.dispose(this.scene);
     this.enemies = [];
     for (const p of this.pickups) this.scene.remove(p.mesh);
@@ -314,6 +338,8 @@ export class Game {
     this.beams.clear();
     this.flashes.clear();
     this.dmgNums.clear();
+    this.threats.clear();
+    this.tutorial.clear();
     this.boss = null;
     this.bossAlive = false;
     this.hud.boss(null);
@@ -338,7 +364,10 @@ export class Game {
 
     // ambiance
     const z = this.zone;
-    this.scene.background = new THREE.Color(z.sky);
+    this.scene.background = this.visuals.sky ?? new THREE.Color(z.sky);
+    this.cullDist = z.ceiling ? 55 : 75;
+    this.camera.far = this.cullDist + 15;
+    this.camera.updateProjectionMatrix();
     this.scene.fog = new THREE.FogExp2(z.fog, z.fogDensity);
     this.hemi.color.set(z.ambient);
     this.hemi.groundColor.set('#050508');
@@ -367,7 +396,7 @@ export class Game {
     const looted = run.looted?.includes(f) ?? false;
     for (const pk of lvl.pickups) {
       if (pk.kind === 'artifact' && looted) continue;
-      this.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0);
+      this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0);
     }
 
     // joueur
@@ -398,7 +427,7 @@ export class Game {
     this.muzzleLight.color.set(this.cls.color);
     this.vmMuzzleLight.color.set(this.cls.color);
 
-    this.hud.setStatic(`${z.name} — étage ${f}${f > (this.meta.best[z.id] ?? 0) ? ' · nouveau record' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : 'E');
+    this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : 'E');
     this.hud.setImplants(run.implants);
     this.hud.setObjective(isBoss ? `Éliminer ${z.boss}` : 'Trouver l\'ascenseur');
     this.hud.show(true);
@@ -412,6 +441,13 @@ export class Game {
     audio.startAmbient(z.style);
     if (isBoss) audio.play('boss');
     this.fadeEl.classList.remove('on');
+    this.arriveT = 1;
+    this.floorT = 0;
+    this.tutorial.touch = this.input.touchMode;
+    this.tutorial.hint('move',
+      'Déplacement <kbd>Z Q S D</kbd> / <kbd>W A S D</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer. <kbd>Maj</kbd> sprint, <kbd>Espace</kbd> saut (on peut monter sur les caisses).',
+      'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer. La visée est légèrement assistée.');
+    if (isBoss) this.tutorial.hint('boss', 'Étage de boss : l\'ascenseur reste verrouillé tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
@@ -453,7 +489,7 @@ export class Game {
     this.loadFloor();
   }
 
-  private implantOptions(): ImplantDef[] {
+  implantOptions(): ImplantDef[] {
     const run = this.run!;
     const rng = new Rng(hashSeed(run.seed, run.floor, 'imp'));
     const pool = IMPLANTS.filter(i => (run.implants[i.id] ?? 0) < i.max);
@@ -466,7 +502,7 @@ export class Game {
     return out;
   }
 
-  private floorComplete() {
+  floorComplete() {
     const run = this.run!;
     run.stats.floorsCleared++;
     run.hp = this.p.hp / this.stats.maxHp;
@@ -478,7 +514,7 @@ export class Game {
     this.events.onChoice(this.implantOptions(), run.floor);
   }
 
-  private endRun(outcome: EndReport['outcome']) {
+  endRun(outcome: EndReport['outcome']) {
     const run = this.run!;
     const meta = this.meta;
     const xp = computeRunXp(run.stats, run.zone, this.stats?.xpGain ?? 1, outcome);
@@ -502,92 +538,15 @@ export class Game {
   }
 
   // ---------- Objets
-  private spawnPickup(kind: Pickup['kind'], x: number, z: number, value: number) {
-    let mesh: THREE.Object3D;
-    if (kind === 'health') {
-      const g = new THREE.Group();
-      const m = new THREE.MeshBasicMaterial({ color: 0x3dff8b });
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.16), m));
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), m));
-      mesh = g;
-    } else if (kind === 'artifact') {
-      const g = new THREE.Group();
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x222833, metalness: 0.7, roughness: 0.3 }));
-      ped.position.y = -0.8;
-      const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0xff4fd8 }));
-      gem.name = 'gem';
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
-      beam.position.y = 2;
-      g.add(ped, gem, beam);
-      mesh = g;
-    } else {
-      const big = kind === 'cores';
-      const m = new THREE.MeshBasicMaterial({ color: 0xffb703 });
-      const g = new THREE.Group();
-      const n = big ? 3 : 1;
-      for (let k = 0; k < n; k++) {
-        const o = new THREE.Mesh(new THREE.OctahedronGeometry(big ? 0.18 : 0.11, 0), m);
-        o.position.set((k - 1) * 0.2, k === 1 ? 0.1 : 0, 0);
-        g.add(o);
-      }
-      mesh = g;
-    }
-    const y = kind === 'artifact' ? 1.3 : kind === 'core' ? 0.6 : 0.7;
-    mesh.position.set(x, y, z);
-    this.scene.add(mesh);
-    this.pickups.push({ mesh, kind, x, z, y, value, t: Math.random() * 6 });
-    return this.pickups[this.pickups.length - 1];
-  }
 
-  private dropCores(x: number, z: number, n: number) {
-    const count = Math.min(6, Math.max(1, Math.round(n / 2)));
-    const per = n / count;
-    for (let k = 0; k < count; k++) {
-      const pk = this.spawnPickup('core', x, z, per);
-      pk.vel = new THREE.Vector3((Math.random() - 0.5) * 5, 4 + Math.random() * 3, (Math.random() - 0.5) * 5);
-      pk.y = 1;
-    }
-  }
 
-  private collectArtifact() {
-    const run = this.run!;
-    const owned = ARTIFACTS.filter(a => (this.meta.artifacts[a.id] ?? 0) > 0);
-    const missing = ARTIFACTS.filter(a => !(this.meta.artifacts[a.id] > 0));
-    const upgradable = owned.filter(a => this.meta.artifacts[a.id] < ARTIFACT_MAX_LEVEL);
-    const rng = new Rng(hashSeed(run.seed, run.floor, 'art', run.stats.artifactsFound.length));
-    let msg: string;
-    let color = '#ff4fd8';
-    if (missing.length) {
-      const a = rng.pick(missing);
-      this.meta.artifacts[a.id] = 1;
-      run.stats.artifactsFound.push(a.id);
-      msg = `<b>Artefact découvert : ${a.name}</b><br>${a.desc.replace('{v}', a.value(1))}`;
-      color = a.color;
-    } else if (upgradable.length) {
-      const a = rng.pick(upgradable);
-      this.meta.artifacts[a.id]++;
-      run.stats.artifactsFound.push(a.id);
-      msg = `<b>${a.name} renforcé → niv. ${this.meta.artifacts[a.id]}</b>`;
-      color = a.color;
-    } else {
-      run.stats.cores += 150;
-      msg = '<b>Artefact recyclé : +150 noyaux</b>';
-    }
-    saveMeta(this.meta);
-    run.looted = [...(run.looted ?? []), run.floor];
-    markLooted(run.floor);
-    // applique immédiatement le bonus
-    const oldMax = this.stats.maxHp;
-    this.stats = computeStats(this.meta, run.classId, run.implants);
-    this.p.hp *= this.stats.maxHp / oldMax;
-    this.hud.notify(msg, color, 5);
-    audio.play('artifact');
-  }
 
   // ---------- Boucle
-  private frame() {
+  frame() {
     this.clock.update();
-    let dt = Math.min(0.05, this.clock.getDelta());
+    const realDt = this.clock.getDelta();
+    let dt = Math.min(0.05, realDt);
+    if (this.state === 'playing') this.adaptQuality(realDt);
     if (this.state === 'playing' || this.state === 'transition' || this.state === 'dead') {
       if (this.hitstop > 0) {
         this.hitstop -= dt;
@@ -609,9 +568,9 @@ export class Game {
     }
   }
 
-  private menuT = 0;
-  private menuScene: THREE.Group | null = null;
-  private updateMenuCamera(dt: number) {
+  menuT = 0;
+  menuScene: THREE.Group | null = null;
+  updateMenuCamera(dt: number) {
     this.menuT += dt;
     if (!this.menuScene) this.buildMenuScene();
     this.camera.position.set(Math.sin(this.menuT * 0.1) * 9, 2.4, Math.cos(this.menuT * 0.1) * 9);
@@ -619,7 +578,7 @@ export class Game {
     if (this.menuScene) this.menuScene.rotation.y += dt * 0.15;
   }
 
-  private buildMenuScene() {
+  buildMenuScene() {
     const g = new THREE.Group();
     this.scene.background = new THREE.Color('#05070d');
     this.scene.fog = new THREE.FogExp2('#05070d', 0.05);
@@ -642,6 +601,77 @@ export class Game {
     this.menuScene = g;
   }
 
+  /** Conseils contextuels déclenchés par la situation de jeu. */
+  tutorialChecks() {
+    const t = this.tutorial;
+    const run = this.run!;
+    if (this.floorT > 8) t.hint('ability', `<kbd>E</kbd> ou <kbd>clic droit</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
+    if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', 'Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.');
+    if (run.stats.cores > 0) t.hint('cores', 'Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.');
+    if (this.exitSeen) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
+    if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', 'PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.');
+    if (this.floorT > 30) t.hint('map', '<kbd>Tab</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.', 'Bouton <b>▦</b> : carte complète de l\'étage.');
+    if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
+    if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
+  }
+
+  /** Descente animée dans l'ascenseur, puis fondu. */
+  updateElevator(dt: number) {
+    const p = this.p;
+    const level = this.level!;
+    const v = this.visuals!;
+    this.transitionT -= dt;
+    const t = ELEVATOR_TIME - this.transitionT;
+    // recentrage sur la plateforme
+    const k = Math.min(1, dt * 5);
+    p.pos.x += (level.exit.x - p.pos.x) * k;
+    p.pos.z += (level.exit.z - p.pos.z) * k;
+    p.pitch += (0 - p.pitch) * k;
+    const drop = t > 0.5 ? -Math.pow(t - 0.5, 2) * 2.4 : 0;
+    v.exitMesh.position.y = drop;
+    const shake = t > 0.4 ? 0.015 : 0;
+    this.camera.position.set(p.pos.x + (Math.random() - 0.5) * shake, p.pos.y + 1.62 + drop, p.pos.z + (Math.random() - 0.5) * shake);
+    this.camera.rotation.set(p.pitch, p.yaw, 0);
+    // traînées lumineuses qui remontent
+    if (t > 0.4) {
+      const col = new THREE.Color(0x3dff8b);
+      for (let n = 0; n < 3; n++) {
+        const a = Math.random() * Math.PI * 2;
+        this.particles.emit(p.pos.x + Math.cos(a) * 1.4, this.camera.position.y - 1.5, p.pos.z + Math.sin(a) * 1.4, 1, col, 1, 0.5, 0.12, -30, 0.05, new THREE.Vector3(0, 1, 0));
+      }
+    }
+    if (t > ELEVATOR_TIME - 0.9) this.fadeEl.classList.add('on');
+  }
+
+  /** Qualité adaptative (réglage « auto ») : ajuste la résolution selon les FPS mesurés. */
+  adaptQuality(realDt: number) {
+    if (!this.autoQuality) return;
+    this.perfT += realDt;
+    this.perfFrames++;
+    if (this.perfT < 2) return;
+    const fps = this.perfFrames / this.perfT;
+    this.perfT = 0;
+    this.perfFrames = 0;
+    let r = this.renderer.getPixelRatio();
+    if (fps < 42 && r > 0.5) r = Math.max(0.5, r * 0.85);
+    else if (fps < 42 && this.bloom?.enabled) this.bloom.enabled = false;
+    else if (fps > 57 && r < this.maxRatio) r = Math.min(this.maxRatio, r * 1.1);
+    else return;
+    if (Math.abs(r - this.renderer.getPixelRatio()) > 0.01) {
+      this.renderer.setPixelRatio(r);
+      this.composer?.setPixelRatio(r);
+      this.resize();
+    }
+  }
+
+  /** Masque les objets lointains (de toute façon noyés dans le brouillard). */
+  cullFar() {
+    const eye = this.camera.position;
+    const d2 = this.cullDist * this.cullDist;
+    for (const e of this.enemies) e.model.root.visible = e.pos.distanceToSquared(eye) < d2;
+    for (const pk of this.pickups) pk.mesh.visible = (pk.x - eye.x) ** 2 + (pk.z - eye.z) ** 2 < d2;
+  }
+
   showMenuScene(v: boolean) {
     if (v && !this.menuScene) this.buildMenuScene();
     if (this.menuScene) this.menuScene.visible = v;
@@ -653,7 +683,7 @@ export class Game {
     } else this.flashlight.intensity = 70;
   }
 
-  private update(dt: number) {
+  update(dt: number) {
     const run = this.run;
     const level = this.level;
     if (!run || !level || !this.visuals) return;
@@ -674,13 +704,24 @@ export class Game {
         saveMeta(this.meta);
         document.dispatchEvent(new Event('mutechange'));
       }
-      this.updatePlayer(dt);
+      this.player.updatePlayer(dt);
+      this.floorT += dt;
+      this.tutorialChecks();
+      if (this.arriveT > 0) {
+        // arrivée : l'ascenseur termine sa descente
+        this.arriveT = Math.max(0, this.arriveT - dt);
+        const k = this.arriveT * this.arriveT;
+        this.camera.position.y += k * 3.5;
+      }
     }
 
     // ennemis
     this.updateFlow();
     const ctx = this.enemyCtx(dt);
-    for (const e of this.enemies) e.update(ctx);
+    for (const e of this.enemies) {
+      this.shooter = e.name;
+      e.update(ctx);
+    }
     // séparation
     for (let a = 0; a < this.enemies.length; a++) {
       const ea = this.enemies[a];
@@ -725,17 +766,21 @@ export class Game {
 
     // projectiles
     const eye = this.camera.position;
-    this.projectiles.update(dt, level, eye, PLAYER_R + 0.1,
-      pr => this.damagePlayer(pr.dmg, pr.pos),
+    this.projectiles.update(dt, level, eye, PLAYER_R,
+      pr => this.combat.damagePlayer(pr.dmg, pr.pos, pr.owner),
       pr => this.particles.emit(pr.pos.x, pr.pos.y, pr.pos.z, 6, pr.color, 3, 0.3, 0.15, 4));
 
-    this.updateTurrets(dt);
-    this.updatePickups(dt);
+    this.threats.enabled = this.meta.settings.threats;
+    this.threats.update(this.enemies, this.camera, eye, this.time);
+    this.cullFar();
+    this.player.updateTurrets(dt);
+    this.loot.updatePickups(dt);
     this.updateLights(dt);
     this.particles.update(dt);
     this.beams.update(dt);
     this.flashes.update(dt);
     this.dmgNums.update(dt, this.camera, window.innerWidth, window.innerHeight);
+    this.tutorial.update(dt);
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 120);
     this.vmMuzzleLight.intensity = this.muzzleLight.intensity * 0.15;
 
@@ -746,7 +791,7 @@ export class Game {
     const exitCol = locked ? 0xff3355 : 0x3dff8b;
     (v.exitRing.material as THREE.MeshBasicMaterial).color.set(exitCol);
     (v.exitBeam.material as THREE.MeshBasicMaterial).color.set(exitCol);
-    (v.exitBeam.material as THREE.MeshBasicMaterial).opacity = 0.1 + Math.sin(this.time * 3) * 0.04;
+    (v.exitBeam.material as THREE.MeshBasicMaterial).opacity = 0.05 + Math.sin(this.time * 3) * 0.025;
     if (v.dust) v.dust.position.y = Math.sin(this.time * 0.3) * 0.3;
 
     // boss
@@ -765,15 +810,14 @@ export class Game {
           if (this.time % 2 < dt) this.hud.notify('Ascenseur verrouillé : éliminez le boss', '#ff3355', 1.5);
         } else {
           this.state = 'transition';
-          this.transitionT = 1.2;
-          audio.play('exit');
-          this.fadeEl.classList.add('on');
+          this.transitionT = ELEVATOR_TIME;
+          this.input.mouseDown = false;
+          audio.play('elevator');
           this.input.releaseLock();
         }
       }
     } else if (this.state === 'transition') {
-      this.transitionT -= dt;
-      this.camera.position.y += dt * 2;
+      this.updateElevator(dt);
       if (this.transitionT <= 0) this.floorComplete();
     } else if (this.state === 'dead') {
       this.deadT -= dt;
@@ -782,6 +826,10 @@ export class Game {
       if (this.deadT <= 0) this.endRun('mort');
       return;
     }
+
+    // auditeur audio = caméra
+    const fwd = this.tmpFwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    audio.setListener(eye.x, eye.y, eye.z, fwd.x, fwd.y, fwd.z);
 
     // HUD
     this.hud.update(dt, {
@@ -802,7 +850,7 @@ export class Game {
     }
   }
 
-  private revealMap() {
+  revealMap() {
     const level = this.level!;
     const { i: pi, j: pj } = worldToCell(this.p.pos.x, this.p.pos.z);
     const R = 4;
@@ -826,7 +874,7 @@ export class Game {
     if (this.seen[ex.j * level.w + ex.i]) this.exitSeen = true;
   }
 
-  private updateFlow() {
+  updateFlow() {
     const level = this.level!;
     this.flowT -= 1 / 60;
     const { i, j } = worldToCell(this.p.pos.x, this.p.pos.z);
@@ -838,7 +886,7 @@ export class Game {
     }
   }
 
-  private enemyCtx(dt: number): EnemyCtx {
+  enemyCtx(dt: number): EnemyCtx {
     const game = this;
     return {
       level: this.level!,
@@ -849,11 +897,12 @@ export class Game {
       dt,
       time: this.time,
       shoot(from, dir, speed, dmg, color, size, homing) {
-        game.projectiles.spawn(from, dir, speed, dmg, color, size, homing);
-        audio.play('enemyShot', 0.6);
+        const vis = game.meta.settings.visibleShots;
+        game.projectiles.spawn(from, dir, speed, dmg, vis ? '#ffe600' : color, (size ?? 0.5) * (vis ? 1.35 : 1), homing, game.shooter);
+        audio.play('enemyShot', 0.9, from);
       },
       melee(e, dmg) {
-        game.damagePlayer(dmg, e.pos);
+        game.combat.damagePlayer(dmg, e.pos, e.name);
         const c = new THREE.Color(game.zone.neon2);
         game.particles.emit(game.camera.position.x, game.camera.position.y - 0.4, game.camera.position.z, 6, c, 3, 0.3, 0.12);
       },
@@ -869,9 +918,9 @@ export class Game {
         game.particles.emit(p.x, 1, p.z, 30, new THREE.Color(game.zone.neon2), 6, 0.6, 0.3, 2);
       },
       slam(e, radius, dmg) {
-        game.explosion(e.pos.clone().setY(0.5), radius, 0, new THREE.Color(game.zone.neon2), false);
+        game.combat.explosion(e.pos.clone().setY(0.5), radius, 0, new THREE.Color(game.zone.neon2), false);
         const d = Math.hypot(game.p.pos.x - e.pos.x, game.p.pos.z - e.pos.z);
-        if (d < radius + e.radius) game.damagePlayer(dmg, e.pos);
+        if (d < radius + e.radius) game.combat.damagePlayer(dmg, e.pos, e.name);
       },
       onBossPhase(e, phase) {
         game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
@@ -882,617 +931,24 @@ export class Game {
   }
 
   // ---------- Joueur
-  private updatePlayer(dt: number) {
-    const p = this.p;
-    const s = this.stats;
-    const level = this.level!;
-    const input = this.input;
-    const set = this.meta.settings;
 
-    // visée
-    const look = input.consumeLook();
-    const sens = 0.0022 * set.sensitivity;
-    p.yaw -= look.x * sens;
-    p.pitch -= look.y * sens * (set.invertY ? -1 : 1);
-    p.pitch = clamp(p.pitch, -1.45, 1.45);
 
-    // déplacement
-    let mx = 0;
-    let mz = 0;
-    if (input.down('KeyW', 'ArrowUp')) mz += 1;
-    if (input.down('KeyS', 'ArrowDown')) mz -= 1;
-    if (input.down('KeyA', 'ArrowLeft')) mx -= 1;
-    if (input.down('KeyD', 'ArrowRight')) mx += 1;
-    mx += input.moveX;
-    mz += input.moveY;
-    const ml = Math.hypot(mx, mz);
-    if (ml > 1) {
-      mx /= ml;
-      mz /= ml;
-    }
-    const fx = -Math.sin(p.yaw);
-    const fz = -Math.cos(p.yaw);
-    const rx = Math.cos(p.yaw);
-    const rz = -Math.sin(p.yaw);
-    const firing = input.mouseDown || input.touchFire;
-    const sprint = (input.down('ShiftLeft', 'ShiftRight') || (input.touchMode && ml > 0.95)) && mz > 0.3 && !firing;
-    const speed = s.moveSpeed * (sprint ? 1.45 : 1);
-    const wantX = (fx * mz + rx * mx) * speed;
-    const wantZ = (fz * mz + rz * mx) * speed;
-    const accel = p.onGround ? 14 : 4;
-    p.vel.x += (wantX - p.vel.x) * Math.min(1, accel * dt);
-    p.vel.z += (wantZ - p.vel.z) * Math.min(1, accel * dt);
 
-    if (p.dashT > 0) {
-      p.dashT -= dt;
-      p.vel.copy(p.dashDir).multiplyScalar(50);
-      // dégâts de traversée
-      if (s.dashDamage > 0)
-        for (const e of this.enemies) {
-          if (e.dead || p.dashHit.has(e.id)) continue;
-          if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < e.radius + 1.4) {
-            p.dashHit.add(e.id);
-            this.applyDamage(e, s.dashDamage * s.damage, false, false, e.bodyCenter(new THREE.Vector3()), null);
-          }
-        }
-      if (p.dashT <= 0) p.vel.multiplyScalar(0.25);
-    }
 
-    p.pos.x += p.vel.x * dt;
-    p.pos.z += p.vel.z * dt;
-    const c = { x: p.pos.x, z: p.pos.z };
-    collideCircle(level, c, PLAYER_R, p.pos.y);
-    p.pos.x = c.x;
-    p.pos.z = c.z;
 
-    // saut et gravité (les caisses servent de plateformes)
-    const gh = groundHeight(level, p.pos.x, p.pos.z, PLAYER_R);
-    if (input.wasPressed('Space') && p.onGround) {
-      p.vy = 7;
-      p.onGround = false;
-    }
-    p.vy -= GRAVITY * dt;
-    p.pos.y += p.vy * dt;
-    if (p.pos.y <= gh) {
-      if (!p.onGround && p.vy < -6) p.landDip = Math.min(0.25, -p.vy * 0.02);
-      p.pos.y = gh;
-      p.vy = 0;
-      p.onGround = true;
-    } else if (p.pos.y > gh + 0.05) p.onGround = false;
 
-    // pas
-    const hs = Math.hypot(p.vel.x, p.vel.z);
-    if (p.onGround && hs > 1) {
-      p.stepT += dt * hs * 0.32;
-      if (p.stepT > 1) p.stepT -= 1;
-    }
-    p.landDip = Math.max(0, p.landDip - dt * 1.2);
 
-    // caméra
-    this.trauma = Math.max(0, this.trauma - dt * 1.6);
-    const shake = this.trauma * this.trauma;
-    const tt = this.time * 30;
-    const bob = p.onGround ? Math.sin(p.stepT * Math.PI * 2) * 0.045 * Math.min(1, hs / 6) : 0;
-    this.camera.position.set(
-      p.pos.x + Math.sin(tt * 1.1) * shake * 0.08,
-      p.pos.y + EYE + bob - p.landDip + Math.sin(tt * 1.7 + 3) * shake * 0.08,
-      p.pos.z,
-    );
-    p.kick = Math.max(0, p.kick - dt * (2 + p.kick * 12));
-    this.camera.rotation.set(clamp(p.pitch + p.kick, -1.5, 1.5) + Math.sin(tt * 1.3 + 1) * shake * 0.04, p.yaw + Math.sin(tt * 0.9 + 2) * shake * 0.04, Math.sin(tt * 0.7) * shake * 0.05);
 
-    // timers
-    p.invulnT = Math.max(0, p.invulnT - dt);
-    p.bonusShotT = Math.max(0, p.bonusShotT - dt);
-    if (p.abilityT > 0) p.abilityT = Math.max(0, p.abilityT - dt);
-    if (p.abilityActiveT > 0) p.abilityActiveT = Math.max(0, p.abilityActiveT - dt);
-    p.spreadBloom = Math.max(0, p.spreadBloom - dt * 0.12);
 
-    // régénération
-    if (s.regen > 0 && p.hp < s.maxHp) this.heal(s.regen * dt, false);
-    if (p.shieldDelay > 0) p.shieldDelay -= dt;
-    else if (p.shield < s.shieldMax) p.shield = Math.min(s.shieldMax, p.shield + s.shieldRegen * dt);
 
-    // arme
-    const w = this.cls.weapon;
-    p.fireT = Math.max(0, p.fireT - dt);
-    if (p.reloadT > 0) {
-      p.reloadT -= dt;
-      if (p.reloadT <= 0) p.ammo = p.mag;
-    }
-    if (input.wasPressed('KeyR') && p.ammo < p.mag && p.reloadT <= 0) this.reload();
-    if (firing && p.reloadT <= 0 && p.fireT <= 0) {
-      if (p.ammo > 0) {
-        if (w.auto || !p.triggerHeld) this.fire();
-      } else {
-        if (!p.triggerHeld) audio.play('empty');
-        this.reload();
-      }
-    }
-    p.triggerHeld = firing;
 
-    // capacité
-    if (input.wasPressed('KeyE', 'Mouse2', 'KeyQ', 'KeyF') && p.abilityT <= 0) this.useAbility(mx, mz);
 
-    const ready = 1 - p.fireT / (60 / (w.rpm * s.fireRate));
-    this.viewModel?.update(dt, hs, look, ready);
-  }
 
-  private reload() {
-    const p = this.p;
-    if (p.reloadT > 0) return;
-    const t = this.cls.weapon.reload * this.stats.reloadTime;
-    p.reloadT = t;
-    this.viewModel?.startReload(t);
-    audio.play('reload');
-  }
 
-  private aimDir(spread: number): THREE.Vector3 {
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    // visée assistée tactile
-    if (this.input.touchMode) {
-      let best: Enemy | null = null;
-      let bestDot = Math.cos(0.12);
-      const tmp = new THREE.Vector3();
-      for (const e of this.enemies) {
-        if (e.dead) continue;
-        e.bodyCenter(tmp).sub(this.camera.position);
-        const d = tmp.length();
-        if (d > 40) continue;
-        const dot = tmp.normalize().dot(dir);
-        if (dot > bestDot) {
-          bestDot = dot;
-          best = e;
-        }
-      }
-      if (best) {
-        const t = best.bodyCenter(new THREE.Vector3()).sub(this.camera.position).normalize();
-        dir.lerp(t, 0.65).normalize();
-      }
-    }
-    if (spread > 0) {
-      dir.x += (Math.random() - 0.5) * spread * 2;
-      dir.y += (Math.random() - 0.5) * spread * 2;
-      dir.z += (Math.random() - 0.5) * spread * 2;
-      dir.normalize();
-    }
-    return dir;
-  }
 
-  private fire() {
-    const p = this.p;
-    const s = this.stats;
-    const w = this.cls.weapon;
-    const run = this.run!;
-    p.fireT = 60 / (w.rpm * s.fireRate);
-    p.ammo--;
-    run.stats.shots++;
-    const moving = Math.hypot(p.vel.x, p.vel.z) > 1 ? 1.6 : 1;
-    const spread = w.spread * moving + p.spreadBloom;
-    p.spreadBloom = Math.min(0.05, p.spreadBloom + w.spread * 0.35);
-    const dir = this.aimDir(spread);
-    const origin = this.camera.position.clone();
-    const muzzle = new THREE.Vector3();
-    this.viewModel!.muzzle.getWorldPosition(muzzle);
-    this.camera.updateMatrixWorld();
-    this.camera.localToWorld(muzzle);
-    this.viewModel!.fire(w.kind === 'rail' ? 1.2 : 0.35);
-    this.muzzleLight.intensity = w.kind === 'rail' ? 60 : 25;
-    p.kick += w.recoil * (0.6 + Math.random() * 0.4);
-    p.pitch += w.recoil * 0.15;
-    p.yaw += (Math.random() - 0.5) * w.recoil * 0.5;
-    this.trauma = Math.min(1, this.trauma + (w.kind === 'rail' ? 0.25 : 0.06));
-    audio.play(w.kind);
-    this.alertNearby(origin, 18);
 
-    const bonus = p.bonusShotT > 0 ? 2 : 1;
-    p.bonusShotT = 0;
-    const range = w.range;
-    const wall = raycastWorld(this.level!, origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, range, this.zone.ceiling ? this.zone.wallHeight : 0);
-    // ennemis touchés le long du rayon
-    const hits: { e: Enemy; t: number; head: boolean }[] = [];
-    const tmp = new THREE.Vector3();
-    for (const e of this.enemies) {
-      if (e.dead) continue;
-      e.headCenter(tmp);
-      let t = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, tmp.x, tmp.y, tmp.z, e.headR * 1.15);
-      let head = t >= 0;
-      if (!head) {
-        e.bodyCenter(tmp);
-        t = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, tmp.x, tmp.y, tmp.z, e.bodyR);
-        // le corps couvre aussi le bas : deuxième sphère
-        if (t < 0 && e.def.hover === 0) {
-          t = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, tmp.x, tmp.y * 0.45, tmp.z, e.bodyR * 0.8);
-        }
-      }
-      if (t >= 0 && t < wall.dist) hits.push({ e, t, head });
-    }
-    hits.sort((a, b) => a.t - b.t);
-    const maxHits = 1 + s.pierce;
-    let endT = wall.dist;
-    let n = 0;
-    for (const h of hits) {
-      if (n >= maxHits) {
-        endT = h.t;
-        break;
-      }
-      n++;
-      const point = origin.clone().addScaledVector(dir, h.t);
-      this.hitEnemy(h.e, w.damage * s.damage * bonus, h.head, point, dir);
-      if (n === maxHits && w.kind !== 'rail') endT = h.t;
-    }
-    if (n > 0) run.stats.hits++;
-    const end = origin.clone().addScaledVector(dir, endT);
-    // visuels
-    const col = new THREE.Color(this.cls.color);
-    if (w.kind === 'rail') {
-      this.beams.line(muzzle, end, this.cls.color, 0.05, 0.35);
-      this.beams.line(muzzle, end, 0xffffff, 0.015, 0.2);
-    } else if (w.kind === 'arc') {
-      this.beams.bolt(muzzle, end, this.cls.color, 6);
-    } else {
-      if (Math.random() < 0.7) this.beams.line(muzzle, end, 0xffd9a0, 0.012, 0.06);
-    }
-    if (n === 0 || endT === wall.dist) {
-      if (wall.dist < range) {
-        this.particles.emit(end.x, end.y, end.z, w.kind === 'rail' ? 14 : 5, col, 4, 0.3, 0.1, 8, 0.6, new THREE.Vector3(wall.nx, wall.ny, wall.nz));
-      }
-    }
-    // l'arc électrique rebondit vers les ennemis proches
-    if (w.kind === 'arc' && n > 0) {
-      this.chainFrom(hits[0].e, w.damage * s.damage * 0.7, w.chain + (Math.random() < s.chainChance ? 1 : 0));
-    } else if (n > 0 && s.chainChance > 0 && Math.random() < s.chainChance) {
-      this.chainFrom(hits[0].e, w.damage * s.damage * 0.6, 1);
-    }
-  }
 
-  private chainFrom(from: Enemy, dmg: number, count: number) {
-    const done = new Set<number>([from.id]);
-    let cur = from;
-    for (let c = 0; c < count; c++) {
-      let best: Enemy | null = null;
-      let bd = 8;
-      for (const e of this.enemies) {
-        if (e.dead || done.has(e.id)) continue;
-        const d = e.pos.distanceTo(cur.pos);
-        if (d < bd) {
-          bd = d;
-          best = e;
-        }
-      }
-      if (!best) return;
-      done.add(best.id);
-      const a = cur.bodyCenter(new THREE.Vector3());
-      const b = best.bodyCenter(new THREE.Vector3());
-      this.beams.bolt(a, b, '#7df9ff', 5);
-      this.hitEnemy(best, dmg, false, b, null, true);
-      cur = best;
-    }
-  }
-
-  private hitEnemy(e: Enemy, base: number, head: boolean, point: THREE.Vector3, dir: THREE.Vector3 | null, secondary = false) {
-    const s = this.stats;
-    let dmg = base;
-    const crit = Math.random() < s.critChance;
-    if (crit) dmg *= s.critMult;
-    if (head) dmg *= s.headshotMult;
-    if (!secondary && this.p.shield > 0 && s.shieldDamage > 0) dmg *= 1 + s.shieldDamage;
-    if (head) this.run!.stats.headshots++;
-    this.applyDamage(e, dmg, crit, head, point, dir);
-    // explosion
-    if (!secondary && s.explosiveChance > 0 && Math.random() < s.explosiveChance) {
-      this.explosion(point, 3, dmg * s.explosiveDamage, new THREE.Color('#ff8a3d'), true);
-    }
-  }
-
-  applyDamage(e: Enemy, dmg: number, crit: boolean, head: boolean, point: THREE.Vector3, dir: THREE.Vector3 | null) {
-    if (e.dead) return;
-    const s = this.stats;
-    if (e.elite || e.kind === 'boss') dmg *= s.eliteDamage;
-    const run = this.run!;
-    const dealt = Math.min(dmg, e.hp);
-    run.stats.damageDealt += dealt;
-    if (s.lifesteal > 0) this.heal(dealt * s.lifesteal, false);
-    const killed = e.takeHit(dmg, dir ? dir.clone().setY(0).normalize() : undefined);
-    this.dmgNums.spawn(point, dmg, head ? 'head' : crit ? 'crit' : 'normal');
-    const col = new THREE.Color(this.zone.style === 'ruche' ? '#9dff3a' : this.zone.style === 'colonie' ? '#ff9a3a' : '#ffd27a');
-    this.particles.emit(point.x, point.y, point.z, head || crit ? 10 : 5, col, 4, 0.35, 0.12, 8, 0.8, dir ? dir.clone().negate() : undefined);
-    if (killed) this.onKill(e);
-    else {
-      audio.play(head || crit ? 'crit' : 'hit');
-      this.hud.hit(head || crit ? 'crit' : 'hit');
-    }
-  }
-
-  private onKill(e: Enemy) {
-    const s = this.stats;
-    const run = this.run!;
-    const p = this.p;
-    run.stats.kills++;
-    if (e.elite && e.kind !== 'boss') run.stats.elites++;
-    this.hud.hit('kill');
-    audio.play('kill');
-    const c = e.bodyCenter(new THREE.Vector3());
-    this.particles.emit(c.x, c.y, c.z, e.kind === 'boss' ? 120 : 26, new THREE.Color(this.zone.neon2), e.kind === 'boss' ? 12 : 6, 0.8, 0.25, 6);
-    this.particles.emit(c.x, c.y, c.z, 12, new THREE.Color('#ffffff'), 3, 0.4, 0.15, 2);
-    // butin
-    const cores = Math.round(e.cores * s.coreGain * (1 + run.floor * 0.08) * (0.8 + Math.random() * 0.4));
-    this.dropCores(e.pos.x, e.pos.z, cores);
-    if (Math.random() < (e.elite ? 0.5 : 0.07)) this.spawnPickup('health', e.pos.x, e.pos.z, 0);
-    if (s.killHeal > 0) this.heal(s.killHeal, true);
-    if (s.killResetCd > 0) p.abilityT = Math.max(0, p.abilityT - p.abilityMax * s.killResetCd);
-    if (s.killExplode > 0 && e.kind !== 'boss') this.explosion(c, 3.5, e.maxHp * s.killExplode, new THREE.Color('#ff8a3d'), true);
-    if (e.elite) this.hitstop = 0.08;
-    if (e.kind === 'boss') this.onBossKilled(e);
-  }
-
-  private onBossKilled(e: Enemy) {
-    const run = this.run!;
-    run.stats.bosses++;
-    this.bossAlive = false;
-    this.hitstop = 0.35;
-    this.trauma = 1;
-    audio.play('explode');
-    this.explosion(e.bodyCenter(new THREE.Vector3()), 6, 0, new THREE.Color(this.zone.neon2), false);
-    // tous les sbires restants meurent
-    for (const o of this.enemies) if (!o.dead && o !== e) o.takeHit(o.hp + 1);
-    // artefact garanti (une seule fois par étage)
-    if (!run.looted?.includes(run.floor)) this.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
-    this.hud.setObjective('Rejoindre l\'ascenseur');
-    this.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé`, 3);
-    // déblocage de zone
-    if (run.floor === 5) {
-      const idx = ZONES.findIndex(z => z.id === run.zone);
-      const next = ZONES[idx + 1];
-      if (next && !this.meta.unlocked.includes(next.id)) {
-        this.meta.unlocked.push(next.id);
-        saveMeta(this.meta);
-        setTimeout(() => this.hud.notify(`<b>Nouvelle zone débloquée :</b><br>${next.name}`, next.neon, 6), 1500);
-      }
-    }
-  }
-
-  explosion(at: THREE.Vector3, radius: number, dmg: number, color: THREE.Color, hurtsEnemies: boolean) {
-    this.particles.emit(at.x, at.y, at.z, 40, color, 9, 0.6, 0.35, 3);
-    this.particles.emit(at.x, at.y, at.z, 15, new THREE.Color('#ffffff'), 5, 0.3, 0.3, 0);
-    this.flashes.flash(at, color, 40, radius * 4, 0.35);
-    audio.play('explode', 0.6);
-    const d = at.distanceTo(this.camera.position);
-    this.trauma = Math.min(1, this.trauma + Math.max(0, 0.5 - d * 0.03));
-    if (!hurtsEnemies || dmg <= 0) return;
-    for (const e of this.enemies) {
-      if (e.dead) continue;
-      const c = e.bodyCenter(new THREE.Vector3());
-      if (c.distanceTo(at) < radius + e.bodyR) this.applyDamage(e, dmg, false, false, c, c.clone().sub(at).normalize());
-    }
-  }
-
-  private alertNearby(pos: THREE.Vector3, r: number) {
-    for (const e of this.enemies) if (!e.active && e.pos.distanceTo(pos) < r) e.alert();
-  }
-
-  heal(amount: number, show: boolean) {
-    const p = this.p;
-    const s = this.stats;
-    const before = p.hp;
-    p.hp = Math.min(s.maxHp, p.hp + amount * s.healGain);
-    if (show && p.hp - before >= 1) {
-      const pos = this.camera.position.clone().add(new THREE.Vector3(0, -0.3, 0).add(new THREE.Vector3(0, 0, -1.5).applyQuaternion(this.camera.quaternion)));
-      this.dmgNums.spawn(pos, p.hp - before, 'heal');
-    }
-  }
-
-  damagePlayer(amount: number, from: THREE.Vector3 | null) {
-    if (this.state !== 'playing') return;
-    const p = this.p;
-    const s = this.stats;
-    if (p.invulnT > 0 || p.dashT > 0) return;
-    if (Math.random() < s.dodge) {
-      this.dmgNums.spawn(this.camera.position.clone().add(new THREE.Vector3(0, 0, -1.5).applyQuaternion(this.camera.quaternion)), 0, 'player');
-      return;
-    }
-    let dmg = amount * (1 - s.armor);
-    if (p.abilityActiveT > 0 && this.cls.ability.id === 'shield') dmg *= 0.4;
-    p.shieldDelay = 3;
-    if (p.shield > 0) {
-      const absorbed = Math.min(p.shield, dmg);
-      p.shield -= absorbed;
-      dmg -= absorbed;
-      if (p.shield <= 0) audio.play('shieldBreak');
-    }
-    p.hp -= dmg;
-    this.run!.stats.damageTaken += dmg;
-    let angle: number | null = null;
-    if (from) {
-      const a = Math.atan2(from.x - p.pos.x, from.z - p.pos.z);
-      // angle relatif à la direction regardée (0 = devant)
-      angle = -(a - Math.atan2(-Math.sin(p.yaw), -Math.cos(p.yaw)));
-    }
-    this.hud.hurt(dmg + amount * 0.3, angle);
-    this.trauma = Math.min(1, this.trauma + 0.18 + amount * 0.01);
-    audio.play('hurt');
-    if (p.hp <= 0) {
-      p.hp = 0;
-      this.state = 'dead';
-      this.deadT = 1.8;
-      this.hud.banner('SIGNAL PERDU', 'Réimpression de l\'opérateur…', 2);
-      this.input.releaseLock();
-      this.fadeEl.classList.add('on');
-    }
-  }
-
-  private useAbility(mx: number, mz: number) {
-    const p = this.p;
-    const s = this.stats;
-    const ab = this.cls.ability;
-    p.abilityT = p.abilityMax;
-    if (ab.id === 'shield') {
-      p.abilityActiveT = 6;
-      p.shield = s.shieldMax;
-      audio.play('ability');
-      const c = this.p.pos.clone().setY(1);
-      this.particles.emit(c.x, c.y, c.z, 60, new THREE.Color(this.cls.color), 10, 0.5, 0.3, 0);
-      this.flashes.flash(c, this.cls.color, 30, 14, 0.4);
-      for (const e of this.enemies) {
-        if (e.dead) continue;
-        const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z);
-        if (d < 6) {
-          const dir = new THREE.Vector3(e.pos.x - c.x, 0, e.pos.z - c.z).normalize();
-          this.applyDamage(e, 40 * s.abilityPower * s.damage, false, false, e.bodyCenter(new THREE.Vector3()), dir.multiplyScalar(3));
-        }
-      }
-      this.trauma = Math.min(1, this.trauma + 0.4);
-    } else if (ab.id === 'dash') {
-      const fx = -Math.sin(p.yaw);
-      const fz = -Math.cos(p.yaw);
-      const rx = Math.cos(p.yaw);
-      const rz = -Math.sin(p.yaw);
-      let dx = fx * mz + rx * mx;
-      let dz = fz * mz + rz * mx;
-      if (Math.hypot(dx, dz) < 0.1) {
-        dx = fx;
-        dz = fz;
-      }
-      p.dashDir.set(dx, 0, dz).normalize();
-      p.dashT = 0.18 * Math.sqrt(s.abilityPower);
-      p.invulnT = Math.max(p.invulnT, 0.35);
-      p.bonusShotT = 2;
-      p.dashHit.clear();
-      audio.play('dash');
-      this.particles.emit(p.pos.x, 1, p.pos.z, 30, new THREE.Color(this.cls.color), 4, 0.5, 0.2, 0);
-    } else {
-      audio.play('ability');
-      for (let k = 0; k < s.turretCount; k++) {
-        const a = p.yaw + (k - (s.turretCount - 1) / 2) * 0.8;
-        const pos = { x: p.pos.x - Math.sin(a) * 1.5, z: p.pos.z - Math.cos(a) * 1.5 };
-        collideCircle(this.level!, pos, 0.5);
-        this.spawnTurret(pos.x, pos.z);
-      }
-    }
-  }
-
-  private spawnTurret(x: number, z: number) {
-    const g = new THREE.Group();
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, metalness: 0.8, roughness: 0.4, flatShading: true });
-    const glow = new THREE.MeshBasicMaterial({ color: this.cls.color });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.4, 0.8, 6), dark);
-    base.position.y = 0.4;
-    const head = new THREE.Group();
-    head.position.y = 0.95;
-    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.3, 0.5), dark));
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), glow);
-    eye.position.set(0, 0, -0.28);
-    head.add(eye);
-    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.4), glow);
-    barrel.position.set(0, -0.05, -0.4);
-    head.add(barrel);
-    g.add(base, head);
-    g.position.set(x, 0, z);
-    this.scene.add(g);
-    this.particles.emit(x, 0.5, z, 20, new THREE.Color(this.cls.color), 4, 0.4, 0.2, 2);
-    this.turrets.push({ group: g, head, pos: new THREE.Vector3(x, 0.95, z), life: 12 * Math.sqrt(this.stats.abilityPower), fireT: 0.3 });
-  }
-
-  private updateTurrets(dt: number) {
-    const s = this.stats;
-    for (let k = this.turrets.length - 1; k >= 0; k--) {
-      const t = this.turrets[k];
-      t.life -= dt;
-      if (t.life <= 0) {
-        this.particles.emit(t.pos.x, t.pos.y, t.pos.z, 20, new THREE.Color(this.cls.color), 3, 0.4, 0.2, 4);
-        this.scene.remove(t.group);
-        this.turrets.splice(k, 1);
-        continue;
-      }
-      t.fireT -= dt;
-      let best: Enemy | null = null;
-      let bd = 24;
-      for (const e of this.enemies) {
-        if (e.dead) continue;
-        const d = e.pos.distanceTo(t.pos);
-        if (d < bd) {
-          const c = e.bodyCenter(new THREE.Vector3());
-          if (!lineOfSight(this.level!, t.pos.x, t.pos.y, t.pos.z, c.x, c.y, c.z)) continue;
-          bd = d;
-          best = e;
-        }
-      }
-      if (!best) {
-        t.head.rotation.y += dt;
-        continue;
-      }
-      const c = best.bodyCenter(new THREE.Vector3());
-      t.head.rotation.y = Math.atan2(-(c.x - t.pos.x), -(c.z - t.pos.z));
-      if (t.fireT <= 0) {
-        t.fireT = 0.22;
-        best.alert();
-        this.beams.bolt(t.pos.clone().add(new THREE.Vector3(0, -0.05, 0)), c, this.cls.color, 4);
-        audio.play('arc', 0.4);
-        this.applyDamage(best, this.cls.weapon.damage * 1.1 * s.abilityPower * s.damage, false, false, c, null);
-        if (s.chainChance > 0 && Math.random() < s.chainChance * 0.5 && !best.dead) this.chainFrom(best, this.cls.weapon.damage * s.damage * 0.6, 1);
-      }
-    }
-  }
-
-  private updatePickups(dt: number) {
-    const p = this.p;
-    const run = this.run!;
-    for (let k = this.pickups.length - 1; k >= 0; k--) {
-      const pk = this.pickups[k];
-      pk.t += dt;
-      if (pk.vel) {
-        pk.vel.y -= 14 * dt;
-        pk.x += pk.vel.x * dt;
-        pk.z += pk.vel.z * dt;
-        pk.y += pk.vel.y * dt;
-        if (pk.y < 0.3) {
-          pk.y = 0.3;
-          pk.vel.multiplyScalar(0.4);
-          pk.vel.y = Math.abs(pk.vel.y) * 0.3;
-          if (pk.vel.lengthSq() < 0.05) pk.vel = undefined;
-        }
-        const c = { x: pk.x, z: pk.z };
-        collideCircle(this.level!, c, 0.2);
-        pk.x = c.x;
-        pk.z = c.z;
-      }
-      const dx = p.pos.x - pk.x;
-      const dz = p.pos.z - pk.z;
-      const d = Math.hypot(dx, dz);
-      // aimant à noyaux
-      if ((pk.kind === 'core' || pk.kind === 'cores') && d < 5 && pk.t > 0.4) {
-        const pull = (1 - d / 5) * 18 * dt + 4 * dt;
-        pk.x += (dx / (d || 1)) * Math.min(d, pull);
-        pk.z += (dz / (d || 1)) * Math.min(d, pull);
-        pk.y += (1 - pk.y) * dt * 4;
-      }
-      pk.mesh.position.set(pk.x, pk.y + Math.sin(pk.t * 2.5) * 0.1, pk.z);
-      pk.mesh.rotation.y += dt * 2;
-      if (pk.kind === 'artifact') {
-        const gem = pk.mesh.getObjectByName('gem');
-        if (gem) gem.rotation.x += dt;
-      }
-      const reach = pk.kind === 'artifact' ? 1.4 : 1.1;
-      if (d < reach && Math.abs(p.pos.y + 0.8 - pk.y) < 2) {
-        if (pk.kind === 'health') {
-          if (p.hp >= this.stats.maxHp) continue;
-          this.heal(this.stats.maxHp * 0.3, true);
-          audio.play('pickup');
-        } else if (pk.kind === 'artifact') {
-          this.collectArtifact();
-        } else {
-          const v = Math.max(1, Math.round(pk.value * (pk.kind === 'cores' ? this.stats.coreGain : 1)));
-          run.stats.cores += v;
-          this.floorCores += v;
-          audio.play('core');
-        }
-        this.scene.remove(pk.mesh);
-        this.pickups.splice(k, 1);
-      }
-    }
-  }
-
-  private updateLights(dt: number) {
+  updateLights(dt: number) {
     this.lightT -= dt;
     const anchors = this.visuals!.lampAnchors;
     if (this.lightT <= 0) {
@@ -1522,7 +978,4 @@ export class Game {
     return r;
   }
 
-  get artifactsOwned() {
-    return Object.keys(this.meta.artifacts).filter(id => artifactById(id));
-  }
 }

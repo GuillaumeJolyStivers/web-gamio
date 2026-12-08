@@ -23,9 +23,9 @@ interface KindDef {
 
 const KINDS: Record<EnemyKind, KindDef> = {
   rusher: { hp: 40, speed: 5.4, dmg: 11, range: 1.9, cd: 0.9, radius: 0.45, bodyY: 0.6, bodyR: 0.6, headY: 0.7, headR: 0.24, headF: 0.6, hover: 0, prefer: 0, cores: 1 },
-  gunner: { hp: 60, speed: 3.3, dmg: 8, range: 24, cd: 1.7, radius: 0.45, bodyY: 1.15, bodyR: 0.5, headY: 1.78, headR: 0.24, headF: 0, hover: 0, prefer: 11, cores: 2 },
+  gunner: { hp: 60, speed: 3.3, dmg: 7, range: 24, cd: 1.7, radius: 0.45, bodyY: 1.15, bodyR: 0.5, headY: 1.78, headR: 0.24, headF: 0, hover: 0, prefer: 11, cores: 2 },
   flyer: { hp: 34, speed: 4.2, dmg: 9, range: 20, cd: 2.1, radius: 0.5, bodyY: 0, bodyR: 0.6, headY: 0, headR: 0.22, headF: 0.35, hover: 2.6, prefer: 8, cores: 2 },
-  heavy: { hp: 230, speed: 2.3, dmg: 7, range: 15, cd: 2.5, radius: 0.8, bodyY: 1.6, bodyR: 1.0, headY: 2.45, headR: 0.32, headF: 0.05, hover: 0, prefer: 7, cores: 5 },
+  heavy: { hp: 230, speed: 2.3, dmg: 6, range: 15, cd: 2.5, radius: 0.8, bodyY: 1.6, bodyR: 1.0, headY: 2.45, headR: 0.32, headF: 0.05, hover: 0, prefer: 7, cores: 5 },
   boss: { hp: 1800, speed: 2.4, dmg: 12, range: 40, cd: 2.2, radius: 1.6, bodyY: 3, bodyR: 2.0, headY: 3, headR: 0.75, headF: 1.0, hover: 0, prefer: 12, cores: 60 },
 };
 
@@ -49,6 +49,7 @@ const tmpV2 = new THREE.Vector3();
 let nextId = 1;
 
 export class Enemy {
+  static flashStrength = 0.55;
   id = nextId++;
   def: KindDef;
   model: EnemyModel;
@@ -153,7 +154,8 @@ export class Enemy {
     if (this.flashT > 0) {
       this.flashT -= dt;
       const on = this.flashT > 0;
-      for (const mat of m.materials) mat.emissive.setRGB(on ? 0.55 : 0, on ? 0.55 : 0, on ? 0.55 : 0);
+      const f = on ? Enemy.flashStrength : 0;
+      for (const mat of m.materials) mat.emissive.setRGB(f, f, f);
     }
     this.stagger = Math.max(0, this.stagger - dt);
 
@@ -294,7 +296,7 @@ export class Enemy {
       if (this.burstT <= 0) {
         this.burst--;
         this.burstT = 0.13;
-        this.fireAt(ctx, 0.05, 24);
+        this.fireAt(ctx, 0.05, 20);
       }
       return;
     }
@@ -315,14 +317,13 @@ export class Enemy {
     if (this.kind === 'gunner') {
       if (ctx.zone.style === 'ruche') this.fireAt(ctx, 0.03, 15, 0.7);
       else {
-        this.burst = this.elite ? 4 : 3;
+        this.burst = 3;
         this.burstT = 0;
       }
     } else if (this.kind === 'flyer') {
       this.fireAt(ctx, 0.02, 11, 0.8, 0.8);
     } else if (this.kind === 'heavy') {
       for (let k = -2; k <= 2; k++) this.fireAt(ctx, 0.02, 17, 0.55, 0, k * 0.11);
-      if (this.elite) for (let k = -1; k <= 1; k++) this.fireAt(ctx, 0.02, 14, 0.55, 0, k * 0.2 + 0.05);
     }
   }
 
