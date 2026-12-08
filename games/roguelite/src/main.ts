@@ -1,0 +1,49 @@
+import './styles.css';
+import { Game } from './game/game';
+import { Menus } from './ui/menus';
+import { loadMeta, saveMeta } from './core/save';
+import { audio } from './core/audio';
+
+const meta = loadMeta();
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+
+let menus: Menus;
+const game = new Game(canvas, meta, {
+  onPause: () => menus.pause(),
+  onChoice: (opts, floor) => menus.choice(opts, floor),
+  onEnd: report => menus.end(report),
+});
+menus = new Menus(game);
+menus.title();
+
+// Bouton son
+const muteBtn = document.getElementById('mute')!;
+const refreshMute = () => {
+  muteBtn.textContent = meta.settings.muted ? '🔇' : '🔊';
+};
+refreshMute();
+muteBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  audio.unlock();
+  meta.settings.muted = !meta.settings.muted;
+  audio.setMuted(meta.settings.muted);
+  saveMeta(meta);
+  refreshMute();
+});
+document.addEventListener('mutechange', refreshMute);
+window.addEventListener('keydown', e => {
+  if (e.code === 'KeyM' && game.state !== 'playing') {
+    meta.settings.muted = !meta.settings.muted;
+    audio.setMuted(meta.settings.muted);
+    saveMeta(meta);
+    refreshMute();
+  }
+});
+
+// L'audio ne démarre qu'après une interaction
+const unlock = () => audio.unlock();
+window.addEventListener('pointerdown', unlock);
+window.addEventListener('keydown', unlock);
+
+// Accès debug pour les tests automatisés
+(window as unknown as { __game: Game }).__game = game;

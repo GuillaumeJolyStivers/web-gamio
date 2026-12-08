@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#05070d" />
+    <link rel="icon" href="data:," />
+    <title>NÉANT//PROTOCOLE</title>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="hud" class="hidden">
+      <div id="vignette"></div>
+      <div id="hurtdir"></div>
+      <div id="crosshair"><i></i><i></i><i></i><i></i><b id="hitmarker"></b></div>
+      <div id="dmgnums"></div>
+      <div id="topleft">
+        <div id="zonelabel"></div>
+        <div id="objective"></div>
+      </div>
+      <div id="bossbar" class="hidden"><span id="bossname"></span><div class="bar"><div id="bossfill"></div></div></div>
+      <div id="topright">
+        <canvas id="minimap" width="150" height="150"></canvas>
+        <div id="hudcores"><span class="gem"></span><b id="corecount">0</b></div>
+        <div id="hudtime">00:00</div>
+      </div>
+      <div id="bottomleft">
+        <div class="hbar shield"><div id="shieldfill"></div><span id="shieldtext"></span></div>
+        <div class="hbar hp"><div id="hpghost"></div><div id="hpfill"></div><span id="hptext"></span></div>
+        <div id="implantbar"></div>
+      </div>
+      <div id="bottomright">
+        <div id="ability"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="bg"/><circle id="abilityring" cx="20" cy="20" r="17" class="fg"/></svg><span id="abilitykey">E</span><small id="abilityname"></small></div>
+        <div id="ammo"><b id="ammocount">0</b><span id="ammomax">/0</span><small id="weaponname"></small></div>
+      </div>
+      <div id="notify"></div>
+      <div id="banner"></div>
+      <canvas id="bigmap" class="hidden" width="600" height="600"></canvas>
+    </div>
+
+    <div id="touch" class="hidden">
+      <div id="stick"><div id="knob"></div></div>
+      <button class="tbtn" id="t-fire" type="button">TIR</button>
+      <button class="tbtn" id="t-ability" type="button">CAP</button>
+      <button class="tbtn" id="t-reload" type="button">R</button>
+      <button class="tbtn" id="t-jump" type="button">⤒</button>
+      <button class="tbtn" id="t-pause" type="button">❚❚</button>
+      <button class="tbtn" id="t-map" type="button">▦</button>
+    </div>
+
+    <div id="screen"></div>
+    <div id="fade"></div>
+    <button id="mute" type="button" title="Son (M)">🔊</button>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

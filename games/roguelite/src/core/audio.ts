@@ -1,0 +1,233 @@
+// Effets sonores synthétisés en WebAudio. Démarre après la première interaction.
+
+type Sfx =
+  | 'rifle' | 'rail' | 'arc' | 'reload' | 'empty' | 'hit' | 'crit' | 'kill' | 'hurt'
+  | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
+  | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak';
+
+export class Audio {
+  ctx: AudioContext | null = null;
+  master: GainNode | null = null;
+  private noiseBuf: AudioBuffer | null = null;
+  private ambient: { stop(): void } | null = null;
+  private last: Partial<Record<Sfx, number>> = {};
+  volume = 0.7;
+  muted = false;
+
+  unlock() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.connect(this.ctx.destination);
+    this.applyVolume();
+    const len = this.ctx.sampleRate;
+    this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let k = 0; k < len; k++) d[k] = Math.random() * 2 - 1;
+  }
+
+  applyVolume() {
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume * 0.6;
+  }
+
+  setMuted(m: boolean) {
+    this.muted = m;
+    this.applyVolume();
+  }
+
+  private env(g: GainNode, t: number, a: number, peak: number, d: number) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  }
+
+  private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    this.env(g, t, 0.005, vol, dur);
+    o.connect(g).connect(this.master!);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  private noise(dur: number, vol: number, filterType: BiquadFilterType, f0: number, f1: number, q = 1, delay = 0) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = filterType;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = ctx.createGain();
+    this.env(g, t, 0.003, vol, dur);
+    src.connect(f).connect(g).connect(this.master!);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + dur + 0.05);
+  }
+
+  play(s: Sfx, vol = 1) {
+    if (!this.ctx || !this.master || this.muted) return;
+    const now = this.ctx.currentTime;
+    // limite de répétition pour éviter la saturation
+    const minGap: Partial<Record<Sfx, number>> = { hit: 0.03, enemyShot: 0.04, core: 0.04, hurt: 0.08, kill: 0.03 };
+    const gap = minGap[s] ?? 0;
+    if (gap && now - (this.last[s] ?? 0) < gap) return;
+    this.last[s] = now;
+    const v = vol;
+    switch (s) {
+      case 'rifle':
+        this.noise(0.12, 0.5 * v, 'lowpass', 3200, 300, 1);
+        this.tone('square', 180, 60, 0.08, 0.18 * v);
+        break;
+      case 'rail':
+        this.tone('sawtooth', 1800, 90, 0.35, 0.25 * v);
+        this.noise(0.25, 0.45 * v, 'bandpass', 5000, 400, 2);
+        this.tone('sine', 90, 40, 0.3, 0.4 * v);
+        break;
+      case 'arc':
+        this.noise(0.07, 0.25 * v, 'bandpass', 2600 + Math.random() * 1500, 1200, 6);
+        this.tone('square', 900 + Math.random() * 400, 300, 0.05, 0.06 * v);
+        break;
+      case 'reload':
+        this.noise(0.05, 0.25 * v, 'highpass', 2000, 2000, 1);
+        this.noise(0.06, 0.3 * v, 'highpass', 1500, 1500, 1, 0.25);
+        this.tone('square', 500, 700, 0.04, 0.06 * v, 0.3);
+        break;
+      case 'empty':
+        this.tone('square', 1200, 1100, 0.03, 0.08 * v);
+        break;
+      case 'hit':
+        this.tone('square', 1400, 900, 0.04, 0.08 * v);
+        break;
+      case 'crit':
+        this.tone('triangle', 2200, 1400, 0.08, 0.14 * v);
+        this.tone('square', 1500, 1500, 0.04, 0.05 * v);
+        break;
+      case 'kill':
+        this.tone('sawtooth', 400, 60, 0.25, 0.14 * v);
+        this.noise(0.25, 0.25 * v, 'lowpass', 1500, 100, 1);
+        break;
+      case 'hurt':
+        this.tone('sawtooth', 160, 70, 0.18, 0.25 * v);
+        this.noise(0.1, 0.2 * v, 'lowpass', 900, 200, 1);
+        break;
+      case 'explode':
+        this.noise(0.7, 0.8 * v, 'lowpass', 1800, 60, 0.8);
+        this.tone('sine', 110, 30, 0.6, 0.6 * v);
+        break;
+      case 'enemyShot':
+        this.tone('square', 700, 220, 0.12, 0.07 * v);
+        break;
+      case 'pickup':
+        this.tone('sine', 520, 1040, 0.15, 0.2 * v);
+        this.tone('sine', 780, 1560, 0.15, 0.12 * v, 0.06);
+        break;
+      case 'core':
+        this.tone('triangle', 1300 + Math.random() * 300, 2200, 0.06, 0.07 * v);
+        break;
+      case 'artifact':
+        [523, 659, 784, 1046].forEach((f, k) => this.tone('triangle', f, f, 0.4, 0.18 * v, k * 0.1));
+        break;
+      case 'ability':
+        this.tone('sawtooth', 120, 600, 0.35, 0.2 * v);
+        this.noise(0.4, 0.2 * v, 'bandpass', 400, 3000, 3);
+        break;
+      case 'dash':
+        this.noise(0.25, 0.4 * v, 'bandpass', 600, 4000, 2);
+        this.tone('sine', 300, 1200, 0.2, 0.15 * v);
+        break;
+      case 'exit':
+        this.tone('sine', 200, 800, 1.2, 0.25 * v);
+        this.noise(1.2, 0.2 * v, 'bandpass', 300, 2000, 4);
+        break;
+      case 'ui':
+        this.tone('square', 880, 880, 0.03, 0.05 * v);
+        break;
+      case 'levelup':
+        [392, 523, 659, 784, 1046].forEach((f, k) => this.tone('square', f, f, 0.18, 0.08 * v, k * 0.08));
+        break;
+      case 'boss':
+        this.tone('sawtooth', 55, 40, 2, 0.35 * v);
+        this.tone('sawtooth', 58, 41, 2, 0.3 * v);
+        this.noise(2, 0.2 * v, 'lowpass', 400, 60, 1);
+        break;
+      case 'shieldBreak':
+        this.noise(0.3, 0.4 * v, 'highpass', 3000, 800, 1);
+        this.tone('triangle', 1600, 200, 0.3, 0.12 * v);
+        break;
+    }
+  }
+
+  startAmbient(style: string) {
+    this.stopAmbient();
+    if (!this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    out.gain.linearRampToValueAtTime(0.14, ctx.currentTime + 2);
+    out.connect(this.master);
+    const nodes: AudioScheduledSourceNode[] = [];
+    const base = style === 'ruche' ? 41 : style === 'colonie' ? 49 : 55;
+    for (const mul of [1, 1.5, 2.01]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = base * mul;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 220;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.05 + mul * 0.03;
+      const lg = ctx.createGain();
+      lg.gain.value = 120;
+      lfo.connect(lg).connect(f.frequency);
+      const g = ctx.createGain();
+      g.gain.value = 0.25 / mul;
+      o.connect(f).connect(g).connect(out);
+      o.start();
+      lfo.start();
+      nodes.push(o, lfo);
+    }
+    // souffle (vent / ventilation / respiration)
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = style === 'colonie' ? 500 : 250;
+    f.Q.value = 0.6;
+    const g = ctx.createGain();
+    g.gain.value = style === 'colonie' ? 0.35 : 0.18;
+    src.connect(f).connect(g).connect(out);
+    src.start();
+    nodes.push(src);
+    this.ambient = {
+      stop: () => {
+        const t = ctx.currentTime;
+        out.gain.cancelScheduledValues(t);
+        out.gain.setValueAtTime(out.gain.value, t);
+        out.gain.linearRampToValueAtTime(0, t + 0.5);
+        for (const n of nodes) n.stop(t + 0.6);
+      },
+    };
+  }
+
+  stopAmbient() {
+    this.ambient?.stop();
+    this.ambient = null;
+  }
+}
+
+export const audio = new Audio();

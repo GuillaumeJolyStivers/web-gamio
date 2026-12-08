@@ -1,0 +1,68 @@
+export type ZoneId = 'station' | 'colonie' | 'ruche';
+
+export interface ZoneDef {
+  id: ZoneId;
+  name: string;
+  subtitle: string;
+  lore: string;
+  difficulty: number; // multiplicateur PV/dégâts ennemis
+  xpMult: number;
+  unlock: string; // texte de condition
+  ceiling: boolean;
+  wallHeight: number;
+  fog: string;
+  fogDensity: number;
+  sky: string;
+  floor: string;
+  floorLine: string;
+  wall: string;
+  wallLine: string;
+  neon: string;
+  neon2: string;
+  lamp: string;
+  ambient: string;
+  enemies: { rusher: string; gunner: string; flyer: string; heavy: string };
+  boss: string;
+  style: 'station' | 'colonie' | 'ruche';
+}
+
+export const ZONES: ZoneDef[] = [
+  {
+    id: 'station', name: 'Station Kessler-9', subtitle: 'Orbite basse — secteur quarantaine',
+    lore: 'Une station de transit abandonnée par la Corporation. Les systèmes de sécurité tirent sur tout ce qui respire.',
+    difficulty: 1, xpMult: 1, unlock: 'Disponible',
+    ceiling: true, wallHeight: 4.2,
+    fog: '#05070d', fogDensity: 0.045, sky: '#020308',
+    floor: '#1a1f2b', floorLine: '#2d3648', wall: '#202838', wallLine: '#3a4660',
+    neon: '#25d8ff', neon2: '#ff2e88', lamp: '#9fdcff', ambient: '#1c2a44',
+    enemies: { rusher: 'Rampeur de maintenance', gunner: 'Garde synthétique', flyer: 'Drone de sécurité', heavy: 'Unité de confinement' },
+    boss: 'Superviseur IRIS', style: 'station',
+  },
+  {
+    id: 'colonie', name: 'Colonie Aube-Grise', subtitle: 'Surface de Thessa-IV — tempête de rouille',
+    lore: 'Les colons ont cessé d\'émettre il y a trois cycles. Quelque chose porte encore leurs combinaisons.',
+    difficulty: 1.7, xpMult: 1.6, unlock: 'Vaincre le boss de l\'étage 5 de la Station Kessler-9',
+    ceiling: false, wallHeight: 5,
+    fog: '#1a0d08', fogDensity: 0.04, sky: '#2a120a',
+    floor: '#2b2420', floorLine: '#3d332c', wall: '#3a3230', wallLine: '#5a4a40',
+    neon: '#ffae35', neon2: '#ff3b2e', lamp: '#ffc27a', ambient: '#3a2418',
+    enemies: { rusher: 'Colon contaminé', gunner: 'Pillard mercenaire', flyer: 'Sonde de prospection', heavy: 'Exo-foreuse' },
+    boss: 'La Moissonneuse', style: 'colonie',
+  },
+  {
+    id: 'ruche', name: 'Ruche Sous-Crustale', subtitle: 'Galeries extraterrestres — profondeur inconnue',
+    lore: 'Sous la colonie, une structure vivante respire. Elle n\'a pas été construite. Elle a poussé.',
+    difficulty: 2.6, xpMult: 2.4, unlock: 'Vaincre le boss de l\'étage 5 de la Colonie Aube-Grise',
+    ceiling: true, wallHeight: 3.8,
+    fog: '#03080a', fogDensity: 0.055, sky: '#010304',
+    floor: '#121a16', floorLine: '#1e2c24', wall: '#16211c', wallLine: '#264034',
+    neon: '#39ff9f', neon2: '#b44dff', lamp: '#7dffc4', ambient: '#0f2a20',
+    enemies: { rusher: 'Larve fouisseuse', gunner: 'Cracheur acide', flyer: 'Spore flottante', heavy: 'Gardien chitineux' },
+    boss: 'La Matrone', style: 'ruche',
+  },
+];
+
+export const zoneById = (id: ZoneId) => ZONES.find(z => z.id === id)!;
+
+export const FLOORS_PER_RUN = 10;
+export const BOSS_FLOORS = [5, 10];

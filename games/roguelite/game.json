@@ -1,0 +1,8 @@
+{
+  "title": "NÉANT//PROTOCOLE",
+  "description": "FPS roguelite incrémental en 3D néon : station orbitale, colonie et ruche extraterrestre générées procéduralement, arbre de compétences et artefacts permanents.",
+  "tags": ["3d", "fps", "roguelite", "incremental", "procedural"],
+  "tier": 3,
+  "build": "vite",
+  "thumbnail": "thumb.png"
+}

@@ -1,0 +1,216 @@
+import { CELL, Cell, type Level } from '../world/levelgen';
+import { formatTime } from '../core/progression';
+import { implantById, RARITY_COLORS } from '../data/implants';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export class Hud {
+  root = $('hud');
+  private hpFill = $('hpfill');
+  private hpGhost = $('hpghost');
+  private hpText = $('hptext');
+  private shieldFill = $('shieldfill');
+  private shieldText = $('shieldtext');
+  private shieldBar = this.shieldFill.parentElement!;
+  private ammoCount = $('ammocount');
+  private ammoMax = $('ammomax');
+  private weaponName = $('weaponname');
+  private abilityRing = $('abilityring') as unknown as SVGCircleElement;
+  private abilityName = $('abilityname');
+  private ability = $('ability');
+  private tAbility = $('t-ability');
+  private zoneLabel = $('zonelabel');
+  private objective = $('objective');
+  private coreCount = $('corecount');
+  private time = $('hudtime');
+  private vignette = $('vignette');
+  private hurtdir = $('hurtdir');
+  private hitmarker = $('hitmarker');
+  private crosshair = $('crosshair');
+  private bossbar = $('bossbar');
+  private bossname = $('bossname');
+  private bossfill = $('bossfill');
+  private notifyEl = $('notify');
+  private bannerEl = $('banner');
+  private implantBar = $('implantbar');
+  private minimap = $('minimap') as HTMLCanvasElement;
+  private mm = this.minimap.getContext('2d')!;
+  bigmap = $('bigmap') as HTMLCanvasElement;
+  private bm = this.bigmap.getContext('2d')!;
+  private ghostHp = 1;
+  private hurtA = 0;
+  private hitT = 0;
+  private bannerT = 0;
+  private lastText: Record<string, string> = {};
+
+  show(v: boolean) {
+    this.root.classList.toggle('hidden', !v);
+  }
+
+  private text(el: HTMLElement, key: string, v: string) {
+    if (this.lastText[key] !== v) {
+      this.lastText[key] = v;
+      el.textContent = v;
+    }
+  }
+
+  setStatic(zone: string, weapon: string, ability: string, abilityKey: string) {
+    this.text(this.zoneLabel, 'zone', zone);
+    this.text(this.weaponName, 'weapon', weapon);
+    this.text(this.abilityName, 'ability', ability);
+    $('abilitykey').textContent = abilityKey;
+  }
+
+  setObjective(t: string) {
+    this.text(this.objective, 'obj', t);
+  }
+
+  setImplants(implants: Record<string, number>) {
+    this.implantBar.innerHTML = '';
+    for (const [id, n] of Object.entries(implants)) {
+      const d = implantById(id);
+      if (!d || n <= 0) continue;
+      const el = document.createElement('span');
+      el.className = 'imp';
+      el.style.borderColor = RARITY_COLORS[d.rarity];
+      el.title = `${d.name} ×${n} — ${d.desc}`;
+      el.textContent = d.name + (n > 1 ? ` ×${n}` : '');
+      this.implantBar.appendChild(el);
+    }
+  }
+
+  update(dt: number, s: {
+    hp: number; maxHp: number; shield: number; shieldMax: number;
+    ammo: number; mag: number; reloading: number;
+    abilityReady: number; abilityActive: boolean;
+    cores: number; time: number; lowHp: boolean;
+  }) {
+    const hpR = Math.max(0, s.hp / s.maxHp);
+    this.hpFill.style.width = `${hpR * 100}%`;
+    this.ghostHp = Math.max(hpR, this.ghostHp - dt * 0.4);
+    this.hpGhost.style.width = `${this.ghostHp * 100}%`;
+    this.text(this.hpText, 'hp', `${Math.ceil(s.hp)} / ${s.maxHp}`);
+    this.shieldBar.style.display = s.shieldMax > 0 ? '' : 'none';
+    if (s.shieldMax > 0) {
+      this.shieldFill.style.width = `${(s.shield / s.shieldMax) * 100}%`;
+      this.text(this.shieldText, 'sh', `${Math.ceil(s.shield)}`);
+    }
+    this.text(this.ammoCount, 'ammo', s.reloading > 0 ? '…' : String(s.ammo));
+    this.text(this.ammoMax, 'mag', `/${s.mag}`);
+    this.ammoCount.classList.toggle('low', s.ammo <= Math.ceil(s.mag * 0.25));
+    const C = 2 * Math.PI * 17;
+    this.abilityRing.style.strokeDasharray = `${C}`;
+    this.abilityRing.style.strokeDashoffset = `${C * (1 - s.abilityReady)}`;
+    this.ability.classList.toggle('ready', s.abilityReady >= 1);
+    this.ability.classList.toggle('active', s.abilityActive);
+    this.tAbility.style.setProperty('--cd', String(s.abilityReady));
+    this.tAbility.classList.toggle('ready', s.abilityReady >= 1);
+    this.text(this.coreCount, 'cores', String(s.cores));
+    this.text(this.time, 'time', formatTime(s.time));
+    // vignette de dégâts
+    this.hurtA = Math.max(0, this.hurtA - dt * 1.8);
+    const low = s.lowHp ? 0.35 + Math.sin(performance.now() / 200) * 0.1 : 0;
+    this.vignette.style.opacity = String(Math.min(1, this.hurtA + low));
+    this.hurtdir.style.opacity = String(Math.min(1, this.hurtA * 1.5));
+    if (this.hitT > 0) {
+      this.hitT -= dt;
+      if (this.hitT <= 0) this.hitmarker.className = '';
+    }
+    if (this.bannerT > 0) {
+      this.bannerT -= dt;
+      if (this.bannerT <= 0) this.bannerEl.classList.remove('show');
+    }
+  }
+
+  hurt(amount: number, angle: number | null) {
+    this.hurtA = Math.min(1, this.hurtA + 0.25 + amount * 0.02);
+    if (angle !== null) this.hurtdir.style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
+  }
+
+  hit(kind: 'hit' | 'crit' | 'kill') {
+    this.hitmarker.className = '';
+    void this.hitmarker.offsetWidth;
+    this.hitmarker.className = kind;
+    this.hitT = kind === 'kill' ? 0.25 : 0.12;
+  }
+
+  spread(v: number) {
+    this.crosshair.style.setProperty('--spread', `${6 + v}px`);
+  }
+
+  boss(name: string | null, ratio = 1) {
+    this.bossbar.classList.toggle('hidden', name === null);
+    if (name !== null) {
+      this.text(this.bossname, 'boss', name);
+      this.bossfill.style.width = `${Math.max(0, ratio) * 100}%`;
+    }
+  }
+
+  notify(html: string, color = '#4fd1ff', dur = 3.5) {
+    const el = document.createElement('div');
+    el.className = 'note';
+    el.style.borderColor = color;
+    el.innerHTML = html;
+    this.notifyEl.appendChild(el);
+    setTimeout(() => el.classList.add('out'), dur * 1000);
+    setTimeout(() => el.remove(), dur * 1000 + 600);
+  }
+
+  banner(title: string, sub: string, dur = 3) {
+    this.bannerEl.innerHTML = `<h2>${title}</h2><p>${sub}</p>`;
+    this.bannerEl.classList.remove('show');
+    void this.bannerEl.offsetWidth;
+    this.bannerEl.classList.add('show');
+    this.bannerT = dur;
+  }
+
+  drawMap(level: Level, seen: Uint8Array, px: number, pz: number, yaw: number, exitSeen: boolean, enemies: { x: number; z: number; boss: boolean }[], neon: string, big: boolean) {
+    const cv = big ? this.bigmap : this.minimap;
+    const g = big ? this.bm : this.mm;
+    const W = cv.width;
+    g.clearRect(0, 0, W, W);
+    const scale = big ? Math.min(W / level.w, W / level.h) : 6;
+    const ox = big ? (W - level.w * scale) / 2 : W / 2 - (px / CELL) * scale;
+    const oz = big ? (W - level.h * scale) / 2 : W / 2 - (pz / CELL) * scale;
+    g.fillStyle = big ? 'rgba(5,8,14,0.85)' : 'rgba(5,8,14,0.6)';
+    g.fillRect(0, 0, W, W);
+    const i0 = big ? 0 : Math.max(0, Math.floor(px / CELL - W / scale / 2) - 1);
+    const i1 = big ? level.w : Math.min(level.w, Math.ceil(px / CELL + W / scale / 2) + 1);
+    const j0 = big ? 0 : Math.max(0, Math.floor(pz / CELL - W / scale / 2) - 1);
+    const j1 = big ? level.h : Math.min(level.h, Math.ceil(pz / CELL + W / scale / 2) + 1);
+    for (let j = j0; j < j1; j++)
+      for (let i = i0; i < i1; i++) {
+        const k = j * level.w + i;
+        if (!seen[k]) continue;
+        const c = level.cells[k];
+        if (c === Cell.Wall) continue;
+        g.fillStyle = c === Cell.Floor ? (level.roomOf[k] >= 0 ? '#2a3a52' : '#1e2a3c') : '#4a5a70';
+        g.fillRect(ox + i * scale, oz + j * scale, scale + 0.5, scale + 0.5);
+      }
+    if (exitSeen) {
+      g.fillStyle = '#3dff8b';
+      g.beginPath();
+      g.arc(ox + (level.exit.x / CELL) * scale, oz + (level.exit.z / CELL) * scale, Math.max(3, scale * 0.6), 0, Math.PI * 2);
+      g.fill();
+    }
+    for (const e of enemies) {
+      g.fillStyle = e.boss ? '#ff2e88' : '#ff4d4d';
+      g.fillRect(ox + (e.x / CELL) * scale - 2, oz + (e.z / CELL) * scale - 2, e.boss ? 6 : 3, e.boss ? 6 : 3);
+    }
+    // joueur
+    const ppx = ox + (px / CELL) * scale;
+    const ppz = oz + (pz / CELL) * scale;
+    g.save();
+    g.translate(ppx, ppz);
+    g.rotate(-yaw);
+    g.fillStyle = neon;
+    g.beginPath();
+    g.moveTo(0, -6);
+    g.lineTo(4, 4);
+    g.lineTo(0, 2);
+    g.lineTo(-4, 4);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+}
