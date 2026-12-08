@@ -69,7 +69,8 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - Clavier/souris (remappable) : ZQSD/WASD, souris, clic tir, R recharge, Maj sprint,
   C glissade, Espace saut, clic droit visée à la mire (maintenir ou basculer), E capacité,
   G grenade, A(Q)/molette/1-2 arme,
-  F interagir, Tab carte, Échap/P pause, M son.
+  F interagir, Tab carte, Échap/P pause, M son. Bouton « Carte » sous la minimap (et clic sur
+  la minimap) : grande carte cadrée sur la zone explorée, avec légende et tyroliennes.
 - Tactile : joystick gauche, glisser à droite pour viser, boutons tir/capacité/recharge/
   saut/visée à la mire (◎, bascule), visée assistée légère. Glisser depuis TIR vise en
   tirant ; tir automatique optionnel dès qu'un ennemi est sous le réticule ; disposition et

@@ -362,6 +362,19 @@ export class Game {
     this.input.bindButton($('t-jump'), () => this.input.press('act:jump'));
     this.input.bindButton($('t-pause'), () => this.input.press('act:pause'));
     this.input.bindButton($('t-map'), () => this.input.press('act:map'));
+    // carte en grand : bouton, clic sur la minimap, croix de fermeture
+    for (const id of ['b-map', 'minimap', 'b-mapclose']) {
+      const el = $(id);
+      const toggle = (ev: Event) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (this.state !== 'playing') return;
+        this.bigMap = id === 'b-mapclose' ? false : !this.bigMap;
+        this.mapT = 0;
+      };
+      el.addEventListener('click', toggle);
+      el.addEventListener('touchstart', toggle, { passive: false });
+    }
     this.input.bindButton($('t-use'), () => this.input.press('act:interact'));
     this.input.bindButton($('t-swap'), () => this.input.press('act:swap'));
     this.input.bindButton($('t-grenade'), () => this.input.press('act:grenade'));
@@ -545,6 +558,8 @@ export class Game {
     this.muzzleLight.color.set(this.cls.color);
     this.vmMuzzleLight.color.set(this.cls.color);
 
+    document.getElementById('mapkey')!.textContent = keyName(this.meta.settings.keys.map);
+    document.getElementById('bigmapzone')!.textContent = `${z.name} — étage ${f}`;
     this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
     this.hud.setImplants(run.implants);
     const bdef = isBoss ? bossFor(run.zone, f) : null;
@@ -1170,7 +1185,7 @@ export class Game {
       this.revealMap();
       const visibleEnemies = this.enemies.filter(e => !e.dead && e.active && this.seen[worldToCell(e.pos.x, e.pos.z).j * level.w + worldToCell(e.pos.x, e.pos.z).i]).map(e => ({ x: e.pos.x, z: e.pos.z, boss: e.kind === 'boss' }));
       this.hud.drawMap(level, this.seen, p.pos.x, p.pos.z, p.yaw, this.exitSeen, visibleEnemies, this.cls.color, false, this.mapMarks());
-      this.hud.bigmap.classList.toggle('hidden', !this.bigMap);
+      this.hud.bigmapWrap.classList.toggle('hidden', !this.bigMap);
       if (this.bigMap) this.hud.drawMap(level, this.seen, p.pos.x, p.pos.z, p.yaw, this.exitSeen, visibleEnemies, this.cls.color, true, this.mapMarks());
     }
   }
