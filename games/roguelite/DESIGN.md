@@ -4,14 +4,17 @@
 est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dérive.
 
 ## Lore
-La **Dérive** est une infection micro-organique. Elle conserve les connaissances de ses
-hôtes (souvenirs, compétences, codes d'accès), ce qui lui permet de s'introduire dans les
-systèmes informatiques et de les détourner. C'est le premier contact de l'humanité avec
-cet organisme ; son origine et son objectif ne sont pas connus.
+La **Dérive** est une infection micro-organique. Ses colonies communiquent par **signaux
+électriques** : branchées sur un système nerveux, elles interceptent les influx, lisent la
+mémoire (souvenirs, compétences, codes d'accès) et contrôlent les pensées ; branchées sur un
+circuit, elles pilotent directement les machines. Elles agissent de concert, comme un seul
+réseau. C'est le premier contact de l'humanité avec cet organisme, et l'analyse révèle qu'il
+a été **fabriqué** : par qui, et dans quel but, reste inconnu.
 Chronologie découverte à rebours : forage 7 sur Thessa-IV (premier contact, Ilya
 Moretti) → colonie Aube-Grise (gouverneur Sato fait taire la colonie) → conteneur TH4-0
-envoyé à Kessler-9 → infection de l'équipage, puis d'IRIS avec leurs codes. Chaque
-opérateur tué transmet aussi son savoir : la réimpression nourrit la Dérive.
+envoyé à Kessler-9 → infection de l'équipage, puis d'IRIS, pilotée directement par
+impulsions avec les codes lus dans leur mémoire. Chaque opérateur tué transmet aussi son
+savoir : la réimpression nourrit la Dérive. Au fond du puits : la preuve d'une fabrication.
 
 ## Boss (hôtes de la Dérive)
 5 par zone, aux étages 5, 10, 15, 20, 25 puis en cycle. Présentation à l'entrée en
