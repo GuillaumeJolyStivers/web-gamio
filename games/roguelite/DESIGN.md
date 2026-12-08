@@ -56,6 +56,12 @@ est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dériv
   ×2 au fusil à rail, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,
   déplacement −35 %, sensibilité réduite d'autant que le zoom ; incompatible avec le sprint.
 
+## Direction artistique
+Low-poly sombre + néons, façon PS1 « léger » : textures en gros pixels nets (canvas
+procéduraux, filtrage « nearest »), armes en profils extrudés biseautés, sommets des
+armes et des ennemis calés sur une grille d'écran (léger tremblement), tramage ordonné
+4×4 discret en fin d'image. Option « Style rétro » pour désactiver tremblement et tramage.
+
 ## Technique
 Tier 3, Three.js + Vite. Niveau en grille (collisions cercle/grille, raycast DDA pour le
 tir), murs en InstancedMesh, pool de lumières ponctuelles, bloom optionnel (qualité).

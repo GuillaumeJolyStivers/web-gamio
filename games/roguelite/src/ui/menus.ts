@@ -429,6 +429,7 @@ export class Menus {
         <label class="opt">Volume général <input type="range" id="o-vol" min="0" max="1" step="0.05" value="${s.volume}"><output>${Math.round(s.volume * 100)} %</output></label>
         <label class="opt">Musique <input type="range" id="o-music" min="0" max="1" step="0.05" value="${s.musicVolume}"><output>${Math.round(s.musicVolume * 100)} %</output></label>
         <label class="opt">Qualité <select id="o-q">${['auto', 'bas', 'moyen', 'haut'].map(q => `<option ${q === s.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
+        <label class="opt">Style rétro PS1 (tramage, sommets tremblants) <input type="checkbox" id="o-retro" ${s.retro ? 'checked' : ''}></label>
         <label class="opt">Inverser l'axe vertical <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
         <label class="opt">Visée à la mire (clic droit) : basculer au lieu de maintenir <input type="checkbox" id="o-aimtoggle" ${s.aimToggle ? 'checked' : ''}></label>
         <h3>Touches <small>(position physique : ZQSD en AZERTY = WASD en QWERTY)</small></h3>
@@ -462,6 +463,7 @@ export class Menus {
       s.quality = (document.getElementById('o-q') as HTMLSelectElement).value as typeof s.quality;
       s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;
       s.aimToggle = (document.getElementById('o-aimtoggle') as HTMLInputElement).checked;
+      s.retro = (document.getElementById('o-retro') as HTMLInputElement).checked;
       s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
       s.aimAssist = Number((document.getElementById('o-aim') as HTMLInputElement).value);
       s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;

@@ -6,6 +6,7 @@ import { markLooted, saveMeta } from '../core/save';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL } from '../data/artifacts';
 import { collideCircle } from '../world/physics';
 import { SECONDARY_WEAPONS, weaponById } from '../data/weapons';
+import { ViewModel } from './viewmodel';
 
 // Objets : soins, noyaux, artefacts.
 export class Loot {
@@ -26,7 +27,8 @@ export class Loot {
       const glow = new THREE.MeshBasicMaterial({ color: def.color ?? '#ffffff' });
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.5), new THREE.MeshStandardMaterial({ color: 0x20262f, metalness: 0.5, roughness: 0.6 }));
       box.position.y = -0.45;
-      const holo = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.12), glow);
+      // le vrai modèle de l'arme, en rotation au-dessus de la caisse
+      const holo = new ViewModel(def, def.color ?? '#ffffff').asPickup(1.1);
       holo.name = 'gem';
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.02, 4, 24), glow);
       ring.rotation.x = Math.PI / 2;
