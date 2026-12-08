@@ -755,6 +755,14 @@ export class Game {
         }
       }
     }
+    // la séparation ne doit jamais pousser un ennemi dans un mur, un pilier ou une caisse
+    for (const e of this.enemies) {
+      if (e.dead || e.def.hover > 0) continue;
+      const c = { x: e.pos.x, z: e.pos.z };
+      collideCircle(level, c, e.radius, 0);
+      e.pos.x = c.x;
+      e.pos.z = c.z;
+    }
     // retire les cadavres
     for (let k = this.enemies.length - 1; k >= 0; k--) {
       const e = this.enemies[k];

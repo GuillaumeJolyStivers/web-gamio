@@ -28,6 +28,7 @@ const opts = {
   floors: Number(args.floors ?? 10),
   minutes: Number(args.minutes ?? 25),
   runs: Number(args.runs ?? 1),
+  seed: args.seed !== undefined ? Number(args.seed) : null,
 };
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -67,6 +68,7 @@ for (let r = 0; r < opts.runs; r++) {
       for (const n of tree) if (window.__buyNode(g.meta, o.cls, n)) changed = true;
     }
     g.startRun(o.cls, o.zone);
+    if (o.seed !== null) { g.run.seed = o.seed; g.loadFloor(); }
   }, opts);
 
   const stats = await page.evaluate(o => new Promise(resolve => {
@@ -110,8 +112,9 @@ for (let r = 0; r < opts.runs; r++) {
         const frustrated = floorT - lastKillT > 40 && !g.bossAlive;
         if (frustrated && !stuckLogged) {
           stuckLogged = true;
-          const near = g.enemies.filter(e => !e.dead && e.pos.distanceTo(p.pos) < 15).map(e => `${e.name}@${e.pos.x.toFixed(1)},${e.pos.y.toFixed(1)},${e.pos.z.toFixed(1)} los=${e.hasLos} hp=${Math.round(e.hp)}`);
-          log.push(`  ! 40 s sans élimination à l'étage ${floorNo} (joueur ${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}) : ${near.join(' | ') || 'aucun ennemi proche'}`);
+          const near = g.enemies.filter(e => !e.dead && e.pos.distanceTo(p.pos) < 15).map(e => `${e.name}@${e.pos.x.toFixed(1)},${e.pos.y.toFixed(1)},${e.pos.z.toFixed(1)} case ${lvl.cells[Math.floor(e.pos.z / CELL) * lvl.w + Math.floor(e.pos.x / CELL)]} los=${e.hasLos} actif=${e.active} hp=${Math.round(e.hp)}`);
+          const cellOf = (x, z) => lvl.cells[Math.floor(z / CELL) * lvl.w + Math.floor(x / CELL)];
+          log.push(`  ! 40 s sans élimination à l'étage ${floorNo} (graine ${g.run.seed}, joueur ${p.pos.x.toFixed(1)},${p.pos.y.toFixed(2)},${p.pos.z.toFixed(1)} case ${cellOf(p.pos.x, p.pos.z)}) : ${near.join(' | ') || 'aucun ennemi proche'}`);
         }
         // cible : ennemi visible le plus proche, sinon objectif
         let target = null;

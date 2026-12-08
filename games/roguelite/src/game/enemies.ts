@@ -23,7 +23,7 @@ interface KindDef {
 
 const KINDS: Record<EnemyKind, KindDef> = {
   rusher: { hp: 40, speed: 5.4, dmg: 11, range: 1.9, cd: 0.9, radius: 0.45, bodyY: 0.6, bodyR: 0.6, headY: 0.7, headR: 0.24, headF: 0.6, hover: 0, prefer: 0, cores: 1 },
-  gunner: { hp: 60, speed: 3.3, dmg: 7, range: 24, cd: 1.7, radius: 0.45, bodyY: 1.15, bodyR: 0.5, headY: 1.78, headR: 0.24, headF: 0, hover: 0, prefer: 11, cores: 2 },
+  gunner: { hp: 60, speed: 3.3, dmg: 7, range: 24, cd: 2.0, radius: 0.45, bodyY: 1.15, bodyR: 0.5, headY: 1.78, headR: 0.24, headF: 0, hover: 0, prefer: 11, cores: 2 },
   flyer: { hp: 34, speed: 4.2, dmg: 9, range: 20, cd: 2.1, radius: 0.5, bodyY: 0, bodyR: 0.6, headY: 0, headR: 0.22, headF: 0.35, hover: 2.6, prefer: 8, cores: 2 },
   heavy: { hp: 230, speed: 2.3, dmg: 6, range: 15, cd: 2.5, radius: 0.8, bodyY: 1.6, bodyR: 1.0, headY: 2.45, headR: 0.32, headF: 0.05, hover: 0, prefer: 7, cores: 5 },
   boss: { hp: 1800, speed: 2.4, dmg: 12, range: 40, cd: 2.2, radius: 1.6, bodyY: 3, bodyR: 2.0, headY: 3, headR: 0.75, headF: 1.0, hover: 0, prefer: 12, cores: 60 },

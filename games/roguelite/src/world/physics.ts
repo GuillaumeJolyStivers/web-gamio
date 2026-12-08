@@ -108,11 +108,13 @@ export function collideCircle(level: Level, pos: { x: number; z: number }, r: nu
         const right = minX + CELL - pos.x;
         const top = pos.z - minZ;
         const bottom = minZ + CELL - pos.z;
-        const m = Math.min(left, right, top, bottom);
-        if (m === left) pos.x = minX - r;
-        else if (m === right) pos.x = minX + CELL + r;
-        else if (m === top) pos.z = minZ - r;
-        else pos.z = minZ + CELL + r;
+        // ne pousse que vers une face dont la case voisine est libre
+        const opts: [number, () => void][] = [];
+        if (cellAt(level, i - 1, j) === Cell.Floor) opts.push([left, () => (pos.x = minX - r)]);
+        if (cellAt(level, i + 1, j) === Cell.Floor) opts.push([right, () => (pos.x = minX + CELL + r)]);
+        if (cellAt(level, i, j - 1) === Cell.Floor) opts.push([top, () => (pos.z = minZ - r)]);
+        if (cellAt(level, i, j + 1) === Cell.Floor) opts.push([bottom, () => (pos.z = minZ + CELL + r)]);
+        if (opts.length) opts.sort((a, b) => a[0] - b[0])[0][1]();
         continue;
       }
       const d = Math.sqrt(d2);

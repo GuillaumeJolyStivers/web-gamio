@@ -5,6 +5,7 @@ import { audio } from '../core/audio';
 import { clamp } from '../core/rng';
 import { collideCircle, groundHeight, lineOfSight } from '../world/physics';
 import { EYE, GRAVITY, PLAYER_R } from './constants';
+import { CELL, CRATE_HEIGHT, Cell, cellAt } from '../world/levelgen';
 
 // Joueur : déplacements, caméra, arme, capacité, tourelles.
 export class PlayerCtl {
@@ -66,10 +67,25 @@ export class PlayerCtl {
       if (p.dashT <= 0) p.vel.multiplyScalar(0.25);
     }
 
-    p.pos.x += p.vel.x * dt;
-    p.pos.z += p.vel.z * dt;
+    // déplacement en sous-pas (le saut phasique va très vite) + garde-fou anti-mur
+    const prevX = p.pos.x;
+    const prevZ = p.pos.z;
+    const travel = Math.hypot(p.vel.x, p.vel.z) * dt;
+    const steps = Math.max(1, Math.ceil(travel / 0.2));
     const c = { x: p.pos.x, z: p.pos.z };
-    collideCircle(level, c, PLAYER_R, p.pos.y);
+    for (let k = 0; k < steps; k++) {
+      c.x += (p.vel.x * dt) / steps;
+      c.z += (p.vel.z * dt) / steps;
+      collideCircle(level, c, PLAYER_R, p.pos.y);
+    }
+    const ci = Math.floor(c.x / CELL);
+    const cj = Math.floor(c.z / CELL);
+    const cellHere = cellAt(level, ci, cj);
+    if (cellHere !== Cell.Floor && !(cellHere === Cell.Crate && p.pos.y >= CRATE_HEIGHT - 0.05)) {
+      c.x = prevX;
+      c.z = prevZ;
+      p.dashT = 0;
+    }
     p.pos.x = c.x;
     p.pos.z = c.z;
 

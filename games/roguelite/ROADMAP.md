@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v0.3 en cours** (phase 1) — base **v0.2** — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v0.3** (phase 1 terminée) — prochaine étape : phase 2, polish et identité — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -76,7 +76,7 @@ Effort : S ≈ quelques heures · M ≈ une demi-session · L ≈ une session ou
 
 Ordre validé : **1 → 5 → 3 → 2 → 4** (renumérotées ci-dessous dans l'ordre de réalisation).
 
-### Phase 1 — Fondations et ressenti · v0.3 · *en cours*
+### Phase 1 — Fondations et ressenti · v0.3 · *terminée*
 But : que les 30 premières minutes soient solides et lisibles.
 - [x] E4 découpage du code (`combat.ts`, `player.ts`, `loot.ts`, `threats.ts`)
 - [x] E5 bot de régression (`tests/bot.mjs`, `npm run test:bot`)
@@ -88,7 +88,20 @@ But : que les 30 premières minutes soient solides et lisibles.
 - [x] F1 tutoriel contextuel (conseils uniques, réactivables)
 - [x] F3 accessibilité : secousses, flashs, projectiles haute visibilité, visée assistée, indicateurs
 - [x] Rapport de fin : « tué par… », dégâts reçus par source
-- [ ] Équilibrage des étages 1-15 avec le bot
+- [x] Équilibrage des étages 1-15 avec le bot
+- [x] Correctifs : joueur coincé dans un mur après un saut phasique, ennemis poussés dans le décor
+
+**Résultats du bot (méta niveau 5, sans artefact au départ)** :
+
+| Classe | Station | Colonie | Ruche |
+|---|---|---|---|
+| Sentinelle | étage 12-13 | étage 6 | — |
+| Spectre | étage 11-12 | — | — |
+| Ingénieur | étage 12 | — | étage 5 |
+
+La station est franchissable au-delà de l'étage 10 avec une méta de niveau 5. La colonie
+et la ruche demandent davantage de méta-progression, ce qui est voulu (elles se
+débloquent plus tard). Le bot ne se met pas à couvert : un joueur humain fait mieux.
 
 **Validé quand** : le bot atteint l'étage 10 avec une méta de niveau 5 ; on joue de façon fluide sur mobile en qualité « bas » ; aucune erreur console.
 
