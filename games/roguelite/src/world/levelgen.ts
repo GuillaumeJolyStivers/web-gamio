@@ -12,7 +12,15 @@ export const enum Cell {
 export const CRATE_HEIGHT = 1.15;
 
 export type EnemyKind = 'rusher' | 'gunner' | 'flyer' | 'heavy' | 'boss';
-export type RoomType = 'start' | 'exit' | 'combat' | 'loot' | 'vault' | 'boss';
+export type RoomType = 'start' | 'exit' | 'combat' | 'loot' | 'vault' | 'boss' | 'shop' | 'challenge' | 'altar' | 'terminal';
+export type SpecialKind = 'shop' | 'challenge' | 'altar' | 'terminal';
+
+export interface Special {
+  kind: SpecialKind;
+  x: number;
+  z: number;
+  room: number;
+}
 
 export interface Room {
   id: number;
@@ -32,7 +40,7 @@ export interface Spawn {
   room: number;
 }
 
-export type PickupKind = 'health' | 'cores' | 'artifact';
+export type PickupKind = 'health' | 'cores' | 'artifact' | 'data';
 
 export interface PickupSpawn {
   x: number;
@@ -53,6 +61,8 @@ export interface Level {
   lights: { x: number; z: number; room: number }[];
   isBoss: boolean;
   vault: boolean;
+  specials: Special[];
+  teleporters: { x: number; z: number }[];
 }
 
 export interface GenOptions {
@@ -60,6 +70,11 @@ export interface GenOptions {
   floor: number;
   boss: boolean;
   vaultChance: number;
+  specials?: Partial<Record<SpecialKind, number>>; // probabilité de chaque salle spéciale
+  dataCount?: number; // objectif « données » : nombre de fragments
+  enemyMult?: number;
+  eliteMult?: number;
+  rusherBias?: number;
 }
 
 export function cellCenter(i: number, j: number) {
@@ -254,6 +269,14 @@ function tryGenerate(opts: GenOptions): Level | null {
       const pool = leaves.length ? leaves : rooms.filter(r => r.type === 'combat');
       if (pool.length) rng.pick(pool).type = 'vault';
     }
+    // Salles spéciales (boutique, défi, autel, terminal), de préférence en cul-de-sac
+    for (const kind of ['shop', 'challenge', 'altar', 'terminal'] as SpecialKind[]) {
+      if (!rng.chance(opts.specials?.[kind] ?? 0)) continue;
+      const pool = rooms.filter(r => r.type === 'combat');
+      if (pool.length < 3) break;
+      const leaves = pool.filter(r => r.links.length === 1);
+      rng.pick(leaves.length ? leaves : pool).type = kind;
+    }
     // Salles de ravitaillement
     const combats = rooms.filter(r => r.type === 'combat');
     rng.shuffle(combats);
@@ -361,14 +384,15 @@ function tryGenerate(opts: GenOptions): Level | null {
       spawns.push({ ...c, kind: 'boss', elite: true, room: r.id });
       continue;
     }
-    let count = Math.round(free.length * density * rng.range(0.8, 1.25));
+    if (r.type === 'shop' || r.type === 'challenge' || r.type === 'altar' || r.type === 'terminal') continue;
+    let count = Math.round(free.length * density * (opts.enemyMult ?? 1) * rng.range(0.8, 1.25));
     if (r.type === 'loot') count = Math.max(1, Math.floor(count * 0.6));
     if (r.type === 'exit') count = Math.max(2, count);
     if (r.type === 'vault') count = Math.max(2, Math.floor(count * 0.8));
     for (let n = 0; n < count && free.length > 2; n++) {
       const c = free.pop()!;
-      const kind = rng.weighted(kinds, weight);
-      spawns.push({ ...at(c), kind, elite: r.type === 'vault' ? n < 2 : rng.chance(eliteChance), room: r.id });
+      const kind = rng.chance(opts.rusherBias ?? 0) ? 'rusher' : rng.weighted(kinds, weight);
+      spawns.push({ ...at(c), kind, elite: r.type === 'vault' ? n < 2 : rng.chance(eliteChance * (opts.eliteMult ?? 1)), room: r.id });
     }
     if (r.type === 'loot' && free.length > 3) {
       pickups.push({ ...at(free.pop()!), kind: 'health' });
@@ -399,6 +423,40 @@ function tryGenerate(opts: GenOptions): Level | null {
     pickups.push({ ...cellCenter(fc[2].i, fc[2].j), kind: 'cores' });
   }
 
+  // Salles spéciales : point d'interaction au centre (libéré du décor)
+  const specials: Special[] = [];
+  for (const r of rooms) {
+    if (r.type !== 'shop' && r.type !== 'challenge' && r.type !== 'altar' && r.type !== 'terminal') continue;
+    const c = center(r);
+    cells[c.j * w + c.i] = Cell.Floor;
+    specials.push({ kind: r.type, ...cellCenter(c.i, c.j), room: r.id });
+  }
+  // Fragments de données (objectif secondaire)
+  if (opts.dataCount) {
+    const pool = rng.shuffle(rooms.filter(r => r.type === 'combat' || r.type === 'loot' || r.type === 'exit'));
+    for (let k = 0; k < Math.min(opts.dataCount, pool.length); k++) {
+      const fc = freeCells(pool[k]);
+      if (fc.length) pickups.push({ ...cellCenter(fc[0].i, fc[0].j), kind: 'data' });
+    }
+  }
+  // Téléporteurs dans les grands étages : une salle proche du départ ↔ une salle aux trois quarts du chemin
+  const teleporters: { x: number; z: number }[] = [];
+  if (!opts.boss && rooms.length >= 12) {
+    const d = bfs(startC.i, startC.j);
+    const dist = (r: Room) => d[center(r).j * w + center(r).i];
+    const dExit = dist(exitRoom);
+    const cands = rooms.filter(r => (r.type === 'combat' || r.type === 'loot') && dist(r) > 0);
+    if (cands.length >= 2 && dExit > 30) {
+      const a = cands.reduce((x, y) => (dist(y) < dist(x) ? y : x));
+      const b = cands.filter(r => r !== a).reduce((x, y) => (Math.abs(dist(y) - dExit * 0.75) < Math.abs(dist(x) - dExit * 0.75) ? y : x));
+      for (const r of [a, b]) {
+        const c = center(r);
+        cells[c.j * w + c.i] = Cell.Floor;
+        teleporters.push(cellCenter(c.i, c.j));
+      }
+    }
+  }
+
   const sc = cellCenter(startC.i, startC.j);
   const ec = center(exitRoom);
   // Sortie : au centre de la salle (libérée si besoin)
@@ -414,6 +472,8 @@ function tryGenerate(opts: GenOptions): Level | null {
     spawns, pickups, lights,
     isBoss: opts.boss,
     vault: rooms.some(r => r.type === 'vault'),
+    specials,
+    teleporters,
   };
 }
 

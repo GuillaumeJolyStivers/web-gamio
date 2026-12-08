@@ -99,7 +99,7 @@ export class PlayerCtl {
       p.vy = 7;
       p.onGround = false;
     }
-    p.vy -= GRAVITY * dt;
+    p.vy -= GRAVITY * this.g.gravityMul * dt;
     p.pos.y += p.vy * dt;
     if (p.pos.y <= gh) {
       if (!p.onGround && p.vy < -6) {

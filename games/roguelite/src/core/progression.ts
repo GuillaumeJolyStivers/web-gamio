@@ -88,6 +88,7 @@ export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outc
     { label: `Tirs à la tête (${stats.headshots})`, value: stats.headshots * 2 },
     { label: `Précision (${Math.round(acc * 100)} %)`, value: Math.round(acc * 100) },
     { label: `Temps de survie (${formatTime(stats.time)})`, value: Math.round(stats.time / 10) },
+    { label: 'Objectifs, défis et événements', value: Math.round(stats.bonusXp ?? 0) },
   ];
   const base = lines.reduce((a, l) => a + l.value, 0);
   // bonus de profondeur : plus on descend, plus chaque action rapporte

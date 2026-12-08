@@ -10,16 +10,16 @@ export interface ClassProgress {
   spec: 0 | 1 | -1;
 }
 
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'reload' | 'ability' | 'map' | 'pause';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'reload' | 'ability' | 'interact' | 'map' | 'pause';
 
 export const ACTION_LABELS: Record<Action, string> = {
   forward: 'Avancer', back: 'Reculer', left: 'Gauche', right: 'Droite', jump: 'Sauter',
-  sprint: 'Sprint', reload: 'Recharger', ability: 'Capacité', map: 'Carte', pause: 'Pause',
+  sprint: 'Sprint', reload: 'Recharger', ability: 'Capacité', interact: 'Interagir', map: 'Carte', pause: 'Pause',
 };
 
 export const DEFAULT_KEYS: Record<Action, string> = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space',
-  sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyE', map: 'Tab', pause: 'KeyP',
+  sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyE', interact: 'KeyF', map: 'Tab', pause: 'KeyP',
 };
 
 export interface Settings {
@@ -50,6 +50,18 @@ export interface MetaSave {
   settings: Settings;
   tutorial: Record<string, boolean>;
   codex: Record<string, number>; // « zone:type » -> éliminations (0 = rencontré)
+  logs: string[]; // journaux de terminal lus (« zone:index »)
+  board: BoardEntry[]; // classement local
+}
+
+export interface BoardEntry {
+  zone: ZoneId;
+  classId: ClassId;
+  floor: number;
+  score: number;
+  time: number;
+  kills: number;
+  date: number;
 }
 
 export interface RunStats {
@@ -66,6 +78,7 @@ export interface RunStats {
   cores: number;
   artifactsFound: string[];
   dmgBy?: Record<string, number>; // dégâts reçus par source
+  bonusXp?: number; // objectifs secondaires, défis
   killedBy?: string;
 }
 
@@ -79,6 +92,8 @@ export interface RunSave {
   implants: Record<string, number>;
   stats: RunStats;
   looted?: number[]; // étages dont l'artefact a déjà été pris
+  pacts?: string[]; // pactes de l'autel maudit
+  tierClaimed?: number; // dernier palier dont le bonus a été versé
 }
 
 export function emptyRunStats(): RunStats {
@@ -102,6 +117,8 @@ function defaultMeta(): MetaSave {
     settings: { keys: { ...DEFAULT_KEYS }, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, musicVolume: 0.5 },
     tutorial: {},
     codex: {},
+    logs: [],
+    board: [],
   };
 }
 
@@ -135,6 +152,8 @@ export function loadMeta(): MetaSave {
     settings: { ...d.settings, ...m.settings, keys: { ...DEFAULT_KEYS, ...(m.settings?.keys ?? {}) } },
     tutorial: { ...m.tutorial },
     codex: { ...m.codex },
+    logs: [...(m.logs ?? [])],
+    board: [...(m.board ?? [])],
     artifacts: { ...m.artifacts },
     unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
   };

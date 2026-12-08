@@ -16,6 +16,10 @@ const game = new Game(canvas, meta, {
   onPause: () => menus.pause(),
   onChoice: (opts, floor) => menus.choice(opts, floor),
   onEnd: report => menus.end(report),
+  onShop: (offers, cores, buy, close) => menus.shop(offers, cores, buy, close),
+  onAltar: (pacts, pick) => menus.altar(pacts, pick),
+  onTerminal: (title, text, isNew, close) => menus.terminal(title, text, isNew, close),
+  onReward: (opts, pick) => menus.reward(opts, pick),
 });
 menus = new Menus(game);
 menus.title();

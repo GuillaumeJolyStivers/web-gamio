@@ -1,0 +1,511 @@
+import * as THREE from 'three';
+import type { Game } from './game';
+import type { Enemy } from './enemies';
+import { Rng, hashSeed } from '../core/rng';
+import { audio } from '../core/audio';
+import { saveMeta } from '../core/save';
+import type { Stats } from '../core/stats';
+import { BOSS_EVERY, type ZoneId } from '../data/zones';
+import { IMPLANTS } from '../data/implants';
+import { LOGS, MODIFIERS, PACTS, pactById, type ModifierDef, type PactDef, type ShopOffer } from '../data/run-events';
+import { CELL, Cell, cellAt, worldToCell, type EnemyKind, type Special, type SpecialKind } from '../world/levelgen';
+import { keyName } from '../ui/keys';
+
+// Contenu de la run sans fin : salles spéciales, événements d'étage, objectifs secondaires,
+// paliers, téléporteurs et balise de l'ascenseur.
+
+export type Objective = 'marked' | 'data' | null;
+
+export interface FloorPlan {
+  modifier: ModifierDef | null;
+  objective: Objective;
+  guardian: boolean;
+  tier: number;
+  specials: Partial<Record<SpecialKind, number>>;
+}
+
+export function planFloor(seed: number, floor: number, zone: ZoneId): FloorPlan {
+  const rng = new Rng(hashSeed(seed, floor, zone, 'plan'));
+  const boss = floor % BOSS_EVERY === 0;
+  const modifier = floor >= 6 && !boss && rng.chance(0.45) ? rng.pick(MODIFIERS) : null;
+  const objective: Objective = floor >= 2 && !boss && rng.chance(0.55) ? (rng.chance(0.5) ? 'marked' : 'data') : null;
+  return {
+    modifier,
+    objective,
+    guardian: floor % 10 === 0,
+    tier: Math.floor((floor - 1) / 10),
+    specials: boss ? {} : {
+      shop: floor >= 2 ? 0.45 : 0,
+      challenge: floor >= 3 ? 0.3 : 0,
+      altar: floor >= 4 ? 0.25 : 0,
+      terminal: 0.35,
+    },
+  };
+}
+
+interface Interactable {
+  kind: SpecialKind | 'teleport';
+  x: number;
+  z: number;
+  group: THREE.Group;
+  used: boolean;
+  glow: THREE.MeshBasicMaterial;
+}
+
+const LABELS: Record<SpecialKind, string> = {
+  shop: 'Ouvrir la boutique',
+  challenge: 'Lancer le défi',
+  altar: 'Approcher de l\'autel',
+  terminal: 'Lire le terminal',
+};
+const COLORS: Record<SpecialKind | 'teleport', number> = {
+  shop: 0xffd166,
+  challenge: 0xff3355,
+  altar: 0xb44dff,
+  terminal: 0x25d8ff,
+  teleport: 0x7df9ff,
+};
+
+export class RunEvents {
+  plan: FloorPlan = { modifier: null, objective: null, guardian: false, tier: 0, specials: {} };
+  items: Interactable[] = [];
+  offers: ShopOffer[] = [];
+  private near: Interactable | null = null;
+  private tpCooldown = 0;
+  private toxicT = 0;
+  beacon = false;
+  dataFound = 0;
+  dataTotal = 0;
+  marked: Enemy | null = null;
+  objectiveDone = false;
+  challenge: { wave: number; waves: number; ids: Set<number>; room: number; done: boolean } | null = null;
+  private promptEl = document.getElementById('prompt')!;
+  private useBtn = document.getElementById('t-use')!;
+  private waypoint = document.getElementById('waypoint')!;
+  private v = new THREE.Vector3();
+
+  constructor(private g: Game) {}
+
+  /** Modificateurs permanents de la run (pactes) et de l'étage (surcharge). */
+  applyStats(s: Stats) {
+    for (const id of this.g.run?.pacts ?? []) pactById(id)?.apply(s);
+    if (this.plan.modifier?.id === 'overcharge') s.damage *= 1.2;
+  }
+
+  clear() {
+    for (const it of this.items) this.g.scene.remove(it.group);
+    this.items = [];
+    this.offers = [];
+    this.near = null;
+    this.beacon = false;
+    this.dataFound = 0;
+    this.dataTotal = 0;
+    this.marked = null;
+    this.objectiveDone = false;
+    this.challenge = null;
+    this.promptEl.classList.remove('show');
+    this.useBtn.classList.add('hidden');
+    this.waypoint.style.display = 'none';
+  }
+
+  /** Appelé après la création de l'étage et des ennemis. */
+  setup() {
+    const g = this.g;
+    const lvl = g.level!;
+    const run = g.run!;
+    const f = run.floor;
+    for (const sp of lvl.specials) this.items.push(this.buildSpecial(sp));
+    if (lvl.teleporters.length === 2) for (const t of lvl.teleporters) this.items.push(this.buildPad(t.x, t.z));
+    // modificateurs d'étage appliqués aux ennemis
+    const mod = this.plan.modifier;
+    if (mod?.id === 'overcharge') for (const e of g.enemies) e.speed *= 1.25;
+    // gardien de palier
+    if (this.plan.guardian && g.boss) {
+      const b = g.boss;
+      b.maxHp = b.hp = b.maxHp * 1.5;
+      b.scale = 1.3;
+      b.model.root.scale.setScalar(1.3);
+      b.name = `Gardien — ${b.name}`;
+    }
+    // objectif secondaire
+    if (this.plan.objective === 'marked') {
+      const pool = g.enemies.filter(e => e.kind !== 'boss' && e.kind !== 'rusher');
+      if (pool.length) {
+        const rng = new Rng(hashSeed(run.seed, f, 'mark'));
+        const e = rng.pick(pool);
+        e.marked = true;
+        if (!e.elite) {
+          e.maxHp *= 2;
+          e.hp = e.maxHp;
+        }
+        const mk = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: 0xffd400 }));
+        mk.name = 'mark';
+        mk.position.y = e.def.headY + 0.8;
+        e.model.root.add(mk);
+        this.marked = e;
+      } else this.plan.objective = null;
+    } else if (this.plan.objective === 'data') {
+      this.dataTotal = g.pickups.filter(p => p.kind === 'data').length;
+      if (!this.dataTotal) this.plan.objective = null;
+    }
+    // boutique
+    if (lvl.specials.some(s => s.kind === 'shop')) this.offers = this.makeOffers();
+    this.refreshObjective();
+  }
+
+  objectiveText(): string {
+    const parts: string[] = [];
+    if (this.challenge && !this.challenge.done) parts.push(`Défi : vague ${this.challenge.wave}/${this.challenge.waves}`);
+    if (this.plan.objective === 'marked' && this.marked) parts.push(this.objectiveDone ? 'Bonus : cible marquée éliminée ✓' : `Bonus : éliminer la cible marquée (${this.marked.name.replace(' (élite)', '')})`);
+    if (this.plan.objective === 'data') parts.push(this.objectiveDone ? 'Bonus : données récupérées ✓' : `Bonus : fragments de données ${this.dataFound}/${this.dataTotal}`);
+    if (this.plan.modifier) parts.push(`⚠ ${this.plan.modifier.name}`);
+    return parts.join('\n');
+  }
+
+  refreshObjective() {
+    const el = document.getElementById('objective2');
+    if (el) el.textContent = this.objectiveText();
+  }
+
+  private bonus(label: string, xp: number, cores: number) {
+    const run = this.g.run!;
+    run.stats.bonusXp = (run.stats.bonusXp ?? 0) + xp;
+    run.stats.cores += cores;
+    this.g.hud.notify(`<b>${label}</b><br>+${xp} XP bonus · +${cores} noyaux`, '#ffd400', 4);
+    audio.play('artifact');
+  }
+
+  onEnemyKilled(e: Enemy) {
+    const run = this.g.run!;
+    if (e === this.marked && !this.objectiveDone) {
+      this.objectiveDone = true;
+      this.bonus('Cible marquée éliminée', 30 * run.floor, 8 * run.floor);
+    }
+    if (this.plan.modifier?.id === 'elites' && e.elite) run.stats.cores += Math.round(e.cores * 0.5);
+    if (this.challenge && this.challenge.ids.delete(e.id) && this.challenge.ids.size === 0) this.nextWave();
+    this.refreshObjective();
+  }
+
+  onDataPicked() {
+    const run = this.g.run!;
+    this.dataFound++;
+    audio.play('pickup');
+    if (this.dataFound >= this.dataTotal && !this.objectiveDone) {
+      this.objectiveDone = true;
+      this.bonus('Données récupérées', 30 * run.floor, 8 * run.floor);
+    } else this.g.hud.notify(`Fragment de données ${this.dataFound}/${this.dataTotal}`, '#7df9ff', 2);
+    this.refreshObjective();
+  }
+
+  // ---------- Construction des objets interactifs
+  private buildSpecial(sp: Special): Interactable {
+    const g = new THREE.Group();
+    const color = COLORS[sp.kind];
+    const glow = new THREE.MeshBasicMaterial({ color });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1a2030, metalness: 0.25, roughness: 0.85, flatShading: true });
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, rx = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.y = y;
+      m.rotation.x = rx;
+      g.add(m);
+      return m;
+    };
+    if (sp.kind === 'shop') {
+      add(new THREE.BoxGeometry(1.6, 1.1, 0.9), dark, 0.55);
+      add(new THREE.BoxGeometry(1.3, 0.6, 0.05), glow, 1.45, -0.3).position.z = 0.3;
+      add(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6), dark, 1.8).position.x = 0.7;
+      const sign = add(new THREE.OctahedronGeometry(0.25, 0), glow, 2.6);
+      sign.name = 'spin';
+    } else if (sp.kind === 'challenge') {
+      add(new THREE.CylinderGeometry(0.35, 0.6, 2.4, 5), dark, 1.2);
+      const ring = add(new THREE.TorusGeometry(0.75, 0.05, 4, 24), glow, 1.6, Math.PI / 2);
+      ring.name = 'spin';
+      add(new THREE.SphereGeometry(0.18, 8, 6), glow, 2.6);
+    } else if (sp.kind === 'altar') {
+      add(new THREE.CylinderGeometry(0.9, 1.1, 0.6, 7), dark, 0.3);
+      add(new THREE.CylinderGeometry(0.25, 0.35, 1, 7), dark, 1.1);
+      const flame = add(new THREE.ConeGeometry(0.3, 0.9, 6), glow, 2.0);
+      flame.name = 'flame';
+    } else {
+      add(new THREE.BoxGeometry(0.9, 1.2, 0.5), dark, 0.6);
+      add(new THREE.BoxGeometry(0.8, 0.5, 0.04), glow, 1.35, -0.5).position.z = 0.22;
+    }
+    // halo au sol
+    const halo = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.45, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.03;
+    g.add(halo);
+    g.position.set(sp.x, 0, sp.z);
+    this.g.scene.add(g);
+    return { kind: sp.kind, x: sp.x, z: sp.z, group: g, used: false, glow };
+  }
+
+  private buildPad(x: number, z: number): Interactable {
+    const g = new THREE.Group();
+    const glow = new THREE.MeshBasicMaterial({ color: COLORS.teleport });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x141a26, metalness: 0.8, roughness: 0.3 }));
+    base.position.y = 0.06;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.05, 4, 32), glow);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.16;
+    ring.name = 'spin';
+    const ring2 = ring.clone();
+    ring2.scale.setScalar(0.6);
+    ring2.position.y = 0.9;
+    ring2.name = 'bob';
+    g.add(base, ring, ring2);
+    g.position.set(x, 0, z);
+    this.g.scene.add(g);
+    return { kind: 'teleport', x, z, group: g, used: false, glow };
+  }
+
+  private makeOffers(): ShopOffer[] {
+    const run = this.g.run!;
+    const f = run.floor;
+    const rng = new Rng(hashSeed(run.seed, f, 'shop'));
+    const scale = 1 + 0.08 * f;
+    const pool = IMPLANTS.filter(i => (run.implants[i.id] ?? 0) < i.max);
+    const out: ShopOffer[] = [];
+    for (let k = 0; k < 3 && pool.length; k++) {
+      const imp = rng.weighted(pool, i => [10, 5, 2][i.rarity]);
+      pool.splice(pool.indexOf(imp), 1);
+      out.push({ kind: 'implant', id: imp.id, name: imp.name, desc: imp.desc, price: Math.round([40, 80, 140][imp.rarity] * scale) });
+    }
+    out.push({ kind: 'heal', name: 'Kit de réparation', desc: 'Restaure tous les PV et le bouclier.', price: Math.round(25 * scale) });
+    out.push({ kind: 'map', name: 'Plan de l\'étage', desc: 'Révèle la carte et active la balise de l\'ascenseur.', price: Math.round(15 * scale) });
+    return out;
+  }
+
+  buy(index: number): boolean {
+    const g = this.g;
+    const run = g.run!;
+    const o = this.offers[index];
+    if (!o || o.sold || run.stats.cores < o.price) return false;
+    run.stats.cores -= o.price;
+    o.sold = true;
+    if (o.kind === 'implant' && o.id) {
+      run.implants[o.id] = (run.implants[o.id] ?? 0) + 1;
+      g.recomputeStats();
+      g.hud.setImplants(run.implants);
+    } else if (o.kind === 'heal') {
+      g.p.hp = g.stats.maxHp;
+      g.p.shield = g.stats.shieldMax;
+    } else if (o.kind === 'map') {
+      this.revealAll();
+    }
+    audio.play('pickup');
+    return true;
+  }
+
+  revealAll() {
+    this.g.seen.fill(1);
+    this.g.exitSeen = true;
+    this.activateBeacon();
+  }
+
+  activateBeacon() {
+    if (this.beacon) return;
+    this.beacon = true;
+    this.g.exitSeen = true;
+    this.g.hud.notify('Balise de l\'ascenseur activée', '#3dff8b', 3);
+  }
+
+  // ---------- Interaction
+  interact() {
+    const it = this.near;
+    if (!it || it.used) return;
+    const g = this.g;
+    const run = g.run!;
+    if (it.kind === 'shop') {
+      g.openOverlay();
+      g.events.onShop(this.offers, () => run.stats.cores, i => this.buy(i), () => g.closeOverlay());
+    } else if (it.kind === 'altar') {
+      const rng = new Rng(hashSeed(run.seed, run.floor, 'altar'));
+      const pool = PACTS.filter(p => !(run.pacts ?? []).includes(p.id));
+      const picks: PactDef[] = [];
+      while (picks.length < 2 && pool.length) picks.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0]);
+      g.openOverlay();
+      g.events.onAltar(picks, id => {
+        if (id) {
+          run.pacts = [...(run.pacts ?? []), id];
+          it.used = true;
+          it.glow.color.setHex(0x333333);
+          g.recomputeStats();
+          g.p.hp = Math.min(g.p.hp, g.stats.maxHp);
+          g.hud.notify(`<b>Pacte scellé :</b> ${pactById(id)!.name}`, '#b44dff', 4);
+          audio.play('boss', 0.5);
+        }
+        g.closeOverlay();
+      });
+    } else if (it.kind === 'terminal') {
+      it.used = true;
+      it.glow.color.setHex(0x0a3040);
+      this.revealAll();
+      const logs = LOGS[g.zone.id];
+      const meta = g.meta;
+      meta.logs = meta.logs ?? [];
+      const idx = logs.findIndex((_, k) => !meta.logs.includes(`${g.zone.id}:${k}`));
+      const log = idx >= 0 ? logs[idx] : logs[Math.floor(Math.random() * logs.length)];
+      if (idx >= 0) {
+        meta.logs.push(`${g.zone.id}:${idx}`);
+        saveMeta(meta);
+      }
+      g.openOverlay();
+      g.events.onTerminal(log.title, log.text, idx >= 0, () => g.closeOverlay());
+    } else if (it.kind === 'challenge') {
+      it.used = true;
+      it.glow.color.setHex(0x441018);
+      const room = g.level!.roomOf[worldToCell(it.x, it.z).j * g.level!.w + worldToCell(it.x, it.z).i];
+      this.challenge = { wave: 0, waves: 3, ids: new Set(), room, done: false };
+      g.hud.banner('DÉFI', 'Survivez à trois vagues', 2);
+      audio.play('boss', 0.5);
+      this.nextWave();
+    }
+  }
+
+  private nextWave() {
+    const c = this.challenge;
+    if (!c) return;
+    const g = this.g;
+    const run = g.run!;
+    if (c.wave >= c.waves) {
+      c.done = true;
+      const cores = 12 * run.floor;
+      run.stats.cores += cores;
+      run.stats.bonusXp = (run.stats.bonusXp ?? 0) + 20 * run.floor;
+      g.hud.notify(`<b>Défi réussi !</b><br>+${cores} noyaux · implant offert`, '#ff3355', 4);
+      audio.play('artifact');
+      g.openOverlay();
+      g.events.onReward(g.implantOptions(), id => {
+        if (id) {
+          run.implants[id] = (run.implants[id] ?? 0) + 1;
+          g.recomputeStats();
+          g.hud.setImplants(run.implants);
+        }
+        g.closeOverlay();
+      });
+      this.refreshObjective();
+      return;
+    }
+    c.wave++;
+    const lvl = g.level!;
+    const r = lvl.rooms[c.room];
+    const n = 3 + Math.floor(run.floor / 3) + c.wave;
+    const rng = new Rng(hashSeed(run.seed, run.floor, 'wave', c.wave));
+    const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy'];
+    for (let k = 0; k < n; k++) {
+      let i = 0;
+      let j = 0;
+      for (let t = 0; t < 20; t++) {
+        i = rng.int(r.x, r.x + r.w - 1);
+        j = rng.int(r.y, r.y + r.h - 1);
+        if (cellAt(lvl, i, j) === Cell.Floor) break;
+      }
+      const kind = c.wave === 3 && k === 0 ? 'heavy' : rng.pick(kinds.slice(0, c.wave >= 2 ? 3 : 2));
+      const e = g.spawnEnemy(kind, (i + 0.5) * CELL, (j + 0.5) * CELL, c.wave === 3 && k < 2);
+      c.ids.add(e.id);
+    }
+    this.refreshObjective();
+  }
+
+  // ---------- Mise à jour
+  update(dt: number, floorT: number) {
+    const g = this.g;
+    const p = g.p;
+    const t = g.time;
+    // animations des objets
+    for (const it of this.items) {
+      it.group.traverse(o => {
+        if (o.name === 'spin') o.rotation.z += dt * 1.5;
+        if (o.name === 'bob') o.position.y = 0.9 + Math.sin(t * 2) * 0.3;
+        if (o.name === 'flame') o.scale.set(1, 0.8 + Math.sin(t * 9) * 0.2, 1);
+      });
+    }
+    if (this.marked && !this.marked.dead) {
+      const mk = this.marked.model.root.getObjectByName('mark');
+      if (mk) mk.rotation.y += dt * 3;
+    }
+    // proximité / invite d'interaction
+    this.near = null;
+    for (const it of this.items) {
+      if (it.kind === 'teleport' || it.used) continue;
+      if (Math.hypot(p.pos.x - it.x, p.pos.z - it.z) < 2.2) this.near = it;
+    }
+    if (this.near) {
+      const key = g.input.touchMode ? '' : `<kbd>${keyName(g.meta.settings.keys.interact)}</kbd> `;
+      this.promptEl.innerHTML = `${key}${LABELS[this.near.kind as SpecialKind]}`;
+      this.promptEl.classList.add('show');
+      this.useBtn.classList.toggle('hidden', !g.input.touchMode);
+      this.useBtn.textContent = LABELS[this.near.kind as SpecialKind];
+    } else {
+      this.promptEl.classList.remove('show');
+      this.useBtn.classList.add('hidden');
+    }
+    if (g.input.wasPressed(g.meta.settings.keys.interact, 'act:interact')) this.interact();
+    // téléporteurs
+    this.tpCooldown = Math.max(0, this.tpCooldown - dt);
+    const pads = this.items.filter(i => i.kind === 'teleport');
+    if (pads.length === 2 && this.tpCooldown <= 0) {
+      for (let k = 0; k < 2; k++) {
+        const a = pads[k];
+        if (Math.hypot(p.pos.x - a.x, p.pos.z - a.z) < 1.0 && p.pos.y < 0.5) {
+          const b = pads[1 - k];
+          g.particles.emit(p.pos.x, 1, p.pos.z, 40, new THREE.Color(0x7df9ff), 5, 0.5, 0.25, -4);
+          p.pos.set(b.x, 0, b.z);
+          p.vel.set(0, 0, 0);
+          g.particles.emit(b.x, 1, b.z, 40, new THREE.Color(0x7df9ff), 5, 0.5, 0.25, -4);
+          audio.play('dash');
+          this.tpCooldown = 3;
+          break;
+        }
+      }
+    }
+    // gaz toxique dans les couloirs
+    if (this.plan.modifier?.id === 'toxic') {
+      const { i, j } = worldToCell(p.pos.x, p.pos.z);
+      if (g.level!.roomOf[j * g.level!.w + i] === -1) {
+        this.toxicT += dt;
+        if (this.toxicT >= 0.5) {
+          this.toxicT = 0;
+          g.combat.damagePlayer(1.5, null, 'Gaz toxique');
+        }
+      }
+    }
+    // balise automatique après 2 min 30
+    if (!this.beacon && floorT > 150 && !g.bossAlive) this.activateBeacon();
+    this.updateWaypoint();
+  }
+
+  private updateWaypoint() {
+    const g = this.g;
+    const lvl = g.level!;
+    if (!this.beacon || g.bossAlive) {
+      this.waypoint.style.display = 'none';
+      return;
+    }
+    this.v.set(lvl.exit.x, 1.5, lvl.exit.z);
+    const dist = Math.hypot(lvl.exit.x - g.p.pos.x, lvl.exit.z - g.p.pos.z);
+    this.v.project(g.camera);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    let x = this.v.x;
+    let y = this.v.y;
+    if (this.v.z > 1) {
+      x = -x;
+      y = -y;
+    }
+    const m = 0.9;
+    const k = Math.max(Math.abs(x) / m, Math.abs(y) / m, 1);
+    if (this.v.z > 1) {
+      const kk = Math.max(Math.abs(x), Math.abs(y)) / m || 1;
+      x /= kk;
+      y /= kk;
+    } else {
+      x /= k;
+      y /= k;
+    }
+    this.waypoint.style.display = 'block';
+    this.waypoint.style.transform = `translate(${(x * 0.5 + 0.5) * W}px, ${(-y * 0.5 + 0.5) * H}px) translate(-50%, -50%)`;
+    this.waypoint.querySelector('span')!.textContent = `${Math.round(dist)} m`;
+  }
+}

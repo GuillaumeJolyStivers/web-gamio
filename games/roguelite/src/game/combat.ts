@@ -194,6 +194,7 @@ export class Combat {
     const run = this.g.run!;
     const p = this.g.p;
     run.stats.kills++;
+    this.g.ev.onEnemyKilled(e);
     const ck = `${this.g.zone.id}:${e.kind}`;
     this.g.meta.codex[ck] = (this.g.meta.codex[ck] ?? 0) + 1;
     if (e.elite && e.kind !== 'boss') run.stats.elites++;

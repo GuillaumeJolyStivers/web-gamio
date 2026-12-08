@@ -8,6 +8,8 @@ est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dériv
   salles + couloirs), boss tous les 5 étages. Trouver l'ascenseur pour descendre. Après
   l'étage 10, étages plus grands et difficulté exponentielle.
   Entre deux étages : choisir 1 implant parmi 3 (bonus de run).
+- **Étages** : salles spéciales (boutique, défi, autel maudit, terminal), événements dès
+  l'étage 6, objectifs bonus, paliers de 10 étages avec gardien, téléporteurs et balise.
 - **Sauvegarde** automatique au début de chaque étage (« Reprendre » sur l'écran titre).
 - **Fin de run** (mort ou abandon) : retour direct à la sélection personnage/zone avec un
   rapport. L'XP (éliminations, élites, boss, étages, dégâts, précision, temps, × zone ×
