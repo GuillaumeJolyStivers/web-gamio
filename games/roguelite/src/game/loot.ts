@@ -1,0 +1,153 @@
+import * as THREE from 'three';
+import type { Game, Pickup } from './game';
+import { audio } from '../core/audio';
+import { hashSeed, Rng } from '../core/rng';
+import { computeStats } from '../core/progression';
+import { markLooted, saveMeta } from '../core/save';
+import { ARTIFACTS, ARTIFACT_MAX_LEVEL } from '../data/artifacts';
+import { collideCircle } from '../world/physics';
+
+// Objets : soins, noyaux, artefacts.
+export class Loot {
+  constructor(private g: Game) {}
+
+  spawnPickup(kind: Pickup['kind'], x: number, z: number, value: number) {
+    let mesh: THREE.Object3D;
+    if (kind === 'health') {
+      const g = new THREE.Group();
+      const m = new THREE.MeshBasicMaterial({ color: 0x3dff8b });
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.16), m));
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), m));
+      mesh = g;
+    } else if (kind === 'artifact') {
+      const g = new THREE.Group();
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x222833, metalness: 0.7, roughness: 0.3 }));
+      ped.position.y = -0.8;
+      const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0xff4fd8 }));
+      gem.name = 'gem';
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
+      beam.position.y = 2;
+      g.add(ped, gem, beam);
+      mesh = g;
+    } else {
+      const big = kind === 'cores';
+      const m = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+      const g = new THREE.Group();
+      const n = big ? 3 : 1;
+      for (let k = 0; k < n; k++) {
+        const o = new THREE.Mesh(new THREE.OctahedronGeometry(big ? 0.18 : 0.11, 0), m);
+        o.position.set((k - 1) * 0.2, k === 1 ? 0.1 : 0, 0);
+        g.add(o);
+      }
+      mesh = g;
+    }
+    const y = kind === 'artifact' ? 1.3 : kind === 'core' ? 0.6 : 0.7;
+    mesh.position.set(x, y, z);
+    this.g.scene.add(mesh);
+    this.g.pickups.push({ mesh, kind, x, z, y, value, t: Math.random() * 6 });
+    return this.g.pickups[this.g.pickups.length - 1];
+  }
+
+  dropCores(x: number, z: number, n: number) {
+    const count = Math.min(6, Math.max(1, Math.round(n / 2)));
+    const per = n / count;
+    for (let k = 0; k < count; k++) {
+      const pk = this.spawnPickup('core', x, z, per);
+      pk.vel = new THREE.Vector3((Math.random() - 0.5) * 5, 4 + Math.random() * 3, (Math.random() - 0.5) * 5);
+      pk.y = 1;
+    }
+  }
+
+  collectArtifact() {
+    const run = this.g.run!;
+    const owned = ARTIFACTS.filter(a => (this.g.meta.artifacts[a.id] ?? 0) > 0);
+    const missing = ARTIFACTS.filter(a => !(this.g.meta.artifacts[a.id] > 0));
+    const upgradable = owned.filter(a => this.g.meta.artifacts[a.id] < ARTIFACT_MAX_LEVEL);
+    const rng = new Rng(hashSeed(run.seed, run.floor, 'art', run.stats.artifactsFound.length));
+    let msg: string;
+    let color = '#ff4fd8';
+    if (missing.length) {
+      const a = rng.pick(missing);
+      this.g.meta.artifacts[a.id] = 1;
+      run.stats.artifactsFound.push(a.id);
+      msg = `<b>Artefact découvert : ${a.name}</b><br>${a.desc.replace('{v}', a.value(1))}`;
+      color = a.color;
+    } else if (upgradable.length) {
+      const a = rng.pick(upgradable);
+      this.g.meta.artifacts[a.id]++;
+      run.stats.artifactsFound.push(a.id);
+      msg = `<b>${a.name} renforcé → niv. ${this.g.meta.artifacts[a.id]}</b>`;
+      color = a.color;
+    } else {
+      run.stats.cores += 150;
+      msg = '<b>Artefact recyclé : +150 noyaux</b>';
+    }
+    saveMeta(this.g.meta);
+    run.looted = [...(run.looted ?? []), run.floor];
+    markLooted(run.floor);
+    // applique immédiatement le bonus
+    const oldMax = this.g.stats.maxHp;
+    this.g.stats = computeStats(this.g.meta, run.classId, run.implants);
+    this.g.p.hp *= this.g.stats.maxHp / oldMax;
+    this.g.hud.notify(msg, color, 5);
+    audio.play('artifact');
+  }
+
+  updatePickups(dt: number) {
+    const p = this.g.p;
+    const run = this.g.run!;
+    for (let k = this.g.pickups.length - 1; k >= 0; k--) {
+      const pk = this.g.pickups[k];
+      pk.t += dt;
+      if (pk.vel) {
+        pk.vel.y -= 14 * dt;
+        pk.x += pk.vel.x * dt;
+        pk.z += pk.vel.z * dt;
+        pk.y += pk.vel.y * dt;
+        if (pk.y < 0.3) {
+          pk.y = 0.3;
+          pk.vel.multiplyScalar(0.4);
+          pk.vel.y = Math.abs(pk.vel.y) * 0.3;
+          if (pk.vel.lengthSq() < 0.05) pk.vel = undefined;
+        }
+        const c = { x: pk.x, z: pk.z };
+        collideCircle(this.g.level!, c, 0.2);
+        pk.x = c.x;
+        pk.z = c.z;
+      }
+      const dx = p.pos.x - pk.x;
+      const dz = p.pos.z - pk.z;
+      const d = Math.hypot(dx, dz);
+      // aimant à noyaux
+      if ((pk.kind === 'core' || pk.kind === 'cores') && d < 5 && pk.t > 0.4) {
+        const pull = (1 - d / 5) * 18 * dt + 4 * dt;
+        pk.x += (dx / (d || 1)) * Math.min(d, pull);
+        pk.z += (dz / (d || 1)) * Math.min(d, pull);
+        pk.y += (1 - pk.y) * dt * 4;
+      }
+      pk.mesh.position.set(pk.x, pk.y + Math.sin(pk.t * 2.5) * 0.1, pk.z);
+      pk.mesh.rotation.y += dt * 2;
+      if (pk.kind === 'artifact') {
+        const gem = pk.mesh.getObjectByName('gem');
+        if (gem) gem.rotation.x += dt;
+      }
+      const reach = pk.kind === 'artifact' ? 1.4 : 1.1;
+      if (d < reach && Math.abs(p.pos.y + 0.8 - pk.y) < 2) {
+        if (pk.kind === 'health') {
+          if (p.hp >= this.g.stats.maxHp) continue;
+          this.g.combat.heal(this.g.stats.maxHp * 0.3, true);
+          audio.play('pickup');
+        } else if (pk.kind === 'artifact') {
+          this.collectArtifact();
+        } else {
+          const v = Math.max(1, Math.round(pk.value * (pk.kind === 'cores' ? this.g.stats.coreGain : 1)));
+          run.stats.cores += v;
+          this.g.floorCores += v;
+          audio.play('core');
+        }
+        this.g.scene.remove(pk.mesh);
+        this.g.pickups.splice(k, 1);
+      }
+    }
+  }
+}

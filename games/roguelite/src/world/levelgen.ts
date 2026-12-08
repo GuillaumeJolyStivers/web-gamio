@@ -1,0 +1,449 @@
+import { Rng } from '../core/rng';
+
+export const CELL = 4; // taille d'une case en mètres
+
+export const enum Cell {
+  Floor = 0,
+  Wall = 1,
+  Pillar = 2,
+  Crate = 3,
+}
+
+export const CRATE_HEIGHT = 1.15;
+
+export type EnemyKind = 'rusher' | 'gunner' | 'flyer' | 'heavy' | 'boss';
+export type RoomType = 'start' | 'exit' | 'combat' | 'loot' | 'vault' | 'boss';
+
+export interface Room {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  type: RoomType;
+  links: number[];
+}
+
+export interface Spawn {
+  x: number;
+  z: number;
+  kind: EnemyKind;
+  elite: boolean;
+  room: number;
+}
+
+export type PickupKind = 'health' | 'cores' | 'artifact';
+
+export interface PickupSpawn {
+  x: number;
+  z: number;
+  kind: PickupKind;
+}
+
+export interface Level {
+  w: number;
+  h: number;
+  cells: Uint8Array;
+  roomOf: Int16Array; // -1 = couloir
+  rooms: Room[];
+  start: { x: number; z: number; yaw: number };
+  exit: { x: number; z: number };
+  spawns: Spawn[];
+  pickups: PickupSpawn[];
+  lights: { x: number; z: number; room: number }[];
+  isBoss: boolean;
+  vault: boolean;
+}
+
+export interface GenOptions {
+  seed: number;
+  floor: number;
+  boss: boolean;
+  vaultChance: number;
+}
+
+export function cellCenter(i: number, j: number) {
+  return { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL };
+}
+
+export function worldToCell(x: number, z: number) {
+  return { i: Math.floor(x / CELL), j: Math.floor(z / CELL) };
+}
+
+export function isSolid(level: Level, i: number, j: number): boolean {
+  if (i < 0 || j < 0 || i >= level.w || j >= level.h) return true;
+  return level.cells[j * level.w + i] !== Cell.Floor;
+}
+
+export function cellAt(level: Level, i: number, j: number): number {
+  if (i < 0 || j < 0 || i >= level.w || j >= level.h) return Cell.Wall;
+  return level.cells[j * level.w + i];
+}
+
+export function generateLevel(opts: GenOptions): Level {
+  // Plusieurs essais au cas où la génération échoue (trop peu de salles)
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const lvl = tryGenerate({ ...opts, seed: opts.seed + attempt * 7919 });
+    if (lvl) return lvl;
+  }
+  throw new Error('Génération de niveau impossible');
+}
+
+function tryGenerate(opts: GenOptions): Level | null {
+  const rng = new Rng(opts.seed);
+  const size = opts.boss ? 40 : Math.min(80, 40 + opts.floor * 2);
+  const w = size;
+  const h = size;
+  const cells = new Uint8Array(w * h).fill(Cell.Wall);
+  const roomOf = new Int16Array(w * h).fill(-1);
+  const rooms: Room[] = [];
+
+  const carveRoom = (r: Room) => {
+    for (let j = r.y; j < r.y + r.h; j++)
+      for (let i = r.x; i < r.x + r.w; i++) {
+        cells[j * w + i] = Cell.Floor;
+        roomOf[j * w + i] = r.id;
+      }
+  };
+
+  const overlaps = (x: number, y: number, rw: number, rh: number) =>
+    rooms.some(o => x < o.x + o.w + 2 && x + rw + 2 > o.x && y < o.y + o.h + 2 && y + rh + 2 > o.y);
+
+  if (opts.boss) {
+    // Salle de départ, antichambre et arène
+    const arena: Room = { id: 0, x: 0, y: 0, w: 15, h: 15, type: 'boss', links: [] };
+    arena.x = Math.floor(w / 2 - arena.w / 2);
+    arena.y = 4;
+    rooms.push(arena);
+    const ante: Room = { id: 1, x: Math.floor(w / 2) - 3, y: arena.y + arena.h + 3, w: 6, h: 5, type: 'loot', links: [] };
+    rooms.push(ante);
+    const start: Room = { id: 2, x: Math.floor(w / 2) - 2, y: ante.y + ante.h + 3, w: 5, h: 5, type: 'start', links: [] };
+    rooms.push(start);
+    arena.links.push(1);
+    ante.links.push(0, 2);
+    start.links.push(1);
+  } else {
+    const target = Math.min(24, 7 + Math.floor(opts.floor * 0.7));
+    for (let tries = 0; tries < 600 && rooms.length < target; tries++) {
+      const big = rng.chance(0.2);
+      const rw = big ? rng.int(7, 10) : rng.int(4, 7);
+      const rh = big ? rng.int(7, 10) : rng.int(4, 7);
+      const x = rng.int(1, w - rw - 2);
+      const y = rng.int(1, h - rh - 2);
+      if (overlaps(x, y, rw, rh)) continue;
+      rooms.push({ id: rooms.length, x, y, w: rw, h: rh, type: 'combat', links: [] });
+    }
+    if (rooms.length < 6) return null;
+    // Arbre couvrant minimal (Prim) + quelques boucles
+    const cx = (r: Room) => r.x + r.w / 2;
+    const cy = (r: Room) => r.y + r.h / 2;
+    const dist = (a: Room, b: Room) => Math.abs(cx(a) - cx(b)) + Math.abs(cy(a) - cy(b));
+    const inTree = new Set<number>([0]);
+    const edges: [number, number][] = [];
+    while (inTree.size < rooms.length) {
+      let best: [number, number] | null = null;
+      let bd = Infinity;
+      for (const a of inTree)
+        for (const b of rooms) {
+          if (inTree.has(b.id)) continue;
+          const d = dist(rooms[a], b);
+          if (d < bd) { bd = d; best = [a, b.id]; }
+        }
+      if (!best) break;
+      inTree.add(best[1]);
+      edges.push(best);
+    }
+    // Boucles : relie quelques paires proches non connectées
+    for (const a of rooms)
+      for (const b of rooms) {
+        if (a.id >= b.id) continue;
+        if (edges.some(e => (e[0] === a.id && e[1] === b.id) || (e[0] === b.id && e[1] === a.id))) continue;
+        if (dist(a, b) < 16 && rng.chance(0.18)) edges.push([a.id, b.id]);
+      }
+    for (const [a, b] of edges) {
+      rooms[a].links.push(b);
+      rooms[b].links.push(a);
+    }
+  }
+
+  for (const r of rooms) carveRoom(r);
+
+  // Couloirs en L entre les centres des salles reliées
+  const carved = new Set<string>();
+  for (const a of rooms)
+    for (const bid of a.links) {
+      const key = a.id < bid ? `${a.id}-${bid}` : `${bid}-${a.id}`;
+      if (carved.has(key)) continue;
+      carved.add(key);
+      const b = rooms[bid];
+      const ax = Math.floor(a.x + a.w / 2);
+      const ay = Math.floor(a.y + a.h / 2);
+      const bx = Math.floor(b.x + b.w / 2);
+      const by = Math.floor(b.y + b.h / 2);
+      const wide = !opts.boss && rng.chance(0.25);
+      const horizontalFirst = rng.chance(0.5);
+      const dig = (i: number, j: number) => {
+        if (i <= 0 || j <= 0 || i >= w - 1 || j >= h - 1) return;
+        cells[j * w + i] = Cell.Floor;
+      };
+      const line = (x0: number, y0: number, x1: number, y1: number) => {
+        const dx = Math.sign(x1 - x0);
+        const dy = Math.sign(y1 - y0);
+        let x = x0;
+        let y = y0;
+        for (;;) {
+          dig(x, y);
+          if (wide) dig(x + (dy !== 0 ? 1 : 0), y + (dx !== 0 ? 1 : 0));
+          if (x === x1 && y === y1) break;
+          if (x !== x1) x += dx;
+          else y += dy;
+        }
+      };
+      if (horizontalFirst) {
+        line(ax, ay, bx, ay);
+        line(bx, ay, bx, by);
+      } else {
+        line(ax, ay, ax, by);
+        line(ax, by, bx, by);
+      }
+    }
+
+  // Distances BFS depuis une salle pour choisir départ et sortie
+  const bfs = (si: number, sj: number) => {
+    const d = new Int32Array(w * h).fill(-1);
+    const q: number[] = [sj * w + si];
+    d[sj * w + si] = 0;
+    for (let k = 0; k < q.length; k++) {
+      const c = q[k];
+      const i = c % w;
+      const j = (c / w) | 0;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + di;
+        const nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue;
+        const n = nj * w + ni;
+        if (d[n] >= 0 || cells[n] !== Cell.Floor) continue;
+        d[n] = d[c] + 1;
+        q.push(n);
+      }
+    }
+    return d;
+  };
+
+  const center = (r: Room) => ({ i: Math.floor(r.x + r.w / 2), j: Math.floor(r.y + r.h / 2) });
+  let startRoom: Room;
+  let exitRoom: Room;
+  if (opts.boss) {
+    startRoom = rooms[2];
+    exitRoom = rooms[0];
+  } else {
+    // départ : salle la plus petite d'un bord ; sortie : la plus lointaine
+    startRoom = rooms.reduce((a, b) => (a.w * a.h <= b.w * b.h ? a : b));
+    startRoom.type = 'start';
+    const sc = center(startRoom);
+    const d = bfs(sc.i, sc.j);
+    exitRoom = rooms.reduce((a, b) => {
+      const da = d[center(a).j * w + center(a).i];
+      const db = d[center(b).j * w + center(b).i];
+      return db > da ? b : a;
+    });
+    exitRoom.type = 'exit';
+    // Coffre à artefact : une salle cul-de-sac
+    if (rng.chance(opts.vaultChance)) {
+      const leaves = rooms.filter(r => r.type === 'combat' && r.links.length === 1);
+      const pool = leaves.length ? leaves : rooms.filter(r => r.type === 'combat');
+      if (pool.length) rng.pick(pool).type = 'vault';
+    }
+    // Salles de ravitaillement
+    const combats = rooms.filter(r => r.type === 'combat');
+    rng.shuffle(combats);
+    for (let k = 0; k < Math.max(1, Math.floor(combats.length / 4)); k++) combats[k].type = 'loot';
+  }
+
+  // Décor bloquant : piliers et caisses, en vérifiant la connexité
+  const startC = center(startRoom);
+  const floorCount = () => {
+    let n = 0;
+    for (let k = 0; k < cells.length; k++) if (cells[k] === Cell.Floor) n++;
+    return n;
+  };
+  const reachableAll = () => {
+    const d = bfs(startC.i, startC.j);
+    let reach = 0;
+    for (let k = 0; k < cells.length; k++) if (cells[k] === Cell.Floor && d[k] >= 0) reach++;
+    return reach === floorCount();
+  };
+  const isDoorway = (i: number, j: number) => {
+    // case de salle adjacente à un couloir (hors salle)
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = (j + dj) * w + (i + di);
+      if (cells[n] === Cell.Floor && roomOf[n] === -1) return true;
+    }
+    return false;
+  };
+  for (const r of rooms) {
+    if (r.type === 'start') continue;
+    const area = r.w * r.h;
+    if (r.type === 'boss') {
+      // piliers symétriques dans l'arène
+      const offs = [[3, 3], [r.w - 4, 3], [3, r.h - 4], [r.w - 4, r.h - 4]];
+      for (const [oi, oj] of offs) cells[(r.y + oj) * w + r.x + oi] = Cell.Pillar;
+      for (const [oi, oj] of [[7, 6], [4, 9], [10, 9]]) cells[(r.y + oj) * w + r.x + oi] = Cell.Crate;
+      continue;
+    }
+    if (r.w >= 6 && r.h >= 6 && rng.chance(0.6)) {
+      const oi = 1 + rng.int(1, 2);
+      const oj = 1 + rng.int(1, 2);
+      for (const [pi, pj] of [[r.x + oi, r.y + oj], [r.x + r.w - 1 - oi, r.y + r.h - 1 - oj]]) {
+        const k = pj * w + pi;
+        if (isDoorway(pi, pj)) continue;
+        cells[k] = Cell.Pillar;
+        if (!reachableAll()) cells[k] = Cell.Floor;
+      }
+    }
+    const crates = Math.floor(area / 10) + rng.int(0, 2);
+    for (let c = 0; c < crates; c++) {
+      const pi = rng.int(r.x + 1, r.x + r.w - 2);
+      const pj = rng.int(r.y + 1, r.y + r.h - 2);
+      const k = pj * w + pi;
+      if (cells[k] !== Cell.Floor || isDoorway(pi, pj)) continue;
+      cells[k] = Cell.Crate;
+      if (!reachableAll()) cells[k] = Cell.Floor;
+    }
+  }
+
+  // Lumières : centre de chaque salle (+ coins pour les grandes)
+  const lights: Level['lights'] = [];
+  for (const r of rooms) {
+    const c = { x: (r.x + r.w / 2) * CELL, z: (r.y + r.h / 2) * CELL };
+    if (r.w * r.h >= 49) {
+      lights.push({ x: (r.x + r.w * 0.28) * CELL, z: (r.y + r.h * 0.28) * CELL, room: r.id });
+      lights.push({ x: (r.x + r.w * 0.72) * CELL, z: (r.y + r.h * 0.72) * CELL, room: r.id });
+      lights.push({ x: (r.x + r.w * 0.28) * CELL, z: (r.y + r.h * 0.72) * CELL, room: r.id });
+      lights.push({ x: (r.x + r.w * 0.72) * CELL, z: (r.y + r.h * 0.28) * CELL, room: r.id });
+    } else lights.push({ ...c, room: r.id });
+  }
+  // Lumières de couloir espacées
+  let corridorTick = 0;
+  for (let j = 1; j < h - 1; j++)
+    for (let i = 1; i < w - 1; i++) {
+      const k = j * w + i;
+      if (cells[k] !== Cell.Floor || roomOf[k] !== -1) continue;
+      if (corridorTick++ % 7 === 0) lights.push({ ...cellCenter(i, j), room: -1 });
+    }
+
+  // Ennemis
+  const spawns: Spawn[] = [];
+  const freeCells = (r: Room) => {
+    const out: { i: number; j: number }[] = [];
+    for (let j = r.y; j < r.y + r.h; j++)
+      for (let i = r.x; i < r.x + r.w; i++) if (cells[j * w + i] === Cell.Floor) out.push({ i, j });
+    return rng.shuffle(out);
+  };
+  const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy'];
+  const weight = (k: EnemyKind) => {
+    const f = opts.floor;
+    if (k === 'rusher') return 34;
+    if (k === 'gunner') return 34;
+    if (k === 'flyer') return f >= 2 ? 18 + f : 0;
+    if (k === 'heavy') return f >= 3 ? 6 + f * 1.5 : 0;
+    return 0;
+  };
+  const density = Math.min(0.22, 0.09 + opts.floor * 0.012);
+  const eliteChance = Math.min(0.45, 0.06 + opts.floor * 0.012);
+  const pickups: PickupSpawn[] = [];
+  for (const r of rooms) {
+    const free = freeCells(r);
+    const at = (c: { i: number; j: number }) => cellCenter(c.i, c.j);
+    if (r.type === 'start') continue;
+    if (r.type === 'boss') {
+      const c = cellCenter(Math.floor(r.x + r.w / 2), r.y + 4);
+      spawns.push({ ...c, kind: 'boss', elite: true, room: r.id });
+      continue;
+    }
+    let count = Math.round(free.length * density * rng.range(0.8, 1.25));
+    if (r.type === 'loot') count = Math.max(1, Math.floor(count * 0.6));
+    if (r.type === 'exit') count = Math.max(2, count);
+    if (r.type === 'vault') count = Math.max(2, Math.floor(count * 0.8));
+    for (let n = 0; n < count && free.length > 2; n++) {
+      const c = free.pop()!;
+      const kind = rng.weighted(kinds, weight);
+      spawns.push({ ...at(c), kind, elite: r.type === 'vault' ? n < 2 : rng.chance(eliteChance), room: r.id });
+    }
+    if (r.type === 'loot' && free.length > 3) {
+      pickups.push({ ...at(free.pop()!), kind: 'health' });
+      pickups.push({ ...at(free.pop()!), kind: 'cores' });
+      if (rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: 'health' });
+    } else if (r.type === 'combat' && free.length > 1 && rng.chance(0.25)) {
+      pickups.push({ ...at(free.pop()!), kind: rng.chance(0.5) ? 'health' : 'cores' });
+    }
+    if (r.type === 'vault') {
+      const c = cellCenter(Math.floor(r.x + r.w / 2), Math.floor(r.y + r.h / 2));
+      // libère la case centrale si un décor l'occupe
+      cells[Math.floor(r.y + r.h / 2) * w + Math.floor(r.x + r.w / 2)] = Cell.Floor;
+      pickups.push({ ...c, kind: 'artifact' });
+    }
+  }
+  // plafond de performance : au-delà, on garde les élites et on retire des ennemis communs
+  const MAX_ENEMIES = 60;
+  while (spawns.length > MAX_ENEMIES) {
+    const commons = spawns.map((sp, idx) => (sp.elite ? -1 : idx)).filter(idx => idx >= 0);
+    if (!commons.length) break;
+    spawns.splice(rng.pick(commons), 1);
+  }
+  if (opts.boss) {
+    const ante = rooms[1];
+    const fc = freeCells(ante);
+    pickups.push({ ...cellCenter(fc[0].i, fc[0].j), kind: 'health' });
+    pickups.push({ ...cellCenter(fc[1].i, fc[1].j), kind: 'health' });
+    pickups.push({ ...cellCenter(fc[2].i, fc[2].j), kind: 'cores' });
+  }
+
+  const sc = cellCenter(startC.i, startC.j);
+  const ec = center(exitRoom);
+  // Sortie : au centre de la salle (libérée si besoin)
+  const exitJ = opts.boss ? exitRoom.y + exitRoom.h - 4 : ec.j;
+  cells[exitJ * w + ec.i] = Cell.Floor;
+  const exitPos = cellCenter(ec.i, exitJ);
+  const yaw = Math.atan2(-(exitPos.x - sc.x), -(exitPos.z - sc.z));
+
+  return {
+    w, h, cells, roomOf, rooms,
+    start: { x: sc.x, z: sc.z, yaw },
+    exit: exitPos,
+    spawns, pickups, lights,
+    isBoss: opts.boss,
+    vault: rooms.some(r => r.type === 'vault'),
+  };
+}
+
+// Champ de distance BFS (8 directions sans couper les coins) pour la navigation des ennemis.
+export function flowField(level: Level, si: number, sj: number, maxDist = 40): Int16Array {
+  const { w, h, cells } = level;
+  const d = new Int16Array(w * h).fill(-1);
+  if (si < 0 || sj < 0 || si >= w || sj >= h) return d;
+  const q = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+  q[tail++] = sj * w + si;
+  d[sj * w + si] = 0;
+  while (head < tail) {
+    const c = q[head++];
+    const i = c % w;
+    const j = (c / w) | 0;
+    if (d[c] >= maxDist) continue;
+    for (let dj = -1; dj <= 1; dj++)
+      for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ni = i + di;
+        const nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= w || nj >= h) continue;
+        const n = nj * w + ni;
+        if (d[n] >= 0 || cells[n] !== Cell.Floor) continue;
+        if (di && dj && (cells[j * w + ni] !== Cell.Floor || cells[nj * w + i] !== Cell.Floor)) continue;
+        d[n] = d[c] + 1;
+        q[tail++] = n;
+      }
+  }
+  return d;
+}

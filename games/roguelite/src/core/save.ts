@@ -1,0 +1,164 @@
+import type { ClassId } from '../data/classes';
+import type { ZoneId } from '../data/zones';
+
+const PREFIX = 'web-gamio:roguelite:';
+
+export interface ClassProgress {
+  level: number;
+  xp: number;
+  ranks: Record<string, number>;
+  spec: 0 | 1 | -1;
+}
+
+export interface Settings {
+  sensitivity: number;
+  fov: number;
+  quality: 'auto' | 'bas' | 'moyen' | 'haut';
+  volume: number;
+  muted: boolean;
+  invertY: boolean;
+  shake: number; // 0..1
+  reduceFlashes: boolean;
+  visibleShots: boolean;
+  aimAssist: number; // 0..1, tactile
+  threats: boolean;
+}
+
+export interface MetaSave {
+  v: 1;
+  classes: Record<ClassId, ClassProgress>;
+  artifacts: Record<string, number>; // id -> niveau
+  cores: number;
+  unlocked: ZoneId[];
+  best: Record<ZoneId, number>; // meilleur étage atteint
+  bestScore: number;
+  runs: number;
+  settings: Settings;
+  tutorial: Record<string, boolean>;
+}
+
+export interface RunStats {
+  kills: number;
+  elites: number;
+  bosses: number;
+  floorsCleared: number;
+  damageDealt: number;
+  damageTaken: number;
+  shots: number;
+  hits: number;
+  headshots: number;
+  time: number;
+  cores: number;
+  artifactsFound: string[];
+  dmgBy?: Record<string, number>; // dégâts reçus par source
+  killedBy?: string;
+}
+
+export interface RunSave {
+  v: 1;
+  classId: ClassId;
+  zone: ZoneId;
+  floor: number;
+  seed: number;
+  hp: number; // fraction
+  implants: Record<string, number>;
+  stats: RunStats;
+  looted?: number[]; // étages dont l'artefact a déjà été pris
+}
+
+export function emptyRunStats(): RunStats {
+  return {
+    kills: 0, elites: 0, bosses: 0, floorsCleared: 0, damageDealt: 0, damageTaken: 0,
+    shots: 0, hits: 0, headshots: 0, time: 0, cores: 0, artifactsFound: [],
+  };
+}
+
+function defaultMeta(): MetaSave {
+  const cls = (): ClassProgress => ({ level: 1, xp: 0, ranks: {}, spec: -1 });
+  return {
+    v: 1,
+    classes: { sentinelle: cls(), spectre: cls(), ingenieur: cls() },
+    artifacts: {},
+    cores: 0,
+    unlocked: ['station'],
+    best: { station: 0, colonie: 0, ruche: 0 },
+    bestScore: 0,
+    runs: 0,
+    settings: { sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true },
+    tutorial: {},
+  };
+}
+
+function read<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(PREFIX + key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown) {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+  } catch {
+    /* stockage indisponible : on continue sans sauvegarder */
+  }
+}
+
+export function loadMeta(): MetaSave {
+  const d = defaultMeta();
+  const m = read<MetaSave>('meta');
+  if (!m || m.v !== 1) return d;
+  // Fusion défensive avec les valeurs par défaut
+  return {
+    ...d,
+    ...m,
+    classes: { ...d.classes, ...m.classes },
+    best: { ...d.best, ...m.best },
+    settings: { ...d.settings, ...m.settings },
+    tutorial: { ...m.tutorial },
+    artifacts: { ...m.artifacts },
+    unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
+  };
+}
+
+export function saveMeta(m: MetaSave) {
+  write('meta', m);
+  write('best', m.bestScore);
+}
+
+export function loadRun(): RunSave | null {
+  const r = read<RunSave>('run');
+  return r && r.v === 1 ? r : null;
+}
+
+export function saveRun(r: RunSave) {
+  write('run', r);
+}
+
+/** Marque l'artefact d'un étage comme récupéré dans la sauvegarde (anti-duplication). */
+export function markLooted(floor: number) {
+  const r = loadRun();
+  if (!r) return;
+  r.looted = [...(r.looted ?? []), floor];
+  saveRun(r);
+}
+
+export function clearRun() {
+  try {
+    localStorage.removeItem(PREFIX + 'run');
+  } catch {
+    /* ignoré */
+  }
+}
+
+export function resetAll() {
+  try {
+    localStorage.removeItem(PREFIX + 'meta');
+    localStorage.removeItem(PREFIX + 'run');
+    localStorage.removeItem(PREFIX + 'best');
+  } catch {
+    /* ignoré */
+  }
+}

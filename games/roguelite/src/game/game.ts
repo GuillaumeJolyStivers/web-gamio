@@ -1,0 +1,989 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+import { Input } from '../core/input';
+import { audio } from '../core/audio';
+import { hashSeed } from '../core/rng';
+import type { Stats } from '../core/stats';
+import { computeStats, computeRunXp, grantXp, runScore } from '../core/progression';
+import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
+import { classById, type ClassDef, type ClassId } from '../data/classes';
+import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
+import { IMPLANTS, type ImplantDef } from '../data/implants';
+import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
+import { buildLevel, type LevelVisuals } from '../world/levelbuild';
+import { collideCircle, lineOfSight } from '../world/physics';
+import { Enemy, type EnemyCtx } from './enemies';
+import { Projectiles } from './projectiles';
+import { Beams, DamageNumbers, FlashLights, Particles } from './fx';
+import { ViewModel } from './viewmodel';
+import { Hud } from '../ui/hud';
+import { Rng } from '../core/rng';
+
+const ELEVATOR_TIME = 2.2;
+
+export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead';
+
+export interface EndReport {
+  outcome: 'mort' | 'abandon';
+  classId: ClassId;
+  zone: ZoneId;
+  floor: number;
+  xp: ReturnType<typeof computeRunXp>;
+  levelsGained: number;
+  newLevel: number;
+  cores: number;
+  artifacts: string[];
+  score: number;
+  stats: RunSave['stats'];
+  unlocked: ZoneId | null;
+  best: boolean;
+}
+
+export interface GameEvents {
+  onPause(): void;
+  onChoice(options: ImplantDef[], floor: number): void;
+  onEnd(report: EndReport): void;
+}
+
+export interface Pickup {
+  mesh: THREE.Object3D;
+  kind: 'health' | 'cores' | 'artifact' | 'core';
+  x: number;
+  z: number;
+  y: number;
+  value: number;
+  t: number;
+  vel?: THREE.Vector3;
+}
+
+export interface Turret {
+  group: THREE.Group;
+  head: THREE.Object3D;
+  pos: THREE.Vector3;
+  life: number;
+  fireT: number;
+}
+
+import { PLAYER_R } from './constants';
+import { Combat } from './combat';
+import { PlayerCtl } from './player';
+import { Loot } from './loot';
+import { Threats } from './threats';
+import { Tutorial } from '../ui/tutorial';
+
+export class Game {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera: THREE.PerspectiveCamera;
+  composer: EffectComposer | null = null;
+  vmScene = new THREE.Scene();
+  vmCamera = new THREE.PerspectiveCamera(62, 1, 0.01, 10);
+  vmMuzzleLight = new THREE.PointLight(0xffaa55, 0, 3, 1.5);
+  bloom: UnrealBloomPass | null = null;
+  input: Input;
+  hud = new Hud();
+  tmpFwd = new THREE.Vector3();
+  combat = new Combat(this);
+  player = new PlayerCtl(this);
+  loot = new Loot(this);
+  state: GameState = 'menu';
+  events: GameEvents;
+
+  meta: MetaSave;
+  run: RunSave | null = null;
+  stats!: Stats;
+  cls!: ClassDef;
+  zone!: ZoneDef;
+  level: Level | null = null;
+  visuals: LevelVisuals | null = null;
+  enemies: Enemy[] = [];
+  pickups: Pickup[] = [];
+  turrets: Turret[] = [];
+  projectiles: Projectiles;
+  particles: Particles;
+  beams: Beams;
+  flashes: FlashLights;
+  dmgNums: DamageNumbers;
+  viewModel: ViewModel | null = null;
+  threats: Threats;
+  tutorial: Tutorial;
+  floorT = 0;
+  shooter = '';
+  seen: Uint8Array = new Uint8Array(0);
+  exitSeen = false;
+
+  lampLights: THREE.PointLight[] = [];
+  hemi: THREE.HemisphereLight;
+  flashlight: THREE.SpotLight;
+  muzzleLight: THREE.PointLight;
+  clock = new THREE.Timer();
+  time = 0;
+  lightT = 0;
+  flowT = 0;
+  flow: Int16Array | null = null;
+  flowCell = -1;
+  mapT = 0;
+  bigMap = false;
+  hitstop = 0;
+  trauma = 0;
+  fadeEl = document.getElementById('fade')!;
+  transitionT = 0;
+  cullDist = 60;
+  maxRatio = 1;
+  autoQuality = false;
+  perfT = 0;
+  perfFrames = 0;
+  arriveT = 0;
+  deadT = 0;
+  bossAlive = false;
+  boss: Enemy | null = null;
+  floorCores = 0;
+  pendingEnd: EndReport | null = null;
+
+  // état du joueur
+  p = {
+    pos: new THREE.Vector3(),
+    vel: new THREE.Vector3(),
+    vy: 0,
+    yaw: 0,
+    pitch: 0,
+    hp: 100,
+    shield: 0,
+    shieldDelay: 0,
+    onGround: true,
+    groundY: 0,
+    ammo: 0,
+    mag: 0,
+    reloadT: 0,
+    fireT: 0,
+    abilityT: 0,
+    abilityMax: 1,
+    abilityActiveT: 0,
+    bonusShotT: 0,
+    dashT: 0,
+    dashDir: new THREE.Vector3(),
+    dashHit: new Set<number>(),
+    invulnT: 0,
+    spreadBloom: 0,
+    landDip: 0,
+    stepT: 0,
+    triggerHeld: false,
+    kick: 0,
+    regenAcc: 0,
+  };
+
+  constructor(canvas: HTMLCanvasElement, meta: MetaSave, events: GameEvents) {
+    this.meta = meta;
+    this.events = events;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.autoClear = false;
+    this.vmScene.add(this.vmCamera);
+    this.vmScene.add(new THREE.HemisphereLight(0x9fb4d8, 0x101018, 1.4));
+    const key = new THREE.DirectionalLight(0xffffff, 1.6);
+    key.position.set(-1, 2, 1);
+    this.vmScene.add(key);
+    this.vmMuzzleLight.position.set(0.2, -0.1, -0.8);
+    this.vmCamera.add(this.vmMuzzleLight);
+    this.camera = new THREE.PerspectiveCamera(meta.settings.fov, 1, 0.05, 320);
+    this.camera.rotation.order = 'YXZ';
+    this.scene.add(this.camera);
+
+    this.hemi = new THREE.HemisphereLight(0x334466, 0x0a0a10, 0.9);
+    this.scene.add(this.hemi);
+    for (let k = 0; k < 8; k++) {
+      const l = new THREE.PointLight(0xffffff, 0, 20, 1.3);
+      this.scene.add(l);
+      this.lampLights.push(l);
+    }
+    this.flashlight = new THREE.SpotLight(0xdde8ff, 70, 30, 0.55, 0.6, 1.3);
+    this.flashlight.position.set(0.15, -0.1, 0);
+    this.flashlight.target.position.set(0, 0, -5);
+    this.camera.add(this.flashlight, this.flashlight.target);
+    this.muzzleLight = new THREE.PointLight(0xffaa55, 0, 10, 1.5);
+    this.muzzleLight.position.set(0.25, -0.15, -0.9);
+    this.camera.add(this.muzzleLight);
+
+    this.projectiles = new Projectiles(this.scene);
+    this.particles = new Particles(this.scene);
+    this.beams = new Beams(this.scene);
+    this.flashes = new FlashLights(this.scene, 3);
+    this.dmgNums = new DamageNumbers(document.getElementById('dmgnums')!);
+    this.threats = new Threats(this.scene, this.hud.root);
+    this.tutorial = new Tutorial(meta, this.hud.root);
+
+    this.input = new Input(canvas, document.getElementById('touch')!);
+    this.input.onPointerLockLost = () => {
+      if (this.state === 'playing') this.pause();
+    };
+    canvas.addEventListener('click', () => {
+      if (this.state === 'playing' && !this.input.locked) this.input.requestLock();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.state === 'playing') this.pause();
+    });
+    this.bindTouchButtons();
+
+    this.applyQuality();
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+    this.renderer.setAnimationLoop(() => this.frame());
+  }
+
+  // ---------- Réglages
+  applyQuality() {
+    const s = this.meta.settings;
+    let q = s.quality;
+    if (q === 'auto') q = this.input.touchMode ? 'bas' : 'moyen';
+    const dpr = window.devicePixelRatio || 1;
+    const ratio = q === 'bas' ? Math.min(dpr, 1) * 0.8 : q === 'moyen' ? Math.min(dpr, 1.25) : Math.min(dpr, 2);
+    this.renderer.setPixelRatio(ratio);
+    this.maxRatio = ratio;
+    this.autoQuality = s.quality === 'auto';
+    if (q === 'bas') {
+      this.composer = null;
+      this.bloom = null;
+    } else {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q === 'haut' ? 0.85 : 0.7, 0.5, 0.62);
+      this.composer.addPass(this.bloom);
+      // l'arme est rendue après le bloom pour rester nette
+      const vmPass = new RenderPass(this.vmScene, this.vmCamera);
+      vmPass.clear = false;
+      vmPass.clearDepth = true;
+      this.composer.addPass(vmPass);
+      this.composer.addPass(new OutputPass());
+    }
+    this.camera.fov = s.fov;
+    Enemy.flashStrength = s.reduceFlashes ? 0.2 : 0.55;
+    this.flashes.scale = s.reduceFlashes ? 0.35 : 1;
+    audio.volume = s.volume;
+    audio.setMuted(s.muted);
+    this.resize();
+  }
+
+  resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.composer?.setSize(w, h);
+    this.camera.aspect = w / h;
+    // en portrait, on conserve un champ horizontal confortable
+    const fov = this.meta.settings.fov;
+    this.camera.fov = w < h ? Math.min(110, (2 * Math.atan(Math.tan((fov * 0.85 * Math.PI) / 360) * (h / w)) * 180) / Math.PI) : fov;
+    this.camera.updateProjectionMatrix();
+    this.vmCamera.aspect = w / h;
+    this.vmCamera.updateProjectionMatrix();
+    this.particles.setScale(h * this.renderer.getPixelRatio());
+  }
+
+  bindTouchButtons() {
+    const $ = (id: string) => document.getElementById(id)!;
+    this.input.bindButton($('t-fire'), () => (this.input.touchFire = true), () => (this.input.touchFire = false));
+    this.input.bindButton($('t-ability'), () => this.input.press('KeyE'));
+    this.input.bindButton($('t-reload'), () => this.input.press('KeyR'));
+    this.input.bindButton($('t-jump'), () => this.input.press('Space'));
+    this.input.bindButton($('t-pause'), () => this.input.press('KeyP'));
+    this.input.bindButton($('t-map'), () => this.input.press('Tab'));
+  }
+
+  // ---------- Cycle de run
+  startRun(classId: ClassId, zone: ZoneId) {
+    this.run = {
+      v: 1,
+      classId,
+      zone,
+      floor: 1,
+      seed: (Math.random() * 2 ** 31) | 0,
+      hp: 1,
+      implants: {},
+      stats: emptyRunStats(),
+    };
+    this.meta.runs++;
+    saveMeta(this.meta);
+    this.loadFloor();
+  }
+
+  continueRun(run: RunSave) {
+    this.run = run;
+    this.loadFloor();
+  }
+
+  clearFloor() {
+    for (const e of this.enemies) e.dispose(this.scene);
+    this.enemies = [];
+    for (const p of this.pickups) this.scene.remove(p.mesh);
+    this.pickups = [];
+    for (const t of this.turrets) this.scene.remove(t.group);
+    this.turrets = [];
+    if (this.visuals) {
+      this.scene.remove(this.visuals.group);
+      this.visuals.dispose();
+      this.visuals = null;
+    }
+    if (this.viewModel) {
+      this.vmCamera.remove(this.viewModel.root);
+      this.viewModel.dispose();
+      this.viewModel = null;
+    }
+    this.projectiles.clear();
+    this.particles.clear();
+    this.beams.clear();
+    this.flashes.clear();
+    this.dmgNums.clear();
+    this.threats.clear();
+    this.tutorial.clear();
+    this.boss = null;
+    this.bossAlive = false;
+    this.hud.boss(null);
+  }
+
+  loadFloor() {
+    const run = this.run!;
+    this.clearFloor();
+    this.cls = classById(run.classId);
+    this.zone = zoneById(run.zone);
+    this.stats = computeStats(this.meta, run.classId, run.implants);
+    const isBoss = isBossFloor(run.floor);
+    const seed = hashSeed(run.seed, run.floor, run.zone);
+    const lvl = generateLevel({ seed, floor: run.floor, boss: isBoss, vaultChance: 0.3 + run.floor * 0.02 });
+    this.level = lvl;
+    this.visuals = buildLevel(lvl, this.zone, seed);
+    this.scene.add(this.visuals.group);
+    this.seen = new Uint8Array(lvl.w * lvl.h);
+    this.exitSeen = false;
+    this.flow = null;
+    this.flowCell = -1;
+
+    // ambiance
+    const z = this.zone;
+    this.scene.background = this.visuals.sky ?? new THREE.Color(z.sky);
+    this.cullDist = z.ceiling ? 55 : 75;
+    this.camera.far = this.cullDist + 15;
+    this.camera.updateProjectionMatrix();
+    this.scene.fog = new THREE.FogExp2(z.fog, z.fogDensity);
+    this.hemi.color.set(z.ambient);
+    this.hemi.groundColor.set('#050508');
+    this.hemi.intensity = z.ceiling ? 2.2 : 2.8;
+    for (const l of this.lampLights) {
+      l.color.set(z.lamp);
+      l.intensity = 0;
+    }
+
+    // ennemis
+    const f = run.floor;
+    const sc = floorScaling(f);
+    const hpMult = z.difficulty * sc.hp;
+    const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg;
+    for (const s of lvl.spawns) {
+      const bossMult = s.kind === 'boss' ? sc.boss : 1;
+      const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room);
+      this.enemies.push(e);
+      this.scene.add(e.model.root);
+      if (s.kind === 'boss') {
+        this.boss = e;
+        this.bossAlive = true;
+      }
+    }
+    // objets
+    const looted = run.looted?.includes(f) ?? false;
+    for (const pk of lvl.pickups) {
+      if (pk.kind === 'artifact' && looted) continue;
+      this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0);
+    }
+
+    // joueur
+    const p = this.p;
+    p.pos.set(lvl.start.x, 0, lvl.start.z);
+    p.vel.set(0, 0, 0);
+    p.vy = 0;
+    p.yaw = lvl.start.yaw;
+    p.pitch = 0;
+    p.hp = Math.max(1, run.hp * this.stats.maxHp);
+    p.shield = this.stats.shieldMax;
+    p.mag = Math.max(1, Math.round(this.cls.weapon.mag * this.stats.magSize));
+    p.ammo = p.mag;
+    p.reloadT = 0;
+    p.fireT = 0;
+    p.abilityMax = this.cls.ability.cooldown * this.stats.abilityCd;
+    p.abilityT = 0;
+    p.abilityActiveT = 0;
+    p.bonusShotT = 0;
+    p.dashT = 0;
+    p.invulnT = 1;
+    p.groundY = 0;
+    this.trauma = 0;
+    this.floorCores = 0;
+
+    this.viewModel = new ViewModel(this.cls.weapon.kind, this.cls.color);
+    this.vmCamera.add(this.viewModel.root);
+    this.muzzleLight.color.set(this.cls.color);
+    this.vmMuzzleLight.color.set(this.cls.color);
+
+    this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.input.touchMode ? '' : 'E');
+    this.hud.setImplants(run.implants);
+    this.hud.setObjective(isBoss ? `Éliminer ${z.boss}` : 'Trouver l\'ascenseur');
+    this.hud.show(true);
+    document.getElementById('touch')!.classList.toggle('hidden', !this.input.touchMode);
+    this.hud.banner(isBoss ? z.boss.toUpperCase() : `ÉTAGE ${f}`, isBoss ? 'Signature hostile majeure détectée' : z.subtitle, 3.2);
+
+    // sauvegarde de début d'étage
+    run.hp = p.hp / this.stats.maxHp;
+    saveRun(run);
+
+    audio.startAmbient(z.style);
+    if (isBoss) audio.play('boss');
+    this.fadeEl.classList.remove('on');
+    this.arriveT = 1;
+    this.floorT = 0;
+    this.tutorial.touch = this.input.touchMode;
+    this.tutorial.hint('move',
+      'Déplacement <kbd>Z Q S D</kbd> / <kbd>W A S D</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer. <kbd>Maj</kbd> sprint, <kbd>Espace</kbd> saut (on peut monter sur les caisses).',
+      'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer. La visée est légèrement assistée.');
+    if (isBoss) this.tutorial.hint('boss', 'Étage de boss : l\'ascenseur reste verrouillé tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
+    this.state = 'playing';
+    this.input.requestLock();
+    this.clock.update();
+  }
+
+  pause() {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    this.input.releaseLock();
+    this.input.resetTouch();
+    this.events.onPause();
+  }
+
+  resume() {
+    if (this.state !== 'paused') return;
+    this.state = 'playing';
+    this.input.requestLock();
+    this.clock.update();
+  }
+
+  abandon() {
+    this.endRun('abandon');
+  }
+
+  quitToTitle() {
+    // la run reste sauvegardée au début de l'étage courant
+    this.clearFloor();
+    this.state = 'menu';
+    this.hud.show(false);
+    document.getElementById('touch')!.classList.add('hidden');
+    audio.stopAmbient();
+    this.input.releaseLock();
+  }
+
+  chooseImplant(id: string | null) {
+    const run = this.run!;
+    if (id) run.implants[id] = (run.implants[id] ?? 0) + 1;
+    run.floor++;
+    this.loadFloor();
+  }
+
+  implantOptions(): ImplantDef[] {
+    const run = this.run!;
+    const rng = new Rng(hashSeed(run.seed, run.floor, 'imp'));
+    const pool = IMPLANTS.filter(i => (run.implants[i.id] ?? 0) < i.max);
+    const out: ImplantDef[] = [];
+    while (out.length < 3 && pool.length) {
+      const pick = rng.weighted(pool, i => [10, 4, 1.4][i.rarity]);
+      out.push(pick);
+      pool.splice(pool.indexOf(pick), 1);
+    }
+    return out;
+  }
+
+  floorComplete() {
+    const run = this.run!;
+    run.stats.floorsCleared++;
+    run.hp = this.p.hp / this.stats.maxHp;
+    const z = this.zone;
+    this.meta.best[z.id] = Math.max(this.meta.best[z.id] ?? 0, run.floor);
+    saveMeta(this.meta);
+    this.state = 'choice';
+    this.input.releaseLock();
+    this.events.onChoice(this.implantOptions(), run.floor);
+  }
+
+  endRun(outcome: EndReport['outcome']) {
+    const run = this.run!;
+    const meta = this.meta;
+    const xp = computeRunXp(run.stats, run.zone, this.stats?.xpGain ?? 1, outcome);
+    const levels = grantXp(meta, run.classId, xp.total);
+    const cores = run.stats.cores;
+    meta.cores += cores;
+    const score = runScore(run.stats, run.zone);
+    const best = score > meta.bestScore;
+    if (best) meta.bestScore = score;
+    saveMeta(meta);
+    clearRun();
+    const report: EndReport = {
+      outcome, classId: run.classId, zone: run.zone, floor: run.floor, xp,
+      levelsGained: levels, newLevel: meta.classes[run.classId].level, cores,
+      artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked: null, best,
+    };
+    this.pendingEnd = report;
+    this.run = null;
+    this.quitToTitle();
+    this.events.onEnd(report);
+  }
+
+  // ---------- Objets
+
+
+
+  // ---------- Boucle
+  frame() {
+    this.clock.update();
+    const realDt = this.clock.getDelta();
+    let dt = Math.min(0.05, realDt);
+    if (this.state === 'playing') this.adaptQuality(realDt);
+    if (this.state === 'playing' || this.state === 'transition' || this.state === 'dead') {
+      if (this.hitstop > 0) {
+        this.hitstop -= dt;
+        dt *= 0.08;
+      }
+      this.update(dt);
+    } else if (this.state === 'menu') {
+      this.updateMenuCamera(dt);
+    }
+    this.input.endFrame();
+    if (this.composer && this.state !== 'menu') this.composer.render();
+    else {
+      this.renderer.clear();
+      this.renderer.render(this.scene, this.camera);
+      if (this.state !== 'menu' && this.viewModel) {
+        this.renderer.clearDepth();
+        this.renderer.render(this.vmScene, this.vmCamera);
+      }
+    }
+  }
+
+  menuT = 0;
+  menuScene: THREE.Group | null = null;
+  updateMenuCamera(dt: number) {
+    this.menuT += dt;
+    if (!this.menuScene) this.buildMenuScene();
+    this.camera.position.set(Math.sin(this.menuT * 0.1) * 9, 2.4, Math.cos(this.menuT * 0.1) * 9);
+    this.camera.rotation.set(-0.05, Math.atan2(this.camera.position.x, this.camera.position.z), 0);
+    if (this.menuScene) this.menuScene.rotation.y += dt * 0.15;
+  }
+
+  buildMenuScene() {
+    const g = new THREE.Group();
+    this.scene.background = new THREE.Color('#05070d');
+    this.scene.fog = new THREE.FogExp2('#05070d', 0.05);
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 1), new THREE.MeshStandardMaterial({ color: 0x223044, flatShading: true, metalness: 0.7, roughness: 0.3 }));
+    core.position.y = 2.2;
+    g.add(core);
+    for (let k = 0; k < 3; k++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(2.2 + k * 0.5, 0.05, 4, 48), new THREE.MeshBasicMaterial({ color: [0x25d8ff, 0xff2e88, 0x39ff9f][k] }));
+      r.position.y = 2.2;
+      r.rotation.set(k * 0.9 + 0.4, k * 0.6, 0);
+      g.add(r);
+    }
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 6), new THREE.MeshStandardMaterial({ color: 0x0c1018, metalness: 0.6, roughness: 0.4 }));
+    floor.rotation.x = -Math.PI / 2;
+    g.add(floor);
+    const l = new THREE.PointLight(0x25d8ff, 30, 20, 1.5);
+    l.position.set(0, 5, 0);
+    g.add(l);
+    this.scene.add(g);
+    this.menuScene = g;
+  }
+
+  /** Conseils contextuels déclenchés par la situation de jeu. */
+  tutorialChecks() {
+    const t = this.tutorial;
+    const run = this.run!;
+    if (this.floorT > 8) t.hint('ability', `<kbd>E</kbd> ou <kbd>clic droit</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
+    if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', 'Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.');
+    if (run.stats.cores > 0) t.hint('cores', 'Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.');
+    if (this.exitSeen) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
+    if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', 'PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.');
+    if (this.floorT > 30) t.hint('map', '<kbd>Tab</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.', 'Bouton <b>▦</b> : carte complète de l\'étage.');
+    if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
+    if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
+  }
+
+  /** Descente animée dans l'ascenseur, puis fondu. */
+  updateElevator(dt: number) {
+    const p = this.p;
+    const level = this.level!;
+    const v = this.visuals!;
+    this.transitionT -= dt;
+    const t = ELEVATOR_TIME - this.transitionT;
+    // recentrage sur la plateforme
+    const k = Math.min(1, dt * 5);
+    p.pos.x += (level.exit.x - p.pos.x) * k;
+    p.pos.z += (level.exit.z - p.pos.z) * k;
+    p.pitch += (0 - p.pitch) * k;
+    const drop = t > 0.5 ? -Math.pow(t - 0.5, 2) * 2.4 : 0;
+    v.exitMesh.position.y = drop;
+    const shake = t > 0.4 ? 0.015 : 0;
+    this.camera.position.set(p.pos.x + (Math.random() - 0.5) * shake, p.pos.y + 1.62 + drop, p.pos.z + (Math.random() - 0.5) * shake);
+    this.camera.rotation.set(p.pitch, p.yaw, 0);
+    // traînées lumineuses qui remontent
+    if (t > 0.4) {
+      const col = new THREE.Color(0x3dff8b);
+      for (let n = 0; n < 3; n++) {
+        const a = Math.random() * Math.PI * 2;
+        this.particles.emit(p.pos.x + Math.cos(a) * 1.4, this.camera.position.y - 1.5, p.pos.z + Math.sin(a) * 1.4, 1, col, 1, 0.5, 0.12, -30, 0.05, new THREE.Vector3(0, 1, 0));
+      }
+    }
+    if (t > ELEVATOR_TIME - 0.9) this.fadeEl.classList.add('on');
+  }
+
+  /** Qualité adaptative (réglage « auto ») : ajuste la résolution selon les FPS mesurés. */
+  adaptQuality(realDt: number) {
+    if (!this.autoQuality) return;
+    this.perfT += realDt;
+    this.perfFrames++;
+    if (this.perfT < 2) return;
+    const fps = this.perfFrames / this.perfT;
+    this.perfT = 0;
+    this.perfFrames = 0;
+    let r = this.renderer.getPixelRatio();
+    if (fps < 42 && r > 0.5) r = Math.max(0.5, r * 0.85);
+    else if (fps < 42 && this.bloom?.enabled) this.bloom.enabled = false;
+    else if (fps > 57 && r < this.maxRatio) r = Math.min(this.maxRatio, r * 1.1);
+    else return;
+    if (Math.abs(r - this.renderer.getPixelRatio()) > 0.01) {
+      this.renderer.setPixelRatio(r);
+      this.composer?.setPixelRatio(r);
+      this.resize();
+    }
+  }
+
+  /** Masque les objets lointains (de toute façon noyés dans le brouillard). */
+  cullFar() {
+    const eye = this.camera.position;
+    const d2 = this.cullDist * this.cullDist;
+    for (const e of this.enemies) e.model.root.visible = e.pos.distanceToSquared(eye) < d2;
+    for (const pk of this.pickups) pk.mesh.visible = (pk.x - eye.x) ** 2 + (pk.z - eye.z) ** 2 < d2;
+  }
+
+  showMenuScene(v: boolean) {
+    if (v && !this.menuScene) this.buildMenuScene();
+    if (this.menuScene) this.menuScene.visible = v;
+    if (v) {
+      this.scene.background = new THREE.Color('#05070d');
+      this.scene.fog = new THREE.FogExp2('#05070d', 0.05);
+      for (const l of this.lampLights) l.intensity = 0;
+      this.flashlight.intensity = 0;
+    } else this.flashlight.intensity = 70;
+  }
+
+  update(dt: number) {
+    const run = this.run;
+    const level = this.level;
+    if (!run || !level || !this.visuals) return;
+    this.time += dt;
+    const p = this.p;
+    const s = this.stats;
+
+    if (this.state === 'playing') {
+      run.stats.time += dt;
+      if (this.input.wasPressed('Escape', 'KeyP')) {
+        this.pause();
+        return;
+      }
+      if (this.input.wasPressed('Tab')) this.bigMap = !this.bigMap;
+      if (this.input.wasPressed('KeyM')) {
+        this.meta.settings.muted = !this.meta.settings.muted;
+        audio.setMuted(this.meta.settings.muted);
+        saveMeta(this.meta);
+        document.dispatchEvent(new Event('mutechange'));
+      }
+      this.player.updatePlayer(dt);
+      this.floorT += dt;
+      this.tutorialChecks();
+      if (this.arriveT > 0) {
+        // arrivée : l'ascenseur termine sa descente
+        this.arriveT = Math.max(0, this.arriveT - dt);
+        const k = this.arriveT * this.arriveT;
+        this.camera.position.y += k * 3.5;
+      }
+    }
+
+    // ennemis
+    this.updateFlow();
+    const ctx = this.enemyCtx(dt);
+    for (const e of this.enemies) {
+      this.shooter = e.name;
+      e.update(ctx);
+    }
+    // séparation
+    for (let a = 0; a < this.enemies.length; a++) {
+      const ea = this.enemies[a];
+      if (ea.dead) continue;
+      for (let b = a + 1; b < this.enemies.length; b++) {
+        const eb = this.enemies[b];
+        if (eb.dead) continue;
+        const dx = eb.pos.x - ea.pos.x;
+        const dz = eb.pos.z - ea.pos.z;
+        const r = ea.radius + eb.radius;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < r * r && d2 > 1e-6) {
+          const d = Math.sqrt(d2);
+          const push = (r - d) * 0.5;
+          ea.pos.x -= (dx / d) * push;
+          ea.pos.z -= (dz / d) * push;
+          eb.pos.x += (dx / d) * push;
+          eb.pos.z += (dz / d) * push;
+        }
+      }
+      // pas dans le joueur
+      if (ea.def.hover === 0) {
+        const dx = ea.pos.x - p.pos.x;
+        const dz = ea.pos.z - p.pos.z;
+        const r = ea.radius + PLAYER_R;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < r * r && d2 > 1e-6) {
+          const d = Math.sqrt(d2);
+          ea.pos.x += (dx / d) * (r - d);
+          ea.pos.z += (dz / d) * (r - d);
+        }
+      }
+    }
+    // la séparation ne doit jamais pousser un ennemi dans un mur, un pilier ou une caisse
+    for (const e of this.enemies) {
+      if (e.dead || e.def.hover > 0) continue;
+      const c = { x: e.pos.x, z: e.pos.z };
+      collideCircle(level, c, e.radius, 0);
+      e.pos.x = c.x;
+      e.pos.z = c.z;
+    }
+    // retire les cadavres
+    for (let k = this.enemies.length - 1; k >= 0; k--) {
+      const e = this.enemies[k];
+      if (e.dead && e.deadT > 1.4) {
+        e.dispose(this.scene);
+        this.enemies.splice(k, 1);
+      }
+    }
+
+    // projectiles
+    const eye = this.camera.position;
+    this.projectiles.update(dt, level, eye, PLAYER_R,
+      pr => this.combat.damagePlayer(pr.dmg, pr.pos, pr.owner),
+      pr => this.particles.emit(pr.pos.x, pr.pos.y, pr.pos.z, 6, pr.color, 3, 0.3, 0.15, 4));
+
+    this.threats.enabled = this.meta.settings.threats;
+    this.threats.update(this.enemies, this.camera, eye, this.time);
+    this.cullFar();
+    this.player.updateTurrets(dt);
+    this.loot.updatePickups(dt);
+    this.updateLights(dt);
+    this.particles.update(dt);
+    this.beams.update(dt);
+    this.flashes.update(dt);
+    this.dmgNums.update(dt, this.camera, window.innerWidth, window.innerHeight);
+    this.tutorial.update(dt);
+    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 120);
+    this.vmMuzzleLight.intensity = this.muzzleLight.intensity * 0.15;
+
+    // décor animé
+    const v = this.visuals;
+    v.exitRing.rotation.z += dt * 1.5;
+    const locked = this.bossAlive;
+    const exitCol = locked ? 0xff3355 : 0x3dff8b;
+    (v.exitRing.material as THREE.MeshBasicMaterial).color.set(exitCol);
+    (v.exitBeam.material as THREE.MeshBasicMaterial).color.set(exitCol);
+    (v.exitBeam.material as THREE.MeshBasicMaterial).opacity = 0.05 + Math.sin(this.time * 3) * 0.025;
+    if (v.dust) v.dust.position.y = Math.sin(this.time * 0.3) * 0.3;
+
+    // boss
+    if (this.boss) {
+      if (this.boss.dead) {
+        this.hud.boss(null);
+      } else if (this.boss.active) this.hud.boss(this.boss.name, this.boss.hp / this.boss.maxHp);
+    }
+
+    // sortie
+    if (this.state === 'playing') {
+      const dx = p.pos.x - level.exit.x;
+      const dz = p.pos.z - level.exit.z;
+      if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5) {
+        if (this.bossAlive) {
+          if (this.time % 2 < dt) this.hud.notify('Ascenseur verrouillé : éliminez le boss', '#ff3355', 1.5);
+        } else {
+          this.state = 'transition';
+          this.transitionT = ELEVATOR_TIME;
+          this.input.mouseDown = false;
+          audio.play('elevator');
+          this.input.releaseLock();
+        }
+      }
+    } else if (this.state === 'transition') {
+      this.updateElevator(dt);
+      if (this.transitionT <= 0) this.floorComplete();
+    } else if (this.state === 'dead') {
+      this.deadT -= dt;
+      this.camera.position.y = Math.max(0.3, this.camera.position.y - dt * 2);
+      this.camera.rotation.z = Math.min(0.6, this.camera.rotation.z + dt);
+      if (this.deadT <= 0) this.endRun('mort');
+      return;
+    }
+
+    // auditeur audio = caméra
+    const fwd = this.tmpFwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    audio.setListener(eye.x, eye.y, eye.z, fwd.x, fwd.y, fwd.z);
+
+    // HUD
+    this.hud.update(dt, {
+      hp: p.hp, maxHp: s.maxHp, shield: p.shield, shieldMax: s.shieldMax,
+      ammo: p.ammo, mag: p.mag, reloading: p.reloadT,
+      abilityReady: 1 - p.abilityT / p.abilityMax, abilityActive: p.abilityActiveT > 0,
+      cores: run.stats.cores, time: run.stats.time, lowHp: p.hp / s.maxHp < 0.3,
+    });
+    this.hud.spread(p.spreadBloom * 200 + (Math.hypot(p.vel.x, p.vel.z) > 1 ? 4 : 0));
+    this.mapT -= dt;
+    if (this.mapT <= 0) {
+      this.mapT = 0.1;
+      this.revealMap();
+      const visibleEnemies = this.enemies.filter(e => !e.dead && e.active && this.seen[worldToCell(e.pos.x, e.pos.z).j * level.w + worldToCell(e.pos.x, e.pos.z).i]).map(e => ({ x: e.pos.x, z: e.pos.z, boss: e.kind === 'boss' }));
+      this.hud.drawMap(level, this.seen, p.pos.x, p.pos.z, p.yaw, this.exitSeen, visibleEnemies, this.cls.color, false);
+      this.hud.bigmap.classList.toggle('hidden', !this.bigMap);
+      if (this.bigMap) this.hud.drawMap(level, this.seen, p.pos.x, p.pos.z, p.yaw, this.exitSeen, visibleEnemies, this.cls.color, true);
+    }
+  }
+
+  revealMap() {
+    const level = this.level!;
+    const { i: pi, j: pj } = worldToCell(this.p.pos.x, this.p.pos.z);
+    const R = 4;
+    for (let j = pj - R; j <= pj + R; j++)
+      for (let i = pi - R; i <= pi + R; i++) {
+        if (i < 0 || j < 0 || i >= level.w || j >= level.h) continue;
+        const k = j * level.w + i;
+        if (this.seen[k]) continue;
+        if ((i - pi) ** 2 + (j - pj) ** 2 > R * R) continue;
+        const cx = (i + 0.5) * CELL;
+        const cz = (j + 0.5) * CELL;
+        if (lineOfSight(level, this.p.pos.x, 1.6, this.p.pos.z, cx, 1.6, cz) || Math.abs(i - pi) + Math.abs(j - pj) <= 1) this.seen[k] = 1;
+        // révèle aussi la salle entière quand on y entre
+      }
+    const room = level.roomOf[pj * level.w + pi];
+    if (room >= 0) {
+      const r = level.rooms[room];
+      for (let j = r.y - 1; j <= r.y + r.h; j++) for (let i = r.x - 1; i <= r.x + r.w; i++) if (i >= 0 && j >= 0 && i < level.w && j < level.h) this.seen[j * level.w + i] = 1;
+    }
+    const ex = worldToCell(level.exit.x, level.exit.z);
+    if (this.seen[ex.j * level.w + ex.i]) this.exitSeen = true;
+  }
+
+  updateFlow() {
+    const level = this.level!;
+    this.flowT -= 1 / 60;
+    const { i, j } = worldToCell(this.p.pos.x, this.p.pos.z);
+    const cell = j * level.w + i;
+    if (cell !== this.flowCell || this.flowT <= 0) {
+      this.flowCell = cell;
+      this.flowT = 0.5;
+      this.flow = flowField(level, i, j, 40);
+    }
+  }
+
+  enemyCtx(dt: number): EnemyCtx {
+    const game = this;
+    return {
+      level: this.level!,
+      zone: this.zone,
+      player: this.camera.position,
+      playerFeet: this.p.pos.y,
+      flow: this.flow,
+      dt,
+      time: this.time,
+      shoot(from, dir, speed, dmg, color, size, homing) {
+        const vis = game.meta.settings.visibleShots;
+        game.projectiles.spawn(from, dir, speed, dmg, vis ? '#ffe600' : color, (size ?? 0.5) * (vis ? 1.35 : 1), homing, game.shooter);
+        audio.play('enemyShot', 0.9, from);
+      },
+      melee(e, dmg) {
+        game.combat.damagePlayer(dmg, e.pos, e.name);
+        const c = new THREE.Color(game.zone.neon2);
+        game.particles.emit(game.camera.position.x, game.camera.position.y - 0.4, game.camera.position.z, 6, c, 3, 0.3, 0.12);
+      },
+      summon(kind: EnemyKind, x, z) {
+        const p = { x, z };
+        collideCircle(game.level!, p, 0.5);
+        const run = game.run!;
+        const f = run.floor;
+        const e = new Enemy(kind, false, game.zone, p.x, p.z, game.zone.difficulty * floorScaling(f).hp, Math.pow(game.zone.difficulty, 0.75) * floorScaling(f).dmg, -1);
+        e.alert();
+        game.enemies.push(e);
+        game.scene.add(e.model.root);
+        game.particles.emit(p.x, 1, p.z, 30, new THREE.Color(game.zone.neon2), 6, 0.6, 0.3, 2);
+      },
+      slam(e, radius, dmg) {
+        game.combat.explosion(e.pos.clone().setY(0.5), radius, 0, new THREE.Color(game.zone.neon2), false);
+        const d = Math.hypot(game.p.pos.x - e.pos.x, game.p.pos.z - e.pos.z);
+        if (d < radius + e.radius) game.combat.damagePlayer(dmg, e.pos, e.name);
+      },
+      onBossPhase(e, phase) {
+        game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
+        game.trauma = Math.min(1, game.trauma + 0.6);
+        audio.play('boss', 0.7);
+      },
+    };
+  }
+
+  // ---------- Joueur
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  updateLights(dt: number) {
+    this.lightT -= dt;
+    const anchors = this.visuals!.lampAnchors;
+    if (this.lightT <= 0) {
+      this.lightT = 0.25;
+      const px = this.p.pos.x;
+      const pz = this.p.pos.z;
+      const sorted = anchors
+        .map(a => ({ a, d: (a.x - px) ** 2 + (a.z - pz) ** 2 }))
+        .sort((x, y) => x.d - y.d)
+        .slice(0, this.lampLights.length);
+      sorted.forEach((s, k) => this.lampLights[k].position.copy(s.a));
+      for (let k = sorted.length; k < this.lampLights.length; k++) this.lampLights[k].position.set(0, -50, 0);
+    }
+    const base = this.zone.ceiling ? 55 : 70;
+    this.lampLights.forEach((l, k) => {
+      let i = base;
+      // scintillement d'ambiance
+      if (this.zone.style === 'station' && k === 3) i *= Math.sin(this.time * 23) > 0.6 ? 0.2 : 1;
+      if (this.zone.style === 'ruche') i *= 0.8 + Math.sin(this.time * 1.5 + k) * 0.2;
+      l.intensity += (i - l.intensity) * Math.min(1, dt * 4);
+    });
+  }
+
+  consumeEnd(): EndReport | null {
+    const r = this.pendingEnd;
+    this.pendingEnd = null;
+    return r;
+  }
+
+}

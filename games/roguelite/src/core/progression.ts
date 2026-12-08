@@ -1,0 +1,126 @@
+import { baseStats, finalizeStats, type Stats } from './stats';
+import { classById, xpForLevel, MAX_CLASS_LEVEL, SPEC_LEVEL, type ClassId, type SkillNode } from '../data/classes';
+import { ARTIFACTS } from '../data/artifacts';
+import { implantById } from '../data/implants';
+import type { MetaSave, RunStats } from './save';
+import { zoneById, type ZoneId } from '../data/zones';
+
+export function computeStats(meta: MetaSave, classId: ClassId, implants: Record<string, number> = {}): Stats {
+  const s = baseStats();
+  const cls = classById(classId);
+  cls.base(s);
+  const prog = meta.classes[classId];
+  for (const node of cls.tree) {
+    const r = prog.ranks[node.id] ?? 0;
+    if (!r) continue;
+    if (node.spec !== undefined && node.spec !== prog.spec) continue;
+    node.apply(s, r);
+  }
+  for (const a of ARTIFACTS) {
+    const lvl = meta.artifacts[a.id] ?? 0;
+    if (lvl > 0) a.apply(s, lvl);
+  }
+  for (const [id, n] of Object.entries(implants)) {
+    const imp = implantById(id);
+    if (imp && n > 0) imp.apply(s, n);
+  }
+  return finalizeStats(s);
+}
+
+export function spentPoints(meta: MetaSave, classId: ClassId): number {
+  const cls = classById(classId);
+  const prog = meta.classes[classId];
+  let n = 0;
+  for (const node of cls.tree) n += (prog.ranks[node.id] ?? 0) * node.cost;
+  return n;
+}
+
+export function totalPoints(meta: MetaSave, classId: ClassId): number {
+  return meta.classes[classId].level - 1;
+}
+
+export function availablePoints(meta: MetaSave, classId: ClassId): number {
+  return totalPoints(meta, classId) - spentPoints(meta, classId);
+}
+
+export type NodeState = 'maxed' | 'buyable' | 'locked' | 'nopoints' | 'otherspec' | 'nospec';
+
+export function nodeState(meta: MetaSave, classId: ClassId, node: SkillNode): NodeState {
+  const prog = meta.classes[classId];
+  const r = prog.ranks[node.id] ?? 0;
+  if (r >= node.maxRank) return 'maxed';
+  if (node.spec !== undefined) {
+    if (prog.level < SPEC_LEVEL || prog.spec === -1) return 'nospec';
+    if (prog.spec !== node.spec) return 'otherspec';
+  }
+  const reqOk = node.requires.length === 0 || node.requires.some(id => (prog.ranks[id] ?? 0) > 0);
+  if (!reqOk) return 'locked';
+  if (availablePoints(meta, classId) < node.cost) return 'nopoints';
+  return 'buyable';
+}
+
+export function buyNode(meta: MetaSave, classId: ClassId, node: SkillNode): boolean {
+  if (nodeState(meta, classId, node) !== 'buyable') return false;
+  const prog = meta.classes[classId];
+  prog.ranks[node.id] = (prog.ranks[node.id] ?? 0) + 1;
+  return true;
+}
+
+export function resetTree(meta: MetaSave, classId: ClassId) {
+  meta.classes[classId].ranks = {};
+}
+
+export interface XpBreakdown {
+  lines: { label: string; value: number }[];
+  total: number;
+  mult: number;
+}
+
+export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outcome: 'mort' | 'abandon'): XpBreakdown {
+  const z = zoneById(zone);
+  const acc = stats.shots > 0 ? stats.hits / stats.shots : 0;
+  const lines = [
+    { label: `Éliminations (${stats.kills})`, value: stats.kills * 5 },
+    { label: `Élites (${stats.elites})`, value: stats.elites * 20 },
+    { label: `Boss (${stats.bosses})`, value: stats.bosses * 220 },
+    { label: `Étages franchis (${stats.floorsCleared})`, value: stats.floorsCleared * 60 },
+    { label: `Dégâts infligés (${Math.round(stats.damageDealt)})`, value: Math.round(stats.damageDealt / 80) },
+    { label: `Tirs à la tête (${stats.headshots})`, value: stats.headshots * 2 },
+    { label: `Précision (${Math.round(acc * 100)} %)`, value: Math.round(acc * 100) },
+    { label: `Temps de survie (${formatTime(stats.time)})`, value: Math.round(stats.time / 10) },
+  ];
+  const base = lines.reduce((a, l) => a + l.value, 0);
+  // bonus de profondeur : plus on descend, plus chaque action rapporte
+  const depth = 1 + 0.05 * stats.floorsCleared;
+  let mult = z.xpMult * xpGain * depth;
+  if (outcome === 'abandon') mult *= 0.85;
+  return { lines, total: Math.round(base * mult), mult };
+}
+
+export function grantXp(meta: MetaSave, classId: ClassId, xp: number): number {
+  const prog = meta.classes[classId];
+  let levels = 0;
+  prog.xp += xp;
+  while (prog.level < MAX_CLASS_LEVEL && prog.xp >= xpForLevel(prog.level)) {
+    prog.xp -= xpForLevel(prog.level);
+    prog.level++;
+    levels++;
+  }
+  if (prog.level >= MAX_CLASS_LEVEL) prog.xp = 0;
+  return levels;
+}
+
+export function formatTime(t: number): string {
+  const s = Math.floor(t);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(sec).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+export function runScore(stats: RunStats, zone: ZoneId): number {
+  const z = zoneById(zone);
+  return Math.round((stats.kills * 10 + stats.elites * 40 + stats.bosses * 500 + stats.floorsCleared * 150) * z.xpMult);
+}

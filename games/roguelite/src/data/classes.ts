@@ -1,0 +1,229 @@
+import type { Stats, StatFn } from '../core/stats';
+
+export type ClassId = 'sentinelle' | 'spectre' | 'ingenieur';
+export type WeaponKind = 'rifle' | 'rail' | 'arc';
+export type AbilityId = 'shield' | 'dash' | 'turret';
+
+export interface WeaponDef {
+  name: string;
+  kind: WeaponKind;
+  damage: number;
+  rpm: number;
+  mag: number;
+  reload: number; // secondes
+  spread: number; // radians
+  range: number;
+  auto: boolean;
+  recoil: number;
+  chain: number; // rebonds d'arc intégrés
+}
+
+export interface SkillNode {
+  id: string;
+  name: string;
+  desc: string; // {v} = valeur au rang courant
+  maxRank: number;
+  cost: number; // points par rang
+  requires: string[];
+  spec?: 0 | 1; // n'agit que si la spécialisation est active
+  x: number; // colonne (0..4) dans l'affichage
+  y: number; // ligne (0..5)
+  value: (rank: number) => string;
+  apply: StatFn;
+  keystone?: boolean;
+}
+
+export interface SpecDef {
+  name: string;
+  desc: string;
+  color: string;
+}
+
+export interface ClassDef {
+  id: ClassId;
+  name: string;
+  role: string;
+  lore: string;
+  color: string;
+  weapon: WeaponDef;
+  ability: { id: AbilityId; name: string; desc: string; cooldown: number };
+  base: (s: Stats) => void;
+  specs: [SpecDef, SpecDef];
+  tree: SkillNode[];
+}
+
+const pct = (v: number) => `${Math.round(v * 100)} %`;
+
+// Tronc commun : même structure pour chaque classe, la capacité signature varie.
+function trunk(prefix: string, sigName: string): SkillNode[] {
+  return [
+    {
+      id: `${prefix}-hp`, name: 'Blindage sous-cutané', desc: '+{v} PV max',
+      maxRank: 5, cost: 1, requires: [], x: 1, y: 0,
+      value: r => pct(0.08 * r), apply: (s, r) => { s.maxHp *= 1 + 0.08 * r; },
+    },
+    {
+      id: `${prefix}-dmg`, name: 'Calibrage balistique', desc: '+{v} dégâts',
+      maxRank: 5, cost: 1, requires: [], x: 3, y: 0,
+      value: r => pct(0.06 * r), apply: (s, r) => { s.damage *= 1 + 0.06 * r; },
+    },
+    {
+      id: `${prefix}-spd`, name: 'Servomoteurs', desc: '+{v} vitesse',
+      maxRank: 3, cost: 1, requires: [`${prefix}-hp`], x: 0, y: 1,
+      value: r => pct(0.04 * r), apply: (s, r) => { s.moveSpeed *= 1 + 0.04 * r; },
+    },
+    {
+      id: `${prefix}-mag`, name: 'Chargeur étendu', desc: '+{v} munitions, recharge plus rapide',
+      maxRank: 3, cost: 1, requires: [`${prefix}-dmg`], x: 4, y: 1,
+      value: r => pct(0.12 * r),
+      apply: (s, r) => { s.magSize *= 1 + 0.12 * r; s.reloadTime *= 1 - 0.05 * r; },
+    },
+    {
+      id: `${prefix}-regen`, name: 'Microsutures', desc: '+{v} PV/s',
+      maxRank: 3, cost: 1, requires: [`${prefix}-hp`], x: 1, y: 1,
+      value: r => (0.6 * r).toFixed(1), apply: (s, r) => { s.regen += 0.6 * r; },
+    },
+    {
+      id: `${prefix}-sig`, name: sigName, desc: '-{v} recharge de capacité, +puissance',
+      maxRank: 3, cost: 1, requires: [`${prefix}-dmg`], x: 3, y: 1,
+      value: r => pct(0.08 * r),
+      apply: (s, r) => { s.abilityCd *= 1 - 0.08 * r; s.abilityPower *= 1 + 0.1 * r; },
+    },
+    {
+      id: `${prefix}-crit`, name: 'Ciblage prédictif', desc: '+{v} chance de critique',
+      maxRank: 3, cost: 1, requires: [`${prefix}-regen`, `${prefix}-sig`], x: 2, y: 2,
+      value: r => pct(0.03 * r), apply: (s, r) => { s.critChance += 0.03 * r; },
+    },
+  ];
+}
+
+// Les spécialisations occupent les lignes 3 à 5 : colonne 0-1 (spec 0) et 3-4 (spec 1).
+export const CLASSES: ClassDef[] = [
+  {
+    id: 'sentinelle',
+    name: 'Sentinelle',
+    role: 'Assaut lourd',
+    lore: 'Châssis de garde corporatif. Encaisse, avance, ne recule jamais.',
+    color: '#4fd1ff',
+    weapon: {
+      name: 'Fusil Marteau-K', kind: 'rifle', damage: 14, rpm: 600, mag: 32, reload: 1.6,
+      spread: 0.014, range: 80, auto: true, recoil: 0.012, chain: 0,
+    },
+    ability: {
+      id: 'shield', name: 'Bouclier cinétique', cooldown: 16,
+      desc: 'Surcharge de bouclier pendant 6 s : -60 % de dégâts reçus et onde de choc.',
+    },
+    base: s => { s.maxHp = 140; s.armor = 0.1; s.shieldMax = 30; s.shieldRegen = 8; s.moveSpeed = 6; },
+    specs: [
+      { name: 'Bastion', desc: 'Armure, bouclier et dégâts tant que le bouclier tient.', color: '#4fd1ff' },
+      { name: 'Démolisseur', desc: 'Munitions explosives et réactions en chaîne.', color: '#ff8a3d' },
+    ],
+    tree: [
+      ...trunk('se', 'Condensateurs de bouclier'),
+      { id: 'se-b1', name: 'Plaques réactives', desc: '+{v} armure', maxRank: 5, cost: 1, requires: ['se-crit'], spec: 0, x: 0, y: 3,
+        value: r => pct(0.04 * r), apply: (s, r) => { s.armor += 0.04 * r; } },
+      { id: 'se-b2', name: 'Bouclier résonant', desc: '+{v} bouclier max et régénération', maxRank: 3, cost: 1, requires: ['se-b1'], spec: 0, x: 1, y: 4,
+        value: r => `${20 * r}`, apply: (s, r) => { s.shieldMax += 20 * r; s.shieldRegen += 4 * r; } },
+      { id: 'se-b3', name: 'Inertie', desc: '+{v} PV max supplémentaires', maxRank: 3, cost: 1, requires: ['se-b1'], spec: 0, x: 0, y: 4,
+        value: r => `${15 * r}`, apply: (s, r) => { s.maxHp += 15 * r; } },
+      { id: 'se-b4', name: 'Forteresse', desc: 'Tant que le bouclier tient : +{v} dégâts', maxRank: 1, cost: 3, requires: ['se-b2', 'se-b3'], spec: 0, x: 0.5, y: 5, keystone: true,
+        value: () => '30 %', apply: s => { s.shieldDamage += 0.3; } },
+      { id: 'se-d1', name: 'Munitions instables', desc: '+{v} chance d\'explosion à l\'impact', maxRank: 5, cost: 1, requires: ['se-crit'], spec: 1, x: 4, y: 3,
+        value: r => pct(0.06 * r), apply: (s, r) => { s.explosiveChance += 0.06 * r; } },
+      { id: 'se-d2', name: 'Charge creuse', desc: '+{v} dégâts d\'explosion', maxRank: 3, cost: 1, requires: ['se-d1'], spec: 1, x: 3, y: 4,
+        value: r => pct(0.25 * r), apply: (s, r) => { s.explosiveDamage += 0.25 * r; } },
+      { id: 'se-d3', name: 'Cadence de siège', desc: '+{v} cadence de tir', maxRank: 3, cost: 1, requires: ['se-d1'], spec: 1, x: 4, y: 4,
+        value: r => pct(0.06 * r), apply: (s, r) => { s.fireRate *= 1 + 0.06 * r; } },
+      { id: 'se-d4', name: 'Chaîne de détonation', desc: 'Les ennemis éliminés explosent ({v} de leurs PV max)', maxRank: 1, cost: 3, requires: ['se-d2', 'se-d3'], spec: 1, x: 3.5, y: 5, keystone: true,
+        value: () => '35 %', apply: s => { s.killExplode += 0.35; } },
+    ],
+  },
+  {
+    id: 'spectre',
+    name: 'Spectre',
+    role: 'Infiltration de précision',
+    lore: 'Prototype de reconnaissance à phase instable. Frappe une fois, frappe juste.',
+    color: '#c77dff',
+    weapon: {
+      name: 'Fusil à rail Aiguille', kind: 'rail', damage: 64, rpm: 105, mag: 6, reload: 1.8,
+      spread: 0, range: 120, auto: true, recoil: 0.045, chain: 0,
+    },
+    ability: {
+      id: 'dash', name: 'Saut phasique', cooldown: 6,
+      desc: 'Bond de 9 m, intangible. Le tir suivant (2 s) inflige double dégâts.',
+    },
+    base: s => { s.maxHp = 105; s.dodge = 0.08; s.killHeal = 4; s.regen = 0.5; s.moveSpeed = 7.2; s.critChance = 0.15; s.critMult = 2.2; s.pierce = 1; s.headshotMult = 2; },
+    specs: [
+      { name: 'Lame fantôme', desc: 'Critiques dévastateurs et sauts qui tranchent.', color: '#c77dff' },
+      { name: 'Tireur d\'élite', desc: 'Perforation, tirs à la tête et cadence.', color: '#7dffb2' },
+    ],
+    tree: [
+      ...trunk('sp', 'Bobines de phase'),
+      { id: 'sp-l1', name: 'Fil du rasoir', desc: '+{v} dégâts critiques', maxRank: 5, cost: 1, requires: ['sp-crit'], spec: 0, x: 0, y: 3,
+        value: r => pct(0.15 * r), apply: (s, r) => { s.critMult += 0.15 * r; } },
+      { id: 'sp-l2', name: 'Lame de phase', desc: 'Le saut inflige {v} dégâts aux ennemis traversés', maxRank: 3, cost: 1, requires: ['sp-l1'], spec: 0, x: 1, y: 4,
+        value: r => `${60 * r}`, apply: (s, r) => { s.dashDamage += 60 * r; } },
+      { id: 'sp-l3', name: 'Évanescence', desc: '+{v} esquive', maxRank: 3, cost: 1, requires: ['sp-l1'], spec: 0, x: 0, y: 4,
+        value: r => pct(0.05 * r), apply: (s, r) => { s.dodge += 0.05 * r; } },
+      { id: 'sp-l4', name: 'Moisson', desc: 'Chaque élimination rend {v} de la recharge du saut', maxRank: 1, cost: 3, requires: ['sp-l2', 'sp-l3'], spec: 0, x: 0.5, y: 5, keystone: true,
+        value: () => '50 %', apply: s => { s.killResetCd += 0.5; } },
+      { id: 'sp-t1', name: 'Canon allongé', desc: '+{v} dégâts des tirs à la tête', maxRank: 5, cost: 1, requires: ['sp-crit'], spec: 1, x: 4, y: 3,
+        value: r => pct(0.2 * r), apply: (s, r) => { s.headshotMult += 0.2 * r; } },
+      { id: 'sp-t2', name: 'Bobines rapides', desc: '+{v} cadence de tir', maxRank: 3, cost: 1, requires: ['sp-t1'], spec: 1, x: 3, y: 4,
+        value: r => pct(0.1 * r), apply: (s, r) => { s.fireRate *= 1 + 0.1 * r; } },
+      { id: 'sp-t3', name: 'Barillet', desc: '+{v} munitions', maxRank: 3, cost: 1, requires: ['sp-t1'], spec: 1, x: 4, y: 4,
+        value: r => pct(0.2 * r), apply: (s, r) => { s.magSize *= 1 + 0.2 * r; } },
+      { id: 'sp-t4', name: 'Perforateur', desc: 'Les tirs traversent {v} ennemis de plus', maxRank: 1, cost: 3, requires: ['sp-t2', 'sp-t3'], spec: 1, x: 3.5, y: 5, keystone: true,
+        value: () => '3', apply: s => { s.pierce += 3; } },
+    ],
+  },
+  {
+    id: 'ingenieur',
+    name: 'Ingénieur',
+    role: 'Contrôle technologique',
+    lore: 'Technicien de maintenance reprogrammé. Ses machines se battent pour lui.',
+    color: '#ffd166',
+    weapon: {
+      name: 'Lance-arc Ohm-3', kind: 'arc', damage: 10, rpm: 760, mag: 48, reload: 1.7,
+      spread: 0.02, range: 32, auto: true, recoil: 0.006, chain: 1,
+    },
+    ability: {
+      id: 'turret', name: 'Drone-tourelle', cooldown: 12,
+      desc: 'Déploie une tourelle autonome pendant 12 s.',
+    },
+    base: s => { s.maxHp = 115; s.armor = 0.06; s.regen = 0.8; s.moveSpeed = 6.3; s.chainChance = 0.15; },
+    specs: [
+      { name: 'Essaim', desc: 'Plus de tourelles, plus puissantes.', color: '#ffd166' },
+      { name: 'Nanites', desc: 'Vol de vie, soins et survie.', color: '#5cffa0' },
+    ],
+    tree: [
+      ...trunk('in', 'Usine portative'),
+      { id: 'in-e1', name: 'Firmware offensif', desc: '+{v} puissance des tourelles', maxRank: 5, cost: 1, requires: ['in-crit'], spec: 0, x: 0, y: 3,
+        value: r => pct(0.15 * r), apply: (s, r) => { s.abilityPower *= 1 + 0.15 * r; } },
+      { id: 'in-e2', name: 'Arc ramifié', desc: '+{v} chance de rebond d\'arc', maxRank: 3, cost: 1, requires: ['in-e1'], spec: 0, x: 1, y: 4,
+        value: r => pct(0.1 * r), apply: (s, r) => { s.chainChance += 0.1 * r; } },
+      { id: 'in-e3', name: 'Production en série', desc: '-{v} recharge de capacité', maxRank: 3, cost: 1, requires: ['in-e1'], spec: 0, x: 0, y: 4,
+        value: r => pct(0.08 * r), apply: (s, r) => { s.abilityCd *= 1 - 0.08 * r; } },
+      { id: 'in-e4', name: 'Essaim', desc: 'Déploie {v} tourelles à la fois', maxRank: 1, cost: 3, requires: ['in-e2', 'in-e3'], spec: 0, x: 0.5, y: 5, keystone: true,
+        value: () => '2', apply: s => { s.turretCount += 1; } },
+      { id: 'in-n1', name: 'Nanites voraces', desc: '+{v} vol de vie', maxRank: 5, cost: 1, requires: ['in-crit'], spec: 1, x: 4, y: 3,
+        value: r => pct(0.012 * r), apply: (s, r) => { s.lifesteal += 0.012 * r; } },
+      { id: 'in-n2', name: 'Recyclage', desc: '+{v} soins reçus', maxRank: 3, cost: 1, requires: ['in-n1'], spec: 1, x: 3, y: 4,
+        value: r => pct(0.2 * r), apply: (s, r) => { s.healGain *= 1 + 0.2 * r; } },
+      { id: 'in-n3', name: 'Exosquelette', desc: '+{v} PV max', maxRank: 3, cost: 1, requires: ['in-n1'], spec: 1, x: 4, y: 4,
+        value: r => `${15 * r}`, apply: (s, r) => { s.maxHp += 15 * r; } },
+      { id: 'in-n4', name: 'Nuée réparatrice', desc: 'Chaque élimination rend {v} PV', maxRank: 1, cost: 3, requires: ['in-n2', 'in-n3'], spec: 1, x: 3.5, y: 5, keystone: true,
+        value: () => '6', apply: s => { s.killHeal += 6; } },
+    ],
+  },
+];
+
+export const classById = (id: ClassId) => CLASSES.find(c => c.id === id)!;
+
+export const SPEC_LEVEL = 3;
+export const MAX_CLASS_LEVEL = 50;
+
+export function xpForLevel(level: number): number {
+  // XP nécessaire pour passer de level à level+1
+  return Math.round(150 * Math.pow(level, 1.45));
+}

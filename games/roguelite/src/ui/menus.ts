@@ -1,0 +1,470 @@
+import type { Game, EndReport } from '../game/game';
+import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, type ClassId } from '../data/classes';
+import { ZONES, zoneById, type ZoneId } from '../data/zones';
+import { ARTIFACTS, ARTIFACT_MAX_LEVEL, artifactUpgradeCost } from '../data/artifacts';
+import { RARITY_COLORS, RARITY_NAMES, type ImplantDef } from '../data/implants';
+import { availablePoints, buyNode, computeStats, formatTime, nodeState, resetTree } from '../core/progression';
+import { loadRun, resetAll, saveMeta, clearRun } from '../core/save';
+import { audio } from '../core/audio';
+import type { Stats } from '../core/stats';
+
+const screen = document.getElementById('screen')!;
+
+function esc(s: string) {
+  return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+}
+
+export class Menus {
+  private selClass: ClassId = 'sentinelle';
+  private selZone: ZoneId = 'station';
+  private hangarTab: 'arbre' | 'artefacts' = 'arbre';
+  private report: EndReport | null = null;
+  private onKey: ((e: KeyboardEvent) => void) | null = null;
+
+  constructor(private game: Game) {
+    window.addEventListener('keydown', e => this.onKey?.(e));
+  }
+
+  private show(html: string, cls = '') {
+    screen.className = `on ${cls}`;
+    screen.innerHTML = html;
+    screen.scrollTop = 0;
+    screen.querySelectorAll('button').forEach(b => b.addEventListener('click', () => audio.play('ui')));
+  }
+
+  hide() {
+    screen.className = '';
+    screen.innerHTML = '';
+    this.onKey = null;
+  }
+
+  private bind(sel: string, fn: (el: HTMLElement) => void) {
+    screen.querySelectorAll<HTMLElement>(sel).forEach(el => el.addEventListener('click', () => fn(el)));
+  }
+
+  // ---------- Titre
+  title() {
+    this.game.showMenuScene(true);
+    const run = loadRun();
+    const meta = this.game.meta;
+    const cont = run
+      ? `<button class="btn primary" id="b-continue">Reprendre la run<small>${esc(classById(run.classId).name)} — ${esc(zoneById(run.zone).name)}, étage ${run.floor}</small></button>`
+      : '';
+    this.show(`
+      <div class="title-wrap">
+        <div class="logo"><span>NÉANT</span><em>//</em><span>PROTOCOLE</span></div>
+        <p class="tagline">FPS roguelite — chaque mort vous rend plus fort.</p>
+        <div class="menu-col">
+          ${cont}
+          <button class="btn ${run ? '' : 'primary'}" id="b-new">Nouvelle run</button>
+          <button class="btn" id="b-hangar">Hangar — compétences et artefacts</button>
+          <button class="btn" id="b-options">Options</button>
+          <a class="btn ghost" href="../../">← Jeux</a>
+        </div>
+        <div class="title-stats">
+          <span>Meilleur score <b>${meta.bestScore}</b></span>
+          <span>Noyaux <b class="core">${meta.cores}</b></span>
+          <span>Runs <b>${meta.runs}</b></span>
+        </div>
+        <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · R : recharger · E/clic droit : capacité · Maj : sprint · Espace : saut · Tab : carte · Échap : pause</p>
+      </div>`, 'title');
+    this.bind('#b-continue', () => {
+      if (!run) return;
+      audio.unlock();
+      this.hide();
+      this.game.showMenuScene(false);
+      this.game.continueRun(run);
+    });
+    this.bind('#b-new', () => {
+      if (run && !confirm('Une run est en cours. La remplacer ? (elle sera perdue sans XP)')) return;
+      if (run) clearRun();
+      this.prep();
+    });
+    this.bind('#b-hangar', () => this.hangar());
+    this.bind('#b-options', () => this.options(() => this.title()));
+    this.onKey = null;
+  }
+
+  // ---------- Préparation : classe + zone
+  prep() {
+    const meta = this.game.meta;
+    if (!meta.unlocked.includes(this.selZone)) this.selZone = 'station';
+    const classCards = CLASSES.map(c => {
+      const prog = meta.classes[c.id];
+      const spec = prog.spec !== -1 ? c.specs[prog.spec].name : prog.level >= SPEC_LEVEL ? 'Spécialisation à choisir' : `Spécialisation au niv. ${SPEC_LEVEL}`;
+      const pts = availablePoints(meta, c.id);
+      return `<button class="card class-card ${this.selClass === c.id ? 'sel' : ''}" data-class="${c.id}" style="--c:${c.color}">
+        <div class="card-head"><b>${c.name}</b><span class="lvl">Niv. ${prog.level}</span></div>
+        <small class="role">${c.role}</small>
+        <p>${esc(c.lore)}</p>
+        <ul><li>⌁ ${esc(c.weapon.name)}</li><li>✦ ${esc(c.ability.name)}</li><li>◈ ${esc(spec)}</li></ul>
+        ${pts > 0 ? `<span class="badge">${pts} point${pts > 1 ? 's' : ''} à dépenser</span>` : ''}
+      </button>`;
+    }).join('');
+    const zoneCards = ZONES.map(z => {
+      const ok = meta.unlocked.includes(z.id);
+      return `<button class="card zone-card ${this.selZone === z.id ? 'sel' : ''} ${ok ? '' : 'locked'}" data-zone="${z.id}" ${ok ? '' : 'disabled'} style="--c:${z.neon}">
+        <div class="card-head"><b>${z.name}</b><span class="lvl">×${z.xpMult} XP</span></div>
+        <small class="role">${z.subtitle}</small>
+        <p>${ok ? esc(z.lore) : '🔒 ' + esc(z.unlock)}</p>
+        ${ok ? `<small>Record : étage ${meta.best[z.id] ?? 0}</small>` : ''}
+      </button>`;
+    }).join('');
+    const st = computeStats(meta, this.selClass);
+    this.show(`
+      <div class="panel wide">
+        ${this.report ? this.reportHtml(this.report) : ''}
+        <h1>Préparer le déploiement</h1>
+        <h3>Opérateur</h3>
+        <div class="cards">${classCards}</div>
+        <div class="statline">${statSummary(st)}</div>
+        <h3>Zone</h3>
+        <div class="cards">${zoneCards}</div>
+        <div class="row end">
+          <button class="btn" id="b-back">Retour</button>
+          <button class="btn" id="b-tree">Arbre de compétences</button>
+          <button class="btn primary" id="b-go">Lancer la run ▸</button>
+        </div>
+      </div>`);
+    this.bind('[data-class]', el => {
+      this.selClass = el.dataset.class as ClassId;
+      this.prep();
+    });
+    this.bind('[data-zone]', el => {
+      this.selZone = el.dataset.zone as ZoneId;
+      this.prep();
+    });
+    this.bind('#b-back', () => {
+      this.report = null;
+      this.title();
+    });
+    this.bind('#b-closerep', () => {
+      this.report = null;
+      this.prep();
+    });
+    this.bind('#b-tree', () => {
+      this.hangarTab = 'arbre';
+      this.hangar(() => this.prep());
+    });
+    this.bind('#b-go', () => this.launch());
+    this.onKey = e => {
+      if (e.code === 'Enter') this.launch();
+      if (e.code === 'Escape') this.title();
+    };
+  }
+
+  private launch() {
+    this.report = null;
+    audio.unlock();
+    this.hide();
+    this.game.showMenuScene(false);
+    this.game.startRun(this.selClass, this.selZone);
+  }
+
+  // ---------- Hangar
+  hangar(back: () => void = () => this.title()) {
+    const meta = this.game.meta;
+    const tabs = `<div class="tabs">
+      ${CLASSES.map(c => `<button class="tab ${this.hangarTab === 'arbre' && this.selClass === c.id ? 'sel' : ''}" data-tabclass="${c.id}" style="--c:${c.color}">${c.name} <small>niv. ${meta.classes[c.id].level}</small></button>`).join('')}
+      <button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>
+    </div>`;
+    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.artifactsHtml();
+    this.show(`<div class="panel wide">${tabs}${body}<div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
+    this.bind('[data-tabclass]', el => {
+      this.hangarTab = 'arbre';
+      this.selClass = el.dataset.tabclass as ClassId;
+      this.hangar(back);
+    });
+    this.bind('#tab-art', () => {
+      this.hangarTab = 'artefacts';
+      this.hangar(back);
+    });
+    this.bind('#b-back', back);
+    this.bind('[data-node]', el => {
+      const c = classById(this.selClass);
+      const node = c.tree.find(n => n.id === el.dataset.node)!;
+      if (buyNode(meta, this.selClass, node)) {
+        saveMeta(meta);
+        audio.play('levelup');
+      }
+      this.hangar(back);
+    });
+    this.bind('[data-spec]', el => {
+      meta.classes[this.selClass].spec = Number(el.dataset.spec) as 0 | 1;
+      saveMeta(meta);
+      this.hangar(back);
+    });
+    this.bind('#b-reset', () => {
+      resetTree(meta, this.selClass);
+      saveMeta(meta);
+      this.hangar(back);
+    });
+    this.bind('[data-art]', el => {
+      const id = el.dataset.art!;
+      const lvl = meta.artifacts[id] ?? 0;
+      const cost = artifactUpgradeCost(lvl);
+      if (lvl > 0 && lvl < ARTIFACT_MAX_LEVEL && meta.cores >= cost) {
+        meta.cores -= cost;
+        meta.artifacts[id] = lvl + 1;
+        saveMeta(meta);
+        audio.play('artifact');
+      }
+      this.hangar(back);
+    });
+    this.onKey = e => {
+      if (e.code === 'Escape') back();
+    };
+  }
+
+  private treeHtml(classId: ClassId) {
+    const meta = this.game.meta;
+    const c = classById(classId);
+    const prog = meta.classes[classId];
+    const pts = availablePoints(meta, classId);
+    const need = prog.level >= MAX_CLASS_LEVEL ? 0 : xpForLevel(prog.level);
+    const xpPct = need ? Math.min(100, (prog.xp / need) * 100) : 100;
+    const specBtns = c.specs.map((s, k) => `<button class="spec ${prog.spec === k ? 'sel' : ''}" data-spec="${k}" ${prog.level < SPEC_LEVEL ? 'disabled' : ''} style="--c:${s.color}"><b>${s.name}</b><small>${esc(s.desc)}</small></button>`).join('');
+    // positions : 5 colonnes x 6 lignes
+    const nodes = c.tree.map(n => {
+      const r = prog.ranks[n.id] ?? 0;
+      const st = nodeState(meta, classId, n);
+      const val = n.value(Math.max(1, r));
+      const desc = n.desc.replace('{v}', val);
+      const color = n.spec !== undefined ? c.specs[n.spec].color : c.color;
+      return `<button class="node ${st} ${n.keystone ? 'key' : ''}" data-node="${n.id}" style="--x:${n.x};--y:${n.y};--c:${color}" title="${esc(n.name)} — ${esc(desc)}">
+        <b>${esc(n.name)}</b><small>${esc(desc)}</small><span class="rank">${r}/${n.maxRank}${n.cost > 1 ? ` · ${n.cost} pts` : ''}</span></button>`;
+    }).join('');
+    // liens
+    const links = c.tree.flatMap(n => n.requires.map(rid => {
+      const r = c.tree.find(x => x.id === rid)!;
+      const on = (prog.ranks[rid] ?? 0) > 0;
+      return `<line x1="${r.x * 20 + 10}" y1="${r.y * 16.6 + 8}" x2="${n.x * 20 + 10}" y2="${n.y * 16.6 + 8}" class="${on ? 'on' : ''}"/>`;
+    })).join('');
+    const st = computeStats(meta, classId);
+    return `
+      <div class="tree-head" style="--c:${c.color}">
+        <div><h2>${c.name} <small>niveau ${prog.level}</small></h2>
+        <div class="xpbar"><div style="width:${xpPct}%"></div><span>${need ? `${prog.xp} / ${need} XP` : 'Niveau max'}</span></div></div>
+        <div class="points"><b>${pts}</b> point${pts > 1 ? 's' : ''}</div>
+      </div>
+      <div class="specs">${specBtns}</div>
+      <p class="hint">${prog.level < SPEC_LEVEL ? `Les spécialisations se débloquent au niveau ${SPEC_LEVEL}.` : prog.spec === -1 ? 'Choisissez une spécialisation (changement gratuit à tout moment).' : 'Seuls les nœuds de la spécialisation active s\'appliquent. Changement gratuit.'}</p>
+      <div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>${nodes}</div>
+      <div class="statline">${statSummary(st)}</div>
+      <div class="row"><button class="btn small" id="b-reset">Réinitialiser l'arbre (gratuit)</button></div>`;
+  }
+
+  private artifactsHtml() {
+    const meta = this.game.meta;
+    const cards = ARTIFACTS.map(a => {
+      const lvl = meta.artifacts[a.id] ?? 0;
+      if (!lvl) return `<div class="art locked"><div class="gem" style="--c:#333"></div><b>???</b><small>Non découvert — trouvez-le dans une salle-coffre ou sur un boss.</small></div>`;
+      const cost = artifactUpgradeCost(lvl);
+      const max = lvl >= ARTIFACT_MAX_LEVEL;
+      const next = max ? '' : ` → ${a.value(lvl + 1)}`;
+      return `<div class="art" style="--c:${a.color}"><div class="gem"></div><b>${esc(a.name)}</b><small>${esc(a.desc.replace('{v}', a.value(lvl)))}${next}</small>
+        <div class="pips">${Array.from({ length: ARTIFACT_MAX_LEVEL }, (_, k) => `<i class="${k < lvl ? 'on' : ''}"></i>`).join('')}</div>
+        ${max ? '<span class="maxed">MAX</span>' : `<button class="btn small" data-art="${a.id}" ${meta.cores >= cost ? '' : 'disabled'}>Améliorer · <span class="core">${cost}</span></button>`}
+      </div>`;
+    }).join('');
+    return `<div class="art-head"><h2>Artefacts</h2><div class="points"><b class="core">${meta.cores}</b> noyaux</div></div>
+      <p class="hint">Les artefacts sont permanents et actifs pour toutes les classes. Les noyaux se récoltent sur les ennemis pendant les runs.</p>
+      <div class="arts">${cards}</div>`;
+  }
+
+  // ---------- Options
+  options(back: () => void) {
+    const s = this.game.meta.settings;
+    this.show(`
+      <div class="panel">
+        <h1>Options</h1>
+        <label class="opt">Sensibilité <input type="range" id="o-sens" min="0.2" max="3" step="0.05" value="${s.sensitivity}"><output>${s.sensitivity.toFixed(2)}</output></label>
+        <label class="opt">Champ de vision <input type="range" id="o-fov" min="60" max="105" step="1" value="${s.fov}"><output>${s.fov}°</output></label>
+        <label class="opt">Volume <input type="range" id="o-vol" min="0" max="1" step="0.05" value="${s.volume}"><output>${Math.round(s.volume * 100)} %</output></label>
+        <label class="opt">Qualité <select id="o-q">${['auto', 'bas', 'moyen', 'haut'].map(q => `<option ${q === s.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
+        <label class="opt">Inverser l'axe vertical <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
+        <h3>Accessibilité</h3>
+        <label class="opt">Secousses d'écran <input type="range" id="o-shake" min="0" max="1" step="0.05" value="${s.shake}"><output>${Math.round(s.shake * 100)} %</output></label>
+        <label class="opt">Visée assistée (tactile) <input type="range" id="o-aim" min="0" max="1" step="0.05" value="${s.aimAssist}"><output>${Math.round(s.aimAssist * 100)} %</output></label>
+        <label class="opt">Réduire les flashs lumineux <input type="checkbox" id="o-flash" ${s.reduceFlashes ? 'checked' : ''}></label>
+        <label class="opt">Projectiles ennemis haute visibilité <input type="checkbox" id="o-shots" ${s.visibleShots ? 'checked' : ''}></label>
+        <label class="opt">Indicateurs de menace (flèches, lasers) <input type="checkbox" id="o-threats" ${s.threats ? 'checked' : ''}></label>
+        <div class="row"><button class="btn small" id="b-tuto">Revoir le tutoriel</button></div>
+        <div class="row end">
+          <button class="btn danger small" id="b-wipe">Effacer toute la progression</button>
+          <button class="btn primary" id="b-back">Retour</button>
+        </div>
+      </div>`);
+    const meta = this.game.meta;
+    const upd = () => {
+      s.sensitivity = Number((document.getElementById('o-sens') as HTMLInputElement).value);
+      s.fov = Number((document.getElementById('o-fov') as HTMLInputElement).value);
+      s.volume = Number((document.getElementById('o-vol') as HTMLInputElement).value);
+      s.quality = (document.getElementById('o-q') as HTMLSelectElement).value as typeof s.quality;
+      s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;
+      s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
+      s.aimAssist = Number((document.getElementById('o-aim') as HTMLInputElement).value);
+      s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;
+      s.visibleShots = (document.getElementById('o-shots') as HTMLInputElement).checked;
+      s.threats = (document.getElementById('o-threats') as HTMLInputElement).checked;
+      screen.querySelectorAll('label.opt').forEach(l => {
+        const i = l.querySelector('input[type=range]') as HTMLInputElement | null;
+        const o = l.querySelector('output');
+        if (i && o) o.textContent = i.id === 'o-fov' ? `${i.value}°` : i.id === 'o-sens' ? Number(i.value).toFixed(2) : `${Math.round(Number(i.value) * 100)} %`;
+      });
+      saveMeta(meta);
+    };
+    screen.querySelectorAll('input,select').forEach(el => el.addEventListener('input', upd));
+    this.bind('#b-back', () => {
+      this.game.applyQuality();
+      back();
+    });
+    this.bind('#b-tuto', el => {
+      meta.tutorial = {};
+      saveMeta(meta);
+      el.textContent = 'Tutoriel réactivé ✓';
+    });
+    this.bind('#b-wipe', () => {
+      if (!confirm('Effacer définitivement toute la progression (niveaux, artefacts, noyaux) ?')) return;
+      resetAll();
+      location.reload();
+    });
+    this.onKey = e => {
+      if (e.code === 'Escape') {
+        this.game.applyQuality();
+        back();
+      }
+    };
+  }
+
+  // ---------- Pause
+  pause() {
+    const g = this.game;
+    const run = g.run!;
+    this.show(`
+      <div class="panel">
+        <h1>Pause</h1>
+        <p class="sub">${esc(g.zone.name)} — étage ${run.floor} · ${formatTime(run.stats.time)}</p>
+        <div class="statline">${statSummary(g.stats)}</div>
+        <div class="menu-col">
+          <button class="btn primary" id="b-resume">Reprendre</button>
+          <button class="btn" id="b-opt">Options</button>
+          <button class="btn" id="b-quit">Sauvegarder et quitter<small>Reprise au début de l'étage</small></button>
+          <button class="btn danger" id="b-abandon">Abandonner la run<small>XP convertie à 85 %</small></button>
+        </div>
+      </div>`);
+    const resume = () => {
+      this.hide();
+      g.resume();
+    };
+    this.bind('#b-resume', resume);
+    this.bind('#b-opt', () => this.options(() => this.pause()));
+    this.bind('#b-quit', () => {
+      g.quitToTitle();
+      this.title();
+    });
+    this.bind('#b-abandon', () => {
+      if (confirm('Abandonner cette run ?')) g.abandon();
+    });
+    this.onKey = e => {
+      if (e.code === 'KeyP') resume();
+    };
+  }
+
+  // ---------- Choix d'implant
+  choice(options: ImplantDef[], floor: number) {
+    const cards = options.map(o => `<button class="card implant" data-imp="${o.id}" style="--c:${RARITY_COLORS[o.rarity]}">
+      <small class="rar">${RARITY_NAMES[o.rarity]}</small><b>${esc(o.name)}</b><p>${esc(o.desc)}</p>
+      <small>Possédé : ${this.game.run!.implants[o.id] ?? 0}/${o.max}</small></button>`).join('');
+    this.show(`
+      <div class="panel">
+        <h1>Étage ${floor} terminé</h1>
+        <p class="sub">Choisissez un implant pour la suite de la run.</p>
+        ${this.game.meta.tutorial.implant ? '' : '<p class="hint tuto">Les implants sont des bonus <b>temporaires</b> : ils se cumulent pendant la run et disparaissent à la mort. La progression permanente vient des points de compétence et des artefacts.</p>'}
+        <div class="cards three">${cards || '<p>Aucun implant disponible.</p>'}</div>
+        ${cards ? '' : '<div class="row end"><button class="btn primary" id="b-skip">Continuer</button></div>'}
+        <p class="hint">Touches 1, 2, 3 pour choisir.</p>
+      </div>`);
+    this.game.meta.tutorial.implant = true;
+    saveMeta(this.game.meta);
+    const pick = (id: string | null) => {
+      this.hide();
+      this.game.chooseImplant(id);
+    };
+    this.bind('[data-imp]', el => pick(el.dataset.imp!));
+    this.bind('#b-skip', () => pick(null));
+    this.onKey = e => {
+      const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      if (k >= 0 && options[k]) pick(options[k].id);
+    };
+  }
+
+  // ---------- Fin de run : retour direct à la sélection, avec le rapport
+  end(r: EndReport) {
+    this.selClass = r.classId;
+    this.selZone = r.zone;
+    this.report = r;
+    this.game.showMenuScene(true);
+    if (r.levelsGained) audio.play('levelup');
+    this.prep();
+  }
+
+  private reportHtml(r: EndReport) {
+    const c = classById(r.classId);
+    const z = zoneById(r.zone);
+    const titles = { mort: 'Opérateur perdu', abandon: 'Run abandonnée' };
+    const lines = r.xp.lines.filter(l => l.value > 0).map(l => `<tr><td>${esc(l.label)}</td><td>+${l.value}</td></tr>`).join('');
+    const arts = r.artifacts.length
+      ? `<div class="found">${r.artifacts.map(id => {
+        const a = ARTIFACTS.find(x => x.id === id)!;
+        return `<span style="--c:${a.color}">◆ ${esc(a.name)}</span>`;
+      }).join('')}</div>`
+      : '';
+    const prog = this.game.meta.classes[r.classId];
+    const need = prog.level >= MAX_CLASS_LEVEL ? 0 : xpForLevel(prog.level);
+    const pts = r.levelsGained;
+    return `
+      <div class="report" style="--c:${c.color}">
+        <div class="report-head">
+          <h2 class="${r.outcome}">${titles[r.outcome]}</h2>
+          <button class="btn small ghost" id="b-closerep">Masquer ✕</button>
+        </div>
+        <p class="sub">${esc(c.name)} · ${esc(z.name)} · étage ${r.floor} atteint · ${formatTime(r.stats.time)}${r.outcome === 'mort' && r.stats.killedBy ? ` · tué par <b>${esc(r.stats.killedBy)}</b>` : ''}</p>
+        <div class="end-grid">
+          <table class="xp">${lines}
+            <tr class="mult"><td>Multiplicateur (zone, profondeur, bonus${r.outcome === 'abandon' ? ', abandon' : ''})</td><td>×${r.xp.mult.toFixed(2)}</td></tr>
+            <tr class="total"><td>XP ${esc(c.name)}</td><td>+${r.xp.total}</td></tr>
+          </table>
+          <div class="end-side">
+            <div class="convert ${pts ? 'on' : ''}">
+              <b>+${pts}</b> point${pts > 1 ? 's' : ''} de compétence
+              <small>${pts ? `${esc(c.name)} passe niveau ${r.newLevel}` : `Prochain point dans ${need - prog.xp} XP`}</small>
+            </div>
+            <div class="xpbar"><div style="width:${need ? (prog.xp / need) * 100 : 100}%"></div><span>${need ? `${prog.xp} / ${need} XP` : 'max'}</span></div>
+            <div class="big">Score <b>${r.score}</b>${r.best ? '<em>Nouveau record !</em>' : ''}</div>
+            <div class="big">Noyaux <b class="core">+${r.cores}</b></div>
+            ${arts}
+          </div>
+        </div>
+      </div>`;
+  }
+}
+
+function statSummary(s: Stats) {
+  const items: [string, string][] = [
+    ['PV', String(s.maxHp)],
+    ['Armure', `${Math.round(s.armor * 100)} %`],
+    ['Bouclier', String(s.shieldMax)],
+    ['Dégâts', `×${s.damage.toFixed(2)}`],
+    ['Cadence', `×${s.fireRate.toFixed(2)}`],
+    ['Critique', `${Math.round(s.critChance * 100)} %`],
+    ['Vitesse', s.moveSpeed.toFixed(1)],
+    ['Régén.', `${s.regen.toFixed(1)}/s`],
+  ];
+  if (s.lifesteal > 0) items.push(['Vol de vie', `${(s.lifesteal * 100).toFixed(1)} %`]);
+  if (s.explosiveChance > 0) items.push(['Explosion', `${Math.round(s.explosiveChance * 100)} %`]);
+  if (s.chainChance > 0) items.push(['Rebond', `${Math.round(s.chainChance * 100)} %`]);
+  if (s.dodge > 0) items.push(['Esquive', `${Math.round(s.dodge * 100)} %`]);
+  if (s.pierce > 0) items.push(['Perforation', String(s.pierce)]);
+  return items.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
+}
