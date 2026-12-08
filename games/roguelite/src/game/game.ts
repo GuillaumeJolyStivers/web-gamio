@@ -9,7 +9,7 @@ import { audio } from '../core/audio';
 import { hashSeed, clamp } from '../core/rng';
 import type { Stats } from '../core/stats';
 import { computeStats, computeRunXp, grantXp, runScore } from '../core/progression';
-import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
+import { clearRun, emptyRunStats, markLooted, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
 import { classById, type ClassDef, type ClassId } from '../data/classes';
 import { zoneById, ZONES, FLOORS_PER_RUN, BOSS_FLOORS, type ZoneDef, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, artifactById } from '../data/artifacts';
@@ -350,10 +350,10 @@ export class Game {
 
     // ennemis
     const f = run.floor;
-    const hpMult = z.difficulty * (1 + 0.2 * (f - 1));
+    const hpMult = z.difficulty * (1 + 0.15 * (f - 1));
     const dmgMult = Math.pow(z.difficulty, 0.75) * (1 + 0.09 * (f - 1));
     for (const s of lvl.spawns) {
-      const bossMult = s.kind === 'boss' ? (f >= 10 ? 1.6 : 1) : 1;
+      const bossMult = s.kind === 'boss' ? (f >= 10 ? 1.4 : 1) : 1;
       const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room);
       this.enemies.push(e);
       this.scene.add(e.model.root);
@@ -363,7 +363,11 @@ export class Game {
       }
     }
     // objets
-    for (const pk of lvl.pickups) this.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0);
+    const looted = run.looted?.includes(f) ?? false;
+    for (const pk of lvl.pickups) {
+      if (pk.kind === 'artifact' && looted) continue;
+      this.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0);
+    }
 
     // joueur
     const p = this.p;
@@ -573,6 +577,8 @@ export class Game {
       msg = '<b>Artefact recyclé : +150 noyaux</b>';
     }
     saveMeta(this.meta);
+    run.looted = [...(run.looted ?? []), run.floor];
+    markLooted(run.floor);
     // applique immédiatement le bonus
     const oldMax = this.stats.maxHp;
     this.stats = computeStats(this.meta, run.classId, run.implants);
@@ -859,7 +865,7 @@ export class Game {
         collideCircle(game.level!, p, 0.5);
         const run = game.run!;
         const f = run.floor;
-        const e = new Enemy(kind, false, game.zone, p.x, p.z, game.zone.difficulty * (1 + 0.2 * (f - 1)), Math.pow(game.zone.difficulty, 0.75) * (1 + 0.09 * (f - 1)), -1);
+        const e = new Enemy(kind, false, game.zone, p.x, p.z, game.zone.difficulty * (1 + 0.15 * (f - 1)), Math.pow(game.zone.difficulty, 0.75) * (1 + 0.09 * (f - 1)), -1);
         e.alert();
         game.enemies.push(e);
         game.scene.add(e.model.root);
@@ -1233,8 +1239,8 @@ export class Game {
     this.explosion(e.bodyCenter(new THREE.Vector3()), 6, 0, new THREE.Color(this.zone.neon2), false);
     // tous les sbires restants meurent
     for (const o of this.enemies) if (!o.dead && o !== e) o.takeHit(o.hp + 1);
-    // artefact garanti
-    this.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
+    // artefact garanti (une seule fois par étage)
+    if (!run.looted?.includes(run.floor)) this.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
     this.hud.setObjective('Rejoindre l\'ascenseur');
     this.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé`, 3);
     // déblocage de zone

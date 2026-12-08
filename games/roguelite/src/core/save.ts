@@ -55,6 +55,7 @@ export interface RunSave {
   hp: number; // fraction
   implants: Record<string, number>;
   stats: RunStats;
+  looted?: number[]; // étages dont l'artefact a déjà été pris
 }
 
 export function emptyRunStats(): RunStats {
@@ -124,6 +125,14 @@ export function loadRun(): RunSave | null {
 
 export function saveRun(r: RunSave) {
   write('run', r);
+}
+
+/** Marque l'artefact d'un étage comme récupéré dans la sauvegarde (anti-duplication). */
+export function markLooted(floor: number) {
+  const r = loadRun();
+  if (!r) return;
+  r.looted = [...(r.looted ?? []), floor];
+  saveRun(r);
 }
 
 export function clearRun() {
