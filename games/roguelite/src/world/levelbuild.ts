@@ -6,7 +6,7 @@ import { buildDecor, wallFaces, type Decor } from './decor';
 import { crateTexture, floorTexture, glowSprite, overlayTexture, skyTexture, wallTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { themeById, type RoomTheme } from '../data/themes';
-import { archModel, centerModel, crateModel, pillarModel, propModel, type MatKey, type Part } from './props';
+import { archModel, centerModel, crateModel, pillarModel, propModel, propTextures, type MatKey, type Part } from './props';
 
 export interface LevelVisuals {
   group: THREE.Group;
@@ -167,9 +167,10 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     const hit = matCache.get(id);
     if (hit) return hit;
     let m: THREE.Material;
+    const PTX = propTextures();
     switch (key) {
-      case 'body': m = new THREE.MeshStandardMaterial({ color: zone.wallLine, roughness: 0.5, metalness: 0.5, flatShading: true }); break;
-      case 'dark': m = new THREE.MeshStandardMaterial({ color: 0x1b1f28, roughness: 0.6, metalness: 0.5, flatShading: true }); break;
+      case 'body': m = new THREE.MeshStandardMaterial({ map: PTX.body, color: zone.wallLine, roughness: 0.5, metalness: 0.5, flatShading: true }); break;
+      case 'dark': m = new THREE.MeshStandardMaterial({ map: PTX.dark, color: 0x343a46, roughness: 0.6, metalness: 0.5, flatShading: true }); break;
       case 'accent': m = new THREE.MeshBasicMaterial({ color: accent }); break;
       case 'blink': {
         const b = new THREE.MeshBasicMaterial({ color: accent });
@@ -192,9 +193,9 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
         break;
       }
       case 'crystal': m = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.88 }); break;
-      case 'plant': m = new THREE.MeshStandardMaterial({ color: style === 'colonie' ? 0x6a7a2c : 0x2f7a3c, roughness: 0.8, flatShading: true }); break;
-      case 'bone': m = new THREE.MeshStandardMaterial({ color: 0xd2c6a8, roughness: 0.85, flatShading: true }); break;
-      case 'organic': m = new THREE.MeshStandardMaterial({ color: new THREE.Color(zone.wall).multiplyScalar(1.4), roughness: 0.9, flatShading: true }); break;
+      case 'plant': m = new THREE.MeshStandardMaterial({ map: PTX.plant, color: style === 'colonie' ? 0x6a7a2c : 0x2f7a3c, roughness: 0.8, flatShading: true }); break;
+      case 'bone': m = new THREE.MeshStandardMaterial({ map: PTX.bone, color: 0xd2c6a8, roughness: 0.85, flatShading: true }); break;
+      case 'organic': m = new THREE.MeshStandardMaterial({ map: PTX.organic, color: new THREE.Color(zone.wall).multiplyScalar(1.6), roughness: 0.9, flatShading: true }); break;
       case 'soil': m = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 }); break;
       case 'crate': m = new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.7, metalness: 0.3 }); break;
       default: m = wallMat;

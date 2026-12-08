@@ -1,6 +1,6 @@
 # NÉANT//PROTOCOLE — points d'amélioration et plan de route
 
-État au 08/12/2026 : **v1.1** — les 5 phases du plan de route et les retours de jeu (v1.1) sont terminés — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
+État au 08/12/2026 : **v1.2** — les 5 phases du plan de route, les retours de jeu (v1.1) et la refonte graphique PS1 (v1.2) sont terminés — FPS jouable, 3 classes × 2 spécialisations, 3 zones,
 run sans fin (boss tous les 5 étages, difficulté exponentielle après l'étage 10),
 mort → retour à la sélection avec conversion XP → points de compétence,
 15 artefacts permanents, sauvegarde par étage, tactile.
@@ -151,6 +151,12 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] **Visée à la mire** (clic droit, maintenir ou basculer ; bouton ◎ en tactile) : mire holographique sur chaque arme, zoom, précision et recul améliorés
 - [x] **Sas** : salles d'embuscade, défis et arène du boss se verrouillent jusqu'au nettoyage — on ne peut plus fuir pour se régénérer
 - [x] **Diversité des environnements** : 18 thèmes de salle (6 par zone) avec agencements, modèles, sols, teintes et éclairages propres ; salles aux angles découpés ; arches de couloir
+
+### v1.2 — Graphismes affinés, style PS1 · *terminée*
+- [x] **Armes refaites** : profils extrudés biseautés, 10 designs distincts (Fléau à pompe et Brise-Coque à double canon, Aiguille à lunette et Écho à tambour…), textures en gros pixels (métal usé, polymère, peinture écaillée, bois, bandes de danger), mire holographique fine ; les armes au sol montrent leur vrai modèle
+- [x] **Ennemis** : textures pixel par zone, humanoïdes articulés (cuisses, genouillères, tibias, bottes, épaulettes, casques à visière, masques à gaz, capuches), araignées à pattes à deux segments, drones à rotors, mécas à cockpit, créatures bosselées, boss enrichis
+- [x] **Décors** : textures de murs, sols et caisses redessinées (relief, boulons, grilles, pochoirs, coulures de rouille, pores organiques) ; accessoires de thème texturés
+- [x] **Effet PS1 léger** (option « Style rétro ») : sommets légèrement tremblants des armes et des ennemis, textures nettes au grossissement, tramage ordonné discret
 
 ---
 

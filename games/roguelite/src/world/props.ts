@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CenterKind, CrateModel, PillarModel, PropModel } from '../data/themes';
 import { CELL, CRATE_HEIGHT } from './levelgen';
+import { edgeWear, grain, pixelTexture } from '../core/retro';
 
 // Modèles low-poly des thèmes de salle. Chaque modèle est une liste de pièces
 // (géométrie fusionnée + clé de matériau) instanciées ensuite par levelbuild.
@@ -387,4 +388,75 @@ export function archModel(style: string, H: number): Part[] {
     }
   }
   return b.build();
+}
+
+// ---------------------------------------------------------------- textures des modèles de thème
+
+let PT: Record<'body' | 'dark' | 'organic' | 'bone' | 'plant', THREE.Texture> | null = null;
+/** Textures en gros pixels des accessoires (teintées ensuite par la couleur du matériau). */
+export function propTextures() {
+  if (PT) return PT;
+  PT = {
+    body: pixelTexture(32, (g, s, r) => {
+      g.fillStyle = '#c4c8ce';
+      g.fillRect(0, 0, s, s);
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      g.fillRect(0, 15, s, 1);
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      g.fillRect(0, 16, s, 1);
+      g.fillStyle = 'rgba(0,0,0,0.45)';
+      for (const [x, y] of [[3, 3], [28, 3], [3, 27], [28, 27]]) g.fillRect(x, y, 2, 2);
+      for (let k = 0; k < 3; k++) g.fillRect(8 + k * 5, 22, 3, 3);
+      edgeWear(g, s, r);
+      grain(g, s, r, 0.1);
+    }, 51),
+    dark: pixelTexture(32, (g, s, r) => {
+      g.fillStyle = '#8c8e94';
+      g.fillRect(0, 0, s, s);
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      for (let y = 3; y < s; y += 6) g.fillRect(2, y, s - 4, 2);
+      edgeWear(g, s, r, 'rgba(255,255,255,0.14)');
+      grain(g, s, r, 0.1);
+    }, 52),
+    organic: pixelTexture(32, (g, s, r) => {
+      g.fillStyle = '#b0b8b0';
+      g.fillRect(0, 0, s, s);
+      for (let k = 0; k < 7; k++) {
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        g.beginPath();
+        g.arc(r() * s, r() * s, 2 + r() * 5, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.15)';
+        g.fillRect(Math.floor(r() * s), Math.floor(r() * s), 2, 1);
+      }
+      grain(g, s, r, 0.14);
+    }, 53),
+    bone: pixelTexture(32, (g, s, r) => {
+      g.fillStyle = '#e8e0d0';
+      g.fillRect(0, 0, s, s);
+      g.strokeStyle = 'rgba(80,60,40,0.45)';
+      g.lineWidth = 1;
+      for (let k = 0; k < 3; k++) {
+        g.beginPath();
+        let x = r() * s;
+        let y = r() * s;
+        g.moveTo(x, y);
+        for (let q = 0; q < 4; q++) {
+          x += (r() - 0.5) * 10;
+          y += (r() - 0.5) * 10;
+          g.lineTo(Math.round(x), Math.round(y));
+        }
+        g.stroke();
+      }
+      grain(g, s, r, 0.12);
+    }, 54),
+    plant: pixelTexture(16, (g, s, r) => {
+      g.fillStyle = '#c8d8b8';
+      g.fillRect(0, 0, s, s);
+      g.fillStyle = 'rgba(0,40,0,0.3)';
+      for (let x = 2; x < s; x += 4) g.fillRect(x, 0, 1, s);
+      grain(g, s, r, 0.15);
+    }, 55),
+  };
+  return PT;
 }

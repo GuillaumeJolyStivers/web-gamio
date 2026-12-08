@@ -15,6 +15,8 @@ function toTexture(c: HTMLCanvasElement, repeat = 1): THREE.CanvasTexture {
   t.repeat.set(repeat, repeat);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  // style PS1 : gros pixels nets au grossissement, filtrage normal au loin
+  t.magFilter = THREE.NearestFilter;
   return t;
 }
 
@@ -29,77 +31,165 @@ function noise(g: CanvasRenderingContext2D, size: number, rng: Rng, amount: numb
   g.putImageData(img, 0, 0);
 }
 
+/** Relief d'un rectangle : liseré clair en haut/à gauche, ombre en bas/à droite. */
+function bevel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, light = 'rgba(255,255,255,0.16)', dark = 'rgba(0,0,0,0.4)') {
+  g.fillStyle = light;
+  g.fillRect(x, y, w, 2);
+  g.fillRect(x, y, 2, h);
+  g.fillStyle = dark;
+  g.fillRect(x, y + h - 2, w, 2);
+  g.fillRect(x + w - 2, y, 2, h);
+}
+
+function bolt(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.fillStyle = 'rgba(0,0,0,0.5)';
+  g.fillRect(x - 2, y - 1, 5, 5);
+  g.fillStyle = 'rgba(255,255,255,0.28)';
+  g.fillRect(x - 2, y - 2, 4, 4);
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillRect(x - 1, y - 1, 2, 2);
+}
+
+/** Petit bloc de « texte » au pochoir (traits pixelisés). */
+function stencil(g: CanvasRenderingContext2D, x: number, y: number, rng: Rng, color: string, n = 5) {
+  g.fillStyle = color;
+  for (let k = 0; k < n; k++) {
+    const w = 3 + Math.floor(rng.range(0, 3));
+    g.fillRect(x, y, w, 2);
+    g.fillRect(x, y + 4, Math.max(1, w - 1), 2);
+    if (rng.chance(0.5)) g.fillRect(x, y, 2, 6);
+    x += w + 2;
+  }
+}
+
+function hazardBand(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+  g.fillStyle = '#111';
+  for (let k = x - h; k < x + w + h; k += h * 2) {
+    g.beginPath();
+    g.moveTo(k, y + h);
+    g.lineTo(k + h, y + h);
+    g.lineTo(k + h * 2, y);
+    g.lineTo(k + h, y);
+    g.fill();
+  }
+  g.restore();
+}
+
 export function floorTexture(style: string, base: string, line: string, seed: number) {
   const size = 256;
   const { c, g } = canvas(size);
   const rng = new Rng(seed);
   g.fillStyle = base;
   g.fillRect(0, 0, size, size);
+  const h = size / 2;
   if (style === 'station') {
-    // dalles métalliques + grille
-    g.strokeStyle = line;
-    g.lineWidth = 4;
-    g.strokeRect(2, 2, size - 4, size - 4);
-    g.lineWidth = 1;
-    for (let k = 24; k < size; k += 16) {
-      g.globalAlpha = 0.35;
-      g.beginPath();
-      g.moveTo(k, 24);
-      g.lineTo(k, size - 24);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
+    // 4 dalles : tôle larmée, caillebotis, tôle lisse rivetée, trappe de service
+    // tôle larmée
+    for (let y = 6; y < h; y += 10)
+      for (let x = ((y / 10) % 2) * 5 + 4; x < h; x += 10) {
+        g.fillStyle = 'rgba(255,255,255,0.12)';
+        g.fillRect(x, y, 4, 1);
+        g.fillStyle = 'rgba(0,0,0,0.3)';
+        g.fillRect(x + 1, y + 1, 4, 1);
+      }
+    // caillebotis
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    for (let y = 8; y < h - 4; y += 8) for (let x = h + 6; x < size - 6; x += 8) g.fillRect(x, y, 5, 5);
     g.fillStyle = line;
-    for (const [x, y] of [[12, 12], [size - 12, 12], [12, size - 12], [size - 12, size - 12]]) {
-      g.beginPath();
-      g.arc(x, y, 4, 0, Math.PI * 2);
-      g.fill();
-    }
+    g.globalAlpha = 0.4;
+    for (let y = 8; y < h - 4; y += 8) g.fillRect(h + 6, y + 5, h - 12, 1);
+    g.globalAlpha = 1;
+    // tôle lisse
+    for (const [x, y] of [[8, h + 8], [h - 10, h + 8], [8, size - 10], [h - 10, size - 10]]) bolt(g, x, y);
+    stencil(g, 20, h + 40, rng, 'rgba(255,255,255,0.18)', 4);
+    // trappe
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(h + 14, h + 14, h - 28, h - 28);
+    bevel(g, h + 14, h + 14, h - 28, h - 28, 'rgba(0,0,0,0.35)', 'rgba(255,255,255,0.12)');
+    hazardBand(g, h + 14, h + 14, h - 28, 6, 'rgba(200,160,30,0.7)');
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fillRect(h + h / 2 - 10, h + h / 2 - 3, 20, 6);
+    for (const [x, y] of [[0, 0], [h, 0], [0, h], [h, h]]) bevel(g, x, y, h, h);
+    // usure au centre de passage
+    const gr = g.createRadialGradient(h, h, 10, h, h, h);
+    gr.addColorStop(0, 'rgba(255,255,255,0.06)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, size, size);
   } else if (style === 'colonie') {
-    // béton fissuré et sable
-    g.strokeStyle = line;
-    g.lineWidth = 3;
-    g.strokeRect(0, 0, size, size);
-    for (let k = 0; k < 6; k++) {
-      g.globalAlpha = 0.5;
+    // dalles de béton coulé : joints, fissures, taches d'huile, sable
+    for (const [x, y] of [[0, 0], [h, 0], [0, h], [h, h]]) {
+      g.fillStyle = `rgba(255,255,255,${rng.range(0, 0.05)})`;
+      g.fillRect(x, y, h, h);
+      bevel(g, x, y, h, h, 'rgba(255,255,255,0.08)', 'rgba(0,0,0,0.45)');
+    }
+    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 7; k++) {
       g.beginPath();
       let x = rng.range(0, size);
       let y = rng.range(0, size);
       g.moveTo(x, y);
-      for (let s = 0; s < 6; s++) {
-        x += rng.range(-30, 30);
-        y += rng.range(-30, 30);
-        g.lineTo(x, y);
+      for (let s = 0; s < 7; s++) {
+        x += rng.range(-18, 18);
+        y += rng.range(-18, 18);
+        g.lineTo(Math.round(x), Math.round(y));
       }
-      g.lineWidth = 1;
       g.stroke();
     }
-    g.globalAlpha = 0.18;
-    g.fillStyle = '#8a5a3a';
-    for (let k = 0; k < 40; k++) g.fillRect(rng.range(0, size), rng.range(0, size), rng.range(4, 30), rng.range(2, 8));
-    g.globalAlpha = 1;
+    for (let k = 0; k < 4; k++) {
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      const x = rng.range(20, size - 20);
+      const y = rng.range(20, size - 20);
+      const r = rng.range(8, 22);
+      g.save();
+      g.translate(x, y);
+      g.scale(r, r * 0.7);
+      gr.addColorStop(0, 'rgba(10,6,4,0.45)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    }
+    g.fillStyle = 'rgba(160,100,60,0.22)';
+    for (let k = 0; k < 60; k++) g.fillRect(rng.range(0, size), rng.range(0, size), rng.range(2, 14), rng.range(1, 3));
+    hazardBand(g, 0, size - 10, size, 10, 'rgba(200,140,40,0.35)');
   } else {
-    // chitine organique en cellules
-    g.strokeStyle = line;
-    g.lineWidth = 3;
-    for (let k = 0; k < 18; k++) {
-      g.globalAlpha = 0.7;
-      g.beginPath();
+    // plaques chitineuses en cellules, reflets humides
+    for (let k = 0; k < 22; k++) {
       const x = rng.range(0, size);
       const y = rng.range(0, size);
-      const r = rng.range(14, 40);
-      for (let a = 0; a <= 6; a++) {
-        const ang = (a / 6) * Math.PI * 2;
-        const px = x + Math.cos(ang) * r;
-        const py = y + Math.sin(ang) * r;
-        if (a === 0) g.moveTo(px, py);
-        else g.lineTo(px, py);
+      const r = rng.range(16, 38);
+      for (const [ox, oy] of [[0, 0], [size, 0], [-size, 0], [0, size], [0, -size]]) {
+        g.beginPath();
+        for (let a = 0; a <= 6; a++) {
+          const ang = (a / 6) * Math.PI * 2 + k;
+          const px = x + ox + Math.cos(ang) * r;
+          const py = y + oy + Math.sin(ang) * r;
+          if (a === 0) g.moveTo(px, py);
+          else g.lineTo(px, py);
+        }
+        g.fillStyle = `rgba(255,255,255,${rng.range(0.02, 0.07)})`;
+        g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.5)';
+        g.lineWidth = 2;
+        g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.12)';
+        g.fillRect(x + ox - r * 0.3, y + oy - r * 0.4, r * 0.4, 2);
       }
-      g.stroke();
     }
+    g.fillStyle = line;
+    g.globalAlpha = 0.35;
+    for (let k = 0; k < 30; k++) g.fillRect(rng.range(0, size), rng.range(0, size), 2, 2);
     g.globalAlpha = 1;
   }
-  noise(g, size, rng, 18);
+  noise(g, size, rng, 16);
   return toTexture(c);
 }
 
@@ -110,97 +200,204 @@ export function wallTexture(style: string, base: string, line: string, accent: s
   g.fillStyle = base;
   g.fillRect(0, 0, size, size);
   if (style === 'station') {
-    g.strokeStyle = line;
-    g.lineWidth = 3;
-    g.strokeRect(6, 6, size - 12, size * 0.55);
-    g.strokeRect(6, size * 0.62, size - 12, size * 0.34);
+    // panneau haut à grille d'aération, bande technique à conduites, plinthe rayée
+    const top = Math.floor(size * 0.52);
+    g.fillStyle = 'rgba(255,255,255,0.04)';
+    g.fillRect(6, 6, size - 12, top - 12);
+    bevel(g, 6, 6, size - 12, top - 12);
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    for (let k = 0; k < 7; k++) g.fillRect(size - 74, 22 + k * 8, 52, 4);
+    bevel(g, size - 78, 18, 60, 60, 'rgba(0,0,0,0.3)', 'rgba(255,255,255,0.12)');
+    stencil(g, 22, 24, rng, 'rgba(255,255,255,0.22)', 5);
+    stencil(g, 22, 34, rng, 'rgba(255,255,255,0.12)', 3);
+    g.fillStyle = accent;
+    g.globalAlpha = 0.85;
+    g.fillRect(22, top - 30, 5, 5);
+    g.globalAlpha = 0.4;
+    g.fillRect(32, top - 30, 5, 5);
+    g.globalAlpha = 1;
+    for (const [x, y] of [[14, 14], [size - 16, 14], [14, top - 16], [size - 16, top - 16]]) bolt(g, x, y);
+    // bande technique
     g.fillStyle = line;
-    g.fillRect(0, size * 0.57, size, 6);
-    // panneau d'avertissement
-    g.globalAlpha = 0.6;
-    for (let k = 0; k < 8; k++) {
-      g.fillStyle = k % 2 ? '#111' : accent;
-      g.beginPath();
-      g.moveTo(20 + k * 14, size - 22);
-      g.lineTo(34 + k * 14, size - 22);
-      g.lineTo(24 + k * 14, size - 10);
-      g.lineTo(10 + k * 14, size - 10);
-      g.fill();
+    g.fillRect(0, top, size, 30);
+    for (let k = 0; k < 3; k++) {
+      const y = top + 6 + k * 8;
+      g.fillStyle = 'rgba(0,0,0,0.45)';
+      g.fillRect(0, y + 3, size, 2);
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      g.fillRect(0, y, size, 2);
     }
-    g.globalAlpha = 1;
-    g.fillStyle = '#0a0c12';
-    for (let k = 0; k < 5; k++) g.fillRect(size - 60, 30 + k * 12, 40, 4);
+    for (let x = 30; x < size; x += 70) {
+      g.fillStyle = 'rgba(0,0,0,0.6)';
+      g.fillRect(x, top + 2, 6, 26);
+      g.fillStyle = 'rgba(255,255,255,0.2)';
+      g.fillRect(x, top + 2, 6, 2);
+    }
+    // panneau bas + plinthe
+    g.fillStyle = 'rgba(0,0,0,0.1)';
+    g.fillRect(6, top + 36, size - 12, size - top - 66);
+    bevel(g, 6, top + 36, size - 12, size - top - 66);
+    for (let x = 20; x < size - 20; x += 46) {
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      g.fillRect(x, top + 50, 2, size - top - 94);
+    }
+    hazardBand(g, 0, size - 24, size, 12, 'rgba(210,170,30,0.65)');
+    g.fillStyle = 'rgba(0,0,0,0.6)';
+    g.fillRect(0, size - 12, size, 12);
+    // coulures de crasse
+    for (let k = 0; k < 6; k++) {
+      const x = rng.range(10, size - 10);
+      const gr = g.createLinearGradient(0, top + 30, 0, top + 30 + rng.range(30, 80));
+      gr.addColorStop(0, 'rgba(0,0,0,0.25)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.fillRect(x, top + 30, rng.range(2, 6), 90);
+    }
   } else if (style === 'colonie') {
-    // tôle ondulée et rouille
-    for (let x = 0; x < size; x += 12) {
-      g.fillStyle = x % 24 ? line : base;
-      g.globalAlpha = 0.5;
-      g.fillRect(x, 0, 6, size);
+    // tôle ondulée ombrée, soudures, coulures de rouille, soubassement en béton
+    for (let x = 0; x < size; x += 16) {
+      g.fillStyle = 'rgba(255,255,255,0.1)';
+      g.fillRect(x, 0, 4, size);
+      g.fillStyle = 'rgba(255,255,255,0.04)';
+      g.fillRect(x + 4, 0, 4, size);
+      g.fillStyle = 'rgba(0,0,0,0.12)';
+      g.fillRect(x + 8, 0, 4, size);
+      g.fillStyle = 'rgba(0,0,0,0.28)';
+      g.fillRect(x + 12, 0, 4, size);
     }
-    g.globalAlpha = 0.35;
-    g.fillStyle = '#7a3a1a';
-    for (let k = 0; k < 25; k++) {
-      g.beginPath();
-      g.arc(rng.range(0, size), rng.range(0, size), rng.range(4, 26), 0, Math.PI * 2);
-      g.fill();
+    g.fillStyle = line;
+    g.fillRect(0, 96, size, 4);
+    g.fillStyle = 'rgba(0,0,0,0.4)';
+    g.fillRect(0, 100, size, 2);
+    for (let x = 8; x < size; x += 32) {
+      bolt(g, x, 98);
+      // rouille qui coule depuis le boulon
+      const gr = g.createLinearGradient(0, 100, 0, 100 + rng.range(30, 90));
+      gr.addColorStop(0, 'rgba(140,60,20,0.55)');
+      gr.addColorStop(1, 'rgba(140,60,20,0)');
+      g.fillStyle = gr;
+      g.fillRect(x - 1, 100, rng.range(2, 5), 100);
     }
-    g.globalAlpha = 1;
-    g.fillStyle = '#151010';
-    g.fillRect(0, size - 18, size, 18);
+    for (let k = 0; k < 18; k++) {
+      g.fillStyle = `rgba(120,50,20,${rng.range(0.15, 0.35)})`;
+      g.fillRect(rng.range(0, size), rng.range(0, size - 50), rng.range(3, 14), rng.range(3, 10));
+    }
+    stencil(g, 30, 40, rng, 'rgba(230,220,200,0.35)', 4);
+    g.fillStyle = 'rgba(230,220,200,0.3)';
+    g.fillRect(30, 52, 60, 3);
+    // soubassement
+    g.fillStyle = '#2a2420';
+    g.fillRect(0, size - 44, size, 44);
+    bevel(g, 0, size - 44, size, 44, 'rgba(255,255,255,0.08)', 'rgba(0,0,0,0.5)');
+    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.beginPath();
+    g.moveTo(40, size - 44);
+    g.lineTo(52, size - 26);
+    g.lineTo(46, size - 8);
+    g.stroke();
   } else {
-    // paroi vivante veinée
+    // paroi vivante : fibres verticales ombrées, pores, veines lumineuses
+    for (let x = 0; x < size; x += 6) {
+      const v = Math.sin(x * 0.21 + rng.range(0, 1)) * 0.5 + 0.5;
+      g.fillStyle = `rgba(255,255,255,${0.03 + v * 0.06})`;
+      g.fillRect(x, 0, 3, size);
+      g.fillStyle = `rgba(0,0,0,${0.1 + (1 - v) * 0.2})`;
+      g.fillRect(x + 3, 0, 3, size);
+    }
     g.strokeStyle = line;
-    for (let k = 0; k < 14; k++) {
-      g.lineWidth = rng.range(2, 6);
-      g.globalAlpha = 0.6;
+    for (let k = 0; k < 12; k++) {
+      g.lineWidth = rng.range(2, 5);
+      g.globalAlpha = 0.5;
       g.beginPath();
       let x = rng.range(0, size);
       let y = 0;
       g.moveTo(x, y);
       while (y < size) {
-        x += rng.range(-20, 20);
-        y += rng.range(10, 30);
+        x += rng.range(-14, 14);
+        y += rng.range(8, 22);
         g.lineTo(x, y);
       }
       g.stroke();
     }
-    g.globalAlpha = 0.25;
-    g.fillStyle = accent;
-    for (let k = 0; k < 10; k++) {
+    g.globalAlpha = 1;
+    for (let k = 0; k < 16; k++) {
+      const x = rng.range(10, size - 10);
+      const y = rng.range(10, size - 10);
+      const r = rng.range(3, 8);
+      g.fillStyle = 'rgba(0,0,0,0.6)';
       g.beginPath();
-      g.arc(rng.range(0, size), rng.range(0, size), rng.range(2, 6), 0, Math.PI * 2);
+      g.arc(x, y, r, 0, Math.PI * 2);
       g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.18)';
+      g.lineWidth = 1;
+      g.stroke();
+    }
+    g.globalAlpha = 0.35;
+    g.strokeStyle = accent;
+    g.lineWidth = 1;
+    for (let k = 0; k < 5; k++) {
+      g.beginPath();
+      let x = rng.range(0, size);
+      let y = size;
+      g.moveTo(x, y);
+      while (y > size * 0.3) {
+        x += rng.range(-8, 8);
+        y -= rng.range(6, 14);
+        g.lineTo(x, y);
+      }
+      g.stroke();
     }
     g.globalAlpha = 1;
   }
-  noise(g, size, rng, 22);
+  noise(g, size, rng, 18);
   return toTexture(c);
 }
 
 export function crateTexture(style: string, base: string, accent: string) {
   const size = 128;
   const { c, g } = canvas(size);
+  const rng = new Rng(7);
   g.fillStyle = style === 'ruche' ? '#1d2b22' : base;
   g.fillRect(0, 0, size, size);
-  g.strokeStyle = '#000';
-  g.globalAlpha = 0.5;
-  g.lineWidth = 8;
-  g.strokeRect(4, 4, size - 8, size - 8);
-  g.globalAlpha = 1;
   if (style !== 'ruche') {
-    g.fillStyle = accent;
-    g.globalAlpha = 0.8;
-    g.fillRect(12, size / 2 - 6, size - 24, 12);
-    g.globalAlpha = 1;
-  } else {
-    g.fillStyle = accent;
-    g.globalAlpha = 0.5;
+    // caisse de fret : cadre renforcé, croisillon, pochoir, bande colorée
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillRect(0, 0, size, 10);
+    g.fillRect(0, size - 10, size, 10);
+    g.fillRect(0, 0, 10, size);
+    g.fillRect(size - 10, 0, 10, size);
+    bevel(g, 0, 0, size, size, 'rgba(255,255,255,0.2)', 'rgba(0,0,0,0.5)');
+    bevel(g, 10, 10, size - 20, size - 20, 'rgba(0,0,0,0.4)', 'rgba(255,255,255,0.12)');
+    g.strokeStyle = 'rgba(0,0,0,0.3)';
+    g.lineWidth = 5;
     g.beginPath();
-    g.arc(size / 2, size / 2, 20, 0, Math.PI * 2);
+    g.moveTo(12, 12);
+    g.lineTo(size - 12, size - 12);
+    g.stroke();
+    for (const [x, y] of [[5, 5], [size - 6, 5], [5, size - 6], [size - 6, size - 6]]) bolt(g, x, y);
+    g.fillStyle = accent;
+    g.globalAlpha = 0.85;
+    g.fillRect(14, size / 2 - 7, size - 28, 14);
+    g.globalAlpha = 1;
+    stencil(g, 20, size / 2 - 3, rng, 'rgba(0,0,0,0.55)', 5);
+    stencil(g, 18, 20, rng, 'rgba(255,255,255,0.3)', 3);
+  } else {
+    // cocon résineux
+    g.fillStyle = accent;
+    g.globalAlpha = 0.45;
+    g.beginPath();
+    g.arc(size / 2, size / 2, 22, 0, Math.PI * 2);
     g.fill();
     g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.lineWidth = 2;
+    for (let k = 0; k < 6; k++) {
+      g.beginPath();
+      g.arc(size / 2, size / 2, 26 + k * 8, k, k + 2.4);
+      g.stroke();
+    }
   }
-  noise(g, size, new Rng(7), 16);
+  noise(g, size, rng, 16);
   return toTexture(c);
 }
 

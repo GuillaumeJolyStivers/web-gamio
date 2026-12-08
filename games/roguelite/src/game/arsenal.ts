@@ -102,7 +102,7 @@ export class Arsenal {
       g.viewModel.dispose();
     }
     const w = this.weapon;
-    g.viewModel = new ViewModel(w.kind, g.weaponGlow(w));
+    g.viewModel = new ViewModel(w, g.weaponGlow(w));
     g.viewModel.raise();
     g.vmCamera.add(g.viewModel.root);
   }

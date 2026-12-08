@@ -3,6 +3,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { DitherShader, setRetroResolution } from '../core/retro';
 
 import { Input } from '../core/input';
 import { audio } from '../core/audio';
@@ -301,6 +303,8 @@ export class Game {
       vmPass.clearDepth = true;
       this.composer.addPass(vmPass);
       this.composer.addPass(new OutputPass());
+      // style PS1 : tramage ordonné discret en fin d'image
+      if (s.retro) this.composer.addPass(new ShaderPass(DitherShader));
     }
     this.camera.fov = s.fov;
     Enemy.flashStrength = s.reduceFlashes ? 0.2 : 0.55;
@@ -325,6 +329,7 @@ export class Game {
     this.vmCamera.aspect = w / h;
     this.vmCamera.updateProjectionMatrix();
     this.particles.setScale(h * this.renderer.getPixelRatio());
+    setRetroResolution(w, h, this.meta.settings.retro);
   }
 
   bindTouchButtons() {
@@ -505,7 +510,7 @@ export class Game {
     this.trauma = 0;
     this.floorCores = 0;
 
-    this.viewModel = new ViewModel(this.cls.weapon.kind, this.weaponGlow(this.cls.weapon));
+    this.viewModel = new ViewModel(this.cls.weapon, this.weaponGlow(this.cls.weapon));
     this.vmCamera.add(this.viewModel.root);
     this.hud.setGrenades(this.arsenal.grenades, this.arsenal.maxGrenades);
     this.secondWindLeft = this.stats.secondWind;
