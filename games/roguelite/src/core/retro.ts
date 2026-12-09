@@ -110,3 +110,83 @@ export const DitherShader = {
       gl_FragColor = vec4(mix(c.rgb, q, strength), c.a);
     }`,
 };
+
+/** Réglages d'étalonnage d'une zone (appliqués après la sortie sRGB). */
+export interface Grade {
+  /** Teinte ajoutée aux ombres (relevé des noirs). */
+  lift: [number, number, number];
+  /** Gain des hautes lumières. */
+  gain: [number, number, number];
+  contrast: number;
+  saturation: number;
+  vignette: number;
+}
+
+export const GRADES: Record<'station' | 'colonie' | 'ruche', Grade> = {
+  // station : ombres bleu acier, hautes lumières neutres, contraste franc
+  station: { lift: [0.012, 0.02, 0.04], gain: [1.0, 1.02, 1.05], contrast: 1.12, saturation: 1.08, vignette: 0.42 },
+  // colonie : ombres brun rouille, lumière chaude et poussiéreuse
+  colonie: { lift: [0.035, 0.018, 0.005], gain: [1.06, 1.0, 0.9], contrast: 1.08, saturation: 0.94, vignette: 0.38 },
+  // ruche : ombres vert profond, bioluminescence saturée
+  ruche: { lift: [0.0, 0.028, 0.02], gain: [0.96, 1.04, 1.0], contrast: 1.14, saturation: 1.12, vignette: 0.48 },
+};
+
+/**
+ * Passe finale : étalonnage (relevé des noirs, gain, contraste, saturation), vignette,
+ * grain animé très léger et tramage ordonné rétro (désactivable). Une seule passe.
+ */
+export const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    levels: { value: 40.0 },
+    dither: { value: 1.0 },
+    lift: { value: new THREE.Vector3(0, 0, 0) },
+    gain: { value: new THREE.Vector3(1, 1, 1) },
+    contrast: { value: 1.0 },
+    saturation: { value: 1.0 },
+    vignette: { value: 0.4 },
+    grain: { value: 0.035 },
+    time: { value: 0 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float levels;
+    uniform float dither;
+    uniform vec3 lift;
+    uniform vec3 gain;
+    uniform float contrast;
+    uniform float saturation;
+    uniform float vignette;
+    uniform float grain;
+    uniform float time;
+    varying vec2 vUv;
+    float bayer(vec2 p) {
+      int x = int(mod(p.x, 4.0));
+      int y = int(mod(p.y, 4.0));
+      int i = x + y * 4;
+      float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+      return m[i] / 16.0 - 0.5;
+    }
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      // étalonnage : relevé des noirs teinté, gain, contraste autour du gris moyen, saturation
+      c = c * gain + lift * (1.0 - c);
+      c = (c - 0.45) * contrast + 0.45;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, saturation);
+      // vignette douce (coins assombris, centre intact)
+      vec2 d = vUv - 0.5;
+      c *= 1.0 - vignette * smoothstep(0.25, 0.85, dot(d, d) * 2.2);
+      // grain très léger, surtout dans les ombres
+      c += (hash(gl_FragCoord.xy + fract(time) * 97.0) - 0.5) * grain * (1.0 - l);
+      c = clamp(c, 0.0, 1.0);
+      // tramage rétro calé sur des blocs de 2 px
+      float b = bayer(floor(gl_FragCoord.xy / 2.0)) * dither;
+      vec3 q = floor(c * levels + 0.5 + b) / levels;
+      gl_FragColor = vec4(mix(c, q, dither), 1.0);
+    }`,
+};

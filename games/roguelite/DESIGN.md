@@ -124,6 +124,20 @@ procéduraux, filtrage « nearest »), armes en profils extrudés biseautés, so
 armes et des ennemis calés sur une grille d'écran (léger tremblement), tramage ordonné
 4×4 discret en fin d'image. Option « Style rétro » pour désactiver tremblement et tramage.
 
+Rendu (passe graphique v1.6) :
+- **Reflets** : carte d'environnement procédurale par zone (pièce aux couleurs de la zone,
+  plafonniers, bandeaux de néon), filtrée une fois en PMREM ; intensité 0,55 station,
+  0,35 colonie, 0,3 ruche, 0,7 sur l'arme. Aucun coût par image.
+- **Ancrage** : ombres de contact sous chaque ennemi (rétrécissent avec l'altitude des
+  volants) ; occlusion ambiante feinte en dégradés au pied des murs, sur le sol le long des
+  murs et sous le plafond (instanciée).
+- **Faisceaux** : cônes additifs en dégradé sous chaque lampe (poussière en suspension).
+- **Étalonnage** par zone dans la passe finale (relevé des noirs teinté, gain, contraste,
+  saturation, vignette, grain léger) fusionné avec le tramage PS1 : station bleu acier,
+  colonie rouille chaude, ruche vert profond. Bloom au seuil relevé (0,82) : seules les
+  vraies sources fleurissent. Qualité « bas » : sans post-traitement, comme avant.
+- Coût mesuré : environ +6 appels de dessin par image (OA, faisceaux, ombres de contact).
+
 ## Station orbitale
 Baies vitrées et couloirs d'observation sur Thessa-IV en orbite basse : planète, nuages,
 tempêtes de rouille, lumières de la colonie et veines de la Dérive côté nuit, nébuleuse et

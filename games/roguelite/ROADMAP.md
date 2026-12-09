@@ -191,6 +191,7 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Armure de puissance au vestiaire (Titan, Siège, Bélier, Colosse) et en coopération
 - [x] Lore du programme Titan en jeu : fiche au codex, journal de démolition (Colonie), épave Titan (Ruche)
 - [x] Station : vitres seulement sur la coque, la station visible par les vitres (modules, couloirs, panneaux, ponts) devant Thessa-IV
+- [x] Passe graphique : reflets par zone, ombres de contact, occlusion ambiante feinte, faisceaux de lumière, étalonnage par zone, bloom resserré
 
 ---
 

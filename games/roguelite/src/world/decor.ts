@@ -312,5 +312,47 @@ export function buildDecor(
       });
     }
   }
+  // --- Occlusion ambiante feinte (toutes zones) : dégradés sombres au pied des murs, sur le
+  // sol le long des murs et sous le plafond. Ancre les volumes sans calcul par image.
+  {
+    const grad = document.createElement('canvas');
+    grad.width = 4;
+    grad.height = 64;
+    const gg = grad.getContext('2d')!;
+    const lg = gg.createLinearGradient(0, 0, 0, 64);
+    lg.addColorStop(0, 'rgba(0,0,0,1)');
+    lg.addColorStop(0.55, 'rgb(40,40,40)');
+    lg.addColorStop(1, 'rgb(255,255,255)');
+    gg.fillStyle = lg;
+    gg.fillRect(0, 0, 4, 64);
+    const aoTex = track(new THREE.CanvasTexture(grad));
+    const aoMat = track(new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: aoTex, transparent: true, opacity: zone.style === 'colonie' ? 0.5 : 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    const flipV = (g: THREE.BufferGeometry) => {
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - uv.getY(k));
+      return g;
+    };
+    const AO_H = 0.95;
+    // bande murale : sombre en bas (v = 0)
+    const wallGeo = track(new THREE.PlaneGeometry(CELL, AO_H));
+    wallGeo.translate(0, AO_H / 2, 0);
+    // bande au sol : sombre contre le mur
+    const floorGeo = track(flipV(new THREE.PlaneGeometry(CELL, 0.9)));
+    floorGeo.rotateX(-Math.PI / 2);
+    floorGeo.translate(0, 0, 0.45);
+    const walls = instanced(wallGeo, aoMat, faces.length);
+    const floors = instanced(floorGeo, aoMat, faces.length);
+    faces.forEach((f, k) => {
+      place(walls, k, f.x + f.nx * 0.012, 0, f.z + f.nz * 0.012, f.rotY);
+      place(floors, k, f.x, 0.012, f.z, f.rotY);
+    });
+    if (zone.ceiling) {
+      const ceilGeo = track(flipV(new THREE.PlaneGeometry(CELL, 0.8)));
+      ceilGeo.translate(0, -0.4, 0);
+      const ceils = instanced(ceilGeo, aoMat, faces.length);
+      faces.forEach((f, k) => place(ceils, k, f.x + f.nx * 0.012, wallH, f.z + f.nz * 0.012, f.rotY));
+    }
+  }
+
   return decor;
 }

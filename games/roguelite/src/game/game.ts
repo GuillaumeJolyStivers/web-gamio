@@ -5,7 +5,9 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { DitherShader, setRetroResolution } from '../core/retro';
+import { GRADES, GradeShader, setRetroResolution } from '../core/retro';
+import { ENV_INTENSITY, zoneEnvironment } from '../world/envmap';
+import { ContactShadows } from './blobs';
 
 import { Input } from '../core/input';
 import { audio } from '../core/audio';
@@ -120,6 +122,9 @@ export class Game {
   baseFov = 78;
   vmMuzzleLight = new THREE.PointLight(0xffaa55, 0, 3, 1.5);
   bloom: UnrealBloomPass | null = null;
+  grade: ShaderPass | null = null;
+  /** Ombres de contact sous les ennemis. */
+  blobs: ContactShadows;
   input: Input;
   hud = new Hud();
   tmpFwd = new THREE.Vector3();
@@ -254,6 +259,7 @@ export class Game {
       this.scene.add(l);
       this.lampLights.push(l);
     }
+    this.blobs = new ContactShadows(this.scene);
     this.flashlight = new THREE.SpotLight(0xdde8ff, 70, 30, 0.55, 0.6, 1.3);
     this.flashlight.position.set(0.15, -0.1, 0);
     this.flashlight.target.position.set(0, 0, -5);
@@ -305,6 +311,18 @@ export class Game {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
+  /** Étalonnage de la zone courante (passe finale). */
+  applyGrade() {
+    if (!this.grade) return;
+    const gr = GRADES[this.zone?.style ?? 'station'];
+    const u = this.grade.uniforms;
+    u.lift.value.set(...gr.lift);
+    u.gain.value.set(...gr.gain);
+    u.contrast.value = gr.contrast;
+    u.saturation.value = gr.saturation;
+    u.vignette.value = gr.vignette;
+  }
+
   // ---------- Réglages
   applyQuality() {
     const s = this.meta.settings;
@@ -322,7 +340,8 @@ export class Game {
       // le stencil sert aux baies vitrées de la station (vue sur l'extérieur)
       this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true }));
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q === 'haut' ? 0.62 : 0.5, 0.4, 0.7);
+      // seuil relevé : seules les vraies sources (néons, tirs, explosions) fleurissent
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q === 'haut' ? 0.6 : 0.5, 0.45, 0.82);
       this.composer.addPass(this.bloom);
       // l'arme est rendue après le bloom pour rester nette
       const vmPass = new RenderPass(this.vmScene, this.vmCamera);
@@ -330,8 +349,11 @@ export class Game {
       vmPass.clearDepth = true;
       this.composer.addPass(vmPass);
       this.composer.addPass(new OutputPass());
-      // style PS1 : tramage ordonné discret en fin d'image
-      if (s.retro) this.composer.addPass(new ShaderPass(DitherShader));
+      // passe finale : étalonnage par zone, vignette, grain et tramage PS1 (si activé)
+      this.grade = new ShaderPass(GradeShader);
+      this.grade.uniforms.dither.value = s.retro ? 1 : 0;
+      this.composer.addPass(this.grade);
+      this.applyGrade();
     }
     this.camera.fov = s.fov;
     this.input.touchSens = s.touchSens;
@@ -430,6 +452,7 @@ export class Game {
 
   clearFloor() {
     this.zip.clear();
+    this.blobs.mesh.count = 0;
     for (const e of this.enemies) e.dispose(this.scene);
     this.enemies = [];
     for (const p of this.pickups) this.scene.remove(p.mesh);
@@ -511,6 +534,13 @@ export class Game {
     this.camera.far = this.cullDist + 15;
     this.camera.updateProjectionMatrix();
     this.scene.fog = new THREE.FogExp2(z.fog, z.fogDensity);
+    // reflets : carte d'environnement procédurale aux couleurs de la zone (arme comprise)
+    const env = zoneEnvironment(this.renderer, z);
+    this.scene.environment = env;
+    this.scene.environmentIntensity = ENV_INTENSITY[z.style];
+    this.vmScene.environment = env;
+    this.vmScene.environmentIntensity = 0.7;
+    this.applyGrade();
     this.hemi.color.set(z.ambient);
     this.hemi.groundColor.set('#050508');
     const blackout = plan.modifier?.id === 'blackout';
@@ -1115,6 +1145,8 @@ export class Game {
     this.threats.enabled = this.meta.settings.threats;
     this.threats.update(this.enemies, this.camera, eye, this.time);
     this.cullFar();
+    this.blobs.update(this.enemies, this.level);
+    if (this.grade) this.grade.uniforms.time.value = this.time;
     this.player.updateTurrets(dt);
     this.grenades.update(dt);
     this.hazards.update(dt);
