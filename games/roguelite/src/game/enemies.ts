@@ -37,7 +37,7 @@ const KINDS: Record<EnemyKind, KindDef> = {
   shielder: { hp: 130, speed: 2.7, dmg: 15, range: 2.3, cd: 1.2, radius: 0.6, bodyY: 1.15, bodyR: 0.6, headY: 1.8, headR: 0.25, headF: 0, hover: 0, prefer: 0, cores: 3 },
   summoner: { hp: 95, speed: 2.2, dmg: 6, range: 30, cd: 6, radius: 0.7, bodyY: 1.1, bodyR: 0.8, headY: 1.5, headR: 0.3, headF: 0.6, hover: 0, prefer: 17, cores: 4 },
   // chargeur : s'arrête, puis fonce en ligne droite
-  charger: { hp: 150, speed: 3.2, dmg: 18, range: 2.2, cd: 3.4, radius: 0.7, bodyY: 1.1, bodyR: 0.75, headY: 1.75, headR: 0.28, headF: 0.25, hover: 0, prefer: 0, cores: 4 },
+  charger: { hp: 150, speed: 3.2, dmg: 15, range: 2.2, cd: 3.4, radius: 0.7, bodyY: 1.1, bodyR: 0.75, headY: 1.75, headR: 0.28, headF: 0.25, hover: 0, prefer: 0, cores: 4 },
   // sauteur : bondit sur sa cible depuis plusieurs mètres
   leaper: { hp: 50, speed: 5, dmg: 14, range: 1.9, cd: 2.6, radius: 0.45, bodyY: 0.9, bodyR: 0.5, headY: 1.35, headR: 0.22, headF: 0.35, hover: 0, prefer: 0, cores: 2 },
   // mortier : bombarde la position du joueur (impacts annoncés au sol)
@@ -455,7 +455,7 @@ export class Enemy {
       this.pos.z = p.z;
       if (!this.dashHit && dist < this.radius + 1.1) {
         this.dashHit = true;
-        ctx.melee(this, this.dmg * 1.3);
+        ctx.melee(this, this.dmg * 1.1);
       }
       if (moved < this.speed * dt * 0.5) this.dashT = 0; // a percuté un mur : sonné
       if (this.dashT <= 0) this.stagger = 0.9;
