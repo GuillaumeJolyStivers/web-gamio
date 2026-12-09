@@ -173,14 +173,15 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Lisibilité : néons ennemis tamisés hors attaque, bloom adouci ; collisions des accessoires muraux ; butin ramassé automatiquement après nettoyage ; soins et munitions −40 %
 - [x] Hitbox du colon contaminé ; sauvegardes conservées d'une version à l'autre (migrations, secours)
 
-### v1.5 — Station habitée, musique dynamique · *en cours*
+### v1.5 — Station habitée, vestiaire, 15 ennemis par zone · *terminée*
 - [x] Canon de la Dérive : signaux électriques, contrôle des hôtes et des machines, origine fabriquée
 - [x] Bouton « Carte » et grande carte cadrée sur la zone explorée
 - [x] Plus d'ennemis par étage, plus variés dès l'étage 1, salles à types mélangés
 - [x] Musique dynamique exploration / combat en fondu temps réel ; choix des deux pistes en pause
 - [x] Extérieur de station : modules, couloirs vitrés (cadavres, ennemis), panneaux solaires, ponts inférieurs
 - [x] Sang et cadavres : parcimonie, bains de sang dans les réfectoires et salles de contrôle
-- [x] 15 types d'ennemis par zone (7 nouveaux comportements, modèles et bestiaire par zone)
+- [x] 15 types d'ennemis par zone (7 nouveaux comportements, modèles et bestiaire par zone), silhouettes propres à chaque zone
+- [x] Charge du taureau de forage : dégâts divisés par deux, projection du joueur
 - [x] Vestiaire : tenue libre par emplacement (noyaux), armures et équipements de classe débloqués par étage
 
 ---
