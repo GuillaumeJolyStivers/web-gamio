@@ -205,6 +205,120 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Plus de gel à la première tyrolienne / première vitre : préchauffage au chargement de l'étage
 - [x] Sous-menu Graphismes : synchro verticale, limiteur d'images, compteur, échelle de rendu, distance, FXAA, effets un par un
 
+### v2.0 — Le Berceau et la Cité · *plan de route*
+
+**Objectif.** Deux grosses nouveautés livrées ensemble, appuyées par une expansion du lore :
+1. **Le Berceau**, un hub 3D navigable qui remplace les menus et porte des mises en scène narratives.
+2. **La Cité souterraine**, quatrième environnement de run.
+3. **Narration environnementale** renforcée dans toutes les zones (échos, vignettes, inscriptions, journaux).
+
+Développement sur la branche, contenu masqué tant qu'il est incomplet, **une seule mise en ligne en 2.0**.
+
+**Fil rouge proposé** (à valider, voir « Décisions ») :
+- **Le Berceau** : nef de réimpression de la Corporation en orbite haute de Thessa-IV. C'est là que chaque
+  copie d'opérateur sort de la cuve après une mort : le hub est le lieu même de la boucle roguelite.
+- **La Cité** : au fond du puits, sous la Ruche (plus de 9 km), une ville entière que la Dérive a fait
+  pousser à partir des souvenirs lus dans ses hôtes : rues d'Aube-Grise, coursives de Kessler-9… et des
+  quartiers que personne sur Thessa-IV n'a jamais connus. Ces souvenirs-là ne viennent d'aucun colon :
+  la question « qui a fabriqué la Dérive ? » avance sans être résolue.
+- **Contamination du Berceau** : la Dérive apprend de chaque opérateur tué et remonte la chaîne. Au fil de
+  la progression, le hub change (néons qui grésillent, givre organique dans les grilles, messages altérés).
+
+#### Étape 1 — Écriture et direction (la bible d'abord)
+- Chronologie complète ; personnages (distribution restreinte : la Superviseure du Berceau, voix de la
+  Corporation ; le technicien de cuve ; l'opérateur) ; lieux.
+- La Cité : origine, quartiers, 15 ennemis, 5 hôtes et leurs archives, palette et direction artistique.
+- Le Berceau : plan des espaces, ambiance, étapes de contamination.
+- Arcs narratifs : prologue, retours de mort, jalons par zone, scène finale de la v2.0.
+- Catalogue des échos et des vignettes par zone.
+- *Fin* : bible validée, décisions tranchées.
+
+#### Étape 2 — Fondations techniques
+- Machine d'états de scènes : titre → Berceau → run → réveil au Berceau (le jeu actuel devient le « mode run »).
+- Moteur de mise en scène : séquences scriptées (caméra, textes, hologrammes, sons, attente d'action),
+  déclenchées par des jalons, passables et rejouables.
+- Sauvegarde : drapeaux d'histoire, migration de schéma, aucune perte de progression.
+- Systèmes réutilisables : **échos** (rejeu holographique d'un souvenir) et **vignettes** (compositions scénarisées).
+- *Fin* : bot, Playwright et coop au vert ; rien de changé pour le joueur.
+
+#### Étape 3 — Le Berceau (hub navigable)
+- Espaces :
+  - cuve de réimpression (réveil après chaque mort) ;
+  - coursive d'observation (Thessa-IV et Kessler-9, vitres-portails réutilisées) ;
+  - vestiaire (miroir 3D) ;
+  - hangar d'implants (arbre de compétences, artefacts) ;
+  - salle tactique (carte holographique de Thessa-IV : classe, arme, zone, puis capsule de largage) ;
+  - archives (codex, journaux, échos collectés) ;
+  - mur des pertes (classement, succès) ;
+  - stand de tir (essayer armes et classes) ;
+  - terminal de liaison (coopération).
+- On marche jusqu'aux postes et on interagit ; les panneaux actuels s'ouvrent en surimpression.
+- Clavier et souris, manette, tactile ; option « menus classiques » (accès direct, conseillée sur mobile).
+- Coopération : salon via le terminal de liaison. Visiter le Berceau à plusieurs reste une piste après la 2.0.
+- Budget : moins de 150 appels de dessin, chargement de moins de 2 s, préchauffage.
+- *Fin* : boucle Berceau → run → mort → réveil en cuve → Berceau jouable sans passer par les menus.
+
+#### Étape 4 — La Cité souterraine (zone 4)
+- Déblocage : vaincre le boss de l'étage 5 de la Ruche.
+- Direction artistique :
+  - palette propre (ivoire d'os, bleu glacier, or pâle) ;
+  - voûte de caverne invisible dans le noir ;
+  - réverbères qui n'éclairent rien de vivant ;
+  - architecture mêlée (station, colonie, formes inconnues).
+- Génération :
+  - places, immeubles et halls pour les salles ; rues et ruelles pour les couloirs ;
+  - nouveaux thèmes (avenue, appartement figé, marché, temple de mémoire, jardin de pierre…) ;
+  - quartiers à identité propre, passerelles et dénivelés.
+- Bestiaire : 15 types aux silhouettes propres, sans modèle proche des autres zones (les « Répliques »,
+  copies d'hôtes façonnées à partir de souvenirs…), hitbox ajustées, fiches du codex.
+- 5 hôtes boss (étages 5 à 25) avec présentation, transmissions et archives.
+- Deux musiques (exploration et combat), ambiance sonore.
+- Événements, salles spéciales et objectifs adaptés.
+- *Fin* : bot sur 6 étages à plusieurs niveaux ; difficulté au-dessus de la Ruche.
+
+#### Étape 5 — Narration environnementale (toutes les zones)
+- **Échos de la Dérive** : elle rejoue en hologrammes électriques les derniers instants qu'elle a lus
+  (fidèle au canon) ; 6 à 8 par zone, collectionnés au codex.
+- **Vignettes** : 8 à 10 compositions par zone (dernier carré barricadé, laboratoire évacué, dortoir,
+  autel improvisé…), placées selon le thème de la salle.
+- **Inscriptions et signalétique** : messages aux murs, marquages de la Corporation, graffitis des colons.
+- **Journaux** : 10 par zone au lieu de 5.
+- **Codex** : refonte en chronologie, personnages et lieux.
+- Chaque zone sème des indices sur la Cité et sur les fabricants.
+- *Fin* : au moins 2 éléments narratifs par étage, sans nuire à la lisibilité du combat.
+
+#### Étape 6 — Mises en scène narratives
+- Prologue à la première partie : réveil en cuve, tutoriel intégré au Berceau.
+- Retours de mort variés : répliques de la Superviseure, état de la copie.
+- Jalons :
+  - première victoire sur chaque hôte ;
+  - déblocage de chaque zone ;
+  - programme Titan ;
+  - arrivée dans la Cité ;
+  - scène finale de la v2.0 (révélation partielle).
+- Contamination progressive du Berceau.
+- Toutes les scènes sont passables (Échap) et rejouables depuis les archives.
+
+#### Étape 7 — Intégration, QA, sortie
+- Équilibrage au bot, performances sur mobile, sauvegardes des anciennes versions vers la 2.0.
+- Playwright sur le Berceau et la Cité, coopération.
+- Bible, DESIGN et ROADMAP complets, captures. Mise en ligne de la 2.0.
+
+**Décisions à valider**
+1. **Nature de la Cité** :
+   - (A, recommandée) ville poussée par la Dérive à partir de souvenirs ;
+   - (B) ville des fabricants ;
+   - (C) colonie secrète de la Corporation, antérieure aux colons.
+2. **Le hub dans le Berceau**, nef de réimpression en orbite (recommandé), ou un autre lieu, par exemple
+   un poste avancé sur Kessler-9.
+3. **Menus classiques en option** : recommandé, et proposé par défaut sur mobile.
+4. **Jusqu'où la 2.0 répond à « qui a fabriqué la Dérive ? »** : recommandé, un indice fort sans réponse complète.
+5. **Mises en scène en texte seul**, sans voix, comme aujourd'hui : recommandé.
+
+**Risques** : ampleur du chantier (avancer étape par étape, chacune testable) ; performances du hub sur
+mobile ; régressions de sauvegarde ; narration qui gênerait la lisibilité du combat ; poids du jeu
+(moins de 20 Mo).
+
 ---
 
 ## 3. Décisions déjà prises
