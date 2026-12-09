@@ -38,7 +38,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'collection2', name: 'Conservateur', desc: `Posséder les ${ARTIFACTS.length} artefacts`, xp: 3000, cosmetic: 'prisme', check: m => Object.keys(m.artifacts).length >= ARTIFACTS.length },
   { id: 'ensemble', name: 'Panoplie', desc: 'Activer un ensemble d\'artefacts', xp: 500, check: m => activeSets(m.artifacts).length > 0 },
   { id: 'niveau20', name: 'Vétéran', desc: 'Une classe au niveau 20', xp: 1000, check: m => Object.values(m.classes).some(c => c.level >= 20) },
-  { id: 'polyvalent', name: 'Polyvalent', desc: 'Les trois classes au niveau 10', xp: 1500, cosmetic: 'glace', check: m => Object.values(m.classes).every(c => c.level >= 10) },
+  { id: 'polyvalent', name: 'Polyvalent', desc: 'Sentinelle, Spectre et Ingénieur au niveau 10', xp: 1500, cosmetic: 'glace', check: m => (['sentinelle', 'spectre', 'ingenieur'] as const).every(c => (m.classes[c]?.level ?? 1) >= 10) },
   { id: 'hecatombe', name: 'Hécatombe', desc: '2 000 éliminations cumulées', xp: 1500, check: m => (m.lifetime?.kills ?? 0) >= 2000 },
 ];
 
