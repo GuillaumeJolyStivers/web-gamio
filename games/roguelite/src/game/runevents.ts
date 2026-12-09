@@ -11,6 +11,9 @@ import { SECONDARY_WEAPONS, weaponById } from '../data/weapons';
 import { LOGS, MODIFIERS, PACTS, pactById, type ModifierDef, type PactDef, type ShopOffer } from '../data/run-events';
 import { CELL, Cell, cellAt, worldToCell, type EnemyKind, type Special, type SpecialKind } from '../world/levelgen';
 import { keyName } from '../ui/keys';
+import { TITAN_LORE, titanKey } from '../data/titan';
+import { DEFAULT_OUTFIT } from '../data/outfits';
+import { buildAvatar } from './avatar';
 
 // Contenu de la run sans fin : salles spéciales, événements d'étage, objectifs secondaires,
 // paliers, téléporteurs et balise de l'ascenseur.
@@ -45,7 +48,7 @@ export function planFloor(seed: number, floor: number, zone: ZoneId): FloorPlan 
 }
 
 interface Interactable {
-  kind: SpecialKind | 'teleport';
+  kind: SpecialKind | 'teleport' | 'wreck';
   x: number;
   z: number;
   group: THREE.Group;
@@ -59,7 +62,8 @@ const LABELS: Record<SpecialKind, string> = {
   altar: 'Approcher de l\'autel',
   terminal: 'Lire le terminal',
 };
-const COLORS: Record<SpecialKind | 'teleport', number> = {
+const COLORS: Record<SpecialKind | 'teleport' | 'wreck', number> = {
+  wreck: 0xff6b3d,
   shop: 0xffd166,
   challenge: 0xff3355,
   altar: 0xb44dff,
@@ -117,6 +121,14 @@ export class RunEvents {
     const f = run.floor;
     for (const sp of lvl.specials) this.items.push(this.buildSpecial(sp));
     if (lvl.teleporters.length === 2) for (const t of lvl.teleporters) this.items.push(this.buildPad(t.x, t.z));
+    // épave Titan (lore du Juggernaut) : décor rare de la Ruche, même tirage pour tous en coopération
+    if (run.zone === 'ruche' && f >= 2 && f % BOSS_EVERY !== 0) {
+      const rng = new Rng(hashSeed(run.seed, f, 'titan'));
+      if (rng.chance(0.4)) {
+        const spot = this.wreckSpot(rng);
+        if (spot) this.items.push(this.buildWreck(spot.x, spot.z, spot.ry));
+      }
+    }
     // modificateurs d'étage appliqués aux ennemis
     const mod = this.plan.modifier;
     if (mod?.id === 'overcharge') for (const e of g.enemies) e.speed *= 1.25;
@@ -241,6 +253,64 @@ export class RunEvents {
     return { kind: sp.kind, x: sp.x, z: sp.z, group: g, used: false, glow };
   }
 
+  /** Emplacement de l'épave : contre un mur d'une salle de combat ou de butin. */
+  private wreckSpot(rng: Rng): { x: number; z: number; ry: number } | null {
+    const lvl = this.g.level!;
+    const rooms = lvl.rooms.filter(r => (r.type === 'combat' || r.type === 'loot') && r.w >= 3 && r.h >= 3);
+    if (!rooms.length) return null;
+    const r = rng.pick(rooms);
+    const spots: { x: number; z: number; ry: number }[] = [];
+    for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) {
+      if (cellAt(lvl, i, j) !== Cell.Floor) continue;
+      // dos au mur : l'épave regarde vers l'intérieur de la salle
+      const walls: [number, number, number][] = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];
+      for (const [di, dj, ry] of walls) {
+        if (cellAt(lvl, i + di, j + dj) === Cell.Wall) spots.push({ x: (i + 0.5 + di * 0.3) * CELL, z: (j + 0.5 + dj * 0.3) * CELL, ry });
+      }
+    }
+    return spots.length ? rng.pick(spots) : null;
+  }
+
+  /** Armure Titan vide, agenouillée, couverte de tissu séché. */
+  private buildWreck(x: number, z: number, ry: number): Interactable {
+    const g = new THREE.Group();
+    const outfit = DEFAULT_OUTFIT('juggernaut');
+    // rouille et suie : l'armure est là depuis le premier contact
+    outfit.colors = { head: '#2e3036', face: '#0a0b0e', body: '#1e2024', legs: '#2a2420', feet: '#0e0f12', armor: '#4a2e1e' };
+    const model = buildAvatar(outfit, '#ff6b3d', 'juggernaut');
+    const glow = new THREE.MeshBasicMaterial({ color: COLORS.wreck });
+    // assise, affaissée contre la paroi : jambes tendues, buste penché, tête basse, bras ballants
+    model.body.position.y = -0.64;
+    model.body.rotation.x = 0.3;
+    for (const [k, l] of model.legs.entries()) {
+      l.rotation.x = -1.45;
+      l.rotation.z = k ? -0.18 : 0.18;
+    }
+    for (const [k, a] of model.arms.entries()) {
+      a.rotation.x = 0.25;
+      a.rotation.z = k ? -0.25 : 0.25;
+    }
+    const head = model.body.children.find(c => c.position.y > 1.7);
+    if (head) head.rotation.x = 0.55;
+    model.root.scale.setScalar(1.15);
+    g.add(model.root);
+    // tissu vivant séché sur la coque
+    const crust = new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 1, flatShading: true });
+    for (let k = 0; k < 6; k++) {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16 + (k % 3) * 0.06, 0), crust);
+      m.position.set(Math.sin(k * 2.3) * 0.45, 0.25 + (k % 4) * 0.28, -0.3 + Math.cos(k * 1.7) * 0.25);
+      g.add(m);
+    }
+    // voyant de diagnostic encore allumé
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.03), glow);
+    lamp.position.set(0, 0.95, 0.42);
+    g.add(lamp);
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    this.g.scene.add(g);
+    return { kind: 'wreck', x, z, group: g, used: false, glow };
+  }
+
   private buildPad(x: number, z: number): Interactable {
     const g = new THREE.Group();
     const glow = new THREE.MeshBasicMaterial({ color: COLORS.teleport });
@@ -348,6 +418,14 @@ export class RunEvents {
         }
         g.closeOverlay();
       });
+    } else if (it.kind === 'wreck') {
+      it.used = true;
+      it.glow.color.setHex(0x2a0c04);
+      audio.play('servo', 0.5);
+      const t = TITAN_LORE.find(x => x.id === 'epave')!;
+      const isNew = g.unlockTitan('epave');
+      g.openOverlay();
+      g.events.onTerminal(t.title, t.text, isNew, () => g.closeOverlay(), 'PROGRAMME TITAN // diagnostic de bord · ajouté au codex');
     } else if (it.kind === 'terminal') {
       it.used = true;
       it.glow.color.setHex(0x0a3040);
@@ -355,6 +433,15 @@ export class RunEvents {
       const logs = LOGS[g.zone.id];
       const meta = g.meta;
       meta.logs = meta.logs ?? [];
+      // Colonie : le journal de l'équipe de démolition (programme Titan) après deux journaux lus
+      const colRead = logs.filter((_, k) => meta.logs.includes(`${g.zone.id}:${k}`)).length;
+      if (g.zone.id === 'colonie' && colRead >= 2 && !meta.logs.includes(titanKey('journal'))) {
+        const t = TITAN_LORE.find(x => x.id === 'journal')!;
+        g.unlockTitan('journal');
+        g.openOverlay();
+        g.events.onTerminal(t.title, t.text, true, () => g.closeOverlay(), 'PROGRAMME TITAN // journal récupéré · ajouté au codex');
+        return;
+      }
       const idx = logs.findIndex((_, k) => !meta.logs.includes(`${g.zone.id}:${k}`));
       const log = idx >= 0 ? logs[idx] : logs[Math.floor(Math.random() * logs.length)];
       if (idx >= 0) {
@@ -450,7 +537,7 @@ export class RunEvents {
     }
     const zip = !this.near && !g.zip.ride ? g.zip.padNear(p.pos.x, p.pos.z) : null;
     const wpk = !this.near && !zip && g.arsenal.secondary ? g.loot.nearWeapon() : null;
-    const label = this.near ? LABELS[this.near.kind as SpecialKind] : zip ? 'S\'accrocher à la tyrolienne' : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
+    const label = this.near ? (this.near.kind === 'wreck' ? 'Examiner l\'armure Titan' : LABELS[this.near.kind as SpecialKind]) : zip ? 'S\'accrocher à la tyrolienne' : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
     if (label) {
       const key = g.input.touchMode ? '' : `<kbd>${keyName(g.meta.settings.keys.interact)}</kbd> `;
       this.promptEl.innerHTML = `${key}${label}`;

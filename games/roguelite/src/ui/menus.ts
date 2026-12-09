@@ -16,6 +16,7 @@ import { applyTouchLayout, editTouchLayout } from './touchLayout';
 import { audio } from '../core/audio';
 import { keyName } from './keys';
 import { music, CALM_TRACKS, COMBAT_TRACKS, trackLabel } from '../core/music';
+import { TITAN_LORE, titanKey } from '../data/titan';
 import { OUTFIT_COLORS, OUTFIT_PIECES, SLOTS, DEFAULT_OUTFIT, pieceState, type Slot } from '../data/outfits';
 import { WardrobePreview } from './wardrobe';
 import type { Stats } from '../core/stats';
@@ -709,9 +710,15 @@ export class Menus {
     const arts = ARTIFACTS.filter(a => meta.artifacts[a.id]).map(a => `<div class="beast" style="--c:${a.color}"><b>◆ ${esc(a.name)}</b><p>${esc(ARTIFACT_LORE[a.id] ?? '')}</p></div>`).join('');
     const logs = ZONES.flatMap(z => LOGS[z.id].map((l, k) => ({ z, l, k }))).filter(x => (meta.logs ?? []).includes(`${x.z.id}:${x.k}`))
       .map(x => `<div class="beast" style="--c:${x.z.neon}"><b>${esc(x.l.title)}</b><small class="kind">${esc(x.z.name)}</small><p>${esc(x.l.text)}</p></div>`).join('');
-    const logCount = (meta.logs ?? []).filter(l => !l.startsWith('boss:')).length;
+    const logCount = (meta.logs ?? []).filter(l => !l.startsWith('boss:') && !l.startsWith('titan:')).length;
+    // programme Titan : lore du Juggernaut (fiche, journal de la Colonie, épave de la Ruche)
+    const titan = TITAN_LORE.map(t => (meta.logs ?? []).includes(titanKey(t.id))
+      ? `<div class="beast" style="--c:#ff6b3d"><b>${esc(t.title)}</b><p>${esc(t.text)}</p></div>`
+      : `<div class="beast locked"><b>???</b><small>${esc(t.hint)}</small></div>`).join('');
+    const titanCount = TITAN_LORE.filter(t => (meta.logs ?? []).includes(titanKey(t.id))).length;
     return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et les hôtes de la Dérive, et en trouvant les artefacts. La Dérive est une infection micro-organique dont les colonies communiquent par signaux électriques : elles lisent et contrôlent leurs hôtes, et pilotent les machines. Chaque hôte vaincu livre une archive.</p>${zones}
       <section class="codex-zone" style="--c:#25d8ff"><h3>Journaux des terminaux <small>${logCount}/15</small></h3><div class="beasts">${logs || '<p class="hint">Lisez les terminaux trouvés pendant les runs.</p>'}</div></section>
+      <section class="codex-zone" style="--c:#ff6b3d"><h3>Programme Titan <small>${titanCount}/${TITAN_LORE.length}</small></h3><div class="beasts">${titan}</div></section>
       <section class="codex-zone" style="--c:#ff4fd8"><h3>Archives des artefacts</h3><div class="beasts">${arts || '<p class="hint">Aucun artefact découvert.</p>'}</div></section>`;
   }
 

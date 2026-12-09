@@ -189,6 +189,7 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Rotor de siège : mitrailleuse rotative 3 s contre les volants
 - [x] Marteau sismique (onde de choc), gantelet et marteau animés en vue subjective, sons de frappe
 - [x] Armure de puissance au vestiaire (Titan, Siège, Bélier, Colosse) et en coopération
+- [x] Lore du programme Titan en jeu : fiche au codex, journal de démolition (Colonie), épave Titan (Ruche)
 
 ---
 
