@@ -36,7 +36,34 @@ const KINDS: Record<EnemyKind, KindDef> = {
   sniper: { hp: 55, speed: 2.8, dmg: 26, range: 48, cd: 3.6, radius: 0.45, bodyY: 1.2, bodyR: 0.5, headY: 1.85, headR: 0.24, headF: 0, hover: 0, prefer: 22, cores: 3 },
   shielder: { hp: 130, speed: 2.7, dmg: 15, range: 2.3, cd: 1.2, radius: 0.6, bodyY: 1.15, bodyR: 0.6, headY: 1.8, headR: 0.25, headF: 0, hover: 0, prefer: 0, cores: 3 },
   summoner: { hp: 95, speed: 2.2, dmg: 6, range: 30, cd: 6, radius: 0.7, bodyY: 1.1, bodyR: 0.8, headY: 1.5, headR: 0.3, headF: 0.6, hover: 0, prefer: 17, cores: 4 },
+  // chargeur : s'arrête, puis fonce en ligne droite
+  charger: { hp: 150, speed: 3.2, dmg: 15, range: 2.2, cd: 3.4, radius: 0.7, bodyY: 1.1, bodyR: 0.75, headY: 1.75, headR: 0.28, headF: 0.25, hover: 0, prefer: 0, cores: 4 },
+  // sauteur : bondit sur sa cible depuis plusieurs mètres
+  leaper: { hp: 50, speed: 5, dmg: 14, range: 1.9, cd: 2.6, radius: 0.45, bodyY: 0.9, bodyR: 0.5, headY: 1.35, headR: 0.22, headF: 0.35, hover: 0, prefer: 0, cores: 2 },
+  // mortier : bombarde la position du joueur (impacts annoncés au sol)
+  mortar: { hp: 80, speed: 2.4, dmg: 13, range: 32, cd: 4.2, radius: 0.55, bodyY: 1.15, bodyR: 0.55, headY: 1.8, headR: 0.24, headF: 0, hover: 0, prefer: 18, cores: 3 },
+  // soigneur : répare ses alliés à distance
+  healer: { hp: 70, speed: 3.0, dmg: 5, range: 16, cd: 3.2, radius: 0.5, bodyY: 1.1, bodyR: 0.5, headY: 1.75, headR: 0.24, headF: 0, hover: 0, prefer: 14, cores: 3 },
+  // essaim : petit, rapide, fragile, en groupe
+  swarm: { hp: 14, speed: 6.4, dmg: 5, range: 1.4, cd: 0.7, radius: 0.3, bodyY: 0.3, bodyR: 0.38, headY: 0.35, headR: 0.16, headF: 0.3, hover: 0, prefer: 0, cores: 1 },
+  // rôdeur : presque invisible tant qu'il est loin et intact
+  cloaker: { hp: 65, speed: 4.8, dmg: 20, range: 2.0, cd: 1.3, radius: 0.45, bodyY: 1.15, bodyR: 0.5, headY: 1.78, headR: 0.24, headF: 0, hover: 0, prefer: 0, cores: 3 },
+  // scissipare : se divise en essaim à sa mort
+  splitter: { hp: 160, speed: 2.0, dmg: 9, range: 18, cd: 2.6, radius: 0.8, bodyY: 0.9, bodyR: 0.9, headY: 1.45, headR: 0.35, headF: 0.4, hover: 0, prefer: 9, cores: 4 },
   boss: { hp: 1800, speed: 2.4, dmg: 12, range: 40, cd: 2.2, radius: 1.6, bodyY: 3, bodyR: 2.0, headY: 3, headR: 0.75, headF: 1.0, hover: 0, prefer: 12, cores: 60 },
+};
+
+/** Ajustements de hitbox par zone, pour les modèles dont la silhouette diffère. */
+const HITBOX_FIT: Record<string, Partial<KindDef>> = {
+  'colonie:heavy': { bodyY: 1.1, bodyR: 1.0, headY: 1.5, headR: 0.4, headF: -0.25 },
+  'colonie:charger': { bodyY: 0.8, bodyR: 0.75, headY: 1.2, headR: 0.32, headF: -0.3 },
+  'station:mortar': { bodyY: 0.75, bodyR: 0.6, headY: 1.25, headR: 0.22, headF: 0.2 },
+  'station:kamikaze': { bodyY: 0.55, bodyR: 0.6, headY: 0.95, headR: 0.18, headF: 0.35 },
+  'ruche:shielder': { bodyY: 0.9, bodyR: 0.95, headY: 0.9, headR: 0.22, headF: 0.9 },
+  'ruche:sniper': { bodyY: 0.9, bodyR: 0.4, headY: 1.6, headR: 0.3, headF: 0.25 },
+  'station:splitter': { bodyY: 1.0, bodyR: 0.9, headY: 1.0, headR: 0.3, headF: 0 },
+  'colonie:splitter': { bodyY: 1.25, bodyR: 0.8, headY: 2.0, headR: 0.32, headF: 0.1 },
+  'station:healer': { bodyY: 1.0, bodyR: 0.45, headY: 1.7, headR: 0.22, headF: 0 },
 };
 
 export type Affix = 'blinde' | 'rapide' | 'volatile' | 'regen' | 'miroir';
@@ -74,6 +101,10 @@ export interface EnemyCtx {
   wallDist(x: number, y: number, z: number, dx: number, dz: number, max: number): number;
   slam(e: Enemy, radius: number, dmg: number): void;
   onBossPhase(e: Enemy, phase: number): void;
+  /** Projette le joueur visé loin de l'ennemi (charge). */
+  knock(e: Enemy, force: number): void;
+  /** Soigne les alliés dans un rayon (soigneur), d'une fraction de leurs PV max ; renvoie le nombre d'alliés soignés. */
+  healAllies(e: Enemy, radius: number, amount: number): number;
 }
 
 const tmpV = new THREE.Vector3();
@@ -116,6 +147,16 @@ export class Enemy {
   deadT = 0;
   attackT: number;
   windup = 0;
+  /** Charge en cours (chargeur) ou saut (sauteur). */
+  dashT = 0;
+  jumpT = 0;
+  dashDir = new THREE.Vector3();
+  dashHit = false;
+  jumpFrom = new THREE.Vector3();
+  jumpTo = new THREE.Vector3();
+  /** Distance au joueur visé (camouflage du rôdeur). */
+  lastDist = 99;
+  cloak = 1;
   burst = 0;
   burstT = 0;
   flashT = 0;
@@ -151,6 +192,9 @@ export class Enemy {
     // colons de la colonie (contaminé, piégé) : humanoïdes voûtés, pas des rampants au ras du sol
     if (zone.style === 'colonie' && (kind === 'rusher' || kind === 'kamikaze'))
       this.def = { ...this.def, bodyY: 1.2, bodyR: 0.52, headY: kind === 'rusher' ? 1.7 : 1.74, headR: 0.24, headF: kind === 'rusher' ? 0.34 : 0.19 };
+    // zones de touche des modèles propres à une zone (engins, créatures basses…)
+    const fit = HITBOX_FIT[`${zone.style}:${kind}`];
+    if (fit) this.def = { ...this.def, ...fit };
     this.scale = elite && kind !== 'boss' ? 1.2 : 1;
     this.maxHp = this.hp = this.def.hp * hpMult * (elite && kind !== 'boss' ? 2.6 : 1);
     this.dmg = this.def.dmg * dmgMult * (elite && kind !== 'boss' ? 1.3 : 1);
@@ -161,6 +205,10 @@ export class Enemy {
     }
     this.model = buildEnemyModel(kind, zone, elite, bossDef?.model);
     if (kind === 'shielder') this.shieldHp = this.maxHp * 0.9;
+    if (kind === 'cloaker') {
+      for (const mat of this.model.materials) mat.transparent = true;
+      this.model.glowMat.transparent = true;
+    }
     this.model.root.scale.setScalar(this.scale);
     this.pos.set(x, this.def.hover, z);
     this.model.root.position.copy(this.pos);
@@ -246,6 +294,7 @@ export class Enemy {
 
     const toP = tmpV.set(ctx.player.x - this.pos.x, 0, ctx.player.z - this.pos.z);
     const dist = toP.length();
+    this.lastDist = dist;
     // ligne de vue (cadencée)
     this.losT -= dt;
     if (this.losT <= 0) {
@@ -336,6 +385,13 @@ export class Enemy {
     m.arms.forEach(a => {
       a.rotation.x = -wind * 0.8 + Math.sin(this.animT * 2) * 0.05;
     });
+    // camouflage du rôdeur : visible de près, touché, ou en frappant
+    if (this.kind === 'cloaker') {
+      const want = this.remote ? 0.45 : this.lastDist < 6 || this.sinceHit < 1.5 || this.windup > 0 ? 1 : 0.1;
+      this.cloak += (want - this.cloak) * Math.min(1, dt * 4);
+      for (const mat of m.materials) mat.opacity = this.cloak;
+      m.glowMat.opacity = this.cloak;
+    }
     // télégraphie : l'œil s'illumine avant de tirer
     const charge = this.attackT < 0.45 && this.hasLos ? Math.min(1, Math.max(0, 1 - this.attackT / 0.45)) : 0;
     // néons tamisés au repos (sous le seuil du bloom) : seule la télégraphie brille
@@ -390,6 +446,43 @@ export class Enemy {
 
   private updateMove(ctx: EnemyCtx, dist: number) {
     const dt = ctx.dt;
+    // charge : ligne droite à grande vitesse, arrêtée par les murs
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      const p = { x: this.pos.x + this.dashDir.x * this.speed * 3.4 * dt, z: this.pos.z + this.dashDir.z * this.speed * 3.4 * dt };
+      collideCircle(ctx.level, p, this.radius, 0);
+      const moved = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
+      this.vel.set((p.x - this.pos.x) / dt, 0, (p.z - this.pos.z) / dt);
+      this.pos.x = p.x;
+      this.pos.z = p.z;
+      if (!this.dashHit && dist < this.radius + 1.1) {
+        this.dashHit = true;
+        // percuté : dégâts de charge divisés par deux (≈ 0,78 × base, contre 1,3 × 18 avant)
+        // et projection en arrière
+        ctx.melee(this, this.dmg * 0.78);
+        ctx.knock(this, 15);
+      }
+      if (moved < this.speed * dt * 0.5) this.dashT = 0; // a percuté un mur : sonné
+      if (this.dashT <= 0) this.stagger = 0.9;
+      return;
+    }
+    // saut : arc parabolique vers la position visée
+    if (this.jumpT > 0) {
+      this.jumpT -= dt;
+      const k = 1 - Math.max(0, this.jumpT) / 0.7;
+      const x = this.jumpFrom.x + (this.jumpTo.x - this.jumpFrom.x) * k;
+      const z = this.jumpFrom.z + (this.jumpTo.z - this.jumpFrom.z) * k;
+      const p = { x, z };
+      collideCircle(ctx.level, p, this.radius, 0);
+      this.vel.set((p.x - this.pos.x) / dt, 0, (p.z - this.pos.z) / dt);
+      this.pos.set(p.x, Math.sin(k * Math.PI) * 2.4, p.z);
+      if (this.jumpT <= 0) {
+        this.pos.y = 0;
+        this.stagger = 0.35;
+        if (dist < 2.2) ctx.melee(this, this.dmg);
+      }
+      return;
+    }
     const desired = tmpV2.set(0, 0, 0);
     const toP = new THREE.Vector3(ctx.player.x - this.pos.x, 0, ctx.player.z - this.pos.z).normalize();
     const prefer = this.def.prefer;
@@ -410,7 +503,8 @@ export class Enemy {
     } else if (!this.flowDir(ctx, desired)) {
       if (this.hasLos) desired.copy(toP);
     }
-    if ((this.kind === 'rusher' || this.kind === 'shielder') && dist < this.def.range * 0.8) desired.set(0, 0, 0);
+    if ((this.kind === 'rusher' || this.kind === 'shielder' || this.kind === 'swarm' || this.kind === 'cloaker' || this.kind === 'leaper' || this.kind === 'charger') && dist < this.def.range * 0.8) desired.set(0, 0, 0);
+    if ((this.kind === 'charger' || this.kind === 'leaper') && this.windup > 0) desired.set(0, 0, 0);
     if (this.kind === 'kamikaze' && this.windup > 0) desired.set(0, 0, 0);
     const spd = this.speed * (this.stagger > 0 ? 0.25 : 1) * (this.windup > 0 ? 0.2 : 1);
     if (desired.lengthSq() > 1) desired.normalize();
@@ -477,6 +571,67 @@ export class Enemy {
       }
       return;
     }
+    if (this.kind === 'charger') {
+      if (this.windup > 0) {
+        this.windup -= dt;
+        if (this.windup <= 0) {
+          this.dashT = 0.9;
+          this.dashHit = false;
+          this.dashDir.set(ctx.player.x - this.pos.x, 0, ctx.player.z - this.pos.z).normalize();
+        }
+        return;
+      }
+      if (this.dashT > 0) return;
+      if (this.hasLos && this.attackT <= 0 && dist > 3 && dist < 15) {
+        this.windup = 0.75;
+        this.attackT = this.def.cd;
+      } else if (dist < this.def.range && this.attackT <= 0) {
+        this.attackT = this.def.cd * 0.5;
+        ctx.melee(this, this.dmg * 0.6);
+      }
+      return;
+    }
+    if (this.kind === 'leaper') {
+      if (this.windup > 0) {
+        this.windup -= dt;
+        if (this.windup <= 0) {
+          this.jumpT = 0.7;
+          this.jumpFrom.copy(this.pos);
+          this.jumpTo.set(ctx.player.x, 0, ctx.player.z);
+        }
+        return;
+      }
+      if (this.jumpT > 0) return;
+      if (this.hasLos && this.attackT <= 0 && dist > 2.5 && dist < 10) {
+        this.windup = 0.4;
+        this.attackT = this.def.cd;
+      } else if (dist < this.def.range && this.attackT <= 0) {
+        this.attackT = this.def.cd * 0.4;
+        ctx.melee(this, this.dmg * 0.7);
+      }
+      return;
+    }
+    if (this.kind === 'healer') {
+      if (this.attackT <= 0) {
+        this.attackT = this.def.cd;
+        const n = ctx.healAllies(this, this.def.range, 0.15);
+        // personne à soigner : petit tir de harcèlement
+        if (!n && this.hasLos && dist < 20) this.fireAt(ctx, 0.04, 12, 0.4);
+      }
+      return;
+    }
+    if (this.kind === 'swarm' || this.kind === 'cloaker') {
+      if (this.windup > 0) {
+        this.windup -= dt;
+        if (this.windup <= 0 && dist < this.def.range + 0.6) ctx.melee(this, this.dmg);
+        return;
+      }
+      if (dist < this.def.range && this.attackT <= 0) {
+        this.windup = this.kind === 'swarm' ? 0.15 : 0.3;
+        this.attackT = this.def.cd;
+      }
+      return;
+    }
     if (this.kind === 'rusher') {
       if (this.windup > 0) {
         this.windup -= dt;
@@ -506,6 +661,15 @@ export class Enemy {
     } else if (this.kind === 'sniper') {
       // tir unique très rapide, précédé d'une longue visée (voir Threats)
       this.fireAt(ctx, 0.004, 70, 0.4);
+    } else if (this.kind === 'mortar') {
+      // salve de deux obus autour du joueur, impacts annoncés au sol
+      for (let k = 0; k < 2; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = k === 0 ? 0 : 1.5 + Math.random() * 2;
+        ctx.blast(ctx.player.x + Math.cos(a) * r, ctx.player.z + Math.sin(a) * r, 2.4, 1.5 + k * 0.3, this.dmg, this.shotColor, this.name);
+      }
+    } else if (this.kind === 'splitter') {
+      this.fireAt(ctx, 0.05, 9, 0.9, 0.3);
     }
   }
 

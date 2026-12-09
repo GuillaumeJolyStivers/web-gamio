@@ -1,3 +1,4 @@
+import { DEFAULT_OUTFIT, pieceById, type Outfit, type Slot } from '../data/outfits';
 import type { ClassId } from '../data/classes';
 import type { ZoneId } from '../data/zones';
 
@@ -55,6 +56,8 @@ export interface Settings {
   threats: boolean;
   aimToggle: boolean; // visée à la mire : basculer au lieu de maintenir
   retro: boolean; // style PS1 : tremblement des sommets et tramage
+  musicCalm: string; // piste d'exploration choisie (« auto » = rotation par zone)
+  musicCombat: string; // piste de combat choisie
   ziplines: boolean; // tyroliennes extérieures à la place de certains couloirs (station)
   autoFire: boolean; // tactile : tir automatique quand un ennemi est sous le réticule
   touchSens: number; // tactile : sensibilité du glisser
@@ -80,6 +83,10 @@ export interface MetaSave {
   board: BoardEntry[]; // classement local
   achievements: Record<string, number>; // id -> date d'obtention
   lifetime: { kills: number; challenges: number; extractions: number; bosses: number };
+  /** Vestiaire : pièces achetées, tenue de chaque classe, meilleur étage par classe. */
+  wardrobe?: string[];
+  outfits?: Partial<Record<ClassId, Outfit>>;
+  classFloors?: Partial<Record<ClassId, number>>;
 }
 
 export interface BoardEntry {
@@ -146,7 +153,7 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, ziplines: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
+    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicCalm: 'auto', musicCombat: 'auto', ziplines: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
     tutorial: {},
     codex: {},
     logs: [],
@@ -225,7 +232,32 @@ function normalizeMeta(m: MetaSave, d: MetaSave): MetaSave {
     lifetime: { ...d.lifetime, ...m.lifetime },
     artifacts: { ...m.artifacts },
     unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
+    wardrobe: Array.isArray(m.wardrobe) ? m.wardrobe.filter(x => typeof x === 'string') : [],
+    outfits: normalizeOutfits(m.outfits),
+    classFloors: { ...floorsFromBoard(m.board ?? []), ...(m.classFloors ?? {}) },
   });
+}
+
+/** Tenues : chaque emplacement inconnu ou absent reprend la valeur par défaut. */
+function normalizeOutfits(o: MetaSave['outfits']): MetaSave['outfits'] {
+  const out: MetaSave['outfits'] = {};
+  for (const [cls, v] of Object.entries(o ?? {}) as [ClassId, Outfit][]) {
+    const d = DEFAULT_OUTFIT();
+    if (!v || typeof v !== 'object') continue;
+    for (const s of Object.keys(d.pieces) as Slot[]) {
+      if (typeof v.pieces?.[s] === 'string' && pieceById(v.pieces[s])?.slot === s) d.pieces[s] = v.pieces[s];
+      if (typeof v.colors?.[s] === 'string' && /^#[0-9a-f]{6}$/i.test(v.colors[s])) d.colors[s] = v.colors[s];
+    }
+    out[cls] = d;
+  }
+  return out;
+}
+
+/** Meilleur étage par classe, reconstitué depuis le classement (anciennes sauvegardes). */
+function floorsFromBoard(board: BoardEntry[]) {
+  const f: Partial<Record<ClassId, number>> = {};
+  for (const b of board) f[b.classId] = Math.max(f[b.classId] ?? 0, b.floor);
+  return f;
 }
 
 /** Migrations successives du schéma (on ne revient jamais en arrière). */

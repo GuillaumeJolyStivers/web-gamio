@@ -22,6 +22,8 @@ export interface RoomTheme {
   tint: string; // teinte multiplicative des murs voisins
   accent: string; // éléments lumineux des accessoires
   weight: number;
+  /** Lieu du massacre : sang et cadavres en abondance (cantines, salles de contrôle). */
+  gore?: boolean;
 }
 
 export const ROOM_THEMES: Record<'station' | 'colonie' | 'ruche', RoomTheme[]> = {
@@ -31,12 +33,15 @@ export const ROOM_THEMES: Record<'station' | 'colonie' | 'ruche', RoomTheme[]> =
     { id: 'reacteur', name: 'Cœur du réacteur', layout: 'ring', pillar: 'tank', crate: 'barrels', props: ['pipes'], floor: 'plates', center: 'core', light: '#ff9a3c', tint: '#ffc9a0', accent: '#ff7a1a', weight: 2 },
     { id: 'hydro', name: 'Hydroponie', layout: 'grid', pillar: 'column', crate: 'planter', props: ['plants', 'pipes'], floor: 'tiles', center: 'none', light: '#a6ffb0', tint: '#c4f0cf', accent: '#39ff9f', weight: 2 },
     { id: 'quartiers', name: 'Quartiers d\'équipage', layout: 'sparse', pillar: 'column', crate: 'desk', props: ['bunk', 'locker'], floor: 'carpet', center: 'none', light: '#ffd39a', tint: '#ffe2c4', accent: '#ff2e88', weight: 2 },
+    { id: 'cantine', name: 'Réfectoire', layout: 'grid', pillar: 'column', crate: 'desk', props: ['locker', 'screens'], floor: 'tiles', center: 'none', light: '#ffe6c0', tint: '#f0e2d0', accent: '#ff5a3c', weight: 2, gore: true },
+    { id: 'controle', name: 'Salle de contrôle', layout: 'perimeter', pillar: 'rack', crate: 'desk', props: ['screens', 'cables'], floor: 'grate', center: 'holo', light: '#9fd8ff', tint: '#c0d6ff', accent: '#ff3355', weight: 2, gore: true },
     { id: 'labo', name: 'Laboratoire', layout: 'perimeter', pillar: 'tank', crate: 'desk', props: ['screens'], floor: 'tiles', center: 'holo', light: '#c9a0ff', tint: '#dccbff', accent: '#b44dff', weight: 2 },
   ],
   colonie: [
     { id: 'depot', name: 'Dépôt de fret', layout: 'clusters', pillar: 'stack', crate: 'container', props: ['cables'], floor: 'hazard', center: 'none', light: '#ffc27a', tint: '#ffffff', accent: '#ffae35', weight: 3 },
     { id: 'serre', name: 'Serre effondrée', layout: 'grid', pillar: 'trunk', crate: 'planter', props: ['plants'], floor: 'moss', center: 'none', light: '#d8ff8a', tint: '#d6e6b0', accent: '#9dff5a', weight: 2 },
     { id: 'raffinerie', name: 'Raffinerie', layout: 'perimeter', pillar: 'silo', crate: 'barrels', props: ['pipes'], floor: 'plates', center: 'beacon', light: '#ff7a4a', tint: '#ffb08a', accent: '#ff3b2e', weight: 2 },
+    { id: 'mess', name: 'Cantine de la colonie', layout: 'grid', pillar: 'column', crate: 'desk', props: ['locker', 'screens'], floor: 'carpet', center: 'none', light: '#ffd08a', tint: '#ffe0c0', accent: '#ff7b2e', weight: 2, gore: true },
     { id: 'habitat', name: 'Module d\'habitation', layout: 'sparse', pillar: 'column', crate: 'desk', props: ['bunk', 'locker'], floor: 'carpet', center: 'none', light: '#ffe0b0', tint: '#ffe8d0', accent: '#ffd400', weight: 2 },
     { id: 'garage', name: 'Garage des foreuses', layout: 'columns', pillar: 'stack', crate: 'crate', props: ['cables', 'locker'], floor: 'sand', center: 'none', light: '#f2f2ff', tint: '#e6e0d8', accent: '#ffae35', weight: 2 },
     { id: 'radio', name: 'Station radio', layout: 'ring', pillar: 'rack', crate: 'desk', props: ['screens'], floor: 'grate', center: 'holo', light: '#7ad8ff', tint: '#c8d8e8', accent: '#25d8ff', weight: 2 },

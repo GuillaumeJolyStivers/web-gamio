@@ -22,6 +22,20 @@ export class PlayerCtl {
 
   constructor(private g: Game) {}
 
+  /** Projection horizontale (charge) avec un léger décollage. */
+  knock(vx: number, vz: number) {
+    const p = this.g.p;
+    if (this.g.coop.downed) return;
+    p.knockV.set(vx, 0, vz);
+    p.knockT = 0.45;
+    p.vy = Math.max(p.vy, 4.5);
+    p.onGround = false;
+    this.slideT = 0;
+    p.dashT = 0;
+    this.g.trauma = Math.min(1, this.g.trauma + 0.45);
+    this.g.input.pad.rumble(0.8, 250);
+  }
+
   updatePlayer(dt: number) {
     const p = this.g.p;
     const s = this.g.stats;
@@ -92,7 +106,13 @@ export class PlayerCtl {
     const wantX = (fx * mz + rx * mx) * speed;
     const wantZ = (fz * mz + rz * mx) * speed;
     const accel = p.onGround ? 14 : 4;
-    if (this.slideT > 0) {
+    if (p.knockT > 0) {
+      // projeté : la vitesse imposée l'emporte sur les commandes
+      p.knockT = Math.max(0, p.knockT - dt);
+      const k = p.knockT / 0.45;
+      p.vel.x = p.knockV.x * k;
+      p.vel.z = p.knockV.z * k;
+    } else if (this.slideT > 0) {
       this.slideT -= dt;
       const k = Math.max(0, this.slideT / 0.75);
       const v = s.moveSpeed * (1.1 + 1.0 * k);

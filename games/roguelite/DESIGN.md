@@ -60,10 +60,23 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - **Spectre** (fusil à rail, saut phasique) : Lame fantôme / Tireur d'élite.
 - **Ingénieur** (lance-arc, drone-tourelle) : Essaim / Nanites.
 
+## Vestiaire
+Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
+composée librement : tête, visage, corps, pantalon, chaussures, équipement, avec une couleur
+par emplacement. Les tenues s'achètent avec les noyaux (la monnaie des artefacts). Les
+armures et équipements de classe se débloquent en atteignant des étages avec la classe
+(Sentinelle : plastron 5, épaulières 10, exo-armure Bastion 20 ; Spectre : cape, harnais,
+manteau spectral ; Ingénieur : sac d'outils, bras dorsal, exo-châssis ; communs : gilet
+pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les alliés en coop.
+
 ## Combat
 - Arme de classe (munitions infinies) + arme secondaire trouvée (pompe, lance-grenades,
   lance-plasma, mitrailleuse rotative), grenades, glissade, escalade des caisses.
-- Ennemis : 4 archétypes communs + 2 propres à chaque zone, élites à variantes, boss uniques.
+- Ennemis : 15 types par zone, chacun nommé et modélisé pour sa zone. 4 de base (assaut,
+  tireur, volant, lourd), puis deux nouveaux par étage jusqu'à l'étage 6 : kamikaze, tireur
+  d'élite, bouclier, invocateur, chargeur (charge en ligne droite qui projette le joueur), sauteur (bond), mortier
+  (impacts annoncés au sol), soigneur (rayon de soin), essaim (meutes), rôdeur camouflé
+  (invisible de loin), scissipare (se divise en essaim). Élites à variantes, boss uniques.
 
 ## Contrôles
 - Clavier/souris (remappable) : ZQSD/WASD, souris, clic tir, R recharge, Maj sprint,
@@ -104,14 +117,26 @@ tempêtes de rouille, lumières de la colonie et veines de la Dérive côté nui
 étoiles, calculés dans un shader à partir de la direction de vue. **Tyroliennes** : certains
 couloirs sont remplacés par un câble extérieur (pad jaune, montée par une trappe, traversée
 en apesanteur au-dessus de la coque, intouchable pendant le trajet ; désactivables).
+Vue de l'extérieur, Kessler-9 reste une station : modules d'habitat cylindriques sur pylônes
+(certains au-dessus du pont, on passe dessous), couloirs vitrés où l'on aperçoit cadavres,
+sang et quelques ennemis qui errent, ailes de panneaux solaires, radiateurs, paraboles, et les
+ponts inférieurs en gradins.
+
+## Traces de l'abandon
+Sang au sol et aux murs, cadavres (combinaisons d'équipage, de colons ; corps pris dans la
+résine dans la Ruche). Avec parcimonie (1 salle sur 5, quelques traînées dans les couloirs),
+sauf les **réfectoires, cantines et salles de contrôle**, lieux du massacre.
 
 ## Technique
 Tier 3, Three.js + Vite. Niveau en grille (collisions cercle/grille, raycast DDA pour le
 tir), murs en InstancedMesh, pool de lumières ponctuelles, bloom optionnel (qualité).
 SFX synthétisés en WebAudio. Tout est procédural, aucun asset externe.
-Musique procédurale : six morceaux (darksynth, cyberwave, darkwave, synthwave noire,
-industriel, boss) en rotation par étage, couches selon l'intensité, délai, réverbération et
-compression « pompée ». Sauvegardes versionnées (schéma, migrations, copie de secours).
+Musique dynamique : une piste calme (exploration) et une piste énergique (techno,
+darksynth) jouent en continu ; le jeu passe de l'une à l'autre en temps réel (fondu de volume
+et de filtre, piste de combat transposée dans la tonalité de la piste calme). Le menu pause
+permet de choisir chacune des deux (ou la rotation automatique par zone). 10 pistes : Orbite
+basse, Les hôtes, Néon liquide, Veille, Brume de rouille / Nuit de Kessler, Impulsion,
+Surcharge, Dérive, Course contre l'hôte (boss). Sauvegardes versionnées (schéma, migrations, copie de secours).
 Accessoires muraux avec boîtes de collision ; butin des ennemis ramassé automatiquement
 une fois la salle nettoyée.
 

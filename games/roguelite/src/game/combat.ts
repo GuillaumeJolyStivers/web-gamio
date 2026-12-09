@@ -344,6 +344,9 @@ export class Combat {
     if (Math.random() < (e.elite ? 0.3 : 0.042)) this.g.loot.spawnPickup('health', e.pos.x, e.pos.z, 0);
     if (this.g.arsenal.secondary && Math.random() < (e.elite ? 0.3 : 0.072)) this.g.loot.spawnPickup('ammo', e.pos.x + 0.5, e.pos.z, 0);
     if (Math.random() < (e.elite ? 0.25 : 0.04)) this.g.loot.spawnPickup('grenade', e.pos.x - 0.5, e.pos.z, 0);
+    // scissipare : se divise en essaim (l'hôte seul crée les ennemis en coopération)
+    if (e.kind === 'splitter' && !(this.g.coop.isGuest && this.g.coop.active))
+      for (let k = 0; k < 3; k++) this.g.spawnEnemy('swarm', e.pos.x + Math.cos(k * 2.1) * 1.2, e.pos.z + Math.sin(k * 2.1) * 1.2, false);
     if (e.affix === 'volatile') this.g.hazards.blast(e.pos.x, e.pos.z, 3.8, 0.9, e.dmg * 2.2, 0xff5a1f, e.name, false);
     // un kamikaze abattu explose quand même (et blesse ses alliés)
     if (e.kind === 'kamikaze' && e.windup <= 0) this.g.hazards.blast(e.pos.x, e.pos.z, 3.0, 0.2, e.dmg * 0.6, e.shotColor, e.name, true);
