@@ -209,7 +209,10 @@ export class Combat {
       if (s.meleeLifesteal > 0 && dealt > 0) this.heal(dealt * s.meleeLifesteal, false);
       audio.play('meleeHit', w.radius ? 1.1 : 0.9);
       g.hitstop = Math.max(g.hitstop, w.radius ? 0.07 : 0.04);
-      g.trauma = Math.min(1, g.trauma + 0.18);
+      // tremblement d'écran à chaque coup porté : plus fort au marteau et sur plusieurs cibles
+      const base = w.radius ? 0.62 : 0.48;
+      g.trauma = Math.min(1, Math.max(g.trauma, base) + 0.06 * (struck.size - 1));
+      p.kick += w.radius ? 0.035 : 0.02; // à-coup de caméra vers le haut
       g.input.pad.rumble(0.6, 90);
     } else {
       // coup dans un mur : étincelles
