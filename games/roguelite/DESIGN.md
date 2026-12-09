@@ -95,7 +95,8 @@ pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les a
 - Clavier/souris (remappable) : ZQSD/WASD, souris, clic tir, R recharge, Maj sprint,
   C glissade, Espace saut, clic droit visée à la mire (maintenir ou basculer), E capacité,
   G grenade, A(Q)/molette/1-2 arme,
-  F interagir, Tab carte, Échap/P pause, M son. Bouton « Carte » sous la minimap (et clic sur
+  F interagir, Tab carte, L lampe frontale (allumer/éteindre, mémorisé ; aussi dans les
+  options, croix haut à la manette, bouton ✦ en tactile), Échap/P pause, M son. Bouton « Carte » sous la minimap (et clic sur
   la minimap) : grande carte cadrée sur la zone explorée, avec légende et tyroliennes.
 - Tactile : joystick gauche, glisser à droite pour viser, boutons tir/capacité/recharge/
   saut/visée à la mire (◎, bascule), visée assistée légère. Glisser depuis TIR vise en

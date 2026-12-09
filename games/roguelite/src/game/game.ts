@@ -172,6 +172,8 @@ export class Game {
   lampLights: THREE.PointLight[] = [];
   hemi: THREE.HemisphereLight;
   flashlight: THREE.SpotLight;
+  /** Panne de courant à l'étage : lampe plus puissante. */
+  blackout = false;
   muzzleLight: THREE.PointLight;
   clock = new THREE.Timer();
   time = 0;
@@ -391,6 +393,7 @@ export class Game {
     this.input.bindButton($('t-jump'), () => this.input.press('act:jump'));
     this.input.bindButton($('t-pause'), () => this.input.press('act:pause'));
     this.input.bindButton($('t-map'), () => this.input.press('act:map'));
+    this.input.bindButton($('t-light'), () => this.input.press('act:light'));
     // carte en grand : bouton, clic sur la minimap, croix de fermeture
     for (const id of ['b-map', 'minimap', 'b-mapclose']) {
       const el = $(id);
@@ -545,8 +548,8 @@ export class Game {
     this.hemi.groundColor.set('#050508');
     const blackout = plan.modifier?.id === 'blackout';
     this.hemi.intensity = (z.ceiling ? 2.2 : 2.8) * (blackout ? 0.45 : 1);
-    this.flashlight.intensity = blackout ? 120 : 70;
-    this.flashlight.distance = blackout ? 38 : 30;
+    this.blackout = blackout;
+    this.applyFlashlight();
     for (const l of this.lampLights) {
       l.color.set(z.lamp);
       l.intensity = 0;
@@ -1028,7 +1031,24 @@ export class Game {
       this.scene.fog = new THREE.FogExp2('#05070d', 0.05);
       for (const l of this.lampLights) l.intensity = 0;
       this.flashlight.intensity = 0;
-    } else this.flashlight.intensity = 70;
+    } else this.applyFlashlight();
+  }
+
+  /** Lampe frontale : allumée ou éteinte selon le réglage (plus puissante en panne de courant). */
+  applyFlashlight() {
+    const on = this.meta.settings.flashlight !== false;
+    this.flashlight.intensity = on ? (this.blackout ? 120 : 70) : 0;
+    this.flashlight.distance = this.blackout ? 38 : 30;
+    document.body.classList.toggle('lamp-off', !on);
+  }
+
+  toggleFlashlight() {
+    const st = this.meta.settings;
+    st.flashlight = st.flashlight === false;
+    saveMeta(this.meta);
+    this.applyFlashlight();
+    audio.play('torch');
+    this.hud.notify(st.flashlight ? 'Lampe allumée' : 'Lampe éteinte', '#dde8ff', 1.2);
   }
 
   update(dt: number) {
@@ -1047,6 +1067,7 @@ export class Game {
         return;
       }
       if (this.input.wasPressed(K.map, 'act:map')) this.bigMap = !this.bigMap;
+      if (this.input.wasPressed(K.light, 'act:light')) this.toggleFlashlight();
       if (this.input.wasPressed('KeyM')) {
         this.meta.settings.muted = !this.meta.settings.muted;
         audio.setMuted(this.meta.settings.muted);

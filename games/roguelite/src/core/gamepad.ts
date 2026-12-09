@@ -95,7 +95,7 @@ export class Gamepads {
     const lx = axis(gp.axes[0] ?? 0);
     const ly = axis(gp.axes[1] ?? 0);
     this.moveX = lx + (now[15] ? 1 : 0) - (now[14] ? 1 : 0);
-    this.moveY = -ly + (now[12] && map.interact !== 12 ? 1 : 0) - (now[13] ? 1 : 0);
+    this.moveY = -ly + (now[12] && map.interact !== 12 && map.light !== 12 ? 1 : 0) - (now[13] ? 1 : 0);
     const rx = axis(gp.axes[2] ?? 0);
     const ry = axis(gp.axes[3] ?? 0);
     // 2,6 rad/s à fond (avec la sensibilité souris par défaut)
@@ -108,7 +108,7 @@ export class Gamepads {
     if (Math.hypot(lx, ly) < 0.3 || -ly < 0.2) this.sprintLatch = false;
     const want = new Set<string>();
     if (this.sprintLatch) want.add(keys.sprint);
-    for (const a of ['jump', 'crouch', 'reload', 'ability', 'grenade', 'swap', 'interact', 'map', 'pause'] as const) {
+    for (const a of ['jump', 'crouch', 'reload', 'ability', 'grenade', 'swap', 'interact', 'map', 'light', 'pause'] as const) {
       const i = map[a];
       if (i < 0) continue;
       if (now[i]) want.add(keys[a]);

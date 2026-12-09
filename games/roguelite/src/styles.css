@@ -160,6 +160,8 @@ body:has(#screen:not(.on)) #mute { bottom: auto; top: 14px; right: 176px; }
 body.ads #crosshair { opacity: 0; }
 #crosshair { transition: opacity 0.12s; }
 #t-pause { right: 14px; top: 176px; width: 42px; height: 42px; font-size: 12px; }
+#t-light { right: 62px; top: 176px; width: 42px; height: 42px; font-size: 16px; }
+body.lamp-off #t-light { opacity: 0.45; border-style: dashed; }
 #t-map { right: 14px; top: 150px; width: auto; height: 34px; padding: 0 12px; border-radius: 17px; font-size: 12px; letter-spacing: 0.08em; }
 #t-ability { background: conic-gradient(rgba(37, 216, 255, 0.35) calc(var(--cd, 1) * 360deg), rgba(10, 14, 24, 0.5) 0); }
 #t-ability.ready { box-shadow: 0 0 14px rgba(37, 216, 255, 0.8); }
@@ -386,6 +388,7 @@ table.xp tr.total td:last-child { color: var(--good); }
   #topright #minimap { width: 90px; height: 90px; }
   #t-pause { top: 12px; right: 118px; }
   #t-map { top: 12px; right: 168px; }
+  #t-light { top: 12px; right: 262px; }
   #t-fire { bottom: 80px; }
   #t-jump { bottom: 172px; }
   #t-ability { bottom: 104px; }

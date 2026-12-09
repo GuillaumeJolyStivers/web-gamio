@@ -5,7 +5,7 @@ type Sfx =
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
   | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
   | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim'
-  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo';
+  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo' | 'torch';
 
 export interface Vec3 {
   x: number;
@@ -286,6 +286,12 @@ export class Audio {
         this.noise(0.12, 0.7 * v, 'lowpass', 1800, 150, 1);
         this.tone('square', 190, 60, 0.07, 0.14 * v);
         this.tail(0.3, 0.14 * v, 700, 120);
+        break;
+      case 'torch':
+        // interrupteur de la lampe : double clic sec
+        this.noise(0.02, 0.35 * v, 'highpass', 3500, 2500, 1);
+        this.tone('square', 1800, 1400, 0.015, 0.06 * v);
+        this.noise(0.02, 0.25 * v, 'highpass', 2800, 2000, 1, 0.05);
         break;
       case 'servo':
         this.tone('sawtooth', 160, 420, 0.35, 0.1 * v);
