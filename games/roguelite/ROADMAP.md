@@ -203,6 +203,7 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 
 ### v1.9 — Fluidité · *en cours*
 - [x] Plus de gel à la première tyrolienne / première vitre : préchauffage au chargement de l'étage
+- [x] Sous-menu Graphismes : synchro verticale, limiteur d'images, compteur, échelle de rendu, distance, FXAA, effets un par un
 
 ---
 

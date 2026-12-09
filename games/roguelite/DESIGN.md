@@ -151,6 +151,13 @@ Rendu (passe graphique v1.6) :
   vraies sources fleurissent. Qualité « bas » : sans post-traitement, comme avant.
 - Coût mesuré : environ +6 appels de dessin par image (OA, faisceaux, ombres de contact).
 
+**Options → Graphismes…** (sous-menu, appliqué à chaud, mémorisé) : préréglage de qualité,
+échelle de rendu (50–100 %), distance d'affichage (70–150 %) ; synchronisation verticale
+(activée : boucle calée sur l'écran ; désactivée : boucle découplée, le navigateur affiche
+toujours à sa fréquence, sans déchirure) ; limiteur 30/60/90/120/144/165/240 i/s ou illimité ;
+compteur d'images ; style rétro, FXAA, halo (et son intensité), reflets, ombres de contact,
+occlusion ambiante, faisceaux, étalonnage et vignette, grain, densité des particules.
+
 ## Station orbitale
 Baies vitrées et couloirs d'observation sur Thessa-IV en orbite basse : planète, nuages,
 tempêtes de rouille, lumières de la colonie et veines de la Dérive côté nuit, nébuleuse et

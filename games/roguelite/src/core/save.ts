@@ -59,12 +59,43 @@ export interface Settings {
   musicCalm: string; // piste d'exploration choisie (« auto » = rotation par zone)
   musicCombat: string; // piste de combat choisie
   ziplines: boolean; // tyroliennes extérieures à la place de certains couloirs (station)
+  gfx: GfxSettings; // options graphiques détaillées
   flashlight: boolean; // lampe frontale allumée
   autoFire: boolean; // tactile : tir automatique quand un ennemi est sous le réticule
   touchSens: number; // tactile : sensibilité du glisser
   musicVolume: number;
   cosmetic: { weapon: string; hud: string };
 }
+
+/** Options graphiques détaillées (sous-menu « Graphismes »). */
+export interface GfxSettings {
+  /** Synchronisation verticale : boucle calée sur l'écran (sinon découplée). */
+  vsync: boolean;
+  /** Limiteur d'images par seconde (0 = illimité). */
+  fpsCap: number;
+  /** Échelle de la résolution de rendu (× celle du préréglage). */
+  renderScale: number;
+  /** Distance d'affichage (× la distance de la zone). */
+  viewDistance: number;
+  fxaa: boolean;
+  bloom: boolean;
+  bloomStrength: number;
+  reflections: boolean;
+  contactShadows: boolean;
+  ambientOcclusion: boolean;
+  lightShafts: boolean;
+  grading: boolean;
+  grain: boolean;
+  /** Densité des particules (étincelles, débris, poussière). */
+  particles: number;
+  showFps: boolean;
+}
+
+export const DEFAULT_GFX: GfxSettings = {
+  vsync: true, fpsCap: 0, renderScale: 1, viewDistance: 1, fxaa: false, bloom: true, bloomStrength: 1,
+  reflections: true, contactShadows: true, ambientOcclusion: true, lightShafts: true, grading: true, grain: true,
+  particles: 1, showFps: false,
+};
 
 export interface MetaSave {
   v: 1;
@@ -154,7 +185,7 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicCalm: 'auto', musicCombat: 'auto', ziplines: true, flashlight: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
+    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicCalm: 'auto', musicCombat: 'auto', ziplines: true, gfx: { ...DEFAULT_GFX }, flashlight: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
     tutorial: {},
     codex: {},
     logs: [],
@@ -224,7 +255,7 @@ function normalizeMeta(m: MetaSave, d: MetaSave): MetaSave {
     cores: num(m.cores, 0),
     classes,
     best: { ...d.best, ...m.best },
-    settings: { ...st, keys: { ...DEFAULT_KEYS, ...(m.settings?.keys ?? {}) }, padMap: { ...DEFAULT_PAD, ...(m.settings?.padMap ?? {}) }, touchLayout: { ...(m.settings?.touchLayout ?? {}) }, cosmetic: { ...d.settings.cosmetic, ...(m.settings?.cosmetic ?? {}) } },
+    settings: { ...st, keys: { ...DEFAULT_KEYS, ...(m.settings?.keys ?? {}) }, padMap: { ...DEFAULT_PAD, ...(m.settings?.padMap ?? {}) }, touchLayout: { ...(m.settings?.touchLayout ?? {}) }, cosmetic: { ...d.settings.cosmetic, ...(m.settings?.cosmetic ?? {}) }, gfx: { ...DEFAULT_GFX, ...(m.settings?.gfx ?? {}) } },
     tutorial: { ...m.tutorial },
     codex: { ...m.codex },
     logs: [...(m.logs ?? [])],

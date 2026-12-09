@@ -420,6 +420,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
       shafts.setColorAt(k, lampColors[k]);
     });
     shafts.renderOrder = 2;
+    shafts.name = 'gfx-shafts';
     group.add(shafts);
   }
   // Lampadaires en surface
