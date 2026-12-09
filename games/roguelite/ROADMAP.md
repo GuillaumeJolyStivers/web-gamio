@@ -392,6 +392,19 @@ beaucoup plus de détail et de vie.
 - Playwright sur le Berceau et la Cité, coopération.
 - Bible, DESIGN et ROADMAP complets, captures. Mise en ligne de la 2.0.
 
+**Points à corriger** (signalés en jeu)
+- [ ] **Station orbitale : éléments extérieurs qui flottent dans le vide.** Vus par les vitres et depuis
+  les tyroliennes, des modules de couloir vitrés (avec leurs ennemis) et des ailes de panneaux solaires ne
+  sont rattachés à rien. Pistes relevées dans `world/exterior.ts` :
+  - les ailes solaires placées hors du pont (60 % des cas) n'ont aucun mât ni poutre vers la station ;
+  - un couloir entre deux modules de hauteurs différentes est posé à la hauteur du plus haut : son autre
+    extrémité flotte au-dessus du module bas ;
+  - les pylônes des modules autour du pont descendent vers des ponts inférieurs qui ne sont pas forcément
+    sous eux.
+  Correction attendue : tout élément extérieur est relié à la coque, à un module ou à une poutre
+  (attaches, rampes ou coudes pour les couloirs, poutres d'ancrage pour les ailes), vérifiée sur plusieurs
+  graines.
+
 **Décisions prises**
 1. **La Cité** : la cité d'une civilisation disparue, attaquée par la Dérive. Les mineurs du forage 7 ont
    percé un de ses murs et libéré la cause de sa chute. Des bio-ordinateurs, amas de Dérive, semblent
