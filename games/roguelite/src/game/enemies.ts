@@ -53,6 +53,19 @@ const KINDS: Record<EnemyKind, KindDef> = {
   boss: { hp: 1800, speed: 2.4, dmg: 12, range: 40, cd: 2.2, radius: 1.6, bodyY: 3, bodyR: 2.0, headY: 3, headR: 0.75, headF: 1.0, hover: 0, prefer: 12, cores: 60 },
 };
 
+/** Ajustements de hitbox par zone, pour les modèles dont la silhouette diffère. */
+const HITBOX_FIT: Record<string, Partial<KindDef>> = {
+  'colonie:heavy': { bodyY: 1.1, bodyR: 1.0, headY: 1.5, headR: 0.4, headF: -0.25 },
+  'colonie:charger': { bodyY: 0.8, bodyR: 0.75, headY: 1.2, headR: 0.32, headF: -0.3 },
+  'station:mortar': { bodyY: 0.75, bodyR: 0.6, headY: 1.25, headR: 0.22, headF: 0.2 },
+  'station:kamikaze': { bodyY: 0.55, bodyR: 0.6, headY: 0.95, headR: 0.18, headF: 0.35 },
+  'ruche:shielder': { bodyY: 0.9, bodyR: 0.95, headY: 0.9, headR: 0.22, headF: 0.9 },
+  'ruche:sniper': { bodyY: 0.9, bodyR: 0.4, headY: 1.6, headR: 0.3, headF: 0.25 },
+  'station:splitter': { bodyY: 1.0, bodyR: 0.9, headY: 1.0, headR: 0.3, headF: 0 },
+  'colonie:splitter': { bodyY: 1.25, bodyR: 0.8, headY: 2.0, headR: 0.32, headF: 0.1 },
+  'station:healer': { bodyY: 1.0, bodyR: 0.45, headY: 1.7, headR: 0.22, headF: 0 },
+};
+
 export type Affix = 'blinde' | 'rapide' | 'volatile' | 'regen' | 'miroir';
 
 export const AFFIXES: Record<Affix, { name: string; color: number; desc: string }> = {
@@ -177,6 +190,9 @@ export class Enemy {
     // colons de la colonie (contaminé, piégé) : humanoïdes voûtés, pas des rampants au ras du sol
     if (zone.style === 'colonie' && (kind === 'rusher' || kind === 'kamikaze'))
       this.def = { ...this.def, bodyY: 1.2, bodyR: 0.52, headY: kind === 'rusher' ? 1.7 : 1.74, headR: 0.24, headF: kind === 'rusher' ? 0.34 : 0.19 };
+    // zones de touche des modèles propres à une zone (engins, créatures basses…)
+    const fit = HITBOX_FIT[`${zone.style}:${kind}`];
+    if (fit) this.def = { ...this.def, ...fit };
     this.scale = elite && kind !== 'boss' ? 1.2 : 1;
     this.maxHp = this.hp = this.def.hp * hpMult * (elite && kind !== 'boss' ? 2.6 : 1);
     this.dmg = this.def.dmg * dmgMult * (elite && kind !== 'boss' ? 1.3 : 1);
