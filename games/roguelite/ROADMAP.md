@@ -211,6 +211,7 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 1. **Le Berceau**, un hub 3D navigable qui remplace les menus et porte des mises en scène narratives.
 2. **La Cité souterraine**, quatrième environnement de run.
 3. **Narration environnementale** renforcée dans toutes les zones (échos, vignettes, inscriptions, journaux).
+4. **Refonte graphique des personnages** : opérateurs, PNJ du Berceau, figurants et échos.
 
 Développement sur la branche, contenu masqué tant qu'il est incomplet, **une seule mise en ligne en 2.0**.
 
@@ -279,6 +280,38 @@ Réalisé (tout est derrière des drapeaux de développement, `?dev=hub,story` o
   une piste après la 2.0.
 - Budget : moins de 150 appels de dessin, chargement de moins de 2 s, préchauffage.
 - *Fin* : boucle Berceau → run → mort → réveil en cuve → Berceau jouable sans passer par les menus.
+
+#### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau
+Menée en parallèle de l'étape 3 ; terminée avant les mises en scène de l'étape 6, dont les gros plans
+reposent sur elle. Le style reste low-poly PS1 (sommets accrochés, textures basse résolution), mais avec
+beaucoup plus de détail et de vie.
+- **Opérateurs (joueur et coopération)** :
+  - nouveau modèle articulé (épaules, coudes, genoux, mains) ; volumes biseautés au lieu de cubes,
+    plaques d'armure superposées, câbles et sangles ;
+  - textures peintes procédurales : usure, éclats, numéro de série de la Réplique, marquages de classe ;
+  - matériaux distincts (tissu, polymère, métal) et détails émissifs (visière, joints, batterie) ;
+  - les quatre classes gardent leur silhouette propre ; toutes les pièces du vestiaire refaites sur le
+    nouveau modèle, tenues sauvegardées conservées ;
+  - mains et avant-bras de la vue subjective raccords avec le modèle.
+- **Animation** : squelette procédural (marche, course, saut, recul du tir, mort, poses de cinématique),
+  pieds posés au sol, respiration et balancement au repos, transitions fondues.
+- **PNJ du Berceau** :
+  - **Superviseure Odile Varn** : uniforme de la Corporation, posture rigide, visage modélisé aux
+    expressions retenues (froideur), clignements, lèvres synchronisées sur les sous-titres ;
+  - **Pell** : vieux mécanicien voûté, combinaison tachée, lunettes de soudure, outils à la ceinture,
+    gestes amples ; travaille au pupitre de la cuve ;
+  - **drone d'Intendance** : corps flottant, bras manipulateurs, écran-visage à pictogrammes ;
+  - **Répliques en cuve** : copies en cours d'impression (ossature, chair en formation, copie achevée),
+    liquide et lueur de la cuve.
+- **Vie des PNJ** : routines d'ambiance (Pell répare, Varn consulte ses rapports, le drone fait sa ronde),
+  regard qui suit le joueur, réaction à l'approche, gestes pendant les répliques.
+- **Cinématiques** : modèles qui tiennent le gros plan ; éclairage de portrait (lumière clé, contre-jour).
+- **Reprise ailleurs** : échos holographiques, colons et équipages des vignettes et des cadavres sur le
+  nouveau modèle.
+- **Technique** : tout reste procédural (aucun asset externe, jeu sous 20 Mo) ; géométrie fusionnée par
+  personnage, matériaux partagés, deux niveaux de détail ; budget de triangles par personnage tenu sur
+  mobile.
+- *Fin* : captures avant/après validées ; Playwright, coopération et performances mobiles au vert.
 
 #### Étape 4 — La Cité souterraine (zone 4)
 - Déblocage : vaincre le boss de l'étage 5 de la Ruche.
