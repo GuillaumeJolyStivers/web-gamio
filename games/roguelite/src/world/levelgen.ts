@@ -540,16 +540,18 @@ function tryGenerate(opts: GenOptions): Level | null {
     return rng.shuffle(out);
   };
   const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...(opts.extraKinds ?? [])];
+  // plus de variété dès les premiers étages : volants et ennemis de zone dès l'étage 1,
+  // lourds dès l'étage 2
   const weight = (k: EnemyKind) => {
     const f = opts.floor;
-    if (opts.extraKinds?.includes(k)) return f >= 3 ? 7 + f * 0.8 : f >= 2 ? 5 : 0;
-    if (k === 'rusher') return 34;
-    if (k === 'gunner') return 34;
-    if (k === 'flyer') return f >= 2 ? 18 + f : 0;
-    if (k === 'heavy') return f >= 3 ? 6 + f * 1.5 : 0;
+    if (opts.extraKinds?.includes(k)) return f >= 3 ? 9 + f * 0.8 : f >= 2 ? 8 : 5;
+    if (k === 'rusher') return 30;
+    if (k === 'gunner') return 30;
+    if (k === 'flyer') return f >= 2 ? 18 + f : 12;
+    if (k === 'heavy') return f >= 2 ? 6 + f * 1.5 : 0;
     return 0;
   };
-  const density = Math.min(0.22, 0.09 + opts.floor * 0.012);
+  const density = Math.min(0.28, 0.12 + opts.floor * 0.014);
   const eliteChance = Math.min(0.45, 0.06 + opts.floor * 0.012);
   const pickups: PickupSpawn[] = [];
   for (const r of rooms) {
@@ -566,9 +568,16 @@ function tryGenerate(opts: GenOptions): Level | null {
     if (r.type === 'loot') count = Math.max(1, Math.floor(count * 0.6));
     if (r.type === 'exit') count = Math.max(2, count);
     if (r.type === 'vault') count = Math.max(2, Math.floor(count * 0.8));
+    const used = new Set<EnemyKind>();
     for (let n = 0; n < count && free.length > 2; n++) {
       const c = free.pop()!;
-      const kind = rng.chance(opts.rusherBias ?? 0) ? 'rusher' : rng.weighted(kinds, weight);
+      let kind = rng.chance(opts.rusherBias ?? 0) ? 'rusher' : rng.weighted(kinds, weight);
+      // groupes mixtes : au-delà de deux ennemis, on évite une salle d'un seul type
+      if (n >= 2 && used.size === 1 && used.has(kind)) {
+        const others = kinds.filter(k => !used.has(k) && weight(k) > 0);
+        if (others.length) kind = rng.weighted(others, weight);
+      }
+      used.add(kind);
       spawns.push({ ...at(c), kind, elite: r.type === 'vault' ? n < 2 : rng.chance(eliteChance * (opts.eliteMult ?? 1)), room: r.id });
     }
     if (r.type === 'loot' && free.length > 3) {
@@ -589,7 +598,7 @@ function tryGenerate(opts: GenOptions): Level | null {
     }
   }
   // plafond de performance : au-delà, on garde les élites et on retire des ennemis communs
-  const MAX_ENEMIES = 60;
+  const MAX_ENEMIES = 72;
   while (spawns.length > MAX_ENEMIES) {
     const commons = spawns.map((sp, idx) => (sp.elite ? -1 : idx)).filter(idx => idx >= 0);
     if (!commons.length) break;

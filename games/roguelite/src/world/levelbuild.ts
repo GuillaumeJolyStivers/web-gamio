@@ -6,6 +6,7 @@ import { buildDecor, wallFaces, type Decor } from './decor';
 import { crateTexture, floorTexture, glowSprite, overlayTexture, skyTexture, wallTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { themeById, type RoomTheme } from '../data/themes';
+import { buildGore } from './gore';
 import { archModel, centerModel, crateModel, pillarModel, propModel, propTextures, type MatKey, type Part } from './props';
 
 export interface LevelVisuals {
@@ -510,6 +511,8 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   }
 
   const decor = buildDecor(level, zone, group, rng, track, dust);
+  // traces de l'abandon : sang et cadavres (tirage séparé)
+  buildGore({ level, style, group, rng: new Rng(seed ^ 0x6b1d), track, themeOfRoom });
   // animation des matériaux de thème : voyants clignotants, fluides pulsants
   const baseUpdate = decor.update.bind(decor);
   const blinkBase = blinkMats.map(m => m.color.clone());

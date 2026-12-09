@@ -15,7 +15,7 @@ import { padButtonName } from '../core/gamepad';
 import { applyTouchLayout, editTouchLayout } from './touchLayout';
 import { audio } from '../core/audio';
 import { keyName } from './keys';
-import { music } from '../core/music';
+import { music, CALM_TRACKS, COMBAT_TRACKS, trackLabel } from '../core/music';
 import type { Stats } from '../core/stats';
 
 const screen = document.getElementById('screen')!;
@@ -813,7 +813,11 @@ export class Menus {
         <h1>Pause</h1>
         <p class="sub">${esc(g.zone.name)} — étage ${run.floor} · ${formatTime(run.stats.time)}</p>
         <div class="statline">${statSummary(g.stats)}</div>
-        ${music.current ? `<p class="sub">♪ ${esc(music.current)}</p>` : ''}
+        <div class="music-pick">
+          <label>♪ Exploration <select id="m-calm">${['auto', ...CALM_TRACKS].map(id => `<option value="${id}" ${g.meta.settings.musicCalm === id ? 'selected' : ''}>${id === 'auto' ? 'Automatique (selon la zone)' : esc(trackLabel(id))}</option>`).join('')}</select></label>
+          <label>♪ Combat <select id="m-combat">${['auto', ...COMBAT_TRACKS].map(id => `<option value="${id}" ${g.meta.settings.musicCombat === id ? 'selected' : ''}>${id === 'auto' ? 'Automatique (selon la zone)' : esc(trackLabel(id))}</option>`).join('')}</select></label>
+          <small id="m-now">${esc(music.current)}</small>
+        </div>
         <div class="menu-col">
           <button class="btn primary" id="b-resume">Reprendre</button>
           <button class="btn" id="b-opt">Options</button>
@@ -826,6 +830,18 @@ export class Menus {
       g.resume();
     };
     this.bind('#b-resume', resume);
+    // choix des pistes : appliqué tout de suite, en fondu, et conservé
+    for (const id of ['m-calm', 'm-combat']) {
+      document.getElementById(id)?.addEventListener('change', () => {
+        const st = g.meta.settings;
+        st.musicCalm = (document.getElementById('m-calm') as HTMLSelectElement).value;
+        st.musicCombat = (document.getElementById('m-combat') as HTMLSelectElement).value;
+        saveMeta(g.meta);
+        music.choose(st.musicCalm, st.musicCombat);
+        const now = document.getElementById('m-now');
+        if (now) now.textContent = music.current;
+      });
+    }
     this.bind('#b-opt', () => this.options(() => this.pause()));
     this.bind('#b-quit', () => {
       g.quitToTitle();

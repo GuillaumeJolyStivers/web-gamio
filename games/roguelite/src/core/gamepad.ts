@@ -183,6 +183,12 @@ export class Gamepads {
       cur.dispatchEvent(new Event('input', { bubbles: true }));
       return;
     }
+    // liste déroulante : gauche / droite changent d'option
+    if (dx && cur instanceof HTMLSelectElement) {
+      cur.selectedIndex = Math.min(cur.options.length - 1, Math.max(0, cur.selectedIndex + dx));
+      cur.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
     const r0 = cur.getBoundingClientRect();
     const cx = r0.left + r0.width / 2;
     const cy = r0.top + r0.height / 2;

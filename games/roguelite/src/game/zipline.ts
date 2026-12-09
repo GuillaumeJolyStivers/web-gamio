@@ -6,6 +6,8 @@ import type { ZoneDef } from '../data/zones';
 import { Rng, clamp } from '../core/rng';
 import { audio } from '../core/audio';
 import { spaceDome } from '../world/space';
+import { buildExterior, type Exterior } from '../world/exterior';
+import { disposeEnemyModel } from './enemyModels';
 import { EYE } from './constants';
 
 // Tyroliennes extérieures (station) : certains couloirs sont remplacés par un câble tendu
@@ -43,11 +45,14 @@ export class Ziplines {
   private roofY = 0;
   private padGlow: THREE.MeshBasicMaterial | null = null;
   private lamps: THREE.MeshBasicMaterial | null = null;
+  exterior: Exterior | null = null;
 
   constructor(private g: Game) {}
 
   clear() {
     this.g.scene.remove(this.group);
+    for (const em of this.exterior?.enemies ?? []) disposeEnemyModel(em);
+    this.exterior = null;
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
     this.group = new THREE.Group();
@@ -103,15 +108,11 @@ export class Ziplines {
     const roof = new THREE.Mesh(roofGeo, hullMat);
     roof.position.set(W / 2, this.roofY, H / 2);
     grp.add(roof);
-    // bord de la coque : flanc qui descend vers le vide
-    const skirtGeo = this.track(new THREE.BoxGeometry(W + 24, 6, 0.4));
-    const skirtMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2a3240, metalness: 0.7, roughness: 0.5 }));
-    for (const [x, z, r] of [[W / 2, -12, 0], [W / 2, H + 12, 0], [-12, H / 2, Math.PI / 2], [W + 12, H / 2, Math.PI / 2]] as const) {
-      const sk = new THREE.Mesh(skirtGeo, skirtMat);
-      sk.position.set(x, this.roofY - 3, z);
-      sk.rotation.y = r;
-      grp.add(sk);
-    }
+    // --- Superstructure : les autres étages de la station, visibles depuis l'extérieur
+    const ext = buildExterior(W, H, this.roofY, rng, t => this.track(t), this.lines, zone, hullMat);
+    this.exterior = ext;
+    ext.group.visible = false; // rendu seulement pendant une traversée
+    grp.add(ext.group);
     // greebles : modules, radiateurs, panneaux solaires, antennes, feux de position
     const metal = this.track(new THREE.MeshStandardMaterial({ color: 0x6a7588, metalness: 0.3, roughness: 0.5 }));
     const solar = this.track(new THREE.MeshStandardMaterial({ color: 0x1a2a6a, emissive: 0x0a1440, metalness: 0.9, roughness: 0.2 }));
@@ -265,6 +266,10 @@ export class Ziplines {
       r.out = out;
       if (this.dome) this.dome.visible = out;
       if (this.sun) this.sun.visible = out;
+      if (this.exterior) this.exterior.group.visible = out;
+      // dehors, on voit loin : les étages voisins de la station
+      g.camera.far = out ? 520 : g.cullDist + 15;
+      g.camera.updateProjectionMatrix();
       audio.play(out ? 'doorOpen' : 'doorLock', 0.7);
       if (out) audio.play('dash', 0.5);
     }
@@ -281,8 +286,11 @@ export class Ziplines {
     if (r.s >= r.total - 0.01) {
       this.ride = null;
       this.fogMul = 1;
+      g.camera.far = g.cullDist + 15;
+      g.camera.updateProjectionMatrix();
       if (this.dome) this.dome.visible = false;
       if (this.sun) this.sun.visible = false;
+      if (this.exterior) this.exterior.group.visible = false;
       p.pos.y = 0;
       p.onGround = true;
       p.landDip = 0.18;
@@ -292,6 +300,8 @@ export class Ziplines {
   }
 
   animate(t: number) {
+    // l'extérieur ne s'anime que s'il est visible
+    if (this.ride?.out) this.exterior?.update(t);
     if (this.lamps) this.lamps.color.setHex(Math.sin(t * 3) > 0.6 ? 0xff2030 : 0x300508);
     this.group.traverse(o => {
       if (o.name === 'zipHandle') o.rotation.y = t * 1.5;

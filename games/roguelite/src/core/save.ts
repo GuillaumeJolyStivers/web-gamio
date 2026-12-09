@@ -55,6 +55,8 @@ export interface Settings {
   threats: boolean;
   aimToggle: boolean; // visée à la mire : basculer au lieu de maintenir
   retro: boolean; // style PS1 : tremblement des sommets et tramage
+  musicCalm: string; // piste d'exploration choisie (« auto » = rotation par zone)
+  musicCombat: string; // piste de combat choisie
   ziplines: boolean; // tyroliennes extérieures à la place de certains couloirs (station)
   autoFire: boolean; // tactile : tir automatique quand un ennemi est sous le réticule
   touchSens: number; // tactile : sensibilité du glisser
@@ -146,7 +148,7 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, ziplines: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
+    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicCalm: 'auto', musicCombat: 'auto', ziplines: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
     tutorial: {},
     codex: {},
     logs: [],

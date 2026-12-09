@@ -432,3 +432,9 @@ body.pad #screen :focus { outline: 2px solid #25d8ff; outline-offset: 2px; box-s
 .coop-step { margin: 10px 0; }
 .coop-step p { margin: 4px 0 6px; opacity: 0.85; }
 .coop-err { color: #ff5a6e; min-height: 1.2em; }
+
+/* ---------- Choix des musiques (pause) */
+.music-pick { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; font-size: 13px; }
+.music-pick label { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--dim); }
+.music-pick select { flex: 1; max-width: 320px; font: 13px var(--mono); background: #070b12; color: #dfe8f5; border: 1px solid var(--line); padding: 5px 6px; }
+.music-pick small { color: var(--dim); opacity: 0.8; }
