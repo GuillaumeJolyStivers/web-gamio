@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TITAN_LORE, titanKey, type TitanEntry } from '../data/titan';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -405,6 +406,20 @@ export class Game {
     this.meta.runs++;
     saveMeta(this.meta);
     this.loadFloor();
+    if (classId === 'juggernaut') this.unlockTitan('fiche');
+  }
+
+  /** Entrée du codex « Programme Titan » (lore du Juggernaut). Renvoie true si elle est nouvelle. */
+  unlockTitan(id: TitanEntry['id']): boolean {
+    const meta = this.meta;
+    meta.logs = meta.logs ?? [];
+    const key = titanKey(id);
+    if (meta.logs.includes(key)) return false;
+    meta.logs.push(key);
+    saveMeta(meta);
+    const t = TITAN_LORE.find(x => x.id === id)!;
+    this.hud.notify(`<b>Codex :</b> ${t.title}`, '#ff6b3d', 4);
+    return true;
   }
 
   continueRun(run: RunSave) {
@@ -830,7 +845,7 @@ export class Game {
 
   /** Repères de la carte : salles spéciales, téléporteurs, cible marquée. */
   mapMarks() {
-    const col: Record<string, string> = { shop: '#ffd166', challenge: '#ff3355', altar: '#b44dff', terminal: '#25d8ff', teleport: '#7df9ff' };
+    const col: Record<string, string> = { shop: '#ffd166', challenge: '#ff3355', altar: '#b44dff', terminal: '#25d8ff', teleport: '#7df9ff', wreck: '#ff6b3d' };
     const out = this.ev.items.filter(i => !i.used).map(i => ({ x: i.x, z: i.z, color: col[i.kind] }));
     out.push(...this.coop.mapMarks());
     for (const z of this.zip.lines) out.push({ x: z.a.x, z: z.a.z, color: '#ffb400' }, { x: z.b.x, z: z.b.z, color: '#ffb400' });
@@ -895,7 +910,7 @@ export class Game {
     if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', 'PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.');
     if (this.floorT > 30) t.hint('map', `<kbd>${keyName(this.meta.settings.keys.map)}</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.`, 'Bouton <b>▦</b> : carte complète de l\'étage.');
     if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
-    if (this.ev.items.some(i => i.kind !== 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 8)) t.hint('special', 'Salle spéciale ! Boutique (payée en noyaux de run), défi (vagues contre un implant), autel (pacte risqué) ou terminal (carte + journal). Approchez et interagissez.');
+    if (this.ev.items.some(i => i.kind !== 'teleport' && i.kind !== 'wreck' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 8)) t.hint('special', 'Salle spéciale ! Boutique (payée en noyaux de run), défi (vagues contre un implant), autel (pacte risqué) ou terminal (carte + journal). Approchez et interagissez.');
     if (this.zip.lines.some(z => Math.hypot(z.a.x - this.p.pos.x, z.a.z - this.p.pos.z) < 6 || Math.hypot(z.b.x - this.p.pos.x, z.b.z - this.p.pos.z) < 6)) t.hint('zipline', 'Tyrolienne extérieure : ce passage n\'a pas de couloir. Interagissez avec le pad jaune pour traverser par l\'extérieur de la station.');
     if (this.ev.items.some(i => i.kind === 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 6)) t.hint('teleport', 'Téléporteur : il relie deux salles éloignées de l\'étage. Marchez dessus.');
     if (this.ev.plan.modifier) t.hint('modifier', 'Événement d\'étage actif (en jaune sous l\'objectif) : il change les règles mais rapporte plus d\'XP.');

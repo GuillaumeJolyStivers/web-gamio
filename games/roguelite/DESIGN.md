@@ -63,7 +63,11 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
   puissance lourde : 175 PV, 30 % d'armure, 3 PV/s, 20 % de vol de vie au corps à corps.
   Rapide (7,4 m/s) mais avec beaucoup d'inertie (accélération 4,5 contre 14). Les coups
   frappent tous les ennemis dans un cône devant soi et repoussent les petits ; les boucliers
-  frontaux ne les arrêtent pas. Arme alternative (niv. 12) : marteau sismique Ruine, plus
+  frontaux ne les arrêtent pas.
+  Lore en jeu (codex « Programme Titan », 3 entrées) : fiche technique au premier
+  déploiement d'un Juggernaut ; journal de l'équipe de démolition du forage 7 sur un terminal
+  de la Colonie (après deux journaux lus) ; épave Titan vide, affaissée contre une paroi, dans
+  la Ruche (40 % des étages non-boss dès l'étage 2, même tirage en coop). Arme alternative (niv. 12) : marteau sismique Ruine, plus
   lent, onde de choc au sol (rayon 2,6 m, épargne les volants). Capacité *Rotor de siège* :
   le gantelet se déploie en mitrailleuse rotative pendant 3 s (× puissance de capacité),
   la réponse aux ennemis volants. Clé de voûte *Inarrêtable* : ignore les projections.
