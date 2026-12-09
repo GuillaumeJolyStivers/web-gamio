@@ -231,7 +231,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, meta: MetaSave, events: GameEvents) {
     this.meta = meta;
     this.events = events;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
@@ -319,7 +319,8 @@ export class Game {
       this.composer = null;
       this.bloom = null;
     } else {
-      this.composer = new EffectComposer(this.renderer);
+      // le stencil sert aux baies vitrées de la station (vue sur l'extérieur)
+      this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true }));
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q === 'haut' ? 0.62 : 0.5, 0.4, 0.7);
       this.composer.addPass(this.bloom);

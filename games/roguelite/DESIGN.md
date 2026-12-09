@@ -135,6 +135,18 @@ Vue de l'extérieur, Kessler-9 reste une station : modules d'habitat cylindrique
 sang et quelques ennemis qui errent, ailes de panneaux solaires, radiateurs, paraboles, et les
 ponts inférieurs en gradins.
 
+**Cohérence des vitres** (règles de génération) : une baie vitrée n'est posée que sur la coque,
+c'est-à-dire un mur derrière lequel il n'y a plus que du mur plein jusqu'au bord de la carte
+(50 à 60 vitres par étage). La superstructure ci-dessus existe à chaque étage de la station,
+pas seulement pendant les tyroliennes : par les vitres, on voit la coque du pont courant
+(plancher et avant-toit taillés à la forme réelle de l'étage, rebord de 1 m, feux de position),
+les modules, couloirs vitrés, ailes solaires et ponts inférieurs, avec Thessa-IV derrière
+(horizon relevé dans les vitres). Rendu : chaque vitre pose un masque de stencil puis le fond
+spatial à profondeur infinie ; l'extérieur, éclairé par un soleil précalculé (insensible aux
+lumières intérieures et au brouillard), n'est dessiné que dans ce masque, avec la vraie
+parallaxe. Il n'est rendu que si une vitre proche est dans le champ (la caméra voit alors
+jusqu'à 330 m). En tyrolienne, le masque est levé et l'extérieur se voit en entier.
+
 ## Traces de l'abandon
 Sang au sol et aux murs, cadavres (combinaisons d'équipage, de colons ; corps pris dans la
 résine dans la Ruche). Avec parcimonie (1 salle sur 5, quelques traînées dans les couloirs),

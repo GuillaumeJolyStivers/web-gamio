@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CELL, Cell, cellAt, type Level } from './levelgen';
 import type { ZoneDef } from '../data/zones';
 import type { Rng } from '../core/rng';
-import { spaceMaterial, updateSpace } from './space';
+import { PORTAL_ORDER, portalMaskMaterial, spaceMaterial, updateSpace } from './space';
 
 // Décors d'identité par zone : hublots et balises (station), tempête et mâts (colonie),
 // œufs, vrilles et flaques bioluminescentes (ruche). Rien ici n'a de collision.
@@ -11,6 +11,8 @@ export interface Decor {
   update(t: number, dt: number, eye: THREE.Vector3): void;
   /** Multiplicateur de densité du brouillard (rafales de la tempête). */
   fogMul: number;
+  /** Centres des baies vitrées (station) : l'extérieur n'est rendu que si l'une est en vue. */
+  windows: THREE.Vector3[];
 }
 
 interface Face {
@@ -60,6 +62,7 @@ export function buildDecor(
   const updaters: ((t: number, dt: number, eye: THREE.Vector3) => void)[] = [];
   const decor: Decor = {
     fogMul: 1,
+    windows: [],
     update(t, dt, eye) {
       for (const u of updaters) u(t, dt, eye);
     },
@@ -79,13 +82,16 @@ export function buildDecor(
   };
 
   if (zone.style === 'station') {
-    // --- Baies vitrées donnant sur Thessa-IV (seulement sur les murs extérieurs)
+    // --- Baies vitrées : uniquement sur la coque, c'est-à-dire un mur derrière lequel il n'y a
+    // plus que du mur plein jusqu'au bord de la carte. Par elles on voit Thessa-IV et le reste
+    // de la station (modules, couloirs vitrés, ailes solaires, ponts inférieurs).
     const outside = (f: Face) => {
-      const ci = Math.floor(f.x / CELL - f.nx * 0.5);
-      const cj = Math.floor(f.z / CELL - f.nz * 0.5);
-      for (let k = 0; k < 3; k++) {
-        const c = cellAt(level, ci - f.nx * k, cj - f.nz * k);
-        if (c !== Cell.Wall) return false;
+      let ci = Math.floor(f.x / CELL - f.nx * 0.5);
+      let cj = Math.floor(f.z / CELL - f.nz * 0.5);
+      while (ci >= 0 && cj >= 0 && ci < level.w && cj < level.h) {
+        if (cellAt(level, ci, cj) !== Cell.Wall) return false;
+        ci -= f.nx;
+        cj -= f.nz;
       }
       return true;
     };
@@ -93,7 +99,8 @@ export function buildDecor(
     const roomWin = roomFaces.filter(f => outside(f) && rng.chance(0.3));
     // couloirs d'observation : des sections entières sont vitrées
     const corrWin = corrFaces.filter(f => (Math.floor(f.x / (CELL * 3)) + Math.floor(f.z / (CELL * 3)) + (rng.chance(0.2) ? 1 : 0)) % 2 === 0);
-    const glassMat = track(spaceMaterial(1));
+    const glassMat = track(spaceMaterial(1, THREE.FrontSide, new THREE.Matrix3(), true));
+    const maskMat = track(portalMaskMaterial());
     const frameMat = track(new THREE.MeshStandardMaterial({ color: 0x141a26, metalness: 0.8, roughness: 0.35 }));
     const roomH = Math.min(2.6, wallH - 1.2);
     const winGeo = track(new THREE.PlaneGeometry(CELL - 0.5, roomH));
@@ -101,6 +108,13 @@ export function buildDecor(
     const all = [...roomWin.map(f => ({ f, corr: false })), ...corrWin.map(f => ({ f, corr: true }))];
     const winsR = instanced(winGeo, glassMat, roomWin.length);
     const winsC = instanced(corrGeo, glassMat, corrWin.length);
+    // chaque vitre est rendue deux fois : masque (stencil) puis fond spatial à l'infini
+    const maskR = instanced(winGeo, maskMat, roomWin.length);
+    const maskC = instanced(corrGeo, maskMat, corrWin.length);
+    maskR.instanceMatrix = winsR.instanceMatrix;
+    maskC.instanceMatrix = winsC.instanceMatrix;
+    maskR.renderOrder = maskC.renderOrder = PORTAL_ORDER.mask;
+    winsR.renderOrder = winsC.renderOrder = PORTAL_ORDER.fill;
     // cadres : linteau, allège et montants
     const barGeo = track(new THREE.BoxGeometry(1, 1, 1));
     const bars = instanced(barGeo, frameMat, all.length * 4);
@@ -112,6 +126,7 @@ export function buildDecor(
       const yc = corr ? 0.55 + hgt / 2 : 0.9 + hgt / 2;
       if (corr) place(winsC, kc++, f.x + f.nx * 0.03, yc, f.z + f.nz * 0.03, f.rotY);
       else place(winsR, kr++, f.x + f.nx * 0.03, yc, f.z + f.nz * 0.03, f.rotY);
+      decor.windows.push(new THREE.Vector3(f.x, yc, f.z));
       const tx = -f.nz; // tangente le long du mur
       const tz = f.nx;
       const ax = Math.abs(tx) > 0.5;
@@ -127,6 +142,7 @@ export function buildDecor(
         place(bars, k * 4 + 2 + q, f.x + f.nx * 0.08 + tx * o, yc, f.z + f.nz * 0.08 + tz * o, 0, sx(0.14, 0.16), hgt, sz(0.14, 0.16));
       }
     });
+    for (const m of [winsR, winsC, maskR, maskC]) m.computeBoundingSphere();
     updaters.push(t => updateSpace(t));
     // --- Conduites au plafond des couloirs
     const pipes: { x: number; z: number; rot: number }[] = [];

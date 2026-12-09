@@ -5,6 +5,7 @@ import type { Zipline } from './levelgen';
 import type { ZoneDef } from '../data/zones';
 import { goreKit } from './gore';
 import { buildEnemyModel, type EnemyModel } from '../game/enemyModels';
+import { PORTAL_ORDER, PORTAL_REF } from './space';
 
 // Extérieur de Kessler-9, vu depuis les tyroliennes : la station reste une station.
 // Modules d'habitat cylindriques reliés par des couloirs vitrés (où l'on aperçoit des
@@ -20,6 +21,30 @@ export interface Exterior {
   corridors: { ax: number; az: number; bx: number; bz: number; y: number }[];
   /** Animation légère (rondes des ennemis, néons qui grésillent). */
   update(t: number): void;
+  /**
+   * Vue par les vitres (true) : rendu limité aux pixels des baies vitrées (stencil), avec la
+   * coque du pont courant ; dehors, sur une tyrolienne (false) : rendu normal.
+   */
+  setPortal(on: boolean): void;
+}
+
+// Éclairage précalculé : l'extérieur ignore les lumières de l'intérieur (et le brouillard).
+const SUN = new THREE.Vector3(60, 45, -50).normalize();
+function bake(geo: THREE.BufferGeometry, base: THREE.ColorRepresentation, amb = 0.26) {
+  const c = new THREE.Color(base);
+  const n = geo.attributes.normal as THREE.BufferAttribute;
+  const out = new Float32Array(n.count * 3);
+  for (let i = 0; i < n.count; i++) {
+    const nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i);
+    const sun = Math.max(0, nx * SUN.x + ny * SUN.y + nz * SUN.z);
+    // reflet orangé de Thessa-IV par en dessous
+    const planet = Math.max(0, -ny) * 0.22;
+    const k = amb + 1.05 * sun;
+    out[i * 3] = c.r * k + planet * 0.9;
+    out[i * 3 + 1] = c.g * k + planet * 0.42;
+    out[i * 3 + 2] = c.b * k + planet * 0.2;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
 }
 
 const tmpM = new THREE.Matrix4();
@@ -53,7 +78,11 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   return t;
 }
 
-export function buildExterior(W: number, H: number, roofY: number, rng: Rng, track: Track, lines: Zipline[], zone: ZoneDef, hullMat: THREE.Material): Exterior {
+/**
+ * `solid(i, j)` : la case appartient-elle au pont courant (sol, caisse…) ? Sert à tailler la coque
+ * vue par les vitres à la forme réelle de l'étage.
+ */
+export function buildExterior(W: number, H: number, roofY: number, rng: Rng, track: Track, lines: Zipline[], zone: ZoneDef, hullMat: THREE.Material, solid: (i: number, j: number) => boolean, cell: number): Exterior {
   const group = new THREE.Group();
   const M = 12;
   const segDist = (x: number, z: number) => {
@@ -72,9 +101,11 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     return true;
   };
 
-  // --- matériaux
-  const metal = track(new THREE.MeshStandardMaterial({ color: 0x7a8496, metalness: 0.35, roughness: 0.55 }));
-  const white = track(new THREE.MeshStandardMaterial({ color: 0xd8dde6, metalness: 0.1, roughness: 0.7 }));
+  // --- matériaux (éclairage précalculé dans les couleurs de sommets)
+  const lit = (map?: THREE.Texture | null) => track(new THREE.MeshBasicMaterial({ map: map ?? null, vertexColors: true, fog: false }));
+  const metal = lit();
+  const white = lit();
+  const hullLit = lit((hullMat as THREE.MeshStandardMaterial).map);
   const solarTex = track(canvasTex(64, 64, g => {
     g.fillStyle = '#0d1a4a';
     g.fillRect(0, 0, 64, 64);
@@ -84,12 +115,12 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     g.fillRect(0, 31, 64, 2);
     g.fillRect(31, 0, 2, 64);
   }));
-  const solar = track(new THREE.MeshStandardMaterial({ map: solarTex, metalness: 0.8, roughness: 0.25, emissive: 0x050a22 }));
-  const glass = track(new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.16, metalness: 0.9, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide }));
-  const strip = track(new THREE.MeshBasicMaterial({ color: 0xbfe6ff }));
-  const stripRed = track(new THREE.MeshBasicMaterial({ color: 0xff3344 }));
-  const port = track(new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
-  const floorMat = track(new THREE.MeshStandardMaterial({ color: 0x4a5260, metalness: 0.3, roughness: 0.7, emissive: 0x0a0c10 }));
+  const solar = lit(solarTex);
+  const glass = track(new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const strip = track(new THREE.MeshBasicMaterial({ color: 0xbfe6ff, fog: false }));
+  const stripRed = track(new THREE.MeshBasicMaterial({ color: 0xff3344, fog: false }));
+  const port = track(new THREE.MeshBasicMaterial({ color: 0xffd9a0, fog: false }));
+  const floorMat = lit();
   const hullGeos: THREE.BufferGeometry[] = [];
   const metalGeos: THREE.BufferGeometry[] = [];
   const whiteGeos: THREE.BufferGeometry[] = [];
@@ -284,22 +315,60 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     put(metalGeos, new THREE.CylinderGeometry(0.3, 0.3, 5, 6), m.x, m.y + m.r + 2.5, m.z);
   }
 
-  const mesh = (list: THREE.BufferGeometry[], mat: THREE.Material, order = 0) => {
+  // --- coque du pont courant (vue par les vitres seulement) : dalle de plancher, dalle de
+  // toit débordante et feux de position sur la tranche ; sur une tyrolienne, le toit de
+  // la tyrolienne et ses superstructures prennent le relais
+  const deck = new THREE.Group();
+  const deckHull: THREE.BufferGeometry[] = [];
+  const deckPorts: THREE.BufferGeometry[] = [];
+  // la coque suit la forme de l'étage : une bande par suite de cases occupées, avec un
+  // rebord de 1 m au-delà des murs (plancher en dessous, avant-toit au-dessus)
+  const LIP = 1;
+  const nw = Math.round(W / cell);
+  const nh = Math.round(H / cell);
+  for (let j = 0; j < nh; j++) {
+    let i = 0;
+    while (i < nw) {
+      if (!solid(i, j)) {
+        i++;
+        continue;
+      }
+      const i0 = i;
+      while (i < nw && solid(i, j)) i++;
+      const x0 = i0 * cell - LIP;
+      const x1 = i * cell + LIP;
+      const z0 = j * cell - LIP;
+      const z1 = (j + 1) * cell + LIP;
+      put(deckHull, sizedBox(x1 - x0, 2.6, z1 - z0), (x0 + x1) / 2, -1.36, (z0 + z1) / 2);
+      put(deckHull, sizedBox(x1 - x0, 0.9, z1 - z0), (x0 + x1) / 2, roofY - 0.52, (z0 + z1) / 2);
+      // feux de position sur la tranche, du côté du vide
+      for (const [zz, dz] of [[z0, -1], [z1, 1]] as const) {
+        if (solid(Math.floor((x0 + x1) / 2 / cell), j + dz)) continue;
+        if (rng.chance(0.5)) put(deckPorts, new THREE.BoxGeometry(Math.min(2.4, x1 - x0 - 1), 0.3, 0.1), (x0 + x1) / 2, -0.9, zz + dz * 0.05);
+      }
+    }
+  }
+
+  const mesh = (list: THREE.BufferGeometry[], mat: THREE.Material, base: THREE.ColorRepresentation | null, order = 0, parent: THREE.Object3D = group) => {
     if (!list.length) return;
+    if (base !== null) for (const x of list) bake(x, base);
     const g = track(mergeGeometries(list));
     for (const x of list) x.dispose();
     const m = new THREE.Mesh(g, mat);
     m.renderOrder = order;
-    group.add(m);
+    parent.add(m);
   };
-  mesh(hullGeos, hullMat);
-  mesh(metalGeos, metal);
-  mesh(whiteGeos, white);
-  mesh(solarGeos, solar);
-  mesh(portGeos, port);
-  mesh(floorGeos, floorMat);
-  mesh(stripGeos, strip);
-  mesh(redGeos, stripRed);
+  mesh(hullGeos, hullLit, 0xaab4c4);
+  mesh(metalGeos, metal, 0x7a8496);
+  mesh(whiteGeos, white, 0xd8dde6);
+  mesh(solarGeos, solar, 0xc8d0ff);
+  mesh(portGeos, port, null);
+  mesh(floorGeos, floorMat, 0x4a5260);
+  mesh(stripGeos, strip, null);
+  mesh(redGeos, stripRed, null);
+  mesh(deckHull, hullLit, 0x9aa4b4, 0, deck);
+  mesh(deckPorts, port, null, 0, deck);
+  group.add(deck);
   // gore (instancié) puis verre en dernier (transparent)
   if (corpses.length) {
     const m = new THREE.InstancedMesh(kit.bodies[0], kit.bodyMat, corpses.length);
@@ -311,13 +380,15 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     splats.forEach((c, k) => m.setMatrixAt(k, tmpM.compose(tmpP.set(c.x, c.y, c.z), tmpQ.setFromEuler(tmpE.set(-Math.PI / 2, 0, c.r)), tmpS.set(c.s, c.s, 1))));
     group.add(m);
   }
-  mesh(glassGeos, glass, 5);
+  for (const m of [kit.bodyMat, kit.floorMats[0]]) m.fog = false;
+  mesh(glassGeos, glass, null, 5);
 
   // --- ennemis qui errent dans les couloirs vitrés (modèles des niveaux, sans IA)
   const kinds = ['rusher', 'gunner', 'heavy'] as const;
   const enemies: EnemyModel[] = [];
   const walkers = enemySpots.map((sp, k) => {
     const em = buildEnemyModel(kinds[k % kinds.length], zone, false);
+    for (const m of [...em.materials, em.glowMat]) m.fog = false;
     em.root.position.set(sp.x, sp.y, sp.z);
     group.add(em.root);
     enemies.push(em);
@@ -340,6 +411,22 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
         em.legs.forEach((l, i) => (l.rotation.x = Math.sin(t * 4 + i * Math.PI) * 0.4));
       }
       stripRed.color.setHex(Math.sin(t * 7) > 0.3 ? 0xff3344 : 0x401018);
+    },
+    setPortal(on: boolean) {
+      deck.visible = on;
+      group.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.material) return;
+        // vitres d'abord (masque + fond), puis l'extérieur, avant les objets transparents
+        const base = (mesh.userData.baseOrder ??= mesh.renderOrder) as number;
+        mesh.renderOrder = on ? PORTAL_ORDER.exterior + (base >= 5 ? 1 : 0) : base;
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          m.stencilWrite = on;
+          m.stencilRef = PORTAL_REF;
+          m.stencilFunc = THREE.EqualStencilFunc;
+          m.stencilWriteMask = 0;
+        }
+      });
     },
   };
 }

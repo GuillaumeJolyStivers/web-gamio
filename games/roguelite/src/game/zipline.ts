@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
 import type { Level, Zipline } from '../world/levelgen';
-import { CELL } from '../world/levelgen';
+import { CELL, Cell } from '../world/levelgen';
 import type { ZoneDef } from '../data/zones';
 import { Rng, clamp } from '../core/rng';
 import { audio } from '../core/audio';
@@ -20,6 +20,8 @@ const tmpQ = new THREE.Quaternion();
 const tmpS = new THREE.Vector3();
 const tmpP = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+const tmpFr = new THREE.Frustum();
+const tmpSph = new THREE.Sphere(new THREE.Vector3(), 2.6);
 
 interface Ride {
   pts: THREE.Vector3[];
@@ -79,13 +81,24 @@ export class Ziplines {
   build(level: Level, zone: ZoneDef, seed: number) {
     this.clear();
     this.lines = level.ziplines ?? [];
-    if (!this.lines.length) return;
+    if (zone.style !== 'station') return;
     const wallH = zone.wallHeight;
     this.roofY = wallH + 0.04;
     const rng = new Rng(seed ^ 0x77e1);
     const W = level.w * CELL;
     const H = level.h * CELL;
     const grp = this.group;
+    // --- Superstructure de Kessler-9 : à chaque étage de la station, vue par les baies vitrées
+    // (et en entier pendant une traversée en tyrolienne)
+    const extTex = this.track(hullTexture(seed));
+    const extHull = this.track(new THREE.MeshStandardMaterial({ map: extTex }));
+    const ext = buildExterior(W, H, this.roofY, rng, t => this.track(t), this.lines, zone, extHull, (i, j) => i >= 0 && j >= 0 && i < level.w && j < level.h && level.cells[j * level.w + i] !== Cell.Wall, CELL);
+    this.exterior = ext;
+    ext.setPortal(true);
+    ext.group.visible = false; // seulement quand une vitre est en vue
+    grp.add(ext.group);
+    this.g.scene.add(grp);
+    if (!this.lines.length) return;
     const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
       const m = new THREE.InstancedMesh(this.track(geo), mat, Math.max(1, n));
       m.count = n;
@@ -108,11 +121,6 @@ export class Ziplines {
     const roof = new THREE.Mesh(roofGeo, hullMat);
     roof.position.set(W / 2, this.roofY, H / 2);
     grp.add(roof);
-    // --- Superstructure : les autres étages de la station, visibles depuis l'extérieur
-    const ext = buildExterior(W, H, this.roofY, rng, t => this.track(t), this.lines, zone, hullMat);
-    this.exterior = ext;
-    ext.group.visible = false; // rendu seulement pendant une traversée
-    grp.add(ext.group);
     // greebles : modules, radiateurs, panneaux solaires, antennes, feux de position
     const metal = this.track(new THREE.MeshStandardMaterial({ color: 0x6a7588, metalness: 0.3, roughness: 0.5 }));
     const solar = this.track(new THREE.MeshStandardMaterial({ color: 0x1a2a6a, emissive: 0x0a1440, metalness: 0.9, roughness: 0.2 }));
@@ -266,7 +274,10 @@ export class Ziplines {
       r.out = out;
       if (this.dome) this.dome.visible = out;
       if (this.sun) this.sun.visible = out;
-      if (this.exterior) this.exterior.group.visible = out;
+      if (this.exterior) {
+        this.exterior.setPortal(!out);
+        this.exterior.group.visible = out;
+      }
       // dehors, on voit loin : les étages voisins de la station
       g.camera.far = out ? 520 : g.cullDist + 15;
       g.camera.updateProjectionMatrix();
@@ -290,7 +301,10 @@ export class Ziplines {
       g.camera.updateProjectionMatrix();
       if (this.dome) this.dome.visible = false;
       if (this.sun) this.sun.visible = false;
-      if (this.exterior) this.exterior.group.visible = false;
+      if (this.exterior) {
+        this.exterior.setPortal(true);
+        this.exterior.group.visible = false;
+      }
       p.pos.y = 0;
       p.onGround = true;
       p.landDip = 0.18;
@@ -300,8 +314,32 @@ export class Ziplines {
   }
 
   animate(t: number) {
+    const ext = this.exterior;
+    if (ext && !this.ride?.out) {
+      // vue par les vitres : l'extérieur n'est rendu que si une baie vitrée proche est en vue,
+      // et la caméra voit alors assez loin pour les autres modules de la station
+      const g = this.g;
+      const cam = g.camera;
+      const eye = cam.position;
+      tmpFr.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      let seen = false;
+      for (const w of g.visuals?.decor.windows ?? []) {
+        if (w.distanceToSquared(eye) > 48 * 48) continue;
+        tmpSph.center.copy(w);
+        if (tmpFr.intersectsSphere(tmpSph)) {
+          seen = true;
+          break;
+        }
+      }
+      ext.group.visible = seen;
+      const far = seen ? 330 : g.cullDist + 15;
+      if (cam.far !== far) {
+        cam.far = far;
+        cam.updateProjectionMatrix();
+      }
+    }
     // l'extérieur ne s'anime que s'il est visible
-    if (this.ride?.out) this.exterior?.update(t);
+    if (ext?.group.visible) ext.update(t);
     if (this.lamps) this.lamps.color.setHex(Math.sin(t * 3) > 0.6 ? 0xff2030 : 0x300508);
     this.group.traverse(o => {
       if (o.name === 'zipHandle') o.rotation.y = t * 1.5;

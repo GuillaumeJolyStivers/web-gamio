@@ -190,6 +190,7 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Marteau sismique (onde de choc), gantelet et marteau animés en vue subjective, sons de frappe
 - [x] Armure de puissance au vestiaire (Titan, Siège, Bélier, Colosse) et en coopération
 - [x] Lore du programme Titan en jeu : fiche au codex, journal de démolition (Colonie), épave Titan (Ruche)
+- [x] Station : vitres seulement sur la coque, la station visible par les vitres (modules, couloirs, panneaux, ponts) devant Thessa-IV
 
 ---
 

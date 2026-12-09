@@ -8,6 +8,7 @@ import * as THREE from 'three';
 const SPACE_GLSL = /* glsl */ `
 uniform float uTime;
 uniform vec3 uSun;
+uniform float uLift;
 
 float h31(vec3 p) {
   p = fract(p * 0.1031);
@@ -33,7 +34,7 @@ mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1, 0, 0, 0, c, s,
 
 vec3 spaceColor(vec3 dir) {
   // l'horizon est légèrement relevé pour que la planète occupe le bas de chaque vitre
-  vec3 d = normalize(dir + vec3(0.0, -0.3, 0.0));
+  vec3 d = normalize(dir + vec3(0.0, -uLift, 0.0));
   vec3 sun = normalize(uSun);
   // --- fond : étoiles et nébuleuse
   vec3 col = vec3(0.004, 0.006, 0.018);
@@ -125,6 +126,11 @@ void main() {
   // reflet léger de la vitre
   col += vec3(0.03, 0.045, 0.06) * uGlass;
   gl_FragColor = vec4(col, 1.0);
+  #ifdef PORTAL
+  // vitre-portail : la profondeur est repoussée à l'infini pour que l'extérieur
+  // de la station (dessiné ensuite, limité au masque des vitres) apparaisse derrière
+  gl_FragDepth = 1.0;
+  #endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -136,13 +142,41 @@ const shared = {
 };
 
 /** Matériau « vue sur l'espace » : à poser sur des plans (vitres) ou une sphère (extérieur). */
-export function spaceMaterial(glass = 1, side: THREE.Side = THREE.FrontSide, orient = new THREE.Matrix3()) {
-  return new THREE.ShaderMaterial({
-    uniforms: { ...shared, uGlass: { value: glass }, uOrient: { value: orient } },
+export function spaceMaterial(glass = 1, side: THREE.Side = THREE.FrontSide, orient = new THREE.Matrix3(), portal = false) {
+  const m = new THREE.ShaderMaterial({
+    // baies vitrées : l'horizon est relevé pour que la station se découpe devant Thessa-IV
+    uniforms: { ...shared, uGlass: { value: glass }, uOrient: { value: orient }, uLift: { value: portal ? 0.5 : 0.3 } },
     vertexShader: VERT,
     fragmentShader: FRAG,
     side,
     fog: false,
+    defines: portal ? { PORTAL: '' } : {},
+  });
+  if (portal) {
+    // second passage d'une vitre : seulement là où le masque est posé, quelle que soit la profondeur
+    m.stencilWrite = true;
+    m.stencilRef = PORTAL_REF;
+    m.stencilFunc = THREE.EqualStencilFunc;
+    m.stencilWriteMask = 0;
+    m.depthFunc = THREE.AlwaysDepth;
+  }
+  return m;
+}
+
+/** Valeur du stencil posée par les vitres de la station. */
+export const PORTAL_REF = 1;
+/** Ordres de rendu : masque des vitres, fond spatial, puis extérieur de la station. */
+export const PORTAL_ORDER = { mask: 900, fill: 901, exterior: 902 };
+
+/** Premier passage d'une vitre : marque ses pixels visibles dans le stencil, sans couleur. */
+export function portalMaskMaterial() {
+  return new THREE.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: false,
+    stencilWrite: true,
+    stencilRef: PORTAL_REF,
+    stencilFunc: THREE.AlwaysStencilFunc,
+    stencilZPass: THREE.ReplaceStencilOp,
   });
 }
 
