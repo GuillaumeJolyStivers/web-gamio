@@ -81,6 +81,11 @@ armures et équipements de classe se débloquent en atteignant des étages avec 
 manteau spectral ; Ingénieur : sac d'outils, bras dorsal, exo-châssis ; Juggernaut : armure
 de puissance Titan et heaume d'origine, variantes Siège 5, Bélier 10, Colosse 20 ; communs : gilet
 pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les alliés en coop.
+Pas de tête nue : la station se traverse aussi dans le vide (tyroliennes), toutes les têtes
+sont des casques étanches (casque d'opérateur offert par défaut ; calot et capuche se portent
+par-dessus). **Essayage** : cliquer une pièce non possédée (à acheter ou verrouillée) la montre
+sur l'aperçu sans l'acheter ; bandeau « Acheter et équiper » / « Annuler l'essai » ; la tenue
+enregistrée ne contient jamais de pièce non possédée.
 
 ## Combat
 - Arme de classe (munitions infinies) + arme secondaire trouvée (pompe, lance-grenades,

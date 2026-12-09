@@ -126,13 +126,27 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
   body.add(head);
   add(head, box(0.26, 0.3, 0.28), skin, 0, 0, 0);
   const hd = shape('head');
-  if (hd === 'none') add(head, box(0.28, 0.08, 0.3), dark, 0, 0.16, -0.01); // cheveux ras
-  else if (hd === 'cap') {
-    add(head, box(0.3, 0.1, 0.3), cHead, 0, 0.18, 0);
-    add(head, box(0.28, 0.03, 0.14), cHead, 0, 0.14, 0.19);
+  // casque étanche commun à toutes les têtes (sauf le heaume Titan, déjà scellé) :
+  // calotte, nuque, flancs, collerette et visière transparente
+  if (hd !== 'jughelm') {
+    const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.3 });
+    mats.push(glass);
+    add(head, box(0.38, 0.1, 0.38), cHead, 0, 0.21, -0.01);
+    add(head, box(0.38, 0.36, 0.06), cHead, 0, 0.03, -0.18);
+    for (const s of [-1, 1]) add(head, box(0.05, 0.36, 0.36), cHead, s * 0.19, 0.03, -0.01);
+    add(head, cyl(0.2, 0.22, 0.08, 10), dark, 0, -0.19, 0);
+    add(head, box(0.32, 0.3, 0.012), glass, 0, 0.02, 0.2);
+  }
+  if (hd === 'cap') {
+    // calot de quart par-dessus le casque
+    add(head, box(0.34, 0.08, 0.34), cBody, 0, 0.29, 0);
+    add(head, box(0.32, 0.03, 0.14), cBody, 0, 0.26, 0.24);
+  } else if (hd === 'safety') {
+    add(head, box(0.39, 0.05, 0.39), mat('#d8b04a', 0.5, 0.2), 0, 0.14, -0.01);
+    add(head, cyl(0.04, 0.04, 0.05, 8), dark, 0, 0.2, 0.21, Math.PI / 2);
+    add(head, cyl(0.03, 0.03, 0.01, 8), glow, 0, 0.2, 0.24, Math.PI / 2);
   } else if (hd === 'helmet' || hd === 'crest' || hd === 'antenna') {
-    add(head, box(0.34, 0.24, 0.34), cHead, 0, 0.08, -0.01);
-    if (hd === 'crest') add(head, box(0.05, 0.12, 0.36), glow, 0, 0.26, 0);
+    if (hd === 'crest') add(head, box(0.05, 0.12, 0.36), glow, 0, 0.3, 0);
     if (hd === 'antenna') {
       add(head, cyl(0.012, 0.012, 0.4, 4), dark, 0.14, 0.38, -0.1);
       add(head, new THREE.SphereGeometry(0.03, 5, 4), glow, 0.14, 0.58, -0.1);
@@ -145,8 +159,10 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
     for (const s of [-1, 1]) add(head, box(0.05, 0.2, 0.2), cHead, s * 0.22, 0.0, 0.0);
     add(head, box(0.08, 0.06, 0.38), cHead, 0, 0.24, 0);
   } else if (hd === 'hood') {
-    add(head, box(0.36, 0.36, 0.36), cHead, 0, 0.04, -0.03);
-    add(head, box(0.38, 0.12, 0.4), cHead, 0, -0.18, -0.05);
+    // capuche anti-rouille posée sur le casque (le visage reste derrière la visière)
+    add(head, box(0.44, 0.16, 0.42), cBody, 0, 0.24, -0.04);
+    add(head, box(0.44, 0.4, 0.08), cBody, 0, 0.02, -0.22);
+    add(head, box(0.46, 0.12, 0.44), cBody, 0, -0.2, -0.05);
   }
   const fc = shape('face');
   if (fc === 'visor') add(head, box(0.28, 0.08, 0.04), glow, 0, 0.02, 0.15);

@@ -229,10 +229,13 @@ export class Menus {
   // ---------- Vestiaire
   private wardCls: ClassId = 'sentinelle';
   private wardSlot: Slot = 'head';
+  /** Essayage : pièces non possédées portées sur l'aperçu seulement (jamais enregistrées). */
+  private wardTrial: Partial<Record<Slot, string>> = {};
 
   wardrobe(back: () => void) {
     const meta = this.game.meta;
     this.wardCls = this.selClass;
+    this.wardTrial = {};
     this.show(`
       <div class="panel wide wardrobe">
         <h1>Vestiaire</h1>
@@ -252,31 +255,62 @@ export class Menus {
       const cls = this.wardCls;
       const c = classById(cls);
       const outfit = outfitOf(cls);
-      preview.set(outfit, c.color, cls);
+      const trial = this.wardTrial;
+      // l'aperçu montre la tenue enregistrée, avec les pièces à l'essai par-dessus
+      preview.set({ pieces: { ...outfit.pieces, ...trial }, colors: outfit.colors }, c.color, cls);
       const owned = meta.wardrobe ?? [];
       const floors = meta.classFloors ?? {};
       const slot = this.wardSlot;
       const pieces = OUTFIT_PIECES.filter(p => p.slot === slot).map(p => ({ p, st: pieceState(p, cls, owned, floors) })).filter(x => x.st !== 'other' || slot === 'armor');
       const cards = pieces.map(({ p, st }) => {
-        const on = outfit.pieces[slot] === p.id;
-        const tag = st === 'owned' ? (on ? 'Équipé' : 'Disponible')
+        const trying = trial[slot] === p.id;
+        const on = !trial[slot] && outfit.pieces[slot] === p.id;
+        const tag = trying ? '<b class="trytag">Essai en cours</b>' : st === 'owned' ? (on ? 'Équipé' : 'Disponible')
           : st === 'buy' ? `<span class="core">${p.cost}</span> noyaux`
           : st === 'locked' ? `Étage ${p.floor}${p.cls ? ` avec ${esc(classById(p.cls).name)}` : ''}`
           : `Réservé : ${esc(classById(p.cls!).name)}`;
-        return `<button class="card ward-piece ${on ? 'sel' : ''} ${st === 'locked' || st === 'other' ? 'locked' : ''}" data-piece="${p.id}" style="--c:${p.cls ? classById(p.cls).color : '#4fd1ff'}">
+        return `<button class="card ward-piece ${on ? 'sel' : ''} ${trying ? 'trial' : ''} ${(st === 'locked' || st === 'other') && !trying ? 'locked' : ''}" data-piece="${p.id}" style="--c:${p.cls ? classById(p.cls).color : '#4fd1ff'}">
           <b>${esc(p.name)}</b><small>${tag}</small>${p.desc ? `<p>${esc(p.desc)}</p>` : ''}</button>`;
       }).join('');
+      const trialBar = () => {
+        const id = trial[slot];
+        if (!id) return '';
+        const p = OUTFIT_PIECES.find(x => x.id === id)!;
+        const st = pieceState(p, cls, owned, floors);
+        const action = st === 'buy'
+          ? `<button class="btn small primary" id="w-buy" ${meta.cores >= (p.cost ?? 0) ? '' : 'disabled'}>Acheter et équiper · <span class="core">${p.cost}</span></button>`
+          : `<small>Se débloque à l'étage ${p.floor}${p.cls ? ` avec ${esc(classById(p.cls).name)}` : ''}.</small>`;
+        return `<div class="ward-trial"><span>Essai : <b>${esc(p.name)}</b></span>${action}<button class="btn small" id="w-cancel">Annuler l'essai</button></div>`;
+      };
       const swatches = OUTFIT_COLORS.map(col => `<button class="swatch ${outfit.colors[slot] === col ? 'sel' : ''}" data-col="${col}" style="background:${col}" aria-label="Couleur ${col}"></button>`).join('');
       document.getElementById('w-side')!.innerHTML = `
         <div class="tabs">${CLASSES.map(k => `<button class="tab ${k.id === cls ? 'sel' : ''}" data-wcls="${k.id}" style="--c:${k.color}">${esc(k.name)} <small>étage max ${floors[k.id] ?? 0}</small></button>`).join('')}</div>
         <div class="tabs">${SLOTS.map(s => `<button class="tab ${s.id === slot ? 'sel' : ''}" data-wslot="${s.id}">${s.name}</button>`).join('')}</div>
-        <p class="sub">Noyaux : <b class="core">${meta.cores}</b> · les tenues s'achètent, les équipements se débloquent en atteignant des étages.</p>
+        <p class="sub">Noyaux : <b class="core">${meta.cores}</b> · les tenues s'achètent, les équipements se débloquent en atteignant des étages. Cliquez sur une pièce pour l'essayer.</p>
+        ${trialBar()}
         <div class="cards ward-cards">${cards}</div>
         <h4>Couleur — ${SLOTS.find(s => s.id === slot)!.name}</h4>
         <div class="swatches">${swatches}</div>`;
       const side = document.getElementById('w-side')!;
+      side.querySelector('#w-cancel')?.addEventListener('click', () => {
+        delete this.wardTrial[slot];
+        audio.play('ui');
+        render();
+      });
+      side.querySelector('#w-buy')?.addEventListener('click', () => {
+        const p = OUTFIT_PIECES.find(x => x.id === trial[slot])!;
+        if (meta.cores < (p.cost ?? 0)) return;
+        meta.cores -= p.cost ?? 0;
+        meta.wardrobe = [...(meta.wardrobe ?? []), p.id];
+        outfit.pieces[slot] = p.id;
+        delete this.wardTrial[slot];
+        saveMeta(meta);
+        audio.play('core');
+        render();
+      });
       side.querySelectorAll<HTMLElement>('[data-wcls]').forEach(el => el.addEventListener('click', () => {
         this.wardCls = el.dataset.wcls as ClassId;
+        this.wardTrial = {};
         audio.play('ui');
         render();
       }));
@@ -288,21 +322,17 @@ export class Menus {
       side.querySelectorAll<HTMLElement>('[data-piece]').forEach(el => el.addEventListener('click', () => {
         const p = OUTFIT_PIECES.find(x => x.id === el.dataset.piece)!;
         const st = pieceState(p, cls, meta.wardrobe ?? [], meta.classFloors ?? {});
-        if (st === 'buy') {
-          if (meta.cores < (p.cost ?? 0)) {
-            this.game.hud.notify('Pas assez de noyaux', '#ff3355', 2);
-            audio.play('empty');
-            return;
-          }
-          meta.cores -= p.cost ?? 0;
-          meta.wardrobe = [...(meta.wardrobe ?? []), p.id];
-          audio.play('core');
-        } else if (st !== 'owned') {
+        if (st === 'other') {
           audio.play('empty');
           return;
-        } else audio.play('ui');
-        outfit.pieces[p.slot] = p.id;
-        saveMeta(meta);
+        }
+        audio.play('ui');
+        if (st === 'owned') {
+          // pièce possédée : équipée et enregistrée, l'essai éventuel s'arrête
+          delete this.wardTrial[p.slot];
+          outfit.pieces[p.slot] = p.id;
+          saveMeta(meta);
+        } else this.wardTrial[p.slot] = p.id; // à acheter ou verrouillée : essayage seulement
         render();
       }));
       side.querySelectorAll<HTMLElement>('[data-col]').forEach(el => el.addEventListener('click', () => {

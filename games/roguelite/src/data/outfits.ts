@@ -33,10 +33,11 @@ export interface OutfitPiece {
 
 export const OUTFIT_PIECES: OutfitPiece[] = [
   // --- tête
-  { id: 'h-none', slot: 'head', name: 'Tête nue', shape: 'none' },
-  { id: 'h-cap', slot: 'head', name: 'Calot de quart', shape: 'cap', cost: 120 },
-  { id: 'h-helmet', slot: 'head', name: 'Casque de sécurité', shape: 'helmet', cost: 250 },
-  { id: 'h-hood', slot: 'head', name: 'Capuche anti-rouille', shape: 'hood', cost: 300 },
+  // pas de tête nue : la station se traverse aussi par l'extérieur, dans le vide (casques étanches)
+  { id: 'h-base', slot: 'head', name: 'Casque d\'opérateur', shape: 'helmet', desc: 'Casque étanche réglementaire.' },
+  { id: 'h-cap', slot: 'head', name: 'Casque à calot de quart', shape: 'cap', cost: 120 },
+  { id: 'h-helmet', slot: 'head', name: 'Casque de sécurité', shape: 'safety', cost: 250, desc: 'Bande de sécurité et lampe frontale.' },
+  { id: 'h-hood', slot: 'head', name: 'Casque à capuche anti-rouille', shape: 'hood', cost: 300 },
   { id: 'h-crest', slot: 'head', name: 'Casque à crête', shape: 'crest', cost: 600 },
   { id: 'h-jug-helm', slot: 'head', name: 'Heaume Titan', shape: 'jughelm', cls: 'juggernaut' },
   { id: 'h-antenna', slot: 'head', name: 'Casque d\'éclaireur', shape: 'antenna', cost: 900 },
@@ -98,7 +99,7 @@ export const DEFAULT_OUTFIT = (cls?: ClassId): Outfit =>
       colors: { head: '#6a7385', face: '#101216', body: '#3a4458', legs: '#3a4458', feet: '#101216', armor: '#c0702e' },
     }
     : {
-      pieces: { head: 'h-none', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-none' },
+      pieces: { head: 'h-base', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-none' },
       colors: { head: '#3a4458', face: '#101216', body: '#3a4458', legs: '#24364f', feet: '#101216', armor: '#6a7385' },
     };
 
