@@ -341,6 +341,19 @@ beaucoup plus de détail et de vie.
   décision 8).
 - *Fin* : captures avant/après validées ; Playwright et coopération au vert.
 
+**Organisation du travail** (décidée avant le lancement) :
+1. **Base technique et style, dans la session principale** : nouveau modèle d'opérateur (remplace
+   `game/avatar.ts`), squelette et animations, compatibilité des tenues sauvegardées, vestiaire, aperçu 3D,
+   coopération, échos. C'est le cœur partagé : une erreur y casse d'autres systèmes.
+2. **Puis délégation à des agents Sonnet 5.5, en parallèle** : les pièces isolées, chacune dans son propre
+   module avec un cahier des charges (proportions, palette, animation d'attente, budget de pièces) et le
+   modèle d'opérateur comme référence de style :
+   - PNJ du Berceau : Pell, drone d'Intendance, Superviseure Varn, Répliques en cuve ;
+   - accessoires de décor et textures procédurales (usure, marquages, numéros de série) ;
+   - variantes à comparer sur captures (ex. trois visages pour Varn).
+3. **Relecture et intégration dans la session principale** : vérification sur captures, cohérence avec le
+   style PS1, budget, tests (Playwright, coopération), puis validation des captures par l'utilisateur.
+
 #### Étape 4 — La Cité souterraine (zone 4)
 - Déblocage : vaincre le boss de l'étage 5 de la Ruche.
 - Objectif de mission : capturer un bio-ordinateur (Cortex) et le ramener au Berceau pour l'étudier et le
