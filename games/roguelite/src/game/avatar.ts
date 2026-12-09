@@ -126,13 +126,51 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
   body.add(head);
   add(head, box(0.26, 0.3, 0.28), skin, 0, 0, 0);
   const hd = shape('head');
-  if (hd === 'none') add(head, box(0.28, 0.08, 0.3), dark, 0, 0.16, -0.01); // cheveux ras
-  else if (hd === 'cap') {
-    add(head, box(0.3, 0.1, 0.3), cHead, 0, 0.18, 0);
-    add(head, box(0.28, 0.03, 0.14), cHead, 0, 0.14, 0.19);
+  // casque étanche commun à toutes les têtes (sauf le heaume Titan, déjà scellé) :
+  // calotte, nuque, flancs, collerette et visière transparente
+  if (hd !== 'jughelm' && hd !== 'phase') {
+    add(head, box(0.38, 0.1, 0.38), cHead, 0, 0.21, -0.01);
+    add(head, box(0.38, 0.36, 0.06), cHead, 0, 0.03, -0.18);
+    for (const s of [-1, 1]) add(head, box(0.05, 0.36, 0.36), cHead, s * 0.19, 0.03, -0.01);
+    add(head, cyl(0.2, 0.22, 0.08, 10), dark, 0, -0.19, 0);
+    if (hd !== 'sentry') {
+      const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.3 });
+      mats.push(glass);
+      add(head, box(0.32, 0.3, 0.012), glass, 0, 0.02, 0.2);
+    }
+  }
+  if (hd === 'sentry') {
+    // casque de garde : face fermée, mâchoire saillante, fente de visée lumineuse, oreillettes
+    add(head, box(0.34, 0.3, 0.05), cHead, 0, 0.02, 0.19);
+    add(head, box(0.36, 0.05, 0.03), glow, 0, 0.08, 0.22);
+    add(head, box(0.3, 0.1, 0.1), dark, 0, -0.12, 0.21, -0.25);
+    for (const s of [-1, 1]) add(head, box(0.06, 0.14, 0.14), dark, s * 0.23, 0.02, 0);
+    add(head, box(0.38, 0.04, 0.4), dark, 0, 0.27, 0);
+  } else if (hd === 'phase') {
+    // masque de phase : coque lisse arrondie, œil unique, ailerons dorsaux
+    add(head, new THREE.IcosahedronGeometry(0.275, 1), cHead, 0, 0.02, 0);
+    add(head, box(0.22, 0.04, 0.03), glow, 0, 0.05, 0.25);
+    add(head, new THREE.SphereGeometry(0.04, 8, 6), glow, 0.05, 0.05, 0.26);
+    for (const s of [-1, 1]) add(head, box(0.02, 0.16, 0.16), cHead, s * 0.08, 0.16, -0.14, -0.5);
+    add(head, cyl(0.13, 0.16, 0.1, 10), dark, 0, -0.2, 0);
+  } else if (hd === 'tech') {
+    // casque de maintenance : visière de soudeur relevée, lampe latérale, antenne radio
+    add(head, box(0.34, 0.2, 0.04), dark, 0, 0.28, 0.12, -1.1);
+    add(head, cyl(0.05, 0.05, 0.1, 8), dark, 0.23, 0.08, 0.06, Math.PI / 2);
+    add(head, cyl(0.04, 0.04, 0.01, 8), glow, 0.23, 0.08, 0.115, Math.PI / 2);
+    add(head, cyl(0.01, 0.01, 0.32, 4), dark, -0.17, 0.36, -0.12);
+    add(head, new THREE.SphereGeometry(0.025, 5, 4), glow, -0.17, 0.53, -0.12);
+  }
+  if (hd === 'cap') {
+    // calot de quart par-dessus le casque
+    add(head, box(0.34, 0.08, 0.34), cBody, 0, 0.29, 0);
+    add(head, box(0.32, 0.03, 0.14), cBody, 0, 0.26, 0.24);
+  } else if (hd === 'safety') {
+    add(head, box(0.39, 0.05, 0.39), mat('#d8b04a', 0.5, 0.2), 0, 0.14, -0.01);
+    add(head, cyl(0.04, 0.04, 0.05, 8), dark, 0, 0.2, 0.21, Math.PI / 2);
+    add(head, cyl(0.03, 0.03, 0.01, 8), glow, 0, 0.2, 0.24, Math.PI / 2);
   } else if (hd === 'helmet' || hd === 'crest' || hd === 'antenna') {
-    add(head, box(0.34, 0.24, 0.34), cHead, 0, 0.08, -0.01);
-    if (hd === 'crest') add(head, box(0.05, 0.12, 0.36), glow, 0, 0.26, 0);
+    if (hd === 'crest') add(head, box(0.05, 0.12, 0.36), glow, 0, 0.3, 0);
     if (hd === 'antenna') {
       add(head, cyl(0.012, 0.012, 0.4, 4), dark, 0.14, 0.38, -0.1);
       add(head, new THREE.SphereGeometry(0.03, 5, 4), glow, 0.14, 0.58, -0.1);
@@ -145,8 +183,10 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
     for (const s of [-1, 1]) add(head, box(0.05, 0.2, 0.2), cHead, s * 0.22, 0.0, 0.0);
     add(head, box(0.08, 0.06, 0.38), cHead, 0, 0.24, 0);
   } else if (hd === 'hood') {
-    add(head, box(0.36, 0.36, 0.36), cHead, 0, 0.04, -0.03);
-    add(head, box(0.38, 0.12, 0.4), cHead, 0, -0.18, -0.05);
+    // capuche anti-rouille posée sur le casque (le visage reste derrière la visière)
+    add(head, box(0.44, 0.16, 0.42), cBody, 0, 0.24, -0.04);
+    add(head, box(0.44, 0.4, 0.08), cBody, 0, 0.02, -0.22);
+    add(head, box(0.46, 0.12, 0.44), cBody, 0, -0.2, -0.05);
   }
   const fc = shape('face');
   if (fc === 'visor') add(head, box(0.28, 0.08, 0.04), glow, 0, 0.02, 0.15);
@@ -233,12 +273,48 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
       add(l, box(0.28, 0.18, 0.42), dark, 0, -0.8, 0.06);
     }
   }
+  // équipements d'origine des classes
+  if (ar === 'guardrig') {
+    add(torso, box(0.58, 0.42, 0.38), cArmor, 0, 0.44, 0);
+    add(torso, box(0.3, 0.06, 0.03), glow, 0, 0.52, 0.2);
+    // grosse épaulière gauche (bras qui tient le bouclier), plus discrète à droite
+    add(torso, box(0.3, 0.16, 0.36), cArmor, -0.38, 0.7, 0, 0, 0, 0.3);
+    add(torso, box(0.2, 0.1, 0.26), cArmor, 0.36, 0.68, 0, 0, 0, -0.25);
+    add(torso, box(0.6, 0.08, 0.34), dark, 0, 0.12, 0);
+    for (const s of [-1, 1]) add(torso, box(0.1, 0.12, 0.08), dark, s * 0.18, 0.1, 0.19);
+  }
+  if (ar === 'coils') {
+    // sangles croisées, ceinture fine et deux bobines de phase lumineuses dans le dos
+    for (const s of [-1, 1]) add(torso, box(0.06, 0.62, 0.34), dark, 0, 0.4, 0, 0, 0, s * 0.62);
+    add(torso, box(0.48, 0.05, 0.32), dark, 0, 0.12, 0);
+    for (const s of [-1, 1]) {
+      add(torso, cyl(0.07, 0.07, 0.34, 8), cArmor, s * 0.12, 0.46, -0.2);
+      for (let k = 0; k < 3; k++) add(torso, new THREE.TorusGeometry(0.075, 0.012, 4, 10), glow, s * 0.12, 0.34 + k * 0.12, -0.2, Math.PI / 2);
+    }
+    add(torso, box(0.16, 0.5, 0.02), cArmor, 0.14, 0.0, 0.17, 0, 0, 0.05);
+  }
+  if (ar === 'toolbelt') {
+    // ceinture d'outils, sacoches, clé, sac à dos radio avec antenne
+    add(torso, box(0.6, 0.09, 0.36), cArmor, 0, 0.12, 0);
+    for (const [x, z] of [[-0.24, 0.12], [0.24, 0.12], [-0.3, -0.04]] as const) add(torso, box(0.12, 0.14, 0.1), mat('#7a4a2a'), x, 0.06, z);
+    add(torso, box(0.04, 0.26, 0.02), mat('#9aa4b4', 0.4, 0.7), 0.31, 0.0, 0.06, 0, 0, 0.2);
+    add(torso, box(0.42, 0.42, 0.2), cArmor, 0, 0.44, -0.26);
+    add(torso, box(0.3, 0.08, 0.02), glow, 0, 0.56, -0.365);
+    add(torso, cyl(0.012, 0.012, 0.5, 4), dark, 0.16, 0.9, -0.28);
+    // bandes réfléchissantes de la combinaison
+    for (const y of [0.3, 0.56]) add(torso, box(0.535, 0.04, 0.31), mat('#e8e8d0', 0.3, 0.2), 0, y, 0);
+  }
   if (ar === 'frame') {
     for (const s of [-1, 1]) {
       add(torso, box(0.04, 0.9, 0.04), cArmor, s * 0.3, 0.1, -0.2);
       add(legs[s < 0 ? 0 : 1], box(0.04, 0.8, 0.04), cArmor, s * 0.12, -0.45, -0.12);
     }
   }
+
+  // carrures : la Sentinelle est large, le Spectre fin et élancé, l'Ingénieur trapu
+  const build: Partial<Record<ClassId, [number, number]>> = { sentinelle: [1.12, 1.02], spectre: [0.88, 1.05], ingenieur: [1.04, 0.94] };
+  const [bw, bh] = (cls && build[cls]) ?? [1, 1];
+  body.scale.set(bw, bh, bw);
 
   return {
     root,

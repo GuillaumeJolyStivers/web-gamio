@@ -92,7 +92,7 @@ export class Ziplines {
     // (et en entier pendant une traversée en tyrolienne)
     const extTex = this.track(hullTexture(seed));
     const extHull = this.track(new THREE.MeshStandardMaterial({ map: extTex }));
-    const ext = buildExterior(W, H, this.roofY, rng, t => this.track(t), this.lines, zone, extHull, (i, j) => i >= 0 && j >= 0 && i < level.w && j < level.h && level.cells[j * level.w + i] !== Cell.Wall, CELL);
+    const ext = buildExterior(W, H, this.roofY, rng, t => this.track(t), this.lines, zone, extHull, (i, j) => i >= 0 && j >= 0 && i < level.w && j < level.h && level.cells[j * level.w + i] !== Cell.Wall, CELL, this.g.visuals?.decor.windowFaces ?? []);
     this.exterior = ext;
     ext.setPortal(true);
     ext.group.visible = false; // seulement quand une vitre est en vue

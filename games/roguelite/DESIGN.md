@@ -81,6 +81,18 @@ armures et équipements de classe se débloquent en atteignant des étages avec 
 manteau spectral ; Ingénieur : sac d'outils, bras dorsal, exo-châssis ; Juggernaut : armure
 de puissance Titan et heaume d'origine, variantes Siège 5, Bélier 10, Colosse 20 ; communs : gilet
 pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les alliés en coop.
+Chaque classe a sa tenue d'origine (offerte) et sa carrure : Sentinelle large, casque de garde
+blanc fermé, gilet de garde et grosse épaulière, uniforme marine ; Spectre fin et élancé, masque
+de phase noir à œil unique, sangles et bobines de phase violettes ; Ingénieur trapu,
+combinaison orange à bandes réfléchissantes, casque jaune de maintenance (lampe, antenne,
+visière de soudeur), ceinture d'outils et sac radio ; Juggernaut en armure Titan. Les tenues
+génériques jamais personnalisées passent à la tenue de classe. Aperçu 3D de l'opérateur sur
+l'écran de déploiement.
+Pas de tête nue : la station se traverse aussi dans le vide (tyroliennes), toutes les têtes
+sont des casques étanches (casque d'opérateur offert par défaut ; calot et capuche se portent
+par-dessus). **Essayage** : cliquer une pièce non possédée (à acheter ou verrouillée) la montre
+sur l'aperçu sans l'acheter ; bandeau « Acheter et équiper » / « Annuler l'essai » ; la tenue
+enregistrée ne contient jamais de pièce non possédée.
 
 ## Combat
 - Arme de classe (munitions infinies) + arme secondaire trouvée (pompe, lance-grenades,
@@ -154,7 +166,10 @@ ponts inférieurs en gradins.
 c'est-à-dire un mur derrière lequel il n'y a plus que du mur plein jusqu'au bord de la carte
 (50 à 60 vitres par étage). La superstructure ci-dessus existe à chaque étage de la station,
 pas seulement pendant les tyroliennes : par les vitres, on voit la coque du pont courant
-(plancher et avant-toit taillés à la forme réelle de l'étage, rebord de 1 m, feux de position),
+(plancher et avant-toit taillés à la forme réelle de l'étage, rebord de 1 m, feux de position,
+et façade : un panneau de coque par face de mur du contour, tourné vers l'extérieur donc
+invisible depuis la salle où l'on est ; les baies vitrées y sont des fenêtres éclairées, ou
+éteintes une fois sur trois),
 les modules, couloirs vitrés, ailes solaires et ponts inférieurs, avec Thessa-IV derrière
 (horizon relevé dans les vitres). Rendu : chaque vitre pose un masque de stencil puis le fond
 spatial à profondeur infinie ; l'extérieur, éclairé par un soleil précalculé (insensible aux

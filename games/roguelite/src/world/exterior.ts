@@ -6,6 +6,7 @@ import type { ZoneDef } from '../data/zones';
 import { goreKit } from './gore';
 import { buildEnemyModel, type EnemyModel } from '../game/enemyModels';
 import { PORTAL_ORDER, PORTAL_REF } from './space';
+import type { WindowFace } from './decor';
 
 // Extérieur de Kessler-9, vu depuis les tyroliennes : la station reste une station.
 // Modules d'habitat cylindriques reliés par des couloirs vitrés (où l'on aperçoit des
@@ -82,7 +83,7 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
  * `solid(i, j)` : la case appartient-elle au pont courant (sol, caisse…) ? Sert à tailler la coque
  * vue par les vitres à la forme réelle de l'étage.
  */
-export function buildExterior(W: number, H: number, roofY: number, rng: Rng, track: Track, lines: Zipline[], zone: ZoneDef, hullMat: THREE.Material, solid: (i: number, j: number) => boolean, cell: number): Exterior {
+export function buildExterior(W: number, H: number, roofY: number, rng: Rng, track: Track, lines: Zipline[], zone: ZoneDef, hullMat: THREE.Material, solid: (i: number, j: number) => boolean, cell: number, windows: WindowFace[] = []): Exterior {
   const group = new THREE.Group();
   const M = 12;
   const segDist = (x: number, z: number) => {
@@ -349,6 +350,68 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     }
   }
 
+  // façade extérieure : un panneau de coque par face de mur du contour de l'étage, tourné vers
+  // l'extérieur (invisible de l'intérieur, donc il ne masque jamais la vitre d'où l'on regarde) ;
+  // les baies vitrées y apparaissent comme des fenêtres éclairées, ou éteintes
+  const deckWall: THREE.BufferGeometry[] = [];
+  const deckWin: THREE.BufferGeometry[] = [];
+  const key = (x: number, z: number) => `${Math.round(x * 4)},${Math.round(z * 4)}`;
+  const winAt = new Map(windows.map(w => [key(w.x, w.z), w]));
+  const wallBot = -0.1;
+  const wallTop = roofY - 0.97; // sous l'avant-toit
+  const wh = wallTop - wallBot;
+  for (let j = 0; j < nh; j++)
+    for (let i = 0; i < nw; i++) {
+      if (!solid(i, j)) continue;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        if (solid(i + di, j + dj)) continue;
+        const ex = (i + 0.5 + di * 0.5) * cell;
+        const ez = (j + 0.5 + dj * 0.5) * cell;
+        const ry = Math.atan2(di, dj);
+        const g = new THREE.PlaneGeometry(cell, wh);
+        const uv = g.attributes.uv as THREE.BufferAttribute;
+        for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (cell / 16) + i * 0.25 + j * 0.25, uv.getY(k) * (wh / 16));
+        put(deckWall, g, ex + di * 0.05, wallBot + wh / 2, ez + dj * 0.05, ry);
+        const w = winAt.get(key(ex, ez));
+        if (w) {
+          const pane = new THREE.PlaneGeometry(w.w, w.h);
+          // une fenêtre sur trois est éteinte (secteurs sans courant)
+          const lit = rng.chance(0.66) ? rng.range(0.8, 1.15) : rng.range(0.12, 0.25);
+          const col = new Float32Array(pane.attributes.position.count * 3).fill(lit);
+          pane.setAttribute('color', new THREE.BufferAttribute(col, 3));
+          put(deckWin, pane, ex + di * 0.09, w.yc, ez + dj * 0.09, ry);
+        }
+      }
+    }
+  const winTex = track(canvasTex(64, 48, g => {
+    // intérieur d'une salle vu du dehors : plafond éclairé, mur du fond, néon, consoles basses
+    const grd = g.createLinearGradient(0, 0, 0, 48);
+    grd.addColorStop(0, '#e8f6ff');
+    grd.addColorStop(0.18, '#7fb6cc');
+    grd.addColorStop(0.7, '#2c4a5c');
+    grd.addColorStop(1, '#16242e');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 48);
+    g.fillStyle = '#fff6e0';
+    g.fillRect(10, 4, 16, 2);
+    g.fillRect(38, 4, 16, 2);
+    g.fillStyle = '#25d8ff';
+    g.fillRect(0, 36, 64, 1);
+    g.fillStyle = 'rgba(8,14,20,0.8)';
+    g.fillRect(4, 38, 22, 10);
+    g.fillRect(36, 40, 24, 8);
+    g.fillStyle = 'rgba(255,255,255,0.12)';
+    g.fillRect(44, 3, 3, 30);
+    // cadre et meneau
+    g.fillStyle = '#141a26';
+    g.fillRect(0, 0, 64, 3);
+    g.fillRect(0, 45, 64, 3);
+    g.fillRect(0, 0, 3, 48);
+    g.fillRect(61, 0, 3, 48);
+    g.fillRect(31, 0, 2, 48);
+  }, false));
+  const winMat = track(new THREE.MeshBasicMaterial({ map: winTex, vertexColors: true, fog: false }));
+
   const mesh = (list: THREE.BufferGeometry[], mat: THREE.Material, base: THREE.ColorRepresentation | null, order = 0, parent: THREE.Object3D = group) => {
     if (!list.length) return;
     if (base !== null) for (const x of list) bake(x, base);
@@ -368,6 +431,8 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
   mesh(redGeos, stripRed, null);
   mesh(deckHull, hullLit, 0x9aa4b4, 0, deck);
   mesh(deckPorts, port, null, 0, deck);
+  mesh(deckWall, hullLit, 0x8a94a4, 0, deck);
+  mesh(deckWin, winMat, null, 0, deck);
   group.add(deck);
   // gore (instancié) puis verre en dernier (transparent)
   if (corpses.length) {

@@ -190,9 +190,14 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Marteau sismique (onde de choc), gantelet et marteau animés en vue subjective, sons de frappe
 - [x] Armure de puissance au vestiaire (Titan, Siège, Bélier, Colosse) et en coopération
 - [x] Lore du programme Titan en jeu : fiche au codex, journal de démolition (Colonie), épave Titan (Ruche)
+
+### v1.7 — Vues et rendu · *terminée*
 - [x] Station : vitres seulement sur la coque, la station visible par les vitres (modules, couloirs, panneaux, ponts) devant Thessa-IV
 - [x] Passe graphique : reflets par zone, ombres de contact, occlusion ambiante feinte, faisceaux de lumière, étalonnage par zone, bloom resserré
 - [x] Lampe frontale désactivable : touche L, croix haut, bouton tactile ✦, option mémorisée
+- [x] Façade extérieure de l'étage visible par les vitres (murs de coque et fenêtres éclairées des autres ailes)
+- [x] Vestiaire : plus de tête nue (casques étanches), essayage des pièces sans les acheter
+- [x] Opérateurs différenciés : tenue d'origine et carrure par classe, aperçu 3D au déploiement
 
 ---
 

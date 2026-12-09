@@ -1,4 +1,4 @@
-import { DEFAULT_OUTFIT, pieceById, type Outfit, type Slot } from '../data/outfits';
+import { DEFAULT_OUTFIT, LEGACY_OUTFIT, pieceById, type Outfit, type Slot } from '../data/outfits';
 import type { ClassId } from '../data/classes';
 import type { ZoneId } from '../data/zones';
 
@@ -245,6 +245,13 @@ function normalizeOutfits(o: MetaSave['outfits']): MetaSave['outfits'] {
   for (const [cls, v] of Object.entries(o ?? {}) as [ClassId, Outfit][]) {
     const d = DEFAULT_OUTFIT(cls);
     if (!v || typeof v !== 'object') continue;
+    // tenue générique jamais personnalisée (anciennes versions) : remplacée par celle de la classe
+    const legacy = (Object.keys(LEGACY_OUTFIT.pieces) as Slot[]).every(s =>
+      (v.pieces?.[s] === LEGACY_OUTFIT.pieces[s] || (s === 'head' && v.pieces?.[s] === 'h-none')) && v.colors?.[s] === LEGACY_OUTFIT.colors[s]);
+    if (legacy && cls !== 'juggernaut') {
+      out[cls] = d;
+      continue;
+    }
     for (const s of Object.keys(d.pieces) as Slot[]) {
       if (typeof v.pieces?.[s] === 'string' && pieceById(v.pieces[s])?.slot === s) d.pieces[s] = v.pieces[s];
       if (typeof v.colors?.[s] === 'string' && /^#[0-9a-f]{6}$/i.test(v.colors[s])) d.colors[s] = v.colors[s];
