@@ -195,9 +195,15 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Station : vitres seulement sur la coque, la station visible par les vitres (modules, couloirs, panneaux, ponts) devant Thessa-IV
 - [x] Passe graphique : reflets par zone, ombres de contact, occlusion ambiante feinte, faisceaux de lumière, étalonnage par zone, bloom resserré
 - [x] Lampe frontale désactivable : touche L, croix haut, bouton tactile ✦, option mémorisée
+
+### v1.8 — Façade et opérateurs · *terminée*
 - [x] Façade extérieure de l'étage visible par les vitres (murs de coque et fenêtres éclairées des autres ailes)
 - [x] Vestiaire : plus de tête nue (casques étanches), essayage des pièces sans les acheter
 - [x] Opérateurs différenciés : tenue d'origine et carrure par classe, aperçu 3D au déploiement
+
+### v1.9 — Fluidité et options graphiques · *terminée*
+- [x] Plus de gel à la première tyrolienne / première vitre : préchauffage au chargement de l'étage
+- [x] Sous-menu Graphismes : synchro verticale, limiteur d'images, compteur, échelle de rendu, distance, FXAA, effets un par un
 
 ---
 

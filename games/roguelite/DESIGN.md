@@ -151,6 +151,13 @@ Rendu (passe graphique v1.6) :
   vraies sources fleurissent. Qualité « bas » : sans post-traitement, comme avant.
 - Coût mesuré : environ +6 appels de dessin par image (OA, faisceaux, ombres de contact).
 
+**Options → Graphismes…** (sous-menu, appliqué à chaud, mémorisé) : préréglage de qualité,
+échelle de rendu (50–100 %), distance d'affichage (70–150 %) ; synchronisation verticale
+(activée : boucle calée sur l'écran ; désactivée : boucle découplée, le navigateur affiche
+toujours à sa fréquence, sans déchirure) ; limiteur 30/60/90/120/144/165/240 i/s ou illimité ;
+compteur d'images ; style rétro, FXAA, halo (et son intensité), reflets, ombres de contact,
+occlusion ambiante, faisceaux, étalonnage et vignette, grain, densité des particules.
+
 ## Station orbitale
 Baies vitrées et couloirs d'observation sur Thessa-IV en orbite basse : planète, nuages,
 tempêtes de rouille, lumières de la colonie et veines de la Dérive côté nuit, nébuleuse et
@@ -176,6 +183,12 @@ spatial à profondeur infinie ; l'extérieur, éclairé par un soleil précalcul
 lumières intérieures et au brouillard), n'est dessiné que dans ce masque, avec la vraie
 parallaxe. Il n'est rendu que si une vitre proche est dans le champ (la caméra voit alors
 jusqu'à 330 m). En tyrolienne, le masque est levé et l'extérieur se voit en entier.
+**Préchauffage** au chargement de l'étage : le dôme d'espace et le soleil existent dès le
+départ (soleil à intensité nulle, pour ne jamais changer le nombre de lumières en cours de
+jeu), puis un rendu invisible de tout l'étage sans élimination hors champ, dans le même
+tampon que le vrai rendu, compile les shaders et envoie géométries et textures au GPU.
+La première tyrolienne ou la première vitre ne fige plus l'image (mesuré : gel de 1,8 s
+ramené à une image normale).
 
 ## Traces de l'abandon
 Sang au sol et aux murs, cadavres (combinaisons d'équipage, de colons ; corps pris dans la

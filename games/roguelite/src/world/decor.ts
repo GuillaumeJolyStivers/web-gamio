@@ -356,6 +356,7 @@ export function buildDecor(
     floorGeo.translate(0, 0, 0.45);
     const walls = instanced(wallGeo, aoMat, faces.length);
     const floors = instanced(floorGeo, aoMat, faces.length);
+    walls.name = floors.name = 'gfx-ao';
     faces.forEach((f, k) => {
       place(walls, k, f.x + f.nx * 0.012, 0, f.z + f.nz * 0.012, f.rotY);
       place(floors, k, f.x, 0.012, f.z, f.rotY);
@@ -364,6 +365,7 @@ export function buildDecor(
       const ceilGeo = track(flipV(new THREE.PlaneGeometry(CELL, 0.8)));
       ceilGeo.translate(0, -0.4, 0);
       const ceils = instanced(ceilGeo, aoMat, faces.length);
+      ceils.name = 'gfx-ao';
       faces.forEach((f, k) => place(ceils, k, f.x + f.nx * 0.012, wallH, f.z + f.nz * 0.012, f.rotY));
     }
   }

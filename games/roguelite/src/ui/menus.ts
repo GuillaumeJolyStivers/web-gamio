@@ -10,7 +10,7 @@ import { RARITY_COLORS, RARITY_NAMES, implantById, type ImplantDef } from '../da
 import { LOGS, type PactDef, type ShopOffer } from '../data/run-events';
 import { weaponById } from '../data/weapons';
 import { availablePoints, buyNode, computeStats, extractionBonus, formatTime, nodeState, resetTree } from '../core/progression';
-import { loadRun, resetAll, saveMeta, clearRun, exportSave, importSave, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_PAD, PAD_LABELS, type Action, type PadAction } from '../core/save';
+import { loadRun, resetAll, saveMeta, clearRun, exportSave, importSave, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_GFX, DEFAULT_PAD, PAD_LABELS, type Action, type PadAction } from '../core/save';
 import { padButtonName } from '../core/gamepad';
 import { applyTouchLayout, editTouchLayout } from './touchLayout';
 import { audio } from '../core/audio';
@@ -790,6 +790,95 @@ export class Menus {
   }
 
   // ---------- Options
+  /** Sous-menu des options graphiques détaillées (appliquées à chaud). */
+  graphics(back: () => void) {
+    const s = this.game.meta.settings;
+    const g = s.gfx;
+    const chk = (id: string, label: string, on: boolean, note = '') => `<label class="opt">${label} <input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>${note ? `<p class="gfx-note">${note}</p>` : ''}`;
+    const caps = [0, 30, 60, 90, 120, 144, 165, 240];
+    this.show(`
+      <div class="panel">
+        <h1>Graphismes</h1>
+        <h3>Préréglage et résolution</h3>
+        <label class="opt">Qualité <select id="g-q">${[['auto', 'Auto (s\'adapte aux performances)'], ['bas', 'Basse (sans post-traitement)'], ['moyen', 'Moyenne'], ['haut', 'Haute']].map(([v, n]) => `<option value="${v}" ${v === s.quality ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="opt">Échelle de rendu <input type="range" id="g-scale" min="0.5" max="1" step="0.05" value="${g.renderScale}"><output>${Math.round(g.renderScale * 100)} %</output></label>
+        <label class="opt">Distance d'affichage <input type="range" id="g-dist" min="0.7" max="1.5" step="0.05" value="${g.viewDistance}"><output>${Math.round(g.viewDistance * 100)} %</output></label>
+        <h3>Images par seconde</h3>
+        ${chk('g-vsync', 'Synchronisation verticale', g.vsync, 'Activée : une image par rafraîchissement de l\'écran. Désactivée : le jeu calcule sans attendre l\'écran (latence un peu plus faible, plus de chauffe) ; le navigateur affiche toujours à la fréquence de l\'écran, sans déchirure.')}
+        <label class="opt">Limiteur d'images <select id="g-cap">${caps.map(c => `<option value="${c}" ${c === g.fpsCap ? 'selected' : ''}>${c ? `${c} i/s` : 'Illimité'}</option>`).join('')}</select></label>
+        ${chk('g-fps', 'Afficher le compteur d\'images', g.showFps)}
+        <h3>Effets</h3>
+        ${chk('g-retro', 'Style rétro PS1 (tramage, sommets tremblants)', s.retro)}
+        ${chk('g-fxaa', 'Anticrénelage FXAA', g.fxaa, 'Adoucit les arêtes ; estompe un peu les textures en gros pixels.')}
+        ${chk('g-bloom', 'Halo lumineux (bloom)', g.bloom)}
+        <label class="opt">Intensité du halo <input type="range" id="g-bloomk" min="0.3" max="1.6" step="0.05" value="${g.bloomStrength}"><output>${Math.round(g.bloomStrength * 100)} %</output></label>
+        ${chk('g-refl', 'Reflets des métaux et sols', g.reflections)}
+        ${chk('g-blob', 'Ombres de contact sous les ennemis', g.contactShadows)}
+        ${chk('g-ao', 'Occlusion ambiante (pied des murs, plafonds)', g.ambientOcclusion)}
+        ${chk('g-shafts', 'Faisceaux de lumière sous les lampes', g.lightShafts)}
+        ${chk('g-grade', 'Étalonnage des couleurs par zone et vignette', g.grading)}
+        ${chk('g-grain', 'Grain de pellicule', g.grain)}
+        <label class="opt">Densité des particules <input type="range" id="g-part" min="0.25" max="1" step="0.05" value="${g.particles}"><output>${Math.round(g.particles * 100)} %</output></label>
+        <p class="hint">Les réglages s'appliquent immédiatement. Qualité basse : sans post-traitement (ni halo, ni FXAA, ni étalonnage).</p>
+        <div class="row end">
+          <button class="btn small" id="g-reset">Valeurs par défaut</button>
+          <button class="btn primary" id="b-back">Retour</button>
+        </div>
+      </div>`);
+    const meta = this.game.meta;
+    const val = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const upd = (e: Event) => {
+      const id = (e.target as HTMLElement).id;
+      const before = { q: s.quality, scale: g.renderScale, fxaa: g.fxaa, retro: s.retro, k: g.bloomStrength, vsync: g.vsync, cap: g.fpsCap };
+      s.quality = (document.getElementById('g-q') as HTMLSelectElement).value as typeof s.quality;
+      g.renderScale = Number(val('g-scale').value);
+      g.viewDistance = Number(val('g-dist').value);
+      g.vsync = val('g-vsync').checked;
+      g.fpsCap = Number((document.getElementById('g-cap') as HTMLSelectElement).value);
+      g.showFps = val('g-fps').checked;
+      s.retro = val('g-retro').checked;
+      g.fxaa = val('g-fxaa').checked;
+      g.bloom = val('g-bloom').checked;
+      g.bloomStrength = Number(val('g-bloomk').value);
+      g.reflections = val('g-refl').checked;
+      g.contactShadows = val('g-blob').checked;
+      g.ambientOcclusion = val('g-ao').checked;
+      g.lightShafts = val('g-shafts').checked;
+      g.grading = val('g-grade').checked;
+      g.grain = val('g-grain').checked;
+      g.particles = Number(val('g-part').value);
+      screen.querySelectorAll('label.opt').forEach(l => {
+        const i = l.querySelector('input[type=range]') as HTMLInputElement | null;
+        const o = l.querySelector('output');
+        if (i && o) o.textContent = `${Math.round(Number(i.value) * 100)} %`;
+      });
+      saveMeta(meta);
+      // le post-traitement n'est reconstruit que si nécessaire
+      const rebuild = before.q !== s.quality || before.scale !== g.renderScale || before.fxaa !== g.fxaa || before.retro !== s.retro;
+      if (rebuild && (e.type === 'change' || id !== 'g-scale')) this.game.applyQuality();
+      else this.game.applyGfx();
+      if (before.vsync !== g.vsync || before.cap !== g.fpsCap) this.game.startLoop();
+    };
+    screen.querySelectorAll('input[type=checkbox],select').forEach(el => el.addEventListener('change', upd));
+    screen.querySelectorAll('input[type=range]').forEach(el => {
+      el.addEventListener('input', upd);
+      el.addEventListener('change', upd);
+    });
+    this.bind('#g-reset', () => {
+      s.gfx = { ...DEFAULT_GFX };
+      s.retro = true;
+      s.quality = 'auto';
+      saveMeta(meta);
+      this.game.applyQuality();
+      this.game.startLoop();
+      this.graphics(back);
+    });
+    this.bind('#b-back', back);
+    this.onKey = e => {
+      if (e.code === 'Escape') back();
+    };
+  }
+
   options(back: () => void) {
     const s = this.game.meta.settings;
     this.show(`
@@ -799,8 +888,7 @@ export class Menus {
         <label class="opt">Champ de vision <input type="range" id="o-fov" min="60" max="105" step="1" value="${s.fov}"><output>${s.fov}°</output></label>
         <label class="opt">Volume général <input type="range" id="o-vol" min="0" max="1" step="0.05" value="${s.volume}"><output>${Math.round(s.volume * 100)} %</output></label>
         <label class="opt">Musique <input type="range" id="o-music" min="0" max="1" step="0.05" value="${s.musicVolume}"><output>${Math.round(s.musicVolume * 100)} %</output></label>
-        <label class="opt">Qualité <select id="o-q">${['auto', 'bas', 'moyen', 'haut'].map(q => `<option ${q === s.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
-        <label class="opt">Style rétro PS1 (tramage, sommets tremblants) <input type="checkbox" id="o-retro" ${s.retro ? 'checked' : ''}></label>
+        <div class="row"><button class="btn" id="b-gfx">Graphismes…</button><span class="hint">Qualité, synchro verticale, limiteur d'images, effets</span></div>
         <label class="opt">Inverser l'axe vertical <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
         <label class="opt">Visée à la mire (clic droit) : basculer au lieu de maintenir <input type="checkbox" id="o-aimtoggle" ${s.aimToggle ? 'checked' : ''}></label>
         <h3>Touches <small>(position physique : ZQSD en AZERTY = WASD en QWERTY)</small></h3>
@@ -841,10 +929,8 @@ export class Menus {
       music.setVolume(s.musicVolume);
       audio.volume = s.volume;
       audio.applyVolume();
-      s.quality = (document.getElementById('o-q') as HTMLSelectElement).value as typeof s.quality;
       s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;
       s.aimToggle = (document.getElementById('o-aimtoggle') as HTMLInputElement).checked;
-      s.retro = (document.getElementById('o-retro') as HTMLInputElement).checked;
       s.shake = Number((document.getElementById('o-shake') as HTMLInputElement).value);
       s.aimAssist = Number((document.getElementById('o-aim') as HTMLInputElement).value);
       s.padSens = Number((document.getElementById('o-psens') as HTMLInputElement).value);
@@ -869,6 +955,7 @@ export class Menus {
       this.game.applyQuality();
       back();
     });
+    this.bind('#b-gfx', () => this.graphics(() => this.options(back)));
     const msg = (t: string) => {
       const el = document.getElementById('o-save-msg');
       if (el) el.textContent = t;

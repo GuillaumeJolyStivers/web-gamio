@@ -57,7 +57,11 @@ export class Particles {
     (this.points.material as THREE.ShaderMaterial).uniforms.scale.value = h * 0.16;
   }
 
+  /** Densité (option graphique) : multiplie le nombre de particules émises. */
+  density = 1;
+
   emit(x: number, y: number, z: number, count: number, color: THREE.Color, speed: number, life: number, size: number, gravity = 6, spread = 1, dir?: THREE.Vector3) {
+    if (this.density !== 1 && count > 0) count = Math.max(1, Math.round(count * this.density));
     for (let n = 0; n < count; n++) {
       const k = this.cursor;
       this.cursor = (this.cursor + 1) % MAX_P;

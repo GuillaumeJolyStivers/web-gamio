@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { GRADES, GradeShader, setRetroResolution } from '../core/retro';
 import { ENV_INTENSITY, zoneEnvironment } from '../world/envmap';
 import { ContactShadows } from './blobs';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 import { Input } from '../core/input';
 import { audio } from '../core/audio';
@@ -123,6 +124,15 @@ export class Game {
   vmMuzzleLight = new THREE.PointLight(0xffaa55, 0, 3, 1.5);
   bloom: UnrealBloomPass | null = null;
   grade: ShaderPass | null = null;
+  fxaa: ShaderPass | null = null;
+  private bloomBase = 0.5;
+  // --- boucle de rendu (synchro verticale, limiteur d'images) et compteur d'images
+  private loopTimer = 0;
+  private loopChannel: MessageChannel | null = null;
+  private nextFrameAt = 0;
+  private fpsEl: HTMLElement | null = null;
+  private fpsT = 0;
+  private fpsN = 0;
   /** Ombres de contact sous les ennemis. */
   blobs: ContactShadows;
   input: Input;
@@ -310,19 +320,29 @@ export class Game {
     this.applyQuality();
     window.addEventListener('resize', () => this.resize());
     this.resize();
-    this.renderer.setAnimationLoop(() => this.frame());
+    this.startLoop();
   }
 
   /** Étalonnage de la zone courante (passe finale). */
   applyGrade() {
     if (!this.grade) return;
     const gr = GRADES[this.zone?.style ?? 'station'];
+    const gfx = this.meta.settings.gfx;
     const u = this.grade.uniforms;
-    u.lift.value.set(...gr.lift);
-    u.gain.value.set(...gr.gain);
-    u.contrast.value = gr.contrast;
-    u.saturation.value = gr.saturation;
-    u.vignette.value = gr.vignette;
+    if (gfx.grading) {
+      u.lift.value.set(...gr.lift);
+      u.gain.value.set(...gr.gain);
+      u.contrast.value = gr.contrast;
+      u.saturation.value = gr.saturation;
+      u.vignette.value = gr.vignette;
+    } else {
+      u.lift.value.set(0, 0, 0);
+      u.gain.value.set(1, 1, 1);
+      u.contrast.value = 1;
+      u.saturation.value = 1;
+      u.vignette.value = 0;
+    }
+    u.grain.value = gfx.grain ? 0.035 : 0;
   }
 
   // ---------- Réglages
@@ -331,19 +351,25 @@ export class Game {
     let q = s.quality;
     if (q === 'auto') q = this.input.touchMode ? 'bas' : 'moyen';
     const dpr = window.devicePixelRatio || 1;
-    const ratio = q === 'bas' ? Math.min(dpr, 1) * 0.8 : q === 'moyen' ? Math.min(dpr, 1.25) : Math.min(dpr, 2);
+    const gfx = s.gfx;
+    const ratio = (q === 'bas' ? Math.min(dpr, 1) * 0.8 : q === 'moyen' ? Math.min(dpr, 1.25) : Math.min(dpr, 2)) * gfx.renderScale;
     this.renderer.setPixelRatio(ratio);
     this.maxRatio = ratio;
     this.autoQuality = s.quality === 'auto';
+    this.composer?.dispose();
+    this.bloomBase = q === 'haut' ? 0.6 : 0.5;
     if (q === 'bas') {
       this.composer = null;
       this.bloom = null;
+      this.grade = null;
+      this.fxaa = null;
     } else {
       // le stencil sert aux baies vitrées de la station (vue sur l'extérieur)
       this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true }));
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       // seuil relevé : seules les vraies sources (néons, tirs, explosions) fleurissent
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q === 'haut' ? 0.6 : 0.5, 0.45, 0.82);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), this.bloomBase * gfx.bloomStrength, 0.45, 0.82);
+      this.bloom.enabled = gfx.bloom && gfx.bloomStrength > 0;
       this.composer.addPass(this.bloom);
       // l'arme est rendue après le bloom pour rester nette
       const vmPass = new RenderPass(this.vmScene, this.vmCamera);
@@ -351,6 +377,9 @@ export class Game {
       vmPass.clearDepth = true;
       this.composer.addPass(vmPass);
       this.composer.addPass(new OutputPass());
+      // anticrénelage FXAA (optionnel : il adoucit aussi le grain des textures en gros pixels)
+      this.fxaa = gfx.fxaa ? new ShaderPass(FXAAShader) : null;
+      if (this.fxaa) this.composer.addPass(this.fxaa);
       // passe finale : étalonnage par zone, vignette, grain et tramage PS1 (si activé)
       this.grade = new ShaderPass(GradeShader);
       this.grade.uniforms.dither.value = s.retro ? 1 : 0;
@@ -366,6 +395,7 @@ export class Game {
     music.choose(typeof s.musicCalm === 'string' ? s.musicCalm : 'auto', typeof s.musicCombat === 'string' ? s.musicCombat : 'auto');
     audio.setMuted(s.muted);
     this.resize();
+    this.applyGfx();
   }
 
   resize() {
@@ -373,6 +403,10 @@ export class Game {
     const h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h);
+    if (this.fxaa) {
+      const pr = this.renderer.getPixelRatio();
+      (this.fxaa.material.uniforms.resolution.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
+    }
     this.camera.aspect = w / h;
     // en portrait, on conserve un champ horizontal confortable
     const fov = this.meta.settings.fov;
@@ -533,17 +567,18 @@ export class Game {
     // ambiance
     const z = this.zone;
     this.scene.background = this.visuals.sky ?? new THREE.Color(z.sky);
-    this.cullDist = z.ceiling ? 55 : 75;
+    this.cullDist = (z.ceiling ? 55 : 75) * this.meta.settings.gfx.viewDistance;
     this.camera.far = this.cullDist + 15;
     this.camera.updateProjectionMatrix();
     this.scene.fog = new THREE.FogExp2(z.fog, z.fogDensity);
     // reflets : carte d'environnement procédurale aux couleurs de la zone (arme comprise)
-    const env = zoneEnvironment(this.renderer, z);
+    const env = this.meta.settings.gfx.reflections ? zoneEnvironment(this.renderer, z) : null;
     this.scene.environment = env;
     this.scene.environmentIntensity = ENV_INTENSITY[z.style];
     this.vmScene.environment = env;
     this.vmScene.environmentIntensity = 0.7;
     this.applyGrade();
+    this.applyGfx();
     this.hemi.color.set(z.ambient);
     this.hemi.groundColor.set('#050508');
     const blackout = plan.modifier?.id === 'blackout';
@@ -582,6 +617,9 @@ export class Game {
     }
     this.ev.setup();
     this.doors.setup();
+    // station : shaders et géométries de l'extérieur préparés pendant le chargement
+    // (sinon la première tyrolienne ou la première vitre fige l'image)
+    this.zip.prewarm();
 
     // joueur
     const p = this.p;
@@ -784,7 +822,85 @@ export class Game {
 
 
   // ---------- Boucle
+  // ---------- Boucle
+  /** (Re)lance la boucle selon la synchro verticale et le limiteur d'images. */
+  startLoop() {
+    this.renderer.setAnimationLoop(null);
+    clearTimeout(this.loopTimer);
+    this.loopChannel?.port1.close();
+    this.loopChannel = null;
+    const gfx = this.meta.settings.gfx;
+    const interval = gfx.fpsCap > 0 ? 1000 / gfx.fpsCap : 0;
+    this.nextFrameAt = performance.now();
+    if (gfx.vsync) {
+      // calée sur l'écran ; le limiteur saute des images (tolérance d'1 ms)
+      this.renderer.setAnimationLoop(now => {
+        if (interval) {
+          if (now < this.nextFrameAt - 1) return;
+          this.nextFrameAt = Math.max(this.nextFrameAt + interval, now - interval);
+        }
+        this.frame();
+      });
+      return;
+    }
+    // sans synchro : boucle découplée de l'écran (le navigateur affiche toujours à sa cadence)
+    const ch = new MessageChannel();
+    this.loopChannel = ch;
+    const tick = () => {
+      if (this.loopChannel !== ch) return;
+      this.frame();
+      const now = performance.now();
+      if (interval) {
+        this.nextFrameAt = Math.max(this.nextFrameAt + interval, now);
+        this.loopTimer = window.setTimeout(tick, Math.max(0, this.nextFrameAt - now));
+      } else ch.port2.postMessage(0);
+    };
+    ch.port1.onmessage = tick;
+    ch.port2.postMessage(0);
+  }
+
+  /** Effets activables à chaud (sans reconstruire le post-traitement). */
+  applyGfx() {
+    const gfx = this.meta.settings.gfx;
+    this.blobs.mesh.visible = gfx.contactShadows;
+    this.particles.density = gfx.particles;
+    this.visuals?.group.traverse(o => {
+      if (o.name === 'gfx-ao') o.visible = gfx.ambientOcclusion;
+      if (o.name === 'gfx-shafts') o.visible = gfx.lightShafts;
+    });
+    if (this.zone) {
+      const env = gfx.reflections ? zoneEnvironment(this.renderer, this.zone) : null;
+      this.scene.environment = env;
+      this.vmScene.environment = env;
+      this.cullDist = (this.zone.ceiling ? 55 : 75) * gfx.viewDistance;
+      if (!this.zip.ride) {
+        this.camera.far = this.cullDist + 15;
+        this.camera.updateProjectionMatrix();
+      }
+    }
+    if (this.bloom) {
+      this.bloom.enabled = gfx.bloom && gfx.bloomStrength > 0;
+      this.bloom.strength = this.bloomBase * gfx.bloomStrength;
+    }
+    this.applyGrade();
+    if (gfx.showFps && !this.fpsEl) {
+      this.fpsEl = document.createElement('div');
+      this.fpsEl.id = 'fps';
+      document.body.appendChild(this.fpsEl);
+    }
+    if (this.fpsEl) this.fpsEl.style.display = gfx.showFps ? '' : 'none';
+  }
+
   frame() {
+    if (this.fpsEl && this.meta.settings.gfx.showFps) {
+      const now = performance.now();
+      this.fpsN++;
+      if (now - this.fpsT > 500) {
+        this.fpsEl.textContent = `${Math.round((this.fpsN * 1000) / (now - this.fpsT))} i/s`;
+        this.fpsT = now;
+        this.fpsN = 0;
+      }
+    }
     this.clock.update();
     const realDt = this.clock.getDelta();
     let dt = Math.min(0.05, realDt);

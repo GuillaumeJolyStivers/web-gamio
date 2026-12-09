@@ -68,7 +68,7 @@ export class Ziplines {
       this.dome = null;
     }
     if (this.sun) {
-      this.g.scene.remove(this.sun);
+      this.g.scene.remove(this.sun, this.sun.target);
       this.sun = null;
     }
   }
@@ -200,6 +200,58 @@ export class Ziplines {
       }
     }
     this.g.scene.add(grp);
+    // traversées : dôme d'espace et soleil créés dès maintenant (soleil éteint)
+    this.dome = spaceDome();
+    this.dome.visible = false;
+    this.sun = new THREE.DirectionalLight(0xffe2c0, 0);
+    this.sun.position.set(60, 45, -50);
+    this.g.scene.add(this.dome, this.sun, this.sun.target);
+  }
+
+  /**
+   * Préchauffage, à appeler une fois l'étage entièrement construit : un rendu invisible (cible de
+   * 4×4 px) de tout l'extérieur, du dôme et des superstructures, sans élimination hors champ.
+   * Les shaders sont compilés et les géométries / textures envoyées au GPU pendant le
+   * chargement, au lieu de figer l'image à la première tyrolienne ou à la première vitre.
+   */
+  prewarm() {
+    const ext = this.exterior;
+    if (!ext) return;
+    const g = this.g;
+    const saved: [THREE.Object3D, boolean, boolean][] = [];
+    ext.setPortal(false);
+    const show = (o: THREE.Object3D) => o.traverse(c => {
+      saved.push([c, c.visible, c.frustumCulled]);
+      c.visible = true;
+      c.frustumCulled = false;
+    });
+    show(this.group);
+    if (this.dome) show(this.dome);
+    // le reste de l'étage aussi : en sortant, la caméra voit jusqu'à 520 m d'un coup
+    g.scene.traverse(c => {
+      if (c.frustumCulled && (c as THREE.Mesh).isMesh) {
+        saved.push([c, c.visible, true]);
+        c.frustumCulled = false;
+      }
+    });
+    // même cible que le vrai rendu (tampon du post-traitement, ou l'écran en qualité basse) :
+    // les pilotes compilent des variantes selon le format de l'image cible
+    const rt = g.composer ? g.composer.readBuffer : null;
+    const prev = g.renderer.getRenderTarget();
+    g.renderer.setRenderTarget(rt);
+    if (rt) g.renderer.clear();
+    g.renderer.render(g.scene, g.camera);
+    // second passage en mode « vitres » (états de stencil et ordre de rendu des portails)
+    for (const [o] of saved) o.visible = true;
+    ext.setPortal(true);
+    g.renderer.render(g.scene, g.camera);
+    g.renderer.setRenderTarget(prev);
+    for (const [o, v, f] of saved) {
+      o.visible = v;
+      o.frustumCulled = f;
+    }
+    ext.setPortal(true);
+    ext.group.visible = false;
   }
 
   /** Pad le plus proche (pour l'invite d'interaction). */
@@ -230,17 +282,8 @@ export class Ziplines {
     p.vy = 0;
     p.dashT = 0;
     audio.play('doorOpen');
-    if (!this.dome) {
-      this.dome = spaceDome();
-      this.g.scene.add(this.dome);
-    }
-    this.dome.visible = false;
-    if (!this.sun) {
-      this.sun = new THREE.DirectionalLight(0xffe2c0, 3.4);
-      this.sun.position.set(60, 45, -50);
-      this.g.scene.add(this.sun, this.sun.target);
-    }
-    this.sun.visible = false;
+    // dôme et soleil existent depuis le chargement de l'étage (voir prewarm)
+    if (this.dome) this.dome.visible = false;
     this.g.tutorial.hint('zip', 'Tyrolienne : vous traversez l\'extérieur de la station en apesanteur. Regardez autour de vous, vous êtes intouchable pendant le trajet.');
   }
 
@@ -273,7 +316,9 @@ export class Ziplines {
     if (out !== r.out) {
       r.out = out;
       if (this.dome) this.dome.visible = out;
-      if (this.sun) this.sun.visible = out;
+      // le soleil reste dans la scène (intensité nulle à l'intérieur) : l'allumer ne change
+      // pas le nombre de lumières, donc aucun shader n'est recompilé en pleine traversée
+      if (this.sun) this.sun.intensity = out ? 3.4 : 0;
       if (this.exterior) {
         this.exterior.setPortal(!out);
         this.exterior.group.visible = out;
@@ -300,7 +345,7 @@ export class Ziplines {
       g.camera.far = g.cullDist + 15;
       g.camera.updateProjectionMatrix();
       if (this.dome) this.dome.visible = false;
-      if (this.sun) this.sun.visible = false;
+      if (this.sun) this.sun.intensity = 0;
       if (this.exterior) {
         this.exterior.setPortal(true);
         this.exterior.group.visible = false;
