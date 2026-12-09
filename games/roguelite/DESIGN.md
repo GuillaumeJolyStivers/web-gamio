@@ -60,10 +60,23 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - **Spectre** (fusil à rail, saut phasique) : Lame fantôme / Tireur d'élite.
 - **Ingénieur** (lance-arc, drone-tourelle) : Essaim / Nanites.
 
+## Vestiaire
+Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
+composée librement : tête, visage, corps, pantalon, chaussures, équipement, avec une couleur
+par emplacement. Les tenues s'achètent avec les noyaux (la monnaie des artefacts). Les
+armures et équipements de classe se débloquent en atteignant des étages avec la classe
+(Sentinelle : plastron 5, épaulières 10, exo-armure Bastion 20 ; Spectre : cape, harnais,
+manteau spectral ; Ingénieur : sac d'outils, bras dorsal, exo-châssis ; communs : gilet
+pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les alliés en coop.
+
 ## Combat
 - Arme de classe (munitions infinies) + arme secondaire trouvée (pompe, lance-grenades,
   lance-plasma, mitrailleuse rotative), grenades, glissade, escalade des caisses.
-- Ennemis : 4 archétypes communs + 2 propres à chaque zone, élites à variantes, boss uniques.
+- Ennemis : 15 types par zone, chacun nommé et modélisé pour sa zone. 4 de base (assaut,
+  tireur, volant, lourd), puis deux nouveaux par étage jusqu'à l'étage 6 : kamikaze, tireur
+  d'élite, bouclier, invocateur, chargeur (charge en ligne droite), sauteur (bond), mortier
+  (impacts annoncés au sol), soigneur (rayon de soin), essaim (meutes), rôdeur camouflé
+  (invisible de loin), scissipare (se divise en essaim). Élites à variantes, boss uniques.
 
 ## Contrôles
 - Clavier/souris (remappable) : ZQSD/WASD, souris, clic tir, R recharge, Maj sprint,

@@ -9,6 +9,8 @@ import type { ZoneId } from '../data/zones';
 import { flowField, worldToCell, type EnemyKind } from '../world/levelgen';
 import { EYE } from './constants';
 import { keyName } from '../ui/keys';
+import { buildAvatar } from './avatar';
+import type { Outfit } from '../data/outfits';
 
 // Coopération jusqu'à 4 joueurs, hébergée par un joueur.
 // - L'hôte simule le monde (ennemis, renforts, boss) et diffuse des instantanés.
@@ -39,6 +41,7 @@ export interface NetPlayer {
   name: string;
   cls: ClassId;
   color: string;
+  outfit?: Outfit;
   link: PeerLink | null; // côté hôte : liaison vers cet invité
   pos: THREE.Vector3;
   net: THREE.Vector3;
@@ -118,6 +121,11 @@ export class Coop {
     return [me, ...[...this.players.values()].map(p => ({ id: p.id, name: p.name, cls: p.cls, color: p.color, me: false }))].sort((a, b) => a.id - b.id);
   }
 
+  /** Ma tenue pour la classe jouée (vestiaire). */
+  myOutfit(): Outfit | null {
+    return this.g.meta.outfits?.[this.myCls] ?? null;
+  }
+
   nameOf(id: number, cls: ClassId) {
     return `J${id + 1} · ${className(cls)}`;
   }
@@ -157,7 +165,7 @@ export class Coop {
     link.onMessage = m => this.handle(0, m as Msg);
     link.onOpen = () => {
       this.addPlayer(0, 'sentinelle', null);
-      link.send({ t: 'hello', cls: this.myCls });
+      link.send({ t: 'hello', cls: this.myCls, outfit: this.myOutfit() });
     };
     link.onClose = () => this.hostLost();
     return code;
@@ -165,7 +173,7 @@ export class Coop {
 
   setClass(cls: ClassId) {
     this.myCls = cls;
-    if (this.isGuest) this.hostLink?.send({ t: 'hello', cls });
+    if (this.isGuest) this.hostLink?.send({ t: 'hello', cls, outfit: this.myOutfit() });
     else if (this.isHost) this.broadcastLobby();
     this.onLobby();
   }
@@ -234,7 +242,7 @@ export class Coop {
 
   private broadcastLobby() {
     if (!this.isHost) return;
-    const list = this.lobby().map(e => [e.id, e.cls]);
+    const list = this.lobby().map(e => [e.id, e.cls, e.me ? this.myOutfit() : this.players.get(e.id)?.outfit ?? null]);
     this.sendAll({ t: 'lobby', list });
     this.onLobby();
   }
@@ -273,6 +281,7 @@ export class Coop {
         const p = this.players.get(from);
         if (p) {
           p.cls = m.cls as ClassId;
+          p.outfit = (m.outfit as Outfit | undefined) ?? undefined;
           p.name = this.nameOf(p.id, p.cls);
           p.color = classColor(p.cls);
           this.removeAvatar(p);
@@ -286,11 +295,12 @@ export class Coop {
         this.onLobby();
         break;
       case 'lobby': {
-        const list = m.list as [number, ClassId][];
-        for (const [id, cls] of list) {
+        const list = m.list as [number, ClassId, Outfit | null][];
+        for (const [id, cls, outfit] of list) {
           if (id === this.myId) continue;
           const p = this.players.get(id) ?? this.addPlayer(id, cls, null);
-          if (p.cls !== cls) this.removeAvatar(p);
+          if (p.cls !== cls || JSON.stringify(p.outfit ?? null) !== JSON.stringify(outfit)) this.removeAvatar(p);
+          p.outfit = outfit ?? undefined;
           p.cls = cls;
           p.name = this.nameOf(id, cls);
           p.color = classColor(cls);
@@ -589,35 +599,11 @@ export class Coop {
 
   // ------------------------------------------------------------------ avatars
   private makeAvatar(o: NetPlayer): Avatar {
-    const root = new THREE.Group();
-    const body = new THREE.Group();
-    root.add(body);
-    const col = new THREE.Color(o.color);
-    const suit = new THREE.MeshStandardMaterial({ color: 0x2a3140, roughness: 0.6, metalness: 0.4, flatShading: true });
-    const plate = new THREE.MeshStandardMaterial({ color: 0x8a94a8, roughness: 0.5, metalness: 0.5, flatShading: true });
-    const glow = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.7) });
-    const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = body) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-      mesh.position.set(x, y, z);
-      parent.add(mesh);
-      return mesh;
-    };
-    const legs: THREE.Object3D[] = [];
-    for (const s of [-1, 1]) {
-      const hip = new THREE.Group();
-      hip.position.set(s * 0.13, 0.9, 0);
-      box(0.17, 0.85, 0.2, suit, 0, -0.43, 0, hip);
-      box(0.19, 0.12, 0.28, plate, 0, -0.84, 0.04, hip);
-      body.add(hip);
-      legs.push(hip);
-    }
-    box(0.5, 0.62, 0.3, plate, 0, 1.25, 0);
-    box(0.36, 0.06, 0.04, glow, 0, 1.38, 0.17);
-    box(0.3, 0.3, 0.3, suit, 0, 1.72, 0);
-    box(0.24, 0.07, 0.04, glow, 0, 1.74, 0.16);
-    for (const s of [-1, 1]) box(0.14, 0.55, 0.15, suit, s * 0.33, 1.2, 0.08);
-    const gun = box(0.09, 0.12, 0.6, plate, 0.18, 1.25, 0.38);
-    box(0.03, 0.03, 0.4, glow, 0, 0.05, 0.05, gun);
+    // tenue choisie au vestiaire par ce joueur
+    const model = buildAvatar(o.outfit, o.color);
+    const root = model.root;
+    const body = model.body;
+    const legs = model.legs;
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.label(o.name, o.color), depthTest: false, transparent: true }));
     tag.scale.set(1.6, 0.4, 1);
     tag.position.y = 2.25;

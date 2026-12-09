@@ -101,6 +101,7 @@ import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events'
 import { ROOM_THEMES } from '../data/themes';
 import { bossFor } from '../data/bosses';
 import { Ziplines } from './zipline';
+import { OUTFIT_PIECES } from '../data/outfits';
 import { Coop, type NetPlayer } from './coop';
 import { finalizeStats } from '../core/stats';
 import { Tutorial } from '../ui/tutorial';
@@ -667,6 +668,7 @@ export class Game {
     this.arsenal.save();
     const z = this.zone;
     this.meta.best[z.id] = Math.max(this.meta.best[z.id] ?? 0, run.floor);
+    this.noteClassFloor(run.floor + 1);
     saveMeta(this.meta);
     this.state = 'choice';
     this.input.releaseLock();
@@ -675,8 +677,21 @@ export class Game {
     this.events.onChoice(this.implantOptions(), run.floor, canExtract ? extractionBonus(run.stats.bosses) : null);
   }
 
+  /** Meilleur étage atteint avec la classe jouée (déblocage des équipements de classe). */
+  noteClassFloor(floor: number) {
+    const run = this.run;
+    if (!run) return;
+    const cf = (this.meta.classFloors = this.meta.classFloors ?? {});
+    const before = cf[run.classId] ?? 0;
+    if (floor <= before) return;
+    cf[run.classId] = floor;
+    const fresh = OUTFIT_PIECES.filter(p => p.floor !== undefined && (!p.cls || p.cls === run.classId) && p.floor > before && p.floor <= floor);
+    for (const p of fresh) this.hud.notify(`<b>Vestiaire :</b> ${p.name} débloqué`, '#ffd166', 4);
+  }
+
   endRun(outcome: EndReport['outcome']) {
     const run = this.run!;
+    this.noteClassFloor(run.floor);
     this.coop.leave();
     const meta = this.meta;
     const xp = computeRunXp(run.stats, run.zone, this.stats?.xpGain ?? 1, outcome);

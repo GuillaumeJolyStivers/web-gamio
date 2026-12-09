@@ -438,3 +438,21 @@ body.pad #screen :focus { outline: 2px solid #25d8ff; outline-offset: 2px; box-s
 .music-pick label { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--dim); }
 .music-pick select { flex: 1; max-width: 320px; font: 13px var(--mono); background: #070b12; color: #dfe8f5; border: 1px solid var(--line); padding: 5px 6px; }
 .music-pick small { color: var(--dim); opacity: 0.8; }
+
+/* ---------- Vestiaire */
+.wardrobe .ward-grid { display: grid; grid-template-columns: minmax(220px, 34%) 1fr; gap: 18px; align-items: start; }
+.wardrobe .ward-left { position: sticky; top: 0; }
+#w-preview { width: 100%; height: min(62vh, 520px); display: block; background: radial-gradient(ellipse at 50% 70%, rgba(37, 216, 255, 0.12), rgba(6, 10, 18, 0.2) 70%); border: 1px solid var(--line); cursor: grab; touch-action: none; }
+.ward-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ward-piece { text-align: left; min-height: 64px; }
+.ward-piece small { display: block; color: var(--dim); margin-top: 4px; }
+.ward-piece p { font-size: 11px; margin: 4px 0 0; opacity: 0.8; }
+.ward-piece.locked { opacity: 0.45; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 28px; height: 28px; border: 2px solid rgba(255, 255, 255, 0.15); cursor: pointer; padding: 0; }
+.swatch.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+@media (max-width: 720px) {
+  .wardrobe .ward-grid { grid-template-columns: 1fr; }
+  .wardrobe .ward-left { position: static; }
+  #w-preview { height: 260px; }
+}

@@ -16,6 +16,8 @@ import { applyTouchLayout, editTouchLayout } from './touchLayout';
 import { audio } from '../core/audio';
 import { keyName } from './keys';
 import { music, CALM_TRACKS, COMBAT_TRACKS, trackLabel } from '../core/music';
+import { OUTFIT_COLORS, OUTFIT_PIECES, SLOTS, DEFAULT_OUTFIT, pieceState, type Slot } from '../data/outfits';
+import { WardrobePreview } from './wardrobe';
 import type { Stats } from '../core/stats';
 
 const screen = document.getElementById('screen')!;
@@ -43,7 +45,12 @@ export class Menus {
     window.addEventListener('keydown', e => this.onKey?.(e));
   }
 
+  /** Nettoyage de l'écran précédent (aperçu 3D du vestiaire). */
+  private cleanup: (() => void) | null = null;
+
   private show(html: string, cls = '') {
+    this.cleanup?.();
+    this.cleanup = null;
     screen.className = `on ${cls}`;
     screen.innerHTML = html;
     screen.scrollTop = 0;
@@ -51,6 +58,8 @@ export class Menus {
   }
 
   hide() {
+    this.cleanup?.();
+    this.cleanup = null;
     screen.className = '';
     screen.innerHTML = '';
     this.onKey = null;
@@ -78,6 +87,7 @@ export class Menus {
           <button class="btn ${run ? '' : 'primary'}" id="b-new">Nouvelle run</button>
           <button class="btn" id="b-coop">Coopération<small>2 à 4 joueurs, hébergée par un joueur</small></button>
           <button class="btn" id="b-hangar">Hangar — compétences et artefacts</button>
+          <button class="btn" id="b-wardrobe">Vestiaire<small>Tenues et équipements de l'opérateur</small></button>
           <button class="btn" id="b-board">Classement</button>
           <button class="btn" id="b-options">Options</button>
           <a class="btn ghost" href="../../">← Jeux</a>
@@ -102,6 +112,7 @@ export class Menus {
       this.prep();
     });
     this.bind('#b-hangar', () => this.hangar());
+    this.bind('#b-wardrobe', () => this.wardrobe(() => this.title()));
     this.bind('#b-coop', () => (this.game.coop.role === 'host' ? this.coopHost() : this.game.coop.role === 'guest' ? this.coopJoin() : this.coopMenu()));
     this.bind('#b-options', () => this.options(() => this.title()));
     this.bind('#b-board', () => this.board());
@@ -212,6 +223,99 @@ export class Menus {
       coop.startRun(seed, this.selZone);
       this.game.startRun(this.selClass, this.selZone, seed);
     } else this.game.startRun(this.selClass, this.selZone);
+  }
+
+  // ---------- Vestiaire
+  private wardCls: ClassId = 'sentinelle';
+  private wardSlot: Slot = 'head';
+
+  wardrobe(back: () => void) {
+    const meta = this.game.meta;
+    this.wardCls = this.selClass;
+    this.show(`
+      <div class="panel wide wardrobe">
+        <h1>Vestiaire</h1>
+        <div class="ward-grid">
+          <div class="ward-left"><canvas id="w-preview"></canvas><p class="hint">Glissez pour faire pivoter.</p></div>
+          <div class="ward-right" id="w-side"></div>
+        </div>
+        <div class="row end"><button class="btn" id="b-back">Retour</button></div>
+      </div>`);
+    const preview = new WardrobePreview(document.getElementById('w-preview') as HTMLCanvasElement);
+    this.cleanup = () => preview.dispose();
+    const outfitOf = (cls: ClassId) => {
+      meta.outfits = meta.outfits ?? {};
+      return (meta.outfits[cls] = meta.outfits[cls] ?? DEFAULT_OUTFIT());
+    };
+    const render = () => {
+      const cls = this.wardCls;
+      const c = classById(cls);
+      const outfit = outfitOf(cls);
+      preview.set(outfit, c.color);
+      const owned = meta.wardrobe ?? [];
+      const floors = meta.classFloors ?? {};
+      const slot = this.wardSlot;
+      const pieces = OUTFIT_PIECES.filter(p => p.slot === slot).map(p => ({ p, st: pieceState(p, cls, owned, floors) })).filter(x => x.st !== 'other' || slot === 'armor');
+      const cards = pieces.map(({ p, st }) => {
+        const on = outfit.pieces[slot] === p.id;
+        const tag = st === 'owned' ? (on ? 'Équipé' : 'Disponible')
+          : st === 'buy' ? `<span class="core">${p.cost}</span> noyaux`
+          : st === 'locked' ? `Étage ${p.floor}${p.cls ? ` avec ${esc(classById(p.cls).name)}` : ''}`
+          : `Réservé : ${esc(classById(p.cls!).name)}`;
+        return `<button class="card ward-piece ${on ? 'sel' : ''} ${st === 'locked' || st === 'other' ? 'locked' : ''}" data-piece="${p.id}" style="--c:${p.cls ? classById(p.cls).color : '#4fd1ff'}">
+          <b>${esc(p.name)}</b><small>${tag}</small>${p.desc ? `<p>${esc(p.desc)}</p>` : ''}</button>`;
+      }).join('');
+      const swatches = OUTFIT_COLORS.map(col => `<button class="swatch ${outfit.colors[slot] === col ? 'sel' : ''}" data-col="${col}" style="background:${col}" aria-label="Couleur ${col}"></button>`).join('');
+      document.getElementById('w-side')!.innerHTML = `
+        <div class="tabs">${CLASSES.map(k => `<button class="tab ${k.id === cls ? 'sel' : ''}" data-wcls="${k.id}" style="--c:${k.color}">${esc(k.name)} <small>étage max ${floors[k.id] ?? 0}</small></button>`).join('')}</div>
+        <div class="tabs">${SLOTS.map(s => `<button class="tab ${s.id === slot ? 'sel' : ''}" data-wslot="${s.id}">${s.name}</button>`).join('')}</div>
+        <p class="sub">Noyaux : <b class="core">${meta.cores}</b> · les tenues s'achètent, les équipements se débloquent en atteignant des étages.</p>
+        <div class="cards ward-cards">${cards}</div>
+        <h4>Couleur — ${SLOTS.find(s => s.id === slot)!.name}</h4>
+        <div class="swatches">${swatches}</div>`;
+      const side = document.getElementById('w-side')!;
+      side.querySelectorAll<HTMLElement>('[data-wcls]').forEach(el => el.addEventListener('click', () => {
+        this.wardCls = el.dataset.wcls as ClassId;
+        audio.play('ui');
+        render();
+      }));
+      side.querySelectorAll<HTMLElement>('[data-wslot]').forEach(el => el.addEventListener('click', () => {
+        this.wardSlot = el.dataset.wslot as Slot;
+        audio.play('ui');
+        render();
+      }));
+      side.querySelectorAll<HTMLElement>('[data-piece]').forEach(el => el.addEventListener('click', () => {
+        const p = OUTFIT_PIECES.find(x => x.id === el.dataset.piece)!;
+        const st = pieceState(p, cls, meta.wardrobe ?? [], meta.classFloors ?? {});
+        if (st === 'buy') {
+          if (meta.cores < (p.cost ?? 0)) {
+            this.game.hud.notify('Pas assez de noyaux', '#ff3355', 2);
+            audio.play('empty');
+            return;
+          }
+          meta.cores -= p.cost ?? 0;
+          meta.wardrobe = [...(meta.wardrobe ?? []), p.id];
+          audio.play('core');
+        } else if (st !== 'owned') {
+          audio.play('empty');
+          return;
+        } else audio.play('ui');
+        outfit.pieces[p.slot] = p.id;
+        saveMeta(meta);
+        render();
+      }));
+      side.querySelectorAll<HTMLElement>('[data-col]').forEach(el => el.addEventListener('click', () => {
+        outfit.colors[slot] = el.dataset.col!;
+        saveMeta(meta);
+        audio.play('ui');
+        render();
+      }));
+    };
+    render();
+    this.bind('#b-back', back);
+    this.onKey = e => {
+      if (e.code === 'Escape') back();
+    };
   }
 
   // ---------- Coopération

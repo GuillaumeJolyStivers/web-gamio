@@ -180,6 +180,8 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Musique dynamique exploration / combat en fondu temps réel ; choix des deux pistes en pause
 - [x] Extérieur de station : modules, couloirs vitrés (cadavres, ennemis), panneaux solaires, ponts inférieurs
 - [x] Sang et cadavres : parcimonie, bains de sang dans les réfectoires et salles de contrôle
+- [x] 15 types d'ennemis par zone (7 nouveaux comportements, modèles et bestiaire par zone)
+- [x] Vestiaire : tenue libre par emplacement (noyaux), armures et équipements de classe débloqués par étage
 
 ---
 
