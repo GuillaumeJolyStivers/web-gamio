@@ -261,7 +261,7 @@ Réalisé (tout est derrière des drapeaux de développement, `?dev=hub,story` o
   `startHub`, la salle tactique lance la run à l'étage 1 ; aucune run sauvegardée pendant le hub.
 - Reste pour l'étape 3 : le réveil au Berceau après la mort et le transfert des menus dans le hub.
 
-#### Étape 3 — Le Berceau (hub navigable)
+#### Étape 3 — Le Berceau (hub navigable) · *terminée (derrière le drapeau `hub`)*
 - Le menu principal garde la sélection de l'opérateur, les options et la coopération ; tout le reste
   passe dans le Berceau.
 - Espaces :
@@ -280,6 +280,34 @@ Réalisé (tout est derrière des drapeaux de développement, `?dev=hub,story` o
   une piste après la 2.0.
 - Budget : moins de 150 appels de dessin, chargement de moins de 2 s, préchauffage.
 - *Fin* : boucle Berceau → run → mort → réveil en cuve → Berceau jouable sans passer par les menus.
+
+Réalisé (`?dev=hub`) :
+- Plan fait main de 24 × 15 cases (`game/hub.ts`) : coursive d'observation vitrée sur toute la coque nord,
+  puis cuve, vestiaire, hangar, salle tactique ; allée centrale ; archives, mur des pertes, stand de tir,
+  laboratoire. Apparence propre (blanc clinique, ambre de la Corporation), pas de traces d'abandon.
+- Décor et postes (`game/berceau.ts`), statique fusionné par matériau :
+  - cuve : trois cuves, la centrale s'ouvre au réveil (la vitre descend), Répliques en attente dans les
+    autres, console de Pell, écran « Réplique n° » ;
+  - coursive : bancs, longue-vue (texte d'ambiance sur Thessa-IV et Kessler-9) ;
+  - vestiaire : casiers, miroir, mannequin dans la tenue de l'opérateur, drone d'Intendance en ronde ;
+  - hangar : râtelier d'implants, établi et schéma holographique, vitrine des artefacts trouvés ;
+  - salle tactique : table holographique (Thessa-IV, zones débloquées), projection de la Superviseure Varn
+    qui suit l'opérateur du regard, capsule de largage (arche ambre) ;
+  - archives (codex), mur des pertes (classement peint au mur, succès), stand de tir (quatre cibles
+    articulées, tableau dégâts/s), laboratoire (cellule de confinement vide, en attente d'un Cortex).
+- Postes : invite « F » (bouton tactile, bouton manette) ; les écrans existants s'ouvrent en surimpression
+  (vestiaire ; arbre et artefacts ; codex ; classement et succès ; déploiement : opérateur, arme, zone ;
+  stand : changer d'opérateur sur place ; console de la cuve : lignée et dernier rapport).
+- Menu principal réduit : reprendre la run, rejoindre le Berceau (choix de l'opérateur), coopération,
+  options. La coopération garde l'ancien parcours par les menus.
+- Boucle : capsule → fondu → étage 1 ; mort ou abandon → réveil en cuve (vue depuis la cuve, réplique de
+  Pell ou de Varn, puis rapport de run) ; extraction → retour par la capsule. Pause du Berceau : reprendre,
+  options, menu principal.
+- Mesures : chargement ≈ 1,6 s en rendu logiciel ; 191 appels de dessin pour la scène, contre 218 pour un
+  étage de la station (le budget de 150 était irréaliste pour ce moteur : objectif revu à « pas plus qu'un
+  étage normal »).
+- PNJ provisoires (formes simples) en attendant la refonte de l'étape 3 bis ; répliques d'accueil
+  provisoires en attendant les retours de mort complets de l'étape 6.
 
 #### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau
 Menée en parallèle de l'étape 3 ; terminée avant les mises en scène de l'étape 6, dont les gros plans

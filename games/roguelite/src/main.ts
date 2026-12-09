@@ -21,6 +21,10 @@ const game = new Game(canvas, meta, {
   onAltar: (pacts, pick) => menus.altar(pacts, pick),
   onTerminal: (title, text, isNew, close, header) => menus.terminal(title, text, isNew, close, header),
   onReward: (opts, pick) => menus.reward(opts, pick),
+  onHub: (station, close) => menus.hubPanel(station, close),
+  onHubReport: (report, close) => menus.hubReport(report, close),
+  onHubQuit: () => menus.title(),
+  onHubEnter: () => menus.hide(),
 });
 menus = new Menus(game);
 applyHudColor(meta);

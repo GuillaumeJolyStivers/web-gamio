@@ -37,6 +37,19 @@ void main() {
   gl_FragColor = vec4(uColor * (0.6 + rim), a);
 }`;
 
+/** Matériau d'hologramme (balayage, scintillement, liseré) ; animer `uniforms.uTime`. */
+export function holoMaterial(color: string, alpha = 0.6) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uAlpha: { value: alpha }, uColor: { value: new THREE.Color(color) } },
+    vertexShader: HOLO_VERT,
+    fragmentShader: HOLO_FRAG,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+}
+
 interface Placed {
   def: EchoDef;
   group: THREE.Group;
@@ -75,15 +88,7 @@ export class Echoes {
   spawn(id: string, x: number, z: number, ry = 0): boolean {
     const def = ECHOES.find(d => d.id === id);
     if (!def) return false;
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAlpha: { value: 0.12 }, uColor: { value: new THREE.Color(def.color ?? '#7df9ff') } },
-      vertexShader: HOLO_VERT,
-      fragmentShader: HOLO_FRAG,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
+    const mat = holoMaterial(def.color ?? '#7df9ff', 0.12);
     const group = new THREE.Group();
     const figures: AvatarModel[] = [];
     for (const f of def.figures) {

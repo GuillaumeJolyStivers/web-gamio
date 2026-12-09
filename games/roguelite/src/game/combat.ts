@@ -158,6 +158,7 @@ export class Combat {
     const tmp = new THREE.Vector3();
     const struck = new Set<Enemy>();
     let impact: THREE.Vector3 | null = null;
+    g.berceau?.area(origin, range, dmg, flat, cone);
     for (const e of g.enemies) {
       if (e.dead || e.hidden || e.spawnT > 0) continue;
       e.bodyCenter(tmp);
@@ -272,6 +273,11 @@ export class Combat {
     }
     hits.sort((a, b) => a.t - b.t);
     let endT = wall.dist;
+    // Berceau : cibles du stand de tir
+    if (g.berceau) {
+      const tt = g.berceau.ray(origin, dir, Math.min(wall.dist, hits[0]?.t ?? Infinity), dmg);
+      if (tt >= 0) endT = tt;
+    }
     let n = 0;
     let first: Enemy | null = null;
     for (const h of hits) {
@@ -317,6 +323,7 @@ export class Combat {
     g.particles.emit(muzzle.x, muzzle.y, muzzle.z, 1, new THREE.Color(0xffffff), 12, 0.25, 0.2, -2, 0.08, dir);
     let hit = false;
     const tmp = new THREE.Vector3();
+    g.berceau?.area(origin, w.range, dmg, fwd, cone);
     for (const e of g.enemies) {
       if (e.dead) continue;
       e.bodyCenter(tmp);
@@ -523,6 +530,7 @@ export class Combat {
     const d = at.distanceTo(this.g.camera.position);
     this.g.trauma = Math.min(1, this.g.trauma + Math.max(0, 0.5 - d * 0.03));
     if (!hurtsEnemies || dmg <= 0) return;
+    this.g.berceau?.area(at, radius, dmg);
     for (const e of this.g.enemies) {
       if (e.dead) continue;
       const c = e.bodyCenter(new THREE.Vector3());

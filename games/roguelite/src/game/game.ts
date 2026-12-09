@@ -10,7 +10,9 @@ import { ENV_INTENSITY, zoneEnvironment } from '../world/envmap';
 import { ContactShadows } from './blobs';
 import { Cinematics } from './cinematic';
 import { Echoes } from './echoes';
-import { buildHubLevel } from './hub';
+import { buildHubLevel, hubZone, type HubSpace } from './hub';
+import { Berceau, cuveEye, type HubArrival } from './berceau';
+import type { Step } from './cinematic';
 import { buildVignette, VIGNETTES } from '../world/vignettes';
 import { feature } from '../core/features';
 import { sceneById } from '../data/scenes';
@@ -69,6 +71,14 @@ export interface GameEvents {
   onAltar(pacts: PactDef[], pick: (id: string | null) => void): void;
   onTerminal(title: string, text: string, isNew: boolean, close: () => void, header?: string): void;
   onReward(options: ImplantDef[], pick: (id: string | null) => void): void;
+  /** Berceau (v2.0) : ouvre le panneau d'un poste ; `close` rend la main au joueur. */
+  onHub?(station: HubSpace, close: () => void): void;
+  /** Berceau : rapport de la run qui vient de finir, montré au réveil. */
+  onHubReport?(report: EndReport, close: () => void): void;
+  /** Berceau : retour au menu principal. */
+  onHubQuit?(): void;
+  /** Berceau : on y entre (ferme l'écran de menu encore ouvert : pause, fin d'étage…). */
+  onHubEnter?(): void;
 }
 
 export interface Pickup {
@@ -145,6 +155,13 @@ export class Game {
   cine: Cinematics;
   /** Échos de la Dérive (v2.0). */
   echoes: Echoes;
+  /** Berceau (v2.0) : décor, personnages et postes du hub, quand on y est. */
+  berceau: Berceau | null = null;
+  private hubArrival: HubArrival = 'menu';
+  private hubSpawn: { x: number; z: number; yaw: number } | null = null;
+  private hubReport: EndReport | null = null;
+  /** Largage en cours (fondu avant le premier étage). */
+  private hubLaunching = false;
   /** Ressources des vignettes posées à la main (libérées au changement d'étage). */
   private storyTrash: { dispose(): void }[] = [];
   input: Input;
@@ -513,6 +530,8 @@ export class Game {
     this.zip.clear();
     this.blobs.mesh.count = 0;
     this.echoes.clear();
+    this.berceau?.dispose();
+    this.berceau = null;
     for (const d of this.storyTrash) d.dispose();
     this.storyTrash = [];
     for (const e of this.enemies) e.dispose(this.scene);
@@ -557,10 +576,10 @@ export class Game {
     const prog = this.meta.classes[run.classId];
     this.cls = classWithLoadout(run.classId, prog.level, prog.loadout);
     // plan de l'étage : événement, objectif, palier ; palette du palier
-    const plan = planFloor(run.seed, run.floor, run.zone);
+    const plan = run.hub ? { modifier: null, objective: null, guardian: false, tier: 0, specials: {} } : planFloor(run.seed, run.floor, run.zone);
     this.ev.plan = plan;
-    const base = zoneById(run.zone);
-    const pal = TIER_PALETTES[run.zone][plan.tier % TIER_PALETTES[run.zone].length];
+    const base = run.hub ? hubZone() : zoneById(run.zone);
+    const pal = run.hub ? {} : TIER_PALETTES[run.zone][plan.tier % TIER_PALETTES[run.zone].length];
     this.zone = { ...base, ...pal };
     if (plan.modifier?.id === 'toxic') this.zone = { ...this.zone, fog: '#16260a', fogDensity: base.fogDensity * 1.35 };
     this.gravityMul = plan.modifier?.id === 'lowgrav' ? 0.45 : 1;
@@ -642,6 +661,10 @@ export class Game {
     }
     this.ev.setup();
     this.doors.setup();
+    if (run.hub) {
+      this.berceau = new Berceau(this, this.hubArrival);
+      this.berceau.build();
+    }
     // station : shaders et géométries de l'extérieur préparés pendant le chargement
     // (sinon la première tyrolienne ou la première vitre fige l'image)
     this.zip.prewarm();
@@ -652,6 +675,11 @@ export class Game {
     p.vel.set(0, 0, 0);
     p.vy = 0;
     p.yaw = lvl.start.yaw;
+    if (run.hub && this.hubSpawn) {
+      p.pos.set(this.hubSpawn.x, 0, this.hubSpawn.z);
+      p.yaw = this.hubSpawn.yaw;
+      this.hubSpawn = null;
+    }
     p.pitch = 0;
     p.hp = Math.max(1, run.hp * this.stats.maxHp);
     p.shield = this.stats.shieldMax;
@@ -688,7 +716,7 @@ export class Game {
     const newTier = f > 1 && (f - 1) % 10 === 0;
     const title = plan.guardian && bdef ? `GARDIEN — ${bdef.name.toUpperCase()}` : bdef ? `ÉTAGE ${f} — ${bdef.name.toUpperCase()}` : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
     const sub = plan.guardian && bdef ? `${bdef.title} · gardien du palier` : bdef ? bdef.title : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : z.subtitle;
-    this.hud.banner(title, sub, 3.6);
+    if (!run.hub) this.hud.banner(title, sub, 3.6);
     if (newTier && plan.tier > (run.tierClaimed ?? 0)) {
       run.tierClaimed = plan.tier;
       // bonus de palier : noyaux proportionnels au palier atteint
@@ -702,15 +730,19 @@ export class Game {
     this.arsenal.save();
     if (!run.hub) saveRun(run);
     if (run.hub) {
-      this.hud.setObjective('Rejoindre la salle tactique');
-      this.hud.banner('LE BERCEAU', 'Vaisseau de réimpression · orbite haute de Thessa-IV', 3.2);
+      this.hud.setStatic('Le Berceau', this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
+      document.getElementById('bigmapzone')!.textContent = 'Le Berceau';
+      this.hubObjective();
+      if (this.hubArrival !== 'switch') this.hud.banner('LE BERCEAU', 'Vaisseau de réimpression · orbite haute de Thessa-IV', 3.2);
     }
 
     audio.startAmbient(z.style);
-    music.start(z.style, (seed >>> 0) + f, !!bdef);
+    if (run.hub) {
+      if (this.hubArrival !== 'switch') music.start('menu');
+    } else music.start(z.style, (seed >>> 0) + f, !!bdef);
     if (isBoss) audio.play('boss');
     this.fadeEl.classList.remove('on');
-    this.arriveT = 1;
+    this.arriveT = run.hub ? 0 : 1;
     this.floorT = 0;
     this.tutorial.touch = this.input.touchMode;
     this.tutorial.hint('move',
@@ -721,6 +753,7 @@ export class Game {
     this.input.requestLock();
     this.clock.update();
     this.coop.onFloorLoaded();
+    if (run.hub) this.hubArrive();
   }
 
   pause() {
@@ -733,6 +766,8 @@ export class Game {
 
   resume() {
     if (this.state !== 'paused') return;
+    // la touche qui a fermé le menu (Échap) ne doit pas rouvrir la pause à l'image suivante
+    this.input.endFrame();
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
@@ -811,6 +846,7 @@ export class Game {
   endRun(outcome: EndReport['outcome']) {
     const run = this.run!;
     this.noteClassFloor(run.floor);
+    const wasCoop = this.coop.role !== 'off';
     this.coop.leave();
     const meta = this.meta;
     const xp = computeRunXp(run.stats, run.zone, this.stats?.xpGain ?? 1, outcome);
@@ -840,8 +876,14 @@ export class Game {
       levelsGained: levels + levels2, newLevel: meta.classes[run.classId].level, cores, achievements: achieved.map(a => ({ name: a.name, xp: a.xp, cosmetic: a.cosmetic ?? null })),
       artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked: null, best,
     };
-    this.pendingEnd = report;
     this.run = null;
+    if (feature('hub') && !wasCoop) {
+      // v2.0 : la copie suivante se réveille dans la cuve du Berceau (l'extraction ramène la capsule)
+      this.state = 'paused';
+      this.startHub(report.classId, report.zone, outcome, report);
+      return;
+    }
+    this.pendingEnd = report;
     this.quitToTitle();
     this.events.onEnd(report);
   }
@@ -890,22 +932,127 @@ export class Game {
 
   // ---------- v2.0 : Berceau (squelette), échos, vignettes
   /** Entre dans le Berceau avec l'opérateur choisi ; `zone` : destination du prochain largage. */
-  startHub(classId: ClassId, zone: ZoneId) {
+  startHub(classId: ClassId, zone: ZoneId, arrival: HubArrival = 'menu', report: EndReport | null = null) {
     if (!feature('hub')) return false;
+    this.hubArrival = arrival;
+    this.hubReport = report;
+    this.events.onHubEnter?.();
     this.run = { v: 1, classId, zone, floor: 0, seed: (Math.random() * 2 ** 31) | 0, hp: 1, implants: {}, stats: emptyRunStats(), hub: true };
+    // retour d'extraction : la capsule ramène l'opérateur dans la salle tactique
+    this.hubSpawn = arrival === 'extraction' ? { ...HUB_RETURN } : null;
     this.loadFloor();
     return true;
   }
 
-  /** Capsule de largage : le Berceau laisse place à l'étage 1 de la zone choisie. */
+  /** Objectif affiché dans le Berceau. */
+  hubObjective() {
+    const run = this.run!;
+    this.hud.setObjective(`Capsule de largage → ${zoneById(run.zone).name}`);
+    const el = document.getElementById('objective2');
+    if (el) el.textContent = 'Table tactique : opérateur, arme et zone';
+  }
+
+  /** Mise en scène d'arrivée : réveil dans la cuve, retour d'extraction, première visite. */
+  private hubArrive() {
+    const a = this.hubArrival;
+    const report = this.hubReport;
+    this.hubReport = null;
+    const showReport = () => {
+      if (!report || !this.events.onHubReport) return;
+      this.openOverlay();
+      this.events.onHubReport(report, () => this.closeOverlay());
+    };
+    if (a === 'switch') return;
+    const lines = hubLines(a, this.meta, report);
+    const say = lines.map(l => ({ t: 'say' as const, who: l[0], text: l[1] }));
+    if (a === 'extraction') {
+      // la capsule se pose : vue depuis l'arche, vers la table tactique
+      const r = HUB_RETURN;
+      const ret: Step[] = [
+        { t: 'fade', to: 1, dur: 0.01 },
+        { t: 'cam', to: { pos: [r.x, 1.62, r.z], look: [r.x - 6, 1.5, r.z + 0.8], fov: 70 }, dur: 0.01 },
+        { t: 'sfx', id: 'elevator', vol: 0.5 },
+        { t: 'fade', to: 0, dur: 1.2 },
+        ...say,
+      ];
+      this.cine.play({ id: 'berceau:retour', title: 'Retour d\'extraction', steps: () => ret }, showReport);
+      return;
+    }
+    // réveil : vue depuis la cuve, la vitre descend, une voix accueille la copie
+    const eye = cuveEye();
+    const steps: Step[] = [
+      { t: 'fade', to: 1, dur: 0.01 },
+      { t: 'cam', to: { pos: eye.pos, look: eye.look, fov: 70 }, dur: 0.01 },
+      { t: 'sfx', id: 'servo', vol: 0.5 },
+      { t: 'fade', to: 0, dur: 1.4 },
+      { t: 'call', fn: g => g.berceau?.openCuve(), keep: true },
+      { t: 'wait', dur: 0.6 },
+      ...say,
+    ];
+    this.meta.story.flags['berceau:visite'] = this.meta.story.flags['berceau:visite'] ?? Date.now();
+    this.cine.play({ id: 'berceau:reveil', title: 'Réveil en cuve', steps: () => steps }, showReport);
+  }
+
+  /** Change d'opérateur (et de destination) sans quitter le Berceau. */
+  hubSwitch(classId: ClassId, zone?: ZoneId) {
+    const run = this.run;
+    if (!run?.hub) return;
+    if (zone) run.zone = zone;
+    if (classId === run.classId) {
+      // l'arme de départ a pu changer : on recharge aussi
+      const prog = this.meta.classes[classId];
+      if (classWithLoadout(classId, prog.level, prog.loadout).weapon.id === this.cls.weapon.id) {
+        this.hubObjective();
+        return;
+      }
+    }
+    this.hubSpawn = { x: this.p.pos.x, z: this.p.pos.z, yaw: this.p.yaw };
+    this.hubArrival = 'switch';
+    run.classId = classId;
+    this.loadFloor();
+  }
+
+  /** Ouvre le panneau d'un poste du Berceau. */
+  openHub(station: HubSpace) {
+    if (!this.events.onHub) return;
+    this.openOverlay();
+    this.events.onHub(station, () => {
+      this.closeOverlay();
+      this.berceau?.refreshMannequin();
+      if (this.run?.hub) this.hubObjective();
+    });
+  }
+
+  /** Quitte le Berceau pour le menu principal (aucune run n'est en cours). */
+  leaveHub() {
+    this.run = null;
+    this.quitToTitle();
+    this.events.onHubQuit?.();
+  }
+
+  /** Capsule de largage : fondu, puis l'étage 1 de la zone choisie. */
   launchFromHub() {
     const run = this.run!;
-    run.hub = false;
-    run.floor = 1;
-    this.meta.runs++;
-    saveMeta(this.meta);
+    if (this.hubLaunching) return;
+    this.hubLaunching = true;
+    this.state = 'overlay';
+    this.input.releaseLock();
+    this.fadeEl.classList.add('on');
     audio.play('elevator');
-    this.loadFloor();
+    this.hud.banner('LARGAGE', zoneById(run.zone).name, 1.2);
+    window.setTimeout(() => {
+      this.hubLaunching = false;
+      if (this.run !== run) return;
+      run.hub = false;
+      run.floor = 1;
+      run.seed = (Math.random() * 2 ** 31) | 0;
+      run.stats = emptyRunStats();
+      run.hp = 1;
+      this.meta.runs++;
+      saveMeta(this.meta);
+      this.loadFloor();
+      if (run.classId === 'juggernaut') this.unlockTitan('fiche');
+    }, 900);
   }
 
   /** Pose un écho devant le joueur (développement, ?dev=story). */
@@ -1127,6 +1274,7 @@ export class Game {
 
   closeOverlay() {
     if (this.state !== 'overlay') return;
+    this.input.endFrame();
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
@@ -1135,6 +1283,7 @@ export class Game {
 
   /** Conseils contextuels déclenchés par la situation de jeu. */
   tutorialChecks() {
+    if (this.run?.hub) return;
     const t = this.tutorial;
     const run = this.run!;
     if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
@@ -1283,6 +1432,7 @@ export class Game {
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
       this.echoes.update(dt);
+      this.berceau?.update(dt);
       this.tutorialChecks();
       if (this.arriveT > 0) {
         // arrivée : l'ascenseur termine sa descente
@@ -1394,10 +1544,10 @@ export class Game {
     const v = this.visuals;
     v.exitRing.rotation.z += dt * 1.5;
     const locked = this.bossAlive;
-    const exitCol = locked ? 0xff3355 : 0x3dff8b;
+    const exitCol = locked ? 0xff3355 : (this.level?.exitColor ?? 0x3dff8b);
     (v.exitRing.material as THREE.MeshBasicMaterial).color.set(exitCol);
     (v.exitBeam.material as THREE.MeshBasicMaterial).color.set(exitCol);
-    (v.exitBeam.material as THREE.MeshBasicMaterial).opacity = 0.32 + Math.sin(this.time * 3) * 0.1;
+    (v.exitBeam.material as THREE.MeshBasicMaterial).opacity = (this.run?.hub ? 0.14 : 0.32) + Math.sin(this.time * 3) * (this.run?.hub ? 0.04 : 0.1);
     v.decor.update(this.time, dt, this.camera.position);
     this.zip.animate(this.time);
     if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = this.zone.fogDensity * v.decor.fogMul * this.zip.fogMul;
@@ -1425,7 +1575,9 @@ export class Game {
       if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
         if (this.bossAlive) {
           if (this.time % 2 < dt) this.hud.notify('Ascenseur verrouillé : éliminez le boss', '#ff3355', 1.5);
-        } else if (run.hub) this.launchFromHub();
+        } else if (run.hub) {
+          if (this.berceau?.armed) this.launchFromHub();
+        }
         else if (this.coop.active) this.coop.reachExit();
         else this.beginElevator();
       }
@@ -1676,4 +1828,43 @@ export class Game {
     return r;
   }
 
+}
+
+/** Point d'arrivée de la capsule au retour d'extraction (devant l'arche, face à la salle). */
+const HUB_RETURN = { x: 88, z: 30.2, yaw: Math.PI / 2 };
+
+/** Répliques d'accueil au Berceau (quelques variantes ; les retours de mort complets arrivent à l'étape 6). */
+function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null): [string, string][] {
+  const n = String(meta.runs + 1).padStart(4, '0');
+  const pick = (xs: [string, string][]) => xs[Math.floor(Math.random() * xs.length)];
+  if (a === 'menu') {
+    if (!meta.story.flags['berceau:visite']) return [['pell', 'Cuve ouverte. Bienvenue à bord du Berceau, Réplique. Doucement sur les jambes.'], ['varn', 'Salle tactique. Votre déploiement vous attend.']];
+    return [pick([
+      ['pell', 'Impression terminée. Même tête que la dernière fois, ça fait moins de paperasse.'],
+      ['pell', 'Allez, debout. La cuve, c\'est pas un dortoir.'],
+      ['varn', `Réplique ${n} en service. Rejoignez la salle tactique.`],
+    ])];
+  }
+  if (a === 'mort') {
+    const by = r?.stats.killedBy;
+    return [pick([
+      ['pell', 'Et une de plus. Je t\'ai gardé la même tête, ça fait moins de paperasse.'],
+      ['pell', `Étage ${r?.floor ?? 1}. T'aurais dû prendre l'escalier.`],
+      ['pell', by ? `${by}, hein ? La prochaine fois, tu lui rends la politesse.` : 'Doucement, les jambes sont encore tièdes.'],
+    ]), pick([
+      ['varn', `Réplique ${n} opérationnelle. La précédente a coûté plus qu'elle n'a rapporté.`],
+      ['varn', 'Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.'],
+      ['varn', 'Perte enregistrée. Votre consigne reste inchangée.'],
+    ])];
+  }
+  if (a === 'abandon') {
+    return [pick([
+      ['varn', 'Mission interrompue. Le coût est imputé à votre lignée.'],
+      ['varn', `Rappel exécuté. Réplique ${n}, ne m'obligez pas à recommencer.`],
+    ])];
+  }
+  return [pick([
+    ['varn', 'Extraction validée. Les données partent au tri. Repos : non autorisé.'],
+    ['pell', 'Te voilà en un seul morceau. Ça, c\'est rare.'],
+  ])];
 }

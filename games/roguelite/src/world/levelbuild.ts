@@ -496,7 +496,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   pad.position.y = 0.075;
   const ringGeo = track(new THREE.TorusGeometry(1.5, 0.08, 6, 32));
   ringGeo.rotateX(Math.PI / 2);
-  const exitRingMat = track(new THREE.MeshBasicMaterial({ color: 0x3dff8b }));
+  const exitRingMat = track(new THREE.MeshBasicMaterial({ color: level.exitColor ?? 0x3dff8b }));
   const exitRing = new THREE.Mesh(ringGeo, exitRingMat);
   exitRing.position.y = 0.2;
   const beamGeo = track(new THREE.CylinderGeometry(1.3, 1.3, wallH, 24, 1, true));
@@ -513,7 +513,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   bg.fillStyle = grad;
   bg.fillRect(0, 0, 4, 128);
   const beamTex = track(new THREE.CanvasTexture(bc));
-  const beamMat = track(new THREE.MeshBasicMaterial({ color: 0x3dff8b, alphaMap: beamTex, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const beamMat = track(new THREE.MeshBasicMaterial({ color: level.exitColor ?? 0x3dff8b, alphaMap: beamTex, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   const exitBeam = new THREE.Mesh(beamGeo, beamMat);
   exitBeam.position.y = wallH / 2;
   exitMesh.add(pad, exitRing, exitBeam);
@@ -541,7 +541,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
 
   const decor = buildDecor(level, zone, group, rng, track, dust);
   // traces de l'abandon : sang et cadavres (tirage séparé)
-  buildGore({ level, style, group, rng: new Rng(seed ^ 0x6b1d), track, themeOfRoom });
+  if (!level.clean) buildGore({ level, style, group, rng: new Rng(seed ^ 0x6b1d), track, themeOfRoom });
   // animation des matériaux de thème : voyants clignotants, fluides pulsants
   const baseUpdate = decor.update.bind(decor);
   const blinkBase = blinkMats.map(m => m.color.clone());

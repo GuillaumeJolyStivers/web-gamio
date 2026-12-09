@@ -62,7 +62,7 @@ b.core, .core { color: var(--core); }
 #waypoint { position: absolute; left: 0; top: 0; display: none; text-align: center; }
 #waypoint i { display: block; width: 14px; height: 14px; margin: 0 auto; border: 2px solid #3dff8b; transform: rotate(45deg); box-shadow: 0 0 10px #3dff8b; }
 #waypoint span { display: block; margin-top: 4px; font: 600 11px var(--mono); color: #3dff8b; text-shadow: 0 0 4px #000; }
-#t-use { left: 50%; bottom: 96px; transform: translateX(-50%); width: auto; height: 46px; padding: 0 18px; border-radius: 23px; border-color: var(--accent); background: rgba(10, 30, 44, 0.85); font-size: 14px; }
+#t-use { left: 50%; bottom: 96px; transform: translateX(-50%); width: auto; height: 46px; padding: 0 18px; border-radius: 23px; border-color: var(--accent); background: rgba(10, 30, 44, 0.85); font-size: 14px; z-index: 5; }
 body.touch #prompt { display: none; }
 #topright { position: absolute; right: 14px; top: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 #minimap { width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 50%; background: rgba(0, 0, 0, 0.4); }

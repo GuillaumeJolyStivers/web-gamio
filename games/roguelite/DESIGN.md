@@ -223,8 +223,14 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
   rejoint le codex.
 - **Vignettes** (`world/vignettes.ts`) : petites scènes figées posées contre un mur (caisses, fûts, corps,
   sang, inscriptions peintes, lueurs).
-- **Berceau** (`game/hub.ts`) : maquette navigable (cuve, coursive, salle tactique, vestiaire), étage 0 sans
-  ennemis ni sauvegarde de run ; la salle tactique lance la run.
+- **Berceau** (`game/hub.ts`, `game/berceau.ts`, drapeau `hub`) : le vaisseau de réimpression, étage 0 fait
+  main, sans ennemis ni sauvegarde de run. Neuf espaces : cuve de réimpression (réveil après chaque mort),
+  coursive d'observation, vestiaire, hangar d'implants, salle tactique (table holographique, projection de
+  Varn, capsule de largage), archives, mur des pertes, stand de tir, laboratoire de rétro-ingénierie.
+  On marche jusqu'aux postes et on interagit (F, bouton tactile, manette) : les écrans de méta s'ouvrent en
+  surimpression. Le menu principal ne garde que la reprise de run, l'entrée au Berceau (choix de
+  l'opérateur), la coopération et les options. Mort ou abandon : réveil en cuve puis rapport ; extraction :
+  retour par la capsule. La coopération passe toujours par les menus.
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
