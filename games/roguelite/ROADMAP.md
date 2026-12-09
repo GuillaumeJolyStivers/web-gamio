@@ -201,6 +201,9 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Vestiaire : plus de tête nue (casques étanches), essayage des pièces sans les acheter
 - [x] Opérateurs différenciés : tenue d'origine et carrure par classe, aperçu 3D au déploiement
 
+### v1.9 — Fluidité · *en cours*
+- [x] Plus de gel à la première tyrolienne / première vitre : préchauffage au chargement de l'étage
+
 ---
 
 ## 3. Décisions déjà prises

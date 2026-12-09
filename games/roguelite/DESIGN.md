@@ -176,6 +176,12 @@ spatial à profondeur infinie ; l'extérieur, éclairé par un soleil précalcul
 lumières intérieures et au brouillard), n'est dessiné que dans ce masque, avec la vraie
 parallaxe. Il n'est rendu que si une vitre proche est dans le champ (la caméra voit alors
 jusqu'à 330 m). En tyrolienne, le masque est levé et l'extérieur se voit en entier.
+**Préchauffage** au chargement de l'étage : le dôme d'espace et le soleil existent dès le
+départ (soleil à intensité nulle, pour ne jamais changer le nombre de lumières en cours de
+jeu), puis un rendu invisible de tout l'étage sans élimination hors champ, dans le même
+tampon que le vrai rendu, compile les shaders et envoie géométries et textures au GPU.
+La première tyrolienne ou la première vitre ne fige plus l'image (mesuré : gel de 1,8 s
+ramené à une image normale).
 
 ## Traces de l'abandon
 Sang au sol et aux murs, cadavres (combinaisons d'équipage, de colons ; corps pris dans la

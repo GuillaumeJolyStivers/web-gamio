@@ -582,6 +582,9 @@ export class Game {
     }
     this.ev.setup();
     this.doors.setup();
+    // station : shaders et géométries de l'extérieur préparés pendant le chargement
+    // (sinon la première tyrolienne ou la première vitre fige l'image)
+    this.zip.prewarm();
 
     // joueur
     const p = this.p;
