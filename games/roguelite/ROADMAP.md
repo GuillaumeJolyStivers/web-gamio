@@ -214,17 +214,18 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 
 Développement sur la branche, contenu masqué tant qu'il est incomplet, **une seule mise en ligne en 2.0**.
 
-**Fil rouge proposé** (à valider, voir « Décisions ») :
-- **Le Berceau** : nef de réimpression de la Corporation en orbite haute de Thessa-IV. C'est là que chaque
-  copie d'opérateur sort de la cuve après une mort : le hub est le lieu même de la boucle roguelite.
-- **La Cité** : au fond du puits, sous la Ruche (plus de 9 km), une ville entière que la Dérive a fait
-  pousser à partir des souvenirs lus dans ses hôtes : rues d'Aube-Grise, coursives de Kessler-9… et des
-  quartiers que personne sur Thessa-IV n'a jamais connus. Ces souvenirs-là ne viennent d'aucun colon :
-  la question « qui a fabriqué la Dérive ? » avance sans être résolue.
+**Fil rouge** (décisions prises, voir plus bas) :
+- **Le Berceau** : vaisseau de réimpression de la Corporation en orbite haute de Thessa-IV. C'est là que
+  chaque copie d'opérateur sort de la cuve après une mort : le hub est le lieu même de la boucle roguelite.
+- **La Cité** : la cité d'une civilisation disparue, tombée sous la Dérive. En perçant un de ses murs, les
+  mineurs du forage 7 ont libéré la cause de sa chute : la Dérive. La ville est encore hantée par des
+  bio-ordinateurs, des amas de Dérive qui semblent créer et contrôler une partie de la cité… sans en être
+  les vrais maîtres. Question centrale de la 2.0 : qui dirige la Dérive, et dans quel but ?
 - **Contamination du Berceau** : la Dérive apprend de chaque opérateur tué et remonte la chaîne. Au fil de
   la progression, le hub change (néons qui grésillent, givre organique dans les grilles, messages altérés).
 
-#### Étape 1 — Écriture et direction (la bible d'abord)
+#### Étape 1 — Écriture et direction (la bible d'abord) · *premier jet écrit, à valider*
+Premier jet dans la bible, section « Univers v2.0 (en préparation) ».
 - Chronologie complète ; personnages (distribution restreinte : la Superviseure du Berceau, voix de la
   Corporation ; le technicien de cuve ; l'opérateur) ; lieux.
 - La Cité : origine, quartiers, 15 ennemis, 5 hôtes et leurs archives, palette et direction artistique.
@@ -242,6 +243,8 @@ Développement sur la branche, contenu masqué tant qu'il est incomplet, **une s
 - *Fin* : bot, Playwright et coop au vert ; rien de changé pour le joueur.
 
 #### Étape 3 — Le Berceau (hub navigable)
+- Le menu principal garde la sélection de l'opérateur, les options et la coopération ; tout le reste
+  passe dans le Berceau.
 - Espaces :
   - cuve de réimpression (réveil après chaque mort) ;
   - coursive d'observation (Thessa-IV et Kessler-9, vitres-portails réutilisées) ;
@@ -251,10 +254,10 @@ Développement sur la branche, contenu masqué tant qu'il est incomplet, **une s
   - archives (codex, journaux, échos collectés) ;
   - mur des pertes (classement, succès) ;
   - stand de tir (essayer armes et classes) ;
-  - terminal de liaison (coopération).
 - On marche jusqu'aux postes et on interagit ; les panneaux actuels s'ouvrent en surimpression.
-- Clavier et souris, manette, tactile ; option « menus classiques » (accès direct, conseillée sur mobile).
-- Coopération : salon via le terminal de liaison. Visiter le Berceau à plusieurs reste une piste après la 2.0.
+- Clavier et souris, manette, tactile.
+- Coopération : salon depuis le menu principal, comme aujourd'hui. Visiter le Berceau à plusieurs reste
+  une piste après la 2.0.
 - Budget : moins de 150 appels de dessin, chargement de moins de 2 s, préchauffage.
 - *Fin* : boucle Berceau → run → mort → réveil en cuve → Berceau jouable sans passer par les menus.
 
@@ -288,6 +291,8 @@ Développement sur la branche, contenu masqué tant qu'il est incomplet, **une s
 - *Fin* : au moins 2 éléments narratifs par étage, sans nuire à la lisibilité du combat.
 
 #### Étape 6 — Mises en scène narratives
+- Cinématiques dans le moteur : plans et mouvements de caméra, personnages animés, éclairage, musique,
+  sous-titres. Les personnages non joueurs parlent ; les opérateurs (le joueur) restent muets.
 - Prologue à la première partie : réveil en cuve, tutoriel intégré au Berceau.
 - Retours de mort variés : répliques de la Superviseure, état de la copie.
 - Jalons :
@@ -304,16 +309,15 @@ Développement sur la branche, contenu masqué tant qu'il est incomplet, **une s
 - Playwright sur le Berceau et la Cité, coopération.
 - Bible, DESIGN et ROADMAP complets, captures. Mise en ligne de la 2.0.
 
-**Décisions à valider**
-1. **Nature de la Cité** :
-   - (A, recommandée) ville poussée par la Dérive à partir de souvenirs ;
-   - (B) ville des fabricants ;
-   - (C) colonie secrète de la Corporation, antérieure aux colons.
-2. **Le hub dans le Berceau**, nef de réimpression en orbite (recommandé), ou un autre lieu, par exemple
-   un poste avancé sur Kessler-9.
-3. **Menus classiques en option** : recommandé, et proposé par défaut sur mobile.
-4. **Jusqu'où la 2.0 répond à « qui a fabriqué la Dérive ? »** : recommandé, un indice fort sans réponse complète.
-5. **Mises en scène en texte seul**, sans voix, comme aujourd'hui : recommandé.
+**Décisions prises**
+1. **La Cité** : la cité d'une civilisation disparue, attaquée par la Dérive. Les mineurs du forage 7 ont
+   percé un de ses murs et libéré la cause de sa chute. Des bio-ordinateurs, amas de Dérive, semblent
+   créer et contrôler une partie de la cité, sans en être les véritables maîtres.
+2. **Le hub** : le Berceau, un vaisseau.
+3. **Le menu principal** garde la sélection de l'opérateur, les options et la coopération ; tout le reste
+   (vestiaire, compétences, artefacts, codex, classement, succès, choix de zone et lancement) passe dans le Berceau.
+4. **Question ouverte de la 2.0** : qui dirige la Dérive, et quel est son objectif.
+5. **Mise en scène poussée** (cinématiques dans le moteur) ; les personnages joués restent muets.
 
 **Risques** : ampleur du chantier (avancer étape par étape, chacune testable) ; performances du hub sur
 mobile ; régressions de sauvegarde ; narration qui gênerait la lisibilité du combat ; poids du jeu
