@@ -38,6 +38,13 @@ export interface Stats {
   secondaryDamage: number;
   ammoGain: number;
   secondWind: number; // survie à un coup fatal (une fois par étage)
+  // Corps à corps (Juggernaut)
+  meleeDamage: number; // multiplicateur des coups de corps à corps
+  meleeLifesteal: number; // fraction des dégâts de mêlée rendue en PV
+  meleeRange: number; // multiplicateur de portée
+  /** Réactivité des déplacements (accélération au sol, m/s²) : plus bas = plus d'inertie. */
+  accel: number;
+  knockImmune: number; // > 0 : ignore les projections
 }
 
 export function baseStats(): Stats {
@@ -78,6 +85,11 @@ export function baseStats(): Stats {
     secondaryDamage: 1,
     ammoGain: 1,
     secondWind: 0,
+    meleeDamage: 1,
+    meleeLifesteal: 0,
+    meleeRange: 1,
+    accel: 14,
+    knockImmune: 0,
   };
 }
 

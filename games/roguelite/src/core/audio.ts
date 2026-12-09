@@ -5,7 +5,7 @@ type Sfx =
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
   | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
   | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim'
-  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge';
+  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo';
 
 export interface Vec3 {
   x: number;
@@ -161,7 +161,7 @@ export class Audio {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     // limite de répétition pour éviter la saturation
-    const minGap: Partial<Record<Sfx, number>> = { plasma: 0.06, minigun: 0.05, hit: 0.03, enemyShot: 0.04, core: 0.04, hurt: 0.08, kill: 0.03 };
+    const minGap: Partial<Record<Sfx, number>> = { plasma: 0.06, minigun: 0.05, hit: 0.03, meleeHit: 0.05, enemyShot: 0.04, core: 0.04, hurt: 0.08, kill: 0.03 };
     const gap = minGap[s] ?? 0;
     if (gap && now - (this.last[s] ?? 0) < gap) return;
     this.last[s] = now;
@@ -273,6 +273,23 @@ export class Audio {
         this.crack(0.32 * v);
         this.noise(0.05, 0.5 * v, 'lowpass', 3200, 600, 1);
         this.thump(130, 60, 0.05, 0.32 * v);
+        break;
+      case 'melee':
+        // gantelet hydraulique : souffle d'air + piston
+        this.noise(0.16, 0.38 * v, 'bandpass', 500, 2200, 1.6);
+        this.noise(0.05, 0.22 * v, 'highpass', 3000, 1500, 1, 0.02);
+        this.tone('sawtooth', 110, 60, 0.08, 0.08 * v);
+        break;
+      case 'meleeHit':
+        // impact sourd et métallique
+        this.thump(85, 35, 0.2, 1.0 * v);
+        this.noise(0.12, 0.7 * v, 'lowpass', 1800, 150, 1);
+        this.tone('square', 190, 60, 0.07, 0.14 * v);
+        this.tail(0.3, 0.14 * v, 700, 120);
+        break;
+      case 'servo':
+        this.tone('sawtooth', 160, 420, 0.35, 0.1 * v);
+        this.noise(0.35, 0.18 * v, 'bandpass', 900, 3200, 3);
         break;
       case 'throw':
         this.noise(0.15, 0.2 * v, 'bandpass', 700, 2500, 2);

@@ -59,6 +59,14 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - **Sentinelle** (fusil d'assaut, bouclier cinétique) : Bastion / Démolisseur.
 - **Spectre** (fusil à rail, saut phasique) : Lame fantôme / Tireur d'élite.
 - **Ingénieur** (lance-arc, drone-tourelle) : Essaim / Nanites.
+- **Juggernaut** (gantelet-pilon, rotor de siège) : Broyeur / Forteresse mobile. Armure de
+  puissance lourde : 175 PV, 30 % d'armure, 3 PV/s, 20 % de vol de vie au corps à corps.
+  Rapide (7,4 m/s) mais avec beaucoup d'inertie (accélération 4,5 contre 14). Les coups
+  frappent tous les ennemis dans un cône devant soi et repoussent les petits ; les boucliers
+  frontaux ne les arrêtent pas. Arme alternative (niv. 12) : marteau sismique Ruine, plus
+  lent, onde de choc au sol (rayon 2,6 m, épargne les volants). Capacité *Rotor de siège* :
+  le gantelet se déploie en mitrailleuse rotative pendant 3 s (× puissance de capacité),
+  la réponse aux ennemis volants. Clé de voûte *Inarrêtable* : ignore les projections.
 
 ## Vestiaire
 Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
@@ -66,7 +74,8 @@ composée librement : tête, visage, corps, pantalon, chaussures, équipement, a
 par emplacement. Les tenues s'achètent avec les noyaux (la monnaie des artefacts). Les
 armures et équipements de classe se débloquent en atteignant des étages avec la classe
 (Sentinelle : plastron 5, épaulières 10, exo-armure Bastion 20 ; Spectre : cape, harnais,
-manteau spectral ; Ingénieur : sac d'outils, bras dorsal, exo-châssis ; communs : gilet
+manteau spectral ; Ingénieur : sac d'outils, bras dorsal, exo-châssis ; Juggernaut : armure
+de puissance Titan et heaume d'origine, variantes Siège 5, Bélier 10, Colosse 20 ; communs : gilet
 pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les alliés en coop.
 
 ## Combat

@@ -605,7 +605,7 @@ export class Coop {
   // ------------------------------------------------------------------ avatars
   private makeAvatar(o: NetPlayer): Avatar {
     // tenue choisie au vestiaire par ce joueur
-    const model = buildAvatar(o.outfit, o.color);
+    const model = buildAvatar(o.outfit, o.color, o.cls);
     const root = model.root;
     const body = model.body;
     const legs = model.legs;

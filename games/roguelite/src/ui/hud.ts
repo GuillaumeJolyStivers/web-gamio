@@ -88,7 +88,7 @@ export class Hud {
 
   update(dt: number, s: {
     hp: number; maxHp: number; shield: number; shieldMax: number;
-    ammo: number; mag: number; reloading: number;
+    ammo: number; mag: number; reloading: number; ammoLabel?: string;
     weapon: string; reserve: number | null; other: string | null; grenades: number; grenadeMax: number;
     abilityReady: number; abilityActive: boolean;
     cores: number; time: number; lowHp: boolean;
@@ -103,12 +103,13 @@ export class Hud {
       this.shieldFill.style.width = `${(s.shield / s.shieldMax) * 100}%`;
       this.text(this.shieldText, 'sh', `${Math.ceil(s.shield)}`);
     }
-    this.text(this.ammoCount, 'ammo', s.reloading > 0 ? '…' : String(s.ammo));
-    this.text(this.ammoMax, 'mag', s.reserve === null ? `/${s.mag}` : `/${s.reserve}`);
+    // mêlée : pas de munitions ; rotor : secondes restantes
+    this.text(this.ammoCount, 'ammo', s.ammoLabel ?? (s.reloading > 0 ? '…' : String(s.ammo)));
+    this.text(this.ammoMax, 'mag', s.ammoLabel ? '' : s.reserve === null ? `/${s.mag}` : `/${s.reserve}`);
     this.text(this.weaponName, 'weapon', s.weapon);
     this.text(this.otherWeapon, 'other', s.other ? `⇄ ${s.other}` : '');
     this.setGrenades(s.grenades, s.grenadeMax);
-    this.ammoCount.classList.toggle('low', s.ammo <= Math.ceil(s.mag * 0.25));
+    this.ammoCount.classList.toggle('low', !s.ammoLabel && s.ammo <= Math.ceil(s.mag * 0.25));
     const C = 2 * Math.PI * 17;
     this.abilityRing.style.strokeDasharray = `${C}`;
     this.abilityRing.style.strokeDashoffset = `${C * (1 - s.abilityReady)}`;

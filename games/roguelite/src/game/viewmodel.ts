@@ -161,6 +161,7 @@ const PALETTES: Record<WeaponKind, Palette> = {
   plasma: { metal: 0x9a9ea6, dark: 0x40444c, paint: 0xa83422 },
   launcher: { metal: 0x6c7078, dark: 0x30333a, paint: 0x5a6638 },
   minigun: { metal: 0x7a7e88, dark: 0x3a3e46, paint: 0x5e6a40 },
+  melee: { metal: 0x8a8e96, dark: 0x2e3036, paint: 0xc4581e },
 };
 
 export class ViewModel {
@@ -205,6 +206,11 @@ export class ViewModel {
   private pose = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
   private coilBoost = 0;
   private kickRoll = 0;
+  // --- mêlée (Juggernaut)
+  private swingT = 0;
+  private swingMax = 0.35;
+  private hammer = false;
+  private pistons: THREE.Object3D[] = [];
 
   constructor(w: WeaponDef | WeaponKind, color: string) {
     const kind: WeaponKind = typeof w === 'string' ? w : w.kind;
@@ -341,6 +347,10 @@ export class ViewModel {
 
   private build(kind: WeaponKind, variant: string) {
     const P = this.part.bind(this);
+    if (kind === 'melee') {
+      this.buildMelee(/marteau|ruine/i.test(variant));
+      return;
+    }
     if (kind === 'rifle') {
       // Fusil Marteau-K : carabine d'assaut industrielle, crosse squelette
       P(prof([[0.1, -0.01], [0.1, 0.045], [0.06, 0.06], [-0.3, 0.06], [-0.34, 0.035], [-0.34, -0.01]], 0.08), 'paint');
@@ -563,7 +573,77 @@ export class ViewModel {
     }
   }
 
+  /** Gantelet-pilon (poing blindé hydraulique) ou marteau sismique, vus de l'armure. */
+  private buildMelee(hammer: boolean) {
+    this.hammer = hammer;
+    this.swingMax = hammer ? 0.62 : 0.34;
+    this.sightY = 0.2;
+    this.sightZ = -0.1;
+    // tout le bloc est avancé et remonté : le poing doit rester dans le cadre
+    const mg = new THREE.Group();
+    this.gun.add(mg);
+    const P = (g: THREE.BufferGeometry, m: Mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent: THREE.Object3D = mg) => this.part(g, m, x, y, z, rx, ry, rz, parent);
+    if (!hammer) {
+      mg.position.set(-0.03, 0.05, -0.16);
+      mg.rotation.set(0.12, 0.12, 0);
+      // avant-bras blindé (profil z/y extrudé en x), dessous sombre, pistons latéraux
+      P(prof([[0.16, -0.07], [0.16, 0.06], [0.1, 0.095], [-0.18, 0.095], [-0.2, 0.06], [-0.2, -0.07]], 0.2), 'paint');
+      P(cz(0.08, 0.09, 0.34, 8), 'dark', 0, -0.04, -0.02);
+      P(bx(0.205, 0.02, 0.12), 'hazard', 0, 0.098, 0.05);
+      for (let k = 0; k < 3; k++) P(bx(0.21, 0.012, 0.016), 'metal', 0, 0.06 - k * 0.04, -0.15);
+      for (const sx of [-1, 1]) {
+        P(cz(0.018, 0.018, 0.22, 6), 'metal', sx * 0.115, -0.02, -0.02);
+        const rod = new THREE.Group();
+        rod.position.set(sx * 0.115, -0.02, -0.13);
+        mg.add(rod);
+        P(cz(0.011, 0.011, 0.12, 6), 'brass', 0, 0, -0.03, 0, 0, 0, rod);
+        this.pistons.push(rod);
+      }
+      // évents de frappe sur le dessus
+      for (const x of [-0.045, 0.045]) P(bx(0.03, 0.012, 0.09), 'glow', x, 0.102, -0.06);
+      // poing : bloc de la main, jointures, pouce côté intérieur
+      P(bx(0.2, 0.16, 0.15), 'dark', 0, 0.0, -0.27);
+      P(bx(0.21, 0.05, 0.12), 'paint', 0, 0.085, -0.27);
+      for (let k = 0; k < 4; k++) {
+        P(bx(0.046, 0.07, 0.05), 'metal', -0.072 + k * 0.048, 0.03, -0.36);
+        P(bx(0.03, 0.012, 0.03), 'glow', -0.072 + k * 0.048, 0.07, -0.35);
+      }
+      P(bx(0.2, 0.06, 0.05), 'metal', 0, -0.035, -0.355);
+      P(bx(0.06, 0.07, 0.1), 'paint', -0.12, -0.01, -0.29, 0, 0, 0.25);
+      P(bx(0.22, 0.018, 0.03), 'hazard', 0, -0.075, -0.33);
+      this.muzzle.position.set(0, 0.05, -0.55);
+    } else {
+      mg.position.set(0.05, -0.1, -0.06);
+      mg.rotation.set(0, 0.05, -0.42);
+      mg.scale.setScalar(0.85);
+      // marteau : manche gainé tenu à deux mains, tête à réacteur et face d'impact striée
+      P(bx(0.15, 0.13, 0.18), 'dark', 0, -0.03, 0.08);
+      P(bx(0.155, 0.03, 0.1), 'paint', 0, 0.04, 0.08);
+      P(cz(0.024, 0.024, 0.72, 8), 'metal', 0, 0.06, -0.22, -0.5);
+      for (let k = 0; k < 4; k++) P(cz(0.03, 0.03, 0.03, 8), 'dark', 0, 0.0 + k * 0.035, -0.03 - k * 0.07, -0.5);
+      const head = new THREE.Group();
+      head.position.set(0, 0.25, -0.56);
+      head.rotation.x = -0.5;
+      mg.add(head);
+      P(bx(0.4, 0.2, 0.22), 'paint', 0, 0, 0, 0, 0, 0, head);
+      P(bx(0.06, 0.24, 0.26), 'metal', -0.22, 0, 0, 0, 0, 0, head);
+      P(bx(0.06, 0.24, 0.26), 'metal', 0.22, 0, 0, 0, 0, 0, head);
+      for (let k = 0; k < 3; k++) P(bx(0.012, 0.2, 0.22), 'dark', -0.256, -0.07 + k * 0.07, 0, 0, 0, 0, head);
+      P(bx(0.41, 0.04, 0.05), 'hazard', 0, 0.12, 0, 0, 0, 0, head);
+      P(cz(0.05, 0.06, 0.1, 8), 'dark', 0.06, 0.13, 0.06, 0, 0, 0, head);
+      P(new THREE.CircleGeometry(0.04, 8), 'glow', 0.06, 0.13, 0.112, 0, 0, 0, head);
+      P(bx(0.3, 0.02, 0.012), 'glow', 0, 0, -0.112, 0, 0, 0, head);
+      this.muzzle.position.set(0, 0.25, -0.66);
+    }
+    this.coil = [];
+  }
+
   fire(strength: number) {
+    if (this.kind === 'melee') {
+      this.swingT = this.swingMax;
+      this.kickRoll = (Math.random() - 0.5) * 0.1;
+      return;
+    }
     this.recoil = Math.min(1.8, this.recoil + strength);
     this.kickRoll = (Math.random() - 0.5) * strength * 0.18;
     this.flashT = 0.05;
@@ -908,6 +988,32 @@ export class ViewModel {
       else this.animReload(1 - this.reloadT / this.reloadMax);
     }
     const P = this.pose;
+    // coup de mêlée : armer, frapper, revenir
+    let sx = 0, sy = 0, sz = 0, srx = 0, sry = 0, srz = 0;
+    if (this.swingT > 0) {
+      this.swingT = Math.max(0, this.swingT - dt);
+      const p = 1 - this.swingT / this.swingMax;
+      const sm = (x: number) => x * x * (3 - 2 * x);
+      if (!this.hammer) {
+        const wind = p < 0.18 ? sm(p / 0.18) : 0;
+        const hit = p < 0.18 ? 0 : p < 0.38 ? sm((p - 0.18) / 0.2) : 1 - sm((p - 0.38) / 0.62);
+        sz = wind * 0.07 - hit * 0.3;
+        sx = -hit * 0.13;
+        sy = hit * 0.06 - wind * 0.02;
+        srx = wind * 0.18 - hit * 0.12;
+        sry = hit * 0.2;
+        srz = hit * 0.15;
+        for (const r of this.pistons) r.position.z = -0.18 - hit * 0.08;
+      } else {
+        const lift = p < 0.38 ? sm(p / 0.38) : 0;
+        const slam = p < 0.38 ? 0 : p < 0.52 ? sm((p - 0.38) / 0.14) : 1 - sm((p - 0.52) / 0.48);
+        srx = lift * 0.75 - slam * 0.85;
+        sy = lift * 0.12 - slam * 0.12;
+        sz = lift * 0.06 - slam * 0.12;
+        sx = -slam * 0.08;
+        srz = lift * 0.2;
+      }
+    }
     // le barillet avance d'un cran à chaque tir
     if (this.drum && this.recoil > 0.5 && this.reloadT <= 0) this.drum.rotation.z += dt * 10;
     this.gun.position.set(
@@ -915,9 +1021,11 @@ export class ViewModel {
       Math.abs(Math.cos(this.bobT)) * bobA + P.y + this.sway.y - this.sprintK * 0.08 - cast * 0.22 - raise * 0.45,
       this.recoil * (0.12 - 0.06 * this.aimK) + this.sprintK * 0.04 + P.z,
     );
-    this.gun.position.x += P.x;
+    this.gun.position.x += P.x + sx;
+    this.gun.position.y += sy;
+    this.gun.position.z += sz;
     this.kickRoll *= Math.max(0, 1 - dt * 10);
-    this.gun.rotation.set(this.recoil * (0.32 - 0.22 * this.aimK) + P.rx - this.sprintK * 0.35 + cast * 0.5 - raise * 0.8, this.sprintK * 0.7 + P.ry + this.kickRoll * 0.5, P.rz + this.sprintK * 0.25 + this.kickRoll);
+    this.gun.rotation.set(this.recoil * (0.32 - 0.22 * this.aimK) + P.rx - this.sprintK * 0.35 + cast * 0.5 - raise * 0.8 + srx, this.sprintK * 0.7 + P.ry + this.kickRoll * 0.5 + sry, P.rz + this.sprintK * 0.25 + this.kickRoll + srz);
     for (const c of this.coil) c.scale.setScalar(0.6 + 0.4 * ready + 0.35 * this.coilBoost * Math.abs(Math.sin(this.bobT * 6)));
   }
 

@@ -1,8 +1,8 @@
 import type { Stats, StatFn } from '../core/stats';
 
-export type ClassId = 'sentinelle' | 'spectre' | 'ingenieur';
-export type WeaponKind = 'rifle' | 'rail' | 'arc' | 'shotgun' | 'launcher' | 'plasma' | 'minigun';
-export type AbilityId = 'shield' | 'dash' | 'turret';
+export type ClassId = 'sentinelle' | 'spectre' | 'ingenieur' | 'juggernaut';
+export type WeaponKind = 'rifle' | 'rail' | 'arc' | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'melee';
+export type AbilityId = 'shield' | 'dash' | 'turret' | 'rotor';
 
 export interface WeaponDef {
   name: string;
@@ -286,7 +286,70 @@ export const CLASSES: ClassDef[] = [
         value: () => '', apply: s => { s.secondWind += 1; } },
     ],
   },
+  {
+    id: 'juggernaut',
+    name: 'Juggernaut',
+    role: 'Mêlée blindée',
+    lore: 'Armure de puissance de démolition, câblée à un pilote réimprimé. Lente à arrêter, impossible à arrêter.',
+    color: '#ff6b3d',
+    weapon: {
+      name: 'Gantelet-pilon Titan', kind: 'melee', damage: 60, rpm: 115, mag: 1, reload: 0.1,
+      spread: 0, range: 3.2, auto: true, recoil: 0.04, chain: 0, cone: 0.85,
+      desc: 'Coup de poing hydraulique qui frappe tous les ennemis devant vous.',
+    },
+    alt: { level: 12, weapon: {
+      name: 'Marteau sismique Ruine', kind: 'melee', damage: 112, rpm: 62, mag: 1, reload: 0.1,
+      spread: 0, range: 3.6, auto: true, recoil: 0.07, chain: 0, cone: 1.0, radius: 2.6,
+      desc: 'Coup lent qui ébranle le sol autour de l\'impact.',
+    } },
+    ability: {
+      id: 'rotor', name: 'Rotor de siège', cooldown: 11,
+      desc: 'Le gantelet se déploie en mitrailleuse rotative pendant 3 s : idéal contre les ennemis volants.',
+    },
+    base: s => { s.maxHp = 175; s.armor = 0.3; s.regen = 3; s.moveSpeed = 7.4; s.accel = 4.5; s.meleeLifesteal = 0.2; s.critChance = 0.06; },
+    specs: [
+      { name: 'Broyeur', desc: 'Coups plus lourds, plus larges, vol de vie.', color: '#ff6b3d' },
+      { name: 'Forteresse mobile', desc: 'Armure, régénération et rotor prolongé.', color: '#ffc14d' },
+    ],
+    tree: [
+      ...trunk('ju', 'Rotors surcompressés'),
+      { id: 'ju-b1', name: 'Pistons renforcés', desc: '+{v} dégâts de corps à corps', maxRank: 5, cost: 1, requires: ['ju-crit'], spec: 0, x: 0, y: 3,
+        value: r => pct(0.1 * r), apply: (s, r) => { s.meleeDamage *= 1 + 0.1 * r; } },
+      { id: 'ju-b2', name: 'Allonge', desc: '+{v} portée de corps à corps', maxRank: 3, cost: 1, requires: ['ju-b1'], spec: 0, x: 1, y: 4,
+        value: r => pct(0.1 * r), apply: (s, r) => { s.meleeRange *= 1 + 0.1 * r; } },
+      { id: 'ju-b3', name: 'Soif de métal', desc: '+{v} vol de vie au corps à corps', maxRank: 3, cost: 1, requires: ['ju-b1'], spec: 0, x: 0, y: 4,
+        value: r => pct(0.04 * r), apply: (s, r) => { s.meleeLifesteal += 0.04 * r; } },
+      { id: 'ju-b4', name: 'Broyeur', desc: '+{v} cadence de frappe, coups critiques +40 %', maxRank: 1, cost: 3, requires: ['ju-b2', 'ju-b3'], spec: 0, x: 0.5, y: 5, keystone: true,
+        value: () => '20 %', apply: s => { s.fireRate *= 1.2; s.critMult += 0.4; } },
+      { id: 'ju-f1', name: 'Plaques composites', desc: '+{v} armure', maxRank: 5, cost: 1, requires: ['ju-crit'], spec: 1, x: 4, y: 3,
+        value: r => pct(0.03 * r), apply: (s, r) => { s.armor += 0.03 * r; } },
+      { id: 'ju-f2', name: 'Recycleur sanguin', desc: '+{v} PV/s', maxRank: 3, cost: 1, requires: ['ju-f1'], spec: 1, x: 3, y: 4,
+        value: r => (0.8 * r).toFixed(1), apply: (s, r) => { s.regen += 0.8 * r; } },
+      { id: 'ju-f3', name: 'Moteur de rotor', desc: '+{v} durée et puissance du rotor', maxRank: 3, cost: 1, requires: ['ju-f1'], spec: 1, x: 4, y: 4,
+        value: r => pct(0.15 * r), apply: (s, r) => { s.abilityPower *= 1 + 0.15 * r; } },
+      { id: 'ju-f4', name: 'Inarrêtable', desc: '+{v} PV max, ignore les projections', maxRank: 1, cost: 3, requires: ['ju-f2', 'ju-f3'], spec: 1, x: 3.5, y: 5, keystone: true,
+        value: () => '40', apply: s => { s.maxHp += 40; s.knockImmune = 1; } },
+      { id: 'ju-b5', name: 'Élan', desc: '+{v} vitesse', maxRank: 3, cost: 1, requires: ['ju-b4'], spec: 0, x: 0, y: 6.2, minLevel: 20,
+        value: r => pct(0.04 * r), apply: (s, r) => { s.moveSpeed *= 1 + 0.04 * r; } },
+      { id: 'ju-b6', name: 'Onde de choc', desc: '+{v} dégâts de corps à corps', maxRank: 3, cost: 1, requires: ['ju-b4'], spec: 0, x: 1, y: 6.2, minLevel: 30,
+        value: r => pct(0.08 * r), apply: (s, r) => { s.meleeDamage *= 1 + 0.08 * r; } },
+      { id: 'ju-b7', name: 'Démolisseur de coques', desc: '+30 % dégâts de corps à corps, +8 % vol de vie', maxRank: 1, cost: 3, requires: ['ju-b5', 'ju-b6'], spec: 0, x: 0.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.meleeDamage *= 1.3; s.meleeLifesteal += 0.08; } },
+      { id: 'ju-f5', name: 'Blindage réactif', desc: '+{v} armure', maxRank: 3, cost: 1, requires: ['ju-f4'], spec: 1, x: 3, y: 6.2, minLevel: 20,
+        value: r => pct(0.02 * r), apply: (s, r) => { s.armor += 0.02 * r; } },
+      { id: 'ju-f6', name: 'Cadence du rotor', desc: '-{v} recharge du rotor', maxRank: 3, cost: 1, requires: ['ju-f4'], spec: 1, x: 4, y: 6.2, minLevel: 30,
+        value: r => pct(0.08 * r), apply: (s, r) => { s.abilityCd *= 1 - 0.08 * r; } },
+      { id: 'ju-f7', name: 'Titan', desc: '+60 PV max, +2 PV/s, survit une fois par étage à un coup fatal', maxRank: 1, cost: 3, requires: ['ju-f5', 'ju-f6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.maxHp += 60; s.regen += 2; s.secondWind += 1; } },
+    ],
+  },
 ];
+
+/** Mitrailleuse du rotor de siège (capacité du Juggernaut). */
+export const ROTOR_GUN: WeaponDef = {
+  name: 'Rotor de siège', kind: 'minigun', damage: 8, rpm: 1500, mag: 999, reload: 0.1,
+  spread: 0.035, range: 60, auto: true, recoil: 0.004, chain: 0, spinUp: 0.12, color: '#ff6b3d',
+};
 
 export const classById = (id: ClassId) => CLASSES.find(c => c.id === id)!;
 

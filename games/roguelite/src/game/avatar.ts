@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pieceById, DEFAULT_OUTFIT, type Outfit, type Slot } from '../data/outfits';
+import type { ClassId } from '../data/classes';
 
 // Modèle d'opérateur assemblé depuis une tenue : chaque emplacement (tête, visage, corps,
 // pantalon, chaussures, équipement) ajoute ses pièces low-poly. Sert au vestiaire (aperçu)
@@ -13,8 +14,8 @@ export interface AvatarModel {
   dispose(): void;
 }
 
-export function buildAvatar(outfit: Outfit | undefined, classColor: string): AvatarModel {
-  const o = outfit ?? DEFAULT_OUTFIT();
+export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?: ClassId): AvatarModel {
+  const o = outfit ?? DEFAULT_OUTFIT(cls);
   const shape = (s: Slot) => pieceById(o.pieces[s])?.shape ?? 'none';
   const mats: THREE.Material[] = [];
   const geos: THREE.BufferGeometry[] = [];
@@ -100,6 +101,7 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string): Ava
 
   // --- bras
   const arms: THREE.Object3D[] = [];
+  const fores: THREE.Object3D[] = [];
   for (const s of [-1, 1]) {
     const sh = new THREE.Group();
     sh.position.set(s * 0.32, 0.62, 0);
@@ -110,6 +112,7 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string): Ava
     fore.position.set(0, -0.32, 0);
     fore.rotation.x = -0.5;
     sh.add(fore);
+    fores.push(fore);
     add(fore, box(0.12, 0.3, 0.13), sleeve, 0, -0.14, 0);
     add(fore, box(0.12, 0.1, 0.12), dark, 0, -0.32, 0);
   }
@@ -134,6 +137,13 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string): Ava
       add(head, cyl(0.012, 0.012, 0.4, 4), dark, 0.14, 0.38, -0.1);
       add(head, new THREE.SphereGeometry(0.03, 5, 4), glow, 0.14, 0.58, -0.1);
     }
+  } else if (hd === 'jughelm') {
+    // heaume blindé : cloche épaisse, fente de visée, mentonnière
+    add(head, box(0.4, 0.36, 0.4), cHead, 0, 0.04, -0.01);
+    add(head, box(0.3, 0.05, 0.04), glow, 0, 0.04, 0.2);
+    add(head, box(0.34, 0.12, 0.1), dark, 0, -0.12, 0.17);
+    for (const s of [-1, 1]) add(head, box(0.05, 0.2, 0.2), cHead, s * 0.22, 0.0, 0.0);
+    add(head, box(0.08, 0.06, 0.38), cHead, 0, 0.24, 0);
   } else if (hd === 'hood') {
     add(head, box(0.36, 0.36, 0.36), cHead, 0, 0.04, -0.03);
     add(head, box(0.38, 0.12, 0.4), cHead, 0, -0.18, -0.05);
@@ -181,6 +191,47 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string): Ava
     const b1 = add(torso, box(0.08, 0.5, 0.08), dark, 0.22, 0.85, -0.3, 0.5, 0, -0.4);
     add(b1, box(0.14, 0.1, 0.14), cArmor, 0, 0.28, 0);
     add(b1, box(0.04, 0.12, 0.04), glow, 0, 0.36, 0.06);
+  }
+  // armure de puissance (Juggernaut) : carcasse massive, réacteur dorsal, gantelets
+  if (ar.startsWith('power')) {
+    const siege = ar === 'power-siege' || ar === 'power-colossus';
+    const ram = ar === 'power-ram' || ar === 'power-colossus';
+    gun.visible = false;
+    add(torso, box(0.8, 0.58, 0.52), cArmor, 0, 0.44, 0.01);
+    add(torso, box(0.62, 0.24, 0.46), dark, 0, 0.06, 0);
+    for (let k = 0; k < 3; k++) add(torso, box(0.5 - k * 0.06, 0.07, 0.06), cArmor, 0, 0.05 - k * 0.08 + 0.12, 0.24);
+    add(torso, box(0.54, 0.12, 0.5), cArmor, 0, 0.78, -0.02); // gorgerin
+    add(torso, cyl(0.07, 0.07, 0.03, 8), glow, 0, 0.5, 0.27, Math.PI / 2);
+    // réacteur dorsal
+    add(torso, box(0.56, 0.6, 0.28), dark, 0, 0.46, -0.36);
+    for (let k = 0; k < 3; k++) add(torso, box(0.4, 0.04, 0.02), glow, 0, 0.3 + k * 0.12, -0.505);
+    for (const s of [-1, 1]) {
+      add(torso, box(0.36, 0.26, 0.46), cArmor, s * 0.5, 0.74, 0, 0, 0, s * -0.22); // épaulières
+      add(torso, box(0.3, 0.06, 0.4), dark, s * 0.5, 0.6, 0, 0, 0, s * -0.22);
+      if (siege) {
+        add(torso, cyl(0.06, 0.07, 0.42, 6), dark, s * 0.2, 0.98, -0.42);
+        add(torso, cyl(0.045, 0.045, 0.03, 6), glow, s * 0.2, 1.2, -0.42);
+      }
+      if (ar === 'power-colossus') add(torso, box(0.06, 0.24, 0.08), glow, s * 0.6, 0.94, 0.05, 0, 0, s * -0.4);
+    }
+    if (ram) {
+      add(torso, box(0.7, 0.36, 0.1), cArmor, 0, 0.36, 0.33, -0.15);
+      add(torso, box(0.6, 0.04, 0.02), mat('#d8b04a', 0.5, 0.4), 0, 0.5, 0.385, -0.15);
+    }
+    if (ar === 'power-colossus') add(torso, new THREE.SphereGeometry(0.11, 8, 6), glow, 0, 0.44, 0.27);
+    for (const [k, a] of arms.entries()) {
+      add(a, box(0.24, 0.36, 0.26), cArmor, 0, -0.16, 0);
+      const f = fores[k];
+      add(f, box(0.26, 0.36, 0.28), cArmor, 0, -0.16, 0);
+      add(f, box(0.24, 0.18, 0.24), dark, 0, -0.38, 0.02); // poing
+      add(f, box(0.25, 0.04, 0.05), glow, 0, -0.32, 0.13);
+    }
+    for (const l of legs) {
+      add(l, box(0.26, 0.36, 0.3), cArmor, 0, -0.22, 0);
+      add(l, box(0.27, 0.42, 0.32), cArmor, 0, -0.62, 0.01);
+      add(l, box(0.2, 0.14, 0.1), dark, 0, -0.44, 0.16); // genouillère
+      add(l, box(0.28, 0.18, 0.42), dark, 0, -0.8, 0.06);
+    }
   }
   if (ar === 'frame') {
     for (const s of [-1, 1]) {

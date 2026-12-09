@@ -204,7 +204,7 @@ export class Menus {
     const cur = altOk && prog.loadout === 'alt' ? 'alt' : 'base';
     const w = (k: 'base' | 'alt', name: string, desc: string, ok: boolean) =>
       `<button class="loadout ${cur === k ? 'sel' : ''}" data-loadout="${k}" ${ok ? '' : 'disabled'} style="--c:${c.color}"><b>${ok ? '' : '🔒 '}${esc(name)}</b><small>${esc(desc)}</small></button>`;
-    const kindDesc: Record<string, string> = { rifle: 'Automatique polyvalent', rail: 'Précision perforante', arc: 'Arc électrique à rebonds', shotgun: 'Plombs à courte portée', plasma: 'Cône brûlant à courte portée' };
+    const kindDesc: Record<string, string> = { rifle: 'Automatique polyvalent', rail: 'Précision perforante', arc: 'Arc électrique à rebonds', shotgun: 'Plombs à courte portée', plasma: 'Cône brûlant à courte portée', minigun: 'Rotative à montée en régime', launcher: 'Grenades explosives', melee: 'Corps à corps, vol de vie' };
     return `<div class="loadouts"><span class="lbl">Arme de départ</span>
       ${w('base', c.weapon.name, kindDesc[c.weapon.kind] ?? '', true)}
       ${w('alt', c.alt.weapon.name, altOk ? kindDesc[c.alt.weapon.kind] ?? '' : `Débloquée au niveau ${c.alt.level}`, altOk)}</div>`;
@@ -245,13 +245,13 @@ export class Menus {
     this.cleanup = () => preview.dispose();
     const outfitOf = (cls: ClassId) => {
       meta.outfits = meta.outfits ?? {};
-      return (meta.outfits[cls] = meta.outfits[cls] ?? DEFAULT_OUTFIT());
+      return (meta.outfits[cls] = meta.outfits[cls] ?? DEFAULT_OUTFIT(cls));
     };
     const render = () => {
       const cls = this.wardCls;
       const c = classById(cls);
       const outfit = outfitOf(cls);
-      preview.set(outfit, c.color);
+      preview.set(outfit, c.color, cls);
       const owned = meta.wardrobe ?? [];
       const floors = meta.classFloors ?? {};
       const slot = this.wardSlot;

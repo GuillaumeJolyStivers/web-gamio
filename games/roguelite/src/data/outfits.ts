@@ -38,6 +38,7 @@ export const OUTFIT_PIECES: OutfitPiece[] = [
   { id: 'h-helmet', slot: 'head', name: 'Casque de sécurité', shape: 'helmet', cost: 250 },
   { id: 'h-hood', slot: 'head', name: 'Capuche anti-rouille', shape: 'hood', cost: 300 },
   { id: 'h-crest', slot: 'head', name: 'Casque à crête', shape: 'crest', cost: 600 },
+  { id: 'h-jug-helm', slot: 'head', name: 'Heaume Titan', shape: 'jughelm', cls: 'juggernaut' },
   { id: 'h-antenna', slot: 'head', name: 'Casque d\'éclaireur', shape: 'antenna', cost: 900 },
   // --- visage
   { id: 'f-visor', slot: 'face', name: 'Visière standard', shape: 'visor' },
@@ -75,6 +76,10 @@ export const OUTFIT_PIECES: OutfitPiece[] = [
   { id: 'a-ing-pack', slot: 'armor', name: 'Sac d\'outils', shape: 'toolpack', cls: 'ingenieur', floor: 5 },
   { id: 'a-ing-arm', slot: 'armor', name: 'Bras mécanique dorsal', shape: 'backarm', cls: 'ingenieur', floor: 10 },
   { id: 'a-ing-frame', slot: 'armor', name: 'Exo-châssis', shape: 'frame', cls: 'ingenieur', floor: 20 },
+  { id: 'a-jug-titan', slot: 'armor', name: 'Armure de puissance Titan', shape: 'power', cls: 'juggernaut', desc: 'Armure de démolition lourde, d\'origine.' },
+  { id: 'a-jug-siege', slot: 'armor', name: 'Titan « Siège »', shape: 'power-siege', cls: 'juggernaut', floor: 5, desc: 'Cheminées d\'échappement et épaulières renforcées.' },
+  { id: 'a-jug-ram', slot: 'armor', name: 'Titan « Bélier »', shape: 'power-ram', cls: 'juggernaut', floor: 10, desc: 'Plaque d\'enfoncement frontale.' },
+  { id: 'a-jug-colossus', slot: 'armor', name: 'Titan « Colosse »', shape: 'power-colossus', cls: 'juggernaut', floor: 20, desc: 'Le modèle complet, cœur de réacteur à nu.' },
 ];
 
 /** Couleurs proposées pour chaque emplacement (libres). */
@@ -85,10 +90,17 @@ export interface Outfit {
   colors: Record<Slot, string>;
 }
 
-export const DEFAULT_OUTFIT = (): Outfit => ({
-  pieces: { head: 'h-none', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-none' },
-  colors: { head: '#3a4458', face: '#101216', body: '#3a4458', legs: '#24364f', feet: '#101216', armor: '#6a7385' },
-});
+export const DEFAULT_OUTFIT = (cls?: ClassId): Outfit =>
+  cls === 'juggernaut'
+    ? {
+      // le Juggernaut sort d'usine dans son armure de puissance
+      pieces: { head: 'h-jug-helm', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-jug-titan' },
+      colors: { head: '#6a7385', face: '#101216', body: '#3a4458', legs: '#3a4458', feet: '#101216', armor: '#c0702e' },
+    }
+    : {
+      pieces: { head: 'h-none', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-none' },
+      colors: { head: '#3a4458', face: '#101216', body: '#3a4458', legs: '#24364f', feet: '#101216', armor: '#6a7385' },
+    };
 
 export const pieceById = (id: string) => OUTFIT_PIECES.find(p => p.id === id);
 
