@@ -38,6 +38,42 @@ export const BESTIARY: Record<ZoneId, Partial<Record<EnemyKind, BeastEntry>>> = 
       lore: 'Garde équipé d\'un bouclier anti-émeute en alliage de coque. Il avance sans jamais reculer.',
       tip: 'Son bouclier bloque les tirs de face : contournez-le, visez les côtés ou utilisez explosions et grenades.',
     },
+    kamikaze: {
+      lore: 'Chariot de fret dont la Dérive a forcé les batteries. Il fonce vers la chaleur d\'un corps et décharge tout ce qu\'il contient.',
+      tip: 'Un cercle rouge annonce l\'explosion : sortez-en ou abattez-le avant qu\'il n\'arrive.',
+    },
+    summoner: {
+      lore: 'Imprimante industrielle de la soute 4. Elle fabrique encore des rampeurs, pièce par pièce, avec ce qui traîne.',
+      tip: 'Elle reste en retrait et produit des renforts : allez la chercher en priorité.',
+    },
+    charger: {
+      lore: 'Exosquelette de chargement sans pilote. Ses vérins poussaient des conteneurs de dix tonnes ; il s\'en sert maintenant comme d\'un bélier.',
+      tip: 'Il s\'arrête, gronde, puis charge en ligne droite : esquivez de côté au dernier moment, il est vulnérable après.',
+    },
+    leaper: {
+      lore: 'Robot de réparation de coque, conçu pour s\'agripper au vide. Il bondit d\'une paroi à l\'autre et retombe sur sa cible.',
+      tip: 'Il s\'accroupit avant de sauter : reculez ou décalez-vous, et tirez pendant qu\'il est en l\'air.',
+    },
+    mortar: {
+      lore: 'Unité d\'artillerie de quarantaine. Elle bombardait les sas pour empêcher toute sortie ; elle vise désormais les opérateurs.',
+      tip: 'Un cercle s\'allume là où l\'obus va tomber : ne restez jamais immobile. Elle est fragile au contact.',
+    },
+    healer: {
+      lore: 'Robot infirmier du bloc médical. Il répare encore ce qu\'il croit être des patients : les autres machines.',
+      tip: 'Il soigne ses alliés à distance (rayon vert) : abattez-le d\'abord, sinon les combats s\'éternisent.',
+    },
+    swarm: {
+      lore: 'Petits nettoyeurs autonomes, par grappes. La Dérive les coordonne comme un seul organisme.',
+      tip: 'Fragiles mais nombreux : visez bas, reculez et balayez le groupe, ou une grenade.',
+    },
+    cloaker: {
+      lore: 'Un membre d\'équipage infecté, en camouflage optique de la sécurité. On ne le voit qu\'au dernier moment.',
+      tip: 'Presque invisible au loin : guettez le scintillement. Il redevient visible quand il approche ou quand on le touche.',
+    },
+    splitter: {
+      lore: 'Une masse de nanites agglomérées autour d\'un noyau de la Dérive. Détruite, elle se disperse en essaim.',
+      tip: 'À sa mort, elle libère deux petits essaims : gardez des munitions pour la suite.',
+    },
   },
   colonie: {
     rusher: {
@@ -68,6 +104,42 @@ export const BESTIARY: Record<ZoneId, Partial<Record<EnemyKind, BeastEntry>>> = 
       lore: 'Tireur embusqué sur les crêtes de rouille. Sa lunette brille dans la tempête.',
       tip: 'Garde ses distances. Le long laser de visée laisse le temps de se mettre à couvert.',
     },
+    shielder: {
+      lore: 'Mineur protégé par une plaque d\'excavation soudée à son bras. Il avance derrière, sans un mot.',
+      tip: 'Son bouclier encaisse de face : contournez-le, ou visez la tête au-dessus de la plaque.',
+    },
+    summoner: {
+      lore: 'Le contremaître de la mine, infecté le premier. Les colons contaminés obéissent encore à sa voix.',
+      tip: 'Il appelle des colons en renfort : éliminez-le vite, il reste en arrière.',
+    },
+    charger: {
+      lore: 'Foreuse à chenilles dont la tête tourne encore. Elle charge comme un taureau à travers la poussière.',
+      tip: 'Elle s\'arrête avant de charger : esquivez de côté, puis frappez pendant qu\'elle se remet.',
+    },
+    leaper: {
+      lore: 'Chien de garde de la colonie, augmenté pour la surveillance du périmètre. La Dérive l\'a gardé : il saute toujours à la gorge.',
+      tip: 'Il bondit depuis plusieurs mètres : décalez-vous et tirez pendant le saut.',
+    },
+    mortar: {
+      lore: 'Mortier de démolition monté sur un trépied mobile. Il servait à ouvrir les galeries ; il ouvre maintenant les opérateurs.',
+      tip: 'Les impacts sont annoncés au sol : bougez sans arrêt et rapprochez-vous de lui.',
+    },
+    healer: {
+      lore: 'Le médecin de la colonie, dans sa blouse orange. Il soigne toujours, mais plus les mêmes patients.',
+      tip: 'Il remet ses alliés sur pied : il est la cible prioritaire de chaque salle.',
+    },
+    swarm: {
+      lore: 'Des rats de la serre, gonflés et contaminés. Ils arrivent par dizaines.',
+      tip: 'Très faibles, très rapides : reculez en tirant, ne les laissez pas vous encercler.',
+    },
+    cloaker: {
+      lore: 'Un éclaireur qui a appris à se fondre dans la tempête de rouille. La Dérive a gardé son talent.',
+      tip: 'On ne voit qu\'une ondulation dans la poussière : il se dévoile en approchant ou touché.',
+    },
+    splitter: {
+      lore: 'Un colosse de boue et de métal agrégés autour d\'un colon. Il se fend en deux quand il tombe.',
+      tip: 'Il libère des rats à sa mort : finissez le combat à distance.',
+    },
   },
   ruche: {
     rusher: {
@@ -97,6 +169,42 @@ export const BESTIARY: Record<ZoneId, Partial<Record<EnemyKind, BeastEntry>>> = 
     summoner: {
       lore: 'La Pondeuse transporte des dizaines d\'œufs sur son dos et les dépose au rythme des combats.',
       tip: 'Reste à l\'écart et pond des larves en continu : éliminez-la en priorité.',
+    },
+    sniper: {
+      lore: 'Une tige d\'épines fichée dans la paroi. Elle projette un dard à travers toute la galerie.',
+      tip: 'Un trait lumineux annonce le tir : rompez la ligne de vue, puis approchez à couvert.',
+    },
+    shielder: {
+      lore: 'Une créature à carapace épaisse qui protège les larves. Elle avance de face, carapace levée.',
+      tip: 'Contournez-la : son dos est mou, sa carapace encaisse presque tout.',
+    },
+    charger: {
+      lore: 'Un scarabée bélier, corne baissée. Il défonce tout ce qui se trouve sur sa ligne.',
+      tip: 'Il gratte le sol avant de charger : esquivez latéralement au dernier moment.',
+    },
+    leaper: {
+      lore: 'Une puce de galerie aux pattes arrière démesurées. Elle tombe du plafond sur sa proie.',
+      tip: 'Elle saute de loin : déplacez-vous en permanence et tirez pendant le bond.',
+    },
+    mortar: {
+      lore: 'Une poche de spores qui se contracte et projette des grappes explosives par-dessus les obstacles.',
+      tip: 'Les zones d\'impact s\'allument au sol : restez mobile et réduisez la distance.',
+    },
+    healer: {
+      lore: 'La nourrice de la Ruche : elle nourrit les autres créatures d\'une sève qui referme leurs plaies.',
+      tip: 'Elle soigne à distance par filaments verts : tuez-la en premier.',
+    },
+    swarm: {
+      lore: 'Un essaim de larves nouvellement écloses, affamées, qui grouillent sur le sol.',
+      tip: 'Elles meurent d\'un tir : balayez le sol et ne les laissez pas approcher en nombre.',
+    },
+    cloaker: {
+      lore: 'Un traqueur à peau translucide. On voit les murs à travers lui ; on ne le voit que trop tard.',
+      tip: 'Il redevient visible près de vous ou touché : guettez les déformations de la lumière.',
+    },
+    splitter: {
+      lore: 'Une masse bourgeonnante qui se divise sans cesse. Chaque blessure grave la scinde en deux.',
+      tip: 'Sa mort libère des larves : gardez une grenade pour finir le groupe.',
     },
   },
 };

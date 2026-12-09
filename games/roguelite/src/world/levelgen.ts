@@ -12,7 +12,9 @@ export const enum Cell {
 
 export const CRATE_HEIGHT = 1.15;
 
-export type EnemyKind = 'rusher' | 'gunner' | 'flyer' | 'heavy' | 'kamikaze' | 'sniper' | 'shielder' | 'summoner' | 'boss';
+export type EnemyKind =
+  | 'rusher' | 'gunner' | 'flyer' | 'heavy' | 'kamikaze' | 'sniper' | 'shielder' | 'summoner'
+  | 'charger' | 'leaper' | 'mortar' | 'healer' | 'swarm' | 'cloaker' | 'splitter' | 'boss';
 export type RoomType = 'start' | 'exit' | 'combat' | 'loot' | 'vault' | 'boss' | 'shop' | 'challenge' | 'altar' | 'terminal';
 export type SpecialKind = 'shop' | 'challenge' | 'altar' | 'terminal';
 
@@ -540,15 +542,21 @@ function tryGenerate(opts: GenOptions): Level | null {
     return rng.shuffle(out);
   };
   const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...(opts.extraKinds ?? [])];
-  // plus de variété dès les premiers étages : volants et ennemis de zone dès l'étage 1,
-  // lourds dès l'étage 2
+  // 15 types par zone : les 4 de base, puis les autres types de la zone apparaissent deux
+  // par deux, dans l'ordre de la zone (étage 1 : 2 types de plus, … étage 6 : les 15)
+  const extraOrder = opts.extraKinds ?? [];
   const weight = (k: EnemyKind) => {
     const f = opts.floor;
-    if (opts.extraKinds?.includes(k)) return f >= 3 ? 9 + f * 0.8 : f >= 2 ? 8 : 5;
-    if (k === 'rusher') return 30;
-    if (k === 'gunner') return 30;
-    if (k === 'flyer') return f >= 2 ? 18 + f : 12;
-    if (k === 'heavy') return f >= 2 ? 6 + f * 1.5 : 0;
+    const idx = extraOrder.indexOf(k);
+    if (idx >= 0) {
+      const from = 1 + Math.floor(idx / 2);
+      if (f < from) return 0;
+      return (k === 'swarm' ? 6 : 9) + Math.min(8, (f - from) * 0.8);
+    }
+    if (k === 'rusher') return 28;
+    if (k === 'gunner') return 28;
+    if (k === 'flyer') return f >= 2 ? 16 + f * 0.5 : 12;
+    if (k === 'heavy') return f >= 2 ? 6 + f : 0;
     return 0;
   };
   const density = Math.min(0.28, 0.12 + opts.floor * 0.014);
@@ -579,6 +587,12 @@ function tryGenerate(opts: GenOptions): Level | null {
       }
       used.add(kind);
       spawns.push({ ...at(c), kind, elite: r.type === 'vault' ? n < 2 : rng.chance(eliteChance * (opts.eliteMult ?? 1)), room: r.id });
+      // l'essaim arrive en meute (la meute compte dans l'effectif de la salle)
+      if (kind === 'swarm')
+        for (let m = 0; m < 3 && free.length > 2; m++, n++) {
+          const c2 = free.pop()!;
+          spawns.push({ ...at(c2), kind: 'swarm', elite: false, room: r.id });
+        }
     }
     if (r.type === 'loot' && free.length > 3) {
       if (opts.floor >= 2 && rng.chance(0.4)) pickups.push({ ...at(free.pop()!), kind: 'weapon' });

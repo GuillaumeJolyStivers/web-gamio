@@ -1298,6 +1298,21 @@ export class Game {
         for (const o of coop.isHost ? coop.players.values() : [])
           if (!o.downed && Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < radius + e.radius) coop.hurt(o.id, dmg, e.pos, e.name);
       },
+      healAllies(e, radius, amount) {
+        let n = 0;
+        const from = e.bodyCenter(new THREE.Vector3());
+        for (const o of game.enemies) {
+          if (o === e || o.dead || o.kind === 'boss' || o.kind === 'healer' || o.hp >= o.maxHp) continue;
+          if (o.pos.distanceTo(e.pos) > radius) continue;
+          o.hp = Math.min(o.maxHp, o.hp + o.maxHp * amount);
+          const to = o.bodyCenter(new THREE.Vector3());
+          game.beams.line(from, to, 0x3dff8b, 0.05, 0.35);
+          coop.onBeam(from, to, '#3dff8b', 0.05, 0.35);
+          game.particles.emit(to.x, to.y, to.z, 8, new THREE.Color(0x3dff8b), 2, 0.5, 0.12, -2);
+          if (++n >= 2) break;
+        }
+        return n;
+      },
       onBossPhase(e, phase) {
         coop.onBossPhase(e.name, phase);
         game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);

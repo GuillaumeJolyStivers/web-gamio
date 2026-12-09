@@ -590,6 +590,28 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
     for (const s of [-1, 1]) sh.add(mesh(box(0.06, 1.6, 0.12), mat, s * 0.6, 0, 0.01));
     body.add(sh);
     muzzle.position.set(0, 1.2, 0.7);
+  } else if (kind === 'summoner' && style !== 'ruche') {
+    if (style === 'station') {
+      // fabricateur de la soute : imprimante sur chenilles, bras d'assemblage, buse lumineuse
+      body.add(mesh(box(1.3, 1.0, 1.1), mat, 0, 0.95, 0));
+      body.add(mesh(box(1.4, 0.3, 1.3), dark, 0, 0.3, 0));
+      body.add(mesh(box(0.9, 0.5, 0.06), glowMat, 0, 1.1, 0.56));
+      for (const s of [-1, 1]) {
+        const a = arm(s * 0.55, 1.6, 0.9, 0.07, 1.1);
+        a.add(mesh(cone(0.07, 0.2, 5), trim, 0, -0.95, 0.1, Math.PI));
+      }
+      body.add(mesh(cyl(0.08, 0.08, 0.6, 6), dark, 0, 1.7, -0.3));
+    } else {
+      // contremaître contaminé : casque de chantier, mégaphone, gilet
+      humanoid({ head: 'infected', width: 1.15, pack: true });
+      leg2(0.16, 0.78, 0.09);
+      leg2(-0.16, 0.78, 0.09);
+      arm(-0.34, 1.45, 0.82, 0.065, 0.4);
+      const a = arm(0.34, 1.45, 0.82, 0.065, 1.3);
+      a.add(mesh(cone(0.14, 0.35, 8), trim, 0, -0.9, 0.15, -Math.PI / 2));
+      body.add(mesh(box(0.5, 0.06, 0.32), glowMat, 0, 1.35, 0));
+    }
+    muzzle.position.set(0, 1.3, 0.8);
   } else if (kind === 'summoner') {
     // pondeuse : abdomen gonflé, œufs dorsaux, tête à mandibules
     const abdomen = mesh(blob(0.7, 13), mat, 0, 1.0, -0.15);
@@ -614,6 +636,170 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
       leg(-0.55, 0.4 - k * 0.4, 0.7, 0.07).rotation.z = 0.35;
     }
     muzzle.position.set(0, 1.1, 1.0);
+  } else if (kind === 'charger') {
+    if (style === 'ruche') {
+      // scarabée bélier : carapace bombée, corne frontale, six pattes
+      const shell = mesh(blob(0.85, 21), mat, 0, 1.0, -0.1);
+      shell.scale.set(1, 0.75, 1.3);
+      body.add(shell);
+      body.add(mesh(blob(0.42, 22), dark, 0, 0.85, 0.95));
+      body.add(mesh(cone(0.16, 1.0, 5), trim, 0, 1.15, 1.45, Math.PI / 2 - 0.5));
+      for (const s of [-1, 1]) body.add(mesh(sph(0.07, 6, 4), glowMat, s * 0.2, 0.95, 1.25));
+      for (let k = 0; k < 3; k++) {
+        leg(0.7, 0.5 - k * 0.55, 0.85, 0.08).rotation.z = -0.5;
+        leg(-0.7, 0.5 - k * 0.55, 0.85, 0.08).rotation.z = 0.5;
+      }
+    } else {
+      // exosquelette de chargement / foreuse à chenilles : bélier frontal, épaules massives
+      humanoid({ head: style === 'colonie' ? 'mask' : 'helmet', width: 1.45, hunch: 0.45 });
+      leg2(0.24, 0.8, 0.12);
+      leg2(-0.24, 0.8, 0.12);
+      body.add(mesh(box(1.15, 0.85, 0.18), trim, 0, 1.25, 0.62));
+      body.add(mesh(box(1.25, 0.12, 0.22), dark, 0, 1.7, 0.62));
+      for (const s of [-1, 1]) {
+        body.add(mesh(cyl(0.12, 0.12, 0.7, 6), dark, s * 0.45, 1.2, 0.3, Math.PI / 2));
+        if (style === 'colonie') body.add(mesh(cone(0.12, 0.5, 5), trim, s * 0.55, 1.85, 0.5, -0.6, 0, s * -0.5));
+      }
+      body.add(mesh(box(0.5, 0.06, 0.06), glowMat, 0, 1.45, 0.72));
+    }
+    muzzle.position.set(0, 1.2, 0.9);
+  } else if (kind === 'leaper') {
+    if (style === 'ruche') {
+      // puce de galerie : corps compact, pattes arrière démesurées
+      const b0 = mesh(blob(0.42, 31), mat, 0, 0.9, 0);
+      b0.scale.set(0.9, 0.9, 1.2);
+      body.add(b0);
+      body.add(mesh(blob(0.22, 32), dark, 0, 1.0, 0.5));
+      for (const s of [-1, 1]) {
+        body.add(mesh(sph(0.05, 6, 4), glowMat, s * 0.1, 1.08, 0.66));
+        const back = leg(s * 0.35, -0.25, 1.1, 0.07);
+        back.rotation.z = s * -0.9;
+        back.rotation.x = 0.6;
+        leg(s * 0.3, 0.35, 0.8, 0.05).rotation.z = s * -0.4;
+      }
+    } else if (style === 'colonie') {
+      // chien de garde augmenté : quadrupède, plaques, mâchoire mécanique
+      const torso = mesh(box(0.5, 0.5, 1.2), mat, 0, 0.85, 0);
+      body.add(torso);
+      body.add(mesh(box(0.55, 0.12, 1.0), dark, 0, 1.14, -0.05));
+      body.add(mesh(box(0.34, 0.32, 0.45), dark, 0, 1.0, 0.75));
+      body.add(mesh(box(0.28, 0.1, 0.3), trim, 0, 0.86, 0.9));
+      body.add(mesh(box(0.26, 0.05, 0.05), glowMat, 0, 1.08, 0.98));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) leg(sx * 0.2, sz * 0.45, 0.62, 0.07, mat);
+    } else {
+      // grappin de coque : robot maigre, jambes à ressort, griffes magnétiques
+      humanoid({ head: 'visor', width: 0.8, hunch: 0.55, pads: false });
+      leg2(0.14, 0.9, 0.07);
+      leg2(-0.14, 0.9, 0.07);
+      for (const s of [-1, 1]) {
+        const a = arm(s * 0.3, 1.45, 0.9, 0.05, 0.9);
+        a.add(mesh(cone(0.06, 0.3, 4), trim, 0, -0.95, 0.15, Math.PI / 2));
+      }
+    }
+    muzzle.position.set(0, 1.0, 0.8);
+  } else if (kind === 'mortar') {
+    if (style === 'ruche') {
+      // projeteur de spores : poche contractile, cheminée dorsale
+      const sac = mesh(blob(0.7, 41), mat, 0, 0.9, 0);
+      sac.scale.set(1, 1.1, 1);
+      body.add(sac);
+      body.add(mesh(cyl(0.18, 0.3, 0.8, 7), dark, 0, 1.75, -0.15, -0.3));
+      body.add(mesh(sph(0.2, 7, 5), glowMat, 0, 2.15, -0.3));
+      for (let k = 0; k < 4; k++) leg(Math.cos(k * 1.57) * 0.5, Math.sin(k * 1.57) * 0.5, 0.55, 0.07).rotation.z = Math.cos(k * 1.57) * -0.5;
+      muzzle.position.set(0, 2.2, -0.3);
+    } else {
+      // artilleur / mortier de chantier : tube sur l'épaule, trépied replié
+      humanoid({ head: style === 'colonie' ? 'mask' : 'helmet', pack: true });
+      leg2(0.15, 0.78, 0.085);
+      leg2(-0.15, 0.78, 0.085);
+      body.add(mesh(cyl(0.13, 0.15, 1.1, 8), dark, 0.32, 1.95, -0.1, -0.5));
+      body.add(mesh(tor(0.15, 0.03), trim, 0.32, 2.45, 0.15, 1.07));
+      body.add(mesh(box(0.06, 0.06, 0.2), glowMat, 0.32, 1.6, 0.25));
+      arm(-0.3, 1.45, 0.8, 0.06, 0.4);
+      muzzle.position.set(0.32, 2.45, 0.2);
+    }
+  } else if (kind === 'healer') {
+    if (style === 'ruche') {
+      // nourrice : corps en poire, sacs de sève lumineux, filaments
+      const b0 = mesh(blob(0.55, 51), mat, 0, 1.0, 0);
+      b0.scale.set(0.9, 1.3, 0.9);
+      body.add(b0);
+      for (let k = 0; k < 4; k++) {
+        const sac = mesh(sph(0.16, 7, 5), glowMat, Math.cos(k * 1.6) * 0.42, 1.2 + (k % 2) * 0.25, Math.sin(k * 1.6) * 0.42);
+        body.add(sac);
+      }
+      for (let k = 0; k < 6; k++) leg(Math.cos(k) * 0.3, Math.sin(k) * 0.3, 0.6, 0.035).rotation.z = Math.cos(k) * -0.3;
+    } else {
+      // infirmier / médecin : blouse, sacoche, halo vert de soin
+      humanoid({ head: style === 'colonie' ? 'hood' : 'visor', width: 0.9 });
+      leg2(0.14, 0.78, 0.08);
+      leg2(-0.14, 0.78, 0.08);
+      arm(0.3, 1.45, 0.8, 0.055, 0.5);
+      arm(-0.3, 1.45, 0.8, 0.055, 0.5);
+      body.add(mesh(box(0.34, 0.3, 0.2), trim, 0, 1.2, -0.26));
+      body.add(mesh(box(0.08, 0.22, 0.04), glowMat, 0, 1.4, 0.2));
+      body.add(mesh(box(0.22, 0.08, 0.04), glowMat, 0, 1.4, 0.2));
+      const halo = mesh(tor(0.32, 0.025), glowMat, 0, 2.2, 0, Math.PI / 2);
+      body.add(halo);
+      spinners.push(halo);
+    }
+    muzzle.position.set(0.3, 1.3, 0.5);
+  } else if (kind === 'swarm') {
+    if (style === 'ruche') {
+      // larve nouvelle-née
+      for (let k = 0; k < 3; k++) body.add(mesh(blob(0.18 - k * 0.03, 60 + k), k % 2 ? dark : mat, 0, 0.18, 0.2 - k * 0.2));
+      body.add(mesh(sph(0.04, 5, 4), glowMat, 0, 0.26, 0.34));
+    } else if (style === 'colonie') {
+      // rat de rouille contaminé
+      const b0 = mesh(blob(0.2, 66), mat, 0, 0.2, 0);
+      b0.scale.set(0.9, 0.8, 1.5);
+      body.add(b0);
+      body.add(mesh(cone(0.1, 0.22, 5), dark, 0, 0.22, 0.36, Math.PI / 2));
+      body.add(mesh(cyl(0.02, 0.01, 0.5, 4), dark, 0, 0.16, -0.5, Math.PI / 2 + 0.3));
+      for (const s of [-1, 1]) body.add(mesh(sph(0.03, 5, 4), glowMat, s * 0.06, 0.28, 0.4));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) leg(sx * 0.12, sz * 0.15, 0.14, 0.025);
+    } else {
+      // nettoyeur : petit dôme à quatre pattes
+      body.add(mesh(cyl(0.2, 0.24, 0.14, 8), mat, 0, 0.24, 0));
+      body.add(mesh(sph(0.14, 7, 4), dark, 0, 0.32, 0));
+      body.add(mesh(box(0.12, 0.04, 0.04), glowMat, 0, 0.36, 0.13));
+      for (let k = 0; k < 4; k++) leg(Math.cos(k * 1.57 + 0.78) * 0.2, Math.sin(k * 1.57 + 0.78) * 0.2, 0.2, 0.025).rotation.z = Math.cos(k * 1.57 + 0.78) * -0.6;
+    }
+    muzzle.position.set(0, 0.3, 0.3);
+  } else if (kind === 'cloaker') {
+    if (style === 'ruche') {
+      // traqueur translucide : silhouette longue, bras-faux
+      humanoid({ head: 'infected', width: 0.75, hunch: 0.3, pads: false });
+      leg2(0.13, 0.85, 0.07);
+      leg2(-0.13, 0.85, 0.07);
+      for (const s of [-1, 1]) {
+        const a = arm(s * 0.28, 1.5, 1.0, 0.045, 1.0);
+        a.add(mesh(cone(0.05, 0.6, 4), trim, 0, -1.1, 0.2, Math.PI / 2 + 0.4));
+      }
+    } else {
+      // agent camouflé : combinaison sombre, capuche, lames d'avant-bras
+      humanoid({ head: 'hood', width: 0.85, pads: false });
+      leg2(0.14, 0.8, 0.075);
+      leg2(-0.14, 0.8, 0.075);
+      for (const s of [-1, 1]) {
+        const a = arm(s * 0.3, 1.45, 0.85, 0.05, 0.7);
+        a.add(mesh(box(0.03, 0.06, 0.5), glowMat, 0, -0.85, 0.3));
+      }
+    }
+    muzzle.position.set(0, 1.3, 0.6);
+  } else if (kind === 'splitter') {
+    // masse qui se divise : nanites (station), boue et ferraille (colonie), chair (Ruche)
+    const core = mesh(blob(0.9, 71), mat, 0, 0.95, 0);
+    core.scale.set(1.1, 0.95, 1.1);
+    body.add(core);
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.25;
+      const lump = mesh(blob(0.38, 72 + k), k % 2 ? dark : mat, Math.cos(a) * 0.75, 0.6 + (k % 3) * 0.35, Math.sin(a) * 0.75);
+      body.add(lump);
+    }
+    for (let k = 0; k < 3; k++) body.add(mesh(sph(0.14, 6, 4), glowMat, Math.cos(k * 2.1) * 0.45, 1.35, Math.sin(k * 2.1) * 0.45 + 0.3));
+    if (style !== 'ruche') for (let k = 0; k < 4; k++) body.add(mesh(box(0.3, 0.08, 0.5), trim, Math.cos(k * 1.6) * 0.6, 1.5, Math.sin(k * 1.6) * 0.6, 0.4, k));
+    muzzle.position.set(0, 1.4, 0.9);
   } else {
     // BOSS : un modèle par hôte de la Dérive
     const model = bossModel ?? (style === 'station' ? 'iris' : style === 'colonie' ? 'harvester' : 'matrone');

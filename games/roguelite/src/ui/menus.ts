@@ -577,7 +577,7 @@ export class Menus {
 
   private codexHtml() {
     const meta = this.game.meta;
-    const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', kamikaze: 'Kamikaze', sniper: 'Tireur d\'élite', shielder: 'Bouclier', summoner: 'Invocateur', boss: 'Boss' };
+    const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', kamikaze: 'Kamikaze', sniper: 'Tireur d\'élite', shielder: 'Bouclier', summoner: 'Invocateur', charger: 'Chargeur', leaper: 'Sauteur', mortar: 'Artillerie', healer: 'Soigneur', swarm: 'Essaim', cloaker: 'Camouflé', splitter: 'Scissipare', boss: 'Boss' };
     const zones = ZONES.map(z => {
       const open = meta.unlocked.includes(z.id);
       const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra];
