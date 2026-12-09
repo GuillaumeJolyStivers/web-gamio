@@ -224,8 +224,10 @@ Développement sur la branche, contenu masqué tant qu'il est incomplet, **une s
 - **Contamination du Berceau** : la Dérive apprend de chaque opérateur tué et remonte la chaîne. Au fil de
   la progression, le hub change (néons qui grésillent, givre organique dans les grilles, messages altérés).
 
-#### Étape 1 — Écriture et direction (la bible d'abord) · *premier jet écrit, à valider*
-Premier jet dans la bible, section « Univers v2.0 (en préparation) ».
+#### Étape 1 — Écriture et direction (la bible d'abord) · *validée*
+Écrite dans la bible, section « Univers v2.0 (en préparation) », et validée (noms : Cité Close, Bâtisseurs,
+Cortex, Simulacres, Superviseure Odile Varn, Pell ; la Dérive est montée à bord par le transfert de mémoire
+entre Répliques ; mission : prélèvements, puis extraction du Cortex-Archiviste vivant à l'étage 15).
 - Chronologie complète ; personnages (distribution restreinte : la Superviseure du Berceau, voix de la
   Corporation ; le technicien de cuve ; l'opérateur) ; lieux.
 - La Cité : origine, quartiers, 15 ennemis, 5 hôtes et leurs archives, palette et direction artistique.
@@ -234,13 +236,29 @@ Premier jet dans la bible, section « Univers v2.0 (en préparation) ».
 - Catalogue des échos et des vignettes par zone.
 - *Fin* : bible validée, décisions tranchées.
 
-#### Étape 2 — Fondations techniques
+#### Étape 2 — Fondations techniques · *terminée*
 - Machine d'états de scènes : titre → Berceau → run → réveil au Berceau (le jeu actuel devient le « mode run »).
 - Moteur de mise en scène : séquences scriptées (caméra, textes, hologrammes, sons, attente d'action),
   déclenchées par des jalons, passables et rejouables.
 - Sauvegarde : drapeaux d'histoire, migration de schéma, aucune perte de progression.
 - Systèmes réutilisables : **échos** (rejeu holographique d'un souvenir) et **vignettes** (compositions scénarisées).
 - *Fin* : bot, Playwright et coop au vert ; rien de changé pour le joueur.
+
+Réalisé (tout est derrière des drapeaux de développement, `?dev=hub,story` ou `?dev=all`) :
+- `core/features.ts` : drapeaux `hub` et `story`, désactivés par défaut.
+- Sauvegarde schéma 3 : `meta.story` (drapeaux, scènes vues, échos recueillis) ; migration sans perte,
+  drapeau `veteran` posé pour les joueurs qui ont déjà des runs.
+- `game/cinematic.ts` : moteur de scènes (caméra interpolée, répliques sous-titrées, sons, fondus, bandes
+  cinéma, appels de code, étapes parallèles) ; Échap ou « Passer » saute tout, Espace avance d'une réplique ;
+  état de jeu `cinematic` ; scènes vues mémorisées. Données dans `data/scenes.ts`.
+- `game/echoes.ts` : échos holographiques (silhouettes d'avatars en shader holo, poses debout, à genoux,
+  à terre) qui se rejouent quand on s'approche, sous-titres en haut d'écran, puis rejoignent le codex.
+  Données dans `data/echoes.ts`.
+- `world/vignettes.ts` : compositions scénarisées le long d'un mur (caisses, fûts, corps, sang, inscriptions,
+  lueurs).
+- `game/hub.ts` : maquette du Berceau (cuve, coursive, salle tactique, vestiaire) ; on y entre par
+  `startHub`, la salle tactique lance la run à l'étage 1 ; aucune run sauvegardée pendant le hub.
+- Reste pour l'étape 3 : le réveil au Berceau après la mort et le transfert des menus dans le hub.
 
 #### Étape 3 — Le Berceau (hub navigable)
 - Le menu principal garde la sélection de l'opérateur, les options et la coopération ; tout le reste

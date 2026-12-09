@@ -8,6 +8,12 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { GRADES, GradeShader, setRetroResolution } from '../core/retro';
 import { ENV_INTENSITY, zoneEnvironment } from '../world/envmap';
 import { ContactShadows } from './blobs';
+import { Cinematics } from './cinematic';
+import { Echoes } from './echoes';
+import { buildHubLevel } from './hub';
+import { buildVignette, VIGNETTES } from '../world/vignettes';
+import { feature } from '../core/features';
+import { sceneById } from '../data/scenes';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 import { Input } from '../core/input';
@@ -36,7 +42,7 @@ import { Rng } from '../core/rng';
 
 const ELEVATOR_TIME = 2.2;
 
-export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead' | 'overlay';
+export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead' | 'overlay' | 'cinematic';
 
 export interface EndReport {
   outcome: 'mort' | 'abandon' | 'extraction';
@@ -135,6 +141,12 @@ export class Game {
   private fpsN = 0;
   /** Ombres de contact sous les ennemis. */
   blobs: ContactShadows;
+  /** Mises en scène (v2.0). */
+  cine: Cinematics;
+  /** Échos de la Dérive (v2.0). */
+  echoes: Echoes;
+  /** Ressources des vignettes posées à la main (libérées au changement d'étage). */
+  private storyTrash: { dispose(): void }[] = [];
   input: Input;
   hud = new Hud();
   tmpFwd = new THREE.Vector3();
@@ -272,6 +284,8 @@ export class Game {
       this.lampLights.push(l);
     }
     this.blobs = new ContactShadows(this.scene);
+    this.cine = new Cinematics(this);
+    this.echoes = new Echoes(this);
     this.flashlight = new THREE.SpotLight(0xdde8ff, 70, 30, 0.55, 0.6, 1.3);
     this.flashlight.position.set(0.15, -0.1, 0);
     this.flashlight.target.position.set(0, 0, -5);
@@ -490,6 +504,9 @@ export class Game {
   clearFloor() {
     this.zip.clear();
     this.blobs.mesh.count = 0;
+    this.echoes.clear();
+    for (const d of this.storyTrash) d.dispose();
+    this.storyTrash = [];
     for (const e of this.enemies) e.dispose(this.scene);
     this.enemies = [];
     for (const p of this.pickups) this.scene.remove(p.mesh);
@@ -540,10 +557,10 @@ export class Game {
     if (plan.modifier?.id === 'toxic') this.zone = { ...this.zone, fog: '#16260a', fogDensity: base.fogDensity * 1.35 };
     this.gravityMul = plan.modifier?.id === 'lowgrav' ? 0.45 : 1;
     this.recomputeStats();
-    const isBoss = isBossFloor(run.floor);
+    const isBoss = !run.hub && isBossFloor(run.floor);
     const seed = hashSeed(run.seed, run.floor, run.zone);
     const mod = plan.modifier?.id;
-    const lvl = generateLevel({
+    const lvl = run.hub ? buildHubLevel() : generateLevel({
       seed, floor: run.floor, boss: isBoss, vaultChance: 0.3 + run.floor * 0.02,
       specials: plan.specials,
       dataCount: plan.objective === 'data' ? 3 : 0,
@@ -672,10 +689,14 @@ export class Game {
       setTimeout(() => this.hud.notify(`<b>Palier ${plan.tier + 1} atteint</b><br>+${bonusCores} noyaux`, z.neon, 4), 1200);
     }
 
-    // sauvegarde de début d'étage
+    // sauvegarde de début d'étage (jamais pour le Berceau)
     run.hp = p.hp / this.stats.maxHp;
     this.arsenal.save();
-    saveRun(run);
+    if (!run.hub) saveRun(run);
+    if (run.hub) {
+      this.hud.setObjective('Rejoindre la salle tactique');
+      this.hud.banner('LE BERCEAU', 'Vaisseau de réimpression · orbite haute de Thessa-IV', 3.2);
+    }
 
     audio.startAmbient(z.style);
     music.start(z.style, (seed >>> 0) + f, !!bdef);
@@ -859,6 +880,56 @@ export class Game {
     ch.port2.postMessage(0);
   }
 
+  // ---------- v2.0 : Berceau (squelette), échos, vignettes
+  /** Entre dans le Berceau avec l'opérateur choisi ; `zone` : destination du prochain largage. */
+  startHub(classId: ClassId, zone: ZoneId) {
+    if (!feature('hub')) return false;
+    this.run = { v: 1, classId, zone, floor: 0, seed: (Math.random() * 2 ** 31) | 0, hp: 1, implants: {}, stats: emptyRunStats(), hub: true };
+    this.loadFloor();
+    return true;
+  }
+
+  /** Capsule de largage : le Berceau laisse place à l'étage 1 de la zone choisie. */
+  launchFromHub() {
+    const run = this.run!;
+    run.hub = false;
+    run.floor = 1;
+    this.meta.runs++;
+    saveMeta(this.meta);
+    audio.play('elevator');
+    this.loadFloor();
+  }
+
+  /** Pose un écho devant le joueur (développement, ?dev=story). */
+  spawnEcho(id: string) {
+    if (!feature('story') || !this.level) return false;
+    const p = this.p;
+    return this.echoes.spawn(id, p.pos.x - Math.sin(p.yaw) * 5, p.pos.z - Math.cos(p.yaw) * 5, p.yaw);
+  }
+
+  /** Pose une vignette devant le joueur, dos tourné vers lui (développement, ?dev=story). */
+  placeVignette(id: string) {
+    const def = VIGNETTES.find(v => v.id === id);
+    if (!feature('story') || !def || !this.visuals) return false;
+    const p = this.p;
+    const g = buildVignette(def, o => {
+      this.storyTrash.push(o);
+      return o;
+    });
+    g.position.set(p.pos.x - Math.sin(p.yaw) * 4, 0, p.pos.z - Math.cos(p.yaw) * 4);
+    g.rotation.y = p.yaw;
+    this.visuals.group.add(g);
+    return true;
+  }
+
+  /** Joue une scène du registre (v2.0). Renvoie false si elle n'existe pas. */
+  playScene(id: string, onDone?: () => void): boolean {
+    const def = sceneById(id);
+    if (!def || !this.level) return false;
+    this.cine.play(def, onDone);
+    return true;
+  }
+
   /** Effets activables à chaud (sans reconstruire le post-traitement). */
   applyGfx() {
     const gfx = this.meta.settings.gfx;
@@ -914,6 +985,11 @@ export class Game {
         dt *= 0.08;
       }
       this.update(dt);
+    } else if (this.state === 'cinematic') {
+      // mise en scène : le monde est figé, seule la caméra (et le décor animé) bouge
+      this.time += dt;
+      this.cine.update(dt);
+      this.visuals?.decor.update(this.time, dt, this.camera.position);
     } else if (this.state === 'menu') {
       this.updateMenuCamera(dt);
     }
@@ -1195,6 +1271,7 @@ export class Game {
       else this.player.updatePlayer(dt);
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
+      this.echoes.update(dt);
       this.tutorialChecks();
       if (this.arriveT > 0) {
         // arrivée : l'ascenseur termine sa descente
@@ -1337,7 +1414,8 @@ export class Game {
       if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
         if (this.bossAlive) {
           if (this.time % 2 < dt) this.hud.notify('Ascenseur verrouillé : éliminez le boss', '#ff3355', 1.5);
-        } else if (this.coop.active) this.coop.reachExit();
+        } else if (run.hub) this.launchFromHub();
+        else if (this.coop.active) this.coop.reachExit();
         else this.beginElevator();
       }
     } else if (this.state === 'transition') {

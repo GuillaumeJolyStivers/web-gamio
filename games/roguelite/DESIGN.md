@@ -208,6 +208,21 @@ Surcharge, Dérive, Course contre l'hôte (boss). Sauvegardes versionnées (sch�
 Accessoires muraux avec boîtes de collision ; butin des ennemis ramassé automatiquement
 une fois la salle nettoyée.
 
+### Fondations de la v2.0 (en développement, masquées)
+Drapeaux de développement (`core/features.ts`, URL `?dev=hub,story` ou `?dev=all`), désactivés par défaut :
+le joueur ne voit rien tant que la 2.0 n'est pas livrée.
+- **Sauvegarde schéma 3** : `meta.story` = drapeaux d'histoire, scènes vues, échos recueillis.
+- **Scènes** (`game/cinematic.ts`, données `data/scenes.ts`) : suites d'étapes (caméra, réplique, attente,
+  son, fondu, bandes cinéma, appel, parallèle). État de jeu `cinematic` ; Échap/« Passer » saute, Espace
+  avance d'une réplique. Les opérateurs restent muets : seuls Varn, Pell, l'Intendance et des voix parlent.
+- **Échos** (`game/echoes.ts`, données `data/echoes.ts`) : la Dérive rejoue un souvenir en hologrammes
+  (silhouettes d'avatars, shader à balayage) quand le joueur approche ; sous-titres en haut d'écran ; l'écho
+  rejoint le codex.
+- **Vignettes** (`world/vignettes.ts`) : petites scènes figées posées contre un mur (caisses, fûts, corps,
+  sang, inscriptions peintes, lueurs).
+- **Berceau** (`game/hub.ts`) : maquette navigable (cuve, coursive, salle tactique, vestiaire), étage 0 sans
+  ennemis ni sauvegarde de run ; la salle tactique lance la run.
+
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
 ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'élite/boss.
