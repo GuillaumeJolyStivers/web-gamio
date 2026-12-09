@@ -394,6 +394,34 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     lamps.setColorAt(k, lc);
   });
   group.add(lamps);
+  // --- Faisceaux de lumière sous les lampes : cônes additifs en dégradé (poussière en suspension)
+  {
+    const top = zone.ceiling ? wallH - 0.15 : 3.1;
+    const c = document.createElement('canvas');
+    c.width = 4;
+    c.height = 64;
+    const g2 = c.getContext('2d')!;
+    const lg = g2.createLinearGradient(0, 0, 0, 64);
+    lg.addColorStop(0, 'rgb(255,255,255)');
+    lg.addColorStop(0.35, 'rgb(120,120,120)');
+    lg.addColorStop(1, 'rgb(0,0,0)');
+    g2.fillStyle = lg;
+    g2.fillRect(0, 0, 4, 64);
+    const shaftTex = track(new THREE.CanvasTexture(c));
+    const shaftGeo = track(new THREE.CylinderGeometry(zone.style === 'ruche' ? 0.3 : 0.6, zone.style === 'ruche' ? 1.4 : 2.1, top, 14, 1, true));
+    shaftGeo.translate(0, -top / 2, 0);
+    const shaftMat = track(new THREE.MeshBasicMaterial({ alphaMap: shaftTex, transparent: true, opacity: zone.style === 'colonie' ? 0.07 : 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, Math.max(1, level.lights.length));
+    shafts.count = level.lights.length;
+    level.lights.forEach((l, k) => {
+      tmpP.set(l.x, top, l.z);
+      tmpM.compose(tmpP, tmpQ.identity(), tmpS.set(1, 1, 1));
+      shafts.setMatrixAt(k, tmpM);
+      shafts.setColorAt(k, lampColors[k]);
+    });
+    shafts.renderOrder = 2;
+    group.add(shafts);
+  }
   // Lampadaires en surface
   if (!zone.ceiling) {
     const poleGeo = track(new THREE.CylinderGeometry(0.08, 0.12, 3.2, 6));

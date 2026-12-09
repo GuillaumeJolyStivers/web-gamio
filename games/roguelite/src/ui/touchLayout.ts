@@ -5,10 +5,10 @@ import type { Settings } from '../core/save';
 
 type Layout = Settings['touchLayout'];
 
-const IDS = ['t-fire', 't-aim', 't-ability', 't-reload', 't-jump', 't-swap', 't-grenade', 't-slide', 't-use', 't-pause', 't-map'];
+const IDS = ['t-fire', 't-aim', 't-ability', 't-reload', 't-jump', 't-swap', 't-grenade', 't-slide', 't-use', 't-pause', 't-map', 't-light'];
 const NAMES: Record<string, string> = {
   't-fire': 'Tir', 't-aim': 'Visée', 't-ability': 'Capacité', 't-reload': 'Recharge', 't-jump': 'Saut', 't-swap': 'Arme',
-  't-grenade': 'Grenade', 't-slide': 'Glissade', 't-use': 'Utiliser', 't-pause': 'Pause', 't-map': 'Carte',
+  't-grenade': 'Grenade', 't-slide': 'Glissade', 't-use': 'Utiliser', 't-pause': 'Pause', 't-map': 'Carte', 't-light': 'Lampe',
 };
 
 export function applyTouchLayout(layout: Layout) {

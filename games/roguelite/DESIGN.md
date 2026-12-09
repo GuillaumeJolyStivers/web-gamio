@@ -95,7 +95,8 @@ pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les a
 - Clavier/souris (remappable) : ZQSD/WASD, souris, clic tir, R recharge, Maj sprint,
   C glissade, Espace saut, clic droit visée à la mire (maintenir ou basculer), E capacité,
   G grenade, A(Q)/molette/1-2 arme,
-  F interagir, Tab carte, Échap/P pause, M son. Bouton « Carte » sous la minimap (et clic sur
+  F interagir, Tab carte, L lampe frontale (allumer/éteindre, mémorisé ; aussi dans les
+  options, croix haut à la manette, bouton ✦ en tactile), Échap/P pause, M son. Bouton « Carte » sous la minimap (et clic sur
   la minimap) : grande carte cadrée sur la zone explorée, avec légende et tyroliennes.
 - Tactile : joystick gauche, glisser à droite pour viser, boutons tir/capacité/recharge/
   saut/visée à la mire (◎, bascule), visée assistée légère. Glisser depuis TIR vise en
@@ -124,6 +125,20 @@ procéduraux, filtrage « nearest »), armes en profils extrudés biseautés, so
 armes et des ennemis calés sur une grille d'écran (léger tremblement), tramage ordonné
 4×4 discret en fin d'image. Option « Style rétro » pour désactiver tremblement et tramage.
 
+Rendu (passe graphique v1.6) :
+- **Reflets** : carte d'environnement procédurale par zone (pièce aux couleurs de la zone,
+  plafonniers, bandeaux de néon), filtrée une fois en PMREM ; intensité 0,55 station,
+  0,35 colonie, 0,3 ruche, 0,7 sur l'arme. Aucun coût par image.
+- **Ancrage** : ombres de contact sous chaque ennemi (rétrécissent avec l'altitude des
+  volants) ; occlusion ambiante feinte en dégradés au pied des murs, sur le sol le long des
+  murs et sous le plafond (instanciée).
+- **Faisceaux** : cônes additifs en dégradé sous chaque lampe (poussière en suspension).
+- **Étalonnage** par zone dans la passe finale (relevé des noirs teinté, gain, contraste,
+  saturation, vignette, grain léger) fusionné avec le tramage PS1 : station bleu acier,
+  colonie rouille chaude, ruche vert profond. Bloom au seuil relevé (0,82) : seules les
+  vraies sources fleurissent. Qualité « bas » : sans post-traitement, comme avant.
+- Coût mesuré : environ +6 appels de dessin par image (OA, faisceaux, ombres de contact).
+
 ## Station orbitale
 Baies vitrées et couloirs d'observation sur Thessa-IV en orbite basse : planète, nuages,
 tempêtes de rouille, lumières de la colonie et veines de la Dérive côté nuit, nébuleuse et
@@ -134,6 +149,18 @@ Vue de l'extérieur, Kessler-9 reste une station : modules d'habitat cylindrique
 (certains au-dessus du pont, on passe dessous), couloirs vitrés où l'on aperçoit cadavres,
 sang et quelques ennemis qui errent, ailes de panneaux solaires, radiateurs, paraboles, et les
 ponts inférieurs en gradins.
+
+**Cohérence des vitres** (règles de génération) : une baie vitrée n'est posée que sur la coque,
+c'est-à-dire un mur derrière lequel il n'y a plus que du mur plein jusqu'au bord de la carte
+(50 à 60 vitres par étage). La superstructure ci-dessus existe à chaque étage de la station,
+pas seulement pendant les tyroliennes : par les vitres, on voit la coque du pont courant
+(plancher et avant-toit taillés à la forme réelle de l'étage, rebord de 1 m, feux de position),
+les modules, couloirs vitrés, ailes solaires et ponts inférieurs, avec Thessa-IV derrière
+(horizon relevé dans les vitres). Rendu : chaque vitre pose un masque de stencil puis le fond
+spatial à profondeur infinie ; l'extérieur, éclairé par un soleil précalculé (insensible aux
+lumières intérieures et au brouillard), n'est dessiné que dans ce masque, avec la vraie
+parallaxe. Il n'est rendu que si une vitre proche est dans le champ (la caméra voit alors
+jusqu'à 330 m). En tyrolienne, le masque est levé et l'extérieur se voit en entier.
 
 ## Traces de l'abandon
 Sang au sol et aux murs, cadavres (combinaisons d'équipage, de colons ; corps pris dans la

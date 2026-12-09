@@ -12,30 +12,30 @@ export interface ClassProgress {
   loadout?: 'base' | 'alt'; // arme de départ
 }
 
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'pause';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'light' | 'pause';
 
 export const ACTION_LABELS: Record<Action, string> = {
   forward: 'Avancer', back: 'Reculer', left: 'Gauche', right: 'Droite', jump: 'Sauter',
-  sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger', ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', pause: 'Pause',
+  sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger', ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', light: 'Lampe', pause: 'Pause',
 };
 
 export const DEFAULT_KEYS: Record<Action, string> = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space',
-  sprint: 'ShiftLeft', crouch: 'KeyC', reload: 'KeyR', ability: 'KeyE', grenade: 'KeyG', swap: 'KeyQ', interact: 'KeyF', map: 'Tab', pause: 'KeyP',
+  sprint: 'ShiftLeft', crouch: 'KeyC', reload: 'KeyR', ability: 'KeyE', grenade: 'KeyG', swap: 'KeyQ', interact: 'KeyF', map: 'Tab', light: 'KeyL', pause: 'KeyP',
 };
 
 /** Actions de la manette (déplacement et visée aux sticks). */
-export type PadAction = 'fire' | 'aim' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'pause';
+export type PadAction = 'fire' | 'aim' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'light' | 'pause';
 
 export const PAD_LABELS: Record<PadAction, string> = {
   fire: 'Tirer', aim: 'Viser à la mire', jump: 'Sauter', sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger',
-  ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', pause: 'Pause',
+  ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', light: 'Lampe', pause: 'Pause',
 };
 
 /** Disposition « standard » (Xbox / PlayStation) : index des boutons de la Gamepad API. */
 export const DEFAULT_PAD: Record<PadAction, number> = {
   fire: 7, aim: 6, jump: 0, interact: 1, reload: 2, swap: 3, grenade: 4, ability: 5,
-  map: 8, pause: 9, sprint: 10, crouch: 11,
+  map: 8, pause: 9, sprint: 10, crouch: 11, light: 12, // croix haut
 };
 
 export interface Settings {
@@ -59,6 +59,7 @@ export interface Settings {
   musicCalm: string; // piste d'exploration choisie (« auto » = rotation par zone)
   musicCombat: string; // piste de combat choisie
   ziplines: boolean; // tyroliennes extérieures à la place de certains couloirs (station)
+  flashlight: boolean; // lampe frontale allumée
   autoFire: boolean; // tactile : tir automatique quand un ennemi est sous le réticule
   touchSens: number; // tactile : sensibilité du glisser
   musicVolume: number;
@@ -153,7 +154,7 @@ function defaultMeta(): MetaSave {
     best: { station: 0, colonie: 0, ruche: 0 },
     bestScore: 0,
     runs: 0,
-    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicCalm: 'auto', musicCombat: 'auto', ziplines: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
+    settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicCalm: 'auto', musicCombat: 'auto', ziplines: true, flashlight: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },
     tutorial: {},
     codex: {},
     logs: [],

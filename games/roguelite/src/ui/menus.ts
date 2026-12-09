@@ -98,7 +98,7 @@ export class Menus {
           <span>Noyaux <b class="core">${meta.cores}</b></span>
           <span>Runs <b>${meta.runs}</b></span>
         </div>
-        <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · Tab : carte · Échap : pause</p>
+        <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · Tab : carte · L : lampe · Échap : pause</p>
       </div>`, 'title');
     this.bind('#b-continue', () => {
       if (!run) return;
@@ -777,6 +777,7 @@ export class Menus {
         <label class="opt">Secousses d'écran <input type="range" id="o-shake" min="0" max="1" step="0.05" value="${s.shake}"><output>${Math.round(s.shake * 100)} %</output></label>
         <label class="opt">Visée assistée (tactile, manette) <input type="range" id="o-aim" min="0" max="1" step="0.05" value="${s.aimAssist}"><output>${Math.round(s.aimAssist * 100)} %</output></label>
         <label class="opt">Sensibilité tactile <input type="range" id="o-tsens" min="0.4" max="2.5" step="0.05" value="${s.touchSens}"><output>${Math.round(s.touchSens * 100)} %</output></label>
+        <label class="opt">Lampe frontale allumée (touche L, croix haut, bouton ✦) <input type="checkbox" id="o-lamp" ${s.flashlight !== false ? 'checked' : ''}></label>
         <label class="opt">Tyroliennes extérieures (station) : certains couloirs passent par l'extérieur, en apesanteur <input type="checkbox" id="o-zip" ${s.ziplines !== false ? 'checked' : ''}></label>
         <label class="opt">Tir automatique (tactile) : tire quand un ennemi est sous le réticule <input type="checkbox" id="o-autofire" ${s.autoFire ? 'checked' : ''}></label>
         <label class="opt">Réduire les flashs lumineux <input type="checkbox" id="o-flash" ${s.reduceFlashes ? 'checked' : ''}></label>
@@ -811,6 +812,8 @@ export class Menus {
       s.touchSens = Number((document.getElementById('o-tsens') as HTMLInputElement).value);
       s.autoFire = (document.getElementById('o-autofire') as HTMLInputElement).checked;
       s.ziplines = (document.getElementById('o-zip') as HTMLInputElement).checked;
+      s.flashlight = (document.getElementById('o-lamp') as HTMLInputElement).checked;
+      if (this.game.run && this.game.state !== 'menu') this.game.applyFlashlight();
       this.game.input.touchSens = s.touchSens;
       s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;
       s.visibleShots = (document.getElementById('o-shots') as HTMLInputElement).checked;
