@@ -309,9 +309,9 @@ beaucoup plus de détail et de vie.
 - **Reprise ailleurs** : échos holographiques, colons et équipages des vignettes et des cadavres sur le
   nouveau modèle.
 - **Technique** : tout reste procédural (aucun asset externe, jeu sous 20 Mo) ; géométrie fusionnée par
-  personnage, matériaux partagés, deux niveaux de détail ; budget de triangles par personnage tenu sur
-  mobile.
-- *Fin* : captures avant/après validées ; Playwright, coopération et performances mobiles au vert.
+  personnage, matériaux partagés, deux niveaux de détail. Pas de contrainte propre au mobile (voir
+  décision 8).
+- *Fin* : captures avant/après validées ; Playwright et coopération au vert.
 
 #### Étape 4 — La Cité souterraine (zone 4)
 - Déblocage : vaincre le boss de l'étage 5 de la Ruche.
@@ -360,7 +360,7 @@ beaucoup plus de détail et de vie.
 - Toutes les scènes sont passables (Échap) et rejouables depuis les archives.
 
 #### Étape 7 — Intégration, QA, sortie
-- Équilibrage au bot, performances sur mobile, sauvegardes des anciennes versions vers la 2.0.
+- Équilibrage au bot, sauvegardes des anciennes versions vers la 2.0.
 - Playwright sur le Berceau et la Cité, coopération.
 - Bible, DESIGN et ROADMAP complets, captures. Mise en ligne de la 2.0.
 
@@ -378,9 +378,11 @@ beaucoup plus de détail et de vie.
 7. **Les Répliques** (les opérateurs) gardent les informations des précédentes, sans émotions ; seule compte
    la consigne de la Superviseure. **La Superviseure** est froide, antipathique, et semble leur cacher une
    partie des instructions. Les copies fabriquées par les Cortex s'appellent les **Simulacres**.
+8. **Mobile** : plus de contrainte de budget propre au mobile dans la 2.0. Sur téléphone et tablette, le
+   jeu passe automatiquement en graphismes « bas » et limite la cadence à 30 i/s (une seule fois ; le
+   joueur peut changer ces réglages ensuite). Cela suffit et évite les surchauffes. *(Fait sur la branche.)*
 
-**Risques** : ampleur du chantier (avancer étape par étape, chacune testable) ; performances du hub sur
-mobile ; régressions de sauvegarde ; narration qui gênerait la lisibilité du combat ; poids du jeu
+**Risques** : ampleur du chantier (avancer étape par étape, chacune testable) ; régressions de sauvegarde ; narration qui gênerait la lisibilité du combat ; poids du jeu
 (moins de 20 Mo).
 
 ---

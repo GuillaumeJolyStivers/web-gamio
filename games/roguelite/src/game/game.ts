@@ -307,6 +307,14 @@ export class Game {
     this.coop = new Coop(this);
 
     this.input = new Input(canvas, document.getElementById('touch')!);
+    // Mobile : graphismes bas et 30 i/s, appliqués une fois automatiquement (évite les surchauffes) ;
+    // le joueur peut ensuite les changer dans les options.
+    if (this.input.touchMode && !meta.settings.mobileDefaults) {
+      meta.settings.mobileDefaults = true;
+      meta.settings.quality = 'bas';
+      meta.settings.gfx.fpsCap = 30;
+      saveMeta(meta);
+    }
     this.input.onModeChange = () => {
       const playing = this.state !== 'menu';
       document.getElementById('touch')!.classList.toggle('hidden', !(this.input.touchMode && playing));
@@ -1196,9 +1204,12 @@ export class Game {
     this.perfT = 0;
     this.perfFrames = 0;
     let r = this.renderer.getPixelRatio();
-    if (fps < 42 && r > 0.5) r = Math.max(0.5, r * 0.85);
-    else if (fps < 42 && this.bloom?.enabled) this.bloom.enabled = false;
-    else if (fps > 57 && r < this.maxRatio) r = Math.min(this.maxRatio, r * 1.1);
+    // seuils relatifs à la cadence visée : avec un limiteur à 30 i/s, 30 i/s n'est pas un ralentissement
+    const cap = this.meta.settings.gfx.fpsCap;
+    const target = cap > 0 ? Math.min(cap, 60) : 60;
+    if (fps < target * 0.7 && r > 0.5) r = Math.max(0.5, r * 0.85);
+    else if (fps < target * 0.7 && this.bloom?.enabled) this.bloom.enabled = false;
+    else if (fps > target * 0.95 && r < this.maxRatio) r = Math.min(this.maxRatio, r * 1.1);
     else return;
     if (Math.abs(r - this.renderer.getPixelRatio()) > 0.01) {
       this.renderer.setPixelRatio(r);

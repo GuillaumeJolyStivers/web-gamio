@@ -157,6 +157,9 @@ Rendu (passe graphique v1.6) :
 toujours à sa fréquence, sans déchirure) ; limiteur 30/60/90/120/144/165/240 i/s ou illimité ;
 compteur d'images ; style rétro, FXAA, halo (et son intensité), reflets, ombres de contact,
 occlusion ambiante, faisceaux, étalonnage et vignette, grain, densité des particules.
+Sur téléphone et tablette, le premier lancement règle automatiquement la qualité sur « bas » et le
+limiteur sur 30 i/s (évite les surchauffes) ; le joueur peut les changer ensuite. La qualité « auto »
+cale ses seuils d'adaptation sur la cadence visée, pour ne pas prendre le limiteur pour un ralentissement.
 
 ## Station orbitale
 Baies vitrées et couloirs d'observation sur Thessa-IV en orbite basse : planète, nuages,

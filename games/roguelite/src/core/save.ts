@@ -46,6 +46,8 @@ export interface Settings {
   sensitivity: number;
   fov: number;
   quality: 'auto' | 'bas' | 'moyen' | 'haut';
+  /** Réglages mobiles (graphismes bas, 30 i/s) déjà appliqués une fois. */
+  mobileDefaults?: boolean;
   volume: number;
   muted: boolean;
   invertY: boolean;
