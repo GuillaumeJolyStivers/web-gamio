@@ -20,6 +20,8 @@ export interface Exterior {
   enemies: EnemyModel[];
   /** Couloirs vitrés (repères pour les tests). */
   corridors: { ax: number; az: number; bx: number; bz: number; y: number }[];
+  /** Modules d'habitat (repères pour les tests). */
+  modules: { x: number; z: number; y: number; r: number; len: number; ry: number; over: boolean }[];
   /** Animation légère (rondes des ennemis, néons qui grésillent). */
   update(t: number): void;
   /**
@@ -139,6 +141,65 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     list.push(g.index ? g.toNonIndexed() : g);
   };
 
+  // --- ancrages : rien ne flotte. Chaque élément extérieur est relié à la coque de l'étage courant
+  // (cases construites), à un module ou à une poutre.
+  const nw = Math.round(W / cell);
+  const nh = Math.round(H / cell);
+  const solidCells: { i: number; j: number }[] = [];
+  for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) if (solid(i, j)) solidCells.push({ i, j });
+  /** Le point (x, z) est-il au-dessus d'une case construite (toit ou plancher présents) ? */
+  const onDeck = (x: number, z: number) => solid(Math.floor(x / cell), Math.floor(z / cell));
+  /** Point de la façade de l'étage le plus proche de (x, z). */
+  const nearestFacade = (x: number, z: number) => {
+    let bx = x;
+    let bz = z;
+    let bd = Infinity;
+    for (const c of solidCells) {
+      const px = Math.max(c.i * cell, Math.min(x, (c.i + 1) * cell));
+      const pz = Math.max(c.j * cell, Math.min(z, (c.j + 1) * cell));
+      const d = Math.hypot(x - px, z - pz);
+      if (d < bd) {
+        bd = d;
+        bx = px;
+        bz = pz;
+      }
+    }
+    return { x: bx, z: bz, d: bd };
+  };
+  const randomDeckPoint = () => {
+    const c = solidCells[rng.int(0, solidCells.length - 1)];
+    return { x: (c.i + rng.range(0.2, 0.8)) * cell, z: (c.j + rng.range(0.2, 0.8)) * cell };
+  };
+  const tmpA = new THREE.Vector3();
+  const tmpB = new THREE.Vector3();
+  const Z = new THREE.Vector3(0, 0, 1);
+  /** Barre droite entre deux points. */
+  const bar = (list: THREE.BufferGeometry[], ax: number, ay: number, az: number, bx: number, by: number, bz: number, t: number) => {
+    tmpA.set(ax, ay, az);
+    tmpB.set(bx, by, bz);
+    const len = tmpA.distanceTo(tmpB);
+    if (len < 0.05) return;
+    const g = new THREE.BoxGeometry(t, t, len);
+    g.applyQuaternion(tmpQ.setFromUnitVectors(Z, tmpB.sub(tmpA).normalize()));
+    g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    list.push(g.toNonIndexed());
+    g.dispose();
+  };
+  /** Poutre en treillis horizontale ou oblique : deux longerons et des montants tous les 3 m. */
+  const truss = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
+    const len = Math.hypot(bx - ax, by - ay, bz - az);
+    if (len < 0.5) return;
+    bar(metalGeos, ax, ay, az, bx, by, bz, 0.45);
+    bar(metalGeos, ax, ay + 1.3, az, bx, by + 1.3, bz, 0.35);
+    for (let s = 0; s <= len; s += 3) {
+      const k = s / len;
+      const x = ax + (bx - ax) * k;
+      const y = ay + (by - ay) * k;
+      const z = az + (bz - az) * k;
+      bar(metalGeos, x, y, z, x, y + 1.3, z, 0.18);
+    }
+  };
+
   // --- ponts inférieurs : gradins de coque (les étages déjà quittés ou à venir)
   for (let tier = 0; tier < 3; tier++) {
     const step = 10 + tier * 16;
@@ -164,23 +225,69 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     }
   }
 
+  // poutres porteuses entre le premier gradin et le pont courant (à hauteur du plancher)
+  {
+    const inner = -M - 10 + 8 - 2; // face intérieure du premier gradin (côté ouest / nord)
+    const sides: [number, number, number, number][] = [];
+    for (const t of [0.25, 0.5, 0.75]) {
+      sides.push([inner, H * t, 1, 0], [W - inner, H * t, -1, 0], [W * t, inner, 0, 1], [W * t, H - inner, 0, -1]);
+    }
+    for (const [sx, sz, dx, dz] of sides) {
+      // première case construite en partant du bord, sur la ligne de la poutre
+      let hit: { x: number; z: number } | null = null;
+      for (let d = 0; d < Math.max(W, H) + 40 && !hit; d += 1) {
+        const x = sx + dx * d;
+        const z = sz + dz * d;
+        if (x >= 0 && z >= 0 && x < W && z < H && onDeck(x, z)) hit = { x, z };
+      }
+      if (!hit || !clear(sx, sz, hit.x, hit.z, 3)) continue;
+      truss(sx, -2.4, sz, hit.x, -2.4, hit.z);
+    }
+  }
+
   // --- modules d'habitat : cylindres couchés autour du pont courant
-  const modules: { x: number; z: number; y: number; r: number; len: number; ry: number }[] = [];
+  const modules: { x: number; z: number; y: number; r: number; len: number; ry: number; over: boolean; ends: number[] }[] = [];
   const nMod = 9 + rng.int(0, 4);
   for (let k = 0, tries = 0; k < nMod && tries < nMod * 10; tries++) {
     // une partie autour du pont, le reste au-dessus, surélevé sur pylônes (on passe dessous)
     const over = k % 3 !== 0;
     const a = rng.range(0, Math.PI * 2);
     const R = Math.max(W, H) * 0.5 + M + rng.range(6, 26);
-    const x = over ? rng.range(0, W) : W / 2 + Math.cos(a) * R;
-    const z = over ? rng.range(0, H) : H / 2 + Math.sin(a) * R;
+    // au-dessus du pont : toujours au-dessus d'une case construite (le pylône a où se poser)
+    const dp = over ? randomDeckPoint() : null;
+    const x = dp ? dp.x : W / 2 + Math.cos(a) * R;
+    const z = dp ? dp.z : H / 2 + Math.sin(a) * R;
     if (over && modules.some(m => Math.hypot(m.x - x, m.z - z) < 24)) continue;
-    k++;
     const r = rng.range(4, 7);
     const len = rng.range(22, 44);
     const y = over ? roofY + 9 + r + rng.range(0, 12) : roofY + rng.range(-4, 14);
     const ry = over ? rng.range(0, Math.PI) : a + Math.PI / 2 + rng.range(-0.3, 0.3);
-    modules.push({ x, z, y, r, len, ry });
+    // attache, décidée avant de construire : pylône(s) sur le toit, ou poutre vers la façade
+    let pylons: { x: number; z: number }[] = [];
+    let arm: { x: number; z: number; ya: number; fx: number; fz: number } | null = null;
+    if (over) {
+      for (const s of [0, -len * 0.35, len * 0.35]) {
+        const px = x + Math.cos(ry) * s;
+        const pz = z - Math.sin(ry) * s;
+        if (onDeck(px, pz) && segDist(px, pz) > 4) pylons.push({ x: px, z: pz });
+      }
+      if (!pylons.length) continue;
+      if (pylons.length > 1 && pylons[0].x === x && pylons[0].z === z) pylons = [pylons[0]];
+    } else {
+      // la poutre part du bout du module le plus proche de la station
+      const ends = [-1, 1].map(e => ({ x: x + Math.cos(ry) * (len / 2 - 2) * e, z: z - Math.sin(ry) * (len / 2 - 2) * e }));
+      ends.sort((p, q) => nearestFacade(p.x, p.z).d - nearestFacade(q.x, q.z).d);
+      for (const e of ends) {
+        const f = nearestFacade(e.x, e.z);
+        // un bout déjà au-dessus du pont chevaucherait la station : on cherche ailleurs
+        if (f.d < 2 || f.d > 70 || !clear(e.x, e.z, f.x, f.z, 3)) continue;
+        arm = { x: e.x, z: e.z, ya: Math.max(0.6, Math.min(roofY - 1.8, y)), fx: f.x, fz: f.z };
+        break;
+      }
+      if (!arm) continue;
+    }
+    k++;
+    modules.push({ x, z, y, r, len, ry, over, ends: [-1, 1] });
     const body = new THREE.CylinderGeometry(r, r, len, 16, 1, false);
     put(hullGeos, body, x, y, z, ry, 0, Math.PI / 2);
     // anneaux de structure, sas d'extrémité, hublots
@@ -202,9 +309,15 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
         put(whiteGeos, new THREE.BoxGeometry(2.6, 0.12, 9), x + Math.cos(ry) * s, y + r + 4.5, z - Math.sin(ry) * s, ry, Math.PI / 2);
       }
     }
-    // pylône vers la coque (ou vers les ponts inférieurs), jamais à travers un câble
-    const foot = over ? roofY : roofY - 40;
-    if (!over || segDist(x, z) > 4) put(metalGeos, new THREE.BoxGeometry(1.6, y - foot, 1.6), x, (y + foot) / 2, z);
+    // pylônes posés sur le toit (jamais à travers un câble)
+    for (const pl of pylons) put(metalGeos, new THREE.BoxGeometry(1.6, y - roofY, 1.6), pl.x, (y + roofY) / 2, pl.z);
+    // module autour du pont : jambe verticale jusqu'à la hauteur de la poutre, puis treillis vers la façade
+    if (arm) {
+      if (Math.abs(y - arm.ya) > 0.5) put(metalGeos, new THREE.BoxGeometry(1.4, Math.abs(y - arm.ya) + 1.3, 1.4), arm.x, (y + arm.ya + 1.3) / 2, arm.z);
+      truss(arm.x, arm.ya, arm.z, arm.fx, arm.ya, arm.fz);
+      // platine de fixation sur la façade
+      put(metalGeos, new THREE.BoxGeometry(2.2, 2.4, 2.2), arm.fx, arm.ya + 0.65, arm.fz);
+    }
   }
 
   // --- couloirs vitrés : entre modules voisins, et quelques-uns posés sur la coque
@@ -232,6 +345,12 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     // assez haut pour passer au-dessus des câbles, sinon il doit les éviter
     if (y - 1.6 < roofY + 7 && !clear(a.x, a.z, b.x, b.z, 5)) continue;
     corridors.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, y });
+    // modules à des hauteurs différentes : gaine verticale du module bas jusqu'au couloir
+    const low = a.y < b.y ? a : b;
+    if (y - low.y > low.r * 0.6) {
+      put(hullGeos, sizedBox(3.6, y + 1.8 - low.y, 3.6), low.x, (y + 1.8 + low.y) / 2, low.z);
+      for (let yy = low.y + low.r; yy < y; yy += 3) put(stripGeos, new THREE.BoxGeometry(3.7, 0.08, 0.3), low.x, yy, low.z);
+    }
   }
   for (let k = 0, tries = 0; k < 3 && tries < 40; tries++) {
     const len = rng.range(16, 30);
@@ -241,6 +360,10 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     const bx = x + Math.cos(ang) * len;
     const bz = z + Math.sin(ang) * len;
     if (!clear(x, z, bx, bz, 7)) continue;
+    // posé sur le toit : chaque mètre du couloir doit être au-dessus d'une case construite
+    let onRoof = true;
+    for (let s = 0; s <= len && onRoof; s += 1.5) onRoof = onDeck(x + Math.cos(ang) * s, z + Math.sin(ang) * s);
+    if (!onRoof) continue;
     corridors.push({ ax: x, az: z, bx, bz, y: roofY + 1.9 });
     k++;
   }
@@ -280,18 +403,9 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     if (enemySpots.length < 4 && rng.chance(0.6)) enemySpots.push({ x: mx, y: c.y - 1.45, z: mz, ry, t: rng.range(0, 10), ax: c.ax, az: c.az, bx: c.bx, bz: c.bz });
   }
 
-  // --- ailes de panneaux solaires : poutre + grands panneaux, hors des câbles
-  const nWing = 4 + rng.int(0, 3);
-  for (let k = 0, tries = 0; k < nWing && tries < 40; tries++) {
-    const outside = rng.chance(0.6);
-    const a = rng.range(0, Math.PI * 2);
-    const R = Math.max(W, H) * 0.5 + M + rng.range(8, 30);
-    const x = outside ? W / 2 + Math.cos(a) * R : rng.range(0, W);
-    const z = outside ? H / 2 + Math.sin(a) * R : rng.range(0, H);
-    const len = rng.range(24, 48);
-    const ry = rng.range(0, Math.PI);
-    const y = roofY + (outside ? rng.range(4, 18) : rng.range(9, 13));
-    if (!outside && !clear(x - Math.sin(ry) * len / 2, z - Math.cos(ry) * len / 2, x + Math.sin(ry) * len / 2, z + Math.cos(ry) * len / 2, 8)) continue;
+  // --- ailes de panneaux solaires : poutre + grands panneaux, hors des câbles. Dehors, elles
+  // prolongent un module (montées sur son sas d'extrémité) ; au-dessus du pont, un mât les porte.
+  const wing = (x: number, y: number, z: number, ry: number, len: number) => {
     put(metalGeos, new THREE.BoxGeometry(0.6, 0.6, len), x, y, z, ry);
     const tilt = rng.range(-0.4, 0.4);
     for (let s = -len / 2 + 3; s < len / 2 - 2; s += 6.4)
@@ -302,8 +416,38 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
         geo.rotateX(tilt);
         put(solarGeos, geo, px, y, pz, ry + Math.PI / 2);
       }
-    // mât de soutien vers la coque (seulement au-dessus du pont)
-    if (!outside) put(metalGeos, new THREE.BoxGeometry(0.5, y - roofY, 0.5), x, (y + roofY) / 2, z);
+  };
+  const nWing = 4 + rng.int(0, 3);
+  const usedEnds = new Set<string>();
+  for (let k = 0, tries = 0; k < nWing && tries < 40; tries++) {
+    const len = rng.range(24, 48);
+    if (rng.chance(0.6)) {
+      // sur un module : l'aile part de son extrémité et s'éloigne de la station
+      const m = modules[rng.int(0, modules.length - 1)];
+      if (!m) continue;
+      const e = Math.hypot(m.x + Math.cos(m.ry) - W / 2, m.z - Math.sin(m.ry) - H / 2) > Math.hypot(m.x - Math.cos(m.ry) - W / 2, m.z + Math.sin(m.ry) - H / 2) ? 1 : -1;
+      const id = `${modules.indexOf(m)}:${e}`;
+      if (usedEnds.has(id)) continue;
+      const ux = Math.cos(m.ry) * e;
+      const uz = -Math.sin(m.ry) * e;
+      const rx = m.x + ux * (m.len / 2 + 1.2);
+      const rz = m.z + uz * (m.len / 2 + 1.2);
+      const cx = rx + ux * len / 2;
+      const cz = rz + uz * len / 2;
+      if (!clear(rx, rz, rx + ux * len, rz + uz * len, 8)) continue;
+      usedEnds.add(id);
+      wing(cx, m.y, cz, Math.atan2(ux, uz), len);
+      // collier sur le sas
+      put(metalGeos, new THREE.CylinderGeometry(0.9, 0.9, 1.4, 8), rx, m.y, rz, Math.atan2(ux, uz), Math.PI / 2);
+    } else {
+      // au-dessus du pont : mât posé sur le toit, au centre de l'aile
+      const dp = randomDeckPoint();
+      const ry = rng.range(0, Math.PI);
+      const y = roofY + rng.range(9, 13);
+      if (!clear(dp.x - Math.sin(ry) * len / 2, dp.z - Math.cos(ry) * len / 2, dp.x + Math.sin(ry) * len / 2, dp.z + Math.cos(ry) * len / 2, 8)) continue;
+      wing(dp.x, y, dp.z, ry, len);
+      put(metalGeos, new THREE.BoxGeometry(0.5, y - roofY, 0.5), dp.x, (y + roofY) / 2, dp.z);
+    }
     k++;
   }
 
@@ -325,8 +469,6 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
   // la coque suit la forme de l'étage : une bande par suite de cases occupées, avec un
   // rebord de 1 m au-delà des murs (plancher en dessous, avant-toit au-dessus)
   const LIP = 1;
-  const nw = Math.round(W / cell);
-  const nh = Math.round(H / cell);
   for (let j = 0; j < nh; j++) {
     let i = 0;
     while (i < nw) {
@@ -464,6 +606,7 @@ export function buildExterior(W: number, H: number, roofY: number, rng: Rng, tra
     group,
     enemies,
     corridors,
+    modules,
     update(t: number) {
       for (const { em, sp } of walkers) {
         // ronde lente d'un bout à l'autre du couloir

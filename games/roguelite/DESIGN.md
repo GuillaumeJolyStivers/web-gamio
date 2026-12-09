@@ -171,6 +171,11 @@ Vue de l'extérieur, Kessler-9 reste une station : modules d'habitat cylindrique
 (certains au-dessus du pont, on passe dessous), couloirs vitrés où l'on aperçoit cadavres,
 sang et quelques ennemis qui errent, ailes de panneaux solaires, radiateurs, paraboles, et les
 ponts inférieurs en gradins.
+**Règle d'ancrage** : rien ne flotte. Un module au-dessus du pont repose sur un pylône posé sur une
+case construite ; un module autour du pont est relié à la façade la plus proche par une poutre en
+treillis ; un couloir entre deux modules de hauteurs différentes descend au module bas par une gaine ;
+une aile solaire prolonge un module ou repose sur un mât ; les gradins inférieurs sont reliés au pont
+par des poutres porteuses. Un élément qui ne peut pas être attaché sans croiser un câble n'est pas posé.
 
 **Cohérence des vitres** (règles de génération) : une baie vitrée n'est posée que sur la coque,
 c'est-à-dire un mur derrière lequel il n'y a plus que du mur plein jusqu'au bord de la carte

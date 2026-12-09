@@ -393,7 +393,7 @@ beaucoup plus de détail et de vie.
 - Bible, DESIGN et ROADMAP complets, captures. Mise en ligne de la 2.0.
 
 **Points à corriger** (signalés en jeu)
-- [ ] **Station orbitale : éléments extérieurs qui flottent dans le vide.** Vus par les vitres et depuis
+- [x] **Station orbitale : éléments extérieurs qui flottent dans le vide.** *(corrigé)* Vus par les vitres et depuis
   les tyroliennes, des modules de couloir vitrés (avec leurs ennemis) et des ailes de panneaux solaires ne
   sont rattachés à rien. Pistes relevées dans `world/exterior.ts` :
   - les ailes solaires placées hors du pont (60 % des cas) n'ont aucun mât ni poutre vers la station ;
@@ -401,9 +401,18 @@ beaucoup plus de détail et de vie.
     extrémité flotte au-dessus du module bas ;
   - les pylônes des modules autour du pont descendent vers des ponts inférieurs qui ne sont pas forcément
     sous eux.
-  Correction attendue : tout élément extérieur est relié à la coque, à un module ou à une poutre
-  (attaches, rampes ou coudes pour les couloirs, poutres d'ancrage pour les ailes), vérifiée sur plusieurs
-  graines.
+  Correction : rien n'est plus posé sans attache.
+  - Modules au-dessus du pont : placés au-dessus d'une case construite, avec un pylône posé sur le toit,
+    décalé vers un bout du module si un câble passe dessous ; sans pylône possible, pas de module.
+  - Modules autour du pont : jambe verticale puis poutre en treillis jusqu'à la façade de l'étage la plus
+    proche, avec une platine de fixation ; les pylônes qui pendaient vers le vide ont disparu.
+  - Couloirs entre modules de hauteurs différentes : gaine verticale du module bas jusqu'au couloir.
+  - Couloirs posés sur la coque : uniquement au-dessus de cases construites.
+  - Ailes solaires : dehors, montées au bout d'un module (collier sur le sas) ; au-dessus du pont, sur un
+    mât posé sur le toit.
+  - Gradins inférieurs : poutres porteuses jusqu'au pont courant, à hauteur du plancher.
+  Vérifié : comparaison avant/après sur une même graine, 40 étages tirés au hasard sans géométrie
+  défectueuse, tyroliennes et vues par les vitres inchangées.
 
 **Décisions prises**
 1. **La Cité** : la cité d'une civilisation disparue, attaquée par la Dérive. Les mineurs du forage 7 ont
