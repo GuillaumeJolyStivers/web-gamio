@@ -35,6 +35,10 @@ export const OUTFIT_PIECES: OutfitPiece[] = [
   // --- tête
   // pas de tête nue : la station se traverse aussi par l'extérieur, dans le vide (casques étanches)
   { id: 'h-base', slot: 'head', name: 'Casque d\'opérateur', shape: 'helmet', desc: 'Casque étanche réglementaire.' },
+  // casques d'origine de chaque classe (offerts)
+  { id: 'h-sen-guard', slot: 'head', name: 'Casque de garde', shape: 'sentry', cls: 'sentinelle', desc: 'Coque fermée, fente de visée.' },
+  { id: 'h-spe-phase', slot: 'head', name: 'Masque de phase', shape: 'phase', cls: 'spectre', desc: 'Œil unique, coque lisse.' },
+  { id: 'h-ing-tech', slot: 'head', name: 'Casque de maintenance', shape: 'tech', cls: 'ingenieur', desc: 'Lampe latérale, antenne, visière de soudeur.' },
   { id: 'h-cap', slot: 'head', name: 'Casque à calot de quart', shape: 'cap', cost: 120 },
   { id: 'h-helmet', slot: 'head', name: 'Casque de sécurité', shape: 'safety', cost: 250, desc: 'Bande de sécurité et lampe frontale.' },
   { id: 'h-hood', slot: 'head', name: 'Casque à capuche anti-rouille', shape: 'hood', cost: 300 },
@@ -68,6 +72,10 @@ export const OUTFIT_PIECES: OutfitPiece[] = [
   { id: 'a-flak', slot: 'armor', name: 'Gilet pare-éclats', shape: 'flak', floor: 3 },
   { id: 'a-hull', slot: 'armor', name: 'Plaques de coque', shape: 'hull', floor: 15 },
   // --- équipement de classe (étages atteints avec la classe)
+  // équipements d'origine de chaque classe (offerts)
+  { id: 'a-sen-rig', slot: 'armor', name: 'Gilet de garde', shape: 'guardrig', cls: 'sentinelle', desc: 'Plastron léger et grosse épaulière.' },
+  { id: 'a-spe-coils', slot: 'armor', name: 'Bobines de phase', shape: 'coils', cls: 'spectre', desc: 'Sangles croisées et bobines dorsales.' },
+  { id: 'a-ing-belt', slot: 'armor', name: 'Ceinture d\'outils', shape: 'toolbelt', cls: 'ingenieur', desc: 'Sacoches, clé et sac à dos radio.' },
   { id: 'a-sen-plate', slot: 'armor', name: 'Plastron de sentinelle', shape: 'plate', cls: 'sentinelle', floor: 5 },
   { id: 'a-sen-pauldrons', slot: 'armor', name: 'Épaulières de rempart', shape: 'pauldrons', cls: 'sentinelle', floor: 10 },
   { id: 'a-sen-bastion', slot: 'armor', name: 'Exo-armure Bastion', shape: 'bastion', cls: 'sentinelle', floor: 20 },
@@ -91,17 +99,39 @@ export interface Outfit {
   colors: Record<Slot, string>;
 }
 
-export const DEFAULT_OUTFIT = (cls?: ClassId): Outfit =>
-  cls === 'juggernaut'
-    ? {
-      // le Juggernaut sort d'usine dans son armure de puissance
-      pieces: { head: 'h-jug-helm', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-jug-titan' },
-      colors: { head: '#6a7385', face: '#101216', body: '#3a4458', legs: '#3a4458', feet: '#101216', armor: '#c0702e' },
-    }
-    : {
-      pieces: { head: 'h-base', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-none' },
-      colors: { head: '#3a4458', face: '#101216', body: '#3a4458', legs: '#24364f', feet: '#101216', armor: '#6a7385' },
-    };
+/** Tenue générique des premières versions (sert à reconnaître les tenues jamais personnalisées). */
+export const LEGACY_OUTFIT: Outfit = {
+  pieces: { head: 'h-base', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-none' },
+  colors: { head: '#3a4458', face: '#101216', body: '#3a4458', legs: '#24364f', feet: '#101216', armor: '#6a7385' },
+};
+
+/** Tenue d'origine de chaque classe : silhouettes et couleurs nettement différentes. */
+const CLASS_OUTFITS: Record<ClassId, Outfit> = {
+  // garde corporatif : casque blanc fermé, uniforme marine, gilet de garde
+  sentinelle: {
+    pieces: { head: 'h-sen-guard', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-sen-rig' },
+    colors: { head: '#c8ced8', face: '#101216', body: '#24364f', legs: '#24364f', feet: '#101216', armor: '#c8ced8' },
+  },
+  // prototype furtif : noir intégral, accents violets
+  spectre: {
+    pieces: { head: 'h-spe-phase', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-spe-coils' },
+    colors: { head: '#101216', face: '#101216', body: '#101216', legs: '#101216', feet: '#101216', armor: '#4a2a5a' },
+  },
+  // technicien : combinaison orange haute visibilité, casque jaune
+  ingenieur: {
+    pieces: { head: 'h-ing-tech', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-ing-belt' },
+    colors: { head: '#d8b04a', face: '#101216', body: '#c0702e', legs: '#c0702e', feet: '#7a4a2a', armor: '#3a4458' },
+  },
+  // armure de puissance de démolition
+  juggernaut: {
+    pieces: { head: 'h-jug-helm', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-jug-titan' },
+    colors: { head: '#6a7385', face: '#101216', body: '#3a4458', legs: '#3a4458', feet: '#101216', armor: '#c0702e' },
+  },
+};
+
+const clone = (o: Outfit): Outfit => ({ pieces: { ...o.pieces }, colors: { ...o.colors } });
+
+export const DEFAULT_OUTFIT = (cls?: ClassId): Outfit => clone(cls ? CLASS_OUTFITS[cls] : LEGACY_OUTFIT);
 
 export const pieceById = (id: string) => OUTFIT_PIECES.find(p => p.id === id);
 

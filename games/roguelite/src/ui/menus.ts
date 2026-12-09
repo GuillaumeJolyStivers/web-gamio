@@ -152,8 +152,12 @@ export class Menus {
         <h1>Préparer le déploiement</h1>
         <h3>Opérateur</h3>
         <div class="cards">${classCards}</div>
-        ${this.loadoutHtml()}
-        <div class="statline">${statSummary(st)}</div>
+        <div class="prep-op">
+          <canvas id="p-preview" aria-label="Aperçu de l'opérateur"></canvas>
+          <div>${this.loadoutHtml()}
+          <div class="statline">${statSummary(st)}</div>
+          <p class="hint">Tenue modifiable au vestiaire.</p></div>
+        </div>
         <h3>Zone</h3>
         <div class="cards">${zoneCards}</div>
         <div class="row end">
@@ -162,6 +166,11 @@ export class Menus {
           <button class="btn primary" id="b-go">Lancer la run ▸</button>
         </div>
       </div>`);
+    // aperçu 3D de l'opérateur choisi, dans sa tenue
+    const pv = new WardrobePreview(document.getElementById('p-preview') as HTMLCanvasElement);
+    this.cleanup = () => pv.dispose();
+    const pc = classById(this.selClass);
+    pv.set(meta.outfits?.[this.selClass] ?? DEFAULT_OUTFIT(this.selClass), pc.color, this.selClass);
     this.bind('[data-class]', el => {
       this.selClass = el.dataset.class as ClassId;
       this.prep();

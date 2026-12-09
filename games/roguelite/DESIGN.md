@@ -81,6 +81,13 @@ armures et équipements de classe se débloquent en atteignant des étages avec 
 manteau spectral ; Ingénieur : sac d'outils, bras dorsal, exo-châssis ; Juggernaut : armure
 de puissance Titan et heaume d'origine, variantes Siège 5, Bélier 10, Colosse 20 ; communs : gilet
 pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les alliés en coop.
+Chaque classe a sa tenue d'origine (offerte) et sa carrure : Sentinelle large, casque de garde
+blanc fermé, gilet de garde et grosse épaulière, uniforme marine ; Spectre fin et élancé, masque
+de phase noir à œil unique, sangles et bobines de phase violettes ; Ingénieur trapu,
+combinaison orange à bandes réfléchissantes, casque jaune de maintenance (lampe, antenne,
+visière de soudeur), ceinture d'outils et sac radio ; Juggernaut en armure Titan. Les tenues
+génériques jamais personnalisées passent à la tenue de classe. Aperçu 3D de l'opérateur sur
+l'écran de déploiement.
 Pas de tête nue : la station se traverse aussi dans le vide (tyroliennes), toutes les têtes
 sont des casques étanches (casque d'opérateur offert par défaut ; calot et capuche se portent
 par-dessus). **Essayage** : cliquer une pièce non possédée (à acheter ou verrouillée) la montre
