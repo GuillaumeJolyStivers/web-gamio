@@ -13,6 +13,18 @@ export interface Decor {
   fogMul: number;
   /** Centres des baies vitrées (station) : l'extérieur n'est rendu que si l'une est en vue. */
   windows: THREE.Vector3[];
+  /** Baies vitrées vues de l'extérieur : position sur la face, normale sortante, dimensions. */
+  windowFaces: WindowFace[];
+}
+
+export interface WindowFace {
+  x: number;
+  z: number;
+  ox: number;
+  oz: number;
+  yc: number;
+  w: number;
+  h: number;
 }
 
 interface Face {
@@ -63,6 +75,7 @@ export function buildDecor(
   const decor: Decor = {
     fogMul: 1,
     windows: [],
+    windowFaces: [],
     update(t, dt, eye) {
       for (const u of updaters) u(t, dt, eye);
     },
@@ -127,6 +140,7 @@ export function buildDecor(
       if (corr) place(winsC, kc++, f.x + f.nx * 0.03, yc, f.z + f.nz * 0.03, f.rotY);
       else place(winsR, kr++, f.x + f.nx * 0.03, yc, f.z + f.nz * 0.03, f.rotY);
       decor.windows.push(new THREE.Vector3(f.x, yc, f.z));
+      decor.windowFaces.push({ x: f.x, z: f.z, ox: -f.nx, oz: -f.nz, yc, w: wdt, h: hgt });
       const tx = -f.nz; // tangente le long du mur
       const tz = f.nx;
       const ax = Math.abs(tx) > 0.5;

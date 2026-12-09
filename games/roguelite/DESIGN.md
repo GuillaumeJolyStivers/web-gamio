@@ -154,7 +154,10 @@ ponts inférieurs en gradins.
 c'est-à-dire un mur derrière lequel il n'y a plus que du mur plein jusqu'au bord de la carte
 (50 à 60 vitres par étage). La superstructure ci-dessus existe à chaque étage de la station,
 pas seulement pendant les tyroliennes : par les vitres, on voit la coque du pont courant
-(plancher et avant-toit taillés à la forme réelle de l'étage, rebord de 1 m, feux de position),
+(plancher et avant-toit taillés à la forme réelle de l'étage, rebord de 1 m, feux de position,
+et façade : un panneau de coque par face de mur du contour, tourné vers l'extérieur donc
+invisible depuis la salle où l'on est ; les baies vitrées y sont des fenêtres éclairées, ou
+éteintes une fois sur trois),
 les modules, couloirs vitrés, ailes solaires et ponts inférieurs, avec Thessa-IV derrière
 (horizon relevé dans les vitres). Rendu : chaque vitre pose un masque de stencil puis le fond
 spatial à profondeur infinie ; l'extérieur, éclairé par un soleil précalculé (insensible aux

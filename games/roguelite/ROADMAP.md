@@ -195,6 +195,7 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Station : vitres seulement sur la coque, la station visible par les vitres (modules, couloirs, panneaux, ponts) devant Thessa-IV
 - [x] Passe graphique : reflets par zone, ombres de contact, occlusion ambiante feinte, faisceaux de lumière, étalonnage par zone, bloom resserré
 - [x] Lampe frontale désactivable : touche L, croix haut, bouton tactile ✦, option mémorisée
+- [x] Façade extérieure de l'étage visible par les vitres (murs de coque et fenêtres éclairées des autres ailes)
 
 ---
 
