@@ -186,10 +186,15 @@ for (let r = 0; r < opts.runs; r++) {
         }
         if (frustrated) target = null;
         if (target && td < 12) {
-          // combat : esquive latérale
+          // combat : esquive latérale (mêlée : on fonce au contact)
           if (Math.random() < 0.01) strafe = -strafe;
-          mx = strafe;
-          mz = td < 5 ? -0.6 : 0.2;
+          if (g.arsenal.weapon.kind === 'melee') {
+            mx = strafe * 0.25;
+            mz = td > 2.2 ? 1 : 0.15;
+          } else {
+            mx = strafe;
+            mz = td < 5 ? -0.6 : 0.2;
+          }
         }
         g.input.moveX = mx;
         g.input.moveY = mz;

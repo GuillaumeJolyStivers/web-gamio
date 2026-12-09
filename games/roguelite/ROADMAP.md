@@ -184,6 +184,12 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Charge du taureau de forage : dégâts divisés par deux, projection du joueur
 - [x] Vestiaire : tenue libre par emplacement (noyaux), armures et équipements de classe débloqués par étage
 
+### v1.6 — Le Juggernaut · *terminée*
+- [x] 4ᵉ classe : corps à corps en cône, vol de vie, régénération et armure élevées, inertie
+- [x] Rotor de siège : mitrailleuse rotative 3 s contre les volants
+- [x] Marteau sismique (onde de choc), gantelet et marteau animés en vue subjective, sons de frappe
+- [x] Armure de puissance au vestiaire (Titan, Siège, Bélier, Colosse) et en coopération
+
 ---
 
 ## 3. Décisions déjà prises

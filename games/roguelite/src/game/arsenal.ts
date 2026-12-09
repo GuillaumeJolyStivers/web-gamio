@@ -1,5 +1,5 @@
 import type { Game } from './game';
-import type { WeaponDef } from '../data/classes';
+import { ROTOR_GUN, type WeaponDef } from '../data/classes';
 import { GRENADE, weaponById, weaponLevelMult } from '../data/weapons';
 import { audio } from '../core/audio';
 import { ViewModel } from './viewmodel';
@@ -19,6 +19,8 @@ export class Arsenal {
   active: 0 | 1 = 0;
   private primaryAmmo = 0;
   spin = 0;
+  /** Rotor de siège (Juggernaut) : l'arme principale devient une mitrailleuse. */
+  rotorT = 0;
   grenades = GRENADE.startCharges;
 
   constructor(private g: Game) {}
@@ -28,7 +30,8 @@ export class Arsenal {
   }
 
   get weapon(): WeaponDef {
-    return this.active === 1 && this.secondary ? this.secondary.def : this.g.cls.weapon;
+    if (this.active === 1 && this.secondary) return this.secondary.def;
+    return this.rotorT > 0 ? ROTOR_GUN : this.g.cls.weapon;
   }
 
   get level(): number {
@@ -53,6 +56,7 @@ export class Arsenal {
     const run = this.g.run!;
     this.active = 0;
     this.spin = 0;
+    this.rotorT = 0;
     this.grenades = Math.min(this.maxGrenades, Math.max(run.grenades ?? GRENADE.startCharges, GRENADE.startCharges));
     const s = run.secondary;
     const def = s ? weaponById(s.id) : undefined;
@@ -81,7 +85,7 @@ export class Arsenal {
 
   swap(to?: 0 | 1) {
     const target = to ?? (this.active === 0 ? 1 : 0);
-    if (target === this.active || (target === 1 && !this.secondary)) return;
+    if (target === this.active || (target === 1 && !this.secondary) || this.rotorT > 0) return;
     const p = this.g.p;
     if (this.active === 0) this.primaryAmmo = p.ammo;
     else if (this.secondary) this.secondary.ammo = p.ammo;
@@ -132,6 +136,34 @@ export class Arsenal {
       p.ammo += take;
       this.secondary.reserve -= take;
     } else p.ammo = p.mag;
+  }
+
+  /** Déploie le rotor : l'arme principale devient une mitrailleuse pendant `t` secondes. */
+  startRotor(t: number) {
+    const p = this.g.p;
+    if (this.active === 1) this.swap(0);
+    this.rotorT = t;
+    this.spin = 0.55;
+    p.reloadT = 0;
+    p.fireT = 0.08;
+    p.mag = p.ammo = ROTOR_GUN.mag;
+    audio.play('servo');
+    this.rebuildViewModel();
+  }
+
+  /** Fin du rotor : retour au gantelet. */
+  updateRotor(dt: number) {
+    if (this.rotorT <= 0) return;
+    this.rotorT -= dt;
+    if (this.rotorT > 0) return;
+    this.rotorT = 0;
+    const p = this.g.p;
+    this.spin = 0;
+    p.mag = this.magOf(this.g.cls.weapon);
+    p.ammo = p.mag;
+    p.fireT = 0.2;
+    audio.play('servo', 0.7);
+    this.rebuildViewModel();
   }
 
   /** Munitions trouvées : un chargeur de réserve pour l'arme secondaire. */

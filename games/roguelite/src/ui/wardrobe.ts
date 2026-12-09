@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildAvatar, type AvatarModel } from '../game/avatar';
 import type { Outfit } from '../data/outfits';
+import type { ClassId } from '../data/classes';
 
 // Aperçu 3D du vestiaire : l'opérateur tourne lentement sur un socle ; on peut le faire
 // pivoter en glissant. Un rendu WebGL dédié, détruit en quittant l'écran.
@@ -55,12 +56,12 @@ export class WardrobePreview {
     this.drag = null;
   };
 
-  set(outfit: Outfit, classColor: string) {
+  set(outfit: Outfit, classColor: string, cls?: ClassId) {
     if (this.avatar) {
       this.scene.remove(this.avatar.root);
       this.avatar.dispose();
     }
-    this.avatar = buildAvatar(outfit, classColor);
+    this.avatar = buildAvatar(outfit, classColor, cls);
     this.scene.add(this.avatar.root);
   }
 

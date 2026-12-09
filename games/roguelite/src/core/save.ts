@@ -146,7 +146,7 @@ function defaultMeta(): MetaSave {
   const cls = (): ClassProgress => ({ level: 1, xp: 0, ranks: {}, spec: -1 });
   return {
     v: 1,
-    classes: { sentinelle: cls(), spectre: cls(), ingenieur: cls() },
+    classes: { sentinelle: cls(), spectre: cls(), ingenieur: cls(), juggernaut: cls() },
     artifacts: {},
     cores: 0,
     unlocked: ['station'],
@@ -242,7 +242,7 @@ function normalizeMeta(m: MetaSave, d: MetaSave): MetaSave {
 function normalizeOutfits(o: MetaSave['outfits']): MetaSave['outfits'] {
   const out: MetaSave['outfits'] = {};
   for (const [cls, v] of Object.entries(o ?? {}) as [ClassId, Outfit][]) {
-    const d = DEFAULT_OUTFIT();
+    const d = DEFAULT_OUTFIT(cls);
     if (!v || typeof v !== 'object') continue;
     for (const s of Object.keys(d.pieces) as Slot[]) {
       if (typeof v.pieces?.[s] === 'string' && pieceById(v.pieces[s])?.slot === s) d.pieces[s] = v.pieces[s];

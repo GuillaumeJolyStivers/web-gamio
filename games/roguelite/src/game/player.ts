@@ -26,6 +26,11 @@ export class PlayerCtl {
   knock(vx: number, vz: number) {
     const p = this.g.p;
     if (this.g.coop.downed) return;
+    if (this.g.stats.knockImmune > 0) {
+      // Inarrêtable : l'armure encaisse sans bouger
+      this.g.trauma = Math.min(1, this.g.trauma + 0.25);
+      return;
+    }
     p.knockV.set(vx, 0, vz);
     p.knockT = 0.45;
     p.vy = Math.max(p.vy, 4.5);
@@ -80,7 +85,7 @@ export class PlayerCtl {
     if (sprintKey && this.aimLatch && mz > 0.3) this.aimLatch = false;
     const sprint = (sprintKey || (input.touchMode && ml > 0.95 && !wantAim)) && mz > 0.3 && !firing;
     const curWk = this.g.arsenal.weapon;
-    this.aiming = wantAim && !sprint && p.reloadT <= 0 && this.slideT <= 0 && p.dashT <= 0;
+    this.aiming = wantAim && curWk.kind !== 'melee' && !sprint && p.reloadT <= 0 && this.slideT <= 0 && p.dashT <= 0;
     const prevAim = this.aimK;
     this.aimK += ((this.aiming ? 1 : 0) - this.aimK) * Math.min(1, dt * 14);
     if (prevAim < 0.5 && this.aimK >= 0.5) audio.play('aim', 0.6);
@@ -105,7 +110,7 @@ export class PlayerCtl {
     }
     const wantX = (fx * mz + rx * mx) * speed;
     const wantZ = (fz * mz + rz * mx) * speed;
-    const accel = p.onGround ? 14 : 4;
+    const accel = p.onGround ? s.accel : Math.min(4, s.accel);
     if (p.knockT > 0) {
       // projeté : la vitesse imposée l'emporte sur les commandes
       p.knockT = Math.max(0, p.knockT - dt);
@@ -235,13 +240,14 @@ export class PlayerCtl {
     if (input.wasPressed(K.swap, 'Wheel', 'act:swap')) ars.swap();
     if (input.wasPressed('Digit1')) ars.swap(0);
     if (input.wasPressed('Digit2')) ars.swap(1);
+    ars.updateRotor(dt);
     const w = ars.weapon;
     p.fireT = Math.max(0, p.fireT - dt);
     if (p.reloadT > 0) {
       p.reloadT -= dt;
       if (p.reloadT <= 0) ars.finishReload();
     }
-    if (input.wasPressed(K.reload, 'act:reload') && p.ammo < p.mag && p.reloadT <= 0 && ars.canReload()) this.reload();
+    if (input.wasPressed(K.reload, 'act:reload') && w.kind !== 'melee' && ars.rotorT <= 0 && p.ammo < p.mag && p.reloadT <= 0 && ars.canReload()) this.reload();
     // mitrailleuse rotative : montée en régime
     if (w.kind === 'minigun') ars.spin = firing && p.reloadT <= 0 ? Math.min(1, ars.spin + dt / (w.spinUp ?? 0.7)) : Math.max(0, ars.spin - dt * 1.5);
     if (this.g.viewModel) this.g.viewModel.spinSpeed = w.kind === 'minigun' ? ars.spin : 0;
@@ -310,6 +316,10 @@ export class PlayerCtl {
         }
       }
       this.g.trauma = Math.min(1, this.g.trauma + 0.4);
+    } else if (ab.id === 'rotor') {
+      p.abilityActiveT = 3 * s.abilityPower;
+      this.g.arsenal.startRotor(p.abilityActiveT);
+      this.g.trauma = Math.min(1, this.g.trauma + 0.15);
     } else if (ab.id === 'dash') {
       const fx = -Math.sin(p.yaw);
       const fz = -Math.cos(p.yaw);

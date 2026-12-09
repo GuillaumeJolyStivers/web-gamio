@@ -52,6 +52,10 @@ export class Combat {
     const run = g.run!;
     const rateMult = w.kind === 'minigun' ? Math.max(0.2, g.arsenal.spin) : 1;
     p.fireT = 60 / (w.rpm * s.fireRate * rateMult);
+    if (w.kind === 'melee') {
+      this.melee(w);
+      return;
+    }
     p.ammo--;
     run.stats.shots++;
     const moving = Math.hypot(p.vel.x, p.vel.z) > 1 ? 1.6 : 1;
@@ -122,6 +126,103 @@ export class Combat {
       this.chainFrom(firstHit, dmg * 0.7, w.chain + (Math.random() < s.chainChance ? 1 : 0));
     } else if (firstHit && s.chainChance > 0 && Math.random() < s.chainChance / pellets) {
       this.chainFrom(firstHit, dmg * 0.6, 1);
+    }
+  }
+
+  /**
+   * Coup de mêlée (Juggernaut) : frappe tous les ennemis dans un cône devant soi,
+   * repousse, vole de la vie ; le marteau ébranle le sol autour de l'impact.
+   */
+  melee(w: WeaponDef) {
+    const g = this.g;
+    const p = g.p;
+    const s = g.stats;
+    const run = g.run!;
+    run.stats.shots++;
+    const bonus = p.bonusShotT > 0 ? 2 : 1;
+    p.bonusShotT = 0;
+    const dmg = w.damage * s.damage * s.meleeDamage * bonus * g.arsenal.dmgMult;
+    const origin = g.camera.position.clone();
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(g.camera.quaternion);
+    const flat = fwd.clone().setY(0);
+    if (flat.lengthSq() < 1e-4) flat.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
+    flat.normalize();
+    const range = w.range * s.meleeRange;
+    const cone = Math.cos(w.cone ?? 0.8);
+    const color = new THREE.Color(g.weaponGlow(w));
+    const guest = g.coop.isGuest && g.coop.active;
+    g.viewModel!.fire(w.radius ? 1 : 0.6);
+    audio.play('melee');
+    this.alertNearby(origin, 12);
+    const before = run.stats.damageDealt;
+    const tmp = new THREE.Vector3();
+    const struck = new Set<Enemy>();
+    let impact: THREE.Vector3 | null = null;
+    for (const e of g.enemies) {
+      if (e.dead || e.hidden || e.spawnT > 0) continue;
+      e.bodyCenter(tmp);
+      const to = tmp.clone().sub(origin);
+      const d = to.length();
+      if (d - e.bodyR > range) continue;
+      // au contact, l'angle compte peu : on touche ce qui est collé à l'armure ;
+      // sinon cône de visée, ou cône horizontal si la cible est à portée de bras en hauteur
+      if (d > e.bodyR + 0.7) {
+        const dy = tmp.y - origin.y;
+        const flatOk = Math.abs(dy) < 2.2 && Math.abs(p.pitch) < 0.6 && new THREE.Vector3(to.x, 0, to.z).normalize().dot(flat) >= cone;
+        if (to.normalize().dot(fwd) < cone && !flatOk) continue;
+      }
+      if (!lineOfSight(g.level!, origin.x, origin.y, origin.z, tmp.x, tmp.y, tmp.z)) continue;
+      struck.add(e);
+      const point = tmp.clone().addScaledVector(fwd, -e.bodyR * 0.6);
+      impact = impact ?? point;
+      this.hitEnemy(e, dmg, false, point, flat);
+      // projection : les petits volent, les lourds encaissent
+      if (!guest && !e.dead && e.kind !== 'boss' && e.kind !== 'heavy') {
+        e.vel.addScaledVector(flat, w.radius ? 7 : 5);
+        e.stagger = Math.max(e.stagger, w.radius ? 0.5 : 0.3);
+      }
+      g.particles.emit(point.x, point.y, point.z, 10, color, 5, 0.35, 0.15, 6, 0.8, flat);
+    }
+    // onde sismique du marteau, centrée devant soi au sol
+    if (w.radius) {
+      const at = impact ? impact.clone() : origin.clone().addScaledVector(flat, range * 0.75);
+      at.y = 0.1;
+      g.particles.emit(at.x, 0.2, at.z, 34, color, 8, 0.5, 0.25, 9);
+      g.particles.emit(at.x, 0.2, at.z, 14, new THREE.Color(0xc8b8a0), 4, 0.7, 0.3, 14);
+      g.flashes.flash(at, color, 18, w.radius * 3, 0.2);
+      for (const e of g.enemies) {
+        if (e.dead || e.hidden || e.spawnT > 0 || struck.has(e)) continue;
+        if (e.def.hover > 0.8) continue; // l'onde court au sol
+        const dx = e.pos.x - at.x;
+        const dz = e.pos.z - at.z;
+        if (dx * dx + dz * dz > (w.radius + e.bodyR) ** 2) continue;
+        const away = new THREE.Vector3(dx, 0, dz).normalize();
+        this.hitEnemy(e, dmg * 0.5, false, e.bodyCenter(tmp).clone(), away, true);
+        if (!guest && !e.dead && e.kind !== 'boss') e.stagger = Math.max(e.stagger, 0.6);
+        struck.add(e);
+      }
+      g.trauma = Math.min(1, g.trauma + 0.35);
+    }
+    if (struck.size) {
+      run.stats.hits++;
+      const dealt = run.stats.damageDealt - before;
+      if (s.meleeLifesteal > 0 && dealt > 0) this.heal(dealt * s.meleeLifesteal, false);
+      audio.play('meleeHit', w.radius ? 1.1 : 0.9);
+      g.hitstop = Math.max(g.hitstop, w.radius ? 0.07 : 0.04);
+      // tremblement d'écran à chaque coup porté : plus fort au marteau et sur plusieurs cibles
+      const base = w.radius ? 0.62 : 0.48;
+      g.trauma = Math.min(1, Math.max(g.trauma, base) + 0.06 * (struck.size - 1));
+      p.kick += w.radius ? 0.035 : 0.02; // à-coup de caméra vers le haut
+      g.input.pad.rumble(0.6, 90);
+    } else {
+      // coup dans un mur : étincelles
+      const wall = raycastWorld(g.level!, origin.x, origin.y, origin.z, fwd.x, fwd.y, fwd.z, range, g.zone.ceiling ? g.zone.wallHeight : 0);
+      if (wall.dist < range) {
+        const at = origin.clone().addScaledVector(fwd, wall.dist);
+        g.particles.emit(at.x, at.y, at.z, 8, new THREE.Color(0xffd9a0), 4, 0.3, 0.1, 8, 0.6, new THREE.Vector3(wall.nx, wall.ny, wall.nz));
+        audio.play('meleeHit', 0.45);
+        g.trauma = Math.min(1, g.trauma + 0.08);
+      }
     }
   }
 

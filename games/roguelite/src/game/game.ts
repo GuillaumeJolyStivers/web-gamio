@@ -1189,6 +1189,7 @@ export class Game {
     this.hud.update(dt, {
       hp: p.hp, maxHp: s.maxHp, shield: p.shield, shieldMax: s.shieldMax,
       ammo: p.ammo, mag: p.mag, reloading: p.reloadT,
+      ammoLabel: this.arsenal.rotorT > 0 ? `${this.arsenal.rotorT.toFixed(1)} s` : this.arsenal.weapon.kind === 'melee' ? '∞' : undefined,
       weapon: `${this.arsenal.weapon.name}${this.arsenal.level > 1 ? ` niv. ${this.arsenal.level}` : ''}`,
       reserve: this.arsenal.reserve,
       other: this.arsenal.secondary ? (this.arsenal.active === 0 ? this.arsenal.secondary.def.name : this.cls.weapon.name) : null,
