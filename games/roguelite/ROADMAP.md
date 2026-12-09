@@ -254,6 +254,7 @@ Premier jet dans la bible, section « Univers v2.0 (en préparation) ».
   - archives (codex, journaux, échos collectés) ;
   - mur des pertes (classement, succès) ;
   - stand de tir (essayer armes et classes) ;
+  - laboratoire de rétro-ingénierie (étude du Cortex capturé, contre-mesures contre la contamination) ;
 - On marche jusqu'aux postes et on interagit ; les panneaux actuels s'ouvrent en surimpression.
 - Clavier et souris, manette, tactile.
 - Coopération : salon depuis le menu principal, comme aujourd'hui. Visiter le Berceau à plusieurs reste
@@ -263,6 +264,9 @@ Premier jet dans la bible, section « Univers v2.0 (en préparation) ».
 
 #### Étape 4 — La Cité souterraine (zone 4)
 - Déblocage : vaincre le boss de l'étage 5 de la Ruche.
+- Objectif de mission : capturer un bio-ordinateur (Cortex) et le ramener au Berceau pour l'étudier et le
+  rétro-ingénierer (proposition : échantillon aux premiers étages, extraction du Cortex-Archiviste vivant
+  à l'étage 15, puis étude au laboratoire au fil des runs).
 - Direction artistique :
   - palette propre (ivoire d'os, bleu glacier, or pâle) ;
   - voûte de caverne invisible dans le noir ;
@@ -272,7 +276,7 @@ Premier jet dans la bible, section « Univers v2.0 (en préparation) ».
   - places, immeubles et halls pour les salles ; rues et ruelles pour les couloirs ;
   - nouveaux thèmes (avenue, appartement figé, marché, temple de mémoire, jardin de pierre…) ;
   - quartiers à identité propre, passerelles et dénivelés.
-- Bestiaire : 15 types aux silhouettes propres, sans modèle proche des autres zones (les « Répliques »,
+- Bestiaire : 15 types aux silhouettes propres, sans modèle proche des autres zones (les « Simulacres »,
   copies d'hôtes façonnées à partir de souvenirs…), hitbox ajustées, fiches du codex.
 - 5 hôtes boss (étages 5 à 25) avec présentation, transmissions et archives.
 - Deux musiques (exploration et combat), ambiance sonore.
@@ -294,7 +298,7 @@ Premier jet dans la bible, section « Univers v2.0 (en préparation) ».
 - Cinématiques dans le moteur : plans et mouvements de caméra, personnages animés, éclairage, musique,
   sous-titres. Les personnages non joueurs parlent ; les opérateurs (le joueur) restent muets.
 - Prologue à la première partie : réveil en cuve, tutoriel intégré au Berceau.
-- Retours de mort variés : répliques de la Superviseure, état de la copie.
+- Retours de mort variés : remarques de la Superviseure, état de la copie.
 - Jalons :
   - première victoire sur chaque hôte ;
   - déblocage de chaque zone ;
@@ -318,6 +322,11 @@ Premier jet dans la bible, section « Univers v2.0 (en préparation) ».
    (vestiaire, compétences, artefacts, codex, classement, succès, choix de zone et lancement) passe dans le Berceau.
 4. **Question ouverte de la 2.0** : qui dirige la Dérive, et quel est son objectif.
 5. **Mise en scène poussée** (cinématiques dans le moteur) ; les personnages joués restent muets.
+6. **Mission dans la Cité** : récupérer un bio-ordinateur, l'étudier et le rétro-ingénierer pour combattre la
+   Dérive installée dans le Berceau, poursuivre la mission et répondre à la question.
+7. **Les Répliques** (les opérateurs) gardent les informations des précédentes, sans émotions ; seule compte
+   la consigne de la Superviseure. **La Superviseure** est froide, antipathique, et semble leur cacher une
+   partie des instructions. Les copies fabriquées par les Cortex s'appellent les **Simulacres**.
 
 **Risques** : ampleur du chantier (avancer étape par étape, chacune testable) ; performances du hub sur
 mobile ; régressions de sauvegarde ; narration qui gênerait la lisibilité du combat ; poids du jeu
