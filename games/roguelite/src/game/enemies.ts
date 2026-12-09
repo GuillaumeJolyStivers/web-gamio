@@ -101,6 +101,8 @@ export interface EnemyCtx {
   wallDist(x: number, y: number, z: number, dx: number, dz: number, max: number): number;
   slam(e: Enemy, radius: number, dmg: number): void;
   onBossPhase(e: Enemy, phase: number): void;
+  /** Projette le joueur visé loin de l'ennemi (charge). */
+  knock(e: Enemy, force: number): void;
   /** Soigne les alliés dans un rayon (soigneur), d'une fraction de leurs PV max ; renvoie le nombre d'alliés soignés. */
   healAllies(e: Enemy, radius: number, amount: number): number;
 }
@@ -455,7 +457,10 @@ export class Enemy {
       this.pos.z = p.z;
       if (!this.dashHit && dist < this.radius + 1.1) {
         this.dashHit = true;
-        ctx.melee(this, this.dmg * 1.1);
+        // percuté : dégâts de charge divisés par deux (≈ 0,78 × base, contre 1,3 × 18 avant)
+        // et projection en arrière
+        ctx.melee(this, this.dmg * 0.78);
+        ctx.knock(this, 15);
       }
       if (moved < this.speed * dt * 0.5) this.dashT = 0; // a percuté un mur : sonné
       if (this.dashT <= 0) this.stagger = 0.9;

@@ -74,7 +74,7 @@ pare-éclats 3, plaques de coque 15). Esthétique uniquement ; visible par les a
   lance-plasma, mitrailleuse rotative), grenades, glissade, escalade des caisses.
 - Ennemis : 15 types par zone, chacun nommé et modélisé pour sa zone. 4 de base (assaut,
   tireur, volant, lourd), puis deux nouveaux par étage jusqu'à l'étage 6 : kamikaze, tireur
-  d'élite, bouclier, invocateur, chargeur (charge en ligne droite), sauteur (bond), mortier
+  d'élite, bouclier, invocateur, chargeur (charge en ligne droite qui projette le joueur), sauteur (bond), mortier
   (impacts annoncés au sol), soigneur (rayon de soin), essaim (meutes), rôdeur camouflé
   (invisible de loin), scissipare (se divise en essaim). Élites à variantes, boss uniques.
 

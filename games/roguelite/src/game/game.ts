@@ -196,6 +196,9 @@ export class Game {
   p = {
     pos: new THREE.Vector3(),
     vel: new THREE.Vector3(),
+    /** Projection (charge ennemie) : vitesse imposée qui décroît pendant knockT secondes. */
+    knockT: 0,
+    knockV: new THREE.Vector3(),
     vy: 0,
     yaw: 0,
     pitch: 0,
@@ -1312,6 +1315,13 @@ export class Game {
         // onde de choc : touche aussi les alliés proches
         for (const o of coop.isHost ? coop.players.values() : [])
           if (!o.downed && Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < radius + e.radius) coop.hurt(o.id, dmg, e.pos, e.name);
+      },
+      knock(e, force) {
+        const dir = new THREE.Vector3(eye.x - e.pos.x, 0, eye.z - e.pos.z);
+        if (dir.lengthSq() < 1e-6) dir.set(Math.sin(e.yaw), 0, Math.cos(e.yaw));
+        dir.normalize();
+        if (target) coop.knock(target.id, dir.x * force, dir.z * force);
+        else game.player.knock(dir.x * force, dir.z * force);
       },
       healAllies(e, radius, amount) {
         let n = 0;

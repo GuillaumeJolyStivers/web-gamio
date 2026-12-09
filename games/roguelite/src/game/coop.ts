@@ -393,6 +393,11 @@ export class Coop {
       case 'hurt':
         if (!this.downed) g.combat.damagePlayer(m.d as number, m.x !== undefined ? new THREE.Vector3(m.x as number, 1, m.z as number) : null, m.s as string);
         break;
+      case 'knock': {
+        const v = m.v as number[];
+        g.player.knock(v[0], v[1]);
+        break;
+      }
       case 'phase':
         g.hud.banner(String(m.n ?? '').toUpperCase(), m.p === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
         break;
@@ -720,6 +725,11 @@ export class Coop {
 
   onBossPhase(name: string, phase: number) {
     if (this.isHost && this.active) this.sendAll({ t: 'phase', n: name, p: phase });
+  }
+
+  /** Projection d'un invité (charge ennemie). */
+  knock(target: number, vx: number, vz: number) {
+    this.send(target, { t: 'knock', v: [r2(vx), r2(vz)] });
   }
 
   /** Dégâts infligés par l'hôte à un invité (corps à corps, tir instantané, onde de choc). */
