@@ -375,9 +375,9 @@ export class Berceau {
       const vz = tz - 4.4;
       kit.cyl(M.metal, 0.6, 0.7, 0.12, tx, 0, vz, 18);
       kit.add(M.amber, new THREE.TorusGeometry(0.55, 0.03, 4, 24), tx, 0.13, vz, 0, Math.PI / 2);
-      // variante de visage (à choisir) : ?varn=0|1|2 pour comparer en jeu
+      // visage retenu : variante 1 (mèche grise, lunettes) ; ?varn=0|2 pour revoir les autres
       const vq = Number(new URLSearchParams(location.search).get('varn'));
-      const varn = buildVarn({ variant: vq === 1 || vq === 2 ? vq : 0, hologram: true });
+      const varn = buildVarn({ variant: vq === 0 || vq === 2 ? vq : 1, hologram: true });
       this.npcs.varn = varn;
       this.varn = varn.root;
       this.varn.position.set(tx, 0.12, vz);

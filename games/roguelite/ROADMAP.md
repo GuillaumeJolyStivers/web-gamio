@@ -318,7 +318,7 @@ Réalisé (`?dev=hub`) :
 - PNJ provisoires (formes simples) en attendant la refonte de l'étape 3 bis ; répliques d'accueil
   provisoires en attendant les retours de mort complets de l'étape 6.
 
-#### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau · *terminée (visage de Varn à choisir)*
+#### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau · *terminée*
 Menée en parallèle de l'étape 3 ; terminée avant les mises en scène de l'étape 6, dont les gros plans
 reposent sur elle. Le style reste low-poly PS1 (sommets accrochés, textures basse résolution), mais avec
 beaucoup plus de détail et de vie.
@@ -385,7 +385,10 @@ Réalisé :
 - Parole synchronisée : chaque réplique d'une scène anime la bouche (ou l'écran) du personnage qui parle.
 - Lampe frontale éteinte par défaut dans le Berceau (vaisseau éclairé).
 - Scène du Berceau : ≈ 100 à 140 appels de dessin selon le point de vue (moins qu'un étage normal).
-- **À décider** : visage définitif de Varn (variantes 0, 1, 2 ; comparables en jeu avec `?dev=hub&varn=N`).
+- **Visage de Varn retenu : variante 1** (plus âgée, mèche grise, fines lunettes). En projection, le visage a
+  son propre hologramme : plein de face (traits plus sombres que la peau, donc lisibles), presque effacé à
+  l'arrière de la tête ; le corps est un peu plus discret. Les variantes 0 et 2 restent visibles avec
+  `?dev=hub&varn=0|2`.
 
 #### Étape 4 — La Cité souterraine (zone 4)
 - Déblocage : vaincre le boss de l'étage 5 de la Ruche.

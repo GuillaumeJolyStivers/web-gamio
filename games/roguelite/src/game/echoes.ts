@@ -50,6 +50,47 @@ export function holoMaterial(color: string, alpha = 0.6) {
   });
 }
 
+const HOLO_FACE_FRAG = /* glsl */ `
+uniform float uTime;
+uniform float uAlpha;
+uniform vec3 uColor;
+uniform vec3 uFwd;
+uniform float uBack;
+varying vec3 vPos;
+varying vec3 vN;
+void main() {
+  // visage d'hologramme : plein de face (les traits restent lisibles), presque effacé à l'arrière
+  vec3 n = normalize(vN);
+  float front = smoothstep(-0.05, 0.6, dot(n, uFwd));
+  float scan = 0.88 + 0.12 * sin(vPos.y * 60.0 - uTime * 9.0);
+  float flick = 0.9 + 0.1 * sin(uTime * 37.0 + vPos.y * 3.0) * sin(uTime * 11.0);
+  vec3 v = normalize(cameraPosition - vPos);
+  float rim = pow(1.0 - abs(dot(n, v)), 2.0);
+  float a = uAlpha * flick * scan * mix(uBack, 1.0, front);
+  gl_FragColor = vec4(uColor * (0.8 + 0.5 * rim), a);
+}`;
+
+/**
+ * Hologramme de visage : opacité qui dépend de l'orientation de la tête (`uniforms.uFwd`, direction
+ * du regard en repère monde, à mettre à jour) ; `shade` assombrit les traits (sourcils, yeux, lèvres).
+ */
+export function holoFaceMaterial(color: string, shade = 1, back = 0.12, alpha = 0.92) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uAlpha: { value: alpha },
+      uColor: { value: new THREE.Color(color).multiplyScalar(shade) },
+      uFwd: { value: new THREE.Vector3(0, 0, 1) },
+      uBack: { value: back },
+    },
+    vertexShader: HOLO_VERT,
+    fragmentShader: HOLO_FACE_FRAG,
+    transparent: true,
+    depthWrite: true,
+    side: THREE.FrontSide,
+  });
+}
+
 interface Placed {
   def: EchoDef;
   group: THREE.Group;

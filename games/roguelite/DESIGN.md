@@ -79,6 +79,8 @@ tenue à deux mains (cinématique inverse) ; animation procédurale de marche, c
 Les personnages du Berceau (Pell, drone d'Intendance, projection de Varn, Répliques en cuve) suivent le
 contrat `game/npc/types.ts` (routine d'ambiance, regard vers l'opérateur, parole synchronisée sur les
 sous-titres des scènes). Outils partagés : `game/lowpoly.ts`.
+La Superviseure Varn (visage retenu : mèche grise, fines lunettes) apparaît en projection : visage
+plein et lisible de face, arrière de la tête presque transparent, corps en hologramme plus discret.
 
 ## Vestiaire
 Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
