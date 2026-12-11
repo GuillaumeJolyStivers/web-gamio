@@ -81,7 +81,7 @@ export class Ziplines {
   build(level: Level, zone: ZoneDef, seed: number) {
     this.clear();
     this.lines = level.ziplines ?? [];
-    if (zone.style !== 'station') return;
+    if (zone.style !== 'station' || level.noExterior) return;
     const wallH = zone.wallHeight;
     this.roofY = wallH + 0.04;
     const rng = new Rng(seed ^ 0x77e1);

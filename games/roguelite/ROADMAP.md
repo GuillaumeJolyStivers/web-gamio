@@ -294,6 +294,7 @@ Réalisé (`?dev=hub`) :
 - Plan fait main de 24 × 15 cases (`game/hub.ts`) : coursive d'observation vitrée sur toute la coque nord,
   puis cuve, vestiaire, hangar, salle tactique ; allée centrale ; archives, mur des pertes, stand de tir,
   laboratoire. Apparence propre (blanc clinique, ambre de la Corporation), pas de traces d'abandon.
+  Par les baies : seulement l'espace et Thessa-IV (pas la superstructure de la station, réservée à Kessler-9).
 - Décor et postes (`game/berceau.ts`), statique fusionné par matériau :
   - cuve : trois cuves, la centrale s'ouvre au réveil (la vitre descend), Répliques en attente dans les
     autres, console de Pell, écran « Réplique n° » ;

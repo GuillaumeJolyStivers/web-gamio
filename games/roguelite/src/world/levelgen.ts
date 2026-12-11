@@ -85,6 +85,8 @@ export interface Level {
   windowChance?: number;
   /** Station : seules ces salles reçoivent des baies vitrées (toutes si absent). */
   windowRooms?: number[];
+  /** Pas de superstructure de station derrière les vitres : seulement l'espace et la planète (Berceau). */
+  noExterior?: boolean;
   /** Pas de traces d'abandon (sang, corps) : niveau habité (Berceau). */
   clean?: boolean;
   /** Couleur de la plateforme de sortie (vert par défaut). */

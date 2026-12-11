@@ -137,5 +137,7 @@ export function buildHubLevel(): Level {
     windowRooms: [1, 4, 7, 8],
     exitColor: 0xffb347,
     clean: true,
+    // le Berceau est un vaisseau en orbite haute : par les baies, seulement l'espace et Thessa-IV
+    noExterior: true,
   };
 }
