@@ -205,6 +205,15 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Plus de gel à la première tyrolienne / première vitre : préchauffage au chargement de l'étage
 - [x] Sous-menu Graphismes : synchro verticale, limiteur d'images, compteur, échelle de rendu, distance, FXAA, effets un par un
 
+### v1.10 — Version intermédiaire (avant-goût de la 2.0) · *en ligne*
+Mise en ligne de la branche à mi-parcours de la 2.0, pour tester le Berceau sur le site.
+- Visible par tous : nouveaux modèles d'opérateurs (vestiaire, coopération, épave Titan, échos), gant et
+  manche de la vue subjective aux couleurs de la tenue, graphismes « bas » et 30 i/s automatiques sur
+  mobile, station sans éléments extérieurs flottants, corrections (Échap qui rouvrait la pause, bouton
+  tactile « utiliser » masqué).
+- Caché derrière `?dev=hub` (et `?dev=story`) : le Berceau, ses personnages et ses scènes ; visage de Varn
+  comparable avec `&varn=0|1|2`.
+
 ### v2.0 — Le Berceau et la Cité · *plan de route*
 
 **Objectif.** Deux grosses nouveautés livrées ensemble, appuyées par une expansion du lore :
