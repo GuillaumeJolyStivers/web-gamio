@@ -20,8 +20,12 @@ import { TITAN_LORE, titanKey } from '../data/titan';
 import { OUTFIT_COLORS, OUTFIT_PIECES, SLOTS, DEFAULT_OUTFIT, pieceState, type Slot } from '../data/outfits';
 import { WardrobePreview } from './wardrobe';
 import type { Stats } from '../core/stats';
+import { feature } from '../core/features';
+import type { HubSpace } from '../game/hub';
 
 const screen = document.getElementById('screen')!;
+
+type HangarTab = 'arbre' | 'artefacts' | 'codex' | 'succes' | 'classement';
 
 function esc(s: string) {
   return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -36,7 +40,12 @@ function codexCount(meta: { codex: Record<string, number> }) {
 export class Menus {
   private selClass: ClassId = 'sentinelle';
   private selZone: ZoneId = 'station';
-  private hangarTab: 'arbre' | 'artefacts' | 'codex' | 'succes' = 'arbre';
+  private hangarTab: HangarTab = 'arbre';
+  /** Onglets proposés par l'écran du hangar (le Berceau répartit ces onglets entre ses postes). */
+  private hangarTabs: HangarTab[] = ['arbre', 'artefacts', 'succes', 'codex'];
+  private boardZone: ZoneId | 'tous' = 'tous';
+  /** Dernier rapport de run (console de la cuve). */
+  private lastReport: EndReport | null = null;
   private report: EndReport | null = null;
   private selNode: string | null = null;
   private capturing: Action | null = null;
@@ -74,6 +83,7 @@ export class Menus {
   title() {
     this.game.showMenuScene(true);
     music.start('menu');
+    if (feature('hub')) return this.hubTitle();
     const run = loadRun();
     const meta = this.game.meta;
     const cont = run
@@ -121,8 +131,9 @@ export class Menus {
   }
 
   // ---------- Préparation : classe + zone
-  prep() {
+  prep(hub: (() => void) | null = null) {
     const meta = this.game.meta;
+    if (hub) this.report = null;
     if (!meta.unlocked.includes(this.selZone)) this.selZone = 'station';
     const classCards = CLASSES.map(c => {
       const prog = meta.classes[c.id];
@@ -149,7 +160,8 @@ export class Menus {
     this.show(`
       <div class="panel wide">
         ${this.report ? this.reportHtml(this.report) : ''}
-        <h1>Préparer le déploiement</h1>
+        <h1>${hub ? 'Table tactique — déploiement' : 'Préparer le déploiement'}</h1>
+        ${hub ? '<p class="sub">Superviseure Varn : « Choisissez. Le Berceau ne paie pas les hésitations. »</p>' : ''}
         <h3>Opérateur</h3>
         <div class="cards">${classCards}</div>
         <div class="prep-op">
@@ -163,7 +175,7 @@ export class Menus {
         <div class="row end">
           <button class="btn" id="b-back">Retour</button>
           <button class="btn" id="b-tree">Arbre de compétences</button>
-          <button class="btn primary" id="b-go">Lancer la run ▸</button>
+          <button class="btn primary" id="b-go">${hub ? 'Valider le déploiement ▸' : 'Lancer la run ▸'}</button>
         </div>
       </div>`);
     // aperçu 3D de l'opérateur choisi, dans sa tenue
@@ -173,20 +185,30 @@ export class Menus {
     pv.set(meta.outfits?.[this.selClass] ?? DEFAULT_OUTFIT(this.selClass), pc.color, this.selClass);
     this.bind('[data-class]', el => {
       this.selClass = el.dataset.class as ClassId;
-      this.prep();
+      this.prep(hub);
     });
     this.bind('[data-zone]', el => {
       this.selZone = el.dataset.zone as ZoneId;
-      this.prep();
+      this.prep(hub);
     });
+    // Berceau : valider règle l'opérateur et la destination ; la capsule fait le reste
+    const deploy = () => {
+      if (!hub) return this.launch();
+      this.hide();
+      hub();
+      this.game.hubSwitch(this.selClass, this.selZone);
+    };
     this.bind('#b-back', () => {
       this.report = null;
-      if (this.game.coop.isHost) this.coopHost();
+      if (hub) {
+        this.hide();
+        hub();
+      } else if (this.game.coop.isHost) this.coopHost();
       else this.title();
     });
     this.bind('#b-closerep', () => {
       this.report = null;
-      this.prep();
+      this.prep(hub);
     });
     this.bind('[data-loadout]', el => {
       const prog = meta.classes[this.selClass];
@@ -194,16 +216,21 @@ export class Menus {
       if (v === 'alt' && prog.level < classById(this.selClass).alt.level) return;
       prog.loadout = v;
       saveMeta(meta);
-      this.prep();
+      this.prep(hub);
     });
     this.bind('#b-tree', () => {
       this.hangarTab = 'arbre';
-      this.hangar(() => this.prep());
+      this.hangar(() => this.prep(hub), hub ? ['arbre', 'artefacts'] : undefined);
     });
-    this.bind('#b-go', () => this.launch());
+    this.bind('#b-go', deploy);
     this.onKey = e => {
-      if (e.code === 'Enter') this.launch();
-      if (e.code === 'Escape') this.title();
+      if (e.code === 'Enter') deploy();
+      if (e.code === 'Escape') {
+        if (hub) {
+          this.hide();
+          hub();
+        } else this.title();
+      }
     };
   }
 
@@ -552,15 +579,22 @@ export class Menus {
   }
 
   // ---------- Hangar
-  hangar(back: () => void = () => this.title()) {
+  hangar(back: () => void = () => this.title(), only?: HangarTab[]) {
     const meta = this.game.meta;
+    if (only) this.hangarTabs = only;
+    else if (back !== this.hangarBack) this.hangarTabs = ['arbre', 'artefacts', 'succes', 'codex'];
+    this.hangarBack = back;
+    const allow = this.hangarTabs;
+    if (!allow.includes(this.hangarTab)) this.hangarTab = allow[0];
+    const has = (t: HangarTab) => allow.includes(t);
     const tabs = `<div class="tabs">
-      ${CLASSES.map(c => `<button class="tab ${this.hangarTab === 'arbre' && this.selClass === c.id ? 'sel' : ''}" data-tabclass="${c.id}" style="--c:${c.color}">${c.name} <small>niv. ${meta.classes[c.id].level}</small></button>`).join('')}
-      <button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>
-      <button class="tab ${this.hangarTab === 'succes' ? 'sel' : ''}" id="tab-ach" style="--c:#ffd400">Succès <small>${Object.keys(meta.achievements ?? {}).length}/${ACHIEVEMENTS.length}</small></button>
-      <button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${codexCount(meta)}/${CODEX_TOTAL}</small></button>
+      ${has('arbre') ? CLASSES.map(c => `<button class="tab ${this.hangarTab === 'arbre' && this.selClass === c.id ? 'sel' : ''}" data-tabclass="${c.id}" style="--c:${c.color}">${c.name} <small>niv. ${meta.classes[c.id].level}</small></button>`).join('') : ''}
+      ${has('artefacts') ? `<button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>` : ''}
+      ${has('classement') ? `<button class="tab ${this.hangarTab === 'classement' ? 'sel' : ''}" id="tab-board" style="--c:#ffb347">Classement <small>${(meta.board ?? []).length}</small></button>` : ''}
+      ${has('succes') ? `<button class="tab ${this.hangarTab === 'succes' ? 'sel' : ''}" id="tab-ach" style="--c:#ffd400">Succès <small>${Object.keys(meta.achievements ?? {}).length}/${ACHIEVEMENTS.length}</small></button>` : ''}
+      ${has('codex') ? `<button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${codexCount(meta)}/${CODEX_TOTAL}</small></button>` : ''}
     </div>`;
-    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.hangarTab === 'succes' ? this.achievementsHtml() : this.artifactsHtml();
+    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.hangarTab === 'succes' ? this.achievementsHtml() : this.hangarTab === 'classement' ? this.boardHtml(this.boardZone) : this.artifactsHtml();
     this.show(`<div class="panel wide">${tabs}${body}<div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
     this.bind('[data-tabclass]', el => {
       this.hangarTab = 'arbre';
@@ -569,6 +603,14 @@ export class Menus {
     });
     this.bind('#tab-ach', () => {
       this.hangarTab = 'succes';
+      this.hangar(back);
+    });
+    this.bind('#tab-board', () => {
+      this.hangarTab = 'classement';
+      this.hangar(back);
+    });
+    this.bind('[data-bz]', el => {
+      this.boardZone = el.dataset.bz as ZoneId | 'tous';
       this.hangar(back);
     });
     this.bind('[data-cos]', el => {
@@ -1048,6 +1090,7 @@ export class Menus {
   pause() {
     const g = this.game;
     const run = g.run!;
+    if (run.hub) return this.hubPause();
     this.show(`
       <div class="panel">
         <h1>Pause</h1>
@@ -1222,17 +1265,7 @@ export class Menus {
 
   // ---------- Classement local
   board(zoneFilter: ZoneId | 'tous' = 'tous') {
-    const meta = this.game.meta;
-    const rows = (meta.board ?? []).filter(b => zoneFilter === 'tous' || b.zone === zoneFilter).slice(0, 15);
-    const tabs = [['tous', 'Toutes les zones'], ...ZONES.map(z => [z.id, z.name])].map(([id, name]) =>
-      `<button class="tab ${zoneFilter === id ? 'sel' : ''}" data-bz="${id}" style="--c:#25d8ff">${esc(name)}</button>`).join('');
-    const body = rows.length ? rows.map((b, k) => {
-      const c = classById(b.classId);
-      return `<tr><td>${k + 1}</td><td style="color:${c.color}">${esc(c.name)}</td><td>${esc(zoneById(b.zone).name)}</td><td><b>${b.floor}</b>${b.extracted ? ' <span title="Extraction" style="color:#3dff8b">⇪</span>' : ''}</td><td>${b.score}</td><td>${b.kills}</td><td>${formatTime(b.time)}</td><td>${new Date(b.date).toLocaleDateString('fr-FR')}</td></tr>`;
-    }).join('') : '<tr><td colspan="8" class="hint">Aucune run terminée pour l\'instant.</td></tr>';
-    this.show(`<div class="panel wide"><h1>Classement local</h1>
-      <div class="tabs">${tabs}</div>
-      <table class="board"><tr><th>#</th><th>Classe</th><th>Zone</th><th>Étage</th><th>Score</th><th>Élim.</th><th>Durée</th><th>Date</th></tr>${body}</table>
+    this.show(`<div class="panel wide"><h1>Classement local</h1>${this.boardHtml(zoneFilter)}
       <div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
     this.bind('[data-bz]', el => this.board(el.dataset.bz as ZoneId | 'tous'));
     this.bind('#b-back', () => this.title());
@@ -1241,8 +1274,22 @@ export class Menus {
     };
   }
 
+  private boardHtml(zoneFilter: ZoneId | 'tous') {
+    const meta = this.game.meta;
+    const rows = (meta.board ?? []).filter(b => zoneFilter === 'tous' || b.zone === zoneFilter).slice(0, 15);
+    const tabs = [['tous', 'Toutes les zones'], ...ZONES.map(z => [z.id, z.name])].map(([id, name]) =>
+      `<button class="tab ${zoneFilter === id ? 'sel' : ''}" data-bz="${id}" style="--c:#25d8ff">${esc(name)}</button>`).join('');
+    const body = rows.length ? rows.map((b, k) => {
+      const c = classById(b.classId);
+      return `<tr><td>${k + 1}</td><td style="color:${c.color}">${esc(c.name)}</td><td>${esc(zoneById(b.zone).name)}</td><td><b>${b.floor}</b>${b.extracted ? ' <span title="Extraction" style="color:#3dff8b">⇪</span>' : ''}</td><td>${b.score}</td><td>${b.kills}</td><td>${formatTime(b.time)}</td><td>${new Date(b.date).toLocaleDateString('fr-FR')}</td></tr>`;
+    }).join('') : '<tr><td colspan="8" class="hint">Aucune run terminée pour l\'instant.</td></tr>';
+    return `<div class="tabs">${tabs}</div>
+      <table class="board"><tr><th>#</th><th>Classe</th><th>Zone</th><th>Étage</th><th>Score</th><th>Élim.</th><th>Durée</th><th>Date</th></tr>${body}</table>`;
+  }
+
   // ---------- Fin de run : retour direct à la sélection, avec le rapport
   end(r: EndReport) {
+    this.lastReport = r;
     this.selClass = r.classId;
     this.selZone = r.zone;
     this.report = r;
@@ -1250,6 +1297,223 @@ export class Menus {
     if (r.levelsGained) audio.play('levelup');
     this.prep();
   }
+
+  // ---------- v2.0 : le Berceau
+  private hangarBack: (() => void) | null = null;
+
+  /** Menu principal quand le Berceau est actif : opérateur, coopération, options. */
+  private hubTitle() {
+    const run = loadRun();
+    const meta = this.game.meta;
+    const cont = run
+      ? `<button class="btn primary" id="b-continue">Reprendre la run<small>${esc(classById(run.classId).name)} — ${esc(zoneById(run.zone).name)}, étage ${run.floor}</small></button>`
+      : '';
+    this.show(`
+      <div class="title-wrap">
+        <div class="logo"><span>NÉANT</span><em>//</em><span>PROTOCOLE</span></div>
+        <p class="tagline">FPS roguelite — chaque mort vous rend plus fort.</p>
+        <div class="menu-col">
+          ${cont}
+          <button class="btn ${run ? '' : 'primary'}" id="b-op">Rejoindre le Berceau<small>Choisir l'opérateur, puis rejoindre le vaisseau</small></button>
+          <button class="btn" id="b-coop">Coopération<small>2 à 4 joueurs, hébergée par un joueur</small></button>
+          <button class="btn" id="b-options">Options</button>
+          <a class="btn ghost" href="../../">← Jeux</a>
+        </div>
+        <div class="title-stats">
+          <span>Meilleur score <b>${meta.bestScore}</b></span>
+          <span>Noyaux <b class="core">${meta.cores}</b></span>
+          <span>Répliques <b>${meta.runs}</b></span>
+        </div>
+        <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · F : interagir · Échap : pause</p>
+      </div>`, 'title');
+    this.bind('#b-continue', () => {
+      if (!run) return;
+      audio.unlock();
+      this.hide();
+      this.game.showMenuScene(false);
+      this.game.continueRun(run);
+    });
+    this.bind('#b-op', () => {
+      if (run && !confirm('Une run est en cours. Rejoindre le Berceau l\'abandonne (sans XP). Continuer ?')) return;
+      if (run) clearRun();
+      this.operator();
+    });
+    this.bind('#b-coop', () => (this.game.coop.role === 'host' ? this.coopHost() : this.game.coop.role === 'guest' ? this.coopJoin() : this.coopMenu()));
+    this.bind('#b-options', () => this.options(() => this.title()));
+    this.onKey = null;
+  }
+
+  /** Sélection de l'opérateur (menu principal), puis entrée dans le Berceau. */
+  operator(pick?: (cls: ClassId) => void, title = 'Choisir l\'opérateur') {
+    const meta = this.game.meta;
+    const cards = CLASSES.map(c => {
+      const prog = meta.classes[c.id];
+      const pts = availablePoints(meta, c.id);
+      return `<button class="card class-card ${this.selClass === c.id ? 'sel' : ''}" data-class="${c.id}" style="--c:${c.color}">
+        <div class="card-head"><b>${c.name}</b><span class="lvl">Niv. ${prog.level}</span></div>
+        <small class="role">${c.role}</small>
+        <p>${esc(c.lore)}</p>
+        ${pts > 0 ? `<span class="badge">${pts} point${pts > 1 ? 's' : ''} à dépenser</span>` : ''}
+      </button>`;
+    }).join('');
+    this.show(`
+      <div class="panel wide">
+        <h1>${esc(title)}</h1>
+        <div class="cards">${cards}</div>
+        <div class="prep-op">
+          <canvas id="p-preview" aria-label="Aperçu de l'opérateur"></canvas>
+          <div>${this.loadoutHtml()}
+          <div class="statline">${statSummary(computeStats(meta, this.selClass))}</div>
+          <p class="hint">${pick ? 'L\'opérateur choisi est imprimé sur place.' : 'Arme, zone, tenue et compétences se règlent à bord du Berceau.'}</p></div>
+        </div>
+        <div class="row end">
+          <button class="btn" id="b-back">Retour</button>
+          <button class="btn primary" id="b-go">${pick ? 'Prendre cet opérateur ▸' : 'Entrer dans le Berceau ▸'}</button>
+        </div>
+      </div>`);
+    const pv = new WardrobePreview(document.getElementById('p-preview') as HTMLCanvasElement);
+    this.cleanup = () => pv.dispose();
+    pv.set(meta.outfits?.[this.selClass] ?? DEFAULT_OUTFIT(this.selClass), classById(this.selClass).color, this.selClass);
+    const back = () => (pick ? pick(this.game.run!.classId) : this.title());
+    const go = () => {
+      if (pick) return pick(this.selClass);
+      audio.unlock();
+      this.hide();
+      this.game.showMenuScene(false);
+      if (!meta.unlocked.includes(this.selZone)) this.selZone = 'station';
+      this.game.startHub(this.selClass, this.selZone, 'menu');
+    };
+    this.bind('[data-class]', el => {
+      this.selClass = el.dataset.class as ClassId;
+      this.operator(pick, title);
+    });
+    this.bind('[data-loadout]', el => {
+      const prog = meta.classes[this.selClass];
+      const v = el.dataset.loadout as 'base' | 'alt';
+      if (v === 'alt' && prog.level < classById(this.selClass).alt.level) return;
+      prog.loadout = v;
+      saveMeta(meta);
+      this.operator(pick, title);
+    });
+    this.bind('#b-back', back);
+    this.bind('#b-go', go);
+    this.onKey = e => {
+      if (e.code === 'Enter') go();
+      if (e.code === 'Escape') back();
+    };
+  }
+
+  /** Postes du Berceau : chaque poste ouvre l'écran correspondant en surimpression. */
+  hubPanel(id: HubSpace, close: () => void) {
+    const g = this.game;
+    const run = g.run!;
+    const done = () => {
+      this.hide();
+      close();
+    };
+    this.selClass = run.classId;
+    this.selZone = run.zone;
+    switch (id) {
+      case 'vestiaire':
+        return this.wardrobe(done);
+      case 'hangar':
+        this.hangarTab = 'arbre';
+        return this.hangar(done, ['arbre', 'artefacts']);
+      case 'archives':
+        this.hangarTab = 'codex';
+        return this.hangar(done, ['codex']);
+      case 'pertes':
+        this.hangarTab = 'classement';
+        return this.hangar(done, ['classement', 'succes']);
+      case 'tactique':
+        return this.prep(close);
+      case 'stand':
+        return this.operator(cls => {
+          this.hide();
+          close();
+          g.hubSwitch(cls);
+        }, 'Stand de tir — essayer un opérateur');
+      case 'coursive':
+        return this.terminal('Thessa-IV, orbite haute', 'En contrebas, Thessa-IV tourne lentement, couverte de nuages couleur de rouille. Le point lumineux qui la longe en orbite basse, c\'est Kessler-9. Plus bas encore, invisibles d\'ici : la colonie, puis le forage 7, puis ce que les mineurs ont ouvert.\n\nLa vitre est froide. Personne n\'a jamais demandé aux Répliques ce qu\'elles voyaient par ici.', false, close, 'COURSIVE D\'OBSERVATION // longue-vue');
+      case 'labo':
+        return this.terminal('Laboratoire de rétro-ingénierie', 'Cellule de confinement : vide.\nProtocole d\'étude : prêt.\nSpécimen attendu : un Cortex, bio-ordinateur de la Dérive, capturé vivant.\n\nNote de Pell, scotchée sur la vitre : « Si ça bouge quand ça arrive, je veux pas être de garde. »', false, close, 'LABORATOIRE // en attente de spécimen');
+      case 'cuve':
+        return this.cuvePanel(done);
+    }
+  }
+
+  /** Console de la cuve : état de la lignée de Répliques et dernier rapport. */
+  private cuvePanel(done: () => void) {
+    const meta = this.game.meta;
+    const r = this.lastReport;
+    const lost = meta.board?.filter(b => !b.extracted).length ?? 0;
+    this.show(`<div class="panel">
+      <p class="sub">CUVE DE RÉIMPRESSION // console de Pell</p>
+      <h1>Lignée de Répliques</h1>
+      <div class="statline">
+        <span>Répliques déployées <b>${meta.runs}</b></span>
+        <span>Pertes enregistrées <b>${lost}</b></span>
+        <span>Extractions <b>${meta.lifetime.extractions}</b></span>
+        <span>Noyaux <b class="core">${meta.cores}</b></span>
+        <span>Meilleur score <b>${meta.bestScore}</b></span>
+      </div>
+      <p class="log">« Chaque copie garde ce que la précédente a appris. Pas ce qu'elle a ressenti. C'est mieux comme ça, paraît-il. » — Pell</p>
+      ${r ? this.reportHtml(r) : ''}
+      <div class="row end"><button class="btn primary" id="b-close">Fermer</button></div></div>`);
+    screen.querySelector('#b-closerep')?.remove();
+    this.bind('#b-close', done);
+    this.onKey = e => {
+      if (e.code === 'Escape' || e.code === 'Enter') done();
+    };
+  }
+
+  /** Rapport de la run précédente, affiché au réveil dans le Berceau. */
+  hubReport(r: EndReport, close: () => void) {
+    this.lastReport = r;
+    this.selClass = r.classId;
+    this.selZone = r.zone;
+    if (r.levelsGained) audio.play('levelup');
+    const done = () => {
+      this.hide();
+      close();
+    };
+    this.show(`<div class="panel wide">${this.reportHtml(r)}
+      <div class="row end"><button class="btn primary" id="b-close">Continuer</button></div></div>`);
+    this.bind('#b-closerep', done);
+    this.bind('#b-close', done);
+    this.onKey = e => {
+      if (e.code === 'Escape' || e.code === 'Enter') done();
+    };
+  }
+
+  /** Pause dans le Berceau : aucune run n'est en jeu. */
+  private hubPause() {
+    const g = this.game;
+    this.show(`
+      <div class="panel">
+        <h1>Pause</h1>
+        <p class="sub">Le Berceau — prochain largage : ${esc(zoneById(g.run!.zone).name)}</p>
+        <div class="menu-col">
+          <button class="btn primary" id="b-resume">Reprendre</button>
+          <button class="btn" id="b-opt">Options</button>
+          <button class="btn" id="b-quit">Menu principal<small>Opérateur, coopération</small></button>
+        </div>
+      </div>`);
+    const resume = () => {
+      this.hide();
+      g.resume();
+    };
+    this.bind('#b-resume', resume);
+    this.bind('#b-opt', () => this.options(() => this.pause()));
+    this.bind('#b-quit', () => {
+      this.hide();
+      g.leaveHub();
+    });
+    this.onKey = e => {
+      if (e.code === 'KeyP' || e.code === 'Escape') resume();
+    };
+  }
+
 
   private reportHtml(r: EndReport) {
     const c = classById(r.classId);

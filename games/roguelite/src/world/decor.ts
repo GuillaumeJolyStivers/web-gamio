@@ -109,7 +109,7 @@ export function buildDecor(
       return true;
     };
     const corrFaces = faces.filter(f => f.room < 0 && outside(f));
-    const roomWin = roomFaces.filter(f => outside(f) && rng.chance(0.3));
+    const roomWin = roomFaces.filter(f => outside(f) && rng.chance(level.windowChance ?? 0.3) && (!level.windowRooms || level.windowRooms.includes(f.room)));
     // couloirs d'observation : des sections entières sont vitrées
     const corrWin = corrFaces.filter(f => (Math.floor(f.x / (CELL * 3)) + Math.floor(f.z / (CELL * 3)) + (rng.chance(0.2) ? 1 : 0)) % 2 === 0);
     const glassMat = track(spaceMaterial(1, THREE.FrontSide, new THREE.Matrix3(), true));

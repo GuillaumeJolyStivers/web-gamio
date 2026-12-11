@@ -205,6 +205,282 @@ Reporté : animations de changement d'arme (arrivent avec l'arsenal secondaire, 
 - [x] Plus de gel à la première tyrolienne / première vitre : préchauffage au chargement de l'étage
 - [x] Sous-menu Graphismes : synchro verticale, limiteur d'images, compteur, échelle de rendu, distance, FXAA, effets un par un
 
+### v1.10 — Version intermédiaire (avant-goût de la 2.0) · *en ligne*
+Mise en ligne de la branche à mi-parcours de la 2.0, pour tester le Berceau sur le site.
+- Visible par tous : nouveaux modèles d'opérateurs (vestiaire, coopération, épave Titan, échos), gant et
+  manche de la vue subjective aux couleurs de la tenue, graphismes « bas » et 30 i/s automatiques sur
+  mobile, station sans éléments extérieurs flottants, corrections (Échap qui rouvrait la pause, bouton
+  tactile « utiliser » masqué).
+- Caché derrière `?dev=hub` (et `?dev=story`) : le Berceau, ses personnages et ses scènes ; visage de Varn
+  comparable avec `&varn=0|1|2`.
+
+### v2.0 — Le Berceau et la Cité · *plan de route*
+
+**Objectif.** Deux grosses nouveautés livrées ensemble, appuyées par une expansion du lore :
+1. **Le Berceau**, un hub 3D navigable qui remplace les menus et porte des mises en scène narratives.
+2. **La Cité souterraine**, quatrième environnement de run.
+3. **Narration environnementale** renforcée dans toutes les zones (échos, vignettes, inscriptions, journaux).
+4. **Refonte graphique des personnages** : opérateurs, PNJ du Berceau, figurants et échos.
+
+Développement sur la branche, contenu masqué tant qu'il est incomplet, **une seule mise en ligne en 2.0**.
+
+**Fil rouge** (décisions prises, voir plus bas) :
+- **Le Berceau** : vaisseau de réimpression de la Corporation en orbite haute de Thessa-IV. C'est là que
+  chaque copie d'opérateur sort de la cuve après une mort : le hub est le lieu même de la boucle roguelite.
+- **La Cité** : la cité d'une civilisation disparue, tombée sous la Dérive. En perçant un de ses murs, les
+  mineurs du forage 7 ont libéré la cause de sa chute : la Dérive. La ville est encore hantée par des
+  bio-ordinateurs, des amas de Dérive qui semblent créer et contrôler une partie de la cité… sans en être
+  les vrais maîtres. Question centrale de la 2.0 : qui dirige la Dérive, et dans quel but ?
+- **Contamination du Berceau** : la Dérive apprend de chaque opérateur tué et remonte la chaîne. Au fil de
+  la progression, le hub change (néons qui grésillent, givre organique dans les grilles, messages altérés).
+
+#### Étape 1 — Écriture et direction (la bible d'abord) · *validée*
+Écrite dans la bible, section « Univers v2.0 (en préparation) », et validée (noms : Cité Close, Bâtisseurs,
+Cortex, Simulacres, Superviseure Odile Varn, Pell ; la Dérive est montée à bord par le transfert de mémoire
+entre Répliques ; mission : prélèvements, puis extraction du Cortex-Archiviste vivant à l'étage 15).
+- Chronologie complète ; personnages (distribution restreinte : la Superviseure du Berceau, voix de la
+  Corporation ; le technicien de cuve ; l'opérateur) ; lieux.
+- La Cité : origine, quartiers, 15 ennemis, 5 hôtes et leurs archives, palette et direction artistique.
+- Le Berceau : plan des espaces, ambiance, étapes de contamination.
+- Arcs narratifs : prologue, retours de mort, jalons par zone, scène finale de la v2.0.
+- Catalogue des échos et des vignettes par zone.
+- *Fin* : bible validée, décisions tranchées.
+
+#### Étape 2 — Fondations techniques · *terminée*
+- Machine d'états de scènes : titre → Berceau → run → réveil au Berceau (le jeu actuel devient le « mode run »).
+- Moteur de mise en scène : séquences scriptées (caméra, textes, hologrammes, sons, attente d'action),
+  déclenchées par des jalons, passables et rejouables.
+- Sauvegarde : drapeaux d'histoire, migration de schéma, aucune perte de progression.
+- Systèmes réutilisables : **échos** (rejeu holographique d'un souvenir) et **vignettes** (compositions scénarisées).
+- *Fin* : bot, Playwright et coop au vert ; rien de changé pour le joueur.
+
+Réalisé (tout est derrière des drapeaux de développement, `?dev=hub,story` ou `?dev=all`) :
+- `core/features.ts` : drapeaux `hub` et `story`, désactivés par défaut.
+- Sauvegarde schéma 3 : `meta.story` (drapeaux, scènes vues, échos recueillis) ; migration sans perte,
+  drapeau `veteran` posé pour les joueurs qui ont déjà des runs.
+- `game/cinematic.ts` : moteur de scènes (caméra interpolée, répliques sous-titrées, sons, fondus, bandes
+  cinéma, appels de code, étapes parallèles) ; Échap ou « Passer » saute tout, Espace avance d'une réplique ;
+  état de jeu `cinematic` ; scènes vues mémorisées. Données dans `data/scenes.ts`.
+- `game/echoes.ts` : échos holographiques (silhouettes d'avatars en shader holo, poses debout, à genoux,
+  à terre) qui se rejouent quand on s'approche, sous-titres en haut d'écran, puis rejoignent le codex.
+  Données dans `data/echoes.ts`.
+- `world/vignettes.ts` : compositions scénarisées le long d'un mur (caisses, fûts, corps, sang, inscriptions,
+  lueurs).
+- `game/hub.ts` : maquette du Berceau (cuve, coursive, salle tactique, vestiaire) ; on y entre par
+  `startHub`, la salle tactique lance la run à l'étage 1 ; aucune run sauvegardée pendant le hub.
+- Reste pour l'étape 3 : le réveil au Berceau après la mort et le transfert des menus dans le hub.
+
+#### Étape 3 — Le Berceau (hub navigable) · *terminée (derrière le drapeau `hub`)*
+- Le menu principal garde la sélection de l'opérateur, les options et la coopération ; tout le reste
+  passe dans le Berceau.
+- Espaces :
+  - cuve de réimpression (réveil après chaque mort) ;
+  - coursive d'observation (Thessa-IV et Kessler-9, vitres-portails réutilisées) ;
+  - vestiaire (miroir 3D) ;
+  - hangar d'implants (arbre de compétences, artefacts) ;
+  - salle tactique (carte holographique de Thessa-IV : classe, arme, zone, puis capsule de largage) ;
+  - archives (codex, journaux, échos collectés) ;
+  - mur des pertes (classement, succès) ;
+  - stand de tir (essayer armes et classes) ;
+  - laboratoire de rétro-ingénierie (étude du Cortex capturé, contre-mesures contre la contamination) ;
+- On marche jusqu'aux postes et on interagit ; les panneaux actuels s'ouvrent en surimpression.
+- Clavier et souris, manette, tactile.
+- Coopération : salon depuis le menu principal, comme aujourd'hui. Visiter le Berceau à plusieurs reste
+  une piste après la 2.0.
+- Budget : moins de 150 appels de dessin, chargement de moins de 2 s, préchauffage.
+- *Fin* : boucle Berceau → run → mort → réveil en cuve → Berceau jouable sans passer par les menus.
+
+Réalisé (`?dev=hub`) :
+- Plan fait main de 24 × 15 cases (`game/hub.ts`) : coursive d'observation vitrée sur toute la coque nord,
+  puis cuve, vestiaire, hangar, salle tactique ; allée centrale ; archives, mur des pertes, stand de tir,
+  laboratoire. Apparence propre (blanc clinique, ambre de la Corporation), pas de traces d'abandon.
+- Décor et postes (`game/berceau.ts`), statique fusionné par matériau :
+  - cuve : trois cuves, la centrale s'ouvre au réveil (la vitre descend), Répliques en attente dans les
+    autres, console de Pell, écran « Réplique n° » ;
+  - coursive : bancs, longue-vue (texte d'ambiance sur Thessa-IV et Kessler-9) ;
+  - vestiaire : casiers, miroir, mannequin dans la tenue de l'opérateur, drone d'Intendance en ronde ;
+  - hangar : râtelier d'implants, établi et schéma holographique, vitrine des artefacts trouvés ;
+  - salle tactique : table holographique (Thessa-IV, zones débloquées), projection de la Superviseure Varn
+    qui suit l'opérateur du regard, capsule de largage (arche ambre) ;
+  - archives (codex), mur des pertes (classement peint au mur, succès), stand de tir (quatre cibles
+    articulées, tableau dégâts/s), laboratoire (cellule de confinement vide, en attente d'un Cortex).
+- Postes : invite « F » (bouton tactile, bouton manette) ; les écrans existants s'ouvrent en surimpression
+  (vestiaire ; arbre et artefacts ; codex ; classement et succès ; déploiement : opérateur, arme, zone ;
+  stand : changer d'opérateur sur place ; console de la cuve : lignée et dernier rapport).
+- Menu principal réduit : reprendre la run, rejoindre le Berceau (choix de l'opérateur), coopération,
+  options. La coopération garde l'ancien parcours par les menus.
+- Boucle : capsule → fondu → étage 1 ; mort ou abandon → réveil en cuve (vue depuis la cuve, réplique de
+  Pell ou de Varn, puis rapport de run) ; extraction → retour par la capsule. Pause du Berceau : reprendre,
+  options, menu principal.
+- Mesures : chargement ≈ 1,6 s en rendu logiciel ; 191 appels de dessin pour la scène, contre 218 pour un
+  étage de la station (le budget de 150 était irréaliste pour ce moteur : objectif revu à « pas plus qu'un
+  étage normal »).
+- PNJ provisoires (formes simples) en attendant la refonte de l'étape 3 bis ; répliques d'accueil
+  provisoires en attendant les retours de mort complets de l'étape 6.
+
+#### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau · *terminée (visage de Varn à choisir)*
+Menée en parallèle de l'étape 3 ; terminée avant les mises en scène de l'étape 6, dont les gros plans
+reposent sur elle. Le style reste low-poly PS1 (sommets accrochés, textures basse résolution), mais avec
+beaucoup plus de détail et de vie.
+- **Opérateurs (joueur et coopération)** :
+  - nouveau modèle articulé (épaules, coudes, genoux, mains) ; volumes biseautés au lieu de cubes,
+    plaques d'armure superposées, câbles et sangles ;
+  - textures peintes procédurales : usure, éclats, numéro de série de la Réplique, marquages de classe ;
+  - matériaux distincts (tissu, polymère, métal) et détails émissifs (visière, joints, batterie) ;
+  - les quatre classes gardent leur silhouette propre ; toutes les pièces du vestiaire refaites sur le
+    nouveau modèle, tenues sauvegardées conservées ;
+  - mains et avant-bras de la vue subjective raccords avec le modèle.
+- **Animation** : squelette procédural (marche, course, saut, recul du tir, mort, poses de cinématique),
+  pieds posés au sol, respiration et balancement au repos, transitions fondues.
+- **PNJ du Berceau** :
+  - **Superviseure Odile Varn** : uniforme de la Corporation, posture rigide, visage modélisé aux
+    expressions retenues (froideur), clignements, lèvres synchronisées sur les sous-titres ;
+  - **Pell** : vieux mécanicien voûté, combinaison tachée, lunettes de soudure, outils à la ceinture,
+    gestes amples ; travaille au pupitre de la cuve ;
+  - **drone d'Intendance** : corps flottant, bras manipulateurs, écran-visage à pictogrammes ;
+  - **Répliques en cuve** : copies en cours d'impression (ossature, chair en formation, copie achevée),
+    liquide et lueur de la cuve.
+- **Vie des PNJ** : routines d'ambiance (Pell répare, Varn consulte ses rapports, le drone fait sa ronde),
+  regard qui suit le joueur, réaction à l'approche, gestes pendant les répliques.
+- **Cinématiques** : modèles qui tiennent le gros plan ; éclairage de portrait (lumière clé, contre-jour).
+- **Reprise ailleurs** : échos holographiques, colons et équipages des vignettes et des cadavres sur le
+  nouveau modèle.
+- **Technique** : tout reste procédural (aucun asset externe, jeu sous 20 Mo) ; géométrie fusionnée par
+  personnage, matériaux partagés, deux niveaux de détail. Pas de contrainte propre au mobile (voir
+  décision 8).
+- *Fin* : captures avant/après validées ; Playwright et coopération au vert.
+
+**Organisation du travail** (décidée avant le lancement) :
+1. **Base technique et style, dans la session principale** : nouveau modèle d'opérateur (remplace
+   `game/avatar.ts`), squelette et animations, compatibilité des tenues sauvegardées, vestiaire, aperçu 3D,
+   coopération, échos. C'est le cœur partagé : une erreur y casse d'autres systèmes.
+2. **Puis délégation à des agents Sonnet 5.5, en parallèle** : les pièces isolées, chacune dans son propre
+   module avec un cahier des charges (proportions, palette, animation d'attente, budget de pièces) et le
+   modèle d'opérateur comme référence de style :
+   - PNJ du Berceau : Pell, drone d'Intendance, Superviseure Varn, Répliques en cuve ;
+   - accessoires de décor et textures procédurales (usure, marquages, numéros de série) ;
+   - variantes à comparer sur captures (ex. trois visages pour Varn).
+3. **Relecture et intégration dans la session principale** : vérification sur captures, cohérence avec le
+   style PS1, budget, tests (Playwright, coopération), puis validation des captures par l'utilisateur.
+
+Réalisé :
+- `game/lowpoly.ts` : boîte à outils commune (prismes biseautés et effilés, UV projetées, usure peinte
+  par face, textures 32 px partagées : plaque, tissu, caoutchouc, peau ; fusion des pièces par os et
+  par matériau).
+- `game/avatar.ts` réécrit : squelette articulé (bassin, abdomen, buste, cou, tête, épaules, coudes,
+  poignets, hanches, genoux, chevilles), volumes biseautés, gants à doigts, module de survie dorsal,
+  matricule de la Réplique peint sur l'épaule, toutes les pièces du vestiaire refaites (tenues sauvegardées
+  conservées). Arme portée par le buste, mains placées par cinématique inverse. Animation : marche,
+  course, saut, garde basse ou épaulée, recul, respiration, à terre ; poses : garde-à-vous, à genou, au
+  sol, assis affaissé. ≈ 40 maillages et 3 700 triangles par opérateur.
+- Branchements : aperçu du vestiaire (repos animé, matricule de la Réplique en service), alliés en
+  coopération (foulée, saut, épaulé au tir, recul), échos (poses), mannequin du Berceau (garde-à-vous),
+  épave Titan (assise affaissée), vue subjective (gant et manche aux couleurs de la tenue).
+- Délégués à des agents Sonnet 5.5, relus et intégrés : Pell (`npc/pell.ts`, assis à son pupitre,
+  routines de travail, regard, parole), drone d'Intendance (`npc/drone.ts`, écran à pictogrammes, bras
+  articulés), Superviseure Varn (`npc/varn.ts`, trois visages au choix, projection holographique,
+  consultation du poignet, parole), Répliques en cuve (`npc/replica.ts`, ossature, chair, copie achevée),
+  accessoires du Berceau (`world/berceauProps.ts` : pupitres animés, casiers, râteliers d'implants,
+  baies d'archives, table d'examen, signalétique).
+- Parole synchronisée : chaque réplique d'une scène anime la bouche (ou l'écran) du personnage qui parle.
+- Lampe frontale éteinte par défaut dans le Berceau (vaisseau éclairé).
+- Scène du Berceau : ≈ 100 à 140 appels de dessin selon le point de vue (moins qu'un étage normal).
+- **À décider** : visage définitif de Varn (variantes 0, 1, 2 ; comparables en jeu avec `?dev=hub&varn=N`).
+
+#### Étape 4 — La Cité souterraine (zone 4)
+- Déblocage : vaincre le boss de l'étage 5 de la Ruche.
+- Objectif de mission : capturer un bio-ordinateur (Cortex) et le ramener au Berceau pour l'étudier et le
+  rétro-ingénierer (proposition : échantillon aux premiers étages, extraction du Cortex-Archiviste vivant
+  à l'étage 15, puis étude au laboratoire au fil des runs).
+- Direction artistique :
+  - palette propre (ivoire d'os, bleu glacier, or pâle) ;
+  - voûte de caverne invisible dans le noir ;
+  - réverbères qui n'éclairent rien de vivant ;
+  - architecture mêlée (station, colonie, formes inconnues).
+- Génération :
+  - places, immeubles et halls pour les salles ; rues et ruelles pour les couloirs ;
+  - nouveaux thèmes (avenue, appartement figé, marché, temple de mémoire, jardin de pierre…) ;
+  - quartiers à identité propre, passerelles et dénivelés.
+- Bestiaire : 15 types aux silhouettes propres, sans modèle proche des autres zones (les « Simulacres »,
+  copies d'hôtes façonnées à partir de souvenirs…), hitbox ajustées, fiches du codex.
+- 5 hôtes boss (étages 5 à 25) avec présentation, transmissions et archives.
+- Deux musiques (exploration et combat), ambiance sonore.
+- Événements, salles spéciales et objectifs adaptés.
+- *Fin* : bot sur 6 étages à plusieurs niveaux ; difficulté au-dessus de la Ruche.
+
+#### Étape 5 — Narration environnementale (toutes les zones)
+- **Échos de la Dérive** : elle rejoue en hologrammes électriques les derniers instants qu'elle a lus
+  (fidèle au canon) ; 6 à 8 par zone, collectionnés au codex.
+- **Vignettes** : 8 à 10 compositions par zone (dernier carré barricadé, laboratoire évacué, dortoir,
+  autel improvisé…), placées selon le thème de la salle.
+- **Inscriptions et signalétique** : messages aux murs, marquages de la Corporation, graffitis des colons.
+- **Journaux** : 10 par zone au lieu de 5.
+- **Codex** : refonte en chronologie, personnages et lieux.
+- Chaque zone sème des indices sur la Cité et sur les fabricants.
+- *Fin* : au moins 2 éléments narratifs par étage, sans nuire à la lisibilité du combat.
+
+#### Étape 6 — Mises en scène narratives
+- Cinématiques dans le moteur : plans et mouvements de caméra, personnages animés, éclairage, musique,
+  sous-titres. Les personnages non joueurs parlent ; les opérateurs (le joueur) restent muets.
+- Prologue à la première partie : réveil en cuve, tutoriel intégré au Berceau.
+- Retours de mort variés : remarques de la Superviseure, état de la copie.
+- Jalons :
+  - première victoire sur chaque hôte ;
+  - déblocage de chaque zone ;
+  - programme Titan ;
+  - arrivée dans la Cité ;
+  - scène finale de la v2.0 (révélation partielle).
+- Contamination progressive du Berceau.
+- Toutes les scènes sont passables (Échap) et rejouables depuis les archives.
+
+#### Étape 7 — Intégration, QA, sortie
+- Équilibrage au bot, sauvegardes des anciennes versions vers la 2.0.
+- Playwright sur le Berceau et la Cité, coopération.
+- Bible, DESIGN et ROADMAP complets, captures. Mise en ligne de la 2.0.
+
+**Points à corriger** (signalés en jeu)
+- [x] **Station orbitale : éléments extérieurs qui flottent dans le vide.** *(corrigé)* Vus par les vitres et depuis
+  les tyroliennes, des modules de couloir vitrés (avec leurs ennemis) et des ailes de panneaux solaires ne
+  sont rattachés à rien. Pistes relevées dans `world/exterior.ts` :
+  - les ailes solaires placées hors du pont (60 % des cas) n'ont aucun mât ni poutre vers la station ;
+  - un couloir entre deux modules de hauteurs différentes est posé à la hauteur du plus haut : son autre
+    extrémité flotte au-dessus du module bas ;
+  - les pylônes des modules autour du pont descendent vers des ponts inférieurs qui ne sont pas forcément
+    sous eux.
+  Correction : rien n'est plus posé sans attache.
+  - Modules au-dessus du pont : placés au-dessus d'une case construite, avec un pylône posé sur le toit,
+    décalé vers un bout du module si un câble passe dessous ; sans pylône possible, pas de module.
+  - Modules autour du pont : jambe verticale puis poutre en treillis jusqu'à la façade de l'étage la plus
+    proche, avec une platine de fixation ; les pylônes qui pendaient vers le vide ont disparu.
+  - Couloirs entre modules de hauteurs différentes : gaine verticale du module bas jusqu'au couloir.
+  - Couloirs posés sur la coque : uniquement au-dessus de cases construites.
+  - Ailes solaires : dehors, montées au bout d'un module (collier sur le sas) ; au-dessus du pont, sur un
+    mât posé sur le toit.
+  - Gradins inférieurs : poutres porteuses jusqu'au pont courant, à hauteur du plancher.
+  Vérifié : comparaison avant/après sur une même graine, 40 étages tirés au hasard sans géométrie
+  défectueuse, tyroliennes et vues par les vitres inchangées.
+
+**Décisions prises**
+1. **La Cité** : la cité d'une civilisation disparue, attaquée par la Dérive. Les mineurs du forage 7 ont
+   percé un de ses murs et libéré la cause de sa chute. Des bio-ordinateurs, amas de Dérive, semblent
+   créer et contrôler une partie de la cité, sans en être les véritables maîtres.
+2. **Le hub** : le Berceau, un vaisseau.
+3. **Le menu principal** garde la sélection de l'opérateur, les options et la coopération ; tout le reste
+   (vestiaire, compétences, artefacts, codex, classement, succès, choix de zone et lancement) passe dans le Berceau.
+4. **Question ouverte de la 2.0** : qui dirige la Dérive, et quel est son objectif.
+5. **Mise en scène poussée** (cinématiques dans le moteur) ; les personnages joués restent muets.
+6. **Mission dans la Cité** : récupérer un bio-ordinateur, l'étudier et le rétro-ingénierer pour combattre la
+   Dérive installée dans le Berceau, poursuivre la mission et répondre à la question.
+7. **Les Répliques** (les opérateurs) gardent les informations des précédentes, sans émotions ; seule compte
+   la consigne de la Superviseure. **La Superviseure** est froide, antipathique, et semble leur cacher une
+   partie des instructions. Les copies fabriquées par les Cortex s'appellent les **Simulacres**.
+8. **Mobile** : plus de contrainte de budget propre au mobile dans la 2.0. Sur téléphone et tablette, le
+   jeu passe automatiquement en graphismes « bas » et limite la cadence à 30 i/s (une seule fois ; le
+   joueur peut changer ces réglages ensuite). Cela suffit et évite les surchauffes. *(Fait sur la branche.)*
+
+**Risques** : ampleur du chantier (avancer étape par étape, chacune testable) ; régressions de sauvegarde ; narration qui gênerait la lisibilité du combat ; poids du jeu
+(moins de 20 Mo).
+
 ---
 
 ## 3. Décisions déjà prises

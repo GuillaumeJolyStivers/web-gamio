@@ -81,6 +81,14 @@ export interface Level {
   ziplines: Zipline[];
   /** Obstacles fins posés contre les murs (accessoires muraux), ajoutés à la construction. */
   obstacles?: Obstacle[];
+  /** Station : part des murs de coque des salles qui reçoivent une baie vitrée (0,3 par défaut). */
+  windowChance?: number;
+  /** Station : seules ces salles reçoivent des baies vitrées (toutes si absent). */
+  windowRooms?: number[];
+  /** Pas de traces d'abandon (sang, corps) : niveau habité (Berceau). */
+  clean?: boolean;
+  /** Couleur de la plateforme de sortie (vert par défaut). */
+  exitColor?: number;
 }
 
 export interface Obstacle {

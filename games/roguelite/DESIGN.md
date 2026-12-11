@@ -72,6 +72,14 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
   le gantelet se déploie en mitrailleuse rotative pendant 3 s (× puissance de capacité),
   la réponse aux ennemis volants. Clé de voûte *Inarrêtable* : ignore les projections.
 
+## Opérateurs et personnages (v2.0)
+Modèle d'opérateur articulé (`game/avatar.ts`) : squelette complet, volumes biseautés low-poly, usure
+peinte, matricule de la Réplique, liseré et détails lumineux de classe. L'arme est portée par le buste et
+tenue à deux mains (cinématique inverse) ; animation procédurale de marche, course, saut, visée et recul.
+Les personnages du Berceau (Pell, drone d'Intendance, projection de Varn, Répliques en cuve) suivent le
+contrat `game/npc/types.ts` (routine d'ambiance, regard vers l'opérateur, parole synchronisée sur les
+sous-titres des scènes). Outils partagés : `game/lowpoly.ts`.
+
 ## Vestiaire
 Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
 composée librement : tête, visage, corps, pantalon, chaussures, équipement, avec une couleur
@@ -157,6 +165,9 @@ Rendu (passe graphique v1.6) :
 toujours à sa fréquence, sans déchirure) ; limiteur 30/60/90/120/144/165/240 i/s ou illimité ;
 compteur d'images ; style rétro, FXAA, halo (et son intensité), reflets, ombres de contact,
 occlusion ambiante, faisceaux, étalonnage et vignette, grain, densité des particules.
+Sur téléphone et tablette, le premier lancement règle automatiquement la qualité sur « bas » et le
+limiteur sur 30 i/s (évite les surchauffes) ; le joueur peut les changer ensuite. La qualité « auto »
+cale ses seuils d'adaptation sur la cadence visée, pour ne pas prendre le limiteur pour un ralentissement.
 
 ## Station orbitale
 Baies vitrées et couloirs d'observation sur Thessa-IV en orbite basse : planète, nuages,
@@ -168,6 +179,11 @@ Vue de l'extérieur, Kessler-9 reste une station : modules d'habitat cylindrique
 (certains au-dessus du pont, on passe dessous), couloirs vitrés où l'on aperçoit cadavres,
 sang et quelques ennemis qui errent, ailes de panneaux solaires, radiateurs, paraboles, et les
 ponts inférieurs en gradins.
+**Règle d'ancrage** : rien ne flotte. Un module au-dessus du pont repose sur un pylône posé sur une
+case construite ; un module autour du pont est relié à la façade la plus proche par une poutre en
+treillis ; un couloir entre deux modules de hauteurs différentes descend au module bas par une gaine ;
+une aile solaire prolonge un module ou repose sur un mât ; les gradins inférieurs sont reliés au pont
+par des poutres porteuses. Un élément qui ne peut pas être attaché sans croiser un câble n'est pas posé.
 
 **Cohérence des vitres** (règles de génération) : une baie vitrée n'est posée que sur la coque,
 c'est-à-dire un mur derrière lequel il n'y a plus que du mur plein jusqu'au bord de la carte
@@ -207,6 +223,27 @@ basse, Les hôtes, Néon liquide, Veille, Brume de rouille / Nuit de Kessler, Im
 Surcharge, Dérive, Course contre l'hôte (boss). Sauvegardes versionnées (schéma, migrations, copie de secours).
 Accessoires muraux avec boîtes de collision ; butin des ennemis ramassé automatiquement
 une fois la salle nettoyée.
+
+### Fondations de la v2.0 (en développement, masquées)
+Drapeaux de développement (`core/features.ts`, URL `?dev=hub,story` ou `?dev=all`), désactivés par défaut :
+le joueur ne voit rien tant que la 2.0 n'est pas livrée.
+- **Sauvegarde schéma 3** : `meta.story` = drapeaux d'histoire, scènes vues, échos recueillis.
+- **Scènes** (`game/cinematic.ts`, données `data/scenes.ts`) : suites d'étapes (caméra, réplique, attente,
+  son, fondu, bandes cinéma, appel, parallèle). État de jeu `cinematic` ; Échap/« Passer » saute, Espace
+  avance d'une réplique. Les opérateurs restent muets : seuls Varn, Pell, l'Intendance et des voix parlent.
+- **Échos** (`game/echoes.ts`, données `data/echoes.ts`) : la Dérive rejoue un souvenir en hologrammes
+  (silhouettes d'avatars, shader à balayage) quand le joueur approche ; sous-titres en haut d'écran ; l'écho
+  rejoint le codex.
+- **Vignettes** (`world/vignettes.ts`) : petites scènes figées posées contre un mur (caisses, fûts, corps,
+  sang, inscriptions peintes, lueurs).
+- **Berceau** (`game/hub.ts`, `game/berceau.ts`, drapeau `hub`) : le vaisseau de réimpression, étage 0 fait
+  main, sans ennemis ni sauvegarde de run. Neuf espaces : cuve de réimpression (réveil après chaque mort),
+  coursive d'observation, vestiaire, hangar d'implants, salle tactique (table holographique, projection de
+  Varn, capsule de largage), archives, mur des pertes, stand de tir, laboratoire de rétro-ingénierie.
+  On marche jusqu'aux postes et on interagit (F, bouton tactile, manette) : les écrans de méta s'ouvrent en
+  surimpression. Le menu principal ne garde que la reprise de run, l'entrée au Berceau (choix de
+  l'opérateur), la coopération et les options. Mort ou abandon : réveil en cuve puis rapport ; extraction :
+  retour par la capsule. La coopération passe toujours par les menus.
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des

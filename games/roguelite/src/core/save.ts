@@ -46,6 +46,8 @@ export interface Settings {
   sensitivity: number;
   fov: number;
   quality: 'auto' | 'bas' | 'moyen' | 'haut';
+  /** Réglages mobiles (graphismes bas, 30 i/s) déjà appliqués une fois. */
+  mobileDefaults?: boolean;
   volume: number;
   muted: boolean;
   invertY: boolean;
@@ -119,7 +121,21 @@ export interface MetaSave {
   wardrobe?: string[];
   outfits?: Partial<Record<ClassId, Outfit>>;
   classFloors?: Partial<Record<ClassId, number>>;
+  /** Avancement de l'histoire (v2.0) : drapeaux, scènes vues, échos collectés. */
+  story: StoryState;
 }
+
+/** Avancement narratif. Les jalons de progression (hôtes vaincus, zones) se lisent ailleurs. */
+export interface StoryState {
+  /** Drapeaux libres (valeur : date ou compteur). */
+  flags: Record<string, number>;
+  /** Scènes déjà vues (rejouables aux archives). */
+  scenes: string[];
+  /** Échos de la Dérive collectés. */
+  echoes: string[];
+}
+
+export const emptyStory = (): StoryState => ({ flags: {}, scenes: [], echoes: [] });
 
 export interface BoardEntry {
   zone: ZoneId;
@@ -165,6 +181,8 @@ export interface RunSave {
   tierClaimed?: number; // dernier palier dont le bonus a été versé
   secondary?: { id: string; level: number; ammo: number; reserve: number } | null;
   grenades?: number;
+  /** v2.0 : « étage » du Berceau (hub) ; jamais sauvegardé comme run en cours. */
+  hub?: boolean;
 }
 
 export function emptyRunStats(): RunStats {
@@ -192,6 +210,7 @@ function defaultMeta(): MetaSave {
     board: [],
     achievements: {},
     lifetime: { kills: 0, challenges: 0, extractions: 0, bosses: 0 },
+    story: emptyStory(),
   };
 }
 
@@ -213,7 +232,7 @@ function write(key: string, value: unknown) {
 }
 
 /** Version actuelle du schéma de sauvegarde. */
-export const SAVE_SCHEMA = 2;
+export const SAVE_SCHEMA = 3;
 
 const isMeta = (m: unknown): m is MetaSave => !!m && typeof m === 'object' && typeof (m as MetaSave).classes === 'object';
 
@@ -266,6 +285,7 @@ function normalizeMeta(m: MetaSave, d: MetaSave): MetaSave {
     unlocked: m.unlocked?.length ? m.unlocked : d.unlocked,
     wardrobe: Array.isArray(m.wardrobe) ? m.wardrobe.filter(x => typeof x === 'string') : [],
     outfits: normalizeOutfits(m.outfits),
+    story: normalizeStory(m.story),
     classFloors: { ...floorsFromBoard(m.board ?? []), ...(m.classFloors ?? {}) },
   });
 }
@@ -292,6 +312,16 @@ function normalizeOutfits(o: MetaSave['outfits']): MetaSave['outfits'] {
   return out;
 }
 
+/** Avancement narratif : types vérifiés, rien de perdu. */
+function normalizeStory(s: Partial<StoryState> | undefined): StoryState {
+  const out = emptyStory();
+  if (!s || typeof s !== 'object') return out;
+  for (const [k, v] of Object.entries(s.flags ?? {})) if (typeof v === 'number' && Number.isFinite(v)) out.flags[k] = v;
+  out.scenes = Array.isArray(s.scenes) ? s.scenes.filter(x => typeof x === 'string') : [];
+  out.echoes = Array.isArray(s.echoes) ? s.echoes.filter(x => typeof x === 'string') : [];
+  return out;
+}
+
 /** Meilleur étage par classe, reconstitué depuis le classement (anciennes sauvegardes). */
 function floorsFromBoard(board: BoardEntry[]) {
   const f: Partial<Record<ClassId, number>> = {};
@@ -305,6 +335,13 @@ function migrate(m: MetaSave): MetaSave {
   if (v < 2) {
     migrateCodex(m);
     v = 2;
+  }
+  if (v < 3) {
+    // v2.0 : avancement narratif ; un joueur qui a déjà joué est marqué « vétéran »
+    // (le Berceau pourra lui proposer un prologue raccourci)
+    m.story = m.story ?? emptyStory();
+    if (m.runs > 0) m.story.flags.veteran = m.story.flags.veteran ?? Date.now();
+    v = 3;
   }
   m.schema = Math.max(v, SAVE_SCHEMA);
   return m;

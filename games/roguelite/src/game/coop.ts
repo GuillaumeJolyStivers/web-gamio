@@ -9,7 +9,7 @@ import type { ZoneId } from '../data/zones';
 import { flowField, worldToCell, type EnemyKind } from '../world/levelgen';
 import { EYE } from './constants';
 import { keyName } from '../ui/keys';
-import { buildAvatar } from './avatar';
+import { buildAvatar, type AvatarModel } from './avatar';
 import type { Outfit } from '../data/outfits';
 
 // Coopération jusqu'à 4 joueurs, hébergée par un joueur.
@@ -29,6 +29,7 @@ const REVIVE_TIME = 2.6;
 const REVIVE_RANGE = 2.4;
 
 interface Avatar {
+  model: AvatarModel;
   root: THREE.Group;
   body: THREE.Group;
   legs: THREE.Object3D[];
@@ -53,6 +54,8 @@ export interface NetPlayer {
   out: boolean;
   floor: number;
   avatar: Avatar | null;
+  /** Tir récent (s) : l'avatar épaule son arme. */
+  shotT?: number;
   flow: Int16Array | null;
   flowCell: number;
   flowT: number;
@@ -388,6 +391,12 @@ export class Coop {
         const from = new THREE.Vector3(a[0], a[1], a[2]);
         g.beams.line(from, new THREE.Vector3(a[3], a[4], a[5]), m.c as string, 0.035, 0.08);
         audio.play('rifle', 0.25, from);
+        // le tireur épaule et encaisse le recul
+        for (const o of this.players.values()) {
+          if (o.pos.distanceToSquared(from) > 6) continue;
+          o.shotT = 0.8;
+          o.avatar?.model.recoil();
+        }
         break;
       }
       case 'hurt':
@@ -605,7 +614,9 @@ export class Coop {
   // ------------------------------------------------------------------ avatars
   private makeAvatar(o: NetPlayer): Avatar {
     // tenue choisie au vestiaire par ce joueur
-    const model = buildAvatar(o.outfit, o.color, o.cls);
+    let h = 7;
+    for (const ch of o.name) h = (h * 31 + ch.charCodeAt(0)) % 9973;
+    const model = buildAvatar(o.outfit, o.color, o.cls, { serial: `R-${String(1000 + (h % 9000)).padStart(4, '0')}` });
     const root = model.root;
     const body = model.body;
     const legs = model.legs;
@@ -621,7 +632,7 @@ export class Coop {
     downMark.visible = false;
     root.add(downMark);
     this.g.scene.add(root);
-    return { root, body, legs, tag, downMark };
+    return { model, root, body, legs, tag, downMark };
   }
 
   private label(text: string, color: string) {
@@ -676,10 +687,10 @@ export class Coop {
     const speed = dt > 0 ? prev.distanceTo(o.pos) / dt : 0;
     a.root.position.copy(o.pos);
     a.root.rotation.y = o.yaw + Math.PI;
-    const t = g.time * (6 + speed);
-    a.legs.forEach((l, i) => (l.rotation.x = Math.sin(t + i * Math.PI) * Math.min(0.6, speed * 0.1)));
-    a.body.rotation.x = o.downed ? -Math.PI / 2 + 0.15 : 0;
-    a.body.position.y = o.downed ? 0.25 : 0;
+    // foulée, saut, épaulé quand il tire, à terre
+    const airborne = o.pos.y > 0.25 && Math.abs(o.net.y - o.pos.y) > 0.01;
+    a.model.animate(dt, { speed: Math.min(9, speed), air: airborne, aim: (o.shotT ?? 0) > 0 ? 1 : 0, downed: o.downed });
+    if (o.shotT) o.shotT = Math.max(0, o.shotT - dt);
     a.downMark.visible = o.downed;
     if (o.downed) a.downMark.material.opacity = 0.6 + 0.4 * Math.sin(g.time * 6);
   }
