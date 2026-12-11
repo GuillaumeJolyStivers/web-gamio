@@ -309,7 +309,7 @@ Réalisé (`?dev=hub`) :
 - PNJ provisoires (formes simples) en attendant la refonte de l'étape 3 bis ; répliques d'accueil
   provisoires en attendant les retours de mort complets de l'étape 6.
 
-#### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau
+#### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau · *terminée (visage de Varn à choisir)*
 Menée en parallèle de l'étape 3 ; terminée avant les mises en scène de l'étape 6, dont les gros plans
 reposent sur elle. Le style reste low-poly PS1 (sommets accrochés, textures basse résolution), mais avec
 beaucoup plus de détail et de vie.
@@ -353,6 +353,30 @@ beaucoup plus de détail et de vie.
    - variantes à comparer sur captures (ex. trois visages pour Varn).
 3. **Relecture et intégration dans la session principale** : vérification sur captures, cohérence avec le
    style PS1, budget, tests (Playwright, coopération), puis validation des captures par l'utilisateur.
+
+Réalisé :
+- `game/lowpoly.ts` : boîte à outils commune (prismes biseautés et effilés, UV projetées, usure peinte
+  par face, textures 32 px partagées : plaque, tissu, caoutchouc, peau ; fusion des pièces par os et
+  par matériau).
+- `game/avatar.ts` réécrit : squelette articulé (bassin, abdomen, buste, cou, tête, épaules, coudes,
+  poignets, hanches, genoux, chevilles), volumes biseautés, gants à doigts, module de survie dorsal,
+  matricule de la Réplique peint sur l'épaule, toutes les pièces du vestiaire refaites (tenues sauvegardées
+  conservées). Arme portée par le buste, mains placées par cinématique inverse. Animation : marche,
+  course, saut, garde basse ou épaulée, recul, respiration, à terre ; poses : garde-à-vous, à genou, au
+  sol, assis affaissé. ≈ 40 maillages et 3 700 triangles par opérateur.
+- Branchements : aperçu du vestiaire (repos animé, matricule de la Réplique en service), alliés en
+  coopération (foulée, saut, épaulé au tir, recul), échos (poses), mannequin du Berceau (garde-à-vous),
+  épave Titan (assise affaissée), vue subjective (gant et manche aux couleurs de la tenue).
+- Délégués à des agents Sonnet 5.5, relus et intégrés : Pell (`npc/pell.ts`, assis à son pupitre,
+  routines de travail, regard, parole), drone d'Intendance (`npc/drone.ts`, écran à pictogrammes, bras
+  articulés), Superviseure Varn (`npc/varn.ts`, trois visages au choix, projection holographique,
+  consultation du poignet, parole), Répliques en cuve (`npc/replica.ts`, ossature, chair, copie achevée),
+  accessoires du Berceau (`world/berceauProps.ts` : pupitres animés, casiers, râteliers d'implants,
+  baies d'archives, table d'examen, signalétique).
+- Parole synchronisée : chaque réplique d'une scène anime la bouche (ou l'écran) du personnage qui parle.
+- Lampe frontale éteinte par défaut dans le Berceau (vaisseau éclairé).
+- Scène du Berceau : ≈ 100 à 140 appels de dessin selon le point de vue (moins qu'un étage normal).
+- **À décider** : visage définitif de Varn (variantes 0, 1, 2 ; comparables en jeu avec `?dev=hub&varn=N`).
 
 #### Étape 4 — La Cité souterraine (zone 4)
 - Déblocage : vaincre le boss de l'étage 5 de la Ruche.

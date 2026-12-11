@@ -100,13 +100,8 @@ export class Echoes {
       m.root.position.set(f.x, 0, f.z);
       m.root.rotation.y = f.ry ?? 0;
       m.root.scale.setScalar(f.scale ?? 1);
-      if (f.pose === 'kneel') {
-        m.body.position.y = -0.45;
-        for (const l of m.legs) l.rotation.x = -1.2;
-      } else if (f.pose === 'fallen') {
-        m.root.rotation.z = Math.PI / 2;
-        m.root.position.y = 0.3;
-      }
+      // souvenir de l'équipage : sans arme, posture du moment rejoué
+      m.pose(f.pose === 'kneel' ? 'kneel' : f.pose === 'fallen' ? 'fallen' : 'attention');
       group.add(m.root);
       figures.push(m);
     }

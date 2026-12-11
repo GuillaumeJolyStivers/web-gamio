@@ -5,12 +5,18 @@ import { CELL, type Obstacle } from '../world/levelgen';
 import { HUB_CAPSULE, HUB_WAKE, hubRect, type HubSpace } from './hub';
 import { raySphere } from '../world/physics';
 import { holoMaterial } from './echoes';
-import { buildAvatar, type AvatarModel } from './avatar';
+import { buildAvatar, replicaSerial, type AvatarModel } from './avatar';
 import { DEFAULT_OUTFIT } from '../data/outfits';
 import { CLASSES, classById } from '../data/classes';
 import { ARTIFACTS } from '../data/artifacts';
 import { ZONES } from '../data/zones';
 import { audio } from '../core/audio';
+import type { NpcModel } from './npc/types';
+import { buildDrone } from './npc/drone';
+import { buildVatReplica, type ReplicaStage } from './npc/replica';
+import { buildPell } from './npc/pell';
+import { buildVarn } from './npc/varn';
+import { consoleProps, dataStack, examTable, implantRack, lockerBank, wallSign, type Prop } from '../world/berceauProps';
 
 // Le Berceau (v2.0, étape 3) : décor, personnages (provisoires, refondus à l'étape 3 bis), postes
 // interactifs et stand de tir. Le décor statique est fusionné par matériau pour tenir le budget
@@ -122,7 +128,6 @@ export class Berceau {
   private glass: THREE.Mesh | null = null;
   private glassT = -1;
   private targets: Target[] = [];
-  private pell: THREE.Group | null = null;
   private drone: THREE.Group | null = null;
   private varn: THREE.Group | null = null;
   private mannequin: AvatarModel | null = null;
@@ -158,11 +163,38 @@ export class Berceau {
       green: basic(0x3dff8b),
       glass: std(0x9fe8ff, 0.05, 0.2, { transparent: true, opacity: 0.16, depthWrite: false }),
       liquid: basic(0x147f78, { transparent: true, opacity: 0.38, depthWrite: false }),
-      replica: std(0x0c3634, 0.7, 0.1, { emissive: 0x0a2a28 }),
     };
     const obstacles: Obstacle[] = [];
     const block = (x0: number, z0: number, x1: number, z1: number, h: number) => obstacles.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h });
     const station = (id: HubSpace, label: string, x: number, z: number, r = 2.2) => this.stations.push({ id, label, x, z, r });
+    /** Pose un accessoire (centre x, z ; rotation ry) et reporte son emprise au sol en collision. */
+    const place = (pr: Prop, x: number, z: number, ry = 0, y = 0) => {
+      pr.group.position.set(x, y, z);
+      pr.group.rotation.y = ry;
+      this.group.add(pr.group);
+      this.props.push(pr);
+      const o = pr.obstacle;
+      if (!o) return pr;
+      const c = Math.round(Math.cos(ry));
+      const sn = Math.round(Math.sin(ry));
+      const xs: number[] = [];
+      const zs: number[] = [];
+      for (const [lx, lz] of [[o.x0, o.z0], [o.x1, o.z0], [o.x0, o.z1], [o.x1, o.z1]]) {
+        xs.push(x + lx * c + lz * sn);
+        zs.push(z - lx * sn + lz * c);
+      }
+      block(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), o.h);
+      return pr;
+    };
+    /** Contre un mur : dos plaqué, face vers la salle ('o' : mur ouest, face +x ; 'e', 'n', 's'). */
+    const onWall = (pr: Prop, side: 'o' | 'e' | 'n' | 's', wall: number, along: number, y = 0) => {
+      const box = new THREE.Box3().setFromObject(pr.group);
+      const back = box.min.z;
+      if (side === 'o') return place(pr, wall - back + 0.02, along, Math.PI / 2, y);
+      if (side === 'e') return place(pr, wall + back - 0.02, along, -Math.PI / 2, y);
+      if (side === 'n') return place(pr, along, wall - back + 0.02, 0, y);
+      return place(pr, along, wall + back - 0.02, Math.PI, y);
+    };
     const wallH = g.zone.wallHeight;
     const meta = g.meta;
     const run = g.run!;
@@ -193,25 +225,28 @@ export class Berceau {
         } else {
           kit.add(M.glass, new THREE.CylinderGeometry(1.32, 1.32, 2.62, 24, 1, true), cx, 1.6, cz);
           kit.add(M.liquid, new THREE.CylinderGeometry(1.22, 1.22, 2.2, 20), cx, 1.4, cz);
-          // une Réplique en attente, recroquevillée dans le liquide
-          kit.box(M.replica, 0.5, 0.75, 0.32, cx, 1.05, cz);
-          kit.box(M.replica, 0.3, 0.3, 0.3, cx, 1.85, cz);
-          kit.box(M.replica, 0.18, 0.7, 0.2, cx - 0.12, 0.4, cz + 0.08);
-          kit.box(M.replica, 0.18, 0.7, 0.2, cx + 0.12, 0.4, cz - 0.08);
+          // les copies suivantes s'impriment déjà : le stade avance d'une Réplique à l'autre
+          const stages: ReplicaStage[] = ['ossature', 'chair', 'achevee'];
+          const stage = stages[(meta.runs + (cz < HUB_WAKE.z ? 0 : 1)) % 3];
+          const rep = buildVatReplica(stage);
+          rep.root.position.set(cx, 0, cz);
+          rep.root.rotation.y = Math.PI / 2;
+          this.group.add(rep.root);
+          this.vats.push(rep);
           block(cx - 1.6, cz - 1.6, cx + 1.6, cz + 1.6, 3.5);
         }
       }
       // console de Pell, contre le mur sud
       const dx = R.x0 + 10;
       const dz = R.z1 - 2.2;
-      kit.box(M.white, 3.2, 0.95, 1.1, dx, 0, dz);
-      kit.box(M.dark, 3.0, 0.5, 0.25, dx, 0.95, dz - 0.3);
-      for (let k = -1; k <= 1; k++) kit.add(M.cyan, new THREE.PlaneGeometry(0.8, 0.42), dx + k * 0.95, 1.32, dz - 0.16, Math.PI);
-      kit.cyl(M.dark, 0.25, 0.3, 0.55, dx, 0, dz + 1.05, 10);
-      block(dx - 1.6, dz - 0.55, dx + 1.6, dz + 0.55, 1.2);
-      this.pell = this.buildPell(M);
-      this.pell.position.set(dx, 0, dz + 1.05);
-      this.group.add(this.pell);
+      // pupitre face au sud : Pell y travaille, dos au mur, face à la salle
+      place(consoleProps('cuve'), dx, dz, 0);
+      const pell = buildPell();
+      pell.root.position.set(dx, 0, dz + 0.88);
+      pell.root.rotation.y = Math.PI;
+      this.group.add(pell.root);
+      this.npcs.pell = pell;
+      block(dx - 0.35, dz + 0.55, dx + 0.35, dz + 1.25, 1.2);
       station('cuve', 'Console de la cuve', dx, dz - 1.2);
       // écran mural : numéro de la Réplique en service
       const n = meta.runs + 1;
@@ -250,13 +285,10 @@ export class Berceau {
     // ---------- Vestiaire : casiers, miroir, mannequin dans la tenue de l'opérateur
     {
       const R = hubRect('vestiaire');
-      for (let z = R.z0 + 1.2; z < R.z1 - 0.8; z += 0.95) {
-        kit.box(M.metal, 0.62, 2.2, 0.88, R.x0 + 0.32, 0, z);
-        kit.box(M.amber, 0.02, 0.06, 0.3, R.x0 + 0.64, 1.6, z);
-      }
-      block(R.x0, R.z0 + 0.7, R.x0 + 0.66, R.z1 - 0.7, 2.2);
-      for (let z = R.z0 + 1.2; z < R.z0 + 5; z += 0.95) kit.box(M.metal, 0.62, 2.2, 0.88, R.x1 - 0.32, 0, z);
-      block(R.x1 - 0.66, R.z0 + 0.7, R.x1, R.z0 + 5.2, 2.2);
+      // casiers des Répliques : deux rangées à l'ouest, une à l'est
+      onWall(lockerBank(6), 'o', R.x0, R.z0 + 3.1);
+      onWall(lockerBank(6), 'o', R.x0, R.z1 - 3.1);
+      onWall(lockerBank(4), 'e', R.x1, R.z0 + 2.4, );
       kit.box(M.dark, 0.1, 2.7, 3.6, R.x1 - 0.05, 0.3, R.z0 + 8);
       const mirror = std(0xcfe2ff, 0.02, 1.0, { envMapIntensity: 1.6 });
       kit.add(mirror, new THREE.PlaneGeometry(3.3, 2.4), R.x1 - 0.11, 1.65, R.z0 + 8, -Math.PI / 2);
@@ -268,22 +300,19 @@ export class Berceau {
       this.mannequinAt = { x: px, z: pz };
       this.refreshMannequin();
       station('vestiaire', 'Vestiaire', px, pz + 1.4);
-      this.drone = this.buildDrone(M);
-      this.drone.position.set(px + 2.5, 1.7, pz - 2);
+      const drone = buildDrone();
+      this.npcs.intendance = drone;
+      this.drone = drone.root;
+      this.drone.position.set(px + 2.5, 0, pz - 2);
       this.group.add(this.drone);
     }
 
     // ---------- Hangar d'implants : râtelier, établi, vitrine des artefacts
     {
       const R = hubRect('hangar');
-      kit.box(M.dark, 1.0, 0.2, 11.6, R.x0 + 0.6, 0.5, R.cz);
-      kit.box(M.dark, 1.0, 0.2, 11.6, R.x0 + 0.6, 2.4, R.cz);
-      for (let k = 0; k < 5; k++) {
-        const z = R.z0 + 3 + k * 2.5;
-        kit.add(M.glass, new THREE.CylinderGeometry(0.34, 0.34, 1.7, 14, 1, true), R.x0 + 0.6, 1.55, z);
-        kit.cyl(M.magenta, 0.12, 0.12, 1.2, R.x0 + 0.6, 0.95, z, 8);
-      }
-      block(R.x0, R.z0 + 2, R.x0 + 1.2, R.z1 - 2, 2.6);
+      // râteliers d'implants contre le mur ouest
+      onWall(implantRack(), 'o', R.x0, R.cz - 3);
+      onWall(implantRack(), 'o', R.x0, R.cz + 3);
       const bx = R.cx;
       const bz = R.cz;
       kit.box(M.metal, 3.2, 0.95, 1.4, bx, 0, bz);
@@ -340,11 +369,17 @@ export class Berceau {
       this.group.add(planet);
       this.spin.push({ o: planet, speed: 0.25 });
       station('tactique', 'Table tactique — déploiement', tx, tz + 2.9);
+      // pupitre d'orbite contre le mur ouest
+      onWall(consoleProps('tactique'), 'o', R.x0, R.cz + 3.5);
       // Superviseure Varn : transmission holographique derrière la table
       const vz = tz - 4.4;
       kit.cyl(M.metal, 0.6, 0.7, 0.12, tx, 0, vz, 18);
       kit.add(M.amber, new THREE.TorusGeometry(0.55, 0.03, 4, 24), tx, 0.13, vz, 0, Math.PI / 2);
-      this.varn = this.buildVarn();
+      // variante de visage (à choisir) : ?varn=0|1|2 pour comparer en jeu
+      const vq = Number(new URLSearchParams(location.search).get('varn'));
+      const varn = buildVarn({ variant: vq === 1 || vq === 2 ? vq : 0, hologram: true });
+      this.npcs.varn = varn;
+      this.varn = varn.root;
       this.varn.position.set(tx, 0.12, vz);
       this.group.add(this.varn);
       // capsule de largage : arche, liseré ambre, enseigne
@@ -374,16 +409,9 @@ export class Berceau {
     // ---------- Archives : baies de données, piédestal d'échos
     {
       const R = hubRect('archives');
-      for (let z = R.z0 + 1.6; z < R.z1 - 1; z += 3.1) {
-        kit.box(M.dark, 1.0, 2.8, 2.8, R.x0 + 0.55, 0, z);
-        for (let y = 0.4; y < 2.7; y += 0.32) kit.box(M.cyan, 0.02, 0.04, 2.2, R.x0 + 1.06, y, z);
-      }
-      block(R.x0, R.z0 + 0.2, R.x0 + 1.1, R.z1 - 0.2, 2.8);
-      for (let x = R.x0 + 3.5; x < R.x1 - 1; x += 3.1) {
-        kit.box(M.dark, 2.8, 2.8, 1.0, x, 0, R.z1 - 0.55);
-        for (let y = 0.4; y < 2.7; y += 0.32) kit.box(M.cyan, 2.2, 0.04, 0.02, x, y, R.z1 - 1.06);
-      }
-      block(R.x0 + 2, R.z1 - 1.1, R.x1 - 0.5, R.z1, 2.8);
+      // baies d'archives : rangée ouest et rangée sud
+      for (const z of [R.z0 + 3, R.z0 + 8]) onWall(dataStack(), 'o', R.x0, z);
+      for (const x of [R.x0 + 6, R.x0 + 10, R.x0 + 14]) onWall(dataStack(), 's', R.z1, x);
       const ax = R.cx;
       const az = R.cz;
       kit.cyl(M.metal, 0.6, 0.75, 0.9, ax, 0, az, 16);
@@ -478,91 +506,26 @@ export class Berceau {
         kit.box(M.dark, 0.12, 2.7, 0.12, lx + Math.cos(a) * 1.4, 0.3, lz + Math.sin(a) * 1.4);
       }
       block(lx - 1.6, lz - 1.6, lx + 1.6, lz + 1.6, 3.5);
-      kit.box(M.white, 1.0, 0.9, 2.2, R.x0 + 1.4, 0, R.z0 + 4);
-      kit.box(M.dark, 0.7, 0.04, 1.6, R.x0 + 1.4, 0.92, R.z0 + 4);
-      block(R.x0 + 0.9, R.z0 + 2.9, R.x0 + 1.9, R.z0 + 5.1, 1.0);
+      onWall(examTable(), 'o', R.x0, R.z0 + 4);
+      onWall(consoleProps('labo'), 'e', R.x1, R.z0 + 4.2);
       station('labo', 'Laboratoire de rétro-ingénierie', lx, lz - 2.6);
     }
 
+    // signalétique de la Corporation à côté de chaque porte
+    const sign = (text: string) => {
+      const pr = wallSign(text);
+      pr.group.scale.setScalar(1.7);
+      return pr;
+    };
+    for (const [text, x] of [['CUVE', 17.6], ['VESTIAIRE', 41.6], ['HANGAR', 61.6], ['SALLE TACTIQUE', 85.6]] as const) onWall(sign(text), 's', 3 * CELL, x, 1.3);
+    for (const [text, x] of [['ARCHIVES', 17.6], ['MUR DES PERTES', 41.6], ['STAND DE TIR', 61.6], ['LABO', 82.4]] as const) onWall(sign(text), 's', 9 * CELL, x, 1.3);
+
     kit.build(this.group, T);
+    // masquage par distance : les salles sont closes, ce qui est loin est derrière un mur
+    for (const o of this.group.children) if (!(o as THREE.Mesh).isMesh) this.cull.push(o);
     g.visuals!.group.add(this.group);
     g.level!.obstacles = [...(g.level!.obstacles ?? []), ...obstacles];
     if (this.arrival === 'extraction') this.armed = false;
-  }
-
-  // ---------- Personnages provisoires (refonte prévue à l'étape 3 bis)
-  private buildPell(M: Record<string, THREE.Material>) {
-    const T = this.track;
-    const skin = T(new THREE.MeshStandardMaterial({ color: 0xa88066, roughness: 0.85, flatShading: true }));
-    const hair = T(new THREE.MeshStandardMaterial({ color: 0x9a9a98, roughness: 0.9, flatShading: true }));
-    const g = new THREE.Group();
-    const body = new Kit();
-    const bx = (m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0) => body.add(m, new THREE.BoxGeometry(w, h, d), x, y, z, 0, rx);
-    // assis, penché vers sa console (face au nord)
-    bx(M.orange, 0.5, 0.62, 0.3, 0, 1.0, -0.05, -0.25);
-    bx(M.orange, 0.14, 0.5, 0.14, -0.3, 1.05, -0.3, -1.1);
-    bx(M.orange, 0.14, 0.5, 0.14, 0.3, 1.05, -0.3, -1.1);
-    bx(skin, 0.12, 0.1, 0.14, -0.3, 0.95, -0.55);
-    bx(skin, 0.12, 0.1, 0.14, 0.3, 0.95, -0.55);
-    bx(M.orange, 0.18, 0.16, 0.5, -0.13, 0.62, -0.25);
-    bx(M.orange, 0.18, 0.16, 0.5, 0.13, 0.62, -0.25);
-    bx(M.orange, 0.16, 0.55, 0.16, -0.13, 0.28, -0.48);
-    bx(M.orange, 0.16, 0.55, 0.16, 0.13, 0.28, -0.48);
-    bx(M.dark, 0.5, 0.1, 0.12, 0, 0.72, 0.02);
-    body.build(g, T);
-    const head = new THREE.Group();
-    head.position.set(0, 1.45, -0.2);
-    g.add(head);
-    const hk = new Kit();
-    const hb = (m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => hk.add(m, new THREE.BoxGeometry(w, h, d), x, y, z);
-    hb(skin, 0.28, 0.3, 0.28, 0, 0, 0);
-    hb(hair, 0.3, 0.08, 0.3, 0, 0.15, 0.02);
-    hb(M.dark, 0.3, 0.06, 0.04, 0, 0.04, -0.15);
-    hb(M.amber, 0.08, 0.05, 0.02, -0.07, 0.04, -0.17);
-    hb(M.amber, 0.08, 0.05, 0.02, 0.07, 0.04, -0.17);
-    hb(hair, 0.2, 0.08, 0.06, 0, -0.1, -0.15);
-    hk.build(head, T);
-    for (const o of head.children) o.matrixAutoUpdate = true;
-    g.userData.head = head;
-    return g;
-  }
-
-  private buildDrone(M: Record<string, THREE.Material>) {
-    const T = this.track;
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(T(new THREE.SphereGeometry(0.3, 12, 8)), M.white);
-    const face = new THREE.Mesh(T(new THREE.PlaneGeometry(0.28, 0.16)), M.green);
-    face.position.set(0, 0.02, -0.295);
-    face.rotation.y = Math.PI;
-    const ring = new THREE.Mesh(T(new THREE.TorusGeometry(0.42, 0.03, 4, 24)), M.metal);
-    ring.rotation.x = Math.PI / 2;
-    const armL = new THREE.Mesh(T(new THREE.BoxGeometry(0.05, 0.3, 0.05)), M.metal);
-    armL.position.set(-0.22, -0.32, -0.05);
-    const armR = armL.clone();
-    armR.position.x = 0.22;
-    g.add(body, face, ring, armL, armR);
-    return g;
-  }
-
-  private buildVarn() {
-    const T = this.track;
-    const holo = holoMaterial('#a9c4ff', 0.55);
-    this.holos.push(T(holo));
-    const g = new THREE.Group();
-    const kit = new Kit();
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number) => kit.add(holo, new THREE.BoxGeometry(w, h, d), x, y, z);
-    // silhouette droite, manteau long, mains dans le dos
-    box(0.56, 1.15, 0.34, 0, 0.95, 0);
-    box(0.62, 0.16, 0.36, 0, 1.55, 0);
-    box(0.5, 0.55, 0.3, 0, 1.25, 0);
-    box(0.24, 0.3, 0.26, 0, 1.82, 0);
-    box(0.26, 0.1, 0.28, 0, 1.98, 0.02);
-    box(0.13, 0.6, 0.14, -0.33, 1.2, -0.04);
-    box(0.13, 0.6, 0.14, 0.33, 1.2, -0.04);
-    box(0.17, 0.45, 0.18, -0.12, 0.22, 0);
-    box(0.17, 0.45, 0.18, 0.12, 0.22, 0);
-    kit.build(g, T);
-    return g;
   }
 
   private mannequinAt = { x: 0, z: 0 };
@@ -571,14 +534,17 @@ export class Berceau {
   refreshMannequin() {
     const g = this.g;
     if (this.mannequin) {
+      this.cull = this.cull.filter(o => o !== this.mannequin!.root);
       this.group.remove(this.mannequin.root);
       this.mannequin.dispose();
     }
     const cls = g.run!.classId;
-    const m = buildAvatar(g.meta.outfits?.[cls] ?? DEFAULT_OUTFIT(cls), classById(cls).color, cls);
+    const m = buildAvatar(g.meta.outfits?.[cls] ?? DEFAULT_OUTFIT(cls), classById(cls).color, cls, { serial: replicaSerial(g.meta.runs + 1) });
     m.root.position.set(this.mannequinAt.x, 0.25, this.mannequinAt.z);
     m.root.rotation.y = 0;
+    m.pose('attention');
     this.group.add(m.root);
+    if (this.cull.length) this.cull.push(m.root);
     this.mannequin = m;
   }
 
@@ -658,21 +624,16 @@ export class Berceau {
       this.glass.position.y = 1.6 - k * k * 3.0;
       if (k >= 1) this.glassT = -1;
     }
-    // Pell : hoche la tête au-dessus de ses écrans
-    const head = this.pell?.userData.head as THREE.Object3D | undefined;
-    if (head) {
-      head.rotation.x = Math.sin(t * 0.7) * 0.08 + 0.15;
-      head.rotation.y = Math.sin(t * 0.31) * 0.25;
-    }
     // drone d'Intendance : ronde lente dans le vestiaire, se tourne vers l'opérateur proche
     if (this.drone) {
       const R = hubRect('vestiaire');
       const a = t * 0.25;
-      this.drone.position.set(R.cx + 2.5 + Math.cos(a) * 2.8, 1.7 + Math.sin(t * 2.1) * 0.08, R.cz - 0.5 + Math.sin(a) * 2.2);
+      this.drone.position.set(R.cx + 2.5 + Math.cos(a) * 2.8, 0, R.cz - 0.5 + Math.sin(a) * 2.2);
       const p = g.p.pos;
       const dx = p.x - this.drone.position.x;
       const dz = p.z - this.drone.position.z;
-      const target = Math.hypot(dx, dz) < 6 ? Math.atan2(-dx, -dz) : a + Math.PI;
+      // le drone (écran vers +z) fait face à l'opérateur proche, sinon au sens de sa ronde
+      const target = Math.hypot(dx, dz) < 6 ? Math.atan2(dx, dz) : Math.atan2(-Math.sin(a) * 2.8, Math.cos(a) * 2.2);
       this.drone.rotation.y += Math.atan2(Math.sin(target - this.drone.rotation.y), Math.cos(target - this.drone.rotation.y)) * Math.min(1, dt * 3);
     }
     // Varn : la projection grésille et suit l'opérateur du regard quand il approche de la table
@@ -684,6 +645,13 @@ export class Berceau {
       this.varn.rotation.y += (target - this.varn.rotation.y) * Math.min(1, dt * 1.5);
       this.varn.position.x = hubRect('tactique').cx + (Math.random() < 0.02 ? (Math.random() - 0.5) * 0.06 : 0);
     }
+    const eye = g.camera.position;
+    for (const o of this.cull) o.visible = (o.position.x - eye.x) ** 2 + (o.position.z - eye.z) ** 2 < 26 * 26;
+    // personnages modélisés : routines, regard vers l'opérateur, parole
+    tmpV.set(g.p.pos.x, 1.6, g.p.pos.z);
+    for (const n of Object.values(this.npcs)) n?.update(this.t, dt, tmpV);
+    for (const v of this.vats) v.update(this.t, dt, null);
+    for (const pr of this.props) pr.update?.(this.t, dt);
     // cibles : balancier amorti
     for (const tg of this.targets) {
       tg.vel += -tg.swing * 40 * dt - tg.vel * 4 * dt;
@@ -711,7 +679,27 @@ export class Berceau {
     if (!this.armed && Math.hypot(p.x - HUB_CAPSULE.x, p.z - HUB_CAPSULE.z) > 2.6) this.armed = true;
   }
 
+  /** Personnages du Berceau, par locuteur des scènes (pell, varn, intendance). */
+  private npcs: Partial<Record<'pell' | 'varn' | 'intendance', NpcModel>> = {};
+  /** Objets détaillés masqués au-delà de CULL m de la caméra (personnages, accessoires). */
+  private cull: THREE.Object3D[] = [];
+  /** Accessoires animés (écrans, diodes) du décor. */
+  private props: Prop[] = [];
+  /** Répliques en cours d'impression dans les cuves latérales. */
+  private vats: NpcModel[] = [];
+
+  /** Le personnage qui parle anime sa bouche (ou son écran) ; les autres se taisent. */
+  speak(who: string | null) {
+    for (const [id, n] of Object.entries(this.npcs)) n?.talk?.(id === who);
+  }
+
   dispose() {
+    for (const n of Object.values(this.npcs)) n?.dispose();
+    this.npcs = {};
+    for (const v of this.vats) v.dispose();
+    this.vats = [];
+    for (const pr of this.props) pr.dispose();
+    this.props = [];
     this.group.parent?.remove(this.group);
     this.mannequin?.dispose();
     for (const d of this.disposables) d.dispose();

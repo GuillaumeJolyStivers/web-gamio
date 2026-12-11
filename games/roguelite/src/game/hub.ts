@@ -68,7 +68,7 @@ export function hubZone(): ZoneDef {
     neon: '#7df9ff',
     neon2: '#ffb347',
     lamp: '#e6f3ff',
-    ambient: '#2b3747',
+    ambient: '#3c4a5e',
   };
 }
 

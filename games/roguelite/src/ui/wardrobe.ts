@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildAvatar, type AvatarModel } from '../game/avatar';
+import { buildAvatar, replicaSerial, type AvatarModel } from '../game/avatar';
 import type { Outfit } from '../data/outfits';
 import type { ClassId } from '../data/classes';
 
@@ -11,14 +11,16 @@ export class WardrobePreview {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
   private avatar: AvatarModel | null = null;
-  private yaw = 0.5;
-  private spin = 0.35;
+  yaw = 0.5;
+  spin = 0.35;
   private raf = 0;
   private drag: number | null = null;
   private t = 0;
   private last = performance.now();
 
   constructor(private canvas: HTMLCanvasElement) {
+    // accès de test (captures avant/après) : figer l'angle de l'aperçu
+    Object.assign(window as object, { __wardPreview: this });
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -56,12 +58,12 @@ export class WardrobePreview {
     this.drag = null;
   };
 
-  set(outfit: Outfit, classColor: string, cls?: ClassId) {
+  set(outfit: Outfit, classColor: string, cls?: ClassId, serial = replicaSerial(((window as unknown as { __game?: { meta: { runs: number } } }).__game?.meta.runs ?? 0) + 1)) {
     if (this.avatar) {
       this.scene.remove(this.avatar.root);
       this.avatar.dispose();
     }
-    this.avatar = buildAvatar(outfit, classColor, cls);
+    this.avatar = buildAvatar(outfit, classColor, cls, { serial });
     this.scene.add(this.avatar.root);
   }
 
@@ -81,9 +83,8 @@ export class WardrobePreview {
     }
     if (this.avatar) {
       this.avatar.root.rotation.y = this.yaw;
-      // respiration légère
-      this.avatar.body.position.y = Math.sin(this.t * 1.8) * 0.008;
-      this.avatar.arms.forEach((a, i) => (a.rotation.x = -0.15 + Math.sin(this.t * 1.8 + i) * 0.03));
+      // au repos : respiration, regard qui balaie, arme basse
+      this.avatar.animate(dt);
     }
     this.renderer.render(this.scene, this.camera);
   };

@@ -278,21 +278,10 @@ export class RunEvents {
     const outfit = DEFAULT_OUTFIT('juggernaut');
     // rouille et suie : l'armure est là depuis le premier contact
     outfit.colors = { head: '#2e3036', face: '#0a0b0e', body: '#1e2024', legs: '#2a2420', feet: '#0e0f12', armor: '#4a2e1e' };
-    const model = buildAvatar(outfit, '#ff6b3d', 'juggernaut');
+    const model = buildAvatar(outfit, '#ff6b3d', 'juggernaut', { serial: 'T-0001' });
     const glow = new THREE.MeshBasicMaterial({ color: COLORS.wreck });
     // assise, affaissée contre la paroi : jambes tendues, buste penché, tête basse, bras ballants
-    model.body.position.y = -0.64;
-    model.body.rotation.x = 0.3;
-    for (const [k, l] of model.legs.entries()) {
-      l.rotation.x = -1.45;
-      l.rotation.z = k ? -0.18 : 0.18;
-    }
-    for (const [k, a] of model.arms.entries()) {
-      a.rotation.x = 0.25;
-      a.rotation.z = k ? -0.25 : 0.25;
-    }
-    const head = model.body.children.find(c => c.position.y > 1.7);
-    if (head) head.rotation.x = 0.55;
+    model.pose('slump');
     model.root.scale.setScalar(1.15);
     g.add(model.root);
     // tissu vivant séché sur la coque

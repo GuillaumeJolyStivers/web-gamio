@@ -8,6 +8,8 @@ import { CLASSES } from './data/classes';
 import { buyNode } from './core/progression';
 import { flowField } from './world/levelgen';
 import { SECONDARY_WEAPONS } from './data/weapons';
+import { buildAvatar } from './game/avatar';
+import { DEFAULT_OUTFIT } from './data/outfits';
 
 const meta = loadMeta();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -65,4 +67,4 @@ window.addEventListener('pointerdown', unlock);
 window.addEventListener('keydown', unlock);
 
 // Accès debug pour les tests automatisés (tests/bot.mjs)
-Object.assign(window as object, { __game: game, __classes: CLASSES, __buyNode: buyNode, __flowField: flowField, __weapons: SECONDARY_WEAPONS, __music: music });
+Object.assign(window as object, { __game: game, __classes: CLASSES, __buyNode: buyNode, __flowField: flowField, __weapons: SECONDARY_WEAPONS, __music: music, __buildAvatar: buildAvatar, __outfit: DEFAULT_OUTFIT });

@@ -63,6 +63,8 @@ const ease = (x: number, k: 'lin' | 'doux' = 'doux') => (k === 'lin' ? x : x * x
 
 export class Cinematics {
   private run: Running | null = null;
+  /** Locuteur courant (pour animer la bouche ou l'écran du personnage) ; null en fin de réplique. */
+  onSpeak: ((who: string | null) => void) | null = null;
   private root: HTMLDivElement;
   private sub: HTMLDivElement;
   private fadeEl: HTMLDivElement;
@@ -175,6 +177,7 @@ export class Cinematics {
         this.sub.innerHTML = `<b style="color:${sp.color}">${sp.name}</b><span>${s.text}</span>`;
         this.sub.classList.add('on');
         ctx.dur = s.dur ?? Math.min(7, 1.6 + s.text.length * 0.045);
+        this.onSpeak?.(s.who);
         audio.play('ui', 0.25);
         break;
       }
@@ -222,6 +225,7 @@ export class Cinematics {
       case 'say':
         if (t >= (ctx.dur as number)) {
           this.sub.classList.remove('on');
+          this.onSpeak?.(null);
           return true;
         }
         return false;
@@ -258,6 +262,7 @@ export class Cinematics {
     cam.fov = r.prev.fov;
     cam.updateProjectionMatrix();
     g.state = r.prev.state === 'cinematic' ? 'playing' : r.prev.state;
+    this.onSpeak?.(null);
     if (g.viewModel) g.viewModel.root.visible = true;
     this.sub.classList.remove('on');
     this.root.classList.remove('on', 'bars');

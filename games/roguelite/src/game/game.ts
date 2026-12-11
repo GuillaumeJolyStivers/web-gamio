@@ -38,7 +38,7 @@ import { AFFIXES, Enemy, type Affix, type EnemyCtx } from './enemies';
 const AFFIX_LIST = Object.keys(AFFIXES) as Affix[];
 import { Projectiles } from './projectiles';
 import { Beams, DamageNumbers, Debris, Decals, FlashLights, Particles } from './fx';
-import { ViewModel } from './viewmodel';
+import { ViewModel, setSleeveColor } from './viewmodel';
 import { Hud } from '../ui/hud';
 import { Rng } from '../core/rng';
 
@@ -121,7 +121,7 @@ import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events'
 import { ROOM_THEMES } from '../data/themes';
 import { bossFor } from '../data/bosses';
 import { Ziplines } from './zipline';
-import { OUTFIT_PIECES } from '../data/outfits';
+import { DEFAULT_OUTFIT, OUTFIT_PIECES } from '../data/outfits';
 import { Coop, type NetPlayer } from './coop';
 import { finalizeStats } from '../core/stats';
 import { Tutorial } from '../ui/tutorial';
@@ -160,6 +160,8 @@ export class Game {
   private hubArrival: HubArrival = 'menu';
   private hubSpawn: { x: number; z: number; yaw: number } | null = null;
   private hubReport: EndReport | null = null;
+  /** Lampe frontale dans le Berceau (éteinte à l'arrivée). */
+  private hubLamp = false;
   /** Largage en cours (fondu avant le premier étage). */
   private hubLaunching = false;
   /** Ressources des vignettes posées à la main (libérées au changement d'étage). */
@@ -302,6 +304,7 @@ export class Game {
     }
     this.blobs = new ContactShadows(this.scene);
     this.cine = new Cinematics(this);
+    this.cine.onSpeak = who => this.berceau?.speak(who);
     this.echoes = new Echoes(this);
     this.flashlight = new THREE.SpotLight(0xdde8ff, 70, 30, 0.55, 0.6, 1.3);
     this.flashlight.position.set(0.15, -0.1, 0);
@@ -626,7 +629,8 @@ export class Game {
     this.hemi.color.set(z.ambient);
     this.hemi.groundColor.set('#050508');
     const blackout = plan.modifier?.id === 'blackout';
-    this.hemi.intensity = (z.ceiling ? 2.2 : 2.8) * (blackout ? 0.45 : 1);
+    // le Berceau est un vaisseau en service : éclairage clinique, plus franc que les sites corrompus
+    this.hemi.intensity = run.hub ? 3.6 : (z.ceiling ? 2.2 : 2.8) * (blackout ? 0.45 : 1);
     this.blackout = blackout;
     this.applyFlashlight();
     for (const l of this.lampLights) {
@@ -696,6 +700,10 @@ export class Game {
     this.trauma = 0;
     this.floorCores = 0;
 
+    // manche de la vue subjective : couleur de la tenue (blouse claire, armure Titan)
+    const of = this.meta.outfits?.[run.classId] ?? DEFAULT_OUTFIT(run.classId);
+    const ofShape = (id: string) => OUTFIT_PIECES.find(p => p.id === id)?.shape ?? '';
+    setSleeveColor(ofShape(of.pieces.armor).startsWith('power') ? of.colors.armor : ofShape(of.pieces.body) === 'lab' ? '#e4e6ea' : of.colors.body);
     this.viewModel = new ViewModel(this.cls.weapon, this.weaponGlow(this.cls.weapon));
     this.vmCamera.add(this.viewModel.root);
     this.hud.setGrenades(this.arsenal.grenades, this.arsenal.maxGrenades);
@@ -936,6 +944,7 @@ export class Game {
     if (!feature('hub')) return false;
     this.hubArrival = arrival;
     this.hubReport = report;
+    if (arrival !== 'switch') this.hubLamp = false;
     this.events.onHubEnter?.();
     this.run = { v: 1, classId, zone, floor: 0, seed: (Math.random() * 2 ** 31) | 0, hp: 1, implants: {}, stats: emptyRunStats(), hub: true };
     // retour d'extraction : la capsule ramène l'opérateur dans la salle tactique
@@ -1145,6 +1154,8 @@ export class Game {
       this.time += dt;
       this.cine.update(dt);
       this.visuals?.decor.update(this.time, dt, this.camera.position);
+      // les personnages du Berceau continuent de vivre (et parlent) pendant les scènes
+      this.berceau?.update(dt);
     } else if (this.state === 'menu') {
       this.updateMenuCamera(dt);
     }
@@ -1388,7 +1399,8 @@ export class Game {
 
   /** Lampe frontale : allumée ou éteinte selon le réglage (plus puissante en panne de courant). */
   applyFlashlight() {
-    const on = this.meta.settings.flashlight !== false;
+    // le Berceau est éclairé : lampe éteinte par défaut, sans toucher au réglage des runs
+    const on = this.run?.hub ? this.hubLamp : this.meta.settings.flashlight !== false;
     this.flashlight.intensity = on ? (this.blackout ? 120 : 70) : 0;
     this.flashlight.distance = this.blackout ? 38 : 30;
     document.body.classList.toggle('lamp-off', !on);
@@ -1396,11 +1408,15 @@ export class Game {
 
   toggleFlashlight() {
     const st = this.meta.settings;
-    st.flashlight = st.flashlight === false;
-    saveMeta(this.meta);
+    let on: boolean;
+    if (this.run?.hub) on = this.hubLamp = !this.hubLamp;
+    else {
+      on = st.flashlight = st.flashlight === false;
+      saveMeta(this.meta);
+    }
     this.applyFlashlight();
     audio.play('torch');
-    this.hud.notify(st.flashlight ? 'Lampe allumée' : 'Lampe éteinte', '#dde8ff', 1.2);
+    this.hud.notify(on ? 'Lampe allumée' : 'Lampe éteinte', '#dde8ff', 1.2);
   }
 
   update(dt: number) {

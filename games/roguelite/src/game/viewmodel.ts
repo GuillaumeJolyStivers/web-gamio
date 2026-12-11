@@ -10,6 +10,12 @@ import { audio } from '../core/audio';
 const D = 8; // densité de texture : une tuile de texture pour 12,5 cm
 const S = 0.62; // échelle de l'arme dans la vue
 
+/** Manche de la tenue en service (vue subjective raccord avec le modèle d'opérateur). */
+let SLEEVE = '#3a4458';
+export function setSleeveColor(c: string) {
+  SLEEVE = c;
+}
+
 // ---------------------------------------------------------------- textures partagées
 
 let TEX: Record<'metal' | 'polymer' | 'paint' | 'hazard' | 'wood', THREE.Texture> | null = null;
@@ -145,7 +151,7 @@ function prof(pts: [number, number][], width: number, holes: [number, number][][
   return g;
 }
 
-type Mat = 'glove' | 'metal' | 'dark' | 'paint' | 'paint2' | 'glow' | 'glass' | 'fluid' | 'brass' | 'shell' | 'hazard' | 'wood' | 'lens' | 'reticle' | 'scopeIn';
+type Mat = 'glove' | 'sleeve' | 'metal' | 'dark' | 'paint' | 'paint2' | 'glow' | 'glass' | 'fluid' | 'brass' | 'shell' | 'hazard' | 'wood' | 'lens' | 'reticle' | 'scopeIn';
 
 interface Palette {
   metal: number;
@@ -251,7 +257,9 @@ export class ViewModel {
     let m: THREE.Material;
     switch (key) {
       case 'metal': m = new THREE.MeshStandardMaterial({ map: T.metal, color: p.metal, roughness: 0.42, metalness: 0.55, flatShading: true }); break;
-      case 'glove': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: 0x7a6a58, roughness: 0.85, metalness: 0.05, flatShading: true }); break;
+      // gant sombre et manche de la tenue, comme sur le modèle d'opérateur
+      case 'glove': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: 0x464b55, roughness: 0.8, metalness: 0.1, flatShading: true }); break;
+      case 'sleeve': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: SLEEVE, roughness: 0.88, metalness: 0.02, flatShading: true }); break;
       case 'dark': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: p.dark, roughness: 0.75, metalness: 0.15, flatShading: true }); break;
       case 'scopeIn': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: p.dark, roughness: 0.75, metalness: 0.15, flatShading: true, side: THREE.DoubleSide }); break;
       case 'paint': m = new THREE.MeshStandardMaterial({ map: T.paint, color: p.paint, roughness: 0.6, metalness: 0.25, flatShading: true }); break;
@@ -335,8 +343,8 @@ export class ViewModel {
     P(bx(0.075, 0.03, 0.09), 'glove', 0, 0, 0);
     for (let k = 0; k < 4; k++) P(bx(0.015, 0.016, 0.055), 'glove', -0.027 + k * 0.018, 0.006, -0.065, 0.35);
     P(bx(0.018, 0.018, 0.05), 'glove', 0.045, 0.004, -0.02, 0, 0.6);
-    P(bx(0.068, 0.05, 0.05), 'paint', 0, -0.004, 0.065);
-    P(bx(0.06, 0.05, 0.26), 'dark', 0, -0.01, 0.21);
+    P(bx(0.082, 0.042, 0.05), 'glove', 0, -0.004, 0.065);
+    P(bx(0.07, 0.056, 0.26), 'sleeve', 0, -0.01, 0.21);
     // objet tenu : cartouche, obus ou cellule
     const big = this.kind === 'launcher';
     this.handShell = P(cz(big ? 0.022 : 0.012, big ? 0.022 : 0.012, big ? 0.08 : 0.05, 8), big ? 'brass' : 'shell', 0, 0.025, -0.07);

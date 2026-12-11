@@ -72,6 +72,14 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
   le gantelet se déploie en mitrailleuse rotative pendant 3 s (× puissance de capacité),
   la réponse aux ennemis volants. Clé de voûte *Inarrêtable* : ignore les projections.
 
+## Opérateurs et personnages (v2.0)
+Modèle d'opérateur articulé (`game/avatar.ts`) : squelette complet, volumes biseautés low-poly, usure
+peinte, matricule de la Réplique, liseré et détails lumineux de classe. L'arme est portée par le buste et
+tenue à deux mains (cinématique inverse) ; animation procédurale de marche, course, saut, visée et recul.
+Les personnages du Berceau (Pell, drone d'Intendance, projection de Varn, Répliques en cuve) suivent le
+contrat `game/npc/types.ts` (routine d'ambiance, regard vers l'opérateur, parole synchronisée sur les
+sous-titres des scènes). Outils partagés : `game/lowpoly.ts`.
+
 ## Vestiaire
 Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
 composée librement : tête, visage, corps, pantalon, chaussures, équipement, avec une couleur
