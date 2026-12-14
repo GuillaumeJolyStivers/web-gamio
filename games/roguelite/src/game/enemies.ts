@@ -64,6 +64,25 @@ const HITBOX_FIT: Record<string, Partial<KindDef>> = {
   'station:splitter': { bodyY: 1.0, bodyR: 0.9, headY: 1.0, headR: 0.3, headF: 0 },
   'colonie:splitter': { bodyY: 1.25, bodyR: 0.8, headY: 2.0, headR: 0.32, headF: 0.1 },
   'station:healer': { bodyY: 1.0, bodyR: 0.45, headY: 1.7, headR: 0.22, headF: 0 },
+  'cite:gunner': { headY: 2.0 },
+  'cite:flyer': { headR: 0.3 },
+  'cite:heavy': { bodyY: 1.7, headY: 2.7, headR: 0.38, headF: 0.1 },
+  'cite:kamikaze': { bodyY: 0.75, headF: 0.45 },
+  'cite:sniper': { headY: 2.3, headF: 0.2 },
+  'cite:shielder': { headY: 1.75, headF: 0.1 },
+  'cite:summoner': { bodyY: 1.2, headY: 1.7, headF: 0.3 },
+  'cite:mortar': { headY: 2.0, headR: 0.3, headF: 0 },
+  'cite:healer': { headY: 1.95 },
+  'cite:splitter': { headY: 1.8, headF: 0.3 },
+};
+
+/** Zones de touche des boss dont la silhouette s'écarte du gabarit (point faible = tête). */
+const BOSS_FIT: Record<string, Partial<KindDef>> = {
+  breach: { headY: 3.6, headF: 0.9, radius: 2.0 },
+  veilleuse: { bodyY: 2.8, bodyR: 1.1, headY: 5.1, headF: 0.4, headR: 0.6, radius: 1.5 },
+  archiviste: { radius: 2.6 },
+  macon: { headY: 4.2, headF: 1.0 },
+  ecoute: { bodyY: 3.2, bodyR: 2.4, headY: 3.4, headF: 0.2, headR: 1.0, radius: 2.6 },
 };
 
 export type Affix = 'blinde' | 'rapide' | 'volatile' | 'regen' | 'miroir';
@@ -77,10 +96,11 @@ export const AFFIXES: Record<Affix, { name: string; color: number; desc: string 
 };
 
 
-const BOSS_PATTERNS: Record<'station' | 'colonie' | 'ruche', BossPattern[]> = {
+const BOSS_PATTERNS: Record<'station' | 'colonie' | 'ruche' | 'cite', BossPattern[]> = {
   station: ['ring', 'laser', 'burst', 'drones', 'homing', 'laser', 'fan'],
   colonie: ['charge', 'mortar', 'fan', 'blades', 'charge', 'mortar', 'burst'],
   ruche: ['acid', 'larvae', 'burrow', 'ring', 'acid', 'burst', 'burrow'],
+  cite: ['rain', 'fan', 'ring', 'clones', 'laser', 'burst', 'rain'],
 };
 
 export interface EnemyCtx {
@@ -195,6 +215,8 @@ export class Enemy {
     // zones de touche des modèles propres à une zone (engins, créatures basses…)
     const fit = HITBOX_FIT[`${zone.style}:${kind}`];
     if (fit) this.def = { ...this.def, ...fit };
+    const bfit = bossDef ? BOSS_FIT[bossDef.model] : undefined;
+    if (bfit) this.def = { ...this.def, ...bfit };
     this.scale = elite && kind !== 'boss' ? 1.2 : 1;
     this.maxHp = this.hp = this.def.hp * hpMult * (elite && kind !== 'boss' ? 2.6 : 1);
     this.dmg = this.def.dmg * dmgMult * (elite && kind !== 'boss' ? 1.3 : 1);
@@ -216,7 +238,7 @@ export class Enemy {
     this.attackT = 0.5 + Math.random() * this.def.cd;
     this.name = kind === 'boss' ? bossDef?.name ?? zone.boss : zone.enemies[kind] ?? kind;
     if (elite && kind !== 'boss') this.name += ' (élite)';
-    this.shotColor = new THREE.Color(kind === 'boss' ? bossDef?.color ?? zone.neon2 : zone.style === 'ruche' ? '#9dff3a' : zone.style === 'colonie' ? '#ff7b2e' : '#ff2e6a');
+    this.shotColor = new THREE.Color(kind === 'boss' ? bossDef?.color ?? zone.neon2 : zone.style === 'ruche' ? '#9dff3a' : zone.style === 'colonie' ? '#ff7b2e' : zone.style === 'cite' ? '#9fd4ff' : '#ff2e6a');
   }
 
   get radius() {

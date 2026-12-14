@@ -412,6 +412,35 @@ Réalisé :
 - Événements, salles spéciales et objectifs adaptés.
 - *Fin* : bot sur 6 étages à plusieurs niveaux ; difficulté au-dessus de la Ruche.
 
+**Réalisé (masqué derrière `?dev=cite`) :**
+- Zone `cite` (La Cité Close) : difficulté 3,5 (Ruche 2,6), XP ×3,2 ; débloquée par le boss de l'étage 5 de
+  la Ruche (uniquement avec le drapeau tant que la 2.0 n'est pas livrée).
+- Quartiers (`data/cite.ts`), un par palier de 5 étages, annoncés à leur premier étage, chacun avec sa
+  palette et ses trois thèmes de salle : Rempart (brèche, chantier, chemin de ronde), Avenues Mortes
+  (avenue des réverbères, grande place, logis figés), Archives Vives (rayonnages, salle de lecture,
+  cristallerie), Forges du Puits (forge, cuves à Simulacres, atelier des maçons), Chœur (nef, margelle,
+  reliquaire).
+- Rendu : murs de grand appareil ivoire à frise de glyphes et veines de cristal, dallage, voûte de
+  caverne avec la ville verticale éclairée au loin et la lueur des puits, murs de 6,4 m couronnés d'une
+  corniche, tours percées de fenêtres allumées, passerelles de pierre au-dessus des rues étroites,
+  arches bâtisseuses. Nouveaux modèles : colonne cannelée, réverbère, rayonnage de mémoires, statue,
+  blocs, foreuse du forage 7, autel, terrasse, alvéoles, frise, lampes de mineurs, margelle de puits.
+- Dénivelés : disposition « terrasses » (hautes marches bâtisseuses à 1,15 m, on y monte d'un bond)
+  dans le chemin de ronde, les logis, l'atelier et la nef. Le moteur ne gère que deux hauteurs de sol :
+  les vrais étages superposés restent hors de portée sans refonte de la physique et de l'IA.
+- Bestiaire : 15 modèles propres (agents Sonnet 5.5, `game/cite/enemiesA.ts` et `enemiesB.ts`, contrat
+  `CiteKit` exporté par `enemyModels.ts`), hitbox ajustées, fiches du codex, projectiles bleu glacier.
+- 5 hôtes (`game/cite/bosses.ts`) : le Contremaître de la Brèche, la Veilleuse, le Cortex-Archiviste,
+  le Maître-Maçon, l'Écoute, avec présentation, transmissions, archives et zones de touche propres.
+- Missions (`game/citeMission.ts`) : étages 1 à 4, prélever un Cortex rampant (un Cortex est garanti ;
+  il lâche un noyau à ramasser, drapeau `cite:cortex`) ; étage 15, neutraliser l'Archiviste, le prélever
+  sur un traîneau (joueur ralenti), l'escorter jusqu'à l'ascenseur sous des vagues de Simulacres
+  (ascenseur verrouillé tant qu'il n'est pas pris ; drapeau `cite:archiviste`). En coopération,
+  l'Archiviste est extrait sans escorte. L'étude au laboratoire viendra avec la narration (étape 5).
+- Son : deux pistes (« Réverbères pour personne », ambient ; « Soixante-quatre impulsions », combat),
+  nappe grave et signal du puits (64 impulsions régulières) dans l'ambiance.
+- Journaux, succès (« Derrière le mur », « Archiviste ») et deux couleurs (ivoire, bleu glacier).
+
 #### Étape 5 — Narration environnementale (toutes les zones)
 - **Échos de la Dérive** : elle rejoue en hologrammes électriques les derniers instants qu'elle a lus
   (fidèle au canon) ; 6 à 8 par zone, collectionnés au codex.

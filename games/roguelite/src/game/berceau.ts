@@ -9,7 +9,7 @@ import { buildAvatar, replicaSerial, type AvatarModel } from './avatar';
 import { DEFAULT_OUTFIT } from '../data/outfits';
 import { CLASSES, classById } from '../data/classes';
 import { ARTIFACTS } from '../data/artifacts';
-import { ZONES } from '../data/zones';
+import { ZONES, visibleZones } from '../data/zones';
 import { audio } from '../core/audio';
 import type { NpcModel } from './npc/types';
 import { buildDrone } from './npc/drone';
@@ -359,8 +359,9 @@ export class Berceau {
       orbit.rotation.x = Math.PI / 2 - 0.25;
       planet.add(orbit);
       // marqueurs des zones débloquées (ambre) ou verrouillées (rouge)
-      ZONES.forEach((z, k) => {
-        const a = (k / ZONES.length) * Math.PI * 2 + 0.6;
+      const zones = visibleZones();
+      zones.forEach((z, k) => {
+        const a = (k / zones.length) * Math.PI * 2 + 0.6;
         const ok = meta.unlocked.includes(z.id);
         const mk = new THREE.Mesh(T(new THREE.OctahedronGeometry(0.11)), ok ? M.amber : M.red);
         mk.position.set(Math.cos(a) * 1.08, Math.sin(k * 1.7) * 0.5, Math.sin(a) * 1.08);

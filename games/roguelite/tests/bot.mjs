@@ -56,7 +56,7 @@ for (let r = 0; r < opts.runs; r++) {
     prog.level = o.level;
     prog.ranks = {};
     prog.spec = o.level >= 3 ? 0 : -1;
-    g.meta.unlocked = ['station', 'colonie', 'ruche'];
+    g.meta.unlocked = ['station', 'colonie', 'ruche', 'cite'];
     g.meta.settings.ziplines = o.zip;
     return { ok: true };
   }, opts);

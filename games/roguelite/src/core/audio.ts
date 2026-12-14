@@ -394,7 +394,7 @@ export class Audio {
     out.gain.linearRampToValueAtTime(0.14, ctx.currentTime + 2);
     out.connect(this.master);
     const nodes: AudioScheduledSourceNode[] = [];
-    const base = style === 'ruche' ? 41 : style === 'colonie' ? 49 : 55;
+    const base = style === 'ruche' ? 41 : style === 'colonie' ? 49 : style === 'cite' ? 35 : 55;
     for (const mul of [1, 1.5, 2.01]) {
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
@@ -427,6 +427,33 @@ export class Audio {
     src.connect(f).connect(g).connect(out);
     src.start();
     nodes.push(src);
+    // Cité : le signal qui monte du puits, une impulsion grave et régulière (cloche lointaine)
+    if (style === 'cite') {
+      const pulse = ctx.createOscillator();
+      pulse.type = 'sine';
+      pulse.frequency.value = 73.4;
+      const pg = ctx.createGain();
+      pg.gain.value = 0;
+      const echo = ctx.createDelay(1.5);
+      echo.delayTime.value = 0.9;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.35;
+      pulse.connect(pg);
+      pg.connect(out);
+      pg.connect(echo).connect(fb).connect(echo);
+      fb.connect(out);
+      // 64 impulsions par cycle, puis un silence ; programmées à l'avance (cycle de ~90 s)
+      const t0 = ctx.currentTime + 3;
+      for (let c = 0; c < 6; c++)
+        for (let k = 0; k < 64; k++) {
+          const t = t0 + c * 90 + k * 1.1;
+          pg.gain.setValueAtTime(0, t);
+          pg.gain.linearRampToValueAtTime(0.5, t + 0.02);
+          pg.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+        }
+      pulse.start();
+      nodes.push(pulse);
+    }
     this.ambient = {
       stop: () => {
         const t = ctx.currentTime;

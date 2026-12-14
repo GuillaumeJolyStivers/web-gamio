@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import type { EnemyKind } from '../world/levelgen';
 import type { ZoneDef } from '../data/zones';
 import { edgeWear, grain, pixelTexture, ps1 } from '../core/retro';
+import { CITE_A, buildCiteEnemyA } from './cite/enemiesA';
+import { buildCiteEnemyB } from './cite/enemiesB';
+import { CITE_BOSSES, buildCiteBoss } from './cite/bosses';
 
 // Modèles low-poly des ennemis, façon PS1 : textures en gros pixels par zone,
 // silhouettes articulées (humanoïdes, araignées, drones, créatures), sommets calés.
@@ -14,7 +17,47 @@ export interface EnemyModel {
   spinners: THREE.Object3D[];
   muzzle: THREE.Object3D;
   materials: THREE.MeshStandardMaterial[];
+  /** Autres matériaux propres au modèle (faisceaux, halos…), libérés avec lui. */
+  others?: THREE.Material[];
   glowMat: THREE.MeshBasicMaterial;
+}
+
+/**
+ * Boîte à outils passée aux constructeurs de modèles de la Cité (fichiers cite/*.ts).
+ * Tout ce qui est ajouté à `body` (ou à `root`) est affiché ; les groupes poussés dans
+ * `legs` et `arms` sont animés en rotation x, ceux de `spinners` tournent en z.
+ */
+export interface CiteKit {
+  THREE: typeof THREE;
+  mesh: typeof mesh;
+  box: typeof box;
+  sph: typeof sph;
+  cyl: typeof cyl;
+  cone: typeof cone;
+  ico: typeof ico;
+  oct: typeof oct;
+  tor: typeof tor;
+  blob: typeof blob;
+  root: THREE.Group;
+  body: THREE.Group;
+  legs: THREE.Object3D[];
+  arms: THREE.Object3D[];
+  spinners: THREE.Object3D[];
+  muzzle: THREE.Object3D;
+  /** Pierre ivoire (corps), basalte veiné (sombre), or pâle (garnitures), lueur bleu glacier. */
+  mat: THREE.MeshStandardMaterial;
+  dark: THREE.MeshStandardMaterial;
+  trim: THREE.MeshStandardMaterial;
+  glowMat: THREE.MeshBasicMaterial;
+  /** Matériaux supplémentaires créés par le modèle (passés en ps1 et libérés avec lui). */
+  extra: THREE.Material[];
+  leg(x: number, z: number, len: number, r: number, m?: THREE.Material): THREE.Group;
+  leg2(x: number, len: number, r: number): THREE.Group;
+  arm(x: number, y: number, len: number, r: number, forward?: number): THREE.Group;
+  humanoid(o: { head: 'visor' | 'mask' | 'helmet' | 'hood' | 'infected'; hip?: number; width?: number; pads?: boolean; pack?: boolean; hunch?: number }): { torso: THREE.Group; torsoY: number; hip: number };
+  yspin(g: THREE.Group): void;
+  add(o: THREE.Object3D, parent?: THREE.Object3D): THREE.Object3D;
+  elite: boolean;
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -59,7 +102,7 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, r
 
 // ---------------------------------------------------------------- textures par zone
 
-type Style = 'station' | 'colonie' | 'ruche';
+type Style = 'station' | 'colonie' | 'ruche' | 'cite';
 const texCache = new Map<string, THREE.Texture>();
 function tex(style: Style, part: 'body' | 'dark' | 'trim'): THREE.Texture {
   const key = `${style}:${part}`;
@@ -144,6 +187,63 @@ function tex(style: Style, part: 'body' | 'dark' | 'trim'): THREE.Texture {
       g.fillRect(0, 6, s, 2);
       grain(g, s, r, 0.15);
     }, 33);
+  } else if (style === 'cite') {
+    if (part === 'body')
+      t = pixelTexture(32, (g, s, r) => {
+        // pierre ivoire taillée : assises, glyphes gravés, fines fêlures
+        g.fillStyle = '#e6dcc6';
+        g.fillRect(0, 0, s, s);
+        g.fillStyle = 'rgba(70,55,35,0.28)';
+        g.fillRect(0, 15, s, 1);
+        g.fillRect(9, 0, 1, 15);
+        g.fillRect(23, 16, 1, 16);
+        g.fillStyle = 'rgba(255,255,255,0.3)';
+        g.fillRect(0, 16, s, 1);
+        g.fillStyle = 'rgba(60,50,40,0.45)';
+        for (let k = 0; k < 4; k++) {
+          const x = 13 + (k % 2) * 6;
+          const y = 3 + Math.floor(k / 2) * 6;
+          g.fillRect(x, y, 4, 1);
+          g.fillRect(x + (k % 3), y, 1, 4);
+        }
+        for (let k = 0; k < 2; k++) {
+          g.fillStyle = 'rgba(40,30,20,0.25)';
+          let x = Math.floor(r() * s);
+          for (let y = 18; y < s; y++) {
+            x += Math.floor(r() * 3) - 1;
+            g.fillRect(x, y, 1, 1);
+          }
+        }
+        edgeWear(g, s, r, 'rgba(255,250,235,0.25)');
+        grain(g, s, r, 0.07);
+      }, 51);
+    else if (part === 'dark')
+      t = pixelTexture(32, (g, s, r) => {
+        // basalte sombre veiné de cristal blanc (la Dérive, ici minérale)
+        g.fillStyle = '#7c7a76';
+        g.fillRect(0, 0, s, s);
+        for (let k = 0; k < 3; k++) {
+          let x = r() * s;
+          let y = 0;
+          g.fillStyle = 'rgba(225,240,255,0.55)';
+          while (y < s) {
+            g.fillRect(Math.floor(x), Math.floor(y), 1, 1);
+            x += (r() - 0.5) * 2.2;
+            y += 0.8;
+          }
+        }
+        grain(g, s, r, 0.12);
+      }, 52);
+    else t = pixelTexture(16, (g, s, r) => {
+      // or pâle ciselé
+      g.fillStyle = '#e8d29a';
+      g.fillRect(0, 0, s, s);
+      g.fillStyle = 'rgba(90,60,20,0.45)';
+      for (let x = 1; x < s; x += 4) g.fillRect(x, 3, 2, 1), g.fillRect(x + 1, 11, 2, 1);
+      g.fillStyle = 'rgba(255,255,240,0.5)';
+      g.fillRect(0, 7, s, 1);
+      grain(g, s, r, 0.1);
+    }, 53);
   } else {
     if (part === 'body')
       t = pixelTexture(32, (g, s, r) => {
@@ -194,9 +294,10 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
     station: { body: 0x9aa4b6, dark: 0x3a4250, trim: 0xffffff, glow: kind === 'flyer' ? 0xff3355 : 0xff2e88 },
     colonie: { body: 0xa8865e, dark: 0x4a3a2c, trim: 0xffffff, glow: 0xffae35 },
     ruche: { body: 0x4a6e56, dark: 0x1c2c22, trim: 0xffffff, glow: 0x39ff9f },
+    cite: { body: 0xd8cdb4, dark: 0x4c4a46, trim: 0xf0d9a0, glow: 0x8fc6ff },
   }[style];
   const glowColor = elite && kind !== 'boss' ? 0xffd400 : kind === 'boss' ? new THREE.Color(zone.neon2).getHex() : palette.glow;
-  const metal = style === 'ruche' ? 0.05 : 0.5;
+  const metal = style === 'ruche' ? 0.05 : style === 'cite' ? 0.12 : 0.5;
   const mat = ps1(new THREE.MeshStandardMaterial({ map: tex(style, 'body'), color: palette.body, roughness: 0.55, metalness: metal, flatShading: true }));
   const dark = ps1(new THREE.MeshStandardMaterial({ map: tex(style, 'dark'), color: palette.dark, roughness: 0.7, metalness: metal * 0.6, flatShading: true }));
   const trim = ps1(new THREE.MeshStandardMaterial({ map: tex(style, 'trim'), color: palette.trim, roughness: 0.6, metalness: 0.2, flatShading: true }));
@@ -327,7 +428,15 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
     return { torso, torsoY, hip };
   };
 
-  if (kind === 'rusher') {
+  const kit: CiteKit = {
+    THREE, mesh, box, sph, cyl, cone, ico, oct, tor, blob,
+    root, body, legs, arms, spinners, muzzle, mat, dark, trim, glowMat, extra,
+    leg, leg2, arm, humanoid, yspin, add, elite,
+  };
+  if (style === 'cite' && kind !== 'boss') {
+    if (CITE_A.has(kind)) buildCiteEnemyA(kind, kit);
+    else buildCiteEnemyB(kind, kit);
+  } else if (kind === 'rusher') {
     if (style === 'ruche') {
       // larve fouisseuse : segments chitineux, mandibules, épines dorsales
       for (let s = 0; s < 5; s++) {
@@ -997,11 +1106,13 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
     muzzle.position.set(0, 1.4, 0.9);
   } else {
     // BOSS : un modèle par hôte de la Dérive
-    const model = bossModel ?? (style === 'station' ? 'iris' : style === 'colonie' ? 'harvester' : 'matrone');
+    const model = bossModel ?? (style === 'station' ? 'iris' : style === 'colonie' ? 'harvester' : style === 'cite' ? 'breach' : 'matrone');
     const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false });
     extra.push(glass);
     muzzle.position.set(0, 3, 1.4);
-    if (model === 'iris') {
+    if (CITE_BOSSES.has(model)) {
+      buildCiteBoss(model, kit);
+    } else if (model === 'iris') {
       // Superviseur IRIS : noyau à facettes, œil, anneaux, panneaux orbitaux
       body.add(mesh(ico(1.3, 1), mat, 0, 3, 0));
       body.add(mesh(ico(1.36, 0), dark, 0, 3, 0)).scale.set(1, 1, 0.6);
@@ -1348,10 +1459,14 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
     root.add(aura);
     spinners.push(aura);
   }
-  return { root, body, legs, arms, spinners, muzzle, materials: [mat, dark, trim, ...extra.map(m => ps1(m) as THREE.MeshStandardMaterial)], glowMat };
+  // matériaux supplémentaires : seuls les matériaux standard (canal émissif) clignotent à l'impact
+  const std = extra.filter((m): m is THREE.MeshStandardMaterial => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial === true);
+  const others = extra.filter(m => !std.includes(m as THREE.MeshStandardMaterial));
+  return { root, body, legs, arms, spinners, muzzle, materials: [mat, dark, trim, ...std.map(m => ps1(m) as THREE.MeshStandardMaterial)], others: others.map(m => ps1(m)), glowMat };
 }
 
 export function disposeEnemyModel(m: EnemyModel) {
   for (const mat of m.materials) mat.dispose();
+  for (const mat of m.others ?? []) mat.dispose();
   m.glowMat.dispose();
 }

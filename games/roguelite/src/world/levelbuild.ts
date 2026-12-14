@@ -7,6 +7,7 @@ import { crateTexture, floorTexture, glowSprite, overlayTexture, skyTexture, wal
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { themeById, type RoomTheme } from '../data/themes';
 import { buildGore } from './gore';
+import { buildCiteWalls } from './citeWalls';
 import { archModel, centerModel, crateModel, pillarModel, propModel, propTextures, type MatKey, type Part } from './props';
 
 export interface LevelVisuals {
@@ -66,7 +67,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   } else {
     // ciel de surface
     // ciel en arrière-plan de scène : jamais coupé par le plan lointain de la caméra
-    sky = track(skyTexture(zone.sky, zone.fog, seed));
+    sky = track(skyTexture(zone.sky, zone.fog, seed, zone.style));
     // terrain extérieur
     const outGeo = track(new THREE.PlaneGeometry(W * 6, H * 6, 40, 40));
     outGeo.rotateX(-Math.PI / 2);
@@ -79,7 +80,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
       pos.setY(k, hgt);
     }
     outGeo.computeVertexNormals();
-    const outMat = track(new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 1, flatShading: true }));
+    const outMat = track(new THREE.MeshStandardMaterial({ color: zone.style === 'cite' ? 0x24221e : 0x3a2418, roughness: 1, flatShading: true }));
     const out = new THREE.Mesh(outGeo, outMat);
     out.position.set(W / 2, -0.02, H / 2);
     group.add(out);
@@ -104,15 +105,22 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   wallGeo.translate(0, 0.5, 0);
   // UV : répéter verticalement selon la hauteur
   const walls = new THREE.InstancedMesh(wallGeo, wallMat, visibleWalls.length);
+  const wallHeights = new Float32Array(visibleWalls.length);
   visibleWalls.forEach((c, k) => {
     let hgt = wallH;
     if (zone.style === 'colonie') hgt = wallH * (0.85 + rng.next() * 0.9);
+    // Cité : la plupart des murs sont des façades ; certaines montent en tours (la ville verticale)
+    else if (zone.style === 'cite') hgt = wallH * (rng.chance(0.14) ? 1.6 + rng.next() * 1.6 : 1 + rng.next() * 0.25);
+    wallHeights[k] = hgt;
     tmpS.set(1, hgt, 1);
     tmpP.set((c.i + 0.5) * CELL, 0, (c.j + 0.5) * CELL);
     tmpM.compose(tmpP, tmpQ.identity(), tmpS);
     walls.setMatrixAt(k, tmpM);
   });
   group.add(walls);
+
+  // Cité : corniche massive au sommet de chaque mur, fenêtres éclairées sur les tours
+  if (zone.style === 'cite') buildCiteWalls(level, group, visibleWalls, wallHeights, wallH, zone, rng, track);
 
   // Ruche : rochers organiques en saillie le long des murs
   if (zone.style === 'ruche') {
@@ -379,7 +387,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const lampAnchors: THREE.Vector3[] = [];
   const lampColors: THREE.Color[] = [];
   const lampMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  const lampGeo = zone.style === 'ruche'
+  const lampGeo = zone.style === 'ruche' || zone.style === 'cite'
     ? track(new THREE.SphereGeometry(0.35, 8, 6))
     : track(new THREE.BoxGeometry(1.6, 0.1, 0.5));
   const lamps = new THREE.InstancedMesh(lampGeo, lampMat, level.lights.length);

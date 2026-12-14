@@ -179,6 +179,7 @@ export interface RunSave {
   looted?: number[]; // étages dont l'artefact a déjà été pris
   pacts?: string[]; // pactes de l'autel maudit
   tierClaimed?: number; // dernier palier dont le bonus a été versé
+  citeSample?: boolean; // Cité : échantillon de Cortex prélevé pendant cette run
   secondary?: { id: string; level: number; ammo: number; reserve: number } | null;
   grenades?: number;
   /** v2.0 : « étage » du Berceau (hub) ; jamais sauvegardé comme run en cours. */
@@ -200,7 +201,7 @@ function defaultMeta(): MetaSave {
     artifacts: {},
     cores: 0,
     unlocked: ['station'],
-    best: { station: 0, colonie: 0, ruche: 0 },
+    best: { station: 0, colonie: 0, ruche: 0, cite: 0 },
     bestScore: 0,
     runs: 0,
     settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicCalm: 'auto', musicCombat: 'auto', ziplines: true, gfx: { ...DEFAULT_GFX }, flashlight: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },

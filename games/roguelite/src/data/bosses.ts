@@ -17,7 +17,8 @@ export type BossPattern =
 export type BossModel =
   | 'iris' | 'surgeon' | 'choir' | 'loader' | 'archive'
   | 'harvester' | 'governor' | 'twins' | 'driller' | 'beacon'
-  | 'matrone' | 'firsthost' | 'architect' | 'voice' | 'eye';
+  | 'matrone' | 'firsthost' | 'architect' | 'voice' | 'eye'
+  | 'breach' | 'veilleuse' | 'archiviste' | 'macon' | 'ecoute';
 
 export interface BossDef {
   id: string;
@@ -219,6 +220,67 @@ export const BOSSES: BossDef[] = [
     archive: {
       title: 'Relevé de profondeur — puits central',
       text: 'Sonde perdue à 9 km sous la croûte de Thessa-IV, toujours dans un tissu vivant. Battements réguliers mesurés plus bas encore. Analyse des colonies prélevées : structure répétée à l\'identique, séquences de correction d\'erreurs, une même signature dans chaque cellule. Ces organismes ne sont pas nés ici : ils ont été fabriqués. Par qui, et dans quel but : inconnu. [FIN DES DONNÉES DISPONIBLES]',
+    },
+  },
+  // ------------------------------------------------------------ La Cité Close
+  {
+    id: 'breche', zone: 'cite', name: 'Le Contremaître de la Brèche', title: 'Celui qui a donné l\'ordre de percer', model: 'breach',
+    patterns: ['charge', 'rain', 'fan', 'burst', 'charge', 'mortar'], hp: 1, speed: 0.9, minions: ['rusher', 'gunner'], color: '#ffae35',
+    intro: 'La foreuse tourne encore. Le chef d\'équipe est toujours aux commandes.',
+    lore: 'Le chef d\'équipe du forage 7. Il a fait percer le mur du fond du puits ; la Dérive l\'a fondu à sa machine, dans la maçonnerie qu\'il venait d\'ouvrir.',
+    tip: 'Charge en ligne droite avec la foreuse, fait pleuvoir des gravats et arrose en éventail. Restez de biais, jamais dans l\'axe du foret.',
+    phases: ['« On a entendu un écho. Un écho, dans du granit plein. »', '« Perce, j\'ai dit. Perce ! Il y a de la lumière de l\'autre côté ! »'],
+    archive: {
+      title: 'Journal de forage — puits 7, passe 212',
+      text: 'Profondeur 9 214 m. Le trépan a traversé 40 cm de granit et débouché dans le vide. Le mur sonnait creux. Derrière, il y avait des rues. Pavées. Éclairées. Mes gars voulaient remonter. J\'ai fait élargir. C\'est moi qui ai dit qu\'une ville, c\'était une prime.',
+    },
+  },
+  {
+    id: 'veilleuse', zone: 'cite', name: 'La Veilleuse', title: 'Elle rallume les réverbères pour des morts', model: 'veilleuse',
+    patterns: ['ring', 'homing', 'nova', 'laser', 'ring', 'burst'], hp: 1.05, speed: 0.7, minions: ['flyer', 'healer'], color: '#dfe8ff',
+    intro: 'Une silhouette immense passe de réverbère en réverbère. Elle ne vous regarde pas.',
+    lore: 'Une Bâtisseuse préservée. Chaque soir, depuis la chute, elle allume les réverbères des Avenues Mortes pour une ville qui ne rentrera pas.',
+    tip: 'Ses lanternes en orbite deviennent des orbes guidés ; anneaux lents et onde en couronne. Les Lanternes errantes la soutiennent : abattez-les d\'abord.',
+    phases: ['« … » (elle rallume une lanterne que vous avez éteinte)', '(elle se retourne vers vous pour la première fois)'],
+    archive: {
+      title: 'Souvenir non humain — fragment 1',
+      text: 'Le premier souvenir qui n\'est pas humain. Pas de mots : des couleurs, une chaleur, une rue en pente qui descend vers le puits. Des petits qui courent. Une main trop longue qui allume une lampe, puis la suivante. La lumière monte du puits, régulière, et personne n\'a peur. C\'est une journée ordinaire. La dernière.',
+    },
+  },
+  {
+    id: 'archiviste', zone: 'cite', name: 'Le Cortex-Archiviste', title: 'Il vous lit pendant que vous tirez', model: 'archiviste',
+    patterns: ['laser', 'clones', 'homing', 'ring', 'drones', 'laser', 'clones'], hp: 1.15, speed: 0.15, minions: ['summoner', 'cloaker'], color: '#8fc6ff',
+    intro: 'Au cœur des Archives Vives, un bio-ordinateur géant ouvre son œil-lecteur.',
+    lore: 'Le plus grand des Cortex : il catalogue les mémoires volées. La Corporation le veut vivant. Neutralisez-le, puis escortez-le jusqu\'à l\'ascenseur.',
+    tip: 'Balayage du lecteur, copies de vous-même (Mimes) et Cortex en renfort. À 0 PV il s\'effondre : prélevez-le et ramenez-le à l\'ascenseur sous le feu.',
+    phases: ['« Matricule lu. Souvenirs : quarante-deux morts. Aucune ne vous appartient. »', '« Vous aussi, vous êtes une copie. Qui vous a imprimé ? Qui m\'a imprimé ? »'],
+    archive: {
+      title: 'Catalogue des Archives Vives — index partiel',
+      text: 'Des millions de fiches. Colons, équipage de Kessler-9, opérateurs, Bâtisseurs. Puis des entrées qui ne sont ni humaines ni bâtisseuses : des perceptions sans yeux, des distances mesurées en impulsions, une mémoire de froid absolu entre deux étoiles. Le catalogue a été commencé bien avant la chute de la Cité. Les Cortex ne collectionnent pas pour eux. Ils archivent pour quelqu\'un.',
+    },
+  },
+  {
+    id: 'macon', zone: 'cite', name: 'Le Maître-Maçon', title: 'Il a muré la ville avec son peuple', model: 'macon',
+    patterns: ['rain', 'charge', 'mortar', 'blades', 'ring', 'rain'], hp: 1.2, speed: 0.85, minions: ['heavy', 'shielder'], color: '#f0d9a0',
+    intro: 'Le dernier maçon de la Cité est encore à l\'ouvrage. Le mur n\'est pas fini.',
+    lore: 'Quand la Dérive a retourné leur peuple, les derniers maçons ont scellé les niveaux supérieurs de l\'intérieur. Lui a posé la dernière pierre.',
+    tip: 'Fait tomber des blocs (cercles au sol), charge et frappe en arc avec son marteau. Les Colosses de façade le protègent ; bougez entre les impacts.',
+    phases: ['« Une pierre, puis une autre. On ne mure pas une ville en un jour. »', '« Nous l\'avons murée avec nous. Ce n\'est pas à nous qu\'il fallait la cacher. »'],
+    archive: {
+      title: 'Inscription du dernier bloc — traduction de Pell',
+      text: '« Nous l\'avons murée avec nous. Ce n\'est pas à nous qu\'il fallait la cacher. » Pell a mis trois nuits à traduire la phrase. Le dernier glyphe n\'est pas un mot : c\'est une flèche, gravée vers le bas. Vers le puits. Ce qu\'ils cachaient n\'était pas en haut. Ce qu\'ils cachaient, c\'était eux-mêmes, à ce qui écoute en dessous.',
+    },
+  },
+  {
+    id: 'ecoute', zone: 'cite', name: 'L\'Écoute', title: 'Le Cortex enroulé autour du puits', model: 'ecoute',
+    patterns: ['nova', 'laser', 'rain', 'homing', 'ring', 'drones', 'nova'], hp: 1.35, speed: 0.1, minions: ['healer', 'splitter'], color: '#b8a0ff',
+    intro: 'Soixante-quatre impulsions. Un silence. Soixante-quatre impulsions.',
+    lore: 'Un Cortex colossal enroulé autour du puits central. Il ne donne pas d\'ordres : il relaie ce qui monte d\'en bas.',
+    tip: 'Ondes concentriques au rythme du signal, balayage, pluie de frappes et orbes guidés. Il ne bouge pas : utilisez les piliers du Chœur.',
+    phases: ['« Ce qui monte du puits n\'est pas un ordre. »', '« … c\'est une réponse. » (le signal s\'interrompt)'],
+    archive: {
+      title: 'Transcription du signal — puits central',
+      text: 'Pell a aligné les 64 impulsions sur l\'en-tête des paquets que la Dérive envoyait depuis Kessler-9. Identiques. Ce qui monte du puits n\'est pas un ordre adressé aux Cortex. C\'est une réponse. Quelqu\'un, en bas, répond à tout ce que la Dérive lui envoie depuis des siècles : nos souvenirs, ceux des colons, ceux des Bâtisseurs. Ce qui est en bas sait tout ce que nous savons. Et cela fait des siècles qu\'il écoute.',
     },
   },
 ];

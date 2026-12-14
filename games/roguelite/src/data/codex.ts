@@ -207,6 +207,24 @@ export const BESTIARY: Record<ZoneId, Partial<Record<EnemyKind, BeastEntry>>> = 
       tip: 'Sa mort libère des larves : gardez une grenade pour finir le groupe.',
     },
   },
+  cite: {
+    rusher: { lore: 'Simulacre coureur : copie de colon façonnée en os et en tissu blanc par un Cortex. Les membres sont trop longs : le moule venait d\'un souvenir.', tip: 'Court à quatre pattes et arrive en ligne droite. Reculez en tirant ; sa tête basse est une cible facile.' },
+    gunner: { lore: 'Sentinelle bâtisseuse : automate ancien réanimé par la Dérive. Sa tête est une lanterne ; elle garde encore des rues vides.', tip: 'Tire des éclats de pierre. La lanterne s\'illumine avant chaque tir : visez-la, c\'est sa tête.' },
+    flyer: { lore: 'Lanterne errante : un réverbère arraché à son socle, qui flotte et balaie les rues de son rayon.', tip: 'Ses orbes lents vous suivent : déplacez-vous en travers. Fragile, mais toujours en hauteur.' },
+    heavy: { lore: 'Colosse de façade : statue de Bâtisseur arrachée au mur où elle était sculptée. Le dos est encore plat de maçonnerie.', tip: 'Lent et très résistant. Gardez vos distances, visez le visage au-dessus des mains de pierre.' },
+    kamikaze: { lore: 'Pèlerin : un Bâtisseur momifié qui se précipite vers vous en s\'embrasant de lumière froide.', tip: 'Explose au contact. Abattez-le de loin ; ne le laissez jamais atteindre un groupe.' },
+    sniper: { lore: 'Guetteur du Rempart : un long cou articulé, une tête-lentille, une patience de pierre.', tip: 'Le trait lumineux annonce le tir. Sortez de sa ligne ; sa tête est très haut, au bout du cou.' },
+    shielder: { lore: 'Gardien d\'archive : il porte une dalle gravée arrachée aux Archives Vives, et ne recule pas.', tip: 'La dalle arrête les tirs de face. Contournez-le ou utilisez explosions et grenades.' },
+    summoner: { lore: 'Cortex rampant : petit bio-ordinateur de cristal branché sur un fragment de machine bâtisseuse. Il imprime des Simulacres.', tip: 'Priorité absolue : il fait apparaître des coureurs tant qu\'il vit. Pell en veut un échantillon.' },
+    charger: { lore: 'Palanquin : litière processionnelle sur six pattes. Personne n\'est assis dessous.', tip: 'S\'arrête, puis charge en ligne droite. Esquivez sur le côté au dernier moment.' },
+    leaper: { lore: 'Gargouille : sculpture de corniche que la Dérive a fait descendre des toits.', tip: 'Bondit de plusieurs mètres. Reculez au moment du saut, puis frappez à l\'atterrissage.' },
+    mortar: { lore: 'Encensoir : grand brûle-parfum bâtisseur, qui projette en cloche des globes de Dérive cristalline.', tip: 'Les impacts sont annoncés au sol. Ne restez pas immobile et approchez-le : il est lent.' },
+    healer: { lore: 'Cantor : il chante le signal qui monte du puits, et les Simulacres se réparent en l\'écoutant.', tip: 'Soigne ses alliés à distance. Faites-le taire en premier.' },
+    swarm: { lore: 'Glyphes vivants : des signes gravés qui se sont détachés des murs et tournent en nuée.', tip: 'Petits, rapides et nombreux. Explosions et rebonds d\'arc les dispersent.' },
+    cloaker: { lore: 'Mime : un Simulacre translucide qui a pris la silhouette d\'un opérateur. Lequel ? Il ne s\'en souvient pas.', tip: 'Presque invisible tant qu\'il est loin. Écoutez ses pas et tirez dès qu\'il se dévoile.' },
+    splitter: { lore: 'Mosaïque : un corps de tesselles assemblées. Brisée, elle libère des Glyphes vivants.', tip: 'Préparez-vous à l\'essaim qui sort à sa mort : gardez une grenade ou une explosion.' },
+    boss: { lore: 'Les cinq hôtes de la Cité Close : le Contremaître, la Veilleuse, l\'Archiviste, le Maître-Maçon et l\'Écoute.', tip: 'Un hôte tous les cinq étages. Renforts à 66 % et 33 % de PV.' },
+  },
 };
 
 export const ARTIFACT_LORE: Record<string, string> = {

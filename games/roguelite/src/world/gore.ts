@@ -9,7 +9,7 @@ import { wallFaces } from './decor';
 // Avec parcimonie dans la plupart des salles ; les cantines et salles de contrôle, où la
 // Dérive a frappé en premier, sont de véritables bains de sang. Rien n'a de collision.
 
-type Style = 'station' | 'colonie' | 'ruche';
+type Style = 'station' | 'colonie' | 'ruche' | 'cite';
 
 /** Tache de sang : flaque centrale, éclaboussures et gouttes (canvas, alpha). */
 function splatTexture(rng: Rng, drip: boolean) {
@@ -102,7 +102,7 @@ export function goreKit(rng: Rng, style: Style, track: GoreOpts['track']) {
   const drip = track(splatTexture(rng, true));
   const decal = (map: THREE.Texture) =>
     track(new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  const suit = style === 'colonie' ? 0xc0702e : style === 'ruche' ? 0x8a7a5a : 0x9aa6b8;
+  const suit = style === 'colonie' ? 0xc0702e : style === 'ruche' ? 0x8a7a5a : style === 'cite' ? 0xd06a1e : 0x9aa6b8;
   return {
     floorMats: splats.map(decal),
     wallMat: decal(drip),

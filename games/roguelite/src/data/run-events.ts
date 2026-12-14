@@ -76,6 +76,13 @@ export const LOGS: Record<ZoneId, { title: string; text: string }[]> = {
     { title: 'Pensée captée', text: 'La Matrone ne se défend pas. Elle vous attend. Chaque réimpression la rend plus curieuse.' },
     { title: 'Fichier corrompu', text: 'Origine de la Dérive : synthétique (probabilité 0,97). Fabricant : inconnu. Objectif : inconnu. Note corporative : poursuivre la collecte d\'échantillons, quel qu\'en soit le coût.' },
   ],
+  cite: [
+    { title: 'Carnet de mineur — forage 7', text: 'On a percé un mur. Pas de la roche : un mur. Avec des joints. Le contremaître a dit de ne rien noter. Je note quand même.' },
+    { title: 'Relevé de Pell — glyphes de façade', text: 'Les marches font soixante centimètres. Les portes, quatre mètres. Ceux qui vivaient ici nous auraient pris pour des enfants.' },
+    { title: 'Enregistrement — Avenues Mortes', text: 'Les réverbères sont allumés. Il y a des Simulacres assis sur les bancs, tournés vers le puits. Ils ne bougent pas tant qu\'on ne fait pas de bruit.' },
+    { title: 'Note de la Corporation', text: 'Priorité de mission : un Cortex vivant. Les opérateurs sont remplaçables. Un Cortex intact ne l\'est pas.' },
+    { title: 'Fragment traduit — Chœur', text: '« Le puits parle à qui l\'écoute. Nous avons écouté trop longtemps. »' },
+  ],
 };
 
 // ---------- Paliers (tous les 10 étages) : variations de palette
@@ -95,6 +102,8 @@ export const TIER_PALETTES: Record<ZoneId, { neon: string; neon2: string; lamp: 
     { neon: '#ff2e2e', neon2: '#ffd400', lamp: '#ff8a7d', fog: '#0a0303' }, // chambre de sang
     { neon: '#25d8ff', neon2: '#5c8dff', lamp: '#bff4ff', fog: '#02070c' }, // cœur cristallin
   ],
+  // Cité : la palette suit le quartier (data/cite.ts) ; valeur de repli
+  cite: [{ neon: '#8fc6ff', neon2: '#f0d9a0', lamp: '#dfe8ff', fog: '#070a12' }],
 };
 
 // ---------- Boutique

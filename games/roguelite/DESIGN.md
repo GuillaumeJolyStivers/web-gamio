@@ -22,6 +22,8 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - Station : Superviseur IRIS, Dr Hélène Varga, Le Quart de nuit, Contremaître Okafor, ARCHIVE.
 - Colonie : La Moissonneuse, Gouverneur Sato, Les Jumeaux Reyes, La Foreuse-Mère, Le Relais Phare.
 - Ruche : La Matrone, Ilya Moretti, L'Architecte, La Voix, L'Œil du Puits.
+- Cité Close (v2.0, `?dev=cite`) : Le Contremaître de la Brèche, La Veilleuse, Le Cortex-Archiviste,
+  Le Maître-Maçon, L'Écoute.
 
 ## Boucle
 - **Run sans fin** : on choisit une classe + une zone débloquée. Étages générés (grille de
@@ -227,7 +229,7 @@ Accessoires muraux avec boîtes de collision ; butin des ennemis ramassé automa
 une fois la salle nettoyée.
 
 ### Fondations de la v2.0 (en développement, masquées)
-Drapeaux de développement (`core/features.ts`, URL `?dev=hub,story` ou `?dev=all`), désactivés par défaut :
+Drapeaux de développement (`core/features.ts`, URL `?dev=hub,story,cite` ou `?dev=all`), désactivés par défaut :
 le joueur ne voit rien tant que la 2.0 n'est pas livrée.
 - **Sauvegarde schéma 3** : `meta.story` = drapeaux d'histoire, scènes vues, échos recueillis.
 - **Scènes** (`game/cinematic.ts`, données `data/scenes.ts`) : suites d'étapes (caméra, réplique, attente,
@@ -246,6 +248,17 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
   surimpression. Le menu principal ne garde que la reprise de run, l'entrée au Berceau (choix de
   l'opérateur), la coopération et les options. Mort ou abandon : réveil en cuve puis rapport ; extraction :
   retour par la capsule. La coopération passe toujours par les menus.
+
+### La Cité Close (zone 4, en développement, drapeau `cite`)
+- Ville verticale des Bâtisseurs sous la Ruche. Palette : ivoire d'os, bleu glacier #8fc6ff, or pâle
+  #f0d9a0, lampes blanc-bleu #dfe8ff ; la Dérive y est blanche et cristalline.
+- Pas de plafond : la voûte est invisible dans le noir ; au loin, des tours éclairées (texture de ciel)
+  et, sur place, des murs-façades de 6,4 m dont certains montent en tours à fenêtres allumées.
+- Quartiers par palier de 5 étages (`data/cite.ts`) : palette et thèmes de salle propres.
+- Proportions bâtisseuses : colonnes épaisses, portes et arches de plus de 4 m, terrasses de 1,15 m.
+- Modèles d'ennemis et de boss de la zone dans `game/cite/` (contrat `CiteKit`) : matériaux pierre
+  ivoire, basalte veiné, or pâle ; lueur bleu glacier qui s'allume avant l'attaque.
+- Missions de la Corporation (`game/citeMission.ts`), affichées en « Ordre : » sous l'objectif.
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des

@@ -469,6 +469,23 @@ function tryGenerate(opts: GenOptions): Level | null {
       } else {
         for (let i = x0; i <= x1; i += 2) for (let j = y0; j <= y1; j++) if ((j - r.y) % 4 !== 0) block(r, i, j, Cell.Pillar);
       }
+    } else if (lay === 'terraces' && r.w >= 5 && r.h >= 5) {
+      // Cité : terrasses à hauteur de marche bâtisseuse le long des deux grands murs
+      // (on y monte d'un bond : position haute), allées de passage tous les 4 m
+      const alongX = r.w >= r.h;
+      const len = alongX ? r.w : r.h;
+      for (const side of [0, 1]) {
+        if (side === 1 && rng.chance(0.4)) continue;
+        for (let t = 0; t < len; t++) {
+          if (t % 5 === 2) continue;
+          for (let d = 0; d < 2; d++) {
+            const off = side ? (alongX ? r.h : r.w) - 1 - d : d;
+            const i = alongX ? r.x + t : r.x + off;
+            const j = alongX ? r.y + off : r.y + t;
+            block(r, i, j, Cell.Crate);
+          }
+        }
+      }
     } else if (lay === 'grid' && r.w >= 5 && r.h >= 5) {
       // bacs en damier (franchissables)
       for (let j = y0; j <= y1; j++)

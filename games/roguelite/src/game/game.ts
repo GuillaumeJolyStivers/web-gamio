@@ -117,8 +117,10 @@ import { Hazards } from './hazards';
 import { Doors } from './doors';
 import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
+import { CiteMission } from './citeMission';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
 import { ROOM_THEMES } from '../data/themes';
+import { quartierFor } from '../data/cite';
 import { bossFor } from '../data/bosses';
 import { Ziplines } from './zipline';
 import { DEFAULT_OUTFIT, OUTFIT_PIECES } from '../data/outfits';
@@ -195,6 +197,7 @@ export class Game {
   viewModel: ViewModel | null = null;
   threats: Threats;
   ev = new RunEvents(this);
+  mission = new CiteMission(this);
   arsenal = new Arsenal(this);
   grenades = new Grenades(this);
   hazards = new Hazards(this);
@@ -563,6 +566,7 @@ export class Game {
     this.threats.clear();
     this.tutorial.clear();
     this.ev.clear();
+    this.mission.clear();
     this.grenades.clear();
     this.hazards.clear();
     this.doors.clear();
@@ -582,7 +586,9 @@ export class Game {
     const plan = run.hub ? { modifier: null, objective: null, guardian: false, tier: 0, specials: {} } : planFloor(run.seed, run.floor, run.zone);
     this.ev.plan = plan;
     const base = run.hub ? hubZone() : zoneById(run.zone);
-    const pal = run.hub ? {} : TIER_PALETTES[run.zone][plan.tier % TIER_PALETTES[run.zone].length];
+    // Cité : la palette et les thèmes suivent le quartier traversé (un par palier de 5 étages)
+    const quartier = !run.hub && base.style === 'cite' ? quartierFor(run.floor) : null;
+    const pal = run.hub ? {} : quartier ? quartier.palette : TIER_PALETTES[run.zone][plan.tier % TIER_PALETTES[run.zone].length];
     this.zone = { ...base, ...pal };
     if (plan.modifier?.id === 'toxic') this.zone = { ...this.zone, fog: '#16260a', fogDensity: base.fogDensity * 1.35 };
     this.gravityMul = plan.modifier?.id === 'lowgrav' ? 0.45 : 1;
@@ -599,7 +605,7 @@ export class Game {
       eliteMult: mod === 'elites' ? 2 : 1,
       extraKinds: base.extra,
       ambushChance: run.floor >= 2 ? Math.min(0.45, 0.2 + run.floor * 0.02) : 0,
-      themes: ROOM_THEMES[base.style],
+      themes: quartier ? ROOM_THEMES.cite.filter(t => quartier.themes.includes(t.id)) : ROOM_THEMES[base.style],
       ziplines: base.style === 'station' && (this.coop.isGuest ? this.coop.zip : this.meta.settings.ziplines !== false) ? Math.min(3, 1 + Math.floor(run.floor / 4)) : 0,
     });
     this.level = lvl;
@@ -664,6 +670,7 @@ export class Game {
       this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0, { wid, level: f });
     }
     this.ev.setup();
+    this.mission.setup();
     this.doors.setup();
     if (run.hub) {
       this.berceau = new Berceau(this, this.hubArrival);
@@ -712,7 +719,7 @@ export class Game {
     this.vmMuzzleLight.color.set(this.cls.color);
 
     document.getElementById('mapkey')!.textContent = keyName(this.meta.settings.keys.map);
-    document.getElementById('bigmapzone')!.textContent = `${z.name} — étage ${f}`;
+    document.getElementById('bigmapzone')!.textContent = `${z.name}${quartier ? ` · ${quartier.name}` : ''} — étage ${f}`;
     this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
     this.hud.setImplants(run.implants);
     const bdef = isBoss ? bossFor(run.zone, f) : null;
@@ -723,7 +730,9 @@ export class Game {
     const pm = plan.modifier;
     const newTier = f > 1 && (f - 1) % 10 === 0;
     const title = plan.guardian && bdef ? `GARDIEN — ${bdef.name.toUpperCase()}` : bdef ? `ÉTAGE ${f} — ${bdef.name.toUpperCase()}` : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
-    const sub = plan.guardian && bdef ? `${bdef.title} · gardien du palier` : bdef ? bdef.title : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : z.subtitle;
+    // Cité : chaque nouveau quartier est annoncé à son premier étage
+    const newQuartier = quartier && (f - 1) % 5 === 0 && !bdef ? quartier : null;
+    const sub = plan.guardian && bdef ? `${bdef.title} · gardien du palier` : bdef ? bdef.title : newQuartier ? `${newQuartier.name} — ${newQuartier.desc}` : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : quartier ? quartier.name : z.subtitle;
     if (!run.hub) this.hud.banner(title, sub, 3.6);
     if (newTier && plan.tier > (run.tierClaimed ?? 0)) {
       run.tierClaimed = plan.tier;
@@ -823,6 +832,7 @@ export class Game {
 
   floorComplete() {
     const run = this.run!;
+    this.mission.onFloorComplete();
     run.stats.floorsCleared++;
     const mod = this.ev.plan.modifier;
     if (mod) run.stats.bonusXp = (run.stats.bonusXp ?? 0) + Math.round(mod.xpBonus * 100 * run.floor);
@@ -1447,6 +1457,7 @@ export class Game {
       else this.player.updatePlayer(dt);
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
+      this.mission.update(dt);
       this.echoes.update(dt);
       this.berceau?.update(dt);
       this.tutorialChecks();
@@ -1589,8 +1600,11 @@ export class Game {
       const dx = p.pos.x - level.exit.x;
       const dz = p.pos.z - level.exit.z;
       if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
+        const lock = this.mission.exitLock();
         if (this.bossAlive) {
           if (this.time % 2 < dt) this.hud.notify('Ascenseur verrouillé : éliminez le boss', '#ff3355', 1.5);
+        } else if (lock) {
+          if (this.time % 2 < dt) this.hud.notify(lock, '#f0d9a0', 1.5);
         } else if (run.hub) {
           if (this.berceau?.armed) this.launchFromHub();
         }

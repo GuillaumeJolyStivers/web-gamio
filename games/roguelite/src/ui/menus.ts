@@ -1,6 +1,6 @@
 import type { Game, EndReport } from '../game/game';
 import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, type ClassId } from '../data/classes';
-import { ZONES, zoneById, type ZoneId } from '../data/zones';
+import { visibleZones, zoneById, zoneVisible, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, ARTIFACT_SETS, artifactUpgradeCost } from '../data/artifacts';
 import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
 import { BOSSES } from '../data/bosses';
@@ -31,9 +31,9 @@ function esc(s: string) {
   return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
 
-const CODEX_TOTAL = ZONES.reduce((n, z) => n + 4 + z.extra.length, 0) + BOSSES.length;
+const codexTotal = () => visibleZones().reduce((n, z) => n + 4 + z.extra.length, 0) + BOSSES.filter(b => zoneVisible(b.zone)).length;
 function codexCount(meta: { codex: Record<string, number> }) {
-  const keys = new Set([...ZONES.flatMap(z => ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra].map(k => `${z.id}:${k}`)), ...BOSSES.map(b => `boss:${b.id}`)]);
+  const keys = new Set([...visibleZones().flatMap(z => ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra].map(k => `${z.id}:${k}`)), ...BOSSES.filter(b => zoneVisible(b.zone)).map(b => `boss:${b.id}`)]);
   return Object.keys(meta.codex).filter(k => keys.has(k)).length;
 }
 
@@ -147,7 +147,7 @@ export class Menus {
         ${pts > 0 ? `<span class="badge">${pts} point${pts > 1 ? 's' : ''} à dépenser</span>` : ''}
       </button>`;
     }).join('');
-    const zoneCards = ZONES.map(z => {
+    const zoneCards = visibleZones().map(z => {
       const ok = meta.unlocked.includes(z.id);
       return `<button class="card zone-card ${this.selZone === z.id ? 'sel' : ''} ${ok ? '' : 'locked'}" data-zone="${z.id}" ${ok ? '' : 'disabled'} style="--c:${z.neon}">
         <div class="card-head"><b>${z.name}</b><span class="lvl">×${z.xpMult} XP</span></div>
@@ -592,7 +592,7 @@ export class Menus {
       ${has('artefacts') ? `<button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>` : ''}
       ${has('classement') ? `<button class="tab ${this.hangarTab === 'classement' ? 'sel' : ''}" id="tab-board" style="--c:#ffb347">Classement <small>${(meta.board ?? []).length}</small></button>` : ''}
       ${has('succes') ? `<button class="tab ${this.hangarTab === 'succes' ? 'sel' : ''}" id="tab-ach" style="--c:#ffd400">Succès <small>${Object.keys(meta.achievements ?? {}).length}/${ACHIEVEMENTS.length}</small></button>` : ''}
-      ${has('codex') ? `<button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${codexCount(meta)}/${CODEX_TOTAL}</small></button>` : ''}
+      ${has('codex') ? `<button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${codexCount(meta)}/${codexTotal()}</small></button>` : ''}
     </div>`;
     const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.hangarTab === 'succes' ? this.achievementsHtml() : this.hangarTab === 'classement' ? this.boardHtml(this.boardZone) : this.artifactsHtml();
     this.show(`<div class="panel wide">${tabs}${body}<div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
@@ -764,7 +764,7 @@ export class Menus {
   private codexHtml() {
     const meta = this.game.meta;
     const kindLabel: Record<EnemyKind, string> = { rusher: 'Assaut', gunner: 'Tireur', flyer: 'Volant', heavy: 'Lourd', kamikaze: 'Kamikaze', sniper: 'Tireur d\'élite', shielder: 'Bouclier', summoner: 'Invocateur', charger: 'Chargeur', leaper: 'Sauteur', mortar: 'Artillerie', healer: 'Soigneur', swarm: 'Essaim', cloaker: 'Camouflé', splitter: 'Scissipare', boss: 'Boss' };
-    const zones = ZONES.map(z => {
+    const zones = visibleZones().map(z => {
       const open = meta.unlocked.includes(z.id);
       const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra];
       const beasts = kinds.map(k => {
@@ -789,7 +789,7 @@ export class Menus {
         <div class="beasts">${hosts}</div></section>`;
     }).join('');
     const arts = ARTIFACTS.filter(a => meta.artifacts[a.id]).map(a => `<div class="beast" style="--c:${a.color}"><b>◆ ${esc(a.name)}</b><p>${esc(ARTIFACT_LORE[a.id] ?? '')}</p></div>`).join('');
-    const logs = ZONES.flatMap(z => LOGS[z.id].map((l, k) => ({ z, l, k }))).filter(x => (meta.logs ?? []).includes(`${x.z.id}:${x.k}`))
+    const logs = visibleZones().flatMap(z => LOGS[z.id].map((l, k) => ({ z, l, k }))).filter(x => (meta.logs ?? []).includes(`${x.z.id}:${x.k}`))
       .map(x => `<div class="beast" style="--c:${x.z.neon}"><b>${esc(x.l.title)}</b><small class="kind">${esc(x.z.name)}</small><p>${esc(x.l.text)}</p></div>`).join('');
     const logCount = (meta.logs ?? []).filter(l => !l.startsWith('boss:') && !l.startsWith('titan:')).length;
     // programme Titan : lore du Juggernaut (fiche, journal de la Colonie, épave de la Ruche)
@@ -1277,7 +1277,7 @@ export class Menus {
   private boardHtml(zoneFilter: ZoneId | 'tous') {
     const meta = this.game.meta;
     const rows = (meta.board ?? []).filter(b => zoneFilter === 'tous' || b.zone === zoneFilter).slice(0, 15);
-    const tabs = [['tous', 'Toutes les zones'], ...ZONES.map(z => [z.id, z.name])].map(([id, name]) =>
+    const tabs = [['tous', 'Toutes les zones'], ...visibleZones().map(z => [z.id, z.name])].map(([id, name]) =>
       `<button class="tab ${zoneFilter === id ? 'sel' : ''}" data-bz="${id}" style="--c:#25d8ff">${esc(name)}</button>`).join('');
     const body = rows.length ? rows.map((b, k) => {
       const c = classById(b.classId);
