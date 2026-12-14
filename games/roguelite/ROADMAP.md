@@ -657,8 +657,8 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - [x] Serveur déployé dans la VM, chemin `/neant` ouvert (depuis le PC de développement).
 - [x] Vérifié en production : service actif au démarrage, Funnel `/` (Choix Film) et `/neant` séparés,
   origine du site seule acceptée ; partie à deux sur le site en ligne, run fluide par le relais de secours.
-- [ ] Après une défaite de toute l'équipe, l'hôte revient au menu mais l'invité au Berceau (réveil en
-  cuve) : harmoniser.
+- [x] Équipe entièrement à terre : tout le monde se réveille dans son Berceau (l'hôte revenait au menu).
+  Un joueur hors service réapparaît à chaque nouvel étage (au moins 30 % des PV) : vérifié à deux.
 
 ---
 

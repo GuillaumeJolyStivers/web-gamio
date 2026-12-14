@@ -166,7 +166,9 @@ enregistrée ne contient jamais de pièce non possédée.
   par seconde ; chacun simule ses déplacements et ses tirs, l'hôte applique les dégâts.
 - Progression propre à chacun (classe, implants, noyaux, XP) ; butin instancié, sauf les
   artefacts, au premier qui les ramasse. Les éliminations récompensent tout le monde.
-- 0 PV → à terre 35 s : un allié relève (≈2,5 s). Équipe entièrement à terre → fin de run.
+- 0 PV → à terre 35 s : un allié relève (≈2,5 s). Sinon « hors service » : on réapparaît à l'étage
+  suivant (au moins 30 % des PV). Équipe entièrement à terre → fin de run : chacun se réveille dans
+  la cuve de son Berceau (comme en solo).
 - Un joueur sur l'ascenseur fait descendre tout le groupe. Hôte perdu → l'invité continue seul.
 - **Visée à la mire** : chaque arme porte une mire holographique. À la mire : zoom (×1,5 ;
   ×2 au fusil à rail, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,

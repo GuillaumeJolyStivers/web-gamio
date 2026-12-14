@@ -465,7 +465,8 @@ export class Coop {
       this.g.p.hp = Math.max(1, this.g.stats.maxHp * 0.3);
     }
     this.renderTeam();
-    if (this.g.run) this.g.hud.banner('LIAISON PERDUE', 'L\'hôte s\'est déconnecté — vous continuez seul', 3);
+    // équipe perdue : l'hôte part au Berceau en même temps que nous, pas de bandeau
+    if (this.g.run && this.g.state !== 'dead') this.g.hud.banner('LIAISON PERDUE', 'L\'hôte s\'est déconnecté — vous continuez seul', 3);
     this.onLobby();
   }
 

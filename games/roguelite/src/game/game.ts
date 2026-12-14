@@ -972,7 +972,6 @@ export class Game {
   endRun(outcome: EndReport['outcome'], unlocked: ZoneId | null = null) {
     const run = this.run!;
     this.noteClassFloor(run.floor);
-    const wasCoop = this.coop.role !== 'off';
     this.coop.leave();
     const meta = this.meta;
     const xp = computeRunXp(run.stats, run.zone, this.stats?.xpGain ?? 1, outcome);
@@ -1003,8 +1002,9 @@ export class Game {
       artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked, best,
     };
     this.run = null;
-    if (feature('hub') && !wasCoop) {
-      // v2.0 : la copie suivante se réveille dans la cuve du Berceau (l'extraction ramène la capsule)
+    if (feature('hub')) {
+      // v2.0 : la copie suivante se réveille dans la cuve du Berceau (l'extraction ramène la capsule) ;
+      // en coopération aussi : après la perte de l'équipe, chacun se réveille dans son Berceau
       this.state = 'paused';
       this.startHub(report.classId, report.zone, outcome, report);
       return;
