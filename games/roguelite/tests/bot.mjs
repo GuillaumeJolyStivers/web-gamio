@@ -2,7 +2,7 @@
 //
 //   node scripts/build-site.mjs && npx http-server _site -p 8080 -s   (à la racine du dépôt)
 //   node games/roguelite/tests/bot.mjs [--url URL] [--class sentinelle] [--zone station]
-//        [--level 5] [--floors 10] [--minutes 25] [--runs 1] [--zip off]
+//        [--level 5] [--floors 10] [--minutes 25] [--runs 1] [--zip off] [--start 1]
 //
 // Le bot navigue avec un champ de distances (BFS), vise l'ennemi visible le plus proche,
 // utilise sa capacité, ramasse les objets et prend la sortie. La simulation avance à pas
@@ -31,6 +31,7 @@ const opts = {
   seed: args.seed !== undefined ? Number(args.seed) : null,
   zip: args.zip !== 'off',
   debug: args.debug === '1',
+  start: Number(args.start ?? 1),
 };
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -71,7 +72,10 @@ for (let r = 0; r < opts.runs; r++) {
       for (const n of tree) if (window.__buyNode(g.meta, o.cls, n)) changed = true;
     }
     g.startRun(o.cls, o.zone);
-    if (o.seed !== null) { g.run.seed = o.seed; g.loadFloor(); }
+    if (o.seed !== null) g.run.seed = o.seed;
+    // --start N : commence directement à l'étage N (ex. 5 pour un boss)
+    if (o.start > 1) g.run.floor = o.start;
+    if (o.seed !== null || o.start > 1) g.loadFloor();
   }, opts);
 
   const stats = await page.evaluate(o => new Promise(resolve => {
@@ -91,6 +95,18 @@ for (let r = 0; r < opts.runs; r++) {
     let stuckLogged = false;
     let floorNo = 0;
     const log = [];
+    // suivi du boss de l'étage : PV restants et durée du combat
+    let bossPct = null;
+    let bossT = 0;
+    let bossName = '';
+    // dégâts du boss par schéma (en cours au moment du coup)
+    const byPat = {};
+    const dmgOrig = g.combat.damagePlayer.bind(g.combat);
+    g.combat.damagePlayer = (d, at, src, ...rest) => {
+      const b = g.enemies.find(e => e.kind === 'boss' && e.name === src);
+      if (b) { const k = b.recent[0] ?? '?'; byPat[k] = (byPat[k] ?? 0) + d; }
+      return dmgOrig(d, at, src, ...rest);
+    };
     const step = () => {
       for (let n = 0; n < 600; n++) {
         if (g.state === 'choice') {
@@ -99,12 +115,18 @@ for (let r = 0; r < opts.runs; r++) {
           log.push(`étage ${g.run.floor - 1} fini à ${Math.round(simTime)} s, PV ${Math.round(g.p.hp)}`);
         }
         if (!g.run || g.state === 'menu') {
-          return resolve({ ended: true, log, simTime, dmgBy: lastStats && lastStats.dmgBy });
+          return resolve({ ended: true, log, simTime, dmgBy: lastStats && lastStats.dmgBy, boss: bossName && { name: bossName, pct: bossPct, t: Math.round(bossT), byPat } });
         }
         if (g.state === 'transition') { g.update(1 / 60); simTime += 1 / 60; continue; }
+        const boss = g.enemies.find(e => e.kind === 'boss');
+        if (boss) {
+          bossName = boss.name;
+          bossPct = Math.round((boss.hp / boss.maxHp) * 100);
+          if (boss.active && !boss.dead) bossT += 1 / 60;
+        }
         if (g.run.floor > o.floors || simTime > o.minutes * 60) {
           const r = g.run;
-          return resolve({ ended: false, floor: r.floor, log, simTime, kills: r.stats.kills, hp: Math.round(g.p.hp), dmgBy: r.stats.dmgBy });
+          return resolve({ ended: false, floor: r.floor, log, simTime, kills: r.stats.kills, hp: Math.round(g.p.hp), dmgBy: r.stats.dmgBy, boss: bossName && { name: bossName, pct: bossPct, t: Math.round(bossT), byPat } });
         }
         const p = g.p;
         const lvl = g.level;
@@ -213,9 +235,11 @@ for (let r = 0; r < opts.runs; r++) {
     };
     step();
   }), opts);
-  const verdict = stats.ended ? `mort à l'étage ${stats.log.length + 1}` : `étage ${stats.floor} atteint`;
+  const verdict = stats.ended ? `mort à l'étage ${stats.log.length + opts.start}` : `étage ${stats.floor} atteint`;
   console.log(`[run ${r + 1}] ${opts.cls} / ${opts.zone} / niv. ${opts.level} → ${verdict} en ${Math.round(stats.simTime / 60)} min simulées`);
   for (const l of stats.log) console.log('   ', l);
+  if (stats.boss) console.log(`    boss ${stats.boss.name} : ${stats.boss.pct} % de PV restants, ${stats.boss.t} s de combat`);
+  if (stats.boss && Object.keys(stats.boss.byPat).length) console.log('    par schéma :', Object.entries(stats.boss.byPat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}`).join(' · '));
   if (stats.dmgBy) {
     const top = Object.entries(stats.dmgBy).sort((a, b) => b[1] - a[1]).slice(0, 5);
     console.log('    dégâts reçus :', top.map(([k, v]) => `${k} ${Math.round(v)}`).join(' · '));

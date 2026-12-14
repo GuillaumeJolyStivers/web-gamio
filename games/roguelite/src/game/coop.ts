@@ -378,6 +378,7 @@ export class Coop {
         if (!g.level || m.floor !== g.run?.floor) break;
         const a = m.a as number[];
         if (m.k === 'blast') g.hazards.blast(a[0], a[1], a[2], a[3], a[4], m.c as string, m.s as string, false);
+        else if (m.k === 'wave') g.hazards.wave(a[0], a[1], a[2], a[3], a[4], m.c as string, m.s as string);
         else g.hazards.pool(a[0], a[1], a[2], a[3], a[4], m.c as string, m.s as string);
         break;
       }
@@ -724,7 +725,7 @@ export class Coop {
     this.sendAll({ t: 'proj', floor: this.g.run!.floor, a: [r2(from.x), r2(from.y), r2(from.z), r2(dir.x), r2(dir.y), r2(dir.z), r2(speed), r2(dmg), r2(size), r2(homing)], c: color, o: owner, tg: target });
   }
 
-  onHazard(kind: 'blast' | 'pool', x: number, z: number, radius: number, t: number, dmg: number, color: string, source: string) {
+  onHazard(kind: 'blast' | 'pool' | 'wave', x: number, z: number, radius: number, t: number, dmg: number, color: string, source: string) {
     if (!this.isHost || !this.active) return;
     this.sendAll({ t: 'haz', floor: this.g.run!.floor, k: kind, a: [r2(x), r2(z), r2(radius), r2(t), r2(dmg)], c: color, s: source });
   }

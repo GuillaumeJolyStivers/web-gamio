@@ -1,6 +1,8 @@
 import { Rng } from '../core/rng';
 
 export const CELL = 4; // taille d'une case en mètres
+/** Côté de l'arène de boss, en cases. */
+export const BOSS_ARENA = 24;
 
 export const enum Cell {
   Floor = 0,
@@ -165,7 +167,7 @@ export function generateLevel(opts: GenOptions): Level {
 
 function tryGenerate(opts: GenOptions): Level | null {
   const rng = new Rng(opts.seed);
-  const size = opts.boss ? 40 : Math.min(80, 40 + opts.floor * 2);
+  const size = opts.boss ? 50 : Math.min(80, 40 + opts.floor * 2);
   const w = size;
   const h = size;
   const cells = new Uint8Array(w * h).fill(Cell.Wall);
@@ -185,7 +187,8 @@ function tryGenerate(opts: GenOptions): Level | null {
 
   if (opts.boss) {
     // Salle de départ, antichambre et arène
-    const arena: Room = { id: 0, x: 0, y: 0, w: 15, h: 15, type: 'boss', links: [] };
+    // arène de 24 × 24 cases (96 m) : place pour esquiver, ondes et frappes à l'échelle
+    const arena: Room = { id: 0, x: 0, y: 0, w: BOSS_ARENA, h: BOSS_ARENA, type: 'boss', links: [] };
     arena.x = Math.floor(w / 2 - arena.w / 2);
     arena.y = 4;
     rooms.push(arena);
@@ -444,10 +447,12 @@ function tryGenerate(opts: GenOptions): Level | null {
     if (r.type === 'start') continue;
     const area = r.w * r.h;
     if (r.type === 'boss') {
-      // piliers symétriques dans l'arène
-      const offs = [[3, 3], [r.w - 4, 3], [3, r.h - 4], [r.w - 4, r.h - 4]];
-      for (const [oi, oj] of offs) cells[(r.y + oj) * w + r.x + oi] = Cell.Pillar;
-      for (const [oi, oj] of [[7, 6], [4, 9], [10, 9]]) cells[(r.y + oj) * w + r.x + oi] = Cell.Crate;
+      // piliers symétriques (couronne extérieure et intérieure) et îlots de caisses pour se couvrir ;
+      // le centre et l'axe d'entrée restent dégagés
+      const pillars = [[4, 4], [19, 4], [4, 19], [19, 19], [8, 8], [15, 8], [8, 15], [15, 15], [2, 11], [21, 12], [11, 2]];
+      for (const [oi, oj] of pillars) cells[(r.y + oj) * w + r.x + oi] = Cell.Pillar;
+      const crates = [[6, 11], [6, 12], [17, 11], [17, 12], [10, 17], [14, 17], [3, 7], [20, 16], [7, 21], [16, 21], [12, 5]];
+      for (const [oi, oj] of crates) cells[(r.y + oj) * w + r.x + oi] = Cell.Crate;
       continue;
     }
     // Angles découpés : salles en L, en T ou en croix
@@ -608,7 +613,7 @@ function tryGenerate(opts: GenOptions): Level | null {
     const at = (c: { i: number; j: number }) => cellCenter(c.i, c.j);
     if (r.type === 'start') continue;
     if (r.type === 'boss') {
-      const c = cellCenter(Math.floor(r.x + r.w / 2), r.y + 4);
+      const c = cellCenter(Math.floor(r.x + r.w / 2), r.y + 9);
       spawns.push({ ...c, kind: 'boss', elite: true, room: r.id });
       continue;
     }

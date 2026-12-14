@@ -12,7 +12,9 @@ import type { ZoneId } from './zones';
 
 export type BossPattern =
   | 'ring' | 'burst' | 'charge' | 'homing' | 'fan' | 'laser' | 'drones' | 'mortar'
-  | 'blades' | 'acid' | 'larvae' | 'burrow' | 'nova' | 'rain' | 'clones';
+  | 'blades' | 'acid' | 'larvae' | 'burrow' | 'nova' | 'rain' | 'clones'
+  // v2.0 : spirale, murs à trouée, tir précis, ondes à sauter, frappe orbitale, ruées
+  | 'spiral' | 'wall' | 'snipe' | 'quake' | 'strike' | 'dash';
 
 export type BossModel =
   | 'iris' | 'surgeon' | 'choir' | 'loader' | 'archive'
@@ -42,7 +44,7 @@ export const BOSSES: BossDef[] = [
   // ------------------------------------------------------------ Station Kessler-9
   {
     id: 'iris', zone: 'station', name: 'Superviseur IRIS', title: 'L\'intelligence détournée', model: 'iris',
-    patterns: ['ring', 'laser', 'burst', 'drones', 'homing', 'laser', 'fan'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
+    patterns: ['ring', 'laser', 'burst', 'drones', 'homing', 'laser', 'fan', 'snipe', 'spiral', 'strike'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
     intro: 'Accès administrateur accordé. Correction de l\'anomalie en cours.',
     lore: 'IRIS administrait Kessler-9. Aucun pirate ne l\'a jamais forcée : quelqu\'un lui a donné les bons codes.',
     tip: 'Balayage laser rotatif (sautez ou mettez-vous à couvert), anneaux de projectiles, drones de soutien.',
@@ -54,7 +56,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'varga', zone: 'station', name: 'Dr Hélène Varga', title: 'La médecin-cheffe', model: 'surgeon',
-    patterns: ['acid', 'homing', 'nova', 'fan', 'clones', 'acid', 'burst'], hp: 1.05, speed: 0.9, minions: ['rusher', 'flyer'], color: '#9dff3a',
+    patterns: ['acid', 'homing', 'nova', 'fan', 'clones', 'acid', 'burst', 'snipe', 'wall'], hp: 1.05, speed: 0.9, minions: ['rusher', 'flyer'], color: '#9dff3a',
     intro: 'Le bloc médical est scellé. La docteure reçoit son dernier patient.',
     lore: 'Responsable du laboratoire biologique de Kessler-9. Elle a reçu les premiers échantillons de Thessa-IV et a tout compris trop tard.',
     tip: 'Projette des aérosols (flaques), des seringues guidées et une onde en anneaux concentriques : changez d\'anneau au bon moment.',
@@ -66,7 +68,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'choeur', zone: 'station', name: 'Le Quart de nuit', title: 'Six voix, une pensée', model: 'choir',
-    patterns: ['clones', 'ring', 'fan', 'burst', 'nova', 'ring'], hp: 1.1, speed: 0.8, minions: ['gunner', 'gunner'],
+    patterns: ['clones', 'ring', 'fan', 'burst', 'nova', 'ring', 'spiral', 'wall', 'quake'], hp: 1.1, speed: 0.8, minions: ['gunner', 'gunner'],
     intro: 'Six membres d\'équipage, fusionnés autour d\'une même colonne.',
     lore: 'L\'équipe de nuit de la passerelle. Ils parlent ensemble, finissent les phrases les uns des autres et savent ce que chacun a appris.',
     tip: 'Appelle des gardes en renfort et alterne anneaux et éventails. Gérez les renforts avant de vous exposer.',
@@ -78,7 +80,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'docker', zone: 'station', name: 'Contremaître Okafor', title: 'Le chargeur de la soute 4', model: 'loader',
-    patterns: ['charge', 'rain', 'blades', 'burst', 'charge', 'mortar'], hp: 1.15, speed: 1.1, minions: ['rusher', 'heavy'], color: '#ffae35',
+    patterns: ['charge', 'rain', 'blades', 'burst', 'charge', 'mortar', 'dash', 'quake', 'strike'], hp: 1.15, speed: 1.1, minions: ['rusher', 'heavy'], color: '#ffae35',
     intro: 'La soute 4 n\'a jamais été ouverte. Son contremaître non plus n\'en est jamais sorti.',
     lore: 'Pilote de l\'exosquelette de chargement. C\'est lui qui a réceptionné le conteneur venu de la colonie Aube-Grise.',
     tip: 'Charges dévastatrices et pluie de caisses sur toute l\'arène : restez en mouvement, jamais en ligne droite face à lui.',
@@ -90,7 +92,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'archive', zone: 'station', name: 'ARCHIVE', title: 'Le noyau de données', model: 'archive',
-    patterns: ['laser', 'homing', 'rain', 'drones', 'nova', 'ring'], hp: 1.25, speed: 0.25, minions: ['flyer', 'gunner'],
+    patterns: ['laser', 'homing', 'rain', 'drones', 'nova', 'ring', 'strike', 'spiral', 'wall'], hp: 1.25, speed: 0.25, minions: ['flyer', 'gunner'],
     intro: 'Le cœur informatique de la station. Il contient l\'équipage entier.',
     lore: 'Le serveur central de Kessler-9. La Dérive y a recopié chaque esprit qu\'elle a absorbé, comme on sauvegarde un disque.',
     tip: 'Immobile mais redoutable : balayage laser, pluie de frappes et anneaux concentriques. Utilisez les piliers.',
@@ -103,7 +105,7 @@ export const BOSSES: BossDef[] = [
   // ------------------------------------------------------------ Colonie Aube-Grise
   {
     id: 'moissonneuse', zone: 'colonie', name: 'La Moissonneuse', title: 'La récolte inversée', model: 'harvester',
-    patterns: ['charge', 'mortar', 'fan', 'blades', 'charge', 'mortar', 'burst'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
+    patterns: ['charge', 'mortar', 'fan', 'blades', 'charge', 'mortar', 'burst', 'dash', 'quake'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
     intro: 'La machine agricole ne récolte plus. Elle creuse.',
     lore: 'Moissonneuse automatisée de la colonie. Son programme a été réécrit directement dans ses circuits, avec le savoir de l\'agronome qui la pilotait.',
     tip: 'Charges annoncées au sol, mortiers autour de vous, lames tournoyantes au corps à corps : gardez vos distances.',
@@ -115,7 +117,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'sato', zone: 'colonie', name: 'Gouverneur Sato', title: 'La voix de la colonie', model: 'governor',
-    patterns: ['drones', 'fan', 'clones', 'burst', 'mortar', 'fan'], hp: 1.05, speed: 0.9, minions: ['gunner', 'gunner'], color: '#ffd400',
+    patterns: ['drones', 'fan', 'clones', 'burst', 'mortar', 'fan', 'snipe', 'wall', 'strike'], hp: 1.05, speed: 0.9, minions: ['gunner', 'gunner'], color: '#ffd400',
     intro: 'L\'administrateur de la colonie, dans son blindé de parade.',
     lore: 'Il a lancé un appel de détresse, puis l\'a annulé une heure plus tard. Depuis, ses rapports à la Corporation disent que tout va bien.',
     tip: 'Appelle sa milice, déploie des drones et pilonne la zone. Éliminez les renforts pendant qu\'il recharge.',
@@ -127,7 +129,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'jumeaux', zone: 'colonie', name: 'Les Jumeaux Reyes', title: 'Un seul corps, deux mémoires', model: 'twins',
-    patterns: ['charge', 'burst', 'clones', 'fan', 'charge', 'nova'], hp: 1.1, speed: 1.15, minions: ['rusher', 'kamikaze'],
+    patterns: ['charge', 'burst', 'clones', 'fan', 'charge', 'nova', 'dash', 'spiral'], hp: 1.1, speed: 1.15, minions: ['rusher', 'kamikaze'],
     intro: 'Deux frères soudés l\'un à l\'autre par l\'infection.',
     lore: 'Techniciens de la colonie, infectés le même jour. Ils se parlaient sans radio bien avant de fusionner.',
     tip: 'Rapide et agressif : enchaîne charges et rafales et invoque des colons piégés. Visez entre deux charges.',
@@ -139,7 +141,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'foreuse', zone: 'colonie', name: 'La Foreuse-Mère', title: 'Le forage 7', model: 'driller',
-    patterns: ['burrow', 'charge', 'rain', 'blades', 'burrow', 'mortar'], hp: 1.2, speed: 1, minions: ['heavy', 'rusher'], color: '#ff7b2e',
+    patterns: ['burrow', 'charge', 'rain', 'blades', 'burrow', 'mortar', 'quake', 'dash'], hp: 1.2, speed: 1, minions: ['heavy', 'rusher'], color: '#ff7b2e',
     intro: 'La machine qui a percé la croûte et réveillé ce qui dormait dessous.',
     lore: 'La foreuse géante du forage 7. À 2 300 mètres, elle a percé une cavité chaude et humide. C\'est là qu\'a eu lieu le premier contact.',
     tip: 'S\'enfonce dans le sol et ressurgit sous vos pieds, pilonne l\'arène et charge. Surveillez les cercles au sol.',
@@ -151,7 +153,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'phare', zone: 'colonie', name: 'Le Relais Phare', title: 'L\'antenne de la colonie', model: 'beacon',
-    patterns: ['laser', 'homing', 'ring', 'drones', 'nova', 'laser'], hp: 1.25, speed: 0.25, minions: ['flyer', 'sniper'],
+    patterns: ['laser', 'homing', 'ring', 'drones', 'nova', 'laser', 'snipe', 'spiral', 'strike'], hp: 1.25, speed: 0.25, minions: ['flyer', 'sniper'],
     intro: 'L\'antenne émet encore. Vers la station. Vers ailleurs.',
     lore: 'Le relais orbital qui reliait Aube-Grise à Kessler-9 et à la Corporation. La Dérive y a traduit ses impulsions dans la langue des machines.',
     tip: 'Immobile : balaie l\'arène d\'un laser, tire des orbes guidés et appelle des sondes. Coupez la ligne de vue.',
@@ -164,7 +166,7 @@ export const BOSSES: BossDef[] = [
   // ------------------------------------------------------------ Ruche Sous-Crustale
   {
     id: 'matrone', zone: 'ruche', name: 'La Matrone', title: 'Le cœur de la Ruche', model: 'matrone',
-    patterns: ['acid', 'larvae', 'burrow', 'ring', 'acid', 'burst', 'burrow'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
+    patterns: ['acid', 'larvae', 'burrow', 'ring', 'acid', 'burst', 'burrow', 'quake', 'spiral'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
     intro: 'Elle n\'a pas été construite. Elle a poussé.',
     lore: 'Le premier grand organisme de la Ruche. Chaque œuf de la galerie porte un fragment des esprits qu\'elle a absorbés.',
     tip: 'S\'enfouit puis surgit sous vos pieds (cercle au sol), répand des flaques d\'acide et pond des larves.',
@@ -176,7 +178,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'moretti', zone: 'ruche', name: 'Ilya Moretti', title: 'Le patient zéro', model: 'firsthost',
-    patterns: ['acid', 'fan', 'burrow', 'larvae', 'nova', 'acid'], hp: 1.05, speed: 0.85, minions: ['rusher', 'kamikaze'],
+    patterns: ['acid', 'fan', 'burrow', 'larvae', 'nova', 'acid', 'dash', 'wall', 'quake'], hp: 1.05, speed: 0.85, minions: ['rusher', 'kamikaze'],
     intro: 'Le premier humain touché. Sa lampe frontale brille encore.',
     lore: 'Le foreur qui a remonté l\'échantillon du puits 7. La Ruche a poussé autour de lui ; il en est la racine.',
     tip: 'Fusionné à la paroi : flaques d\'acide, éventails et larves. Son onde en anneaux punit ceux qui restent immobiles.',
@@ -188,7 +190,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'architecte', zone: 'ruche', name: 'L\'Architecte', title: 'La bibliothèque vivante', model: 'architect',
-    patterns: ['laser', 'ring', 'homing', 'nova', 'rain', 'laser'], hp: 1.1, speed: 0.6, minions: ['flyer', 'summoner'], color: '#7ae8ff',
+    patterns: ['laser', 'ring', 'homing', 'nova', 'rain', 'laser', 'wall', 'spiral', 'strike'], hp: 1.1, speed: 0.6, minions: ['flyer', 'summoner'], color: '#7ae8ff',
     intro: 'Un treillis de cristal qui calcule. Les glyphes sont ses mémoires.',
     lore: 'Les structures de la Ruche ne sont pas des murs : ce sont des calculateurs biologiques. L\'Architecte les ordonne.',
     tip: 'Flotte et calcule : balayage laser, anneaux, orbes guidés et pluie de frappes. Restez mobile entre les piliers.',
@@ -200,7 +202,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'voix', zone: 'ruche', name: 'La Voix', title: 'Celle qui parle avec vos mots', model: 'voice',
-    patterns: ['larvae', 'fan', 'clones', 'ring', 'burst', 'nova'], hp: 1.15, speed: 1.05, minions: ['kamikaze', 'gunner'], color: '#ff4fd8',
+    patterns: ['larvae', 'fan', 'clones', 'ring', 'burst', 'nova', 'spiral', 'snipe', 'wall'], hp: 1.15, speed: 1.05, minions: ['kamikaze', 'gunner'], color: '#ff4fd8',
     intro: 'Elle vous appelle par votre matricule.',
     lore: 'Une créature aux gorges multiples qui imite toutes les voix absorbées : colons, équipage, opérateurs. Elle connaît la vôtre.',
     tip: 'Invoque des bulbes explosifs, des larves et des copies. Éventails et anneaux : priorité aux kamikazes.',
@@ -212,7 +214,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'oeil', zone: 'ruche', name: 'L\'Œil du Puits', title: 'Ce qui écoute en dessous', model: 'eye',
-    patterns: ['laser', 'rain', 'nova', 'drones', 'homing', 'burst', 'laser'], hp: 1.3, speed: 0.2, minions: ['flyer', 'heavy'],
+    patterns: ['laser', 'rain', 'nova', 'drones', 'homing', 'burst', 'laser', 'strike', 'spiral', 'snipe'], hp: 1.3, speed: 0.2, minions: ['flyer', 'heavy'],
     intro: 'Au fond de la Ruche, un organe immense regarde vers le bas.',
     lore: 'L\'organe le plus profond jamais atteint. Il ne regarde pas les opérateurs : il fixe le puits sous la Ruche.',
     tip: 'Ne bouge presque pas : laser, pluie de frappes, ondes concentriques et spores. Le combat le plus long de la Ruche.',
@@ -225,7 +227,7 @@ export const BOSSES: BossDef[] = [
   // ------------------------------------------------------------ La Cité Close
   {
     id: 'breche', zone: 'cite', name: 'Le Contremaître de la Brèche', title: 'Celui qui a donné l\'ordre de percer', model: 'breach',
-    patterns: ['charge', 'rain', 'fan', 'burst', 'charge', 'mortar'], hp: 1, speed: 0.9, minions: ['rusher', 'gunner'], color: '#ffae35',
+    patterns: ['charge', 'rain', 'fan', 'burst', 'charge', 'mortar', 'dash', 'quake', 'strike'], hp: 1, speed: 0.9, minions: ['rusher', 'gunner'], color: '#ffae35',
     intro: 'La foreuse tourne encore. Le chef d\'équipe est toujours aux commandes.',
     lore: 'Le chef d\'équipe du forage 7. Il a fait percer le mur du fond du puits ; la Dérive l\'a fondu à sa machine, dans la maçonnerie qu\'il venait d\'ouvrir.',
     tip: 'Charge en ligne droite avec la foreuse, fait pleuvoir des gravats et arrose en éventail. Restez de biais, jamais dans l\'axe du foret.',
@@ -237,7 +239,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'veilleuse', zone: 'cite', name: 'La Veilleuse', title: 'Elle rallume les réverbères pour des morts', model: 'veilleuse',
-    patterns: ['ring', 'homing', 'nova', 'laser', 'ring', 'burst'], hp: 1.05, speed: 0.7, minions: ['flyer', 'healer'], color: '#dfe8ff',
+    patterns: ['ring', 'homing', 'nova', 'laser', 'ring', 'burst', 'spiral', 'snipe', 'wall'], hp: 1.05, speed: 0.7, minions: ['flyer', 'healer'], color: '#dfe8ff',
     intro: 'Une silhouette immense passe de réverbère en réverbère. Elle ne vous regarde pas.',
     lore: 'Une Bâtisseuse préservée. Chaque soir, depuis la chute, elle allume les réverbères des Avenues Mortes pour une ville qui ne rentrera pas.',
     tip: 'Ses lanternes en orbite deviennent des orbes guidés ; anneaux lents et onde en couronne. Les Lanternes errantes la soutiennent : abattez-les d\'abord.',
@@ -249,7 +251,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'archiviste', zone: 'cite', name: 'Le Cortex-Archiviste', title: 'Il vous lit pendant que vous tirez', model: 'archiviste',
-    patterns: ['laser', 'clones', 'homing', 'ring', 'drones', 'laser', 'clones'], hp: 1.15, speed: 0.15, minions: ['summoner', 'cloaker'], color: '#8fc6ff',
+    patterns: ['laser', 'clones', 'homing', 'ring', 'drones', 'laser', 'clones', 'wall', 'strike', 'spiral'], hp: 1.15, speed: 0.15, minions: ['summoner', 'cloaker'], color: '#8fc6ff',
     intro: 'Au cœur des Archives Vives, un bio-ordinateur géant ouvre son œil-lecteur.',
     lore: 'Le plus grand des Cortex : il catalogue les mémoires volées. La Corporation le veut vivant. Neutralisez-le, puis escortez-le jusqu\'à l\'ascenseur.',
     tip: 'Balayage du lecteur, copies de vous-même (Mimes) et Cortex en renfort. À 0 PV il s\'effondre : prélevez-le et ramenez-le à l\'ascenseur sous le feu.',
@@ -261,7 +263,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'macon', zone: 'cite', name: 'Le Maître-Maçon', title: 'Il a muré la ville avec son peuple', model: 'macon',
-    patterns: ['rain', 'charge', 'mortar', 'blades', 'ring', 'rain'], hp: 1.2, speed: 0.85, minions: ['heavy', 'shielder'], color: '#f0d9a0',
+    patterns: ['rain', 'charge', 'mortar', 'blades', 'ring', 'rain', 'quake', 'wall', 'dash'], hp: 1.2, speed: 0.85, minions: ['heavy', 'shielder'], color: '#f0d9a0',
     intro: 'Le dernier maçon de la Cité est encore à l\'ouvrage. Le mur n\'est pas fini.',
     lore: 'Quand la Dérive a retourné leur peuple, les derniers maçons ont scellé les niveaux supérieurs de l\'intérieur. Lui a posé la dernière pierre.',
     tip: 'Fait tomber des blocs (cercles au sol), charge et frappe en arc avec son marteau. Les Colosses de façade le protègent ; bougez entre les impacts.',
@@ -273,7 +275,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'ecoute', zone: 'cite', name: 'L\'Écoute', title: 'Le Cortex enroulé autour du puits', model: 'ecoute',
-    patterns: ['nova', 'laser', 'rain', 'homing', 'ring', 'drones', 'nova'], hp: 1.35, speed: 0.1, minions: ['healer', 'splitter'], color: '#b8a0ff',
+    patterns: ['nova', 'laser', 'rain', 'homing', 'ring', 'drones', 'nova', 'quake', 'spiral', 'strike', 'wall'], hp: 1.35, speed: 0.1, minions: ['healer', 'splitter'], color: '#b8a0ff',
     intro: 'Soixante-quatre impulsions. Un silence. Soixante-quatre impulsions.',
     lore: 'Un Cortex colossal enroulé autour du puits central. Il ne donne pas d\'ordres : il relaie ce qui monte d\'en bas.',
     tip: 'Ondes concentriques au rythme du signal, balayage, pluie de frappes et orbes guidés. Il ne bouge pas : utilisez les piliers du Chœur.',

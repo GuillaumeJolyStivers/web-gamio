@@ -25,6 +25,16 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - Cité Close (v2.0, `?dev=cite`) : Le Contremaître de la Brèche, La Veilleuse, Le Cortex-Archiviste,
   Le Maître-Maçon, L'Écoute.
 
+Combat de boss :
+- Arène de 24 × 24 cases (96 m), piliers et caisses en couronnes ; PV ×5 par rapport au gabarit.
+- 21 schémas : anneau, rafale, charge, autoguidés, éventail, laser à sauter, drones, mortier, lames, acide,
+  larves, enfouissement, nova, pluie, clones, et depuis la v2.0 spirale, murs à trouée, tir de précision,
+  ondes de choc à sauter (`hazards.wave`), frappe orbitale, ruées en chaîne.
+- Choix pondéré du schéma : affinité avec la distance (`PAT_FIT`), préférences du boss (répétitions dans sa
+  liste), ligne de vue, pas de redite des deux derniers, invocations espacées de 10 s.
+- Lecture du joueur (vitesse lissée) pour anticiper ; charges télégraphiées ; strafe à changements de sens,
+  esquive latérale sur gros dégâts, contournement par le champ de flux ; enchaînements en phases 2–3.
+
 ## Boucle
 - **Run sans fin** : on choisit une classe + une zone débloquée. Étages générés (grille de
   salles + couloirs), boss tous les 5 étages. Trouver l'ascenseur pour descendre. Après

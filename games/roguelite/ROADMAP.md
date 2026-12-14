@@ -569,6 +569,22 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
   - Gradins inférieurs : poutres porteuses jusqu'au pont courant, à hauteur du plancher.
   Vérifié : comparaison avant/après sur une même graine, 40 étages tirés au hasard sans géométrie
   défectueuse, tyroliennes et vues par les vitres inchangées.
+- [x] **Boss trop faciles.** *(corrigé, hors drapeau : s'applique à toutes les zones)* Au bot, IRIS tombait
+  en 24 s et la Moissonneuse en 47 s sans réelle menace.
+  - PV des boss +400 % (×5).
+  - Arène de 24 × 24 cases (96 m) au lieu de 15 × 15, avec deux couronnes de piliers et des îlots de
+    caisses ; le boss se réveille dès qu'il voit le joueur à moins de 52 m.
+  - 6 nouveaux schémas, 2 à 4 par boss selon son thème : spirale (2 à 4 bras), murs de projectiles à
+    trouée mobile, tir de précision anticipé (ligne de visée rouge), ondes de choc au sol **à sauter**,
+    frappe orbitale (grille d'impacts, une ou deux cases épargnées), ruées en chaîne.
+  - IA : le schéma est tiré selon la distance (proche, moyenne, lointaine), la ligne de vue et les deux
+    derniers schémas ; tirs, mortiers, éventails et ruées anticipent la trajectoire du joueur ; charges
+    télégraphiées (le boss se campe et s'illumine) ; tourne autour du joueur en changeant de sens sans se
+    coincer, esquive de côté quand il encaisse, contourne les piliers quand le joueur se cache ;
+    enchaînements de schémas en phases 2 et 3, onde de choc à chaque changement de phase.
+  - Mesuré au bot (qui ne saute ni n'esquive) : IRIS tient 84 à 116 s et tombe à 2–26 % avant de le
+    tuer ; la Moissonneuse descend à 23 % face au Juggernaut niv. 12. Option `--start N` du bot pour
+    commencer à un étage donné, bilan du boss et dégâts par schéma.
 
 **Décisions prises**
 1. **La Cité** : la cité d'une civilisation disparue, attaquée par la Dérive. Les mineurs du forage 7 ont

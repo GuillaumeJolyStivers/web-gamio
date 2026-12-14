@@ -1961,6 +1961,10 @@ export class Game {
         game.hazards.blast(x, z, radius, delay, dmg, color, source, hurtsEnemies);
         coop.onHazard('blast', x, z, radius, delay, dmg, new THREE.Color(color).getStyle(), source);
       },
+      wave(x, z, maxR, speed, dmg, color, source) {
+        game.hazards.wave(x, z, maxR, speed, dmg, color, source);
+        coop.onHazard('wave', x, z, maxR, speed, dmg, new THREE.Color(color).getStyle(), source);
+      },
       pool(x, z, radius, duration, dps, color, source) {
         game.hazards.pool(x, z, radius, duration, dps, color, source);
         coop.onHazard('pool', x, z, radius, duration, dps, new THREE.Color(color).getStyle(), source);
