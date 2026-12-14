@@ -172,6 +172,17 @@ export function buildGore(o: GoreOpts) {
       floorSpots.push({ x: (i + 0.5) * CELL + rng.range(-1, 1), z: (j + 0.5) * CELL + rng.range(-1, 1), s: rng.range(0.7, 1.6), r: rng.range(0, 6.28), v: rng.int(0, 2) });
     }
 
+  // cadavres fouillés par les charognards de couloir : large flaque, traînée de sang
+  for (const c of level.carcasses ?? []) {
+    bodies.push({ x: c.x, z: c.z, r: c.r, v: rng.int(0, 2), cocoon: false });
+    floorSpots.push({ x: c.x, z: c.z, s: rng.range(3, 3.8), r: rng.range(0, 6.28), v: rng.int(0, 2) });
+    const ax = Math.cos(c.r);
+    const az = -Math.sin(c.r);
+    const dir = rng.chance(0.5) ? 1 : -1;
+    for (let k = 1; k <= 3; k++)
+      floorSpots.push({ x: c.x + ax * dir * k * 1.3, z: c.z + az * dir * k * 1.3, s: rng.range(0.9, 1.5) / (0.6 + k * 0.25), r: rng.range(0, 6.28), v: rng.int(0, 2) });
+  }
+
   // instanciation
   for (let v = 0; v < 3; v++) {
     const list = floorSpots.filter(s => s.v === v);

@@ -1,4 +1,4 @@
-import { baseStats, finalizeStats, type Stats } from './stats';
+import { BASE_SPEED_MULT, baseStats, finalizeStats, type Stats } from './stats';
 import { classById, xpForLevel, MAX_CLASS_LEVEL, POINTS_PER_LEVEL, SPEC_LEVEL, type ClassId, type SkillNode } from '../data/classes';
 import { ARTIFACTS, activeSets } from '../data/artifacts';
 import { implantById } from '../data/implants';
@@ -9,6 +9,7 @@ export function computeStats(meta: MetaSave, classId: ClassId, implants: Record<
   const s = baseStats();
   const cls = classById(classId);
   cls.base(s);
+  s.moveSpeed *= BASE_SPEED_MULT;
   const prog = meta.classes[classId];
   for (const node of cls.tree) {
     const r = prog.ranks[node.id] ?? 0;

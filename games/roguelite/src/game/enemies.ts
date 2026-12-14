@@ -3,6 +3,7 @@ import type { BossDef, BossPattern } from '../data/bosses';
 import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
 import { CELL, Cell, cellAt, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { collideCircle, lineOfSight } from '../world/physics';
+import { audio } from '../core/audio';
 
 const ELITE_GLOW = new THREE.Color(0xffd400);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -249,6 +250,13 @@ export class Enemy {
   private pVel = new THREE.Vector3();
   private pLast = new THREE.Vector3();
   private pSeen = false;
+  /** Charognard : cadavre fouillé (null une fois dérangé). */
+  feed: { x: number; z: number } | null = null;
+  private feedT = 0;
+  private rummage = 0;
+  private feedK = 0;
+  private lookYaw = 0;
+  private lean = 0;
 
   constructor(
     public kind: EnemyKind,
@@ -303,8 +311,15 @@ export class Enemy {
   }
 
   headCenter(out: THREE.Vector3) {
-    const f = this.def.headF * this.scale;
-    return out.set(this.pos.x + Math.sin(this.yaw) * f, this.pos.y + this.def.headY * this.scale, this.pos.z + Math.cos(this.yaw) * f);
+    let f = this.def.headF * this.scale;
+    let y = this.def.headY * this.scale;
+    if (this.lean) {
+      // charognard penché sur sa proie : la tête plonge vers l'avant
+      const c = Math.cos(this.lean);
+      const s = Math.sin(this.lean);
+      [f, y] = [f * c + y * s, y * c - f * s];
+    }
+    return out.set(this.pos.x + Math.sin(this.yaw) * f, this.pos.y + y, this.pos.z + Math.cos(this.yaw) * f);
   }
 
   get bodyR() {
@@ -321,6 +336,19 @@ export class Enemy {
 
   alert() {
     this.active = true;
+    if (this.feed) {
+      this.feed = null;
+      this.lean = 0;
+      this.model.root.position.y = this.pos.y;
+    }
+  }
+
+  /** Charognard de couloir : penché sur un cadavre, tourné vers lui. */
+  setFeed(x: number, z: number) {
+    this.feed = { x, z };
+    this.yaw = Math.atan2(x - this.pos.x, z - this.pos.z);
+    this.rummage = 1;
+    this.feedT = Math.random() * 2;
   }
 
   update(ctx: EnemyCtx) {
@@ -376,10 +404,21 @@ export class Enemy {
       this.losT = 0.2 + Math.random() * 0.1;
       const eyeY = this.pos.y + this.def.headY * this.scale;
       this.hasLos = dist < (this.kind === 'boss' ? 100 : 45) && lineOfSight(ctx.level, this.pos.x, eyeY, this.pos.z, ctx.player.x, ctx.player.y - 0.1, ctx.player.z);
-      if (!this.active && this.hasLos && dist < (this.kind === 'boss' ? 52 : 20)) this.alert();
+      // le charognard, absorbé par sa proie, ne remarque le joueur que de plus près
+      // et seulement devant lui ; on peut le surprendre par-derrière
+      let sight = this.kind === 'boss' ? 52 : 20;
+      if (this.feed) {
+        let da = Math.atan2(toP.x, toP.z) - this.yaw;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        sight = Math.abs(da) > 1.9 ? 0 : this.rummage ? 8 : 14;
+      }
+      if (!this.active && this.hasLos && dist < sight) this.alert();
+      else if (this.feed && dist < 4.5) this.alert(); // entendu de tout près
     }
     if (!this.active) {
-      this.idleAnim(dt);
+      if (this.feed) this.feedAnim(dt);
+      else this.idleAnim(dt);
       return;
     }
 
@@ -480,6 +519,37 @@ export class Enemy {
     // sursaut à l'impact
     m.body.rotation.z = this.twitch > 0 ? Math.sin(this.twitch * 80) * this.twitch * 1.6 : 0;
     m.body.rotation.x = this.twitch * 1.2;
+  }
+
+  /** Charognard : fouille le cadavre par à-coups, se redresse et regarde autour entre deux. */
+  private feedAnim(dt: number) {
+    const m = this.model;
+    const fd = this.feed!;
+    this.feedT -= dt;
+    if (this.feedT <= 0) {
+      this.rummage = this.rummage ? 0 : 1;
+      this.feedT = this.rummage ? 1.6 + Math.random() * 1.8 : 2.2 + Math.random() * 3.5;
+      this.lookYaw = this.rummage ? 0 : (Math.random() - 0.5) * 2.2;
+      if (this.rummage && this.lastDist < 26) audio.play('gnaw', 0.9, this.model.root.position);
+    }
+    this.feedK += (this.rummage - this.feedK) * Math.min(1, dt * 5);
+    const k = this.feedK;
+    const t = this.animT;
+    // buste plongé vers le corps, bras qui fouillent ; redressé quand il guette
+    this.lean = 0.22 + 0.5 * k;
+    m.body.rotation.x = this.lean + Math.sin(t * 12) * 0.07 * k;
+    m.body.rotation.z = Math.sin(t * 7.3) * 0.06 * k;
+    m.arms.forEach((a, i) => {
+      a.rotation.x = -0.5 - 0.6 * k + Math.sin(t * 14 + i * 2.1) * 0.5 * k;
+    });
+    for (const l of m.legs) l.rotation.x = 0;
+    for (const s of m.spinners) s.rotation.z += dt;
+    let dy = Math.atan2(fd.x - this.pos.x, fd.z - this.pos.z) + this.lookYaw * (1 - k) - this.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    this.yaw += dy * Math.min(1, dt * 3);
+    m.root.position.set(this.pos.x, this.pos.y - 0.1 * k + Math.abs(Math.sin(t * 12)) * 0.03 * k, this.pos.z);
+    m.root.rotation.y = this.yaw;
   }
 
   private idleAnim(dt: number) {

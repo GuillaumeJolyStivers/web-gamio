@@ -48,6 +48,12 @@ Combat de boss :
   piliers et de caisses, ses accessoires muraux, son sol, sa teinte de murs et la
   couleur de ses lampes. Certaines salles ont des angles découpés (formes en L, T, croix),
   les couloirs droits sont rythmés d'arches.
+- **Espace de combat** : salles de 24 à 36 m de côté (grandes : 36 à 48 m), un couloir sur deux
+  double ; aucun obstacle ne ferme une case sur trois côtés (pas de recoin où se coincer en
+  reculant), hors terrasses de la Cité. Vitesse de base +20 % pour toutes les classes.
+- **Charognards** : 1 à 3 ennemis isolés par étage dans les couloirs, penchés sur un cadavre
+  qu'ils fouillent par à-coups. Ils ne voient que devant eux (8 m en fouillant, 14 m en
+  guettant) et entendent à 4,5 m : on peut les prendre à revers.
 - **Sas** : portes blindées qui se ferment pendant un défi, contre le boss (arène scellée)
   et dans les **salles d'embuscade** (dès l'étage 2, 20 à 45 % des salles de combat) :
   impossible de fuir pour se régénérer. Les sas se rouvrent quand la salle est nettoyée
@@ -78,7 +84,7 @@ Les sauvegardes dont l'arbre dépasse le budget sont remboursées au chargement.
 - **Ingénieur** (lance-arc, drone-tourelle) : Essaim / Nanites.
 - **Juggernaut** (gantelet-pilon, rotor de siège) : Broyeur / Forteresse mobile. Armure de
   puissance lourde : 175 PV, 30 % d'armure, 3 PV/s, 20 % de vol de vie au corps à corps.
-  Rapide (8,3 m/s) mais avec de l'inertie (accélération 5,5 contre 14). Allonge de base
+  Rapide (10 m/s, 8,3 avant le bonus général) mais avec de l'inertie (accélération 5,5 contre 14). Allonge de base
   +25 % sur toutes ses armes de mêlée. Les coups frappent tous les ennemis dans un cône devant
   soi et repoussent les petits ; les boucliers frontaux ne les arrêtent pas.
   Lore en jeu (codex « Programme Titan », 3 entrées) : fiche technique au premier

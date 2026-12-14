@@ -5,7 +5,7 @@ type Sfx =
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
   | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
   | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim'
-  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo' | 'torch';
+  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo' | 'torch' | 'gnaw';
 
 export interface Vec3 {
   x: number;
@@ -214,6 +214,13 @@ export class Audio {
       case 'explode':
         this.noise(0.7, 0.8 * v, 'lowpass', 1800, 60, 0.8);
         this.tone('sine', 110, 30, 0.6, 0.6 * v);
+        break;
+      case 'gnaw':
+        // charognard : déchirures humides et craquements sourds
+        this.noise(0.16, 0.16 * v, 'bandpass', 900, 260, 2.5);
+        this.noise(0.12, 0.12 * v, 'bandpass', 700, 200, 3, 0.22);
+        this.tone('sawtooth', 85, 55, 0.12, 0.05 * v, 0.1);
+        this.noise(0.05, 0.1 * v, 'highpass', 2600, 1800, 1, 0.38);
         break;
       case 'enemyShot':
         this.tone('square', 700, 220, 0.12, 0.07 * v);

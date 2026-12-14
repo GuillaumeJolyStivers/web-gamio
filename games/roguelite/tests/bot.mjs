@@ -117,6 +117,7 @@ for (let r = 0; r < opts.runs; r++) {
         if (!g.run || g.state === 'menu') {
           return resolve({ ended: true, log, simTime, dmgBy: lastStats && lastStats.dmgBy, boss: bossName && { name: bossName, pct: bossPct, t: Math.round(bossT), byPat } });
         }
+        if (g.cine?.playing) g.cine.skip(); // cinématiques (arrivée dans la Cité…) : passées
         if (g.state === 'transition') { g.update(1 / 60); simTime += 1 / 60; continue; }
         const boss = g.enemies.find(e => e.kind === 'boss');
         if (boss) {

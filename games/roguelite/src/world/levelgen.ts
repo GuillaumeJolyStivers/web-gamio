@@ -53,6 +53,8 @@ export interface Spawn {
   kind: EnemyKind;
   elite: boolean;
   room: number;
+  /** Charognard de couloir : penché sur ce cadavre, il le fouille jusqu'à être dérangé. */
+  feed?: { x: number; z: number };
 }
 
 export type PickupKind = 'health' | 'cores' | 'artifact' | 'data' | 'weapon' | 'ammo' | 'grenade';
@@ -96,6 +98,8 @@ export interface Level {
   /** Zones à ciel ouvert : on sort par une porte (et on arrive par une autre) au lieu d'un ascenseur. */
   exitDoor?: DoorFace;
   entryDoor?: DoorFace;
+  /** Cadavres fouillés par un charognard dans les couloirs (rendus avec le sang). */
+  carcasses?: { x: number; z: number; r: number }[];
   /** Points des murs déjà encombrés (accessoires, consoles) : la narration évite de s'y poser. */
   wallClutter?: { x: number; z: number }[];
 }
@@ -167,7 +171,8 @@ export function generateLevel(opts: GenOptions): Level {
 
 function tryGenerate(opts: GenOptions): Level | null {
   const rng = new Rng(opts.seed);
-  const size = opts.boss ? 50 : Math.min(80, 40 + opts.floor * 2);
+  // salles plus vastes (déplacements fluides en combat) : la carte grandit d'autant
+  const size = opts.boss ? 50 : Math.min(92, 48 + opts.floor * 2);
   const w = size;
   const h = size;
   const cells = new Uint8Array(w * h).fill(Cell.Wall);
@@ -203,8 +208,9 @@ function tryGenerate(opts: GenOptions): Level | null {
     const target = Math.min(24, 7 + Math.floor(opts.floor * 0.7));
     for (let tries = 0; tries < 600 && rooms.length < target; tries++) {
       const big = rng.chance(0.2);
-      const rw = big ? rng.int(7, 10) : rng.int(4, 7);
-      const rh = big ? rng.int(7, 10) : rng.int(4, 7);
+      // 24–36 m de côté (grandes : 36–48 m) : de quoi tourner autour des ennemis
+      const rw = big ? rng.int(9, 12) : rng.int(6, 9);
+      const rh = big ? rng.int(9, 12) : rng.int(6, 9);
       const x = rng.int(1, w - rw - 2);
       const y = rng.int(1, h - rh - 2);
       if (overlaps(x, y, rw, rh)) continue;
@@ -235,7 +241,7 @@ function tryGenerate(opts: GenOptions): Level | null {
       for (const b of rooms) {
         if (a.id >= b.id) continue;
         if (edges.some(e => (e[0] === a.id && e[1] === b.id) || (e[0] === b.id && e[1] === a.id))) continue;
-        if (dist(a, b) < 16 && rng.chance(0.18)) edges.push([a.id, b.id]);
+        if (dist(a, b) < 20 && rng.chance(0.18)) edges.push([a.id, b.id]);
       }
     for (const [a, b] of edges) {
       rooms[a].links.push(b);
@@ -301,7 +307,7 @@ function tryGenerate(opts: GenOptions): Level | null {
       const ay = Math.floor(a.y + a.h / 2);
       const bx = Math.floor(b.x + b.w / 2);
       const by = Math.floor(b.y + b.h / 2);
-      const wide = !opts.boss && rng.chance(0.25);
+      const wide = !opts.boss && rng.chance(0.5);
       const horizontalFirst = rng.chance(0.5);
       const dig = (i: number, j: number) => {
         if (i <= 0 || j <= 0 || i >= w - 1 || j >= h - 1) return;
@@ -431,13 +437,25 @@ function tryGenerate(opts: GenOptions): Level | null {
     if (reserved.has(j * w + i)) return true; // pad de tyrolienne
     return Math.abs(i - c.i) + Math.abs(j - c.j) <= 1;
   };
-  /** Pose un obstacle si la case est libre, hors passage, et que tout reste accessible. */
-  const block = (r: Room, i: number, j: number, kind: Cell) => {
+  const solidAt = (i: number, j: number) => i < 0 || j < 0 || i >= w || j >= h || cells[j * w + i] !== Cell.Floor;
+  /** Recoin : case de sol fermée sur trois côtés (on s'y coince en reculant). */
+  const pocket = (i: number, j: number) => {
+    if (solidAt(i, j)) return false;
+    let n = 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (solidAt(i + di, j + dj)) n++;
+    return n >= 3;
+  };
+  /** Pose un obstacle si la case est libre, hors passage, sans créer de recoin, et que tout reste
+   *  accessible (`nook` : recoins tolérés, pour les terrasses qu'on escalade). */
+  const block = (r: Room, i: number, j: number, kind: Cell, nook = false) => {
     if (!inRect(r, i, j) || nearCenter(r, i, j)) return false;
     const k = j * w + i;
     if (cells[k] !== Cell.Floor || isDoorway(i, j)) return false;
     cells[k] = kind;
-    if (!reachableAll()) {
+    let bad = false;
+    if (!nook)
+      for (let dj = -1; dj <= 1 && !bad; dj++) for (let di = -1; di <= 1 && !bad; di++) if ((di || dj) && pocket(i + di, j + dj)) bad = true;
+    if (bad || !reachableAll()) {
       cells[k] = Cell.Floor;
       return false;
     }
@@ -456,7 +474,7 @@ function tryGenerate(opts: GenOptions): Level | null {
       continue;
     }
     // Angles découpés : salles en L, en T ou en croix
-    if ((r.type === 'combat' || r.type === 'loot') && r.w >= 6 && r.h >= 6 && rng.chance(0.35)) {
+    if ((r.type === 'combat' || r.type === 'loot') && r.w >= 8 && r.h >= 8 && rng.chance(0.35)) {
       const corners = rng.shuffle([[0, 0], [1, 0], [0, 1], [1, 1]]).slice(0, rng.chance(0.4) ? 2 : 1);
       for (const [cxSide, cySide] of corners) {
         const cw = rng.int(1, Math.max(1, Math.floor(r.w / 3)));
@@ -484,9 +502,9 @@ function tryGenerate(opts: GenOptions): Level | null {
       // rangées de baies avec allées transversales
       const alongX = r.w >= r.h;
       if (alongX) {
-        for (let j = y0; j <= y1; j += 2) for (let i = x0; i <= x1; i++) if ((i - r.x) % 4 !== 0) block(r, i, j, Cell.Pillar);
+        for (let j = y0; j <= y1; j += 3) for (let i = x0; i <= x1; i++) if ((i - r.x) % 4 !== 0) block(r, i, j, Cell.Pillar);
       } else {
-        for (let i = x0; i <= x1; i += 2) for (let j = y0; j <= y1; j++) if ((j - r.y) % 4 !== 0) block(r, i, j, Cell.Pillar);
+        for (let i = x0; i <= x1; i += 3) for (let j = y0; j <= y1; j++) if ((j - r.y) % 4 !== 0) block(r, i, j, Cell.Pillar);
       }
     } else if (lay === 'terraces' && r.w >= 5 && r.h >= 5) {
       // Cité : terrasses à hauteur de marche bâtisseuse le long des deux grands murs
@@ -501,14 +519,14 @@ function tryGenerate(opts: GenOptions): Level | null {
             const off = side ? (alongX ? r.h : r.w) - 1 - d : d;
             const i = alongX ? r.x + t : r.x + off;
             const j = alongX ? r.y + off : r.y + t;
-            block(r, i, j, Cell.Crate);
+            block(r, i, j, Cell.Crate, true);
           }
         }
       }
     } else if (lay === 'grid' && r.w >= 5 && r.h >= 5) {
       // bacs en damier (franchissables)
       for (let j = y0; j <= y1; j++)
-        for (let i = x0; i <= x1; i++) if ((i - r.x) % 2 === 1 && (j - r.y) % 2 === 1) block(r, i, j, Cell.Crate);
+        for (let i = x0; i <= x1; i++) if ((i - r.x) % 3 === 1 && (j - r.y) % 3 === 1) block(r, i, j, Cell.Crate);
     } else if (lay === 'ring' && r.w >= 5 && r.h >= 5) {
       // couronne autour du centre
       const c = center(r);
@@ -529,11 +547,11 @@ function tryGenerate(opts: GenOptions): Level | null {
       }
     } else if (lay === 'perimeter' && r.w >= 5 && r.h >= 5) {
       // équipements alignés le long des murs, centre dégagé
-      for (let i = r.x + 1; i < r.x + r.w - 1; i += 2) {
+      for (let i = r.x + 1; i < r.x + r.w - 1; i += 3) {
         if (rng.chance(0.75)) block(r, i, r.y, Cell.Pillar);
         if (rng.chance(0.75)) block(r, i, r.y + r.h - 1, Cell.Pillar);
       }
-      for (let j = r.y + 1; j < r.y + r.h - 1; j += 2) {
+      for (let j = r.y + 1; j < r.y + r.h - 1; j += 3) {
         if (rng.chance(0.75)) block(r, r.x, j, Cell.Pillar);
         if (rng.chance(0.75)) block(r, r.x + r.w - 1, j, Cell.Pillar);
       }
@@ -548,7 +566,7 @@ function tryGenerate(opts: GenOptions): Level | null {
         block(r, r.x + oi, r.y + oj, Cell.Pillar);
         block(r, r.x + r.w - 1 - oi, r.y + r.h - 1 - oj, Cell.Pillar);
       }
-      const crates = Math.floor(area / 10) + rng.int(0, 2);
+      const crates = Math.floor(area / 13) + rng.int(0, 2);
       for (let c = 0; c < crates; c++) block(r, rng.int(x0, x1), rng.int(y0, y1), Cell.Crate);
     }
   }
@@ -605,7 +623,8 @@ function tryGenerate(opts: GenOptions): Level | null {
     if (k === 'heavy') return f >= 2 ? 6 + f : 0;
     return 0;
   };
-  const density = Math.min(0.28, 0.12 + opts.floor * 0.014);
+  // salles ~1,7× plus vastes qu'avant : densité réduite d'autant (≈ +20 % d'ennemis par salle)
+  const density = Math.min(0.2, 0.085 + opts.floor * 0.01);
   const eliteChance = Math.min(0.45, 0.06 + opts.floor * 0.012);
   const pickups: PickupSpawn[] = [];
   for (const r of rooms) {
@@ -663,6 +682,47 @@ function tryGenerate(opts: GenOptions): Level | null {
     const commons = spawns.map((sp, idx) => (sp.elite ? -1 : idx)).filter(idx => idx >= 0);
     if (!commons.length) break;
     spawns.splice(rng.pick(commons), 1);
+  }
+  // Charognards de couloir : quelques ennemis isolés (1 à 3 par étage), penchés sur un cadavre
+  // qu'ils fouillent de temps en temps. Tirage séparé pour ne pas perturber le reste.
+  const carcasses: { x: number; z: number; r: number }[] = [];
+  if (!opts.boss) {
+    const cr = new Rng(opts.seed ^ 0x5ca7);
+    const ds = bfs(startC.i, startC.j);
+    const nearRoom = (i: number, j: number) => {
+      for (let dj = -2; dj <= 2; dj++)
+        for (let di = -2; di <= 2; di++) {
+          const ni = i + di;
+          const nj = j + dj;
+          if (ni >= 0 && nj >= 0 && ni < w && nj < h && roomOf[nj * w + ni] >= 0) return true;
+        }
+      return false;
+    };
+    const cands: { i: number; j: number; hz: boolean }[] = [];
+    for (let j = 1; j < h - 1; j++)
+      for (let i = 1; i < w - 1; i++) {
+        const k = j * w + i;
+        if (cells[k] !== Cell.Floor || roomOf[k] !== -1 || reserved.has(k) || ds[k] < 10 || nearRoom(i, j)) continue;
+        // tronçon droit : le corps est couché dans l'axe du couloir
+        const hz = !solidAt(i - 1, j) && !solidAt(i + 1, j);
+        const vt = !solidAt(i, j - 1) && !solidAt(i, j + 1);
+        if (hz || vt) cands.push({ i, j, hz });
+      }
+    cr.shuffle(cands);
+    const want = Math.min(3, 1 + Math.floor(rooms.length / 9));
+    for (const c of cands) {
+      if (carcasses.length >= want) break;
+      const cc = cellCenter(c.i, c.j);
+      if (carcasses.some(o => Math.hypot(o.x - cc.x, o.z - cc.z) < 40)) continue;
+      carcasses.push({ ...cc, r: (c.hz ? 0 : Math.PI / 2) + cr.range(-0.3, 0.3) });
+      const n = opts.floor >= 6 && cr.chance(0.3) ? 2 : 1;
+      for (let m = 0; m < n; m++) {
+        const side = m ? -1 : cr.chance(0.5) ? 1 : -1;
+        const off = 1.15 * side;
+        const kind: EnemyKind = cr.chance(0.6) || opts.floor < 2 ? 'rusher' : opts.floor >= 3 && cr.chance(0.4) ? 'heavy' : 'gunner';
+        spawns.push({ x: cc.x + (c.hz ? off : cr.range(-0.5, 0.5)), z: cc.z + (c.hz ? cr.range(-0.5, 0.5) : off), kind, elite: false, room: -1, feed: { x: cc.x, z: cc.z } });
+      }
+    }
   }
   if (opts.boss) {
     const ante = rooms[1];
@@ -800,6 +860,7 @@ function tryGenerate(opts: GenOptions): Level | null {
     exitDoor,
     entryDoor,
     spawns, pickups, lights,
+    carcasses,
     isBoss: opts.boss,
     vault: rooms.some(r => r.type === 'vault'),
     specials,

@@ -585,6 +585,20 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
   - Mesuré au bot (qui ne saute ni n'esquive) : IRIS tient 84 à 116 s et tombe à 2–26 % avant de le
     tuer ; la Moissonneuse descend à 23 % face au Juggernaut niv. 12. Option `--start N` du bot pour
     commencer à un étage donné, bilan du boss et dégâts par schéma.
+- [x] **Déplacements trop lents, salles exiguës, couloirs vides.** *(corrigé, hors drapeau)*
+  - Vitesse de base +20 % pour toutes les classes (`BASE_SPEED_MULT`, appliqué après la base de classe) :
+    Sentinelle 7,2 m/s, Spectre 8,6, Ingénieur 7,6, Juggernaut 10.
+  - Salles plus vastes : 6 à 9 cases de côté (grandes : 9 à 12) au lieu de 4 à 7 (7 à 10) ; carte
+    48 + 2 × étage (max 92) ; un couloir sur deux est double. Densité d'ennemis réduite d'autant
+    (≈ +20 % d'ennemis par salle).
+  - Plus de recoins : un obstacle n'est posé que s'il ne ferme aucune case sur trois côtés (sauf les
+    terrasses de la Cité, qu'on escalade) ; rangées, damiers et équipements muraux espacés d'une case de
+    plus ; angles découpés réservés aux salles d'au moins 8 × 8.
+  - **Charognards** : 1 à 3 par étage dans les couloirs (2 sur le même corps parfois dès l'étage 6), penchés
+    sur un cadavre ensanglanté qu'ils fouillent par à-coups (bruit de mastication), puis se redressent et
+    regardent autour. Absorbés, ils ne voient le joueur que devant eux (8 m en fouillant, 14 m en guettant)
+    et l'entendent à moins de 4,5 m : on peut les surprendre par-derrière.
+  - Bot : passe les cinématiques (il restait figé à l'arrivée dans la Cité).
 
 **Décisions prises**
 1. **La Cité** : la cité d'une civilisation disparue, attaquée par la Dérive. Les mineurs du forage 7 ont

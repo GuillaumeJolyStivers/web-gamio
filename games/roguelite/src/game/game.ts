@@ -689,6 +689,7 @@ export class Game {
     for (const s of this.coop.isGuest ? [] : lvl.spawns) {
       const bossMult = s.kind === 'boss' ? sc.boss : 1;
       const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room, s.kind === 'boss' ? bossFor(run.zone, f) : undefined);
+      if (s.feed) e.setFeed(s.feed.x, s.feed.z);
       if (s.elite && s.kind !== 'boss' && f >= 4) e.setAffix(affixRng.pick(s.kind === 'kamikaze' ? AFFIX_LIST.filter(a => a !== 'volatile') : AFFIX_LIST));
       this.enemies.push(e);
       this.scene.add(e.model.root);
