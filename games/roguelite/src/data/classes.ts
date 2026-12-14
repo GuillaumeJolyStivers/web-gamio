@@ -439,9 +439,11 @@ export const CLASSES: ClassDef[] = [
   },
 ];
 
-// Prix des nœuds : +25 % arrondi au supérieur (1 → 2 points par rang, 3 → 4 pour une clé de voûte).
+// Économie de points ×4 (4 points par niveau) puis prix +25 % : exactement 5 points par rang
+// (au lieu de 4) et 15 par clé de voûte (au lieu de 12).
+export const POINTS_PER_LEVEL = 4;
 export const COST_MULT = 1.25;
-for (const c of CLASSES) for (const n of c.tree) n.cost = Math.ceil(n.cost * COST_MULT);
+for (const c of CLASSES) for (const n of c.tree) n.cost = Math.round(n.cost * POINTS_PER_LEVEL * COST_MULT);
 
 /** Mitrailleuse du rotor de siège (capacité du Juggernaut). */
 export const ROTOR_GUN: WeaponDef = {
@@ -458,7 +460,7 @@ export function classWithLoadout(id: ClassId, level: number, loadout: 'base' | '
 }
 
 export const SPEC_LEVEL = 3;
-export const MAX_CLASS_LEVEL = 210;
+export const MAX_CLASS_LEVEL = 180;
 
 export function xpForLevel(level: number): number {
   // XP nécessaire pour passer de level à level+1

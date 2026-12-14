@@ -470,9 +470,10 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - Arbre de compétences rallongé : troisième palier pour chaque spécialisation (niveaux 55 à 65) et
   prolongement du tronc (Réimpression optimisée, Mémoire de combat, Adaptation, Réserves tactiques,
   Endurance et Précision de série, Protocole NÉANT en 10 rangs). 36 nœuds par classe (au lieu de 23).
-- Prix +25 % arrondi au supérieur (2 points par rang, 4 par clé de voûte) ; niveau max 70 → 210.
-  Une voie complète demande 204 points (56 auparavant). Remboursement automatique des sauvegardes
-  dont l'arbre dépasse le budget.
+- Prix +25 % exacts : économie de points ×4 (4 points par niveau), 5 points par rang (au lieu de 4)
+  et 15 par clé de voûte (au lieu de 12) ; niveau max 70 → 180. Une voie complète demande 525 points
+  (niveau 133), l'arbre entier 705 (niveau 178) ; auparavant 56 points. Remboursement automatique
+  des sauvegardes dont l'arbre dépasse le budget.
 - Juggernaut : vitesse 7,4 → 8,3 m/s, accélération 4,5 → 5,5, allonge de mêlée +25 %.
 
 #### Étape 5 — Narration environnementale (toutes les zones)

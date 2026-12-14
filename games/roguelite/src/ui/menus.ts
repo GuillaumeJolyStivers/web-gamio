@@ -1,5 +1,5 @@
 import type { Game, EndReport } from '../game/game';
-import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, type ClassId } from '../data/classes';
+import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, POINTS_PER_LEVEL, type ClassId } from '../data/classes';
 import { unlockText, visibleZones, zoneById, zoneVisible, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, ARTIFACT_SETS, artifactUpgradeCost } from '../data/artifacts';
 import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
@@ -1531,7 +1531,7 @@ export class Menus {
       : '';
     const prog = this.game.meta.classes[r.classId];
     const need = prog.level >= MAX_CLASS_LEVEL ? 0 : xpForLevel(prog.level);
-    const pts = r.levelsGained;
+    const pts = r.levelsGained * POINTS_PER_LEVEL;
     return `
       <div class="report" style="--c:${c.color}">
         <div class="report-head">
@@ -1547,7 +1547,7 @@ export class Menus {
           <div class="end-side">
             <div class="convert ${pts ? 'on' : ''}">
               <b>+${pts}</b> point${pts > 1 ? 's' : ''} de compétence
-              <small>${pts ? `${esc(c.name)} passe niveau ${r.newLevel}` : `Prochain point dans ${need - prog.xp} XP`}</small>
+              <small>${pts ? `${esc(c.name)} passe niveau ${r.newLevel}` : `Prochain niveau (+${POINTS_PER_LEVEL} points) dans ${need - prog.xp} XP`}</small>
             </div>
             <div class="xpbar"><div style="width:${need ? (prog.xp / need) * 100 : 100}%"></div><span>${need ? `${prog.xp} / ${need} XP` : 'max'}</span></div>
             ${r.unlocked ? `<div class="big">Nouvelle zone <b>${esc(zoneById(r.unlocked).name)}</b></div>` : ''}

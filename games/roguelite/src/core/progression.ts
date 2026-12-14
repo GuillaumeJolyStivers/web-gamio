@@ -1,5 +1,5 @@
 import { baseStats, finalizeStats, type Stats } from './stats';
-import { classById, xpForLevel, MAX_CLASS_LEVEL, SPEC_LEVEL, type ClassId, type SkillNode } from '../data/classes';
+import { classById, xpForLevel, MAX_CLASS_LEVEL, POINTS_PER_LEVEL, SPEC_LEVEL, type ClassId, type SkillNode } from '../data/classes';
 import { ARTIFACTS, activeSets } from '../data/artifacts';
 import { implantById } from '../data/implants';
 import type { MetaSave, RunStats } from './save';
@@ -37,7 +37,7 @@ export function spentPoints(meta: MetaSave, classId: ClassId): number {
 }
 
 export function totalPoints(meta: MetaSave, classId: ClassId): number {
-  return meta.classes[classId].level - 1;
+  return (meta.classes[classId].level - 1) * POINTS_PER_LEVEL;
 }
 
 export function availablePoints(meta: MetaSave, classId: ClassId): number {

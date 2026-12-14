@@ -59,10 +59,10 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 
 ## Classes
 Arbre de compétences (par classe) : tronc commun, deux spécialisations à trois paliers, puis un
-prolongement commun jusqu'au *Protocole NÉANT* (niveau 85). 36 nœuds ; prix d'un rang 2 points,
-clé de voûte 4 points (+25 % arrondi au supérieur). Un point par niveau, niveau max 210 : une voie
-complète (tronc + une spécialisation) coûte 204 points. Les sauvegardes dont l'arbre dépasse le
-budget sont remboursées au chargement.
+prolongement commun jusqu'au *Protocole NÉANT* (niveau 85). 36 nœuds. 4 points par niveau ; un rang
+coûte 5 points et une clé de voûte 15 (prix +25 % exacts). Niveau max 180 : une voie complète
+(tronc + une spécialisation) coûte 525 points (niveau 133), l'arbre entier 705 (niveau 178).
+Les sauvegardes dont l'arbre dépasse le budget sont remboursées au chargement.
 - **Sentinelle** (fusil d'assaut, bouclier cinétique) : Bastion / Démolisseur.
 - **Spectre** (fusil à rail, saut phasique) : Lame fantôme / Tireur d'élite.
 - **Ingénieur** (lance-arc, drone-tourelle) : Essaim / Nanites.
