@@ -667,16 +667,21 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
   Un joueur hors service réapparaît à chaque nouvel étage (au moins 30 % des PV) : vérifié à deux.
 
 ### v3.0 — Le Puits et la fin · *étape 1 : écriture en cours (bible)*
-Proposition rédigée dans la bible (section « Univers v3.0 »), à valider avant tout code :
-- **Révélation** : au fond du puits, l'Auditeur, intelligence venue d'ailleurs ; la Dérive est son organe
-  sensoriel, les Cortex archivent pour lui, les 64 impulsions sont son accusé de réception.
-- **Corporation** : elle négocie avec lui depuis avant la colonie ; les Répliques sont la monnaie, le
-  Berceau un émetteur. Varn tronque les termes du marché ; proposée : Varn est elle-même une Réplique.
-- **Le Puits d'écoute** (zone 5) : anneaux autour d'un vide, fragments de mémoire figés ; onde du signal
-  toutes les 64 impulsions (boucliers et camouflages coupés, passages révélés) ; les « Lus », ennemis
-  rejoués de mémoire, dont des Répliques lues ; hôtes R-0001, Mara Ilunga, le Chantre, Varn lue, l'Auditeur.
+Proposition dans la bible (section « Univers v3.0 »), révisée selon les idées de l'utilisateur :
+- **Révélation** : au fond du puits, l'Auditeur, être vivant venu d'ailleurs ; la Dérive est son organe
+  sensoriel. En contaminant Aube-Grise, elle a lu le Dr Aurèle Sand (nom à valider), neuro-ingénieur à
+  l'interface neuronale expérimentale : ensemble, son esprit et l'implant ont résisté et contre-piraté
+  l'Auditeur. Leur guerre, menée à travers tous les contaminés, a causé le massacre. Sand l'a emporté au
+  prix de son corps, devenu un super-Cortex qui se bat avec les câbles organiques.
+- **Corporation** : elle veut récupérer le corps de Sand pour faire de la Dérive une arme contrôlable par
+  des humains. **Varn** est humaine, cadre de la Corporation : elle reste évasive pour que la Réplique
+  n'active pas sa **Directive d'action pour le bien commun**, imposée par les gouvernements humains à
+  toute impression d'opérateur. **Pell** pousse à tuer Sand et détruire son corps.
+- **Le Puits d'écoute** (zone 5) : anneaux autour d'un vide ; onde du signal toutes les 64 impulsions ;
+  les « Lus » ; hôtes R-0001, Mara Ilunga, le Chantre, ce qui reste de l'Auditeur, le Dr Sand.
 - **Laboratoire** du Berceau : échantillons, trois branches (Contre-signal, Quarantaine, Lecture).
-- **Finale** en trois phases puis un choix : le silence, le marché, la réponse (troisième fin cachée).
+- **Finale** contre Sand en trois phases, puis deux fins : la consigne (livrer le corps, fin sombre) ou le
+  bien commun (le détruire, fin douce-amère).
 - Étapes : écriture → laboratoire → Puits → hôtes → finale → intégration et mise en ligne.
 
 ---
