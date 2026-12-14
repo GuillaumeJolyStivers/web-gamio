@@ -47,6 +47,10 @@ export interface Stats {
   knockImmune: number; // > 0 : ignore les projections
 }
 
+/** Vitesse de déplacement : bonus global appliqué après la base de la classe (exploration et
+ *  combats de boss plus vifs). */
+export const BASE_SPEED_MULT = 1.2;
+
 export function baseStats(): Stats {
   return {
     maxHp: 100,

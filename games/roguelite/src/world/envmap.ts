@@ -51,4 +51,4 @@ export function zoneEnvironment(renderer: THREE.WebGLRenderer, zone: ZoneDef): T
 }
 
 /** Intensité des reflets par zone (la station est la plus métallique). */
-export const ENV_INTENSITY: Record<ZoneDef['style'], number> = { station: 0.55, colonie: 0.35, ruche: 0.3 };
+export const ENV_INTENSITY: Record<ZoneDef['style'], number> = { station: 0.55, colonie: 0.35, ruche: 0.3, cite: 0.4 };

@@ -95,6 +95,8 @@ export class RunEvents {
   applyStats(s: Stats) {
     for (const id of this.g.run?.pacts ?? []) pactById(id)?.apply(s);
     if (this.plan.modifier?.id === 'overcharge') s.damage *= 1.2;
+    // Cité : l'Archiviste prélevé alourdit l'opérateur
+    if (this.g.mission?.carrying) s.moveSpeed *= 0.72;
   }
 
   clear() {
@@ -168,6 +170,8 @@ export class RunEvents {
 
   objectiveText(): string {
     const parts: string[] = [];
+    const order = this.g.mission?.objectiveText();
+    if (order) parts.push(order);
     if (this.challenge && !this.challenge.done) parts.push(`Défi : vague ${this.challenge.wave}/${this.challenge.waves}`);
     if (this.plan.objective === 'marked' && this.marked) parts.push(this.objectiveDone ? 'Bonus : cible marquée éliminée ✓' : `Bonus : éliminer la cible marquée (${this.marked.name.replace(' (élite)', '')})`);
     if (this.plan.objective === 'data') parts.push(this.objectiveDone ? 'Bonus : données récupérées ✓' : `Bonus : fragments de données ${this.dataFound}/${this.dataTotal}`);
@@ -526,9 +530,11 @@ export class RunEvents {
       if (Math.hypot(p.pos.x - it.x, p.pos.z - it.z) < 2.2) this.near = it;
     }
     const hub = g.berceau?.near ?? null;
-    const zip = !this.near && !hub && !g.zip.ride ? g.zip.padNear(p.pos.x, p.pos.z) : null;
+    const mis = !hub ? g.mission.near() : null;
+    if (mis) this.near = null;
+    const zip = !this.near && !hub && !mis && !g.zip.ride ? g.zip.padNear(p.pos.x, p.pos.z) : null;
     const wpk = !this.near && !hub && !zip && g.arsenal.secondary ? g.loot.nearWeapon() : null;
-    const label = hub ? hub.label : this.near ? (this.near.kind === 'wreck' ? 'Examiner l\'armure Titan' : LABELS[this.near.kind as SpecialKind]) : zip ? 'S\'accrocher à la tyrolienne' : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
+    const label = hub ? hub.label : mis ? mis.label : this.near ? (this.near.kind === 'wreck' ? 'Examiner l\'armure Titan' : LABELS[this.near.kind as SpecialKind]) : zip ? 'S\'accrocher à la tyrolienne' : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
     if (label) {
       const key = g.input.touchMode ? '' : `<kbd>${keyName(g.meta.settings.keys.interact)}</kbd> `;
       this.promptEl.innerHTML = `${key}${label}`;
@@ -541,6 +547,7 @@ export class RunEvents {
     }
     if (g.input.wasPressed(g.meta.settings.keys.interact, 'act:interact')) {
       if (hub) g.openHub(hub.id);
+      else if (mis) mis.use();
       else if (zip) g.zip.start(zip.from, zip.to);
       else if (wpk) g.loot.takeWeapon(wpk);
       else this.interact();

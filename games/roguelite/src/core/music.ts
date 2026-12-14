@@ -7,7 +7,7 @@ import { audio } from './audio';
 // le passage ne s'entende pas. Le joueur peut choisir chacune des deux dans le menu pause.
 // Chaîne d'effets par piste : compression « pompée » sur la grosse caisse, délai, réverbération.
 
-type Style = 'menu' | 'station' | 'colonie' | 'ruche';
+type Style = 'menu' | 'station' | 'colonie' | 'ruche' | 'cite';
 type Wave = OscillatorType;
 
 interface Track {
@@ -136,6 +136,24 @@ export const TRACKS: Record<string, Track> = {
     lead: [7, 8, _, 7, 5, _, 3, _, 1, _, _, _, 0, _, _, _, 7, 8, _, 10, 8, _, 7, _, 5, _, 3, _, 1, _, _, _], leadWave: 'sawtooth',
     padWave: 'square', padBright: 1000, pump: 0.8, delay: 0.2, reverb: 0.3,
   },
+  reverberes: {
+    id: 'reverberes', name: 'Réverbères pour personne', genre: 'ambient sacré', bpm: 64, root: 47, scale: PHRYG, prog: [0, 1, 0, 6],
+    bass: [0, _, _, _, _, _, _, _, 4, _, _, _, _, _, _, _], bassOct: -2, bassWave: 'sine', bassDrive: 0.05,
+    kick: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    hat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], half: true,
+    arp: [0, _, _, _, 7, _, _, _, 11, _, _, _, 7, _, 4, _], arpWave: 'triangle',
+    lead: [_, _, _, _, 4, _, _, _, 3, _, _, _, 1, _, _, _, _, _, _, _, 0, _, _, _, _, _, _, _, _, _, _, _], leadWave: 'sine',
+    padWave: 'triangle', padBright: 900, pump: 0, delay: 0.55, reverb: 0.9,
+  },
+  soixantequatre: {
+    id: 'soixantequatre', name: 'Soixante-quatre impulsions', genre: 'darksynth rituel', bpm: 118, root: 47, scale: HARM, prog: [0, 5, 1, 4],
+    bass: [0, _, 0, 0, _, 0, 0, _, 0, _, 0, 0, _, 1, 0, _], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.6,
+    kick: [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+    hat: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2],
+    arp: [0, 7, 11, 7, 0, 7, 11, 14, 0, 7, 11, 7, 1, 7, 11, 13], arpWave: 'square',
+    lead: [11, _, _, _, 10, _, 8, _, 7, _, _, _, _, _, 8, _, 11, _, _, 13, 14, _, 13, _, 11, _, 10, _, 8, _, _, _], leadWave: 'sawtooth',
+    padWave: 'sawtooth', padBright: 1600, pump: 0.6, delay: 0.3, reverb: 0.5,
+  },
   menu: {
     id: 'menu', name: 'Réimpression', genre: 'ambient darksynth', bpm: 70, root: 50, scale: MINOR, prog: [0, 5, 3, 4],
     bass: [0, _, _, _, _, _, _, _, 0, _, _, _, _, _, _, _], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.1,
@@ -149,8 +167,8 @@ export const TRACKS: Record<string, Track> = {
 
 
 /** Pistes calmes (exploration) et énergiques (combat), dans l'ordre du menu. */
-export const CALM_TRACKS = ['orbite', 'hotes', 'neon', 'veille', 'brume'];
-export const COMBAT_TRACKS = ['kessler', 'impulsion', 'surcharge', 'derive', 'course'];
+export const CALM_TRACKS = ['orbite', 'hotes', 'neon', 'veille', 'brume', 'reverberes'];
+export const COMBAT_TRACKS = ['kessler', 'impulsion', 'surcharge', 'derive', 'course', 'soixantequatre'];
 
 /** Rotation par zone quand le choix est « automatique ». */
 const POOLS: Record<Style, { calm: string[]; combat: string[] }> = {
@@ -158,6 +176,7 @@ const POOLS: Record<Style, { calm: string[]; combat: string[] }> = {
   station: { calm: ['orbite', 'neon', 'veille'], combat: ['kessler', 'impulsion', 'surcharge'] },
   colonie: { calm: ['hotes', 'brume', 'orbite'], combat: ['derive', 'kessler', 'impulsion'] },
   ruche: { calm: ['hotes', 'veille', 'brume'], combat: ['derive', 'surcharge', 'impulsion'] },
+  cite: { calm: ['reverberes', 'veille', 'reverberes', 'hotes'], combat: ['soixantequatre', 'derive', 'soixantequatre', 'surcharge'] },
 };
 
 export const trackLabel = (id: string) => (TRACKS[id] ? `${TRACKS[id].name} — ${TRACKS[id].genre}` : id);

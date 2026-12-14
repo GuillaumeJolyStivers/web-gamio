@@ -1,5 +1,5 @@
-import { baseStats, finalizeStats, type Stats } from './stats';
-import { classById, xpForLevel, MAX_CLASS_LEVEL, SPEC_LEVEL, type ClassId, type SkillNode } from '../data/classes';
+import { BASE_SPEED_MULT, baseStats, finalizeStats, type Stats } from './stats';
+import { classById, xpForLevel, MAX_CLASS_LEVEL, POINTS_PER_LEVEL, SPEC_LEVEL, type ClassId, type SkillNode } from '../data/classes';
 import { ARTIFACTS, activeSets } from '../data/artifacts';
 import { implantById } from '../data/implants';
 import type { MetaSave, RunStats } from './save';
@@ -9,6 +9,7 @@ export function computeStats(meta: MetaSave, classId: ClassId, implants: Record<
   const s = baseStats();
   const cls = classById(classId);
   cls.base(s);
+  s.moveSpeed *= BASE_SPEED_MULT;
   const prog = meta.classes[classId];
   for (const node of cls.tree) {
     const r = prog.ranks[node.id] ?? 0;
@@ -37,7 +38,7 @@ export function spentPoints(meta: MetaSave, classId: ClassId): number {
 }
 
 export function totalPoints(meta: MetaSave, classId: ClassId): number {
-  return meta.classes[classId].level - 1;
+  return (meta.classes[classId].level - 1) * POINTS_PER_LEVEL;
 }
 
 export function availablePoints(meta: MetaSave, classId: ClassId): number {
@@ -70,6 +71,35 @@ export function buyNode(meta: MetaSave, classId: ClassId, node: SkillNode): bool
 
 export function resetTree(meta: MetaSave, classId: ClassId) {
   meta.classes[classId].ranks = {};
+}
+
+/**
+ * Sauvegardes antérieures à la hausse des prix (v1.x → 2.0) : une classe qui a dépensé plus de
+ * points qu'elle n'en possède voit son arbre racheté aux nouveaux prix, rang par rang dans l'ordre
+ * de l'arbre, tant que le budget le permet ; le reste est remboursé. Renvoie, par classe concernée,
+ * les rangs conservés et les rangs remboursés.
+ */
+export function refundOverspent(meta: MetaSave): { id: ClassId; kept: number; refunded: number }[] {
+  const out: { id: ClassId; kept: number; refunded: number }[] = [];
+  for (const id of Object.keys(meta.classes) as ClassId[]) {
+    const cls = classById(id);
+    if (!cls) continue;
+    if (availablePoints(meta, id) >= 0) continue;
+    const old = { ...meta.classes[id].ranks };
+    const total = Object.values(old).reduce((a, b) => a + b, 0);
+    resetTree(meta, id);
+    // rachat : passes successives (les prérequis d'abord), sans dépasser les anciens rangs
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const node of cls.tree) {
+        const prog = meta.classes[id];
+        if ((prog.ranks[node.id] ?? 0) < (old[node.id] ?? 0) && buyNode(meta, id, node)) changed = true;
+      }
+    }
+    const kept = Object.values(meta.classes[id].ranks).reduce((a, b) => a + b, 0);
+    out.push({ id, kept, refunded: total - kept });
+  }
+  return out;
 }
 
 export interface XpBreakdown {

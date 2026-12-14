@@ -12,7 +12,7 @@ import { Cinematics } from './cinematic';
 import { Echoes } from './echoes';
 import { buildHubLevel, hubZone, type HubSpace } from './hub';
 import { Berceau, cuveEye, type HubArrival } from './berceau';
-import type { Step } from './cinematic';
+import type { CamPose, Step, Vec3 } from './cinematic';
 import { buildVignette, VIGNETTES } from '../world/vignettes';
 import { feature } from '../core/features';
 import { sceneById } from '../data/scenes';
@@ -28,7 +28,7 @@ import { computeStats, computeRunXp, extractionBonus, grantXp, runScore } from '
 import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
 import { classWithLoadout, type ClassDef, type ClassId, type WeaponDef } from '../data/classes';
 import { COSMETICS } from '../data/achievements';
-import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
+import { zoneById, isBossFloor, floorScaling, zoneEntry, doorZone, zoneVisible, type ZoneDef, type ZoneId } from '../data/zones';
 import { IMPLANTS, type ImplantDef } from '../data/implants';
 import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { buildLevel, type LevelVisuals } from '../world/levelbuild';
@@ -117,9 +117,16 @@ import { Hazards } from './hazards';
 import { Doors } from './doors';
 import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
+import { CiteMission } from './citeMission';
+import { Narrative } from './narrative';
+import { echoesOf } from '../data/echoes';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
 import { ROOM_THEMES } from '../data/themes';
-import { bossFor } from '../data/bosses';
+import { quartierFor } from '../data/cite';
+import { dayLook, skyDir } from '../data/daytime';
+import { ZONE_FLOORS, passageFrom, zoneDoneFlag, type Passage } from '../data/passages';
+import { BOSSES, bossFor } from '../data/bosses';
+import { contaminationStage, corrupt } from './contamination';
 import { Ziplines } from './zipline';
 import { DEFAULT_OUTFIT, OUTFIT_PIECES } from '../data/outfits';
 import { Coop, type NetPlayer } from './coop';
@@ -195,6 +202,8 @@ export class Game {
   viewModel: ViewModel | null = null;
   threats: Threats;
   ev = new RunEvents(this);
+  mission = new CiteMission(this);
+  narrative = new Narrative(this);
   arsenal = new Arsenal(this);
   grenades = new Grenades(this);
   hazards = new Hazards(this);
@@ -211,6 +220,14 @@ export class Game {
   exitSeen = false;
 
   lampLights: THREE.PointLight[] = [];
+  /** Point d'ancrage des scènes jouées dans un niveau (hôte abattu…) ; null : l'opérateur. */
+  sceneAnchor: { x: number; z: number } | null = null;
+  /** Scène à jouer dès que l'étage est prêt (arrivée dans la Cité). */
+  private pendingScene: string | null = null;
+  /** Fin de zone en attente : scène de passage puis extraction automatique. */
+  passage: { def: Passage; t: number; at: THREE.Vector3; unlocked: ZoneId | null } | null = null;
+  /** Lumière de l'astre (zones à ciel ouvert, selon l'heure du jour). */
+  sun = new THREE.DirectionalLight(0xffffff, 0);
   hemi: THREE.HemisphereLight;
   flashlight: THREE.SpotLight;
   /** Panne de courant à l'étage : lampe plus puissante. */
@@ -297,6 +314,8 @@ export class Game {
 
     this.hemi = new THREE.HemisphereLight(0x334466, 0x0a0a10, 0.9);
     this.scene.add(this.hemi);
+    this.sun.intensity = 0;
+    this.scene.add(this.sun);
     for (let k = 0; k < 8; k++) {
       const l = new THREE.PointLight(0xffffff, 0, 20, 1.3);
       this.scene.add(l);
@@ -530,6 +549,7 @@ export class Game {
   }
 
   clearFloor() {
+    this.passage = null;
     this.zip.clear();
     this.blobs.mesh.count = 0;
     this.echoes.clear();
@@ -563,6 +583,8 @@ export class Game {
     this.threats.clear();
     this.tutorial.clear();
     this.ev.clear();
+    this.mission.clear();
+    this.narrative.clear();
     this.grenades.clear();
     this.hazards.clear();
     this.doors.clear();
@@ -582,8 +604,19 @@ export class Game {
     const plan = run.hub ? { modifier: null, objective: null, guardian: false, tier: 0, specials: {} } : planFloor(run.seed, run.floor, run.zone);
     this.ev.plan = plan;
     const base = run.hub ? hubZone() : zoneById(run.zone);
-    const pal = run.hub ? {} : TIER_PALETTES[run.zone][plan.tier % TIER_PALETTES[run.zone].length];
+    // Cité : la palette et les thèmes suivent le quartier traversé (un par palier de 5 étages)
+    const quartier = !run.hub && base.style === 'cite' ? quartierFor(run.floor) : null;
+    const pal = run.hub ? {} : quartier ? quartier.palette : TIER_PALETTES[run.zone][plan.tier % TIER_PALETTES[run.zone].length];
     this.zone = { ...base, ...pal };
+    // zones à ciel ouvert : chaque étage avance l'heure du jour (matin → nuit)
+    const day = !run.hub && doorZone(base.style) ? dayLook(base.style, run.floor) : null;
+    if (day) {
+      const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+      // la Cité garde la teinte de son quartier, nuancée par la lumière du cristal
+      this.zone = quartier
+        ? { ...this.zone, day, sky: day.sky, fog: mix(this.zone.fog, day.fog, 0.6), ambient: mix(this.zone.ambient, day.ambient, 0.55) }
+        : { ...this.zone, day, sky: day.sky, fog: day.fog, ambient: day.ambient };
+    }
     if (plan.modifier?.id === 'toxic') this.zone = { ...this.zone, fog: '#16260a', fogDensity: base.fogDensity * 1.35 };
     this.gravityMul = plan.modifier?.id === 'lowgrav' ? 0.45 : 1;
     this.recomputeStats();
@@ -599,7 +632,8 @@ export class Game {
       eliteMult: mod === 'elites' ? 2 : 1,
       extraKinds: base.extra,
       ambushChance: run.floor >= 2 ? Math.min(0.45, 0.2 + run.floor * 0.02) : 0,
-      themes: ROOM_THEMES[base.style],
+      themes: quartier ? ROOM_THEMES.cite.filter(t => quartier.themes.includes(t.id)) : ROOM_THEMES[base.style],
+      doors: !run.hub && doorZone(base.style),
       ziplines: base.style === 'station' && (this.coop.isGuest ? this.coop.zip : this.meta.settings.ziplines !== false) ? Math.min(3, 1 + Math.floor(run.floor / 4)) : 0,
     });
     this.level = lvl;
@@ -630,7 +664,14 @@ export class Game {
     this.hemi.groundColor.set('#050508');
     const blackout = plan.modifier?.id === 'blackout';
     // le Berceau est un vaisseau en service : éclairage clinique, plus franc que les sites corrompus
-    this.hemi.intensity = run.hub ? 3.6 : (z.ceiling ? 2.2 : 2.8) * (blackout ? 0.45 : 1);
+    this.hemi.intensity = run.hub ? 3.6 : (z.ceiling ? 2.2 : 2.8) * (blackout ? 0.45 : 1) * (z.day?.hemiMul ?? 1);
+    // astre de l'heure du jour (soleil de Thessa-IV ou cristal de la Cité)
+    if (z.day) {
+      const [dx, dy, dz] = skyDir(z.day.sunU, z.day.sunElev);
+      this.sun.position.set(dx * 100, dy * 100, dz * 100);
+      this.sun.color.set(z.day.sunColor);
+      this.sun.intensity = z.day.sunInt * (blackout ? 0.4 : 1);
+    } else this.sun.intensity = 0;
     this.blackout = blackout;
     this.applyFlashlight();
     for (const l of this.lampLights) {
@@ -641,13 +682,15 @@ export class Game {
     // ennemis
     const f = run.floor;
     const sc = floorScaling(f);
+    const entry = zoneEntry(run.zone, f);
     const affixRng = new Rng(hashSeed(run.seed, f, 'affix'));
-    const hpMult = z.difficulty * sc.hp;
-    const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg;
+    const hpMult = z.difficulty * sc.hp * entry.hp;
+    const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg * entry.dmg;
     // coopération : l'invité reçoit les ennemis de l'hôte
     for (const s of this.coop.isGuest ? [] : lvl.spawns) {
       const bossMult = s.kind === 'boss' ? sc.boss : 1;
       const e = new Enemy(s.kind, s.elite, z, s.x, s.z, hpMult * bossMult, dmgMult, s.room, s.kind === 'boss' ? bossFor(run.zone, f) : undefined);
+      if (s.feed) e.setFeed(s.feed.x, s.feed.z);
       if (s.elite && s.kind !== 'boss' && f >= 4) e.setAffix(affixRng.pick(s.kind === 'kamikaze' ? AFFIX_LIST.filter(a => a !== 'volatile') : AFFIX_LIST));
       this.enemies.push(e);
       this.scene.add(e.model.root);
@@ -664,10 +707,19 @@ export class Game {
       this.loot.spawnPickup(pk.kind, pk.x, pk.z, pk.kind === 'cores' ? 6 + f * 2 : 0, { wid, level: f });
     }
     this.ev.setup();
+    this.mission.setup();
+    this.narrative.setup();
     this.doors.setup();
     if (run.hub) {
       this.berceau = new Berceau(this, this.hubArrival);
       this.berceau.build();
+      // contamination de stade 3 : un écho apparaît dans la coursive du Berceau
+      if (this.berceau.stage >= 3 && this.hubArrival !== 'switch') {
+        const all = echoesOf('berceau');
+        const fresh = all.filter(e => !this.meta.story.echoes.includes(e.id));
+        const def = fresh[0] ?? all[Math.floor(Math.random() * all.length)];
+        if (def) this.echoes.spawn(def.id, 34 + Math.random() * 30, 7.5, Math.random() * 6);
+      }
     }
     // station : shaders et géométries de l'extérieur préparés pendant le chargement
     // (sinon la première tyrolienne ou la première vitre fige l'image)
@@ -712,18 +764,22 @@ export class Game {
     this.vmMuzzleLight.color.set(this.cls.color);
 
     document.getElementById('mapkey')!.textContent = keyName(this.meta.settings.keys.map);
-    document.getElementById('bigmapzone')!.textContent = `${z.name} — étage ${f}`;
+    document.getElementById('bigmapzone')!.textContent = `${z.name}${quartier ? ` · ${quartier.name}` : ''} — étage ${f}`;
     this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
     this.hud.setImplants(run.implants);
     const bdef = isBoss ? bossFor(run.zone, f) : null;
     this.bossIntro = false;
-    this.hud.setObjective(bdef ? `Éliminer ${bdef.name}` : 'Trouver l\'ascenseur');
+    this.hud.setObjective(bdef ? `Éliminer ${bdef.name}` : `Trouver ${this.exitNoun()}`);
     this.hud.show(true);
     document.getElementById('touch')!.classList.toggle('hidden', !this.input.touchMode);
     const pm = plan.modifier;
     const newTier = f > 1 && (f - 1) % 10 === 0;
-    const title = plan.guardian && bdef ? `GARDIEN — ${bdef.name.toUpperCase()}` : bdef ? `ÉTAGE ${f} — ${bdef.name.toUpperCase()}` : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
-    const sub = plan.guardian && bdef ? `${bdef.title} · gardien du palier` : bdef ? bdef.title : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : z.subtitle;
+    const dayTag = z.day ? ` · ${z.day.name.toUpperCase()}` : '';
+    const title0 = plan.guardian && bdef ? `GARDIEN — ${bdef.name.toUpperCase()}` : bdef ? `ÉTAGE ${f} — ${bdef.name.toUpperCase()}` : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
+    // Cité : chaque nouveau quartier est annoncé à son premier étage
+    const newQuartier = quartier && (f - 1) % 5 === 0 && !bdef ? quartier : null;
+    const sub = plan.guardian && bdef ? `${bdef.title} · gardien du palier` : bdef ? bdef.title : newQuartier ? `${newQuartier.name} — ${newQuartier.desc}` : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : quartier ? quartier.name : z.subtitle;
+    const title = title0 + (bdef ? '' : dayTag);
     if (!run.hub) this.hud.banner(title, sub, 3.6);
     if (newTier && plan.tier > (run.tierClaimed ?? 0)) {
       run.tierClaimed = plan.tier;
@@ -756,7 +812,13 @@ export class Game {
     this.tutorial.hint('move',
       `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer, <kbd>clic droit</kbd> pour viser à la mire. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
       'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer, <b>◎</b> pour viser à la mire. La visée est légèrement assistée.');
-    if (isBoss) this.tutorial.hint('boss', 'Étage de boss : l\'ascenseur reste verrouillé tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
+    if (isBoss) this.tutorial.hint('boss', `Étage de boss : ${this.exitNoun()} reste verrouillé${this.level?.exitDoor ? 'e' : ''}`+ ' tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
+    // première descente dans la Cité : mise en scène derrière le Rempart
+    if (!run.hub && run.zone === 'cite' && feature('story') && !this.coop.active && !this.meta.story.scenes.includes('cite:arrivee')) {
+      this.pendingScene = 'cite:arrivee';
+      this.meta.story.flags['cite:visite'] = this.meta.story.flags['cite:visite'] ?? Date.now();
+      saveMeta(this.meta);
+    }
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
@@ -779,6 +841,61 @@ export class Game {
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
+  }
+
+  /**
+   * Hôte de l'étage 25 abattu : la première fois, la zone est terminée. On débloque la suivante
+   * et, en solo, une extraction automatique suit une courte scène de passage.
+   */
+  onHostDown(e: Enemy) {
+    const run = this.run;
+    if (!run || run.hub || !feature('monde') || run.floor !== ZONE_FLOORS) return;
+    const flags = this.meta.story.flags;
+    const key = zoneDoneFlag(run.zone);
+    if (flags[key]) return;
+    flags[key] = Date.now();
+    const p = passageFrom(run.zone);
+    const next = p?.to && zoneVisible(p.to) ? p.to : null;
+    if (next && !this.meta.unlocked.includes(next)) this.meta.unlocked.push(next);
+    saveMeta(this.meta);
+    if (next) setTimeout(() => this.hud.notify(`<b>Nouvelle zone débloquée :</b><br>${zoneById(next).name}`, zoneById(next).neon, 6), 1500);
+    if (this.coop.active || !p) return;
+    this.passage = { def: p, t: 4.2, at: e.pos.clone(), unlocked: next };
+    this.hud.setObjective('Zone terminée — extraction automatique');
+  }
+
+  /** Scène de passage puis extraction automatique (fin de zone). */
+  private playPassage() {
+    const ps = this.passage!;
+    const reg = sceneById(`passage:${ps.def.from}`);
+    if (reg) {
+      this.sceneAnchor = { x: ps.at.x, z: ps.at.z };
+      const unlocked0 = ps.unlocked;
+      this.cine.play(reg, () => {
+        this.sceneAnchor = null;
+        this.passage = null;
+        if (this.run) this.endRun('extraction', unlocked0);
+      });
+      return;
+    }
+    const at = ps.at;
+    const pp = this.p.pos;
+    const v = (x: number, y: number, z: number): Vec3 => [x, y, z];
+    const look = v(at.x, 2.4, at.z);
+    const ang0 = Math.atan2(pp.z - at.z, pp.x - at.x);
+    const orbit = (k: number, r = 10, y = 4.5): CamPose => ({ pos: v(at.x + Math.cos(ang0 + k) * r, y, at.z + Math.sin(ang0 + k) * r), look, fov: 52 });
+    const steps: Step[] = [
+      { t: 'bars', on: true },
+      { t: 'cam', to: { pos: v(pp.x, 1.7, pp.z), look, fov: 60 }, dur: 0.01 },
+      { t: 'par', steps: [{ t: 'cam', to: orbit(0.4), dur: 3, ease: 'doux' }, { t: 'say', who: 'intendance', text: `Zone terminée : ${this.zone.name}. Extraction automatique engagée.`, dur: 3 }] },
+    ];
+    ps.def.lines.forEach(([who, text], k) => steps.push({ t: 'par', steps: [{ t: 'cam', to: orbit(0.4 + (k + 1) * 0.45, 10 + k, 4.5 + k * 0.8), dur: 4.5, ease: 'lin' }, { t: 'say', who, text }] }));
+    steps.push({ t: 'fade', to: 1, dur: 1.2 }, { t: 'bars', on: false });
+    const unlocked = ps.unlocked;
+    this.cine.play({ id: `passage:${ps.def.from}`, title: ps.def.title, steps: () => steps, replayable: true }, () => {
+      this.passage = null;
+      if (this.run) this.endRun('extraction', unlocked);
+    });
   }
 
   /** Extraction volontaire après un boss : termine la run avec un bonus d'XP. */
@@ -823,6 +940,7 @@ export class Game {
 
   floorComplete() {
     const run = this.run!;
+    this.mission.onFloorComplete();
     run.stats.floorsCleared++;
     const mod = this.ev.plan.modifier;
     if (mod) run.stats.bonusXp = (run.stats.bonusXp ?? 0) + Math.round(mod.xpBonus * 100 * run.floor);
@@ -851,7 +969,7 @@ export class Game {
     for (const p of fresh) this.hud.notify(`<b>Vestiaire :</b> ${p.name} débloqué`, '#ffd166', 4);
   }
 
-  endRun(outcome: EndReport['outcome']) {
+  endRun(outcome: EndReport['outcome'], unlocked: ZoneId | null = null) {
     const run = this.run!;
     this.noteClassFloor(run.floor);
     const wasCoop = this.coop.role !== 'off';
@@ -882,7 +1000,7 @@ export class Game {
     const report: EndReport = {
       outcome, classId: run.classId, zone: run.zone, floor: run.floor, xp,
       levelsGained: levels + levels2, newLevel: meta.classes[run.classId].level, cores, achievements: achieved.map(a => ({ name: a.name, xp: a.xp, cosmetic: a.cosmetic ?? null })),
-      artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked: null, best,
+      artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked, best,
     };
     this.run = null;
     if (feature('hub') && !wasCoop) {
@@ -956,6 +1074,17 @@ export class Game {
   /** Objectif affiché dans le Berceau. */
   hubObjective() {
     const run = this.run!;
+    // procédure d'accueil (après le prologue) : trois postes à visiter, guidés par l'Intendance
+    const f = this.meta.story.flags;
+    if (f['tuto:actif'] && !f['tuto:fini']) {
+      const k = WELCOME.findIndex(([id]) => !f[`tuto:${id}`]);
+      if (k >= 0) {
+        this.hud.setObjective(`Procédure d'accueil (${k + 1}/${WELCOME.length}) — ${WELCOME[k][1]}`);
+        const el2 = document.getElementById('objective2');
+        if (el2) el2.textContent = 'Approchez du poste et interagissez (F)';
+        return;
+      }
+    }
     this.hud.setObjective(`Capsule de largage → ${zoneById(run.zone).name}`);
     const el = document.getElementById('objective2');
     if (el) el.textContent = 'Table tactique : opérateur, arme et zone';
@@ -971,8 +1100,25 @@ export class Game {
       this.openOverlay();
       this.events.onHubReport(report, () => this.closeOverlay());
     };
-    if (a === 'switch') return;
-    const lines = hubLines(a, this.meta, report);
+    if (a === 'switch') {
+      // essai d'un nouvel opérateur au stand : la fiche Titan la première fois
+      this.playQueue(this.milestones().filter(id => id === 'titan'), () => {});
+      return;
+    }
+    const after = () => this.playQueue(this.milestones(), showReport);
+    // toute première visite : prologue complet, puis procédure d'accueil guidée
+    if (a === 'menu' && !this.meta.story.flags['berceau:visite']) {
+      this.meta.story.flags['berceau:visite'] = Date.now();
+      saveMeta(this.meta);
+      const pro = sceneById('prologue');
+      if (pro) {
+        this.meta.story.flags['tuto:actif'] = Date.now();
+        this.hubObjective();
+        this.cine.play(pro, after);
+        return;
+      }
+    }
+    const lines = hubLines(a, this.meta, report, contaminationStage(this.meta));
     const say = lines.map(l => ({ t: 'say' as const, who: l[0], text: l[1] }));
     if (a === 'extraction') {
       // la capsule se pose : vue depuis l'arche, vers la table tactique
@@ -984,7 +1130,7 @@ export class Game {
         { t: 'fade', to: 0, dur: 1.2 },
         ...say,
       ];
-      this.cine.play({ id: 'berceau:retour', title: 'Retour d\'extraction', steps: () => ret }, showReport);
+      this.cine.play({ id: 'berceau:retour', title: 'Retour d\'extraction', steps: () => ret }, after);
       return;
     }
     // réveil : vue depuis la cuve, la vitre descend, une voix accueille la copie
@@ -999,7 +1145,35 @@ export class Game {
       ...say,
     ];
     this.meta.story.flags['berceau:visite'] = this.meta.story.flags['berceau:visite'] ?? Date.now();
-    this.cine.play({ id: 'berceau:reveil', title: 'Réveil en cuve', steps: () => steps }, showReport);
+    this.cine.play({ id: 'berceau:reveil', title: 'Réveil en cuve', steps: () => steps }, after);
+  }
+
+  /** Jalons narratifs en attente au Berceau (fiche Titan, hôtes vaincus, finale), dans l'ordre. */
+  private milestones(): string[] {
+    if (!feature('story')) return [];
+    const st = this.meta.story;
+    const seen = (id: string) => st.scenes.includes(id);
+    const logs = this.meta.logs ?? [];
+    const out: string[] = [];
+    if (this.run?.classId === 'juggernaut' && !seen('titan')) out.push('titan');
+    const hosts = BOSSES.filter(b => logs.includes(`boss:${b.id}`) && sceneById(`hote:${b.id}`) && !seen(`hote:${b.id}`)).slice(0, 2);
+    out.push(...hosts.map(b => `hote:${b.id}`));
+    if ((st.flags[zoneDoneFlag('cite')] || logs.includes('boss:ecoute')) && !seen('finale')) out.push('finale');
+    return out;
+  }
+
+  /** Joue une suite de scènes du registre, puis `done`. */
+  private playQueue(ids: string[], done: () => void) {
+    const id = ids.shift();
+    const def = id ? sceneById(id) : undefined;
+    if (!def) return done();
+    this.cine.play(def, () => this.playQueue(ids, done));
+  }
+
+  /** Rejoue une scène depuis les archives du Berceau. */
+  replayScene(id: string) {
+    if (!this.run?.hub || this.state !== 'playing') return false;
+    return this.playScene(id);
   }
 
   /** Change d'opérateur (et de destination) sans quitter le Berceau. */
@@ -1024,6 +1198,15 @@ export class Game {
   /** Ouvre le panneau d'un poste du Berceau. */
   openHub(station: HubSpace) {
     if (!this.events.onHub) return;
+    const f = this.meta.story.flags;
+    if (f['tuto:actif'] && !f['tuto:fini'] && WELCOME.some(([id]) => id === station) && !f[`tuto:${station}`]) {
+      f[`tuto:${station}`] = Date.now();
+      const left = WELCOME.filter(([id]) => !f[`tuto:${id}`]);
+      if (!left.length) f['tuto:fini'] = Date.now();
+      saveMeta(this.meta);
+      const line = WELCOME.find(([id]) => id === station)![2];
+      setTimeout(() => this.hud.transmit('Intendance', left.length ? line : `${line} Procédure d'accueil terminée. Bon déploiement, Réplique.`, '#7dffc4', 6), 400);
+    }
     this.openOverlay();
     this.events.onHub(station, () => {
       this.closeOverlay();
@@ -1251,7 +1434,8 @@ export class Game {
     const p = { x, z };
     collideCircle(this.level!, p, 0.5);
     const sc = floorScaling(this.run!.floor);
-    const e = new Enemy(kind, elite, this.zone, p.x, p.z, this.zone.difficulty * sc.hp, Math.pow(this.zone.difficulty, 0.75) * sc.dmg, -1);
+    const entry = zoneEntry(this.run!.zone, this.run!.floor);
+    const e = new Enemy(kind, elite, this.zone, p.x, p.z, this.zone.difficulty * sc.hp * entry.hp, Math.pow(this.zone.difficulty, 0.75) * sc.dmg * entry.dmg, -1);
     if (this.ev.plan.modifier?.id === 'overcharge') e.speed *= 1.25;
     if (elite && this.run!.floor >= 4) e.setAffix(AFFIX_LIST[Math.floor(Math.random() * AFFIX_LIST.length)]);
     e.alert();
@@ -1300,7 +1484,8 @@ export class Game {
     if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
     if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', 'Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.');
     if (run.stats.cores > 0) t.hint('cores', 'Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.');
-    if (this.exitSeen) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
+    if (this.exitSeen && this.level?.exitDoor) t.hint('exit', 'Porte de sortie repérée (point vert sur la carte). Passez-la pour rejoindre l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
+    if (this.exitSeen && !this.level?.exitDoor) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
     if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', 'PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.');
     if (this.floorT > 30) t.hint('map', `<kbd>${keyName(this.meta.settings.keys.map)}</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.`, 'Bouton <b>▦</b> : carte complète de l\'étage.');
     if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
@@ -1316,13 +1501,17 @@ export class Game {
     if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
   }
 
-  /** Descente animée dans l'ascenseur, puis fondu. */
-  /** Départ de l'ascenseur (fin d'étage). */
+  /** Nom de la sortie de l'étage, selon la zone (porte murale ou ascenseur). */
+  exitNoun() {
+    return this.level?.exitDoor ? 'la porte' : 'l\'ascenseur';
+  }
+
+  /** Départ de l'ascenseur, ou passage de la porte (fin d'étage). */
   beginElevator() {
     this.state = 'transition';
     this.transitionT = ELEVATOR_TIME;
     this.input.mouseDown = false;
-    audio.play('elevator');
+    audio.play(this.level?.exitDoor ? 'doorOpen' : 'elevator');
     this.input.releaseLock();
     this.zip.ride = null;
   }
@@ -1333,6 +1522,29 @@ export class Game {
     const v = this.visuals!;
     this.transitionT -= dt;
     const t = ELEVATOR_TIME - this.transitionT;
+    if (level.exitDoor && v.exitGate) {
+      // porte : on se tourne vers elle, les battants s'ouvrent, on avance dans le passage
+      const d = level.exitDoor;
+      const k = Math.min(1, dt * 4);
+      const want = Math.atan2(d.nx, d.nz) + Math.PI;
+      let dy = want - p.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      p.yaw += dy * k;
+      p.pitch += (0 - p.pitch) * k;
+      v.exitGate.setOpen(Math.min(1, Math.max(0, (t - 0.15) / 0.8)));
+      const walk = Math.max(0, Math.min(1, (t - 0.7) / 1.3));
+      const fx = level.exit.x + (d.x - level.exit.x) * (1 + walk * 0.3) * walk;
+      const fz = level.exit.z + (d.z - level.exit.z) * (1 + walk * 0.3) * walk;
+      p.pos.x += (fx - p.pos.x) * Math.min(1, dt * 6);
+      p.pos.z += (fz - p.pos.z) * Math.min(1, dt * 6);
+      const bob = walk > 0 && walk < 1 ? Math.abs(Math.sin(t * 9)) * 0.04 : 0;
+      this.camera.position.set(p.pos.x, p.pos.y + 1.62 + bob, p.pos.z);
+      this.camera.rotation.set(p.pitch, p.yaw, 0);
+      if (t > 0.9 && Math.floor(t * 2.2) !== Math.floor((t - dt) * 2.2)) audio.play('step', 0.5);
+      if (t > ELEVATOR_TIME - 0.9) this.fadeEl.classList.add('on');
+      return;
+    }
     // recentrage sur la plateforme
     const k = Math.min(1, dt * 5);
     p.pos.x += (level.exit.x - p.pos.x) * k;
@@ -1447,14 +1659,31 @@ export class Game {
       else this.player.updatePlayer(dt);
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
+      this.mission.update(dt);
+      this.narrative.update();
+      if (this.passage && (this.passage.t -= dt) <= 0 && this.state === 'playing') this.playPassage();
+      if (this.pendingScene && this.arriveT <= 0 && this.state === 'playing') {
+        const id = this.pendingScene;
+        this.pendingScene = null;
+        this.playScene(id);
+      }
       this.echoes.update(dt);
       this.berceau?.update(dt);
       this.tutorialChecks();
       if (this.arriveT > 0) {
-        // arrivée : l'ascenseur termine sa descente
         this.arriveT = Math.max(0, this.arriveT - dt);
         const k = this.arriveT * this.arriveT;
-        this.camera.position.y += k * 3.5;
+        const entry = this.level?.entryDoor;
+        if (entry) {
+          // arrivée par une porte : on sort du passage, les battants se referment derrière
+          this.camera.position.x += entry.nx * k * 1.5;
+          this.camera.position.z += entry.nz * k * 1.5;
+          this.visuals?.entryGate?.setOpen(Math.min(1, this.arriveT * 1.6));
+          if (this.arriveT === 0) audio.play('doorLock', 0.5);
+        } else {
+          // arrivée : l'ascenseur termine sa descente
+          this.camera.position.y += k * 3.5;
+        }
       }
     }
 
@@ -1558,7 +1787,7 @@ export class Game {
 
     // décor animé
     const v = this.visuals;
-    v.exitRing.rotation.z += dt * 1.5;
+    if (!v.exitGate) v.exitRing.rotation.z += dt * 1.5;
     const locked = this.bossAlive;
     const exitCol = locked ? 0xff3355 : (this.level?.exitColor ?? 0x3dff8b);
     (v.exitRing.material as THREE.MeshBasicMaterial).color.set(exitCol);
@@ -1589,8 +1818,11 @@ export class Game {
       const dx = p.pos.x - level.exit.x;
       const dz = p.pos.z - level.exit.z;
       if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
+        const lock = this.mission.exitLock();
         if (this.bossAlive) {
-          if (this.time % 2 < dt) this.hud.notify('Ascenseur verrouillé : éliminez le boss', '#ff3355', 1.5);
+          if (this.time % 2 < dt) this.hud.notify(`${this.level?.exitDoor ? 'Porte verrouillée' : 'Ascenseur verrouillé'} : éliminez le boss`, '#ff3355', 1.5);
+        } else if (lock) {
+          if (this.time % 2 < dt) this.hud.notify(lock, '#f0d9a0', 1.5);
         } else if (run.hub) {
           if (this.berceau?.armed) this.launchFromHub();
         }
@@ -1732,6 +1964,10 @@ export class Game {
         game.hazards.blast(x, z, radius, delay, dmg, color, source, hurtsEnemies);
         coop.onHazard('blast', x, z, radius, delay, dmg, new THREE.Color(color).getStyle(), source);
       },
+      wave(x, z, maxR, speed, dmg, color, source) {
+        game.hazards.wave(x, z, maxR, speed, dmg, color, source);
+        coop.onHazard('wave', x, z, maxR, speed, dmg, new THREE.Color(color).getStyle(), source);
+      },
       pool(x, z, radius, duration, dps, color, source) {
         game.hazards.pool(x, z, radius, duration, dps, color, source);
         coop.onHazard('pool', x, z, radius, duration, dps, new THREE.Color(color).getStyle(), source);
@@ -1828,12 +2064,19 @@ export class Game {
       });
       for (let k = sorted.length; k < this.lampLights.length; k++) this.lampLights[k].position.set(0, -50, 0);
     }
-    const base = (this.zone.ceiling ? 55 : 70) * (this.ev.plan.modifier?.id === 'blackout' ? 0.12 : 1);
+    const base = (this.zone.ceiling ? 55 : 70) * (this.ev.plan.modifier?.id === 'blackout' ? 0.12 : 1) * (this.zone.day?.lamps ?? 1);
     this.lampLights.forEach((l, k) => {
       let i = base;
       // scintillement d'ambiance
       if (this.zone.style === 'station' && k === 3) i *= Math.sin(this.time * 23) > 0.6 ? 0.2 : 1;
       if (this.zone.style === 'ruche') i *= 0.8 + Math.sin(this.time * 1.5 + k) * 0.2;
+      // Berceau contaminé : néons qui grésillent ; alerte de la finale : rouge pulsé
+      const b = this.berceau;
+      if (b && b.stage >= 1 && k % 3 === 1) i *= Math.sin(this.time * (13 + k) + k * 2) > 0.8 - b.stage * 0.1 ? 0.12 : 1;
+      if (b?.alarm) {
+        l.color.set('#ff2a3a');
+        i *= 0.55 + 0.45 * Math.sin(this.time * 6);
+      }
       l.intensity += (i - l.intensity) * Math.min(1, dt * 4);
     });
   }
@@ -1846,41 +2089,78 @@ export class Game {
 
 }
 
+/** Procédure d'accueil du prologue : poste, intitulé, remarque de l'Intendance. */
+const WELCOME: [HubSpace, string, string][] = [
+  ['vestiaire', 'Vestiaire : la tenue de l\'opérateur', 'Tenue enregistrée. Toute dégradation sera facturée à la lignée.'],
+  ['hangar', 'Hangar d\'implants : compétences et artefacts', 'Les compétences suivent la lignée, d\'une copie à l\'autre. Les implants, non.'],
+  ['tactique', 'Salle tactique : choisir la zone et partir', 'Capsule de largage armée. Destination validée par la Superviseure.'],
+];
+
 /** Point d'arrivée de la capsule au retour d'extraction (devant l'arche, face à la salle). */
 const HUB_RETURN = { x: 88, z: 30.2, yaw: Math.PI / 2 };
 
 /** Répliques d'accueil au Berceau (quelques variantes ; les retours de mort complets arrivent à l'étape 6). */
-function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null): [string, string][] {
+function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0): [string, string][] {
   const n = String(meta.runs + 1).padStart(4, '0');
   const pick = (xs: [string, string][]) => xs[Math.floor(Math.random() * xs.length)];
+  // la contamination ronge les transmissions de la Superviseure (messages altérés)
+  const v = (text: string): [string, string] => ['varn', Math.random() < 0.35 ? corrupt(text, stage) : text];
+  const cost = (meta.runs + 1) * 1240;
+  // Pell remarque ce qui change à bord, selon l'avancée de la contamination
+  const ship: [string, string][] = stage >= 3
+    ? [['pell', 'J\'ai vu une copie dans la coursive, cette nuit. Une des tiennes. Elle n\'était pas imprimée.'], ['pell', 'Les échos sont montés à bord. Si tu croises une ancienne toi, ne lui réponds pas.']]
+    : stage >= 2
+      ? [['pell', 'J\'ai condamné la cuve 1. Ce qui poussait dedans, c\'était pas une Réplique.'], ['pell', 'Du givre dans les grilles. Sauf que le givre, ça respire pas.']]
+      : stage >= 1
+        ? [['pell', 'Les néons grésillent depuis ton dernier retour. Coïncidence, sûrement.'], ['pell', 'La Superviseure a des parasites dans la voix. Ou alors c\'est moi.']]
+        : [];
   if (a === 'menu') {
-    if (!meta.story.flags['berceau:visite']) return [['pell', 'Cuve ouverte. Bienvenue à bord du Berceau, Réplique. Doucement sur les jambes.'], ['varn', 'Salle tactique. Votre déploiement vous attend.']];
     return [pick([
       ['pell', 'Impression terminée. Même tête que la dernière fois, ça fait moins de paperasse.'],
       ['pell', 'Allez, debout. La cuve, c\'est pas un dortoir.'],
-      ['varn', `Réplique ${n} en service. Rejoignez la salle tactique.`],
+      v(`Réplique ${n} en service. Rejoignez la salle tactique.`),
+      ...ship,
     ])];
   }
   if (a === 'mort') {
     const by = r?.stats.killedBy;
-    return [pick([
-      ['pell', 'Et une de plus. Je t\'ai gardé la même tête, ça fait moins de paperasse.'],
-      ['pell', `Étage ${r?.floor ?? 1}. T'aurais dû prendre l'escalier.`],
-      ['pell', by ? `${by}, hein ? La prochaine fois, tu lui rends la politesse.` : 'Doucement, les jambes sont encore tièdes.'],
-    ]), pick([
-      ['varn', `Réplique ${n} opérationnelle. La précédente a coûté plus qu'elle n'a rapporté.`],
-      ['varn', 'Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.'],
-      ['varn', 'Perte enregistrée. Votre consigne reste inchangée.'],
+    const floor = r?.floor ?? 1;
+    const zone = r ? zoneById(r.zone).name : '';
+    // état de la copie : petits défauts d'impression, plus nombreux à mesure que les copies s'enchaînent
+    const copy: [string, string][] = [
+      ['pell', 'Petit défaut sur l\'oreille gauche. Rien qui t\'empêche de tirer.'],
+      ['pell', 'Les empreintes digitales ne correspondent plus au dossier. Je corrige le dossier.'],
+      ['pell', `Copie n° ${n}. La matrice commence à fatiguer. Toi, non. Tant mieux.`],
+      ['pell', 'Tu as gardé une cicatrice de la précédente. Je sais pas comment. Je l\'ai pas imprimée.'],
+    ];
+    const cause: [string, string][] = by
+      ? [['pell', `${by}, hein ? La prochaine fois, tu lui rends la politesse.`], ['pell', `D'après les capteurs, c'est ${by}. Je l'ai noté sur le mur des pertes, à côté des autres.`]]
+      : [['pell', 'Doucement, les jambes sont encore tièdes.']];
+    const depth: [string, string][] = floor >= 15
+      ? [['pell', `Étage ${floor}. Personne n'était descendu aussi bas avec ce châssis.`]]
+      : floor <= 2
+        ? [['pell', `Étage ${floor}. On va dire que c'était un échauffement.`]]
+        : [['pell', `Étage ${floor}, ${zone}. T'aurais dû prendre l'escalier.`]];
+    return [pick([...copy, ...cause, ...depth, ...ship]), pick([
+      v(`Réplique ${n} opérationnelle. La précédente a coûté plus qu'elle n'a rapporté.`),
+      v('Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.'),
+      v('Perte enregistrée. Votre consigne reste inchangée.'),
+      v(`Coût cumulé de votre lignée : ${cost.toLocaleString('fr-FR')} crédits. Rentabilisez.`),
+      v(`${zone || 'Zone'} : étage ${floor}. Insuffisant.`),
+      v('Le siège ne demande pas si vous avez souffert. Il demande ce que vous avez rapporté.'),
     ])];
   }
   if (a === 'abandon') {
     return [pick([
-      ['varn', 'Mission interrompue. Le coût est imputé à votre lignée.'],
-      ['varn', `Rappel exécuté. Réplique ${n}, ne m'obligez pas à recommencer.`],
+      v('Mission interrompue. Le coût est imputé à votre lignée.'),
+      v(`Rappel exécuté. Réplique ${n}, ne m'obligez pas à recommencer.`),
+      v('Un repli n\'est pas un échec. C\'est une dépense.'),
     ])];
   }
   return [pick([
-    ['varn', 'Extraction validée. Les données partent au tri. Repos : non autorisé.'],
+    v('Extraction validée. Les données partent au tri. Repos : non autorisé.'),
     ['pell', 'Te voilà en un seul morceau. Ça, c\'est rare.'],
+    ['pell', 'Rentrée par la capsule, et toutes tes pièces d\'origine. Je vais l\'encadrer.'],
+    ...ship,
   ])];
 }

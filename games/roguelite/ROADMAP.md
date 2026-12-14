@@ -214,7 +214,7 @@ Mise en ligne de la branche à mi-parcours de la 2.0, pour tester le Berceau sur
 - Caché derrière `?dev=hub` (et `?dev=story`) : le Berceau, ses personnages et ses scènes ; visage de Varn
   comparable avec `&varn=0|1|2`.
 
-### v2.0 — Le Berceau et la Cité · *plan de route*
+### v2.0 — Le Berceau et la Cité · *prête (étape 7 terminée), mise en ligne sur demande*
 
 **Objectif.** Deux grosses nouveautés livrées ensemble, appuyées par une expansion du lore :
 1. **Le Berceau**, un hub 3D navigable qui remplace les menus et porte des mises en scène narratives.
@@ -294,6 +294,7 @@ Réalisé (`?dev=hub`) :
 - Plan fait main de 24 × 15 cases (`game/hub.ts`) : coursive d'observation vitrée sur toute la coque nord,
   puis cuve, vestiaire, hangar, salle tactique ; allée centrale ; archives, mur des pertes, stand de tir,
   laboratoire. Apparence propre (blanc clinique, ambre de la Corporation), pas de traces d'abandon.
+  Par les baies : seulement l'espace et Thessa-IV (pas la superstructure de la station, réservée à Kessler-9).
 - Décor et postes (`game/berceau.ts`), statique fusionné par matériau :
   - cuve : trois cuves, la centrale s'ouvre au réveil (la vitre descend), Répliques en attente dans les
     autres, console de Pell, écran « Réplique n° » ;
@@ -318,7 +319,7 @@ Réalisé (`?dev=hub`) :
 - PNJ provisoires (formes simples) en attendant la refonte de l'étape 3 bis ; répliques d'accueil
   provisoires en attendant les retours de mort complets de l'étape 6.
 
-#### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau · *terminée (visage de Varn à choisir)*
+#### Étape 3 bis — Refonte graphique des personnages et des PNJ du Berceau · *terminée*
 Menée en parallèle de l'étape 3 ; terminée avant les mises en scène de l'étape 6, dont les gros plans
 reposent sur elle. Le style reste low-poly PS1 (sommets accrochés, textures basse résolution), mais avec
 beaucoup plus de détail et de vie.
@@ -385,7 +386,10 @@ Réalisé :
 - Parole synchronisée : chaque réplique d'une scène anime la bouche (ou l'écran) du personnage qui parle.
 - Lampe frontale éteinte par défaut dans le Berceau (vaisseau éclairé).
 - Scène du Berceau : ≈ 100 à 140 appels de dessin selon le point de vue (moins qu'un étage normal).
-- **À décider** : visage définitif de Varn (variantes 0, 1, 2 ; comparables en jeu avec `?dev=hub&varn=N`).
+- **Visage de Varn retenu : variante 1** (plus âgée, mèche grise, fines lunettes). En projection, le visage a
+  son propre hologramme : plein de face (traits plus sombres que la peau, donc lisibles), presque effacé à
+  l'arrière de la tête ; le corps est un peu plus discret. Les variantes 0 et 2 restent visibles avec
+  `?dev=hub&varn=0|2`.
 
 #### Étape 4 — La Cité souterraine (zone 4)
 - Déblocage : vaincre le boss de l'étage 5 de la Ruche.
@@ -408,6 +412,70 @@ Réalisé :
 - Événements, salles spéciales et objectifs adaptés.
 - *Fin* : bot sur 6 étages à plusieurs niveaux ; difficulté au-dessus de la Ruche.
 
+**Réalisé (masqué derrière `?dev=cite`) :**
+- Zone `cite` (La Cité Close) : difficulté 3,5 (Ruche 2,6), XP ×3,2 ; débloquée par le boss de l'étage 5 de
+  la Ruche (uniquement avec le drapeau tant que la 2.0 n'est pas livrée).
+- Quartiers (`data/cite.ts`), un par palier de 5 étages, annoncés à leur premier étage, chacun avec sa
+  palette et ses trois thèmes de salle : Rempart (brèche, chantier, chemin de ronde), Avenues Mortes
+  (avenue des réverbères, grande place, logis figés), Archives Vives (rayonnages, salle de lecture,
+  cristallerie), Forges du Puits (forge, cuves à Simulacres, atelier des maçons), Chœur (nef, margelle,
+  reliquaire).
+- Rendu : murs de grand appareil ivoire à frise de glyphes et veines de cristal, dallage, voûte de
+  caverne avec la ville verticale éclairée au loin et la lueur des puits, murs de 6,4 m couronnés d'une
+  corniche, tours percées de fenêtres allumées, passerelles de pierre au-dessus des rues étroites,
+  arches bâtisseuses. Nouveaux modèles : colonne cannelée, réverbère, rayonnage de mémoires, statue,
+  blocs, foreuse du forage 7, autel, terrasse, alvéoles, frise, lampes de mineurs, margelle de puits.
+- Dénivelés : disposition « terrasses » (hautes marches bâtisseuses à 1,15 m, on y monte d'un bond)
+  dans le chemin de ronde, les logis, l'atelier et la nef. Le moteur ne gère que deux hauteurs de sol :
+  les vrais étages superposés restent hors de portée sans refonte de la physique et de l'IA.
+- Bestiaire : 15 modèles propres (agents Sonnet 5.5, `game/cite/enemiesA.ts` et `enemiesB.ts`, contrat
+  `CiteKit` exporté par `enemyModels.ts`), hitbox ajustées, fiches du codex, projectiles bleu glacier.
+- 5 hôtes (`game/cite/bosses.ts`) : le Contremaître de la Brèche, la Veilleuse, le Cortex-Archiviste,
+  le Maître-Maçon, l'Écoute, avec présentation, transmissions, archives et zones de touche propres.
+- Missions (`game/citeMission.ts`) : étages 1 à 4, prélever un Cortex rampant (un Cortex est garanti ;
+  il lâche un noyau à ramasser, drapeau `cite:cortex`) ; étage 15, neutraliser l'Archiviste, le prélever
+  sur un traîneau (joueur ralenti), l'escorter jusqu'à l'ascenseur sous des vagues de Simulacres
+  (ascenseur verrouillé tant qu'il n'est pas pris ; drapeau `cite:archiviste`). En coopération,
+  l'Archiviste est extrait sans escorte. L'étude au laboratoire viendra avec la narration (étape 5).
+- Son : deux pistes (« Réverbères pour personne », ambient ; « Soixante-quatre impulsions », combat),
+  nappe grave et signal du puits (64 impulsions régulières) dans l'ambiance.
+- Journaux, succès (« Derrière le mur », « Archiviste ») et deux couleurs (ivoire, bleu glacier).
+
+#### Étape 4 bis — Monde ouvert, jour/nuit et progression par zone (drapeau `monde`)
+Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité derrière `?dev=cite`) :
+- **Portes au lieu des ascenseurs** (colonie, Cité) : la sortie est une porte percée dans un mur de la
+  salle la plus lointaine, l'arrivée une autre porte, dos à elle (`world/gates.ts`). La colonie a un sas
+  blindé à vantaux coulissants, la Cité une porte monumentale à vantaux de pierre et une clé de cristal.
+  Au passage, on se tourne, les battants s'ouvrent, on entre dans le passage, puis fondu ; à l'arrivée,
+  les battants se referment derrière. Les portes ne sont posées que devant une case de sol atteignable
+  à pied (jamais derrière une terrasse). Textes adaptés (« Trouver la porte », « Porte verrouillée »…).
+- **Cycle jour/nuit** (`data/daytime.ts`) : chaque étage avance d'une période (matin, midi, après-midi,
+  début de soirée, nuit, puis le cycle reprend ; les boss se battent de nuit). Ciel, astre peint et
+  lumière directionnelle alignée, ambiance, brouillard, lampes allumées le soir. Annoncé dans la
+  bannière d'étage.
+- **Voûte de la Cité** : plafond de roche criblé de minerais luisants (les « étoiles », plus vives la
+  nuit) et cristal géant enchâssé qui sert de soleil (éclat et teinte selon l'heure).
+- **Contamination des Cortex** : câbles organiques qui rampent le long des façades jusqu'au sol, d'autres
+  tendus entre les bâtiments au-dessus des rues, nœuds cristallins qui pulsent au rythme du signal
+  (64 impulsions, puis un silence). Les câbles respirent (gonflement lent) et des bulles lumineuses y
+  circulent, une tous les 5 m, dans un sens propre à chaque câble (shader, sans coût CPU).
+- **Progression** : la zone suivante se débloque en terminant une première fois les 25 étages
+  (au lieu du boss de l'étage 5). À la chute de l'hôte de l'étage 25 : extraction automatique précédée
+  d'une scène de passage (`data/passages.ts`, Varn, Pell et l'Intendance, caméra autour de l'arène) qui
+  justifie la zone suivante par les archives. Le rapport de fin annonce la nouvelle zone. Les zones déjà
+  débloquées des anciennes sauvegardes restent ouvertes. En coopération : déblocage sans extraction
+  automatique. Passage de la Cité : pas de zone suivante pour l'instant (fin provisoire).
+
+#### Équilibrage de la progression (demandé en cours d'étape 4)
+- Arbre de compétences rallongé : troisième palier pour chaque spécialisation (niveaux 55 à 65) et
+  prolongement du tronc (Réimpression optimisée, Mémoire de combat, Adaptation, Réserves tactiques,
+  Endurance et Précision de série, Protocole NÉANT en 10 rangs). 36 nœuds par classe (au lieu de 23).
+- Prix +25 % exacts : économie de points ×4 (4 points par niveau), 5 points par rang (au lieu de 4)
+  et 15 par clé de voûte (au lieu de 12) ; niveau max 70 → 180. Une voie complète demande 525 points
+  (niveau 133), l'arbre entier 705 (niveau 178) ; auparavant 56 points. Remboursement automatique
+  des sauvegardes dont l'arbre dépasse le budget.
+- Juggernaut : vitesse 7,4 → 8,3 m/s, accélération 4,5 → 5,5, allonge de mêlée +25 %.
+
 #### Étape 5 — Narration environnementale (toutes les zones)
 - **Échos de la Dérive** : elle rejoue en hologrammes électriques les derniers instants qu'elle a lus
   (fidèle au canon) ; 6 à 8 par zone, collectionnés au codex.
@@ -418,6 +486,26 @@ Réalisé :
 - **Codex** : refonte en chronologie, personnages et lieux.
 - Chaque zone sème des indices sur la Cité et sur les fabricants.
 - *Fin* : au moins 2 éléments narratifs par étage, sans nuire à la lisibilité du combat.
+
+**Réalisé (derrière `?dev=story`) :**
+- **Échos** (`data/echoes.ts`) : 7 par zone (28), fidèles au canon, chacun avec un indice (glyphes sous la
+  peinture de TH4-0, fichier de l'ARCHIVE antérieur aux colons, passe 212 du forage 7, signal de 64
+  impulsions, souvenirs « montés par le puits »…). Silhouettes bâtisseuses (≈ 2,6 m, crâne allongé) dans la
+  Cité. Un écho ne se rejoue pas tant qu'un ennemi actif est à moins de 14 m.
+- **Vignettes** (`world/vignettes.ts`) : kit d'éléments étendu et 9 à 10 compositions par zone, choisies
+  selon le thème de la salle (agent Sonnet 5.5, relu).
+- **Inscriptions** (`data/inscriptions.ts`) : marquages de la Corporation (pochoir), graffitis (liseré
+  sombre, coulures) et glyphes des Bâtisseurs. Six « phrases » de glyphes récurrentes d'une zone à l'autre
+  (TH4-0, colons infectés, Ruche, Cité) ; chaque glyphe vu de près compte, et le sens se révèle au codex
+  par paliers (2, 5, 9, 14, 20, 28 glyphes relevés).
+- **Journaux** : 10 par zone (40), dont les indices sur la Cité et sur ce que savait la Corporation.
+- **Codex** (`data/chronicle.ts`) : chronologie (12 jalons), personnages (12), lieux (8), échos et glyphes,
+  chaque entrée débloquée par l'une de ses sources (archive d'hôte, écho, journal, zone, drapeau).
+- **Placement** (`game/narrative.ts`) : par étage, 1 à 2 vignettes, 2 à 4 inscriptions et un écho (d'abord
+  ceux pas encore recueillis), sur des murs dégagés, loin des sorties, des salles spéciales, des pads et des
+  accessoires. Tiré de la graine de l'étage (même décor en coopération). Mesuré : 2 à 6 éléments par
+  étage sur 36 étages tests, aucun étage sous 2.
+- Archive du Contremaître corrigée : 2 304 m (le forage 7 perce le Rempart à 2 300 m, canon).
 
 #### Étape 6 — Mises en scène narratives
 - Cinématiques dans le moteur : plans et mouvements de caméra, personnages animés, éclairage, musique,
@@ -433,10 +521,53 @@ Réalisé :
 - Contamination progressive du Berceau.
 - Toutes les scènes sont passables (Échap) et rejouables depuis les archives.
 
-#### Étape 7 — Intégration, QA, sortie
-- Équilibrage au bot, sauvegardes des anciennes versions vers la 2.0.
-- Playwright sur le Berceau et la Cité, coopération.
-- Bible, DESIGN et ROADMAP complets, captures. Mise en ligne de la 2.0.
+**Réalisé (derrière `?dev=hub,story`, Cité avec `cite`, passages avec `monde`) :**
+- **Registre** (`data/scenes.ts` + `game/storyScenes.ts`) : toutes les scènes du récit au même endroit ;
+  chaque scène vue est inscrite dans la sauvegarde et rejouable au codex (section « Scènes », bouton
+  « Rejouer ▸ » depuis le Berceau). Échap / « Passer › » partout.
+- **Prologue** à la première visite : impression de la copie, Pell, l'Intendance, Varn en transmission,
+  plans fixes et travellings dans le Berceau. Il enchaîne sur la **procédure d'accueil** : vestiaire,
+  hangar d'implants, salle tactique (objectif « Procédure d'accueil n/3 », remarque de l'Intendance à
+  chaque poste).
+- **Retours de mort variés** : répliques selon la cause, la profondeur, le nombre de copies imprimées,
+  l'état de la copie et le coût cumulé (1 240 crédits par impression) ; abandon et extraction ont les
+  leurs.
+- **Jalons** joués au retour, dans l'ordre : fiche Titan (premier Juggernaut), première victoire sur
+  chacun des 19 hôtes (2 au plus par retour), passages de zone (sur la porte de sortie), arrivée dans la
+  Cité (motif de Varn caviardé), puis la **finale v2.0** après l'Écoute ou les 25 étages de la Cité :
+  le Berceau passe en alerte, « … réponse reçue. », Varn impose le silence.
+- **Contamination du Berceau** (`game/contamination.ts`), en 3 stades (colonie finie → Ruche finie →
+  Cité visitée) : répliques de Varn de plus en plus parasitées, néons qui grésillent, givre organique qui
+  pulse au rythme des 64 impulsions, cuve 1 condamnée par Pell, 3 échos à bord (coursive, cuve, Varn).
+- Tests Playwright : prologue, procédure d'accueil, retours de mort (stades 1 et 3), jalons d'hôtes et
+  Titan, finale avec alerte, arrivée dans la Cité, archives et relecture ; régressions Berceau, coop,
+  bot. Aucune erreur console.
+
+#### Étape 7 — Intégration, QA, sortie · *terminée (reste la mise en ligne)*
+- **Fonctions 2.0 actives par défaut** : Berceau, histoire, Cité, monde ouvert (`?off=…` pour en couper une).
+  « v2.0 » sur l'écran titre.
+- **Équilibrage par palier** (voir DESIGN, « Équilibrage par palier ») :
+  - modèle de progression `tests/paliers.mjs` : niveau, artefacts et noyaux attendus à chaque boss ;
+  - bot `--palier zone:étage` équipé au mieux pour ce palier (niveau, arbre, meilleurs artefacts améliorés
+    avec les noyaux, meilleurs implants proposés), plus `--spec` et `--loadout` ;
+  - 80 combats de boss (4 zones × 5 boss × 4 classes) : la Station était juste (bot vainqueur 18 fois sur
+    20, 33 à 172 s) ; Colonie, Ruche et Cité trop faciles en début de zone (boss abattus en 9 à 60 s, ennemis
+    ordinaires sans danger) → **rattrapage d'entrée de zone** (PV ×5,7 à ×6,7 et dégâts ×3,7 à ×4,2 à
+    l'entrée, effacés vers l'étage 25) ; Foreuse-Mère et Maître-Maçon allégés (étage 20 trop long) ;
+  - après réglage : boss vaincus en 45 à 130 s le plus souvent (29 à 225 s selon la classe ; l'Ingénieur
+    et sa tourelle sont les plus rapides, le Juggernaut le plus lent) ; bot vainqueur 71 fois sur 72 sur les
+    étages 5 à 20 (le seul échec : Maître-Maçon à 1 %) ;
+  - étages ordinaires : le bot encaisse (bouclier compris) 15 à 110 % de sa réserve PV + bouclier par étage
+    en début de Colonie et de Cité, contre 0 à 80 % à la Station (compteur `encaissé` du bot).
+- **Sauvegardes** : une sauvegarde de la v1.10 (construite depuis `main`) s'ouvre sans perte dans la 2.0
+  (niveaux, XP, artefacts, noyaux, zones, réglages, touches, run en cours à reprendre). L'arbre de
+  compétences, dont les prix ont changé, n'est plus remis à zéro : les anciens rangs sont rachetés aux
+  nouveaux prix tant que le budget le permet (27 sur 35 pour un Sentinelle niv. 40), le reste est
+  remboursé, avec un avis sur l'écran titre.
+- **QA Playwright** sans drapeau : prologue et tutoriel, retours de mort et jalons, contamination, finale,
+  archives de scènes, arrivée dans la Cité, missions Cortex et Archiviste, coopération (Station et Cité),
+  mobile (écran titre, Berceau au doigt, Cité) : aucune erreur console.
+- Bot : passe les cinématiques, affiche les statistiques du personnage.
 
 **Points à corriger** (signalés en jeu)
 - [x] **Station orbitale : éléments extérieurs qui flottent dans le vide.** *(corrigé)* Vus par les vitres et depuis
@@ -459,6 +590,36 @@ Réalisé :
   - Gradins inférieurs : poutres porteuses jusqu'au pont courant, à hauteur du plancher.
   Vérifié : comparaison avant/après sur une même graine, 40 étages tirés au hasard sans géométrie
   défectueuse, tyroliennes et vues par les vitres inchangées.
+- [x] **Boss trop faciles.** *(corrigé, hors drapeau : s'applique à toutes les zones)* Au bot, IRIS tombait
+  en 24 s et la Moissonneuse en 47 s sans réelle menace.
+  - PV des boss +400 % (×5).
+  - Arène de 24 × 24 cases (96 m) au lieu de 15 × 15, avec deux couronnes de piliers et des îlots de
+    caisses ; le boss se réveille dès qu'il voit le joueur à moins de 52 m.
+  - 6 nouveaux schémas, 2 à 4 par boss selon son thème : spirale (2 à 4 bras), murs de projectiles à
+    trouée mobile, tir de précision anticipé (ligne de visée rouge), ondes de choc au sol **à sauter**,
+    frappe orbitale (grille d'impacts, une ou deux cases épargnées), ruées en chaîne.
+  - IA : le schéma est tiré selon la distance (proche, moyenne, lointaine), la ligne de vue et les deux
+    derniers schémas ; tirs, mortiers, éventails et ruées anticipent la trajectoire du joueur ; charges
+    télégraphiées (le boss se campe et s'illumine) ; tourne autour du joueur en changeant de sens sans se
+    coincer, esquive de côté quand il encaisse, contourne les piliers quand le joueur se cache ;
+    enchaînements de schémas en phases 2 et 3, onde de choc à chaque changement de phase.
+  - Mesuré au bot (qui ne saute ni n'esquive) : IRIS tient 84 à 116 s et tombe à 2–26 % avant de le
+    tuer ; la Moissonneuse descend à 23 % face au Juggernaut niv. 12. Option `--start N` du bot pour
+    commencer à un étage donné, bilan du boss et dégâts par schéma.
+- [x] **Déplacements trop lents, salles exiguës, couloirs vides.** *(corrigé, hors drapeau)*
+  - Vitesse de base +20 % pour toutes les classes (`BASE_SPEED_MULT`, appliqué après la base de classe) :
+    Sentinelle 7,2 m/s, Spectre 8,6, Ingénieur 7,6, Juggernaut 10.
+  - Salles plus vastes : 6 à 9 cases de côté (grandes : 9 à 12) au lieu de 4 à 7 (7 à 10) ; carte
+    48 + 2 × étage (max 92) ; un couloir sur deux est double. Densité d'ennemis réduite d'autant
+    (≈ +20 % d'ennemis par salle).
+  - Plus de recoins : un obstacle n'est posé que s'il ne ferme aucune case sur trois côtés (sauf les
+    terrasses de la Cité, qu'on escalade) ; rangées, damiers et équipements muraux espacés d'une case de
+    plus ; angles découpés réservés aux salles d'au moins 8 × 8.
+  - **Charognards** : 1 à 3 par étage dans les couloirs (2 sur le même corps parfois dès l'étage 6), penchés
+    sur un cadavre ensanglanté qu'ils fouillent par à-coups (bruit de mastication), puis se redressent et
+    regardent autour. Absorbés, ils ne voient le joueur que devant eux (8 m en fouillant, 14 m en guettant)
+    et l'entendent à moins de 4,5 m : on peut les surprendre par-derrière.
+  - Bot : passe les cinématiques (il restait figé à l'arrivée dans la Cité).
 
 **Décisions prises**
 1. **La Cité** : la cité d'une civilisation disparue, attaquée par la Dérive. Les mineurs du forage 7 ont

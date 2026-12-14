@@ -9,7 +9,9 @@ import { buildAvatar, replicaSerial, type AvatarModel } from './avatar';
 import { DEFAULT_OUTFIT } from '../data/outfits';
 import { CLASSES, classById } from '../data/classes';
 import { ARTIFACTS } from '../data/artifacts';
-import { ZONES } from '../data/zones';
+import { ZONES, visibleZones } from '../data/zones';
+import { feature } from '../core/features';
+import { contaminationStage } from './contamination';
 import { audio } from '../core/audio';
 import type { NpcModel } from './npc/types';
 import { buildDrone } from './npc/drone';
@@ -359,8 +361,9 @@ export class Berceau {
       orbit.rotation.x = Math.PI / 2 - 0.25;
       planet.add(orbit);
       // marqueurs des zones débloquées (ambre) ou verrouillées (rouge)
-      ZONES.forEach((z, k) => {
-        const a = (k / ZONES.length) * Math.PI * 2 + 0.6;
+      const zones = visibleZones();
+      zones.forEach((z, k) => {
+        const a = (k / zones.length) * Math.PI * 2 + 0.6;
         const ok = meta.unlocked.includes(z.id);
         const mk = new THREE.Mesh(T(new THREE.OctahedronGeometry(0.11)), ok ? M.amber : M.red);
         mk.position.set(Math.cos(a) * 1.08, Math.sin(k * 1.7) * 0.5, Math.sin(a) * 1.08);
@@ -375,9 +378,9 @@ export class Berceau {
       const vz = tz - 4.4;
       kit.cyl(M.metal, 0.6, 0.7, 0.12, tx, 0, vz, 18);
       kit.add(M.amber, new THREE.TorusGeometry(0.55, 0.03, 4, 24), tx, 0.13, vz, 0, Math.PI / 2);
-      // variante de visage (à choisir) : ?varn=0|1|2 pour comparer en jeu
+      // visage retenu : variante 1 (mèche grise, lunettes) ; ?varn=0|2 pour revoir les autres
       const vq = Number(new URLSearchParams(location.search).get('varn'));
-      const varn = buildVarn({ variant: vq === 1 || vq === 2 ? vq : 0, hologram: true });
+      const varn = buildVarn({ variant: vq === 0 || vq === 2 ? vq : 1, hologram: true });
       this.npcs.varn = varn;
       this.varn = varn.root;
       this.varn.position.set(tx, 0.12, vz);
@@ -520,6 +523,10 @@ export class Berceau {
     for (const [text, x] of [['CUVE', 17.6], ['VESTIAIRE', 41.6], ['HANGAR', 61.6], ['SALLE TACTIQUE', 85.6]] as const) onWall(sign(text), 's', 3 * CELL, x, 1.3);
     for (const [text, x] of [['ARCHIVES', 17.6], ['MUR DES PERTES', 41.6], ['STAND DE TIR', 61.6], ['LABO', 82.4]] as const) onWall(sign(text), 's', 9 * CELL, x, 1.3);
 
+    // ---------- Contamination (v2.0) : la Dérive est montée à bord
+    this.stage = feature('story') ? contaminationStage(meta) : 0;
+    if (this.stage >= 2) this.buildContamination(kit, M, wallH);
+
     kit.build(this.group, T);
     // masquage par distance : les salles sont closes, ce qui est loin est derrière un mur
     for (const o of this.group.children) if (!(o as THREE.Mesh).isMesh) this.cull.push(o);
@@ -527,6 +534,95 @@ export class Berceau {
     g.level!.obstacles = [...(g.level!.obstacles ?? []), ...obstacles];
     if (this.arrival === 'extraction') this.armed = false;
   }
+
+  /** Stade de contamination (0 à 3) et alerte de la scène finale. */
+  stage = 0;
+  alarm = false;
+  setAlarm(on: boolean) {
+    this.alarm = on;
+    if (on) audio.play('boss', 0.3);
+  }
+
+  /** Givre organique dans les grilles et cuve 1 condamnée (stade 2 et plus). */
+  private buildContamination(kit: Kit, M: Record<string, THREE.Material>, wallH: number) {
+    const T = this.track;
+    // texture : taches de résine blanc-vert, filaments, nodules
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g2 = c.getContext('2d')!;
+    for (let k = 0; k < 18; k++) {
+      const x = 20 + Math.random() * 88;
+      const y = 20 + Math.random() * 88;
+      const r = 6 + Math.random() * 22;
+      const gr = g2.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(225,245,235,0.95)');
+      gr.addColorStop(0.6, 'rgba(160,220,190,0.55)');
+      gr.addColorStop(1, 'rgba(160,220,190,0)');
+      g2.fillStyle = gr;
+      g2.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    g2.strokeStyle = 'rgba(220,255,235,0.7)';
+    g2.lineWidth = 1.5;
+    for (let k = 0; k < 14; k++) {
+      g2.beginPath();
+      let x = 64;
+      let y = 64;
+      g2.moveTo(x, y);
+      for (let q = 0; q < 6; q++) {
+        x += (Math.random() - 0.5) * 30;
+        y += (Math.random() - 0.5) * 30;
+        g2.lineTo(x, y);
+      }
+      g2.stroke();
+    }
+    const tex = T(new THREE.CanvasTexture(c));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const frost = T(new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.4, emissive: 0x16302a, polygonOffset: true, polygonOffsetFactor: -2 }));
+    this.frostMat = frost;
+    const patch = (x: number, z: number, s: number, wall?: 'n' | 's') => {
+      const m = new THREE.Mesh(T(new THREE.PlaneGeometry(s, s)), frost);
+      if (wall) {
+        m.position.set(x, 0.9 + Math.random() * 1.4, z + (wall === 'n' ? 0.03 : -0.03));
+        if (wall === 's') m.rotation.y = Math.PI;
+      } else {
+        m.rotation.x = -Math.PI / 2;
+        m.rotation.z = Math.random() * 6;
+        m.position.set(x, 0.02, z);
+      }
+      this.group.add(m);
+    };
+    // autour des cuves, le long de l'allée centrale, au pied des grilles de la coursive
+    for (const [x, z, s] of [[7.5, 17.5, 3], [5.5, 21.5, 2.2], [9, 28.5, 2.6], [18, 34.5, 3.2], [30, 33.5, 2.4], [47, 34.8, 2.8], [64, 33.2, 2.2], [26, 9.5, 2.6], [58, 6.5, 2.2]] as const) patch(x, z, s);
+    for (const [x, z] of [[22, 12.05], [52, 12.05], [70, 12.05]] as const) patch(x, z, 1.6, 's');
+    // cuve 1 condamnée : liquide trouble, bandes de danger, anneau rouge, panneau
+    const R = hubRect('cuve');
+    const cx = R.x0 + 2;
+    const cz = HUB_WAKE.z - 4.5;
+    kit.add(T(new THREE.MeshBasicMaterial({ color: 0x0c1a14, transparent: true, opacity: 0.85 })), new THREE.CylinderGeometry(1.25, 1.25, 2.4, 20), cx, 1.5, cz);
+    kit.add(M.red, new THREE.TorusGeometry(1.58, 0.05, 4, 28), cx, 1.6, cz, 0, Math.PI / 2);
+    const tape = T(new THREE.MeshBasicMaterial({ color: 0xffc400 }));
+    for (const ry of [0.6, -0.6]) kit.add(tape, new THREE.BoxGeometry(3.2, 0.14, 0.02), cx, 1.5, cz + 1.4, 0, 0, ry);
+    const sc = document.createElement('canvas');
+    sc.width = 512;
+    sc.height = 128;
+    const s2 = sc.getContext('2d')!;
+    s2.fillStyle = '#1a0606';
+    s2.fillRect(0, 0, 512, 128);
+    s2.fillStyle = '#ff3355';
+    s2.font = 'bold 46px monospace';
+    s2.textAlign = 'center';
+    s2.fillText('CUVE 1 — CONDAMNÉE', 256, 64);
+    s2.font = '26px monospace';
+    s2.fillText('ne pas ouvrir · Pell', 256, 104);
+    const st = T(new THREE.CanvasTexture(sc));
+    st.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(T(new THREE.PlaneGeometry(1.9, 0.48)), T(new THREE.MeshBasicMaterial({ map: st })));
+    sign.position.set(cx + 1.75, Math.min(2.4, wallH - 1), cz);
+    sign.rotation.y = Math.PI / 2;
+    this.group.add(sign);
+  }
+
+  private frostMat: THREE.MeshStandardMaterial | null = null;
 
   private mannequinAt = { x: 0, z: 0 };
 
@@ -616,6 +712,12 @@ export class Berceau {
     this.t += dt;
     const t = this.t;
     for (const m of this.holos) m.uniforms.uTime.value = t;
+    // le givre respire au rythme du signal (64 impulsions, puis un silence)
+    if (this.frostMat) {
+      const ph = t % 90;
+      const beat = ph < 70.4 ? Math.max(0, 1 - ((ph % 1.1) / 1.1) * 3) : 0;
+      this.frostMat.emissive.setRGB(0.05 + 0.12 * beat, 0.12 + 0.25 * beat, 0.1 + 0.2 * beat);
+    }
     for (const s of this.spin) s.o.rotation.y += dt * s.speed;
     // vitre de la cuve
     if (this.glass && this.glassT >= 0) {

@@ -22,6 +22,18 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - Station : Superviseur IRIS, Dr Hélène Varga, Le Quart de nuit, Contremaître Okafor, ARCHIVE.
 - Colonie : La Moissonneuse, Gouverneur Sato, Les Jumeaux Reyes, La Foreuse-Mère, Le Relais Phare.
 - Ruche : La Matrone, Ilya Moretti, L'Architecte, La Voix, L'Œil du Puits.
+- Cité Close (v2.0) : Le Contremaître de la Brèche, La Veilleuse, Le Cortex-Archiviste,
+  Le Maître-Maçon, L'Écoute.
+
+Combat de boss :
+- Arène de 24 × 24 cases (96 m), piliers et caisses en couronnes ; PV ×5 par rapport au gabarit.
+- 21 schémas : anneau, rafale, charge, autoguidés, éventail, laser à sauter, drones, mortier, lames, acide,
+  larves, enfouissement, nova, pluie, clones, et depuis la v2.0 spirale, murs à trouée, tir de précision,
+  ondes de choc à sauter (`hazards.wave`), frappe orbitale, ruées en chaîne.
+- Choix pondéré du schéma : affinité avec la distance (`PAT_FIT`), préférences du boss (répétitions dans sa
+  liste), ligne de vue, pas de redite des deux derniers, invocations espacées de 10 s.
+- Lecture du joueur (vitesse lissée) pour anticiper ; charges télégraphiées ; strafe à changements de sens,
+  esquive latérale sur gros dégâts, contournement par le champ de flux ; enchaînements en phases 2–3.
 
 ## Boucle
 - **Run sans fin** : on choisit une classe + une zone débloquée. Étages générés (grille de
@@ -36,6 +48,12 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
   piliers et de caisses, ses accessoires muraux, son sol, sa teinte de murs et la
   couleur de ses lampes. Certaines salles ont des angles découpés (formes en L, T, croix),
   les couloirs droits sont rythmés d'arches.
+- **Espace de combat** : salles de 24 à 36 m de côté (grandes : 36 à 48 m), un couloir sur deux
+  double ; aucun obstacle ne ferme une case sur trois côtés (pas de recoin où se coincer en
+  reculant), hors terrasses de la Cité. Vitesse de base +20 % pour toutes les classes.
+- **Charognards** : 1 à 3 ennemis isolés par étage dans les couloirs, penchés sur un cadavre
+  qu'ils fouillent par à-coups. Ils ne voient que devant eux (8 m en fouillant, 14 m en
+  guettant) et entendent à 4,5 m : on peut les prendre à revers.
 - **Sas** : portes blindées qui se ferment pendant un défi, contre le boss (arène scellée)
   et dans les **salles d'embuscade** (dès l'étage 2, 20 à 45 % des salles de combat) :
   impossible de fuir pour se régénérer. Les sas se rouvrent quand la salle est nettoyée
@@ -56,14 +74,19 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
   → Ruche Sous-Crustale (boss étage 5 de la colonie).
 
 ## Classes
+Arbre de compétences (par classe) : tronc commun, deux spécialisations à trois paliers, puis un
+prolongement commun jusqu'au *Protocole NÉANT* (niveau 85). 36 nœuds. 4 points par niveau ; un rang
+coûte 5 points et une clé de voûte 15 (prix +25 % exacts). Niveau max 180 : une voie complète
+(tronc + une spécialisation) coûte 525 points (niveau 133), l'arbre entier 705 (niveau 178).
+Les sauvegardes dont l'arbre dépasse le budget sont remboursées au chargement.
 - **Sentinelle** (fusil d'assaut, bouclier cinétique) : Bastion / Démolisseur.
 - **Spectre** (fusil à rail, saut phasique) : Lame fantôme / Tireur d'élite.
 - **Ingénieur** (lance-arc, drone-tourelle) : Essaim / Nanites.
 - **Juggernaut** (gantelet-pilon, rotor de siège) : Broyeur / Forteresse mobile. Armure de
   puissance lourde : 175 PV, 30 % d'armure, 3 PV/s, 20 % de vol de vie au corps à corps.
-  Rapide (7,4 m/s) mais avec beaucoup d'inertie (accélération 4,5 contre 14). Les coups
-  frappent tous les ennemis dans un cône devant soi et repoussent les petits ; les boucliers
-  frontaux ne les arrêtent pas.
+  Rapide (10 m/s, 8,3 avant le bonus général) mais avec de l'inertie (accélération 5,5 contre 14). Allonge de base
+  +25 % sur toutes ses armes de mêlée. Les coups frappent tous les ennemis dans un cône devant
+  soi et repoussent les petits ; les boucliers frontaux ne les arrêtent pas.
   Lore en jeu (codex « Programme Titan », 3 entrées) : fiche technique au premier
   déploiement d'un Juggernaut ; journal de l'équipe de démolition du forage 7 sur un terminal
   de la Colonie (après deux journaux lus) ; épave Titan vide, affaissée contre une paroi, dans
@@ -79,6 +102,8 @@ tenue à deux mains (cinématique inverse) ; animation procédurale de marche, c
 Les personnages du Berceau (Pell, drone d'Intendance, projection de Varn, Répliques en cuve) suivent le
 contrat `game/npc/types.ts` (routine d'ambiance, regard vers l'opérateur, parole synchronisée sur les
 sous-titres des scènes). Outils partagés : `game/lowpoly.ts`.
+La Superviseure Varn (visage retenu : mèche grise, fines lunettes) apparaît en projection : visage
+plein et lisible de face, arrière de la tête presque transparent, corps en hologramme plus discret.
 
 ## Vestiaire
 Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
@@ -224,9 +249,10 @@ Surcharge, Dérive, Course contre l'hôte (boss). Sauvegardes versionnées (sch�
 Accessoires muraux avec boîtes de collision ; butin des ennemis ramassé automatiquement
 une fois la salle nettoyée.
 
-### Fondations de la v2.0 (en développement, masquées)
-Drapeaux de développement (`core/features.ts`, URL `?dev=hub,story` ou `?dev=all`), désactivés par défaut :
-le joueur ne voit rien tant que la 2.0 n'est pas livrée.
+### Fondations de la v2.0
+Drapeaux de fonctionnalités (`core/features.ts`) : `hub`, `story`, `cite`, `monde`, **tous actifs par défaut
+depuis la 2.0**. `?off=hub,story…` en coupe un pour comparer avec l'ancien comportement ; `?dev=…` reste
+accepté par les tests. Version affichée sur l'écran titre (`GAME_VERSION`).
 - **Sauvegarde schéma 3** : `meta.story` = drapeaux d'histoire, scènes vues, échos recueillis.
 - **Scènes** (`game/cinematic.ts`, données `data/scenes.ts`) : suites d'étapes (caméra, réplique, attente,
   son, fondu, bandes cinéma, appel, parallèle). État de jeu `cinematic` ; Échap/« Passer » saute, Espace
@@ -245,6 +271,63 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
   l'opérateur), la coopération et les options. Mort ou abandon : réveil en cuve puis rapport ; extraction :
   retour par la capsule. La coopération passe toujours par les menus.
 
+### La Cité Close (zone 4)
+- Ville verticale des Bâtisseurs sous la Ruche. Palette : ivoire d'os, bleu glacier #8fc6ff, or pâle
+  #f0d9a0, lampes blanc-bleu #dfe8ff ; la Dérive y est blanche et cristalline.
+- Pas de plafond : la voûte est invisible dans le noir ; au loin, des tours éclairées (texture de ciel)
+  et, sur place, des murs-façades de 6,4 m dont certains montent en tours à fenêtres allumées.
+- Quartiers par palier de 5 étages (`data/cite.ts`) : palette et thèmes de salle propres.
+- Proportions bâtisseuses : colonnes épaisses, portes et arches de plus de 4 m, terrasses de 1,15 m.
+- Modèles d'ennemis et de boss de la zone dans `game/cite/` (contrat `CiteKit`) : matériaux pierre
+  ivoire, basalte veiné, or pâle ; lueur bleu glacier qui s'allume avant l'attaque.
+- Missions de la Corporation (`game/citeMission.ts`), affichées en « Ordre : » sous l'objectif.
+
+### Narration environnementale (v2.0, drapeau `story`)
+- Par étage (`game/narrative.ts`) : 1–2 vignettes, 2–4 inscriptions, un écho ; murs dégagés, à l'écart des
+  sorties, salles spéciales, pads et accessoires (`level.wallClutter`). Graine de l'étage.
+- Échos : hologrammes (avatars ou silhouettes bâtisseuses) qui rejouent un souvenir quand on approche, hors
+  combat ; recueillis au codex.
+- Glyphes : alphabet de 12 signes, 6 phrases récurrentes ; déchiffrement par paliers de glyphes relevés.
+- Codex : chronologie, personnages, lieux, échos, glyphes en tête ; puis bestiaire, journaux, Titan,
+  artefacts.
+
+### Mises en scène (v2.0, drapeaux `hub` + `story`)
+- Registre unique de scènes (`data/scenes.ts`, `game/storyScenes.ts`) ; une scène vue est rejouable au
+  codex depuis le Berceau. Les PNJ parlent, l'opérateur reste muet ; tout est passable.
+- Première visite : prologue puis procédure d'accueil guidée (vestiaire → hangar → salle tactique).
+- Retour au Berceau : réveil ou retour d'extraction avec des répliques selon la cause, la profondeur, les
+  copies et le coût, puis les jalons en attente (Titan, hôtes vaincus, finale).
+- Contamination du Berceau (`game/contamination.ts`) : stades 1–3 selon la progression ; texte parasité,
+  néons, givre organique, cuve 1 condamnée, échos à bord ; alerte rouge pendant la finale.
+
+### Monde v2.0 (drapeau `monde`)
+- Zones à ciel ouvert (colonie, Cité) : sortie et arrivée par des portes murales (`world/gates.ts`).
+- Cycle jour/nuit par étage (`data/daytime.ts`) : matin, midi, après-midi, début de soirée, nuit.
+  Colonie : soleil derrière la tempête, étoiles la nuit. Cité : voûte de roche à minerais luisants et
+  cristal-soleil. Lumière directionnelle `sun` alignée sur l'astre peint dans le ciel.
+- Cité : câbles organiques des Cortex sur les façades, nœuds pulsant au rythme du signal ; les câbles
+  respirent et des bulles lumineuses y circulent (déformation dans le shader, attributs par câble).
+- Progression : zone suivante débloquée en terminant les 25 étages une première fois ; extraction
+  automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`.
+
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
 ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'élite/boss.
+
+### Équilibrage par palier (2.0)
+- **Modèle de progression** (`tests/paliers.mjs` → `tests/paliers.json`) : les 25 étages de chaque zone sont
+  générés (deux graines) pour relever ennemis, élites, PV et noyaux ; un joueur type progresse sans farmer
+  (chaque boss demande deux runs : une mort contre lui, puis une victoire suivie d'une mort deux étages plus
+  loin ; extraction automatique à l'étage 25) ; zones dans l'ordre. On en tire, pour chaque boss, le niveau
+  de classe, les artefacts trouvés et les noyaux gagnés. Niveaux attendus : Station 5 / 13 / 24 / 38 / 56,
+  Colonie 69 → 101, Ruche 116 → 153, Cité 173 → 180.
+- **Bot au mieux** (`tests/bot.mjs --palier zone:étage`) : ce niveau, points répartis, meilleurs artefacts
+  (ordre de combat : Cœur de Dérive, Plaque de Kessler, Œil de la Matrone…) améliorés avec les noyaux,
+  implants des étages précédents choisis au mieux parmi les trois proposés.
+- **Rattrapage d'entrée de zone** (`zoneEntry`, `data/zones.ts`) : on arrive dans une zone avec la puissance
+  de la précédente. Les étages du début de Colonie, Ruche et Cité sont relevés (PV ×(1 + B), dégâts
+  ×(1 + B)^0,75, B = 4,7 / 5,7 / 4,7), l'écart s'efface vers la fin de la zone (τ = 5 étages dès l'étage 5).
+  La Station n'est pas concernée. Foreuse-Mère et Maître-Maçon (gardiens de l'étage 20) allégés.
+- **Cible** : au palier prévu, le bot (qui ne saute ni n'esquive) bat le boss en 45 à 150 s de combat ; un
+  joueur qui esquive a de la marge, un joueur sous-équipé doit farmer un peu.
+

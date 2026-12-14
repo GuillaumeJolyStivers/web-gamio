@@ -1,6 +1,9 @@
 import type { EnemyKind } from '../world/levelgen';
+import { feature } from '../core/features';
+import type { DayLook } from './daytime';
 
-export type ZoneId = 'station' | 'colonie' | 'ruche';
+export type ZoneId = 'station' | 'colonie' | 'ruche' | 'cite';
+export type ZoneStyle = 'station' | 'colonie' | 'ruche' | 'cite';
 
 export interface ZoneDef {
   id: ZoneId;
@@ -26,7 +29,9 @@ export interface ZoneDef {
   enemies: Partial<Record<EnemyKind, string>>;
   extra: EnemyKind[]; // les 11 autres types de la zone, dans leur ordre d'apparition (2 par étage)
   boss: string;
-  style: 'station' | 'colonie' | 'ruche';
+  style: ZoneStyle;
+  /** Heure du jour de l'étage (zones à ciel ouvert, posée au chargement). */
+  day?: DayLook;
 }
 
 export const ZONES: ZoneDef[] = [
@@ -81,13 +86,59 @@ export const ZONES: ZoneDef[] = [
     extra: ['kamikaze', 'swarm', 'summoner', 'leaper', 'splitter', 'healer', 'charger', 'cloaker', 'sniper', 'mortar', 'shielder'],
     boss: 'La Matrone', style: 'ruche',
   },
+  {
+    id: 'cite', name: 'La Cité Close', subtitle: 'Sous la Ruche — une ville qui n\'est pas humaine',
+    lore: 'Derrière le mur du forage 7, des rues. Une ville verticale bâtie autour de puits, par des mains plus grandes que les nôtres, puis murée de l\'intérieur.',
+    difficulty: 3.1, xpMult: 3.0, unlock: 'Vaincre le boss de l\'étage 5 de la Ruche Sous-Crustale',
+    ceiling: false, wallHeight: 6.4,
+    fog: '#070a12', fogDensity: 0.042, sky: '#020308',
+    floor: '#2a2824', floorLine: '#3c3933', wall: '#36332d', wallLine: '#55514a',
+    neon: '#8fc6ff', neon2: '#f0d9a0', lamp: '#dfe8ff', ambient: '#1c2638',
+    enemies: {
+      rusher: 'Simulacre coureur', gunner: 'Sentinelle bâtisseuse', flyer: 'Lanterne errante', heavy: 'Colosse de façade',
+      kamikaze: 'Pèlerin', sniper: 'Guetteur du Rempart', shielder: 'Gardien d\'archive', summoner: 'Cortex rampant',
+      charger: 'Palanquin', leaper: 'Gargouille', mortar: 'Encensoir', healer: 'Cantor',
+      swarm: 'Glyphes vivants', cloaker: 'Mime', splitter: 'Mosaïque',
+    },
+    extra: ['summoner', 'swarm', 'shielder', 'sniper', 'kamikaze', 'leaper', 'healer', 'splitter', 'charger', 'mortar', 'cloaker'],
+    boss: 'Le Contremaître de la Brèche', style: 'cite',
+  },
 ];
 
 export const zoneById = (id: ZoneId) => ZONES.find(z => z.id === id)!;
 
+/** Zones proposées au joueur : la Cité (v2.0) reste masquée hors « ?dev=cite ». */
+export const zoneVisible = (id: ZoneId) => id !== 'cite' || feature('cite');
+export const visibleZones = () => ZONES.filter(z => zoneVisible(z.id));
+
+/** Condition de déblocage affichée (v2.0 : terminer les 25 étages de la zone précédente). */
+export function unlockText(z: ZoneDef): string {
+  if (!feature('monde')) return z.unlock;
+  const k = ZONES.indexOf(z);
+  return k > 0 ? `Terminer les 25 étages de la zone ${ZONES[k - 1].name}` : z.unlock;
+}
+
+/** Zones à ciel ouvert : sortie par des portes murales, cycle jour/nuit (colonie : v2.0, « ?dev=monde »). */
+export const doorZone = (style: ZoneStyle) => style === 'cite' || (style === 'colonie' && feature('monde'));
+
 // Run sans fin : un boss tous les 5 étages, difficulté et taille croissantes.
 export const BOSS_EVERY = 5;
 export const isBossFloor = (f: number) => f % BOSS_EVERY === 0;
+
+/**
+ * Rattrapage d'entrée de zone (2.0) : on arrive dans une zone avec la puissance acquise dans la
+ * précédente (niveau, artefacts au maximum), alors que la difficulté de la zone repart d'en bas.
+ * Mesuré au bot équipé au mieux pour chaque palier (tests/paliers.mjs) : les boss des étages 5 à
+ * 15 tombaient en 10 à 40 s, et les ennemis ordinaires n'entamaient plus les PV. Les étages du début
+ * de zone sont donc relevés (PV ×(1 + B), dégâts ×(1 + B)^0,75 : un coup coûte ~5–7 % des PV
+ * effectifs, comme à la Station) et l'écart s'efface vers la fin de la zone (τ = 5 étages dès l'étage 5).
+ */
+const ENTRY_BOOST: Partial<Record<ZoneId, number>> = { colonie: 4.7, ruche: 5.7, cite: 4.7 };
+
+export function zoneEntry(zone: ZoneId, f: number) {
+  const b = (ENTRY_BOOST[zone] ?? 0) * Math.exp(-(Math.max(5, f) - 5) / 5);
+  return { hp: 1 + b, dmg: Math.pow(1 + b, 0.75) };
+}
 
 /** Multiplicateurs de difficulté d'un étage (linéaire jusqu'à 10, puis exponentiel). */
 export function floorScaling(f: number) {

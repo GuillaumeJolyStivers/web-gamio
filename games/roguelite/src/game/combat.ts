@@ -1,9 +1,10 @@
 import { CELL } from '../world/levelgen';
 import * as THREE from 'three';
+import { feature } from '../core/features';
 import type { Game } from './game';
 import { Enemy } from './enemies';
 import { audio } from '../core/audio';
-import { ZONES } from '../data/zones';
+import { ZONES, zoneVisible } from '../data/zones';
 import { saveMeta } from '../core/save';
 import { lineOfSight, raycastWorld, raySphere } from '../world/physics';
 import type { WeaponDef } from '../data/classes';
@@ -416,7 +417,7 @@ export class Combat {
     if (s.lifesteal > 0) this.heal(dealt * s.lifesteal, false);
     const killed = e.takeHit(dmg, dir ? dir.clone().setY(0).normalize() : undefined);
     this.g.dmgNums.spawn(point, dmg, head ? 'head' : crit ? 'crit' : 'normal');
-    const col = new THREE.Color(this.g.zone.style === 'ruche' ? '#9dff3a' : this.g.zone.style === 'colonie' ? '#ff9a3a' : '#ffd27a');
+    const col = new THREE.Color(this.g.zone.style === 'ruche' ? '#9dff3a' : this.g.zone.style === 'colonie' ? '#ff9a3a' : this.g.zone.style === 'cite' ? '#cfe6ff' : '#ffd27a');
     this.g.particles.emit(point.x, point.y, point.z, head || crit ? 10 : 5, col, 4, 0.35, 0.12, 8, 0.8, dir ? dir.clone().negate() : undefined);
     if (killed) this.onKill(e);
     else {
@@ -432,6 +433,7 @@ export class Combat {
     run.stats.kills++;
     this.g.coop.onKill(e);
     this.g.ev.onEnemyKilled(e);
+    this.g.mission.onEnemyKilled(e);
     const ck = e.bossDef ? `boss:${e.bossDef.id}` : `${this.g.zone.id}:${e.kind}`;
     this.g.meta.codex[ck] = (this.g.meta.codex[ck] ?? 0) + 1;
     if (e.elite && e.kind !== 'boss') run.stats.elites++;
@@ -462,7 +464,11 @@ export class Combat {
     if (s.killResetCd > 0) p.abilityT = Math.max(0, p.abilityT - p.abilityMax * s.killResetCd);
     if (s.killExplode > 0 && e.kind !== 'boss') this.explosion(c, 3.5, e.maxHp * s.killExplode, new THREE.Color('#ff8a3d'), true);
     if (e.elite) this.g.hitstop = 0.08;
-    if (e.kind === 'boss') this.onBossKilled(e);
+    if (e.kind === 'boss') {
+      this.onBossKilled(e);
+      this.g.mission.onBossKilled(e);
+      this.g.onHostDown(e);
+    }
     this.markDrops(e, before);
   }
 
@@ -487,8 +493,8 @@ export class Combat {
     for (const o of this.g.enemies) if (!o.dead && o !== e) o.takeHit(o.hp + 1);
     // artefact garanti (une seule fois par étage)
     if (!run.looted?.includes(run.floor)) this.g.loot.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
-    this.g.hud.setObjective('Rejoindre l\'ascenseur');
-    this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé — extraction possible à l'ascenseur`, 3.5);
+    this.g.hud.setObjective(`Rejoindre ${this.g.exitNoun()}`);
+    this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé — extraction possible à ${this.g.exitNoun()}`, 3.5);
     // archive d'hôte : un fragment du récit de la Dérive, conservé au codex
     const bd = e.bossDef;
     if (bd) {
@@ -511,10 +517,10 @@ export class Combat {
       } else this.g.hud.notify(`Archive de ${bd.name} déjà au codex`, this.g.zone.neon2, 3);
     }
     // déblocage de zone
-    if (run.floor === 5) {
+    if (run.floor === 5 && !feature('monde')) {
       const idx = ZONES.findIndex(z => z.id === run.zone);
       const next = ZONES[idx + 1];
-      if (next && !this.g.meta.unlocked.includes(next.id)) {
+      if (next && zoneVisible(next.id) && !this.g.meta.unlocked.includes(next.id)) {
         this.g.meta.unlocked.push(next.id);
         saveMeta(this.g.meta);
         setTimeout(() => this.g.hud.notify(`<b>Nouvelle zone débloquée :</b><br>${next.name}`, next.neon, 6), 1500);

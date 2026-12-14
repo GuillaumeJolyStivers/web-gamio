@@ -29,6 +29,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'colonie', name: 'Pionnier', desc: 'Débloquer la Colonie Aube-Grise', xp: 400, cosmetic: 'orange', check: m => m.unlocked.includes('colonie') },
   { id: 'ruche', name: 'Ruche ouverte', desc: 'Débloquer la Ruche Sous-Crustale', xp: 800, cosmetic: 'vert', check: m => m.unlocked.includes('ruche') },
   { id: 'ruche10', name: 'Cœur de la Ruche', desc: 'Atteindre l\'étage 10 dans la Ruche', xp: 2500, cosmetic: 'violet', check: (_, r) => r.zone === 'ruche' && r.floor >= 10 },
+  { id: 'cite', name: 'Derrière le mur', desc: 'Débloquer la Cité Close', xp: 1500, cosmetic: 'ivoire', check: m => m.unlocked.includes('cite') },
+  { id: 'cite15', name: 'Archiviste', desc: 'Extraire le Cortex-Archiviste vivant (étage 15 de la Cité)', xp: 4000, cosmetic: 'glacier', check: (_, r) => r.zone === 'cite' && r.floor >= 16 },
   { id: 'boucher', name: 'Boucher', desc: '150 éliminations en une run', xp: 600, cosmetic: 'rouge', check: (_, r) => r.stats.kills >= 150 },
   { id: 'tireur', name: 'Œil de lynx', desc: '40 tirs à la tête en une run', xp: 500, cosmetic: 'rose', check: (_, r) => r.stats.headshots >= 40 },
   { id: 'extraction', name: 'Retour au bercail', desc: 'Réussir une extraction', xp: 300, check: (_, r) => r.outcome === 'extraction' },
@@ -59,6 +61,8 @@ export const COSMETICS: CosmeticColor[] = [
   { id: 'rose', name: 'Néon rose', color: '#ff4fd8' },
   { id: 'sang', name: 'Pacte', color: '#d00040' },
   { id: 'glace', name: 'Glace', color: '#bff4ff' },
+  { id: 'ivoire', name: 'Ivoire bâtisseur', color: '#f0e4c8' },
+  { id: 'glacier', name: 'Bleu glacier', color: '#8fc6ff' },
   { id: 'blanc', name: 'Lumière blanche', color: '#f4f8ff' },
   { id: 'prisme', name: 'Prisme', color: 'prisme' },
 ];

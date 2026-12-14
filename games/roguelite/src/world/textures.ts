@@ -122,6 +122,45 @@ export function floorTexture(style: string, base: string, line: string, seed: nu
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr;
     g.fillRect(0, 0, size, size);
+  } else if (style === 'cite') {
+    // dallage bâtisseur : grandes dalles irrégulières, joints profonds, usure en creux, glyphes
+    const slabs: [number, number, number, number][] = [[0, 0, 150, 96], [150, 0, 106, 96], [0, 96, 96, 160], [96, 96, 160, 88], [96, 184, 90, 72], [186, 184, 70, 72]];
+    for (const [x, y, w, hh] of slabs) {
+      g.fillStyle = `rgba(255,250,235,${rng.range(0.02, 0.1)})`;
+      g.fillRect(x, y, w, hh);
+      bevel(g, x, y, w, hh, 'rgba(255,250,235,0.12)', 'rgba(0,0,0,0.55)');
+      // creux d'usure au centre de la dalle
+      const gr = g.createRadialGradient(x + w / 2, y + hh / 2, 2, x + w / 2, y + hh / 2, Math.min(w, hh) / 2);
+      gr.addColorStop(0, 'rgba(0,0,0,0.12)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.fillRect(x, y, w, hh);
+    }
+    g.strokeStyle = 'rgba(240,217,160,0.28)';
+    g.lineWidth = 2;
+    for (let k = 0; k < 3; k++) {
+      const x = rng.range(20, size - 40);
+      const y = rng.range(20, size - 40);
+      g.strokeRect(x, y, 14, 14);
+      g.beginPath();
+      g.moveTo(x + 7, y);
+      g.lineTo(x + 7, y + 22);
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(0,0,0,0.4)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 5; k++) {
+      g.beginPath();
+      let x = rng.range(0, size);
+      let y = rng.range(0, size);
+      g.moveTo(x, y);
+      for (let q = 0; q < 5; q++) {
+        x += rng.range(-16, 16);
+        y += rng.range(-16, 16);
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
   } else if (style === 'colonie') {
     // dalles de béton coulé : joints, fissures, taches d'huile, sable
     for (const [x, y] of [[0, 0], [h, 0], [0, h], [h, h]]) {
@@ -295,6 +334,61 @@ export function wallTexture(style: string, base: string, line: string, accent: s
     g.lineTo(52, size - 26);
     g.lineTo(46, size - 8);
     g.stroke();
+  } else if (style === 'cite') {
+    // appareil bâtisseur : assises de grands blocs ivoire, frise de glyphes, soubassement sombre
+    const rows = [0, 46, 92, 138, 184];
+    rows.forEach((y, r) => {
+      const hh = 46;
+      let x = r % 2 ? -rng.range(20, 60) : 0;
+      while (x < size) {
+        const w = rng.range(70, 130);
+        g.fillStyle = `rgba(255,250,235,${rng.range(0.0, 0.1)})`;
+        g.fillRect(x, y, w, hh);
+        bevel(g, x, y, w, hh, 'rgba(255,250,235,0.16)', 'rgba(0,0,0,0.5)');
+        // éclats et usure des arêtes
+        if (rng.chance(0.4)) {
+          g.fillStyle = 'rgba(0,0,0,0.25)';
+          g.fillRect(x + rng.range(4, w - 14), y + hh - 6, rng.range(4, 12), 4);
+        }
+        x += w;
+      }
+    });
+    // frise : bande de glyphes gravés, filet d'or
+    const fy = 116;
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(0, fy, size, 20);
+    g.fillStyle = accent;
+    g.globalAlpha = 0.55;
+    g.fillRect(0, fy - 2, size, 2);
+    g.fillRect(0, fy + 20, size, 2);
+    g.globalAlpha = 0.5;
+    for (let x = 6; x < size; x += 18) {
+      const v = Math.floor(rng.range(0, 4));
+      g.fillRect(x, fy + 4, 2, 12);
+      if (v & 1) g.fillRect(x, fy + 4, 8, 2);
+      if (v & 2) g.fillRect(x + 6, fy + 9, 2, 7);
+      if (v === 3) g.fillRect(x, fy + 14, 8, 2);
+    }
+    g.globalAlpha = 1;
+    // soubassement : grand bloc sombre
+    g.fillStyle = 'rgba(0,0,0,0.3)';
+    g.fillRect(0, 230, size, 26);
+    bevel(g, 0, 230, size, 26, 'rgba(255,255,255,0.06)', 'rgba(0,0,0,0.5)');
+    // veines de Dérive cristalline (blanche, ici)
+    g.strokeStyle = 'rgba(230,242,255,0.5)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      let x = rng.range(0, size);
+      let y = size;
+      g.moveTo(x, y);
+      while (y > size * 0.45) {
+        x += rng.range(-6, 6);
+        y -= rng.range(4, 10);
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
   } else {
     // paroi vivante : fibres verticales ombrées, pores, veines lumineuses
     for (let x = 0; x < size; x += 6) {
@@ -415,7 +509,18 @@ export function glowSprite(color = '#ffffff') {
   return t;
 }
 
-export function skyTexture(top: string, bottom: string, seed: number) {
+/** Paramètres de l'heure du jour pour le ciel (zones à ciel ouvert). */
+export interface SkyDay {
+  sunU: number;
+  sunElev: number;
+  sunColor: string;
+  sunGlow: number;
+  stars: number;
+  horizon: string;
+}
+
+export function skyTexture(top: string, bottom: string, seed: number, style = '', day?: SkyDay) {
+  if (style === 'cite') return caveSky(top, bottom, seed, day);
   const w = 1024;
   const h = 512;
   const c = document.createElement('canvas');
@@ -424,16 +529,36 @@ export function skyTexture(top: string, bottom: string, seed: number) {
   const g = c.getContext('2d')!;
   const grd = g.createLinearGradient(0, 0, 0, h);
   grd.addColorStop(0, top);
+  grd.addColorStop(0.47, day ? day.horizon : bottom);
   grd.addColorStop(0.55, bottom);
   grd.addColorStop(1, '#000');
   g.fillStyle = grd;
   g.fillRect(0, 0, w, h);
   const rng = new Rng(seed);
+  const starA = day ? day.stars : 1;
   for (let k = 0; k < 500; k++) {
-    g.globalAlpha = rng.range(0.2, 0.9);
+    g.globalAlpha = rng.range(0.2, 0.9) * starA;
     g.fillStyle = '#fff';
     const s = rng.chance(0.05) ? 2 : 1;
     g.fillRect(rng.range(0, w), rng.range(0, h * 0.45), s, s);
+  }
+  // soleil (halo large, disque) à la position de l'heure du jour
+  if (day && day.sunGlow > 0) {
+    const sx = day.sunU * w;
+    const sy = (0.5 - day.sunElev / 180) * h;
+    for (const ox of [-w, 0, w]) {
+      const halo = g.createRadialGradient(sx + ox, sy, 4, sx + ox, sy, 150);
+      halo.addColorStop(0, day.sunColor);
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalAlpha = 0.55 * day.sunGlow;
+      g.fillStyle = halo;
+      g.fillRect(sx + ox - 150, sy - 150, 300, 300);
+      g.globalAlpha = day.sunGlow;
+      g.fillStyle = '#fff6e8';
+      g.beginPath();
+      g.arc(sx + ox, sy, 9, 0, Math.PI * 2);
+      g.fill();
+    }
   }
   // planète géante
   g.globalAlpha = 0.85;
@@ -573,6 +698,22 @@ export function overlayTexture(kind: string, accent: string) {
       g.arc(x, y, 3, 0, Math.PI * 2);
       g.fill();
     }
+  } else if (kind === 'paving') {
+    // dallage bâtisseur : grandes dalles d'ivoire, joints sombres, filet d'or en bordure
+    g.fillStyle = '#48443c';
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = '#221e18';
+    for (const [x, y, w, h] of [[0, 0, 80, 56], [80, 0, 48, 56], [0, 56, 48, 72], [48, 56, 80, 72]]) {
+      g.fillRect(x, y, w, 2);
+      g.fillRect(x, y, 2, h);
+      g.fillStyle = rng.chance(0.5) ? 'rgba(255,250,235,0.12)' : 'rgba(40,30,20,0.12)';
+      g.fillRect(x + 2, y + 2, w - 2, h - 2);
+      g.fillStyle = '#221e18';
+    }
+    g.fillStyle = accent;
+    g.globalAlpha = 0.45;
+    g.fillRect(0, size - 6, size, 2);
+    g.globalAlpha = 1;
   } else {
     // taches à canal alpha : mousse, acide, sable
     g.clearRect(0, 0, size, size);
@@ -595,4 +736,142 @@ export function overlayTexture(kind: string, accent: string) {
   }
   noise(g, size, rng, 14);
   return toTexture(c);
+}
+
+/**
+ * Voûte de la Cité : un plafond de roche, très haut, criblé de minerais qui luisent comme des
+ * étoiles, avec un cristal géant enchâssé qui éclaire la ville comme un soleil (son éclat suit
+ * l'heure du jour). Sous l'horizon : les étages de la ville verticale et la lueur des puits.
+ */
+function caveSky(top: string, bottom: string, seed: number, day?: SkyDay) {
+  const w = 1024;
+  const h = 512;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  const rng = new Rng(seed);
+  const hz = h * 0.5;
+  // roche de la voûte : dégradé vers l'horizon, strates et blocs
+  const grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, top);
+  grd.addColorStop(0.45, day ? day.horizon : top);
+  grd.addColorStop(0.62, bottom);
+  grd.addColorStop(1, '#000');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 260; k++) {
+    const x = rng.range(0, w);
+    const y = rng.range(0, hz * 0.95);
+    const r = rng.range(8, 40) * (1 - y / hz * 0.4);
+    g.globalAlpha = rng.range(0.08, 0.22);
+    g.fillStyle = rng.chance(0.5) ? '#000000' : '#5a5a66';
+    g.beginPath();
+    g.ellipse(x, y, r * 1.8, r * 0.6, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 0.25;
+  g.strokeStyle = '#000';
+  for (let k = 0; k < 40; k++) {
+    g.lineWidth = rng.range(1, 3);
+    g.beginPath();
+    let x = rng.range(0, w);
+    let y = rng.range(0, hz * 0.9);
+    g.moveTo(x, y);
+    for (let q = 0; q < 6; q++) {
+      x += rng.range(10, 40);
+      y += rng.range(-6, 6);
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  // minerais luisants : les « étoiles » de la Cité (bleu glacier, blanc, quelques ors)
+  const starA = day ? 0.35 + day.stars * 0.65 : 1;
+  for (let k = 0; k < 700; k++) {
+    const x = rng.range(0, w);
+    const y = rng.range(0, hz * 0.92);
+    const big = rng.chance(0.06);
+    g.globalAlpha = rng.range(0.25, 0.95) * starA;
+    g.fillStyle = rng.chance(0.6) ? '#9fd0ff' : rng.chance(0.75) ? '#f4f8ff' : '#f0d9a0';
+    g.fillRect(x, y, big ? 2 : 1, big ? 2 : 1);
+    if (big) {
+      const gl = g.createRadialGradient(x + 1, y + 1, 0, x + 1, y + 1, 6);
+      gl.addColorStop(0, 'rgba(159,208,255,0.6)');
+      gl.addColorStop(1, 'rgba(159,208,255,0)');
+      g.fillStyle = gl;
+      g.fillRect(x - 6, y - 6, 14, 14);
+    }
+  }
+  g.globalAlpha = 1;
+  // le cristal-soleil : prisme géant pris dans la roche, halo selon l'heure
+  const glow = day ? day.sunGlow : 0.6;
+  const sx = (day ? day.sunU : 0.3) * w;
+  const sy = (0.5 - (day ? day.sunElev : 52) / 180) * h;
+  const col = day ? day.sunColor : '#dfe8ff';
+  for (const ox of [-w, 0, w]) {
+    const cx = sx + ox;
+    const halo = g.createRadialGradient(cx, sy, 6, cx, sy, 210);
+    halo.addColorStop(0, col);
+    halo.addColorStop(0.35, col + '55');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = 0.25 + 0.65 * glow;
+    g.fillStyle = halo;
+    g.fillRect(cx - 210, sy - 210, 420, 420);
+    // facettes du cristal (gisement en losange, aiguilles secondaires)
+    const facets: [number, number, number, number][] = [[0, 0, 26, 60], [-30, 12, 12, 34], [28, 8, 14, 40], [-12, -20, 10, 26], [16, -16, 9, 24]];
+    for (const [dx, dy, fw, fh] of facets) {
+      g.globalAlpha = 0.35 + 0.65 * glow;
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(cx + dx, sy + dy - fh / 2);
+      g.lineTo(cx + dx + fw / 2, sy + dy);
+      g.lineTo(cx + dx, sy + dy + fh / 2);
+      g.lineTo(cx + dx - fw / 2, sy + dy);
+      g.closePath();
+      g.fill();
+      g.globalAlpha = 0.5 * glow + 0.1;
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.moveTo(cx + dx, sy + dy - fh / 2);
+      g.lineTo(cx + dx + fw / 4, sy + dy);
+      g.lineTo(cx + dx, sy + dy + fh / 4);
+      g.closePath();
+      g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+  // la ville verticale : des tours-falaises percées de lumières, de plus en plus floues vers le haut
+  const lit = day ? 0.6 + 0.4 * day.stars : 1;
+  for (let k = 0; k < 26; k++) {
+    const x = rng.range(0, w);
+    const tw = rng.range(14, 46);
+    const base = h * rng.range(0.6, 0.7);
+    const top2 = h * rng.range(0.28, 0.46);
+    const fade = g.createLinearGradient(0, top2, 0, base);
+    fade.addColorStop(0, 'rgba(20,24,34,0)');
+    fade.addColorStop(1, 'rgba(26,30,40,0.9)');
+    g.fillStyle = fade;
+    g.fillRect(x, top2, tw, base - top2);
+    for (let y = base - 6; y > top2; y -= rng.range(7, 14)) {
+      for (let q = 3; q < tw - 3; q += 6) {
+        if (!rng.chance(0.22)) continue;
+        const a = (0.25 + 0.6 * ((y - top2) / (base - top2))) * lit;
+        g.fillStyle = rng.chance(0.75) ? `rgba(223,232,255,${a})` : `rgba(240,217,160,${a})`;
+        g.fillRect(x + q, y, 2, 2);
+      }
+    }
+  }
+  // lueur des puits sous l'horizon
+  for (let k = 0; k < 3; k++) {
+    const x = rng.range(0, w);
+    const gr = g.createRadialGradient(x, h * 0.66, 4, x, h * 0.66, 160);
+    gr.addColorStop(0, 'rgba(143,198,255,0.35)');
+    gr.addColorStop(1, 'rgba(143,198,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(x - 160, h * 0.4, 320, h * 0.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
 }

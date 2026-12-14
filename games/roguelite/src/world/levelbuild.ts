@@ -7,6 +7,8 @@ import { crateTexture, floorTexture, glowSprite, overlayTexture, skyTexture, wal
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { themeById, type RoomTheme } from '../data/themes';
 import { buildGore } from './gore';
+import { buildCiteWalls } from './citeWalls';
+import { buildGate, type Gate } from './gates';
 import { archModel, centerModel, crateModel, pillarModel, propModel, propTextures, type MatKey, type Part } from './props';
 
 export interface LevelVisuals {
@@ -20,6 +22,9 @@ export interface LevelVisuals {
   dust: THREE.Points | null;
   sky: THREE.Texture | null;
   decor: Decor;
+  /** Portes murales (zones à ciel ouvert) : sortie et arrivée. */
+  exitGate?: Gate;
+  entryGate?: Gate;
   dispose(): void;
 }
 
@@ -66,7 +71,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   } else {
     // ciel de surface
     // ciel en arrière-plan de scène : jamais coupé par le plan lointain de la caméra
-    sky = track(skyTexture(zone.sky, zone.fog, seed));
+    sky = track(skyTexture(zone.sky, zone.fog, seed, zone.style, zone.day));
     // terrain extérieur
     const outGeo = track(new THREE.PlaneGeometry(W * 6, H * 6, 40, 40));
     outGeo.rotateX(-Math.PI / 2);
@@ -79,7 +84,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
       pos.setY(k, hgt);
     }
     outGeo.computeVertexNormals();
-    const outMat = track(new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 1, flatShading: true }));
+    const outMat = track(new THREE.MeshStandardMaterial({ color: zone.style === 'cite' ? 0x24221e : 0x3a2418, roughness: 1, flatShading: true }));
     const out = new THREE.Mesh(outGeo, outMat);
     out.position.set(W / 2, -0.02, H / 2);
     group.add(out);
@@ -104,15 +109,22 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   wallGeo.translate(0, 0.5, 0);
   // UV : répéter verticalement selon la hauteur
   const walls = new THREE.InstancedMesh(wallGeo, wallMat, visibleWalls.length);
+  const wallHeights = new Float32Array(visibleWalls.length);
   visibleWalls.forEach((c, k) => {
     let hgt = wallH;
     if (zone.style === 'colonie') hgt = wallH * (0.85 + rng.next() * 0.9);
+    // Cité : la plupart des murs sont des façades ; certaines montent en tours (la ville verticale)
+    else if (zone.style === 'cite') hgt = wallH * (rng.chance(0.14) ? 1.6 + rng.next() * 1.6 : 1 + rng.next() * 0.25);
+    wallHeights[k] = hgt;
     tmpS.set(1, hgt, 1);
     tmpP.set((c.i + 0.5) * CELL, 0, (c.j + 0.5) * CELL);
     tmpM.compose(tmpP, tmpQ.identity(), tmpS);
     walls.setMatrixAt(k, tmpM);
   });
   group.add(walls);
+
+  // Cité : corniche massive au sommet de chaque mur, fenêtres éclairées sur les tours
+  const citeUpdate = zone.style === 'cite' ? buildCiteWalls(level, group, visibleWalls, wallHeights, wallH, zone, rng, track) : null;
 
   // Ruche : rochers organiques en saillie le long des murs
   if (zone.style === 'ruche') {
@@ -251,6 +263,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     // pas d'accessoire sur un pad de tyrolienne
     if ((level.ziplines ?? []).some(z => [z.a, z.b].some(e => Math.hypot(e.x - (f.x + f.nx * 2), e.z - (f.z + f.nz * 2)) < 1))) continue;
     placeModel(`w:${m}`, () => propModel(m, wallH), th, { x: f.x, z: f.z, rotY: f.rotY });
+    (level.wallClutter ??= []).push({ x: f.x, z: f.z });
     // collision : emprise au sol des accessoires qui dépassent du mur (lits, casiers, bacs…)
     if (!footprint.has(m)) {
       const box = new THREE.Box3();
@@ -379,7 +392,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const lampAnchors: THREE.Vector3[] = [];
   const lampColors: THREE.Color[] = [];
   const lampMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  const lampGeo = zone.style === 'ruche'
+  const lampGeo = zone.style === 'ruche' || zone.style === 'cite'
     ? track(new THREE.SphereGeometry(0.35, 8, 6))
     : track(new THREE.BoxGeometry(1.6, 0.1, 0.5));
   const lamps = new THREE.InstancedMesh(lampGeo, lampMat, level.lights.length);
@@ -456,6 +469,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
         if (side === 3 && cellAt(level, i + 1, j) === Cell.Wall) deco.push({ x: cx + CELL / 2 - 0.45, z: cz, rotY: -Math.PI / 2 });
       }
     }
+    for (const d of deco) (level.wallClutter ??= []).push({ x: d.x, z: d.z });
     if (deco.length) {
       let geo: THREE.BufferGeometry;
       let screenGeo: THREE.BufferGeometry;
@@ -516,9 +530,27 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const beamMat = track(new THREE.MeshBasicMaterial({ color: level.exitColor ?? 0x3dff8b, alphaMap: beamTex, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   const exitBeam = new THREE.Mesh(beamGeo, beamMat);
   exitBeam.position.y = wallH / 2;
-  exitMesh.add(pad, exitRing, exitBeam);
+  let exitGate: Gate | undefined;
+  let entryGate: Gate | undefined;
+  let ring: THREE.Mesh = exitRing;
+  let beam: THREE.Mesh = exitBeam;
+  if (level.exitDoor) {
+    // porte murale : le voyant et la lueur du passage remplacent l'anneau et le faisceau
+    exitGate = buildGate(zone.style, level.exitDoor, track, level.exitColor ?? 0x3dff8b);
+    group.add(exitGate.group);
+    ring = exitGate.status;
+    beam = exitGate.glow;
+    exitMesh.visible = false;
+  } else {
+    exitMesh.add(pad, exitRing, exitBeam);
+    animated.push({ mesh: exitRing, kind: 'spin', phase: 0 });
+  }
   group.add(exitMesh);
-  animated.push({ mesh: exitRing, kind: 'spin', phase: 0 });
+  if (level.entryDoor) {
+    entryGate = buildGate(zone.style, level.entryDoor, track, 0x8a94a6);
+    entryGate.setOpen(1);
+    group.add(entryGate.group);
+  }
 
   // --- Poussière / spores en suspension
   let dust: THREE.Points | null = null;
@@ -547,6 +579,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const blinkBase = blinkMats.map(m => m.color.clone());
   decor.update = (t, dt, eye) => {
     baseUpdate(t, dt, eye);
+    citeUpdate?.(t);
     blinkMats.forEach((m, k) => m.color.copy(blinkBase[k]).multiplyScalar(Math.sin(t * (5 + k * 1.3) + k) > 0.2 ? 1 : 0.15));
     for (const p of pulseMats) p.m.opacity = p.base * (0.75 + 0.25 * Math.sin(t * 1.6));
   };
@@ -555,8 +588,10 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     group,
     decor,
     exitMesh,
-    exitBeam,
-    exitRing,
+    exitBeam: beam,
+    exitRing: ring,
+    exitGate,
+    entryGate,
     lampAnchors,
     lampColors,
     animated,

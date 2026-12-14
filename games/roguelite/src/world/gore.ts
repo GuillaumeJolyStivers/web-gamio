@@ -9,7 +9,7 @@ import { wallFaces } from './decor';
 // Avec parcimonie dans la plupart des salles ; les cantines et salles de contrôle, où la
 // Dérive a frappé en premier, sont de véritables bains de sang. Rien n'a de collision.
 
-type Style = 'station' | 'colonie' | 'ruche';
+type Style = 'station' | 'colonie' | 'ruche' | 'cite';
 
 /** Tache de sang : flaque centrale, éclaboussures et gouttes (canvas, alpha). */
 function splatTexture(rng: Rng, drip: boolean) {
@@ -102,7 +102,7 @@ export function goreKit(rng: Rng, style: Style, track: GoreOpts['track']) {
   const drip = track(splatTexture(rng, true));
   const decal = (map: THREE.Texture) =>
     track(new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  const suit = style === 'colonie' ? 0xc0702e : style === 'ruche' ? 0x8a7a5a : 0x9aa6b8;
+  const suit = style === 'colonie' ? 0xc0702e : style === 'ruche' ? 0x8a7a5a : style === 'cite' ? 0xd06a1e : 0x9aa6b8;
   return {
     floorMats: splats.map(decal),
     wallMat: decal(drip),
@@ -171,6 +171,17 @@ export function buildGore(o: GoreOpts) {
       if (level.cells[k] !== Cell.Floor || level.roomOf[k] !== -1 || !rng.chance(0.03)) continue;
       floorSpots.push({ x: (i + 0.5) * CELL + rng.range(-1, 1), z: (j + 0.5) * CELL + rng.range(-1, 1), s: rng.range(0.7, 1.6), r: rng.range(0, 6.28), v: rng.int(0, 2) });
     }
+
+  // cadavres fouillés par les charognards de couloir : large flaque, traînée de sang
+  for (const c of level.carcasses ?? []) {
+    bodies.push({ x: c.x, z: c.z, r: c.r, v: rng.int(0, 2), cocoon: false });
+    floorSpots.push({ x: c.x, z: c.z, s: rng.range(3, 3.8), r: rng.range(0, 6.28), v: rng.int(0, 2) });
+    const ax = Math.cos(c.r);
+    const az = -Math.sin(c.r);
+    const dir = rng.chance(0.5) ? 1 : -1;
+    for (let k = 1; k <= 3; k++)
+      floorSpots.push({ x: c.x + ax * dir * k * 1.3, z: c.z + az * dir * k * 1.3, s: rng.range(0.9, 1.5) / (0.6 + k * 0.25), r: rng.range(0, 6.28), v: rng.int(0, 2) });
+  }
 
   // instanciation
   for (let v = 0; v < 3; v++) {

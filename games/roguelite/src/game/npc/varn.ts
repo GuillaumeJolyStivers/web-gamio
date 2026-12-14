@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { block, boxUV, prism, charMaterial, PartKit, type CharMat } from '../lowpoly';
-import { holoMaterial } from '../echoes';
+import { holoFaceMaterial, holoMaterial } from '../echoes';
 import { ps1 } from '../../core/retro';
 import type { NpcModel } from './types';
 
@@ -102,10 +102,29 @@ export function buildVarn(opts: VarnOpts = {}): VarnModel {
 
   // ---------------------------------------------------------------- matériaux
   const owned: THREE.Material[] = [];
-  const holoMat = holo ? holoMaterial(HOLO, 0.55) : null;
+  const holoMat = holo ? holoMaterial(HOLO, 0.42) : null;
   if (holoMat) owned.push(holoMat);
+  const faceFwd = new THREE.Vector3();
   const cache = new Map<string, THREE.Material>();
+  // en projection, le visage a son propre hologramme : plein de face, traits plus sombres que la peau,
+  // arrière de la tête presque transparent
+  const FACE_COLORS = new Set([F.skin, F.hair, F.brow, F.lip, F.iris, '#d8dce2', '#14161a', '#8a6759', '#98796b', '#bfe6ff', '#cfd2da', '#3a3340', '#e9b0a6']);
+  const faceMats: THREE.ShaderMaterial[] = [];
+  const tmpHsl = { h: 0, s: 0, l: 0 };
   const mat = (kind: CharMat, color: string): THREE.Material => {
+    if (holoMat && FACE_COLORS.has(color)) {
+      const k = 'face' + color;
+      let m = cache.get(k) as THREE.ShaderMaterial | undefined;
+      if (!m) {
+        new THREE.Color(color).getHSL(tmpHsl);
+        const shade = Math.min(1.25, Math.max(0.24, 0.3 + tmpHsl.l * 1.35));
+        m = holoFaceMaterial(HOLO, shade, color === F.hair ? 0.06 : 0.12, 0.96);
+        cache.set(k, m);
+        owned.push(m);
+        faceMats.push(m);
+      }
+      return m;
+    }
     if (holoMat) return holoMat;
     const k = kind + color;
     let m = cache.get(k);
@@ -461,6 +480,12 @@ export function buildVarn(opts: VarnOpts = {}): VarnModel {
       m.uniforms.uAlpha.value = 0.1 + 0.7 * screenK;
       m.uniforms.uColor.value.copy(colorOff).lerp(colorOn, screenK);
       holoMat.uniforms.uTime.value = t;
+      // le visage se lit de face : direction du regard en repère monde
+      head.getWorldDirection(faceFwd);
+      for (const fm of faceMats) {
+        fm.uniforms.uTime.value = t;
+        (fm.uniforms.uFwd.value as THREE.Vector3).copy(faceFwd);
+      }
     } else {
       const flick = 0.92 + 0.08 * Math.sin(t * 31);
       (screenMat as THREE.MeshBasicMaterial).color.setScalar(0.1 + 0.9 * screenK * flick);

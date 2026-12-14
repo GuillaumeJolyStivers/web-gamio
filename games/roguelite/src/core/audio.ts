@@ -5,7 +5,7 @@ type Sfx =
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
   | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
   | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim'
-  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo' | 'torch';
+  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo' | 'torch' | 'gnaw';
 
 export interface Vec3 {
   x: number;
@@ -215,6 +215,13 @@ export class Audio {
         this.noise(0.7, 0.8 * v, 'lowpass', 1800, 60, 0.8);
         this.tone('sine', 110, 30, 0.6, 0.6 * v);
         break;
+      case 'gnaw':
+        // charognard : déchirures humides et craquements sourds
+        this.noise(0.16, 0.16 * v, 'bandpass', 900, 260, 2.5);
+        this.noise(0.12, 0.12 * v, 'bandpass', 700, 200, 3, 0.22);
+        this.tone('sawtooth', 85, 55, 0.12, 0.05 * v, 0.1);
+        this.noise(0.05, 0.1 * v, 'highpass', 2600, 1800, 1, 0.38);
+        break;
       case 'enemyShot':
         this.tone('square', 700, 220, 0.12, 0.07 * v);
         break;
@@ -394,7 +401,7 @@ export class Audio {
     out.gain.linearRampToValueAtTime(0.14, ctx.currentTime + 2);
     out.connect(this.master);
     const nodes: AudioScheduledSourceNode[] = [];
-    const base = style === 'ruche' ? 41 : style === 'colonie' ? 49 : 55;
+    const base = style === 'ruche' ? 41 : style === 'colonie' ? 49 : style === 'cite' ? 35 : 55;
     for (const mul of [1, 1.5, 2.01]) {
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
@@ -427,6 +434,33 @@ export class Audio {
     src.connect(f).connect(g).connect(out);
     src.start();
     nodes.push(src);
+    // Cité : le signal qui monte du puits, une impulsion grave et régulière (cloche lointaine)
+    if (style === 'cite') {
+      const pulse = ctx.createOscillator();
+      pulse.type = 'sine';
+      pulse.frequency.value = 73.4;
+      const pg = ctx.createGain();
+      pg.gain.value = 0;
+      const echo = ctx.createDelay(1.5);
+      echo.delayTime.value = 0.9;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.35;
+      pulse.connect(pg);
+      pg.connect(out);
+      pg.connect(echo).connect(fb).connect(echo);
+      fb.connect(out);
+      // 64 impulsions par cycle, puis un silence ; programmées à l'avance (cycle de ~90 s)
+      const t0 = ctx.currentTime + 3;
+      for (let c = 0; c < 6; c++)
+        for (let k = 0; k < 64; k++) {
+          const t = t0 + c * 90 + k * 1.1;
+          pg.gain.setValueAtTime(0, t);
+          pg.gain.linearRampToValueAtTime(0.5, t + 0.02);
+          pg.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+        }
+      pulse.start();
+      nodes.push(pulse);
+    }
     this.ambient = {
       stop: () => {
         const t = ctx.currentTime;
