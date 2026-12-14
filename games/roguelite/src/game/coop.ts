@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import { Enemy, type Affix } from './enemies';
 import { PeerLink } from '../core/peer';
+import { MatchServer, RelayLink, coopServerUrl, forceRelay, type Link, type SrvMsg } from '../core/matchServer';
 import { audio } from '../core/audio';
 import { CLASSES, type ClassId } from '../data/classes';
 import { bossFor } from '../data/bosses';
@@ -43,7 +44,7 @@ export interface NetPlayer {
   cls: ClassId;
   color: string;
   outfit?: Outfit;
-  link: PeerLink | null; // côté hôte : liaison vers cet invité
+  link: Link | null; // côté hôte : liaison vers cet invité
   pos: THREE.Vector3;
   net: THREE.Vector3;
   yaw: number;
@@ -83,9 +84,21 @@ export class Coop {
   myCls: ClassId = 'sentinelle';
   players = new Map<number, NetPlayer>();
   /** Invité : liaison vers l'hôte. */
-  hostLink: PeerLink | null = null;
+  hostLink: Link | null = null;
   /** Hôte : invitations en attente de réponse. */
-  private pending: PeerLink[] = [];
+  private pending: Link[] = [];
+  /** Serveur de mise en relation (parties en ligne). */
+  srv: MatchServer | null = null;
+  /** Partie en ligne : code du salon, publique (partie rapide) ou privée. */
+  online: { code: string; public: boolean } | null = null;
+  /** Hôte en ligne : invités arrivés par le serveur (identifiant serveur → liaison). */
+  private peers = new Map<string, { id: number; link: Link; timer: number }>();
+  private reserved = new Set<number>();
+  /** Invité en ligne : identifiant serveur de l'hôte. */
+  private hostPeer = '';
+  private srvOff: (() => void) | null = null;
+  /** Invité en ligne : état de la connexion à l'hôte (affiché dans le salon). */
+  linkStatus = '';
   /** Mises à jour de l'écran de salon. */
   onLobby: () => void = () => {};
   /** Invité : l'hôte lance la run. */
@@ -145,17 +158,39 @@ export class Coop {
   async invite(): Promise<{ code: string; accept: (answer: string) => Promise<void> }> {
     if (this.players.size + this.pending.length >= MAX_PLAYERS - 1) throw new Error('Salon complet (4 joueurs)');
     const { link, code } = await PeerLink.offer();
+    this.hostSide(link, this.freeId());
+    return { code, accept: (answer: string) => link.accept(answer) };
+  }
+
+  /** Hôte : branche une liaison (directe ou relayée) vers le futur joueur `id`. */
+  private hostSide(link: Link, id: number) {
     this.pending.push(link);
-    const id = this.freeId();
+    this.reserved.add(id);
     link.onOpen = () => {
       this.pending = this.pending.filter(l => l !== link);
+      this.reserved.delete(id);
       const p = this.addPlayer(id, 'sentinelle', link);
       link.onMessage = m => this.handle(p.id, m as Msg);
       link.send({ t: 'welcome', id, zip: this.g.meta.settings.ziplines !== false });
       this.broadcastLobby();
     };
-    link.onClose = () => this.dropPlayer(id);
-    return { code, accept: (answer: string) => link.accept(answer) };
+    link.onClose = () => {
+      this.pending = this.pending.filter(l => l !== link);
+      this.reserved.delete(id);
+      this.dropPlayer(id);
+    };
+  }
+
+  /** Invité : branche la liaison vers l'hôte. */
+  private guestSide(link: Link) {
+    this.hostLink = link;
+    link.onMessage = m => this.handle(0, m as Msg);
+    link.onOpen = () => {
+      this.linkStatus = '';
+      this.addPlayer(0, 'sentinelle', null);
+      link.send({ t: 'hello', cls: this.myCls, outfit: this.myOutfit() });
+    };
+    link.onClose = () => this.hostLost();
   }
 
   /** Invité : répond à une invitation. Renvoie le code de réponse à transmettre à l'hôte. */
@@ -164,14 +199,196 @@ export class Coop {
     this.role = 'guest';
     this.myCls = cls;
     const { link, code } = await PeerLink.answer(invite);
-    this.hostLink = link;
-    link.onMessage = m => this.handle(0, m as Msg);
-    link.onOpen = () => {
-      this.addPlayer(0, 'sentinelle', null);
-      link.send({ t: 'hello', cls: this.myCls, outfit: this.myOutfit() });
-    };
-    link.onClose = () => this.hostLost();
+    this.guestSide(link);
     return code;
+  }
+
+  // ------------------------------------------------------------------ en ligne (serveur)
+  /** Connexion au serveur de mise en relation (réutilisée tant qu'elle tient). */
+  async server(): Promise<MatchServer> {
+    const url = coopServerUrl();
+    if (!url) throw new Error('Serveur de coopération désactivé');
+    if (this.srv?.connected) return this.srv;
+    this.srv?.close();
+    const srv = new MatchServer(url);
+    this.srv = srv;
+    await srv.connect();
+    srv.onDrop = () => {
+      if (this.srv !== srv) return;
+      // la partie déjà connectée continue en pair-à-pair ; seuls les relais et les arrivées s'arrêtent
+      this.online = null;
+      this.onLobby();
+    };
+    return srv;
+  }
+
+  private listen(srv: MatchServer) {
+    this.srvOff?.();
+    this.srvOff = srv.on(m => this.onServer(m));
+  }
+
+  /** Hôte : ouvre un salon (privé : code à partager ; public : partie rapide). */
+  async hostOnline(cls: ClassId, open: boolean, zone: ZoneId, level: number) {
+    const srv = await this.server();
+    this.host(cls);
+    this.listen(srv);
+    srv.send({ t: 'host', public: open, zone, level });
+    const m = await srv.wait(['hosted']);
+    this.online = { code: String(m.code), public: !!m.public };
+    this.onLobby();
+  }
+
+  /** Invité : rejoint un salon par son code. */
+  async joinOnline(code: string, cls: ClassId) {
+    const srv = await this.server();
+    this.leave();
+    this.role = 'guest';
+    this.myCls = cls;
+    this.listen(srv);
+    srv.send({ t: 'join', code });
+    try {
+      const m = await srv.wait(['joined']);
+      this.becomeGuest(m);
+    } catch (err) {
+      this.role = 'off';
+      throw err;
+    }
+  }
+
+  /** Partie rapide : rejoint un salon public de niveau proche, ou en ouvre un. Renvoie le rôle obtenu. */
+  async quick(cls: ClassId, zone: ZoneId, level: number): Promise<Role> {
+    const srv = await this.server();
+    this.leave();
+    this.myCls = cls;
+    this.listen(srv);
+    srv.send({ t: 'quick', zone, level });
+    const m = await srv.wait(['hosted', 'joined']);
+    if (m.t === 'hosted') {
+      this.role = 'host';
+      this.myId = 0;
+      this.online = { code: String(m.code), public: true };
+    } else {
+      this.role = 'guest';
+      this.becomeGuest(m);
+    }
+    this.onLobby();
+    return this.role;
+  }
+
+  private becomeGuest(m: SrvMsg) {
+    this.hostPeer = String(m.host);
+    this.online = { code: String(m.code), public: !!m.public };
+    this.linkStatus = 'Connexion à l\'hôte…';
+    this.onLobby();
+  }
+
+  private async onServer(m: SrvMsg) {
+    const srv = this.srv;
+    if (!srv) return;
+    if (this.isHost) {
+      if (m.t === 'guest') await this.acceptPeer(String(m.peer));
+      else if (m.t === 'signal') {
+        const p = this.peers.get(String(m.from));
+        const d = m.data as { answer?: string } | null;
+        if (p && d?.answer && p.link instanceof PeerLink) await p.link.accept(d.answer).catch(() => this.fallback(String(m.from)));
+      } else if (m.t === 'relay') {
+        const p = this.peers.get(String(m.from));
+        if (p?.link instanceof RelayLink) p.link.deliver(m.data);
+      } else if (m.t === 'left') {
+        const p = this.peers.get(String(m.peer));
+        if (p) {
+          window.clearTimeout(p.timer);
+          this.peers.delete(String(m.peer));
+          p.link.close();
+          this.pending = this.pending.filter(l => l !== p.link);
+          this.reserved.delete(p.id);
+          this.dropPlayer(p.id);
+        }
+      }
+    } else if (this.isGuest) {
+      if (String(m.from ?? '') && String(m.from) !== this.hostPeer) return;
+      if (m.t === 'signal') {
+        const d = m.data as { offer?: string; fb?: number } | null;
+        if (d?.offer) {
+          const { link, code } = await PeerLink.answer(d.offer);
+          this.guestSide(link);
+          srv.send({ t: 'signal', to: this.hostPeer, data: { answer: code } });
+          this.linkStatus = 'Établissement de la liaison directe…';
+          this.onLobby();
+        } else if (d?.fb) {
+          // l'hôte n'a pas pu nous joindre en direct : on passe par le relais du serveur
+          const old = this.hostLink;
+          if (old) {
+            old.onClose = () => {};
+            old.close();
+          }
+          const relay = new RelayLink(srv, this.hostPeer);
+          this.guestSide(relay);
+          relay.start();
+        }
+      } else if (m.t === 'relay') {
+        if (this.hostLink instanceof RelayLink) this.hostLink.deliver(m.data);
+      } else if (m.t === 'closed') {
+        if (this.active) this.hostLost();
+        else {
+          this.linkStatus = 'L\'hôte a fermé la partie.';
+          this.role = 'off';
+          this.online = null;
+          this.onLobby();
+        }
+      }
+    }
+  }
+
+  /** Hôte : un joueur arrive par le serveur → offre WebRTC, relais de secours si elle n'aboutit pas. */
+  private async acceptPeer(peer: string) {
+    const srv = this.srv;
+    if (!srv || this.peers.has(peer)) return;
+    const id = this.freeId();
+    if (id >= MAX_PLAYERS) return;
+    if (forceRelay()) {
+      this.peers.set(peer, { id, link: new RelayLink(srv, peer), timer: 0 });
+      this.reserved.add(id);
+      this.fallback(peer);
+      return;
+    }
+    this.reserved.add(id);
+    const { link, code } = await PeerLink.offer();
+    const entry = { id, link: link as Link, timer: 0 };
+    this.peers.set(peer, entry);
+    this.hostSide(link, id);
+    srv.send({ t: 'signal', to: peer, data: { offer: code } });
+    entry.timer = window.setTimeout(() => {
+      if (!link.open) this.fallback(peer);
+    }, 12000);
+  }
+
+  /** Hôte : bascule un invité sur le relais du serveur. */
+  private fallback(peer: string) {
+    const srv = this.srv;
+    const p = this.peers.get(peer);
+    if (!srv || !p || (p.link.open && !(p.link instanceof RelayLink))) return;
+    if (p.link instanceof PeerLink) {
+      p.link.onClose = () => {};
+      p.link.close();
+      this.pending = this.pending.filter(l => l !== p.link);
+    }
+    const relay = new RelayLink(srv, peer);
+    p.link = relay;
+    this.hostSide(relay, p.id);
+    srv.send({ t: 'signal', to: peer, data: { fb: 1 } });
+    relay.start();
+  }
+
+  /** Hôte : run lancée, le salon n'accepte plus personne. */
+  lockRoom() {
+    if (this.isHost && this.online) this.srv?.send({ t: 'lock' });
+  }
+
+  /** Liaison relayée par le serveur (connexion directe impossible) ? */
+  relayed(id: number) {
+    const l = this.isHost ? this.players.get(id)?.link : this.hostLink;
+    return l instanceof RelayLink;
   }
 
   setClass(cls: ClassId) {
@@ -189,6 +406,15 @@ export class Coop {
     }
     for (const l of this.pending) l.close();
     this.pending = [];
+    for (const p of this.peers.values()) window.clearTimeout(p.timer);
+    this.peers.clear();
+    this.reserved.clear();
+    if (this.online) this.srv?.send({ t: 'leave' });
+    this.online = null;
+    this.hostPeer = '';
+    this.linkStatus = '';
+    this.srvOff?.();
+    this.srvOff = null;
     this.hostLink?.close();
     this.hostLink = null;
     this.players.clear();
@@ -199,11 +425,11 @@ export class Coop {
   }
 
   private freeId() {
-    for (let id = 1; id < MAX_PLAYERS; id++) if (!this.players.has(id)) return id;
+    for (let id = 1; id < MAX_PLAYERS; id++) if (!this.players.has(id) && !this.reserved.has(id)) return id;
     return MAX_PLAYERS;
   }
 
-  private addPlayer(id: number, cls: ClassId, link: PeerLink | null): NetPlayer {
+  private addPlayer(id: number, cls: ClassId, link: Link | null): NetPlayer {
     const p: NetPlayer = {
       id, cls, name: this.nameOf(id, cls), color: classColor(cls), link,
       pos: new THREE.Vector3(), net: new THREE.Vector3(), yaw: 0, netYaw: 0, pitch: 0, hp: 1,
@@ -432,6 +658,7 @@ export class Coop {
   // ------------------------------------------------------------------ lancement et étages
   /** Hôte : lance la run pour tout le monde. */
   startRun(seed: number, zone: ZoneId) {
+    this.lockRoom();
     this.downed = this.out = false;
     this.floorMsgs.clear();
     this.sendAll({ t: 'start', seed, zone, zip: this.g.meta.settings.ziplines !== false });

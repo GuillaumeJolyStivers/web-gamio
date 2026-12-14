@@ -394,18 +394,136 @@ export class Menus {
   private invite: { code: string; accept: (a: string) => Promise<void>; answer: string; status: string } | null = null;
   private joinState = { invite: '', answer: '', status: '' };
 
+  /** État du serveur de coopération affiché dans le menu. */
+  private srvState: 'idle' | 'wait' | 'ok' | 'down' | 'off' = 'idle';
+  private coopBusy = '';
+  private coopErr = '';
+  private coopCode = '';
+
   private coopMenu() {
+    const coop = this.game.coop;
     this.coopView = null;
+    coop.onLobby = () => {};
+    const meta = this.game.meta;
+    if (!meta.unlocked.includes(this.selZone)) this.selZone = 'station';
+    const lvl = meta.classes[this.selClass].level;
+    const srv = coop.srv;
+    const st = srv?.stats;
+    const status =
+      this.srvState === 'off' ? 'Serveur de coopération désactivé : codes manuels uniquement.'
+      : this.srvState === 'down' ? 'Serveur injoignable pour le moment : les codes manuels marchent toujours.'
+      : this.srvState === 'ok' && st ? `Serveur en ligne · ${st.online} joueur${st.online > 1 ? 's' : ''} connecté${st.online > 1 ? 's' : ''} · ${st.searching} en partie publique`
+      : 'Connexion au serveur…';
+    const ready = this.srvState === 'ok' && !this.coopBusy;
+    const zones = visibleZones().filter(z => meta.unlocked.includes(z.id));
     this.show(`
       <div class="panel">
         <h1>Coopération</h1>
-        <p class="sub">Jusqu'à 4 joueurs. L'hôte crée une invitation par joueur ; chacun garde sa propre progression. Les codes s'échangent à la main (messagerie, mail…) : aucun serveur de partie.</p>
+        <p class="sub">Jusqu'à 4 joueurs ; chacun garde sa propre progression. La partie se joue d'un joueur à l'autre : le serveur ne sert qu'à se retrouver.</p>
+        <h3>Votre opérateur</h3>
+        ${this.classPicker()}
+        <h3>Zone</h3>
+        <div class="coop-list">${zones.map(z => `<button class="btn ${this.selZone === z.id ? 'primary' : ''}" data-cz="${z.id}" style="--c:${z.neon}">${esc(z.name)}</button>`).join('')}</div>
+        <div class="menu-col">
+          <button class="btn primary" id="b-quick" ${ready ? '' : 'disabled'}>Partie rapide<small>rejoindre des joueurs de niveau proche (niv. ${lvl}) dans cette zone, ou ouvrir une partie publique</small></button>
+          <button class="btn" id="b-private" ${ready ? '' : 'disabled'}>Créer une partie privée<small>un code court à donner à vos amis</small></button>
+          <div class="row coop-coderow">
+            <input class="coop-input" id="c-code" maxlength="8" placeholder="Code (ex. K7F-3QX)" value="${esc(this.coopCode)}" autocomplete="off" spellcheck="false">
+            <button class="btn" id="b-code" ${ready ? '' : 'disabled'}>Rejoindre</button>
+          </div>
+          ${this.coopBusy ? `<p class="sub">${esc(this.coopBusy)}</p>` : ''}
+          ${this.coopErr ? `<p class="coop-err">${esc(this.coopErr)}</p>` : ''}
+          <button class="btn ghost" id="b-manual">Sans serveur : codes manuels</button>
+          <button class="btn ghost" id="b-back">Retour</button>
+        </div>
+        <p class="hint" id="c-srv">${esc(status)}</p>
+        <p class="hint">À terre, un allié peut vous relever (maintenir l'interaction). Si toute l'équipe tombe, la run s'arrête. Les artefacts reviennent au premier qui les ramasse.</p>
+      </div>`);
+    // connexion au serveur à l'ouverture du menu (sans bloquer)
+    if (this.srvState === 'idle' || (this.srvState === 'ok' && !coop.srv?.connected)) {
+      this.srvState = 'wait';
+      coop.server().then(
+        () => {
+          this.srvState = 'ok';
+          if (this.coopView === null && document.getElementById('b-quick')) this.coopMenu();
+        },
+        (err: Error) => {
+          this.srvState = /désactivé/.test(err.message) ? 'off' : 'down';
+          if (this.coopView === null && document.getElementById('b-quick')) this.coopMenu();
+        },
+      );
+    }
+    this.bind('[data-cc]', el => {
+      this.selClass = el.dataset.cc as ClassId;
+      this.coopMenu();
+    });
+    this.bind('[data-cz]', el => {
+      this.selZone = el.dataset.cz as ZoneId;
+      this.coopMenu();
+    });
+    const run = async (label: string, fn: () => Promise<void>) => {
+      this.coopBusy = label;
+      this.coopErr = '';
+      this.coopMenu();
+      try {
+        await fn();
+        this.coopBusy = '';
+      } catch (err) {
+        this.coopBusy = '';
+        this.coopErr = (err as Error).message;
+        this.coopMenu();
+      }
+    };
+    this.bind('#b-quick', () =>
+      run('Recherche d\'une partie…', async () => {
+        const role = await coop.quick(this.selClass, this.selZone, lvl);
+        if (role === 'host') this.coopHost();
+        else this.coopJoin();
+      }),
+    );
+    this.bind('#b-private', () =>
+      run('Création de la partie…', async () => {
+        await coop.hostOnline(this.selClass, false, this.selZone, lvl);
+        this.coopHost();
+      }),
+    );
+    const input = document.getElementById('c-code') as HTMLInputElement | null;
+    input?.addEventListener('input', () => (this.coopCode = input.value));
+    const joinCode = () => {
+      const code = this.coopCode.trim();
+      if (code.replace(/[^a-z0-9]/gi, '').length < 6) {
+        this.coopErr = 'Le code fait 6 caractères (ex. K7F-3QX).';
+        this.coopMenu();
+        return;
+      }
+      void run('Connexion à la partie…', async () => {
+        await coop.joinOnline(code, this.selClass);
+        this.coopJoin();
+      });
+    };
+    this.bind('#b-code', joinCode);
+    input?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') joinCode();
+    });
+    this.bind('#b-manual', () => this.coopManual());
+    this.bind('#b-back', () => this.title());
+    this.onKey = e => {
+      if (e.code === 'Escape') this.title();
+    };
+  }
+
+  /** Coopération sans serveur : échange des codes de connexion à la main. */
+  private coopManual() {
+    this.coopView = null;
+    this.show(`
+      <div class="panel">
+        <h1>Codes manuels</h1>
+        <p class="sub">Sans serveur : l'hôte crée une invitation par joueur, les codes s'échangent à la main (messagerie, mail…). Utile si le serveur est injoignable.</p>
         <div class="menu-col">
           <button class="btn primary" id="b-host">Héberger une partie</button>
           <button class="btn" id="b-join">Rejoindre une partie</button>
           <button class="btn ghost" id="b-back">Retour</button>
         </div>
-        <p class="hint">À terre, un allié peut vous relever (maintenir l'interaction). Si toute l'équipe tombe, la run s'arrête. Les artefacts reviennent au premier qui les ramasse.</p>
       </div>`);
     this.bind('#b-host', () => {
       this.game.coop.host(this.selClass);
@@ -415,9 +533,9 @@ export class Menus {
       this.joinState = { invite: '', answer: '', status: '' };
       this.coopJoin();
     });
-    this.bind('#b-back', () => this.title());
+    this.bind('#b-back', () => this.coopMenu());
     this.onKey = e => {
-      if (e.code === 'Escape') this.title();
+      if (e.code === 'Escape') this.coopMenu();
     };
   }
 
@@ -455,6 +573,13 @@ export class Menus {
     this.show(`
       <div class="panel">
         <h1>Héberger</h1>
+        ${coop.online ? `
+          <div class="coop-online">
+            <p>${coop.online.public ? 'Partie publique : les joueurs en partie rapide de niveau proche vous rejoignent automatiquement. Code à partager aussi :' : 'Partie privée : donnez ce code à vos amis.'}</p>
+            <div class="coop-bigcode" id="c-room">${esc(coop.online.code)}</div>
+            <button class="btn" id="b-copycode">Copier le code</button>
+            ${n < 4 ? '<p class="sub">En attente de joueurs…</p>' : ''}
+          </div>` : ''}
         <h3>Équipe (${n}/4)</h3>
         ${this.lobbyHtml()}
         <h3>Votre opérateur</h3>
@@ -466,7 +591,7 @@ export class Menus {
           <div class="coop-step"><p>2. Collez ici le code de réponse qu'il vous renvoie :</p>
             <textarea class="coop-code" id="c-answer" placeholder="NPC1…">${esc(inv.answer)}</textarea>
             <button class="btn primary" id="b-accept">Connecter</button>
-            <p class="coop-err">${esc(inv.status)}</p></div>` : `<div class="row"><button class="btn" id="b-invite">Inviter un joueur</button></div>` : '<p class="hint">Salon complet.</p>'}
+            <p class="coop-err">${esc(inv.status)}</p></div>` : `<div class="row"><button class="btn ${coop.online ? 'ghost' : ''}" id="b-invite">${coop.online ? 'Inviter sans serveur (code manuel)' : 'Inviter un joueur'}</button></div>` : '<p class="hint">Salon complet.</p>'}
         <div class="row end">
           <button class="btn ghost" id="b-leave">Quitter le salon</button>
           <button class="btn primary" id="b-prep" ${coop.active ? '' : 'disabled'}>Choisir la zone et lancer ▸</button>
@@ -488,6 +613,15 @@ export class Menus {
       this.coopHost();
     });
     this.copyBtn('#c-offer', '#b-copy');
+    this.bind('#b-copycode', async () => {
+      try {
+        await navigator.clipboard.writeText(coop.online?.code ?? '');
+        const b = document.getElementById('b-copycode');
+        if (b) b.textContent = 'Copié ✓';
+      } catch {
+        // presse-papiers refusé : le code reste affiché
+      }
+    });
     document.getElementById('c-answer')?.addEventListener('input', e => {
       if (this.invite) this.invite.answer = (e.target as HTMLTextAreaElement).value;
     });
@@ -511,7 +645,7 @@ export class Menus {
       coop.leave();
       this.invite = null;
       this.coopView = null;
-      this.title();
+      this.coopMenu();
     });
     this.bind('#b-prep', () => {
       if (!coop.active) return;
@@ -545,7 +679,9 @@ export class Menus {
         ${this.classPicker()}
         ${connected ? `
           <h3>Équipe</h3>${this.lobbyHtml()}
-          <p class="sub">Connecté. En attente du lancement par l'hôte…</p>` : `
+          <p class="sub">Connecté${coop.relayed(0) ? ' (liaison relayée par le serveur : connexion directe impossible)' : ''}. En attente du lancement par l'hôte…</p>` : coop.online || coop.linkStatus ? `
+          ${coop.online ? `<p class="sub">Partie ${esc(coop.online.code)}</p>` : ''}
+          <p class="sub">${esc(coop.linkStatus || 'Connexion…')}</p>` : `
           <div class="coop-step"><p>1. Collez le code d'invitation reçu de l'hôte :</p>
             <textarea class="coop-code" id="c-invite" placeholder="NPC1…">${esc(js.invite)}</textarea>
             <button class="btn primary" id="b-answer">Générer ma réponse</button></div>
@@ -577,7 +713,7 @@ export class Menus {
     this.bind('#b-leave', () => {
       coop.leave();
       this.coopView = null;
-      this.title();
+      this.coopMenu();
     });
     this.onKey = null;
   }
