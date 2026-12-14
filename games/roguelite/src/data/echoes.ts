@@ -16,7 +16,8 @@ export interface EchoFigure {
 
 export interface EchoDef {
   id: string;
-  zone: ZoneId;
+  /** Zone de run, ou le Berceau (échos montés à bord, contamination de stade 3). */
+  zone: ZoneId | 'berceau';
   title: string;
   /** Silhouettes holographiques, relatives au point de pose. */
   figures: EchoFigure[];
@@ -286,4 +287,32 @@ export const ECHOES: EchoDef[] = [
   },
 ];
 
-export const echoesOf = (zone: ZoneId) => ECHOES.filter(e => e.zone === zone);
+// ------------------------------------------------------------ Le Berceau (contamination)
+ECHOES.push(
+  {
+    id: 'berceau:coursive', zone: 'berceau', title: 'Une copie dans la coursive', color: '#b8a0ff',
+    figures: [{ x: 0, z: 0, ry: 0 }],
+    lines: [
+      { who: 'Réplique 0031', text: 'Je me souviens de cette coursive. Je ne l\'ai jamais vue.' },
+      { who: 'Réplique 0031', text: 'Le transfert ne s\'est pas fait vers la cuve. Il s\'est fait vers autre chose.' },
+    ],
+  },
+  {
+    id: 'berceau:cuve', zone: 'berceau', title: 'Ce qui poussait dans la cuve 1', color: '#b8a0ff',
+    figures: [{ x: 0, z: 0, ry: 0, pose: 'kneel' }],
+    lines: [
+      { who: 'Pell (enregistrement)', text: 'Cuve 1, impression 0058. Ce n\'est pas une Réplique. Ça a nos mains, mais ça écoute les câbles.' },
+      { who: 'Pell (enregistrement)', text: 'Je condamne la cuve. Je ne le dirai pas à la Superviseure.' },
+    ],
+  },
+  {
+    id: 'berceau:varn', zone: 'berceau', title: 'Ligne directe', color: '#b8a0ff',
+    figures: [{ x: 0, z: 0, ry: 0 }],
+    lines: [
+      { who: 'Superviseure Varn', text: 'Siège, ici le Berceau. Le spécimen est à bord. La contamination aussi.' },
+      { who: 'Voix du siège', text: 'Conformément au contrat. Poursuivez. Les Répliques n\'ont pas à savoir.' },
+    ],
+  },
+);
+
+export const echoesOf = (zone: ZoneId | 'berceau') => ECHOES.filter(e => e.zone === zone);

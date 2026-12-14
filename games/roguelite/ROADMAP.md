@@ -521,6 +521,28 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - Contamination progressive du Berceau.
 - Toutes les scènes sont passables (Échap) et rejouables depuis les archives.
 
+**Réalisé (derrière `?dev=hub,story`, Cité avec `cite`, passages avec `monde`) :**
+- **Registre** (`data/scenes.ts` + `game/storyScenes.ts`) : toutes les scènes du récit au même endroit ;
+  chaque scène vue est inscrite dans la sauvegarde et rejouable au codex (section « Scènes », bouton
+  « Rejouer ▸ » depuis le Berceau). Échap / « Passer › » partout.
+- **Prologue** à la première visite : impression de la copie, Pell, l'Intendance, Varn en transmission,
+  plans fixes et travellings dans le Berceau. Il enchaîne sur la **procédure d'accueil** : vestiaire,
+  hangar d'implants, salle tactique (objectif « Procédure d'accueil n/3 », remarque de l'Intendance à
+  chaque poste).
+- **Retours de mort variés** : répliques selon la cause, la profondeur, le nombre de copies imprimées,
+  l'état de la copie et le coût cumulé (1 240 crédits par impression) ; abandon et extraction ont les
+  leurs.
+- **Jalons** joués au retour, dans l'ordre : fiche Titan (premier Juggernaut), première victoire sur
+  chacun des 19 hôtes (2 au plus par retour), passages de zone (sur la porte de sortie), arrivée dans la
+  Cité (motif de Varn caviardé), puis la **finale v2.0** après l'Écoute ou les 25 étages de la Cité :
+  le Berceau passe en alerte, « … réponse reçue. », Varn impose le silence.
+- **Contamination du Berceau** (`game/contamination.ts`), en 3 stades (colonie finie → Ruche finie →
+  Cité visitée) : répliques de Varn de plus en plus parasitées, néons qui grésillent, givre organique qui
+  pulse au rythme des 64 impulsions, cuve 1 condamnée par Pell, 3 échos à bord (coursive, cuve, Varn).
+- Tests Playwright : prologue, procédure d'accueil, retours de mort (stades 1 et 3), jalons d'hôtes et
+  Titan, finale avec alerte, arrivée dans la Cité, archives et relecture ; régressions Berceau, coop,
+  bot. Aucune erreur console.
+
 #### Étape 7 — Intégration, QA, sortie
 - Équilibrage au bot, sauvegardes des anciennes versions vers la 2.0.
 - Playwright sur le Berceau et la Cité, coopération.

@@ -119,12 +119,14 @@ import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { CiteMission } from './citeMission';
 import { Narrative } from './narrative';
+import { echoesOf } from '../data/echoes';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
 import { ROOM_THEMES } from '../data/themes';
 import { quartierFor } from '../data/cite';
 import { dayLook, skyDir } from '../data/daytime';
 import { ZONE_FLOORS, passageFrom, zoneDoneFlag, type Passage } from '../data/passages';
-import { bossFor } from '../data/bosses';
+import { BOSSES, bossFor } from '../data/bosses';
+import { contaminationStage, corrupt } from './contamination';
 import { Ziplines } from './zipline';
 import { DEFAULT_OUTFIT, OUTFIT_PIECES } from '../data/outfits';
 import { Coop, type NetPlayer } from './coop';
@@ -218,6 +220,10 @@ export class Game {
   exitSeen = false;
 
   lampLights: THREE.PointLight[] = [];
+  /** Point d'ancrage des scènes jouées dans un niveau (hôte abattu…) ; null : l'opérateur. */
+  sceneAnchor: { x: number; z: number } | null = null;
+  /** Scène à jouer dès que l'étage est prêt (arrivée dans la Cité). */
+  private pendingScene: string | null = null;
   /** Fin de zone en attente : scène de passage puis extraction automatique. */
   passage: { def: Passage; t: number; at: THREE.Vector3; unlocked: ZoneId | null } | null = null;
   /** Lumière de l'astre (zones à ciel ouvert, selon l'heure du jour). */
@@ -705,6 +711,13 @@ export class Game {
     if (run.hub) {
       this.berceau = new Berceau(this, this.hubArrival);
       this.berceau.build();
+      // contamination de stade 3 : un écho apparaît dans la coursive du Berceau
+      if (this.berceau.stage >= 3 && this.hubArrival !== 'switch') {
+        const all = echoesOf('berceau');
+        const fresh = all.filter(e => !this.meta.story.echoes.includes(e.id));
+        const def = fresh[0] ?? all[Math.floor(Math.random() * all.length)];
+        if (def) this.echoes.spawn(def.id, 34 + Math.random() * 30, 7.5, Math.random() * 6);
+      }
     }
     // station : shaders et géométries de l'extérieur préparés pendant le chargement
     // (sinon la première tyrolienne ou la première vitre fige l'image)
@@ -798,6 +811,12 @@ export class Game {
       `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer, <kbd>clic droit</kbd> pour viser à la mire. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
       'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer, <b>◎</b> pour viser à la mire. La visée est légèrement assistée.');
     if (isBoss) this.tutorial.hint('boss', `Étage de boss : ${this.exitNoun()} reste verrouillé${this.level?.exitDoor ? 'e' : ''}`+ ' tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
+    // première descente dans la Cité : mise en scène derrière le Rempart
+    if (!run.hub && run.zone === 'cite' && feature('story') && !this.coop.active && !this.meta.story.scenes.includes('cite:arrivee')) {
+      this.pendingScene = 'cite:arrivee';
+      this.meta.story.flags['cite:visite'] = this.meta.story.flags['cite:visite'] ?? Date.now();
+      saveMeta(this.meta);
+    }
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
@@ -846,6 +865,17 @@ export class Game {
   /** Scène de passage puis extraction automatique (fin de zone). */
   private playPassage() {
     const ps = this.passage!;
+    const reg = sceneById(`passage:${ps.def.from}`);
+    if (reg) {
+      this.sceneAnchor = { x: ps.at.x, z: ps.at.z };
+      const unlocked0 = ps.unlocked;
+      this.cine.play(reg, () => {
+        this.sceneAnchor = null;
+        this.passage = null;
+        if (this.run) this.endRun('extraction', unlocked0);
+      });
+      return;
+    }
     const at = ps.at;
     const pp = this.p.pos;
     const v = (x: number, y: number, z: number): Vec3 => [x, y, z];
@@ -1042,6 +1072,17 @@ export class Game {
   /** Objectif affiché dans le Berceau. */
   hubObjective() {
     const run = this.run!;
+    // procédure d'accueil (après le prologue) : trois postes à visiter, guidés par l'Intendance
+    const f = this.meta.story.flags;
+    if (f['tuto:actif'] && !f['tuto:fini']) {
+      const k = WELCOME.findIndex(([id]) => !f[`tuto:${id}`]);
+      if (k >= 0) {
+        this.hud.setObjective(`Procédure d'accueil (${k + 1}/${WELCOME.length}) — ${WELCOME[k][1]}`);
+        const el2 = document.getElementById('objective2');
+        if (el2) el2.textContent = 'Approchez du poste et interagissez (F)';
+        return;
+      }
+    }
     this.hud.setObjective(`Capsule de largage → ${zoneById(run.zone).name}`);
     const el = document.getElementById('objective2');
     if (el) el.textContent = 'Table tactique : opérateur, arme et zone';
@@ -1057,8 +1098,25 @@ export class Game {
       this.openOverlay();
       this.events.onHubReport(report, () => this.closeOverlay());
     };
-    if (a === 'switch') return;
-    const lines = hubLines(a, this.meta, report);
+    if (a === 'switch') {
+      // essai d'un nouvel opérateur au stand : la fiche Titan la première fois
+      this.playQueue(this.milestones().filter(id => id === 'titan'), () => {});
+      return;
+    }
+    const after = () => this.playQueue(this.milestones(), showReport);
+    // toute première visite : prologue complet, puis procédure d'accueil guidée
+    if (a === 'menu' && !this.meta.story.flags['berceau:visite']) {
+      this.meta.story.flags['berceau:visite'] = Date.now();
+      saveMeta(this.meta);
+      const pro = sceneById('prologue');
+      if (pro) {
+        this.meta.story.flags['tuto:actif'] = Date.now();
+        this.hubObjective();
+        this.cine.play(pro, after);
+        return;
+      }
+    }
+    const lines = hubLines(a, this.meta, report, contaminationStage(this.meta));
     const say = lines.map(l => ({ t: 'say' as const, who: l[0], text: l[1] }));
     if (a === 'extraction') {
       // la capsule se pose : vue depuis l'arche, vers la table tactique
@@ -1070,7 +1128,7 @@ export class Game {
         { t: 'fade', to: 0, dur: 1.2 },
         ...say,
       ];
-      this.cine.play({ id: 'berceau:retour', title: 'Retour d\'extraction', steps: () => ret }, showReport);
+      this.cine.play({ id: 'berceau:retour', title: 'Retour d\'extraction', steps: () => ret }, after);
       return;
     }
     // réveil : vue depuis la cuve, la vitre descend, une voix accueille la copie
@@ -1085,7 +1143,35 @@ export class Game {
       ...say,
     ];
     this.meta.story.flags['berceau:visite'] = this.meta.story.flags['berceau:visite'] ?? Date.now();
-    this.cine.play({ id: 'berceau:reveil', title: 'Réveil en cuve', steps: () => steps }, showReport);
+    this.cine.play({ id: 'berceau:reveil', title: 'Réveil en cuve', steps: () => steps }, after);
+  }
+
+  /** Jalons narratifs en attente au Berceau (fiche Titan, hôtes vaincus, finale), dans l'ordre. */
+  private milestones(): string[] {
+    if (!feature('story')) return [];
+    const st = this.meta.story;
+    const seen = (id: string) => st.scenes.includes(id);
+    const logs = this.meta.logs ?? [];
+    const out: string[] = [];
+    if (this.run?.classId === 'juggernaut' && !seen('titan')) out.push('titan');
+    const hosts = BOSSES.filter(b => logs.includes(`boss:${b.id}`) && sceneById(`hote:${b.id}`) && !seen(`hote:${b.id}`)).slice(0, 2);
+    out.push(...hosts.map(b => `hote:${b.id}`));
+    if ((st.flags[zoneDoneFlag('cite')] || logs.includes('boss:ecoute')) && !seen('finale')) out.push('finale');
+    return out;
+  }
+
+  /** Joue une suite de scènes du registre, puis `done`. */
+  private playQueue(ids: string[], done: () => void) {
+    const id = ids.shift();
+    const def = id ? sceneById(id) : undefined;
+    if (!def) return done();
+    this.cine.play(def, () => this.playQueue(ids, done));
+  }
+
+  /** Rejoue une scène depuis les archives du Berceau. */
+  replayScene(id: string) {
+    if (!this.run?.hub || this.state !== 'playing') return false;
+    return this.playScene(id);
   }
 
   /** Change d'opérateur (et de destination) sans quitter le Berceau. */
@@ -1110,6 +1196,15 @@ export class Game {
   /** Ouvre le panneau d'un poste du Berceau. */
   openHub(station: HubSpace) {
     if (!this.events.onHub) return;
+    const f = this.meta.story.flags;
+    if (f['tuto:actif'] && !f['tuto:fini'] && WELCOME.some(([id]) => id === station) && !f[`tuto:${station}`]) {
+      f[`tuto:${station}`] = Date.now();
+      const left = WELCOME.filter(([id]) => !f[`tuto:${id}`]);
+      if (!left.length) f['tuto:fini'] = Date.now();
+      saveMeta(this.meta);
+      const line = WELCOME.find(([id]) => id === station)![2];
+      setTimeout(() => this.hud.transmit('Intendance', left.length ? line : `${line} Procédure d'accueil terminée. Bon déploiement, Réplique.`, '#7dffc4', 6), 400);
+    }
     this.openOverlay();
     this.events.onHub(station, () => {
       this.closeOverlay();
@@ -1564,6 +1659,11 @@ export class Game {
       this.mission.update(dt);
       this.narrative.update();
       if (this.passage && (this.passage.t -= dt) <= 0 && this.state === 'playing') this.playPassage();
+      if (this.pendingScene && this.arriveT <= 0 && this.state === 'playing') {
+        const id = this.pendingScene;
+        this.pendingScene = null;
+        this.playScene(id);
+      }
       this.echoes.update(dt);
       this.berceau?.update(dt);
       this.tutorialChecks();
@@ -1963,6 +2063,13 @@ export class Game {
       // scintillement d'ambiance
       if (this.zone.style === 'station' && k === 3) i *= Math.sin(this.time * 23) > 0.6 ? 0.2 : 1;
       if (this.zone.style === 'ruche') i *= 0.8 + Math.sin(this.time * 1.5 + k) * 0.2;
+      // Berceau contaminé : néons qui grésillent ; alerte de la finale : rouge pulsé
+      const b = this.berceau;
+      if (b && b.stage >= 1 && k % 3 === 1) i *= Math.sin(this.time * (13 + k) + k * 2) > 0.8 - b.stage * 0.1 ? 0.12 : 1;
+      if (b?.alarm) {
+        l.color.set('#ff2a3a');
+        i *= 0.55 + 0.45 * Math.sin(this.time * 6);
+      }
       l.intensity += (i - l.intensity) * Math.min(1, dt * 4);
     });
   }
@@ -1975,41 +2082,78 @@ export class Game {
 
 }
 
+/** Procédure d'accueil du prologue : poste, intitulé, remarque de l'Intendance. */
+const WELCOME: [HubSpace, string, string][] = [
+  ['vestiaire', 'Vestiaire : la tenue de l\'opérateur', 'Tenue enregistrée. Toute dégradation sera facturée à la lignée.'],
+  ['hangar', 'Hangar d\'implants : compétences et artefacts', 'Les compétences suivent la lignée, d\'une copie à l\'autre. Les implants, non.'],
+  ['tactique', 'Salle tactique : choisir la zone et partir', 'Capsule de largage armée. Destination validée par la Superviseure.'],
+];
+
 /** Point d'arrivée de la capsule au retour d'extraction (devant l'arche, face à la salle). */
 const HUB_RETURN = { x: 88, z: 30.2, yaw: Math.PI / 2 };
 
 /** Répliques d'accueil au Berceau (quelques variantes ; les retours de mort complets arrivent à l'étape 6). */
-function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null): [string, string][] {
+function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0): [string, string][] {
   const n = String(meta.runs + 1).padStart(4, '0');
   const pick = (xs: [string, string][]) => xs[Math.floor(Math.random() * xs.length)];
+  // la contamination ronge les transmissions de la Superviseure (messages altérés)
+  const v = (text: string): [string, string] => ['varn', Math.random() < 0.35 ? corrupt(text, stage) : text];
+  const cost = (meta.runs + 1) * 1240;
+  // Pell remarque ce qui change à bord, selon l'avancée de la contamination
+  const ship: [string, string][] = stage >= 3
+    ? [['pell', 'J\'ai vu une copie dans la coursive, cette nuit. Une des tiennes. Elle n\'était pas imprimée.'], ['pell', 'Les échos sont montés à bord. Si tu croises une ancienne toi, ne lui réponds pas.']]
+    : stage >= 2
+      ? [['pell', 'J\'ai condamné la cuve 1. Ce qui poussait dedans, c\'était pas une Réplique.'], ['pell', 'Du givre dans les grilles. Sauf que le givre, ça respire pas.']]
+      : stage >= 1
+        ? [['pell', 'Les néons grésillent depuis ton dernier retour. Coïncidence, sûrement.'], ['pell', 'La Superviseure a des parasites dans la voix. Ou alors c\'est moi.']]
+        : [];
   if (a === 'menu') {
-    if (!meta.story.flags['berceau:visite']) return [['pell', 'Cuve ouverte. Bienvenue à bord du Berceau, Réplique. Doucement sur les jambes.'], ['varn', 'Salle tactique. Votre déploiement vous attend.']];
     return [pick([
       ['pell', 'Impression terminée. Même tête que la dernière fois, ça fait moins de paperasse.'],
       ['pell', 'Allez, debout. La cuve, c\'est pas un dortoir.'],
-      ['varn', `Réplique ${n} en service. Rejoignez la salle tactique.`],
+      v(`Réplique ${n} en service. Rejoignez la salle tactique.`),
+      ...ship,
     ])];
   }
   if (a === 'mort') {
     const by = r?.stats.killedBy;
-    return [pick([
-      ['pell', 'Et une de plus. Je t\'ai gardé la même tête, ça fait moins de paperasse.'],
-      ['pell', `Étage ${r?.floor ?? 1}. T'aurais dû prendre l'escalier.`],
-      ['pell', by ? `${by}, hein ? La prochaine fois, tu lui rends la politesse.` : 'Doucement, les jambes sont encore tièdes.'],
-    ]), pick([
-      ['varn', `Réplique ${n} opérationnelle. La précédente a coûté plus qu'elle n'a rapporté.`],
-      ['varn', 'Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.'],
-      ['varn', 'Perte enregistrée. Votre consigne reste inchangée.'],
+    const floor = r?.floor ?? 1;
+    const zone = r ? zoneById(r.zone).name : '';
+    // état de la copie : petits défauts d'impression, plus nombreux à mesure que les copies s'enchaînent
+    const copy: [string, string][] = [
+      ['pell', 'Petit défaut sur l\'oreille gauche. Rien qui t\'empêche de tirer.'],
+      ['pell', 'Les empreintes digitales ne correspondent plus au dossier. Je corrige le dossier.'],
+      ['pell', `Copie n° ${n}. La matrice commence à fatiguer. Toi, non. Tant mieux.`],
+      ['pell', 'Tu as gardé une cicatrice de la précédente. Je sais pas comment. Je l\'ai pas imprimée.'],
+    ];
+    const cause: [string, string][] = by
+      ? [['pell', `${by}, hein ? La prochaine fois, tu lui rends la politesse.`], ['pell', `D'après les capteurs, c'est ${by}. Je l'ai noté sur le mur des pertes, à côté des autres.`]]
+      : [['pell', 'Doucement, les jambes sont encore tièdes.']];
+    const depth: [string, string][] = floor >= 15
+      ? [['pell', `Étage ${floor}. Personne n'était descendu aussi bas avec ce châssis.`]]
+      : floor <= 2
+        ? [['pell', `Étage ${floor}. On va dire que c'était un échauffement.`]]
+        : [['pell', `Étage ${floor}, ${zone}. T'aurais dû prendre l'escalier.`]];
+    return [pick([...copy, ...cause, ...depth, ...ship]), pick([
+      v(`Réplique ${n} opérationnelle. La précédente a coûté plus qu'elle n'a rapporté.`),
+      v('Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.'),
+      v('Perte enregistrée. Votre consigne reste inchangée.'),
+      v(`Coût cumulé de votre lignée : ${cost.toLocaleString('fr-FR')} crédits. Rentabilisez.`),
+      v(`${zone || 'Zone'} : étage ${floor}. Insuffisant.`),
+      v('Le siège ne demande pas si vous avez souffert. Il demande ce que vous avez rapporté.'),
     ])];
   }
   if (a === 'abandon') {
     return [pick([
-      ['varn', 'Mission interrompue. Le coût est imputé à votre lignée.'],
-      ['varn', `Rappel exécuté. Réplique ${n}, ne m'obligez pas à recommencer.`],
+      v('Mission interrompue. Le coût est imputé à votre lignée.'),
+      v(`Rappel exécuté. Réplique ${n}, ne m'obligez pas à recommencer.`),
+      v('Un repli n\'est pas un échec. C\'est une dépense.'),
     ])];
   }
   return [pick([
-    ['varn', 'Extraction validée. Les données partent au tri. Repos : non autorisé.'],
+    v('Extraction validée. Les données partent au tri. Repos : non autorisé.'),
     ['pell', 'Te voilà en un seul morceau. Ça, c\'est rare.'],
+    ['pell', 'Rentrée par la capsule, et toutes tes pièces d\'origine. Je vais l\'encadrer.'],
+    ...ship,
   ])];
 }

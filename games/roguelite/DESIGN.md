@@ -274,6 +274,15 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
 - Codex : chronologie, personnages, lieux, échos, glyphes en tête ; puis bestiaire, journaux, Titan,
   artefacts.
 
+### Mises en scène (v2.0, drapeaux `hub` + `story`)
+- Registre unique de scènes (`data/scenes.ts`, `game/storyScenes.ts`) ; une scène vue est rejouable au
+  codex depuis le Berceau. Les PNJ parlent, l'opérateur reste muet ; tout est passable.
+- Première visite : prologue puis procédure d'accueil guidée (vestiaire → hangar → salle tactique).
+- Retour au Berceau : réveil ou retour d'extraction avec des répliques selon la cause, la profondeur, les
+  copies et le coût, puis les jalons en attente (Titan, hôtes vaincus, finale).
+- Contamination du Berceau (`game/contamination.ts`) : stades 1–3 selon la progression ; texte parasité,
+  néons, givre organique, cuve 1 condamnée, échos à bord ; alerte rouge pendant la finale.
+
 ### Monde v2.0 (drapeau `monde`)
 - Zones à ciel ouvert (colonie, Cité) : sortie et arrivée par des portes murales (`world/gates.ts`).
 - Cycle jour/nuit par étage (`data/daytime.ts`) : matin, midi, après-midi, début de soirée, nuit.

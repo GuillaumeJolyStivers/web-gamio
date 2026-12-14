@@ -23,6 +23,7 @@ import type { Stats } from '../core/stats';
 import { feature } from '../core/features';
 import { CHARACTERS, CHRONOLOGY, PLACES, entryOpen, type ChronicleEntry } from '../data/chronicle';
 import { echoesOf } from '../data/echoes';
+import { SCENES } from '../data/scenes';
 import { GLYPH_CHARS, GLYPH_SENTENCES } from '../data/inscriptions';
 import type { HubSpace } from '../game/hub';
 
@@ -657,6 +658,11 @@ export class Menus {
       saveMeta(meta);
       this.hangar(back);
     });
+    this.bind('[data-scene]', el => {
+      const id = el.dataset.scene!;
+      back();
+      setTimeout(() => this.game.replayScene(id), 60);
+    });
     this.bind('[data-art]', el => {
       const id = el.dataset.art!;
       const lvl = meta.artifacts[id] ?? 0;
@@ -821,7 +827,10 @@ export class Menus {
       return `<section class="codex-zone" style="--c:${color}"><h3>${title} <small>${open}/${entries.length}</small></h3><div class="beasts">${cards}</div></section>`;
     };
     const got = meta.story.echoes;
-    const echoes = visibleZones().flatMap(z => echoesOf(z.id).map(e => ({ z, e })));
+    const echoes: { z: { name: string }; e: ReturnType<typeof echoesOf>[number] }[] = [
+      ...visibleZones().flatMap(z => echoesOf(z.id).map(e => ({ z, e }))),
+      ...echoesOf('berceau').map(e => ({ z: { name: 'Le Berceau' }, e })),
+    ];
     const echoCards = echoes.map(({ z, e }) => got.includes(e.id)
       ? `<div class="beast" style="--c:${e.color ?? '#7df9ff'}"><b>${esc(e.title)}</b><small class="kind">${esc(z.name)}</small><p>${e.lines.map(l => `<i>${esc(l.who)}</i> — ${esc(l.text)}`).join('<br>')}</p></div>`
       : `<div class="beast locked"><b>???</b><small>Écho — ${esc(z.name)}</small></div>`).join('');
@@ -834,7 +843,13 @@ export class Menus {
         ? `<div class="beast" style="--c:#f0d9a0"><b class="glyphs">${signs}</b><small class="kind">${read ? 'Déchiffré' : `Sens à ${gs.reveal} glyphes relevés`}</small><p>${read ? esc(gs.meaning) : '…'}</p></div>`
         : '<div class="beast locked"><b>???</b><small>Phrase non relevée</small></div>';
     }).join('');
-    return `${list('Chronologie', '#9fb4d8', CHRONOLOGY, true)}
+    // scènes vues : rejouables depuis les archives du Berceau
+    const inHub = !!this.game.run?.hub;
+    const seen = SCENES.filter(sc => sc.replayable && meta.story.scenes.includes(sc.id));
+    const scenes = seen.length
+      ? `<section class="codex-zone" style="--c:#b8a0ff"><h3>Scènes <small>${seen.length}</small></h3><div class="beasts">${seen.map(sc => `<div class="beast" style="--c:#b8a0ff"><b>${esc(sc.title)}</b>${inHub ? `<p><button class="btn small" data-scene="${sc.id}">Rejouer ▸</button></p>` : '<small>Rejouable depuis les archives du Berceau</small>'}</div>`).join('')}</div></section>`
+      : '';
+    return `${scenes}${list('Chronologie', '#9fb4d8', CHRONOLOGY, true)}
       ${list('Personnages', '#ffc27a', CHARACTERS)}
       ${list('Lieux', '#7dffc4', PLACES)}
       <section class="codex-zone" style="--c:#7df9ff"><h3>Échos de la Dérive <small>${echoes.filter(x => got.includes(x.e.id)).length}/${echoes.length}</small></h3><div class="beasts">${echoCards}</div></section>

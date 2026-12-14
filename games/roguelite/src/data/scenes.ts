@@ -1,4 +1,5 @@
 import type { SceneDef, Step, Vec3 } from '../game/cinematic';
+import { STORY_SCENES } from '../game/storyScenes';
 
 // Registre des scènes (v2.0). Les vraies scènes du Berceau arrivent à l'étape 6 ; la scène de
 // développement sert à vérifier le moteur (?dev=story, puis __game.playScene('dev:demo')).
@@ -33,5 +34,7 @@ export const SCENES: SceneDef[] = [
     },
   },
 ];
+
+SCENES.push(...STORY_SCENES);
 
 export const sceneById = (id: string) => SCENES.find(s => s.id === id);
