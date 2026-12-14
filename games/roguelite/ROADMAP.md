@@ -457,7 +457,8 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
   nuit) et cristal géant enchâssé qui sert de soleil (éclat et teinte selon l'heure).
 - **Contamination des Cortex** : câbles organiques qui rampent le long des façades jusqu'au sol, d'autres
   tendus entre les bâtiments au-dessus des rues, nœuds cristallins qui pulsent au rythme du signal
-  (64 impulsions, puis un silence).
+  (64 impulsions, puis un silence). Les câbles respirent (gonflement lent) et des bulles lumineuses y
+  circulent, une tous les 5 m, dans un sens propre à chaque câble (shader, sans coût CPU).
 - **Progression** : la zone suivante se débloque en terminant une première fois les 25 étages
   (au lieu du boss de l'étage 5). À la chute de l'hôte de l'étage 25 : extraction automatique précédée
   d'une scène de passage (`data/passages.ts`, Varn, Pell et l'Intendance, caméra autour de l'arène) qui

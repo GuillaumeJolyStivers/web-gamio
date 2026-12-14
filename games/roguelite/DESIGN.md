@@ -265,7 +265,8 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
 - Cycle jour/nuit par étage (`data/daytime.ts`) : matin, midi, après-midi, début de soirée, nuit.
   Colonie : soleil derrière la tempête, étoiles la nuit. Cité : voûte de roche à minerais luisants et
   cristal-soleil. Lumière directionnelle `sun` alignée sur l'astre peint dans le ciel.
-- Cité : câbles organiques des Cortex sur les façades, nœuds pulsant au rythme du signal.
+- Cité : câbles organiques des Cortex sur les façades, nœuds pulsant au rythme du signal ; les câbles
+  respirent et des bulles lumineuses y circulent (déformation dans le shader, attributs par câble).
 - Progression : zone suivante débloquée en terminant les 25 étages une première fois ; extraction
   automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`.
 

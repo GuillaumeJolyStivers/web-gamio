@@ -170,7 +170,19 @@ function buildCables(
   };
   const tube = (pts: THREE.Vector3[], r: number, seg: number) => {
     const curve = new THREE.CatmullRomCurve3(pts);
-    tubes.push(new THREE.TubeGeometry(curve, seg, r, 5, false));
+    const len = curve.getLength();
+    // segments serrés (≈ 25 cm) pour que les bulles se lisent en glissant le long du câble
+    const g = new THREE.TubeGeometry(curve, Math.max(seg, Math.ceil(len / 0.25)), r, 5, false);
+    // attributs constants par câble : longueur, rayon, déphasage, sens de circulation
+    const n = g.attributes.position.count;
+    const phase = rng.next();
+    const dir = rng.chance(0.5) ? 1 : -1;
+    const fill = (v: number) => new THREE.Float32BufferAttribute(new Float32Array(n).fill(v), 1);
+    g.setAttribute('aLen', fill(len));
+    g.setAttribute('aRad', fill(r));
+    g.setAttribute('aPhase', fill(phase));
+    g.setAttribute('aDir', fill(dir));
+    tubes.push(g);
     return curve;
   };
   // 1) câbles rampants : du haut de la façade jusqu'au sol, puis quelques mètres sur la rue
@@ -230,7 +242,40 @@ function buildCables(
   if (!tubes.length) return () => {};
   const geo = track(mergeGeometries(tubes)!);
   for (const t of tubes) t.dispose();
-  const cableMat = track(new THREE.MeshStandardMaterial({ color: 0xbab4c2, emissive: 0x0c1830, roughness: 0.55, metalness: 0.05, flatShading: true }));
+  const cableMat = track(new THREE.MeshStandardMaterial({ color: 0x8c8696, emissive: 0x0c1830, roughness: 0.6, metalness: 0.05, flatShading: true }));
+  // chair vivante : les câbles respirent (gonflement lent) et des bulles lumineuses y circulent
+  const uTime = { value: 0 };
+  cableMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute float aLen;
+        attribute float aRad;
+        attribute float aPhase;
+        attribute float aDir;
+        uniform float uTime;
+        varying float vBulge;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          // abscisse le long du câble (m) : uv.x va de 0 à 1 sur toute sa longueur
+          float d = uv.x * aLen;
+          // respiration : deux ondes lentes qui gonflent et dégonflent le câble
+          float breath = 0.16 * sin(uTime * 1.15 + aPhase * 6.283 + d * 0.35) + 0.06 * sin(uTime * 2.3 + d * 1.1);
+          // bulles : une tous les 5 m, à 1,3 m/s, dans le sens propre au câble
+          float x = mod(d - aDir * uTime * 1.3 + aPhase * 5.0, 5.0) - 2.5;
+          float bulge = exp(-x * x / 0.16);
+          // les extrémités restent fines (ancrage au mur, enfouissement au sol)
+          float ends = smoothstep(0.0, 0.6, d) * smoothstep(0.0, 0.6, aLen - d);
+          vBulge = bulge * ends;
+          transformed += objectNormal * aRad * (breath + 1.25 * bulge) * ends;
+        }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying float vBulge;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(0.35, 0.62, 1.0) * vBulge * 0.9;`);
+  };
+  cableMat.customProgramCacheKey = () => 'cite-cables';
   group.add(new THREE.Mesh(geo, cableMat));
   // nœuds : excroissances cristallines qui pulsent
   const nodeGeo = track(new THREE.IcosahedronGeometry(0.22, 0));
@@ -250,6 +295,7 @@ function buildCables(
     // le signal du puits : 64 impulsions régulières (une toutes les 1,1 s), puis un silence
     const ph = t % 90;
     const beat = ph < 70.4 ? Math.max(0, 1 - ((ph % 1.1) / 1.1) * 3) : 0;
+    uTime.value = t;
     nodeMat.color.copy(base).multiplyScalar(0.45 + 0.75 * beat);
     cableMat.emissive.copy(emBase).multiplyScalar(1 + 2.5 * beat);
   };
