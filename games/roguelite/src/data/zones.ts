@@ -1,5 +1,6 @@
 import type { EnemyKind } from '../world/levelgen';
 import { feature } from '../core/features';
+import type { DayLook } from './daytime';
 
 export type ZoneId = 'station' | 'colonie' | 'ruche' | 'cite';
 export type ZoneStyle = 'station' | 'colonie' | 'ruche' | 'cite';
@@ -29,6 +30,8 @@ export interface ZoneDef {
   extra: EnemyKind[]; // les 11 autres types de la zone, dans leur ordre d'apparition (2 par étage)
   boss: string;
   style: ZoneStyle;
+  /** Heure du jour de l'étage (zones à ciel ouvert, posée au chargement). */
+  day?: DayLook;
 }
 
 export const ZONES: ZoneDef[] = [
@@ -107,6 +110,16 @@ export const zoneById = (id: ZoneId) => ZONES.find(z => z.id === id)!;
 /** Zones proposées au joueur : la Cité (v2.0) reste masquée hors « ?dev=cite ». */
 export const zoneVisible = (id: ZoneId) => id !== 'cite' || feature('cite');
 export const visibleZones = () => ZONES.filter(z => zoneVisible(z.id));
+
+/** Condition de déblocage affichée (v2.0 : terminer les 25 étages de la zone précédente). */
+export function unlockText(z: ZoneDef): string {
+  if (!feature('monde')) return z.unlock;
+  const k = ZONES.indexOf(z);
+  return k > 0 ? `Terminer les 25 étages de la zone ${ZONES[k - 1].name}` : z.unlock;
+}
+
+/** Zones à ciel ouvert : sortie par des portes murales, cycle jour/nuit (colonie : v2.0, « ?dev=monde »). */
+export const doorZone = (style: ZoneStyle) => style === 'cite' || (style === 'colonie' && feature('monde'));
 
 // Run sans fin : un boss tous les 5 étages, difficulté et taille croissantes.
 export const BOSS_EVERY = 5;

@@ -12,7 +12,7 @@ import { Cinematics } from './cinematic';
 import { Echoes } from './echoes';
 import { buildHubLevel, hubZone, type HubSpace } from './hub';
 import { Berceau, cuveEye, type HubArrival } from './berceau';
-import type { Step } from './cinematic';
+import type { CamPose, Step, Vec3 } from './cinematic';
 import { buildVignette, VIGNETTES } from '../world/vignettes';
 import { feature } from '../core/features';
 import { sceneById } from '../data/scenes';
@@ -28,7 +28,7 @@ import { computeStats, computeRunXp, extractionBonus, grantXp, runScore } from '
 import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
 import { classWithLoadout, type ClassDef, type ClassId, type WeaponDef } from '../data/classes';
 import { COSMETICS } from '../data/achievements';
-import { zoneById, isBossFloor, floorScaling, type ZoneDef, type ZoneId } from '../data/zones';
+import { zoneById, isBossFloor, floorScaling, doorZone, zoneVisible, type ZoneDef, type ZoneId } from '../data/zones';
 import { IMPLANTS, type ImplantDef } from '../data/implants';
 import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { buildLevel, type LevelVisuals } from '../world/levelbuild';
@@ -121,6 +121,8 @@ import { CiteMission } from './citeMission';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
 import { ROOM_THEMES } from '../data/themes';
 import { quartierFor } from '../data/cite';
+import { dayLook, skyDir } from '../data/daytime';
+import { ZONE_FLOORS, passageFrom, zoneDoneFlag, type Passage } from '../data/passages';
 import { bossFor } from '../data/bosses';
 import { Ziplines } from './zipline';
 import { DEFAULT_OUTFIT, OUTFIT_PIECES } from '../data/outfits';
@@ -214,6 +216,10 @@ export class Game {
   exitSeen = false;
 
   lampLights: THREE.PointLight[] = [];
+  /** Fin de zone en attente : scène de passage puis extraction automatique. */
+  passage: { def: Passage; t: number; at: THREE.Vector3; unlocked: ZoneId | null } | null = null;
+  /** Lumière de l'astre (zones à ciel ouvert, selon l'heure du jour). */
+  sun = new THREE.DirectionalLight(0xffffff, 0);
   hemi: THREE.HemisphereLight;
   flashlight: THREE.SpotLight;
   /** Panne de courant à l'étage : lampe plus puissante. */
@@ -300,6 +306,8 @@ export class Game {
 
     this.hemi = new THREE.HemisphereLight(0x334466, 0x0a0a10, 0.9);
     this.scene.add(this.hemi);
+    this.sun.intensity = 0;
+    this.scene.add(this.sun);
     for (let k = 0; k < 8; k++) {
       const l = new THREE.PointLight(0xffffff, 0, 20, 1.3);
       this.scene.add(l);
@@ -533,6 +541,7 @@ export class Game {
   }
 
   clearFloor() {
+    this.passage = null;
     this.zip.clear();
     this.blobs.mesh.count = 0;
     this.echoes.clear();
@@ -590,6 +599,15 @@ export class Game {
     const quartier = !run.hub && base.style === 'cite' ? quartierFor(run.floor) : null;
     const pal = run.hub ? {} : quartier ? quartier.palette : TIER_PALETTES[run.zone][plan.tier % TIER_PALETTES[run.zone].length];
     this.zone = { ...base, ...pal };
+    // zones à ciel ouvert : chaque étage avance l'heure du jour (matin → nuit)
+    const day = !run.hub && doorZone(base.style) ? dayLook(base.style, run.floor) : null;
+    if (day) {
+      const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+      // la Cité garde la teinte de son quartier, nuancée par la lumière du cristal
+      this.zone = quartier
+        ? { ...this.zone, day, sky: day.sky, fog: mix(this.zone.fog, day.fog, 0.6), ambient: mix(this.zone.ambient, day.ambient, 0.55) }
+        : { ...this.zone, day, sky: day.sky, fog: day.fog, ambient: day.ambient };
+    }
     if (plan.modifier?.id === 'toxic') this.zone = { ...this.zone, fog: '#16260a', fogDensity: base.fogDensity * 1.35 };
     this.gravityMul = plan.modifier?.id === 'lowgrav' ? 0.45 : 1;
     this.recomputeStats();
@@ -606,6 +624,7 @@ export class Game {
       extraKinds: base.extra,
       ambushChance: run.floor >= 2 ? Math.min(0.45, 0.2 + run.floor * 0.02) : 0,
       themes: quartier ? ROOM_THEMES.cite.filter(t => quartier.themes.includes(t.id)) : ROOM_THEMES[base.style],
+      doors: !run.hub && doorZone(base.style),
       ziplines: base.style === 'station' && (this.coop.isGuest ? this.coop.zip : this.meta.settings.ziplines !== false) ? Math.min(3, 1 + Math.floor(run.floor / 4)) : 0,
     });
     this.level = lvl;
@@ -636,7 +655,14 @@ export class Game {
     this.hemi.groundColor.set('#050508');
     const blackout = plan.modifier?.id === 'blackout';
     // le Berceau est un vaisseau en service : éclairage clinique, plus franc que les sites corrompus
-    this.hemi.intensity = run.hub ? 3.6 : (z.ceiling ? 2.2 : 2.8) * (blackout ? 0.45 : 1);
+    this.hemi.intensity = run.hub ? 3.6 : (z.ceiling ? 2.2 : 2.8) * (blackout ? 0.45 : 1) * (z.day?.hemiMul ?? 1);
+    // astre de l'heure du jour (soleil de Thessa-IV ou cristal de la Cité)
+    if (z.day) {
+      const [dx, dy, dz] = skyDir(z.day.sunU, z.day.sunElev);
+      this.sun.position.set(dx * 100, dy * 100, dz * 100);
+      this.sun.color.set(z.day.sunColor);
+      this.sun.intensity = z.day.sunInt * (blackout ? 0.4 : 1);
+    } else this.sun.intensity = 0;
     this.blackout = blackout;
     this.applyFlashlight();
     for (const l of this.lampLights) {
@@ -724,15 +750,17 @@ export class Game {
     this.hud.setImplants(run.implants);
     const bdef = isBoss ? bossFor(run.zone, f) : null;
     this.bossIntro = false;
-    this.hud.setObjective(bdef ? `Éliminer ${bdef.name}` : 'Trouver l\'ascenseur');
+    this.hud.setObjective(bdef ? `Éliminer ${bdef.name}` : `Trouver ${this.exitNoun()}`);
     this.hud.show(true);
     document.getElementById('touch')!.classList.toggle('hidden', !this.input.touchMode);
     const pm = plan.modifier;
     const newTier = f > 1 && (f - 1) % 10 === 0;
-    const title = plan.guardian && bdef ? `GARDIEN — ${bdef.name.toUpperCase()}` : bdef ? `ÉTAGE ${f} — ${bdef.name.toUpperCase()}` : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
+    const dayTag = z.day ? ` · ${z.day.name.toUpperCase()}` : '';
+    const title0 = plan.guardian && bdef ? `GARDIEN — ${bdef.name.toUpperCase()}` : bdef ? `ÉTAGE ${f} — ${bdef.name.toUpperCase()}` : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
     // Cité : chaque nouveau quartier est annoncé à son premier étage
     const newQuartier = quartier && (f - 1) % 5 === 0 && !bdef ? quartier : null;
     const sub = plan.guardian && bdef ? `${bdef.title} · gardien du palier` : bdef ? bdef.title : newQuartier ? `${newQuartier.name} — ${newQuartier.desc}` : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : quartier ? quartier.name : z.subtitle;
+    const title = title0 + (bdef ? '' : dayTag);
     if (!run.hub) this.hud.banner(title, sub, 3.6);
     if (newTier && plan.tier > (run.tierClaimed ?? 0)) {
       run.tierClaimed = plan.tier;
@@ -765,7 +793,7 @@ export class Game {
     this.tutorial.hint('move',
       `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer, <kbd>clic droit</kbd> pour viser à la mire. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
       'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer, <b>◎</b> pour viser à la mire. La visée est légèrement assistée.');
-    if (isBoss) this.tutorial.hint('boss', 'Étage de boss : l\'ascenseur reste verrouillé tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
+    if (isBoss) this.tutorial.hint('boss', `Étage de boss : ${this.exitNoun()} reste verrouillé${this.level?.exitDoor ? 'e' : ''}`+ ' tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
@@ -788,6 +816,50 @@ export class Game {
     this.state = 'playing';
     this.input.requestLock();
     this.clock.update();
+  }
+
+  /**
+   * Hôte de l'étage 25 abattu : la première fois, la zone est terminée. On débloque la suivante
+   * et, en solo, une extraction automatique suit une courte scène de passage.
+   */
+  onHostDown(e: Enemy) {
+    const run = this.run;
+    if (!run || run.hub || !feature('monde') || run.floor !== ZONE_FLOORS) return;
+    const flags = this.meta.story.flags;
+    const key = zoneDoneFlag(run.zone);
+    if (flags[key]) return;
+    flags[key] = Date.now();
+    const p = passageFrom(run.zone);
+    const next = p?.to && zoneVisible(p.to) ? p.to : null;
+    if (next && !this.meta.unlocked.includes(next)) this.meta.unlocked.push(next);
+    saveMeta(this.meta);
+    if (next) setTimeout(() => this.hud.notify(`<b>Nouvelle zone débloquée :</b><br>${zoneById(next).name}`, zoneById(next).neon, 6), 1500);
+    if (this.coop.active || !p) return;
+    this.passage = { def: p, t: 4.2, at: e.pos.clone(), unlocked: next };
+    this.hud.setObjective('Zone terminée — extraction automatique');
+  }
+
+  /** Scène de passage puis extraction automatique (fin de zone). */
+  private playPassage() {
+    const ps = this.passage!;
+    const at = ps.at;
+    const pp = this.p.pos;
+    const v = (x: number, y: number, z: number): Vec3 => [x, y, z];
+    const look = v(at.x, 2.4, at.z);
+    const ang0 = Math.atan2(pp.z - at.z, pp.x - at.x);
+    const orbit = (k: number, r = 10, y = 4.5): CamPose => ({ pos: v(at.x + Math.cos(ang0 + k) * r, y, at.z + Math.sin(ang0 + k) * r), look, fov: 52 });
+    const steps: Step[] = [
+      { t: 'bars', on: true },
+      { t: 'cam', to: { pos: v(pp.x, 1.7, pp.z), look, fov: 60 }, dur: 0.01 },
+      { t: 'par', steps: [{ t: 'cam', to: orbit(0.4), dur: 3, ease: 'doux' }, { t: 'say', who: 'intendance', text: `Zone terminée : ${this.zone.name}. Extraction automatique engagée.`, dur: 3 }] },
+    ];
+    ps.def.lines.forEach(([who, text], k) => steps.push({ t: 'par', steps: [{ t: 'cam', to: orbit(0.4 + (k + 1) * 0.45, 10 + k, 4.5 + k * 0.8), dur: 4.5, ease: 'lin' }, { t: 'say', who, text }] }));
+    steps.push({ t: 'fade', to: 1, dur: 1.2 }, { t: 'bars', on: false });
+    const unlocked = ps.unlocked;
+    this.cine.play({ id: `passage:${ps.def.from}`, title: ps.def.title, steps: () => steps, replayable: true }, () => {
+      this.passage = null;
+      if (this.run) this.endRun('extraction', unlocked);
+    });
   }
 
   /** Extraction volontaire après un boss : termine la run avec un bonus d'XP. */
@@ -861,7 +933,7 @@ export class Game {
     for (const p of fresh) this.hud.notify(`<b>Vestiaire :</b> ${p.name} débloqué`, '#ffd166', 4);
   }
 
-  endRun(outcome: EndReport['outcome']) {
+  endRun(outcome: EndReport['outcome'], unlocked: ZoneId | null = null) {
     const run = this.run!;
     this.noteClassFloor(run.floor);
     const wasCoop = this.coop.role !== 'off';
@@ -892,7 +964,7 @@ export class Game {
     const report: EndReport = {
       outcome, classId: run.classId, zone: run.zone, floor: run.floor, xp,
       levelsGained: levels + levels2, newLevel: meta.classes[run.classId].level, cores, achievements: achieved.map(a => ({ name: a.name, xp: a.xp, cosmetic: a.cosmetic ?? null })),
-      artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked: null, best,
+      artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked, best,
     };
     this.run = null;
     if (feature('hub') && !wasCoop) {
@@ -1310,7 +1382,8 @@ export class Game {
     if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
     if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', 'Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.');
     if (run.stats.cores > 0) t.hint('cores', 'Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.');
-    if (this.exitSeen) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
+    if (this.exitSeen && this.level?.exitDoor) t.hint('exit', 'Porte de sortie repérée (point vert sur la carte). Passez-la pour rejoindre l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
+    if (this.exitSeen && !this.level?.exitDoor) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
     if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', 'PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.');
     if (this.floorT > 30) t.hint('map', `<kbd>${keyName(this.meta.settings.keys.map)}</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.`, 'Bouton <b>▦</b> : carte complète de l\'étage.');
     if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
@@ -1326,13 +1399,17 @@ export class Game {
     if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
   }
 
-  /** Descente animée dans l'ascenseur, puis fondu. */
-  /** Départ de l'ascenseur (fin d'étage). */
+  /** Nom de la sortie de l'étage, selon la zone (porte murale ou ascenseur). */
+  exitNoun() {
+    return this.level?.exitDoor ? 'la porte' : 'l\'ascenseur';
+  }
+
+  /** Départ de l'ascenseur, ou passage de la porte (fin d'étage). */
   beginElevator() {
     this.state = 'transition';
     this.transitionT = ELEVATOR_TIME;
     this.input.mouseDown = false;
-    audio.play('elevator');
+    audio.play(this.level?.exitDoor ? 'doorOpen' : 'elevator');
     this.input.releaseLock();
     this.zip.ride = null;
   }
@@ -1343,6 +1420,29 @@ export class Game {
     const v = this.visuals!;
     this.transitionT -= dt;
     const t = ELEVATOR_TIME - this.transitionT;
+    if (level.exitDoor && v.exitGate) {
+      // porte : on se tourne vers elle, les battants s'ouvrent, on avance dans le passage
+      const d = level.exitDoor;
+      const k = Math.min(1, dt * 4);
+      const want = Math.atan2(d.nx, d.nz) + Math.PI;
+      let dy = want - p.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      p.yaw += dy * k;
+      p.pitch += (0 - p.pitch) * k;
+      v.exitGate.setOpen(Math.min(1, Math.max(0, (t - 0.15) / 0.8)));
+      const walk = Math.max(0, Math.min(1, (t - 0.7) / 1.3));
+      const fx = level.exit.x + (d.x - level.exit.x) * (1 + walk * 0.3) * walk;
+      const fz = level.exit.z + (d.z - level.exit.z) * (1 + walk * 0.3) * walk;
+      p.pos.x += (fx - p.pos.x) * Math.min(1, dt * 6);
+      p.pos.z += (fz - p.pos.z) * Math.min(1, dt * 6);
+      const bob = walk > 0 && walk < 1 ? Math.abs(Math.sin(t * 9)) * 0.04 : 0;
+      this.camera.position.set(p.pos.x, p.pos.y + 1.62 + bob, p.pos.z);
+      this.camera.rotation.set(p.pitch, p.yaw, 0);
+      if (t > 0.9 && Math.floor(t * 2.2) !== Math.floor((t - dt) * 2.2)) audio.play('step', 0.5);
+      if (t > ELEVATOR_TIME - 0.9) this.fadeEl.classList.add('on');
+      return;
+    }
     // recentrage sur la plateforme
     const k = Math.min(1, dt * 5);
     p.pos.x += (level.exit.x - p.pos.x) * k;
@@ -1458,14 +1558,24 @@ export class Game {
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
       this.mission.update(dt);
+      if (this.passage && (this.passage.t -= dt) <= 0 && this.state === 'playing') this.playPassage();
       this.echoes.update(dt);
       this.berceau?.update(dt);
       this.tutorialChecks();
       if (this.arriveT > 0) {
-        // arrivée : l'ascenseur termine sa descente
         this.arriveT = Math.max(0, this.arriveT - dt);
         const k = this.arriveT * this.arriveT;
-        this.camera.position.y += k * 3.5;
+        const entry = this.level?.entryDoor;
+        if (entry) {
+          // arrivée par une porte : on sort du passage, les battants se referment derrière
+          this.camera.position.x += entry.nx * k * 1.5;
+          this.camera.position.z += entry.nz * k * 1.5;
+          this.visuals?.entryGate?.setOpen(Math.min(1, this.arriveT * 1.6));
+          if (this.arriveT === 0) audio.play('doorLock', 0.5);
+        } else {
+          // arrivée : l'ascenseur termine sa descente
+          this.camera.position.y += k * 3.5;
+        }
       }
     }
 
@@ -1569,7 +1679,7 @@ export class Game {
 
     // décor animé
     const v = this.visuals;
-    v.exitRing.rotation.z += dt * 1.5;
+    if (!v.exitGate) v.exitRing.rotation.z += dt * 1.5;
     const locked = this.bossAlive;
     const exitCol = locked ? 0xff3355 : (this.level?.exitColor ?? 0x3dff8b);
     (v.exitRing.material as THREE.MeshBasicMaterial).color.set(exitCol);
@@ -1602,7 +1712,7 @@ export class Game {
       if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
         const lock = this.mission.exitLock();
         if (this.bossAlive) {
-          if (this.time % 2 < dt) this.hud.notify('Ascenseur verrouillé : éliminez le boss', '#ff3355', 1.5);
+          if (this.time % 2 < dt) this.hud.notify(`${this.level?.exitDoor ? 'Porte verrouillée' : 'Ascenseur verrouillé'} : éliminez le boss`, '#ff3355', 1.5);
         } else if (lock) {
           if (this.time % 2 < dt) this.hud.notify(lock, '#f0d9a0', 1.5);
         } else if (run.hub) {
@@ -1842,7 +1952,7 @@ export class Game {
       });
       for (let k = sorted.length; k < this.lampLights.length; k++) this.lampLights[k].position.set(0, -50, 0);
     }
-    const base = (this.zone.ceiling ? 55 : 70) * (this.ev.plan.modifier?.id === 'blackout' ? 0.12 : 1);
+    const base = (this.zone.ceiling ? 55 : 70) * (this.ev.plan.modifier?.id === 'blackout' ? 0.12 : 1) * (this.zone.day?.lamps ?? 1);
     this.lampLights.forEach((l, k) => {
       let i = base;
       // scintillement d'ambiance

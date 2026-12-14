@@ -91,6 +91,17 @@ export interface Level {
   clean?: boolean;
   /** Couleur de la plateforme de sortie (vert par défaut). */
   exitColor?: number;
+  /** Zones à ciel ouvert : on sort par une porte (et on arrive par une autre) au lieu d'un ascenseur. */
+  exitDoor?: DoorFace;
+  entryDoor?: DoorFace;
+}
+
+/** Porte percée dans un mur : centre de la face, normale vers le mur (sortie de la salle). */
+export interface DoorFace {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
 }
 
 export interface Obstacle {
@@ -120,6 +131,7 @@ export interface GenOptions {
   ambushChance?: number; // probabilité qu'une salle de combat soit une embuscade (sas)
   themes?: { id: string; layout: string; weight: number }[]; // thèmes de salle de la zone
   ziplines?: number; // nombre max de couloirs remplacés par des tyroliennes extérieures
+  doors?: boolean; // sortie et arrivée par des portes murales (zones à ciel ouvert)
 }
 
 export function cellCenter(i: number, j: number) {
@@ -716,18 +728,70 @@ function tryGenerate(opts: GenOptions): Level | null {
     for (const c of dc) doors.push({ ...c, room: r.id });
   }
 
-  const sc = cellCenter(startC.i, startC.j);
+  let sc = cellCenter(startC.i, startC.j);
   const ec = center(exitRoom);
   // Sortie : au centre de la salle (libérée si besoin)
   const exitJ = opts.boss ? exitRoom.y + exitRoom.h - 4 : ec.j;
   cells[exitJ * w + ec.i] = Cell.Floor;
-  const exitPos = cellCenter(ec.i, exitJ);
-  const yaw = Math.atan2(-(exitPos.x - sc.x), -(exitPos.z - sc.z));
+  let exitPos = cellCenter(ec.i, exitJ);
+  let yaw = Math.atan2(-(exitPos.x - sc.x), -(exitPos.z - sc.z));
+  // Portes murales : la sortie est une porte dans le mur de la salle de sortie (la plus loin du
+  // départ), l'arrivée une porte dans un mur de la salle de départ, dos à la porte.
+  let exitDoor: DoorFace | undefined;
+  let entryDoor: DoorFace | undefined;
+  if (opts.doors) {
+    // seules les cases de sol déjà accessibles à pied depuis le départ (pas derrière une terrasse)
+    const reach = bfs(startC.i, startC.j);
+    const faces = (r: Room) => {
+      const out: { i: number; j: number; di: number; dj: number }[] = [];
+      for (let j = r.y; j < r.y + r.h; j++)
+        for (let i = r.x; i < r.x + r.w; i++) {
+          if (isDoorway(i, j) || cells[j * w + i] !== Cell.Floor || reach[j * w + i] < 0) continue;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const ni = i + di;
+            const nj = j + dj;
+            if (ni <= 0 || nj <= 0 || ni >= w - 1 || nj >= h - 1) continue;
+            if (cells[nj * w + ni] !== Cell.Wall) continue;
+            // la case devant la porte et ses voisines le long du mur ne doivent pas être des passages
+            if (isDoorway(i + dj, j + di) || isDoorway(i - dj, j - di)) continue;
+            out.push({ i, j, di, dj });
+          }
+        }
+      return out;
+    };
+    const toFace = (f: { i: number; j: number; di: number; dj: number }): DoorFace => {
+      const c = cellCenter(f.i, f.j);
+      return { x: c.x + (f.di * CELL) / 2, z: c.z + (f.dj * CELL) / 2, nx: f.di, nz: f.dj };
+    };
+    const ef = faces(exitRoom);
+    if (ef.length) {
+      const far = ef.reduce((a, b) => {
+        const ca = cellCenter(a.i, a.j);
+        const cb = cellCenter(b.i, b.j);
+        return Math.hypot(cb.x - sc.x, cb.z - sc.z) > Math.hypot(ca.x - sc.x, ca.z - sc.z) ? b : a;
+      });
+      cells[far.j * w + far.i] = Cell.Floor;
+      exitDoor = toFace(far);
+      // point de déclenchement : juste devant le battant
+      exitPos = { x: exitDoor.x - far.di * 1.1, z: exitDoor.z - far.dj * 1.1 };
+    }
+    const sf = faces(startRoom).filter(f => !exitDoor || Math.hypot(toFace(f).x - exitDoor.x, toFace(f).z - exitDoor.z) > 8);
+    if (sf.length) {
+      const f = sf[rng.int(0, sf.length - 1)];
+      cells[f.j * w + f.i] = Cell.Floor;
+      entryDoor = toFace(f);
+      sc = { x: entryDoor.x - f.di * 1.6, z: entryDoor.z - f.dj * 1.6 };
+      // dos à la porte, face à la salle
+      yaw = Math.atan2(f.di, f.dj);
+    }
+  }
 
   return {
     w, h, cells, roomOf, rooms,
     start: { x: sc.x, z: sc.z, yaw },
     exit: exitPos,
+    exitDoor,
+    entryDoor,
     spawns, pickups, lights,
     isBoss: opts.boss,
     vault: rooms.some(r => r.type === 'vault'),

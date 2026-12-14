@@ -441,6 +441,30 @@ Réalisé :
   nappe grave et signal du puits (64 impulsions régulières) dans l'ambiance.
 - Journaux, succès (« Derrière le mur », « Archiviste ») et deux couleurs (ivoire, bleu glacier).
 
+#### Étape 4 bis — Monde ouvert, jour/nuit et progression par zone (drapeau `monde`)
+Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité derrière `?dev=cite`) :
+- **Portes au lieu des ascenseurs** (colonie, Cité) : la sortie est une porte percée dans un mur de la
+  salle la plus lointaine, l'arrivée une autre porte, dos à elle (`world/gates.ts`). La colonie a un sas
+  blindé à vantaux coulissants, la Cité une porte monumentale à vantaux de pierre et une clé de cristal.
+  Au passage, on se tourne, les battants s'ouvrent, on entre dans le passage, puis fondu ; à l'arrivée,
+  les battants se referment derrière. Les portes ne sont posées que devant une case de sol atteignable
+  à pied (jamais derrière une terrasse). Textes adaptés (« Trouver la porte », « Porte verrouillée »…).
+- **Cycle jour/nuit** (`data/daytime.ts`) : chaque étage avance d'une période (matin, midi, après-midi,
+  début de soirée, nuit, puis le cycle reprend ; les boss se battent de nuit). Ciel, astre peint et
+  lumière directionnelle alignée, ambiance, brouillard, lampes allumées le soir. Annoncé dans la
+  bannière d'étage.
+- **Voûte de la Cité** : plafond de roche criblé de minerais luisants (les « étoiles », plus vives la
+  nuit) et cristal géant enchâssé qui sert de soleil (éclat et teinte selon l'heure).
+- **Contamination des Cortex** : câbles organiques qui rampent le long des façades jusqu'au sol, d'autres
+  tendus entre les bâtiments au-dessus des rues, nœuds cristallins qui pulsent au rythme du signal
+  (64 impulsions, puis un silence).
+- **Progression** : la zone suivante se débloque en terminant une première fois les 25 étages
+  (au lieu du boss de l'étage 5). À la chute de l'hôte de l'étage 25 : extraction automatique précédée
+  d'une scène de passage (`data/passages.ts`, Varn, Pell et l'Intendance, caméra autour de l'arène) qui
+  justifie la zone suivante par les archives. Le rapport de fin annonce la nouvelle zone. Les zones déjà
+  débloquées des anciennes sauvegardes restent ouvertes. En coopération : déblocage sans extraction
+  automatique. Passage de la Cité : pas de zone suivante pour l'instant (fin provisoire).
+
 #### Étape 5 — Narration environnementale (toutes les zones)
 - **Échos de la Dérive** : elle rejoue en hologrammes électriques les derniers instants qu'elle a lus
   (fidèle au canon) ; 6 à 8 par zone, collectionnés au codex.

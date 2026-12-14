@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CELL, Cell, cellAt, type Level } from './levelgen';
 import type { ZoneDef } from '../data/zones';
 import type { Rng } from '../core/rng';
@@ -22,8 +23,8 @@ export function buildCiteWalls(
   zone: ZoneDef,
   rng: Rng,
   track: <T extends { dispose(): void }>(o: T) => T,
-) {
-  if (!walls.length) return;
+): ((t: number) => void) | null {
+  if (!walls.length) return null;
   // corniche : dalle débordante + listel doré
   const capGeo = track(new THREE.BoxGeometry(CELL + 0.5, 0.45, CELL + 0.5));
   const capMat = track(new THREE.MeshStandardMaterial({ color: new THREE.Color(zone.wallLine).multiplyScalar(1.9), roughness: 0.85, metalness: 0.05, flatShading: true }));
@@ -127,7 +128,8 @@ export function buildCiteWalls(
         }
     }
   });
-  if (!wins.length) return;
+  const cables = buildCables(level, group, walls, heights, wallH, rng, track);
+  if (!wins.length) return cables;
   const n = Math.min(wins.length, 1800);
   const winGeo = track(new THREE.PlaneGeometry(0.5, 1.1));
   const winMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }));
@@ -143,4 +145,112 @@ export function buildCiteWalls(
     winMesh.setColorAt(k, tmpC.copy(w.gold ? gold : lamp).multiplyScalar(0.55 + rng.next() * 0.35));
   }
   group.add(winMesh);
+  return cables;
+}
+
+/**
+ * Contamination des Cortex : câbles organiques qui rampent le long des façades jusqu'au sol,
+ * d'autres tendus d'un bâtiment à l'autre au-dessus des rues, et des nœuds lumineux qui
+ * pulsent au rythme du signal. Tout est fusionné en deux maillages (câbles, nœuds).
+ */
+function buildCables(
+  level: Level,
+  group: THREE.Group,
+  walls: { i: number; j: number }[],
+  heights: Float32Array,
+  wallH: number,
+  rng: Rng,
+  track: <T extends { dispose(): void }>(o: T) => T,
+): (t: number) => void {
+  const tubes: THREE.BufferGeometry[] = [];
+  const nodes: THREE.Vector3[] = [];
+  const open = (i: number, j: number) => {
+    const c = cellAt(level, i, j);
+    return c !== Cell.Wall && i >= 0 && j >= 0 && i < level.w && j < level.h;
+  };
+  const tube = (pts: THREE.Vector3[], r: number, seg: number) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    tubes.push(new THREE.TubeGeometry(curve, seg, r, 5, false));
+    return curve;
+  };
+  // 1) câbles rampants : du haut de la façade jusqu'au sol, puis quelques mètres sur la rue
+  let n = 0;
+  walls.forEach((c, k) => {
+    if (n >= 90) return;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!open(c.i + di, c.j + dj) || !rng.chance(0.11)) continue;
+      const h = heights[k] || wallH;
+      const lat = rng.range(-1.4, 1.4);
+      const fx = (c.i + 0.5) * CELL + di * (CELL / 2 + 0.06);
+      const fz = (c.j + 0.5) * CELL + dj * (CELL / 2 + 0.06);
+      const px = (o: number, y: number, out = 0) => new THREE.Vector3(fx + dj * o + di * out, y, fz + di * o + dj * out);
+      const pts = [px(lat, h + 0.4, -0.3)];
+      const steps = 4 + Math.floor(h / 2.5);
+      for (let s = 1; s <= steps; s++) {
+        const y = h - (h - 0.5) * (s / steps);
+        pts.push(px(lat + Math.sin(s * 1.7 + k) * 0.45, y, 0.05 + Math.abs(Math.sin(s * 2.3)) * 0.12));
+      }
+      pts.push(px(lat + rng.range(-0.6, 0.6), 0.12, 0.9));
+      pts.push(px(lat + rng.range(-1.2, 1.2), 0.08, 1.6 + rng.range(0, 1.2)));
+      const r = rng.range(0.06, 0.13);
+      const curve = tube(pts, r, steps * 4);
+      // second brin, plus fin, enroulé autour du premier
+      if (rng.chance(0.5)) {
+        const alt = pts.map((p, q) => p.clone().add(new THREE.Vector3(dj * Math.sin(q * 2.1) * 0.18, 0, di * Math.sin(q * 2.1) * 0.18)));
+        tube(alt, r * 0.55, steps * 4);
+      }
+      for (const u of [0.15, 0.5, 0.82]) if (rng.chance(0.6)) nodes.push(curve.getPoint(u));
+      n++;
+    }
+  });
+  // 2) câbles tendus entre deux façades, au-dessus des rues étroites (chaînette)
+  let m = 0;
+  for (let j = 1; j < level.h - 1 && m < 40; j++)
+    for (let i = 1; i < level.w - 1 && m < 40; i++) {
+      if (cellAt(level, i, j) !== Cell.Floor || !rng.chance(0.06)) continue;
+      const alongX = !open(i - 1, j) && !open(i + 1, j);
+      const alongZ = !open(i, j - 1) && !open(i, j + 1);
+      if (alongX === alongZ) continue;
+      const cx = (i + 0.5) * CELL;
+      const cz = (j + 0.5) * CELL;
+      const y = wallH - rng.range(0.6, 2.2);
+      const sag = rng.range(0.8, 2.0);
+      const off = rng.range(-1.2, 1.2);
+      const pts: THREE.Vector3[] = [];
+      for (let q = 0; q <= 6; q++) {
+        const u = q / 6 - 0.5;
+        const a = u * (CELL + 0.2);
+        const yy = y - sag * (1 - 4 * u * u);
+        pts.push(alongX ? new THREE.Vector3(cx + a, yy, cz + off) : new THREE.Vector3(cx + off, yy, cz + a));
+      }
+      const curve = tube(pts, rng.range(0.05, 0.1), 14);
+      nodes.push(curve.getPoint(0.5));
+      m++;
+    }
+  if (!tubes.length) return () => {};
+  const geo = track(mergeGeometries(tubes)!);
+  for (const t of tubes) t.dispose();
+  const cableMat = track(new THREE.MeshStandardMaterial({ color: 0xbab4c2, emissive: 0x0c1830, roughness: 0.55, metalness: 0.05, flatShading: true }));
+  group.add(new THREE.Mesh(geo, cableMat));
+  // nœuds : excroissances cristallines qui pulsent
+  const nodeGeo = track(new THREE.IcosahedronGeometry(0.22, 0));
+  const nodeMat = track(new THREE.MeshBasicMaterial({ color: 0x8fc6ff }));
+  const inst = new THREE.InstancedMesh(nodeGeo, nodeMat, Math.max(1, nodes.length));
+  inst.count = nodes.length;
+  nodes.forEach((p, k) => {
+    tmpP.copy(p);
+    const s = 0.7 + ((k * 37) % 10) / 12;
+    tmpM.compose(tmpP, tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, k), tmpS.set(s, s * 1.4, s));
+    inst.setMatrixAt(k, tmpM);
+  });
+  group.add(inst);
+  const base = new THREE.Color(0x8fc6ff);
+  const emBase = new THREE.Color(0x0c1830);
+  return (t: number) => {
+    // le signal du puits : 64 impulsions régulières (une toutes les 1,1 s), puis un silence
+    const ph = t % 90;
+    const beat = ph < 70.4 ? Math.max(0, 1 - ((ph % 1.1) / 1.1) * 3) : 0;
+    nodeMat.color.copy(base).multiplyScalar(0.45 + 0.75 * beat);
+    cableMat.emissive.copy(emBase).multiplyScalar(1 + 2.5 * beat);
+  };
 }

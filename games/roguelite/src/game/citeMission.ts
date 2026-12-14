@@ -8,7 +8,7 @@ import { CELL, Cell, cellAt, type EnemyKind } from '../world/levelgen';
 
 // Missions de la Cité Close (ordres de la Corporation, analysés par Pell au Berceau) :
 // 1. étages 1 à 4 : prélever un Cortex rampant (il lâche un noyau d'échantillon à sa mort) ;
-// 2. étage 15 : neutraliser le Cortex-Archiviste puis l'extraire vivant jusqu'à l'ascenseur,
+// 2. étage 15 : neutraliser le Cortex-Archiviste puis l'extraire vivant jusqu'à la porte de sortie,
 //    sous le feu des Simulacres qui tentent de le reprendre.
 // Les drapeaux d'histoire `cite:cortex` et `cite:archiviste` sont lus par le Berceau (labo).
 
@@ -31,7 +31,7 @@ export class CiteMission {
   /** Échantillon au sol, ou Archiviste neutralisé en attente d'être pris. */
   item: Carry | null = null;
   carrying = false;
-  /** Mission de l'étage accomplie (échantillon pris, ou Archiviste à bord de l'ascenseur). */
+  /** Mission de l'étage accomplie (échantillon pris, ou Archiviste passé par la porte). */
   secured = false;
   private waveT = 0;
   private waves = 0;
@@ -71,7 +71,7 @@ export class CiteMission {
   objectiveText(): string | null {
     if (this.mode === 'sample') return this.secured ? 'Ordre : échantillon de Cortex prélevé ✓' : this.item ? 'Ordre : ramasser l\'échantillon de Cortex' : 'Ordre : prélever un Cortex rampant (éliminez-en un)';
     if (this.mode === 'archiviste' && !this.g.bossAlive)
-      return this.carrying ? 'Ordre : escorter l\'Archiviste jusqu\'à l\'ascenseur' : this.item ? 'Ordre : prélever l\'Archiviste neutralisé' : null;
+      return this.carrying ? 'Ordre : escorter l\'Archiviste jusqu\'à la porte' : this.item ? 'Ordre : prélever l\'Archiviste neutralisé' : null;
     if (this.mode === 'archiviste') return 'Ordre : neutraliser l\'Archiviste sans le détruire';
     return null;
   }
@@ -97,7 +97,7 @@ export class CiteMission {
       return;
     }
     this.item = this.buildCargo(e.pos.x, e.pos.z);
-    setTimeout(() => g.hud.transmit('Varn', 'Il est neutralisé, pas mort. Prélevez-le et ramenez-le à l\'ascenseur. Les Simulacres vont essayer de le reprendre.', '#f0d9a0', 7), 3200);
+    setTimeout(() => g.hud.transmit('Varn', 'Il est neutralisé, pas mort. Prélevez-le et sortez-le par la porte. Les Simulacres vont essayer de le reprendre.', '#f0d9a0', 7), 3200);
     this.refresh();
   }
 
@@ -111,9 +111,9 @@ export class CiteMission {
     return { label: 'Prélever l\'Archiviste (traîneau gravitationnel)', use: () => this.takeCargo() };
   }
 
-  /** Raison de verrouillage de l'ascenseur, sinon null. */
+  /** Raison de verrouillage de la sortie, sinon null. */
   exitLock(): string | null {
-    if (this.mode === 'archiviste' && this.item && !this.carrying) return 'Ascenseur verrouillé par la Corporation : prélevez l\'Archiviste';
+    if (this.mode === 'archiviste' && this.item && !this.carrying) return 'Porte verrouillée par la Corporation : prélevez l\'Archiviste';
     return null;
   }
 
@@ -191,7 +191,7 @@ export class CiteMission {
     this.waveT = 2.5;
     audio.play('servo', 0.6);
     g.recomputeStats();
-    g.hud.notify('<b>Archiviste prélevé</b><br>Vous êtes ralenti : rejoignez l\'ascenseur', '#f0d9a0', 4);
+    g.hud.notify('<b>Archiviste prélevé</b><br>Vous êtes ralenti : rejoignez la porte', '#f0d9a0', 4);
     g.exitSeen = true;
     this.refresh();
   }

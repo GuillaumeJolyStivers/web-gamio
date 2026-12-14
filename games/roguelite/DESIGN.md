@@ -229,7 +229,7 @@ Accessoires muraux avec boîtes de collision ; butin des ennemis ramassé automa
 une fois la salle nettoyée.
 
 ### Fondations de la v2.0 (en développement, masquées)
-Drapeaux de développement (`core/features.ts`, URL `?dev=hub,story,cite` ou `?dev=all`), désactivés par défaut :
+Drapeaux de développement (`core/features.ts`, URL `?dev=hub,story,cite,monde` ou `?dev=all`), désactivés par défaut :
 le joueur ne voit rien tant que la 2.0 n'est pas livrée.
 - **Sauvegarde schéma 3** : `meta.story` = drapeaux d'histoire, scènes vues, échos recueillis.
 - **Scènes** (`game/cinematic.ts`, données `data/scenes.ts`) : suites d'étapes (caméra, réplique, attente,
@@ -259,6 +259,15 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
 - Modèles d'ennemis et de boss de la zone dans `game/cite/` (contrat `CiteKit`) : matériaux pierre
   ivoire, basalte veiné, or pâle ; lueur bleu glacier qui s'allume avant l'attaque.
 - Missions de la Corporation (`game/citeMission.ts`), affichées en « Ordre : » sous l'objectif.
+
+### Monde v2.0 (drapeau `monde`)
+- Zones à ciel ouvert (colonie, Cité) : sortie et arrivée par des portes murales (`world/gates.ts`).
+- Cycle jour/nuit par étage (`data/daytime.ts`) : matin, midi, après-midi, début de soirée, nuit.
+  Colonie : soleil derrière la tempête, étoiles la nuit. Cité : voûte de roche à minerais luisants et
+  cristal-soleil. Lumière directionnelle `sun` alignée sur l'astre peint dans le ciel.
+- Cité : câbles organiques des Cortex sur les façades, nœuds pulsant au rythme du signal.
+- Progression : zone suivante débloquée en terminant les 25 étages une première fois ; extraction
+  automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`.
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des

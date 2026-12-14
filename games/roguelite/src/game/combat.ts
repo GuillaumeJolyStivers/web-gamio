@@ -1,5 +1,6 @@
 import { CELL } from '../world/levelgen';
 import * as THREE from 'three';
+import { feature } from '../core/features';
 import type { Game } from './game';
 import { Enemy } from './enemies';
 import { audio } from '../core/audio';
@@ -466,6 +467,7 @@ export class Combat {
     if (e.kind === 'boss') {
       this.onBossKilled(e);
       this.g.mission.onBossKilled(e);
+      this.g.onHostDown(e);
     }
     this.markDrops(e, before);
   }
@@ -491,8 +493,8 @@ export class Combat {
     for (const o of this.g.enemies) if (!o.dead && o !== e) o.takeHit(o.hp + 1);
     // artefact garanti (une seule fois par étage)
     if (!run.looted?.includes(run.floor)) this.g.loot.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
-    this.g.hud.setObjective('Rejoindre l\'ascenseur');
-    this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé — extraction possible à l'ascenseur`, 3.5);
+    this.g.hud.setObjective(`Rejoindre ${this.g.exitNoun()}`);
+    this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé — extraction possible à ${this.g.exitNoun()}`, 3.5);
     // archive d'hôte : un fragment du récit de la Dérive, conservé au codex
     const bd = e.bossDef;
     if (bd) {
@@ -515,7 +517,7 @@ export class Combat {
       } else this.g.hud.notify(`Archive de ${bd.name} déjà au codex`, this.g.zone.neon2, 3);
     }
     // déblocage de zone
-    if (run.floor === 5) {
+    if (run.floor === 5 && !feature('monde')) {
       const idx = ZONES.findIndex(z => z.id === run.zone);
       const next = ZONES[idx + 1];
       if (next && zoneVisible(next.id) && !this.g.meta.unlocked.includes(next.id)) {

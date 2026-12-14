@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { themeById, type RoomTheme } from '../data/themes';
 import { buildGore } from './gore';
 import { buildCiteWalls } from './citeWalls';
+import { buildGate, type Gate } from './gates';
 import { archModel, centerModel, crateModel, pillarModel, propModel, propTextures, type MatKey, type Part } from './props';
 
 export interface LevelVisuals {
@@ -21,6 +22,9 @@ export interface LevelVisuals {
   dust: THREE.Points | null;
   sky: THREE.Texture | null;
   decor: Decor;
+  /** Portes murales (zones à ciel ouvert) : sortie et arrivée. */
+  exitGate?: Gate;
+  entryGate?: Gate;
   dispose(): void;
 }
 
@@ -67,7 +71,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   } else {
     // ciel de surface
     // ciel en arrière-plan de scène : jamais coupé par le plan lointain de la caméra
-    sky = track(skyTexture(zone.sky, zone.fog, seed, zone.style));
+    sky = track(skyTexture(zone.sky, zone.fog, seed, zone.style, zone.day));
     // terrain extérieur
     const outGeo = track(new THREE.PlaneGeometry(W * 6, H * 6, 40, 40));
     outGeo.rotateX(-Math.PI / 2);
@@ -120,7 +124,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   group.add(walls);
 
   // Cité : corniche massive au sommet de chaque mur, fenêtres éclairées sur les tours
-  if (zone.style === 'cite') buildCiteWalls(level, group, visibleWalls, wallHeights, wallH, zone, rng, track);
+  const citeUpdate = zone.style === 'cite' ? buildCiteWalls(level, group, visibleWalls, wallHeights, wallH, zone, rng, track) : null;
 
   // Ruche : rochers organiques en saillie le long des murs
   if (zone.style === 'ruche') {
@@ -524,9 +528,27 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const beamMat = track(new THREE.MeshBasicMaterial({ color: level.exitColor ?? 0x3dff8b, alphaMap: beamTex, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   const exitBeam = new THREE.Mesh(beamGeo, beamMat);
   exitBeam.position.y = wallH / 2;
-  exitMesh.add(pad, exitRing, exitBeam);
+  let exitGate: Gate | undefined;
+  let entryGate: Gate | undefined;
+  let ring: THREE.Mesh = exitRing;
+  let beam: THREE.Mesh = exitBeam;
+  if (level.exitDoor) {
+    // porte murale : le voyant et la lueur du passage remplacent l'anneau et le faisceau
+    exitGate = buildGate(zone.style, level.exitDoor, track, level.exitColor ?? 0x3dff8b);
+    group.add(exitGate.group);
+    ring = exitGate.status;
+    beam = exitGate.glow;
+    exitMesh.visible = false;
+  } else {
+    exitMesh.add(pad, exitRing, exitBeam);
+    animated.push({ mesh: exitRing, kind: 'spin', phase: 0 });
+  }
   group.add(exitMesh);
-  animated.push({ mesh: exitRing, kind: 'spin', phase: 0 });
+  if (level.entryDoor) {
+    entryGate = buildGate(zone.style, level.entryDoor, track, 0x8a94a6);
+    entryGate.setOpen(1);
+    group.add(entryGate.group);
+  }
 
   // --- Poussière / spores en suspension
   let dust: THREE.Points | null = null;
@@ -555,6 +577,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const blinkBase = blinkMats.map(m => m.color.clone());
   decor.update = (t, dt, eye) => {
     baseUpdate(t, dt, eye);
+    citeUpdate?.(t);
     blinkMats.forEach((m, k) => m.color.copy(blinkBase[k]).multiplyScalar(Math.sin(t * (5 + k * 1.3) + k) > 0.2 ? 1 : 0.15));
     for (const p of pulseMats) p.m.opacity = p.base * (0.75 + 0.25 * Math.sin(t * 1.6));
   };
@@ -563,8 +586,10 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     group,
     decor,
     exitMesh,
-    exitBeam,
-    exitRing,
+    exitBeam: beam,
+    exitRing: ring,
+    exitGate,
+    entryGate,
     lampAnchors,
     lampColors,
     animated,

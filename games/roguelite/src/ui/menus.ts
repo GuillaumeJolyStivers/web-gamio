@@ -1,6 +1,6 @@
 import type { Game, EndReport } from '../game/game';
 import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, type ClassId } from '../data/classes';
-import { visibleZones, zoneById, zoneVisible, type ZoneId } from '../data/zones';
+import { unlockText, visibleZones, zoneById, zoneVisible, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, ARTIFACT_SETS, artifactUpgradeCost } from '../data/artifacts';
 import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
 import { BOSSES } from '../data/bosses';
@@ -152,7 +152,7 @@ export class Menus {
       return `<button class="card zone-card ${this.selZone === z.id ? 'sel' : ''} ${ok ? '' : 'locked'}" data-zone="${z.id}" ${ok ? '' : 'disabled'} style="--c:${z.neon}">
         <div class="card-head"><b>${z.name}</b><span class="lvl">×${z.xpMult} XP</span></div>
         <small class="role">${z.subtitle}</small>
-        <p>${ok ? esc(z.lore) : '🔒 ' + esc(z.unlock)}</p>
+        <p>${ok ? esc(z.lore) : '🔒 ' + esc(unlockText(z))}</p>
         ${ok ? `<small>Record : étage ${meta.best[z.id] ?? 0}</small>` : ''}
       </button>`;
     }).join('');
@@ -783,7 +783,7 @@ export class Menus {
       }).join('');
       return `<section class="codex-zone" style="--c:${z.neon}">
         <h3>${esc(z.name)} <small>${esc(z.subtitle)}</small></h3>
-        <p class="lore">${open ? esc(z.lore) : '🔒 ' + esc(z.unlock)}</p>
+        <p class="lore">${open ? esc(z.lore) : '🔒 ' + esc(unlockText(z))}</p>
         <div class="beasts">${beasts}</div>
         <h4>Hôtes de la Dérive</h4>
         <div class="beasts">${hosts}</div></section>`;
@@ -1547,6 +1547,7 @@ export class Menus {
               <small>${pts ? `${esc(c.name)} passe niveau ${r.newLevel}` : `Prochain point dans ${need - prog.xp} XP`}</small>
             </div>
             <div class="xpbar"><div style="width:${need ? (prog.xp / need) * 100 : 100}%"></div><span>${need ? `${prog.xp} / ${need} XP` : 'max'}</span></div>
+            ${r.unlocked ? `<div class="big">Nouvelle zone <b>${esc(zoneById(r.unlocked).name)}</b></div>` : ''}
             <div class="big">Score <b>${r.score}</b>${r.best ? '<em>Nouveau record !</em>' : ''}</div>
             <div class="big">Noyaux <b class="core">+${r.cores}</b></div>
             ${arts}

@@ -480,7 +480,7 @@ export class Coop {
     g.boss = null;
     g.bossAlive = false;
     for (const t of m.enemies as EnemyTuple[]) this.makeEnemy(t, false);
-    g.hud.setObjective(g.bossAlive ? 'Éliminer le boss' : 'Trouver l\'ascenseur');
+    g.hud.setObjective(g.bossAlive ? 'Éliminer le boss' : `Trouver ${g.exitNoun()}`);
   }
 
   private makeEnemy(t: EnemyTuple, spawned: boolean) {
@@ -793,7 +793,7 @@ export class Coop {
   private startElevator() {
     const g = this.g;
     if (!g.run || g.state === 'transition' || g.state === 'choice') return;
-    g.hud.notify('Le groupe prend l\'ascenseur', '#3dff8b', 2);
+    g.hud.notify(g.level?.exitDoor ? 'Le groupe passe la porte' : 'Le groupe prend l\'ascenseur', '#3dff8b', 2);
     g.beginElevator();
   }
 

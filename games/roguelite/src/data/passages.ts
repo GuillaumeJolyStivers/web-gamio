@@ -1,0 +1,60 @@
+import type { ZoneId } from './zones';
+
+// Passages entre zones (v2.0, drapeau « monde ») : la première fois qu'un opérateur termine
+// les 25 étages d'une zone, il est extrait automatiquement et une courte scène explique,
+// archives à l'appui, pourquoi le Berceau l'envoie plus loin.
+
+export interface Passage {
+  from: ZoneId;
+  to: ZoneId | null;
+  title: string;
+  /** Répliques : [locuteur, texte]. */
+  lines: [string, string][];
+}
+
+export const PASSAGES: Passage[] = [
+  {
+    from: 'station', to: 'colonie', title: 'Cap sur Thessa-IV',
+    lines: [
+      ['varn', 'ARCHIVE est tombé. Kessler-9 ne répondra plus à personne.'],
+      ['pell', 'Son dernier fichier est daté d\'avant l\'arrivée des colons sur Thessa-IV. La Dérive n\'est pas venue de la station : elle y est montée.'],
+      ['pell', 'Les échantillons TH4-0 venaient de la colonie Aube-Grise. Elle n\'émet plus depuis trois cycles.'],
+      ['varn', 'Alors la prochaine copie descend à la surface. Préparez une capsule pour la tempête.'],
+    ],
+  },
+  {
+    from: 'colonie', to: 'ruche', title: 'Le canal 3',
+    lines: [
+      ['varn', 'Le Relais Phare est éteint. Trois canaux : la station, le siège, et un troisième.'],
+      ['pell', 'Le canal 3 n\'a pas d\'adresse. Il est pointé vers le sol, sous la colonie. Chaque paquet commence par le même en-tête : soixante-quatre impulsions.'],
+      ['pell', 'Les relevés sismiques battent toujours sous Aube-Grise. Quarante et un par minute.'],
+      ['varn', 'Le puits 7 descend sous la croûte. Vous suivrez le câble.'],
+    ],
+  },
+  {
+    from: 'ruche', to: 'cite', title: 'Le mur du forage 7',
+    lines: [
+      ['varn', 'L\'Œil ne regardait pas nos opérateurs. Il fixait le puits, plus bas.'],
+      ['pell', 'Les colonies prélevées sont identiques au micron près. Ces organismes ont été fabriqués. Et le forage 7 n\'a pas fini sa course dans la roche.'],
+      ['pell', 'Journal de l\'équipe de forage : « le mur sonnait creux ». Il y a des rues derrière. Des réverbères allumés.'],
+      ['varn', 'Une ville, sous la Ruche. La Corporation veut un de ces Cortex vivant. La prochaine Réplique passera le mur.'],
+    ],
+  },
+  {
+    from: 'cite', to: null, title: 'La réponse',
+    lines: [
+      ['varn', 'L\'Écoute ne relaie plus rien. Le signal s\'est interrompu au milieu d\'une salve.'],
+      ['pell', 'Ce qui montait du puits n\'était pas un ordre. C\'était une réponse à tout ce que la Dérive envoyait en bas, depuis des siècles.'],
+      ['pell', 'Les Bâtisseurs ne se cachaient pas de la Dérive. Ils se cachaient de ce qui l\'écoute.'],
+      ['varn', 'Archivez tout. Personne ne descend plus bas tant que la Corporation n\'a pas statué.'],
+    ],
+  },
+];
+
+export const passageFrom = (z: ZoneId) => PASSAGES.find(p => p.from === z) ?? null;
+
+/** Drapeau d'histoire : zone terminée une première fois (25 étages). */
+export const zoneDoneFlag = (z: ZoneId) => `zone:${z}:fin`;
+
+/** Dernier étage d'une zone (cinq hôtes). */
+export const ZONE_FLOORS = 25;
