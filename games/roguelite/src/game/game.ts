@@ -28,7 +28,7 @@ import { computeStats, computeRunXp, extractionBonus, grantXp, runScore } from '
 import { clearRun, emptyRunStats, saveMeta, saveRun, type MetaSave, type RunSave } from '../core/save';
 import { classWithLoadout, type ClassDef, type ClassId, type WeaponDef } from '../data/classes';
 import { COSMETICS } from '../data/achievements';
-import { zoneById, isBossFloor, floorScaling, doorZone, zoneVisible, type ZoneDef, type ZoneId } from '../data/zones';
+import { zoneById, isBossFloor, floorScaling, zoneEntry, doorZone, zoneVisible, type ZoneDef, type ZoneId } from '../data/zones';
 import { IMPLANTS, type ImplantDef } from '../data/implants';
 import { CELL, flowField, generateLevel, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { buildLevel, type LevelVisuals } from '../world/levelbuild';
@@ -682,9 +682,10 @@ export class Game {
     // ennemis
     const f = run.floor;
     const sc = floorScaling(f);
+    const entry = zoneEntry(run.zone, f);
     const affixRng = new Rng(hashSeed(run.seed, f, 'affix'));
-    const hpMult = z.difficulty * sc.hp;
-    const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg;
+    const hpMult = z.difficulty * sc.hp * entry.hp;
+    const dmgMult = Math.pow(z.difficulty, 0.75) * sc.dmg * entry.dmg;
     // coopération : l'invité reçoit les ennemis de l'hôte
     for (const s of this.coop.isGuest ? [] : lvl.spawns) {
       const bossMult = s.kind === 'boss' ? sc.boss : 1;
@@ -1433,7 +1434,8 @@ export class Game {
     const p = { x, z };
     collideCircle(this.level!, p, 0.5);
     const sc = floorScaling(this.run!.floor);
-    const e = new Enemy(kind, elite, this.zone, p.x, p.z, this.zone.difficulty * sc.hp, Math.pow(this.zone.difficulty, 0.75) * sc.dmg, -1);
+    const entry = zoneEntry(this.run!.zone, this.run!.floor);
+    const e = new Enemy(kind, elite, this.zone, p.x, p.z, this.zone.difficulty * sc.hp * entry.hp, Math.pow(this.zone.difficulty, 0.75) * sc.dmg * entry.dmg, -1);
     if (this.ev.plan.modifier?.id === 'overcharge') e.speed *= 1.25;
     if (elite && this.run!.floor >= 4) e.setAffix(AFFIX_LIST[Math.floor(Math.random() * AFFIX_LIST.length)]);
     e.alert();

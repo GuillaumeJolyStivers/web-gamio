@@ -488,3 +488,13 @@ body.cine-on #hud, body.cine-on #touch, body.cine-on #crosshair, body.cine-on #p
 #echo-sub { position: fixed; left: 50%; top: 15vh; transform: translateX(-50%); z-index: 30; max-width: min(640px, 86vw); text-align: center; font: 15px/1.45 var(--mono); color: #bff6ff; text-shadow: 0 0 8px rgba(125, 249, 255, 0.7), 0 1px 3px #000; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
 #echo-sub.on { opacity: 0.95; }
 #echo-sub b { display: block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #7df9ff; }
+
+/* avis de démarrage (sauvegarde convertie) : visible par-dessus l'écran titre */
+.boot-note {
+  position: fixed; right: 16px; bottom: 64px; z-index: 60; max-width: min(380px, calc(100vw - 32px));
+  padding: 12px 14px; background: rgba(8, 12, 20, 0.94); border: 1px solid #ffd166; border-left-width: 4px;
+  color: #e8eef7; font: 13px/1.45 Inter, system-ui, sans-serif; cursor: pointer; transition: opacity 0.6s;
+}
+.boot-note b { color: #ffd166; }
+.boot-note.out { opacity: 0; }
+.title-stats .ver { margin-left: auto; opacity: 0.45; }

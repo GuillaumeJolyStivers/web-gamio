@@ -22,7 +22,7 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - Station : Superviseur IRIS, Dr Hélène Varga, Le Quart de nuit, Contremaître Okafor, ARCHIVE.
 - Colonie : La Moissonneuse, Gouverneur Sato, Les Jumeaux Reyes, La Foreuse-Mère, Le Relais Phare.
 - Ruche : La Matrone, Ilya Moretti, L'Architecte, La Voix, L'Œil du Puits.
-- Cité Close (v2.0, `?dev=cite`) : Le Contremaître de la Brèche, La Veilleuse, Le Cortex-Archiviste,
+- Cité Close (v2.0) : Le Contremaître de la Brèche, La Veilleuse, Le Cortex-Archiviste,
   Le Maître-Maçon, L'Écoute.
 
 Combat de boss :
@@ -249,9 +249,10 @@ Surcharge, Dérive, Course contre l'hôte (boss). Sauvegardes versionnées (sch�
 Accessoires muraux avec boîtes de collision ; butin des ennemis ramassé automatiquement
 une fois la salle nettoyée.
 
-### Fondations de la v2.0 (en développement, masquées)
-Drapeaux de développement (`core/features.ts`, URL `?dev=hub,story,cite,monde` ou `?dev=all`), désactivés par défaut :
-le joueur ne voit rien tant que la 2.0 n'est pas livrée.
+### Fondations de la v2.0
+Drapeaux de fonctionnalités (`core/features.ts`) : `hub`, `story`, `cite`, `monde`, **tous actifs par défaut
+depuis la 2.0**. `?off=hub,story…` en coupe un pour comparer avec l'ancien comportement ; `?dev=…` reste
+accepté par les tests. Version affichée sur l'écran titre (`GAME_VERSION`).
 - **Sauvegarde schéma 3** : `meta.story` = drapeaux d'histoire, scènes vues, échos recueillis.
 - **Scènes** (`game/cinematic.ts`, données `data/scenes.ts`) : suites d'étapes (caméra, réplique, attente,
   son, fondu, bandes cinéma, appel, parallèle). État de jeu `cinematic` ; Échap/« Passer » saute, Espace
@@ -270,7 +271,7 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
   l'opérateur), la coopération et les options. Mort ou abandon : réveil en cuve puis rapport ; extraction :
   retour par la capsule. La coopération passe toujours par les menus.
 
-### La Cité Close (zone 4, en développement, drapeau `cite`)
+### La Cité Close (zone 4)
 - Ville verticale des Bâtisseurs sous la Ruche. Palette : ivoire d'os, bleu glacier #8fc6ff, or pâle
   #f0d9a0, lampes blanc-bleu #dfe8ff ; la Dérive y est blanche et cristalline.
 - Pas de plafond : la voûte est invisible dans le noir ; au loin, des tours éclairées (texture de ciel)
@@ -312,3 +313,21 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
 ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'élite/boss.
+
+### Équilibrage par palier (2.0)
+- **Modèle de progression** (`tests/paliers.mjs` → `tests/paliers.json`) : les 25 étages de chaque zone sont
+  générés (deux graines) pour relever ennemis, élites, PV et noyaux ; un joueur type progresse sans farmer
+  (chaque boss demande deux runs : une mort contre lui, puis une victoire suivie d'une mort deux étages plus
+  loin ; extraction automatique à l'étage 25) ; zones dans l'ordre. On en tire, pour chaque boss, le niveau
+  de classe, les artefacts trouvés et les noyaux gagnés. Niveaux attendus : Station 5 / 13 / 24 / 38 / 56,
+  Colonie 69 → 101, Ruche 116 → 153, Cité 173 → 180.
+- **Bot au mieux** (`tests/bot.mjs --palier zone:étage`) : ce niveau, points répartis, meilleurs artefacts
+  (ordre de combat : Cœur de Dérive, Plaque de Kessler, Œil de la Matrone…) améliorés avec les noyaux,
+  implants des étages précédents choisis au mieux parmi les trois proposés.
+- **Rattrapage d'entrée de zone** (`zoneEntry`, `data/zones.ts`) : on arrive dans une zone avec la puissance
+  de la précédente. Les étages du début de Colonie, Ruche et Cité sont relevés (PV ×(1 + B), dégâts
+  ×(1 + B)^0,75, B = 4,7 / 5,7 / 4,7), l'écart s'efface vers la fin de la zone (τ = 5 étages dès l'étage 5).
+  La Station n'est pas concernée. Foreuse-Mère et Maître-Maçon (gardiens de l'étage 20) allégés.
+- **Cible** : au palier prévu, le bot (qui ne saute ni n'esquive) bat le boss en 45 à 150 s de combat ; un
+  joueur qui esquive a de la marge, un joueur sous-équipé doit farmer un peu.
+

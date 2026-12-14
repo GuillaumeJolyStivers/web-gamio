@@ -1,0 +1,110 @@
+{
+ "station": {
+  "5": {
+   "level": 5,
+   "artifacts": 1,
+   "cores": 623
+  },
+  "10": {
+   "level": 13,
+   "artifacts": 6,
+   "cores": 5221
+  },
+  "15": {
+   "level": 24,
+   "artifacts": 16,
+   "cores": 18075
+  },
+  "20": {
+   "level": 38,
+   "artifacts": 32,
+   "cores": 43392
+  },
+  "25": {
+   "level": 56,
+   "artifacts": 53,
+   "cores": 91122
+  }
+ },
+ "colonie": {
+  "5": {
+   "level": 69,
+   "artifacts": 65,
+   "cores": 118549
+  },
+  "10": {
+   "level": 71,
+   "artifacts": 70,
+   "cores": 123206
+  },
+  "15": {
+   "level": 76,
+   "artifacts": 80,
+   "cores": 137102
+  },
+  "20": {
+   "level": 85,
+   "artifacts": 95,
+   "cores": 163705
+  },
+  "25": {
+   "level": 101,
+   "artifacts": 115,
+   "cores": 209982
+  }
+ },
+ "ruche": {
+  "5": {
+   "level": 116,
+   "artifacts": 127,
+   "cores": 236119
+  },
+  "10": {
+   "level": 118,
+   "artifacts": 132,
+   "cores": 240980
+  },
+  "15": {
+   "level": 122,
+   "artifacts": 140,
+   "cores": 253751
+  },
+  "20": {
+   "level": 132,
+   "artifacts": 153,
+   "cores": 278365
+  },
+  "25": {
+   "level": 153,
+   "artifacts": 172,
+   "cores": 326617
+  }
+ },
+ "cite": {
+  "5": {
+   "level": 173,
+   "artifacts": 183,
+   "cores": 353844
+  },
+  "10": {
+   "level": 174,
+   "artifacts": 187,
+   "cores": 358289
+  },
+  "15": {
+   "level": 178,
+   "artifacts": 196,
+   "cores": 369632
+  },
+  "20": {
+   "level": 180,
+   "artifacts": 209,
+   "cores": 392763
+  },
+  "25": {
+   "level": 180,
+   "artifacts": 228,
+   "cores": 436412
+  }
+ }
+}

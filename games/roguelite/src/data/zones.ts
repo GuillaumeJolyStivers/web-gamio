@@ -125,6 +125,21 @@ export const doorZone = (style: ZoneStyle) => style === 'cite' || (style === 'co
 export const BOSS_EVERY = 5;
 export const isBossFloor = (f: number) => f % BOSS_EVERY === 0;
 
+/**
+ * Rattrapage d'entrée de zone (2.0) : on arrive dans une zone avec la puissance acquise dans la
+ * précédente (niveau, artefacts au maximum), alors que la difficulté de la zone repart d'en bas.
+ * Mesuré au bot équipé au mieux pour chaque palier (tests/paliers.mjs) : les boss des étages 5 à
+ * 15 tombaient en 10 à 40 s, et les ennemis ordinaires n'entamaient plus les PV. Les étages du début
+ * de zone sont donc relevés (PV ×(1 + B), dégâts ×(1 + B)^0,75 : un coup coûte ~5–7 % des PV
+ * effectifs, comme à la Station) et l'écart s'efface vers la fin de la zone (τ = 5 étages dès l'étage 5).
+ */
+const ENTRY_BOOST: Partial<Record<ZoneId, number>> = { colonie: 4.7, ruche: 5.7, cite: 4.7 };
+
+export function zoneEntry(zone: ZoneId, f: number) {
+  const b = (ENTRY_BOOST[zone] ?? 0) * Math.exp(-(Math.max(5, f) - 5) / 5);
+  return { hp: 1 + b, dmg: Math.pow(1 + b, 0.75) };
+}
+
 /** Multiplicateurs de difficulté d'un étage (linéaire jusqu'à 10, puis exponentiel). */
 export function floorScaling(f: number) {
   const over = Math.max(0, f - 10);

@@ -12,8 +12,9 @@ import { buildAvatar } from './game/avatar';
 import { DEFAULT_OUTFIT } from './data/outfits';
 
 const meta = loadMeta();
-// nouveaux prix de l'arbre : les classes trop dépensières sont remboursées (points rendus)
-if (refundOverspent(meta).length) saveMeta(meta);
+// nouveaux prix de l'arbre : les classes trop dépensières sont rachetées au mieux, le reste remboursé
+const refunds = refundOverspent(meta);
+if (refunds.length) saveMeta(meta);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 
 let menus: Menus;
@@ -33,6 +34,17 @@ const game = new Game(canvas, meta, {
 menus = new Menus(game);
 applyHudColor(meta);
 menus.title();
+if (refunds.length) {
+  // avis visible dès l'écran titre (le HUD de jeu y est masqué) ; un clic le ferme
+  const lines = refunds.map(r => `${CLASSES.find(c => c.id === r.id)?.name ?? r.id} : ${r.kept} rangs conservés, ${r.refunded} remboursés`);
+  const el = document.createElement('div');
+  el.className = 'boot-note';
+  el.innerHTML = `<b>Arbre de compétences : nouveaux prix (2.0)</b><br>${lines.join('<br>')}<br>Les points remboursés sont à redépenser.`;
+  el.addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add('out'), 14000);
+  setTimeout(() => el.remove(), 14700);
+}
 
 // Bouton son
 const muteBtn = document.getElementById('mute')!;

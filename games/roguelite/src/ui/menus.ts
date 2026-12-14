@@ -20,7 +20,7 @@ import { TITAN_LORE, titanKey } from '../data/titan';
 import { OUTFIT_COLORS, OUTFIT_PIECES, SLOTS, DEFAULT_OUTFIT, pieceState, type Slot } from '../data/outfits';
 import { WardrobePreview } from './wardrobe';
 import type { Stats } from '../core/stats';
-import { feature } from '../core/features';
+import { feature, GAME_VERSION } from '../core/features';
 import { CHARACTERS, CHRONOLOGY, PLACES, entryOpen, type ChronicleEntry } from '../data/chronicle';
 import { echoesOf } from '../data/echoes';
 import { SCENES } from '../data/scenes';
@@ -1376,6 +1376,7 @@ export class Menus {
           <span>Meilleur score <b>${meta.bestScore}</b></span>
           <span>Noyaux <b class="core">${meta.cores}</b></span>
           <span>Répliques <b>${meta.runs}</b></span>
+          <span class="ver">v${GAME_VERSION}</span>
         </div>
         <p class="controls-hint">ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · F : interagir · Échap : pause</p>
       </div>`, 'title');

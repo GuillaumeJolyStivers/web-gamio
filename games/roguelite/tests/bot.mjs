@@ -3,11 +3,17 @@
 //   node scripts/build-site.mjs && npx http-server _site -p 8080 -s   (à la racine du dépôt)
 //   node games/roguelite/tests/bot.mjs [--url URL] [--class sentinelle] [--zone station]
 //        [--level 5] [--floors 10] [--minutes 25] [--runs 1] [--zip off] [--start 1]
+//        [--palier station:10] [--spec 0|1] [--loadout base|alt]
+//
+// --palier zone:étage : personnage équipé au mieux pour ce palier (tests/paliers.json, voir
+// paliers.mjs) : niveau attendu, points répartis, meilleurs artefacts trouvés et améliorés avec
+// les noyaux gagnés, implants des étages précédents choisis au mieux ; la run commence à l'étage.
 //
 // Le bot navigue avec un champ de distances (BFS), vise l'ennemi visible le plus proche,
 // utilise sa capacité, ramasse les objets et prend la sortie. La simulation avance à pas
 // fixes de 1/60 s, indépendamment du rendu. Code de sortie 1 en cas d'erreur console.
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -32,15 +38,53 @@ const opts = {
   zip: args.zip !== 'off',
   debug: args.debug === '1',
   start: Number(args.start ?? 1),
+  spec: Number(args.spec ?? 0),
+  loadout: args.loadout ?? 'base',
+  artifacts: null,
 };
+
+// artefacts par ordre d'intérêt au combat (le joueur « au mieux » garde et améliore ceux-ci d'abord)
+const ART_PRIO = ['coeur', 'plaque', 'oeil', 'graine', 'sangsue', 'sablier', 'lentille', 'carapace', 'larme', 'talisman', 'serment', 'cristal', 'pile', 'fragment', 'batterie', 'boucle', 'eclat', 'relais', 'condensateur', 'gyro', 'ceinture', 'musette', 'canon', 'oracle', 'aimant'];
+if (args.palier) {
+  const [zone, floor] = args.palier.split(':');
+  const table = JSON.parse(readFileSync(new URL('./paliers.json', import.meta.url), 'utf8'));
+  const row = table[zone][Math.min(25, Math.ceil(Number(floor) / 5) * 5)];
+  const lv = {};
+  for (let k = 0; k < row.artifacts; k++) {
+    const miss = ART_PRIO.find(a => !lv[a]);
+    if (miss) lv[miss] = 1;
+    else {
+      const up = ART_PRIO.find(a => lv[a] < 5);
+      if (!up) break;
+      lv[up]++;
+    }
+  }
+  let c = row.cores;
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const a of ART_PRIO) {
+      const cost = Math.round(40 * Math.pow(lv[a] ?? 0, 1.7));
+      if (lv[a] && lv[a] < 5 && c >= cost) { c -= cost; lv[a]++; changed = true; }
+    }
+  }
+  Object.assign(opts, { zone, start: Number(floor), level: row.level, artifacts: lv });
+  if (args.floors === undefined) opts.floors = opts.start;
+  console.log(`palier ${zone}:${floor} → niv. ${row.level}, artefacts ${Object.entries(lv).map(([a, l]) => a + l).join(' ')}`);
+}
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 const errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('console', m => { if (m.type() === 'log' && m.text().startsWith('stats:')) console.log(m.text()); });
 page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
 await page.goto(url);
 await page.waitForFunction(() => window.__game);
+await page.evaluate(() => {
+  // implants par ordre d'intérêt au combat
+  const PRIO = ['dmg', 'hp', 'armor', 'dodge', 'regen', 'leech', 'rate', 'shield', 'crit', 'critdmg', 'vamp', 'cd', 'boom', 'chain', 'chainkill', 'pierce', 'reload', 'mag', 'speed', 'greed'];
+  window.__bestImplant = opts => (opts.length ? [...opts].sort((a, b) => PRIO.indexOf(a.id) - PRIO.indexOf(b.id))[0].id : null);
+});
 
 let failed = false;
 for (let r = 0; r < opts.runs; r++) {
@@ -56,7 +100,9 @@ for (let r = 0; r < opts.runs; r++) {
     const prog = g.meta.classes[o.cls];
     prog.level = o.level;
     prog.ranks = {};
-    prog.spec = o.level >= 3 ? 0 : -1;
+    prog.spec = o.level >= 3 ? o.spec : -1;
+    prog.loadout = o.loadout;
+    if (o.artifacts) g.meta.artifacts = { ...o.artifacts };
     g.meta.unlocked = ['station', 'colonie', 'ruche', 'cite'];
     g.meta.settings.ziplines = o.zip;
     return { ok: true };
@@ -74,8 +120,18 @@ for (let r = 0; r < opts.runs; r++) {
     g.startRun(o.cls, o.zone);
     if (o.seed !== null) g.run.seed = o.seed;
     // --start N : commence directement à l'étage N (ex. 5 pour un boss)
-    if (o.start > 1) g.run.floor = o.start;
+    if (o.start > 1) {
+      // implants des étages précédents, choisis au mieux parmi les trois proposés
+      if (o.artifacts) for (let f = 1; f < o.start; f++) {
+        g.run.floor = f;
+        const id = window.__bestImplant(g.implantOptions());
+        if (id) g.run.implants[id] = (g.run.implants[id] ?? 0) + 1;
+      }
+      g.run.floor = o.start;
+    }
     if (o.seed !== null || o.start > 1) g.loadFloor();
+    const st = g.stats;
+    console.log(`stats: PV ${st.maxHp}, armure ${Math.round(st.armor * 100)} %, bouclier ${st.shieldMax}, régén ${st.regen.toFixed(1)}/s, vol de vie ${Math.round(st.lifesteal * 100)} %, esquive ${Math.round(st.dodge * 100)} %, dégâts ×${st.damage.toFixed(2)}, crit ${Math.round(st.critChance * 100)} %`);
   }, opts);
 
   const stats = await page.evaluate(o => new Promise(resolve => {
@@ -102,7 +158,9 @@ for (let r = 0; r < opts.runs; r++) {
     // dégâts du boss par schéma (en cours au moment du coup)
     const byPat = {};
     const dmgOrig = g.combat.damagePlayer.bind(g.combat);
+    let rawFloor = 0;
     g.combat.damagePlayer = (d, at, src, ...rest) => {
+      rawFloor += d * (1 - g.stats.armor); // encaissé, bouclier compris (hors esquive)
       const b = g.enemies.find(e => e.kind === 'boss' && e.name === src);
       if (b) { const k = b.recent[0] ?? '?'; byPat[k] = (byPat[k] ?? 0) + d; }
       return dmgOrig(d, at, src, ...rest);
@@ -111,8 +169,9 @@ for (let r = 0; r < opts.runs; r++) {
       for (let n = 0; n < 600; n++) {
         if (g.state === 'choice') {
           const opt = g.implantOptions();
-          g.chooseImplant(opt.length ? opt[0].id : null);
-          log.push(`étage ${g.run.floor - 1} fini à ${Math.round(simTime)} s, PV ${Math.round(g.p.hp)}`);
+          g.chooseImplant(window.__bestImplant(opt));
+          log.push(`étage ${g.run.floor - 1} fini à ${Math.round(simTime)} s, PV ${Math.round(g.p.hp)}, encaissé ${Math.round(rawFloor)} (PV max ${Math.round(g.stats.maxHp)} + bouclier ${Math.round(g.stats.shieldMax)})`);
+          rawFloor = 0;
         }
         if (!g.run || g.state === 'menu') {
           return resolve({ ended: true, log, simTime, dmgBy: lastStats && lastStats.dmgBy, boss: bossName && { name: bossName, pct: bossPct, t: Math.round(bossT), byPat } });

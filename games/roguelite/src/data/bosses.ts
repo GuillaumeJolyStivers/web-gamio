@@ -141,7 +141,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'foreuse', zone: 'colonie', name: 'La Foreuse-Mère', title: 'Le forage 7', model: 'driller',
-    patterns: ['burrow', 'charge', 'rain', 'blades', 'burrow', 'mortar', 'quake', 'dash'], hp: 1.2, speed: 1, minions: ['heavy', 'rusher'], color: '#ff7b2e',
+    patterns: ['burrow', 'charge', 'rain', 'blades', 'burrow', 'mortar', 'quake', 'dash'], hp: 0.85, speed: 1, minions: ['heavy', 'rusher'], color: '#ff7b2e',
     intro: 'La machine qui a percé la croûte et réveillé ce qui dormait dessous.',
     lore: 'La foreuse géante du forage 7. À 2 300 mètres, elle a percé une cavité chaude et humide. C\'est là qu\'a eu lieu le premier contact.',
     tip: 'S\'enfonce dans le sol et ressurgit sous vos pieds, pilonne l\'arène et charge. Surveillez les cercles au sol.',
@@ -263,7 +263,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'macon', zone: 'cite', name: 'Le Maître-Maçon', title: 'Il a muré la ville avec son peuple', model: 'macon',
-    patterns: ['rain', 'charge', 'mortar', 'blades', 'ring', 'rain', 'quake', 'wall', 'dash'], hp: 1.2, speed: 0.85, minions: ['heavy', 'shielder'], color: '#f0d9a0',
+    patterns: ['rain', 'charge', 'mortar', 'blades', 'ring', 'rain', 'quake', 'wall', 'dash'], hp: 0.7, speed: 0.85, minions: ['heavy', 'shielder'], color: '#f0d9a0',
     intro: 'Le dernier maçon de la Cité est encore à l\'ouvrage. Le mur n\'est pas fini.',
     lore: 'Quand la Dérive a retourné leur peuple, les derniers maçons ont scellé les niveaux supérieurs de l\'intérieur. Lui a posé la dernière pierre.',
     tip: 'Fait tomber des blocs (cercles au sol), charge et frappe en arc avec son marteau. Les Colosses de façade le protègent ; bougez entre les impacts.',

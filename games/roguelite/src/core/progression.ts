@@ -74,17 +74,30 @@ export function resetTree(meta: MetaSave, classId: ClassId) {
 }
 
 /**
- * Sauvegardes antérieures à la hausse des prix : une classe qui a dépensé plus de points qu'elle
- * n'en possède est remboursée (arbre remis à zéro, points rendus). Renvoie les classes concernées.
+ * Sauvegardes antérieures à la hausse des prix (v1.x → 2.0) : une classe qui a dépensé plus de
+ * points qu'elle n'en possède voit son arbre racheté aux nouveaux prix, rang par rang dans l'ordre
+ * de l'arbre, tant que le budget le permet ; le reste est remboursé. Renvoie, par classe concernée,
+ * les rangs conservés et les rangs remboursés.
  */
-export function refundOverspent(meta: MetaSave): ClassId[] {
-  const out: ClassId[] = [];
+export function refundOverspent(meta: MetaSave): { id: ClassId; kept: number; refunded: number }[] {
+  const out: { id: ClassId; kept: number; refunded: number }[] = [];
   for (const id of Object.keys(meta.classes) as ClassId[]) {
-    if (!classById(id)) continue;
-    if (availablePoints(meta, id) < 0) {
-      resetTree(meta, id);
-      out.push(id);
+    const cls = classById(id);
+    if (!cls) continue;
+    if (availablePoints(meta, id) >= 0) continue;
+    const old = { ...meta.classes[id].ranks };
+    const total = Object.values(old).reduce((a, b) => a + b, 0);
+    resetTree(meta, id);
+    // rachat : passes successives (les prérequis d'abord), sans dépasser les anciens rangs
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const node of cls.tree) {
+        const prog = meta.classes[id];
+        if ((prog.ranks[node.id] ?? 0) < (old[node.id] ?? 0) && buyNode(meta, id, node)) changed = true;
+      }
     }
+    const kept = Object.values(meta.classes[id].ranks).reduce((a, b) => a + b, 0);
+    out.push({ id, kept, refunded: total - kept });
   }
   return out;
 }

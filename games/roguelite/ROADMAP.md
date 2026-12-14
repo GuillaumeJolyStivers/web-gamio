@@ -214,7 +214,7 @@ Mise en ligne de la branche à mi-parcours de la 2.0, pour tester le Berceau sur
 - Caché derrière `?dev=hub` (et `?dev=story`) : le Berceau, ses personnages et ses scènes ; visage de Varn
   comparable avec `&varn=0|1|2`.
 
-### v2.0 — Le Berceau et la Cité · *plan de route*
+### v2.0 — Le Berceau et la Cité · *prête (étape 7 terminée), mise en ligne sur demande*
 
 **Objectif.** Deux grosses nouveautés livrées ensemble, appuyées par une expansion du lore :
 1. **Le Berceau**, un hub 3D navigable qui remplace les menus et porte des mises en scène narratives.
@@ -543,10 +543,31 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
   Titan, finale avec alerte, arrivée dans la Cité, archives et relecture ; régressions Berceau, coop,
   bot. Aucune erreur console.
 
-#### Étape 7 — Intégration, QA, sortie
-- Équilibrage au bot, sauvegardes des anciennes versions vers la 2.0.
-- Playwright sur le Berceau et la Cité, coopération.
-- Bible, DESIGN et ROADMAP complets, captures. Mise en ligne de la 2.0.
+#### Étape 7 — Intégration, QA, sortie · *terminée (reste la mise en ligne)*
+- **Fonctions 2.0 actives par défaut** : Berceau, histoire, Cité, monde ouvert (`?off=…` pour en couper une).
+  « v2.0 » sur l'écran titre.
+- **Équilibrage par palier** (voir DESIGN, « Équilibrage par palier ») :
+  - modèle de progression `tests/paliers.mjs` : niveau, artefacts et noyaux attendus à chaque boss ;
+  - bot `--palier zone:étage` équipé au mieux pour ce palier (niveau, arbre, meilleurs artefacts améliorés
+    avec les noyaux, meilleurs implants proposés), plus `--spec` et `--loadout` ;
+  - 80 combats de boss (4 zones × 5 boss × 4 classes) : la Station était juste (bot vainqueur 18 fois sur
+    20, 33 à 172 s) ; Colonie, Ruche et Cité trop faciles en début de zone (boss abattus en 9 à 60 s, ennemis
+    ordinaires sans danger) → **rattrapage d'entrée de zone** (PV ×5,7 à ×6,7 et dégâts ×3,7 à ×4,2 à
+    l'entrée, effacés vers l'étage 25) ; Foreuse-Mère et Maître-Maçon allégés (étage 20 trop long) ;
+  - après réglage : boss vaincus en 45 à 130 s le plus souvent (29 à 225 s selon la classe ; l'Ingénieur
+    et sa tourelle sont les plus rapides, le Juggernaut le plus lent) ; bot vainqueur 71 fois sur 72 sur les
+    étages 5 à 20 (le seul échec : Maître-Maçon à 1 %) ;
+  - étages ordinaires : le bot encaisse (bouclier compris) 15 à 110 % de sa réserve PV + bouclier par étage
+    en début de Colonie et de Cité, contre 0 à 80 % à la Station (compteur `encaissé` du bot).
+- **Sauvegardes** : une sauvegarde de la v1.10 (construite depuis `main`) s'ouvre sans perte dans la 2.0
+  (niveaux, XP, artefacts, noyaux, zones, réglages, touches, run en cours à reprendre). L'arbre de
+  compétences, dont les prix ont changé, n'est plus remis à zéro : les anciens rangs sont rachetés aux
+  nouveaux prix tant que le budget le permet (27 sur 35 pour un Sentinelle niv. 40), le reste est
+  remboursé, avec un avis sur l'écran titre.
+- **QA Playwright** sans drapeau : prologue et tutoriel, retours de mort et jalons, contamination, finale,
+  archives de scènes, arrivée dans la Cité, missions Cortex et Archiviste, coopération (Station et Cité),
+  mobile (écran titre, Berceau au doigt, Cité) : aucune erreur console.
+- Bot : passe les cinématiques, affiche les statistiques du personnage.
 
 **Points à corriger** (signalés en jeu)
 - [x] **Station orbitale : éléments extérieurs qui flottent dans le vide.** *(corrigé)* Vus par les vitres et depuis
