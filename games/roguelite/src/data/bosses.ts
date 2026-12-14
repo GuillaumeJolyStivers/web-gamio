@@ -232,7 +232,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« On a entendu un écho. Un écho, dans du granit plein. »', '« Perce, j\'ai dit. Perce ! Il y a de la lumière de l\'autre côté ! »'],
     archive: {
       title: 'Journal de forage — puits 7, passe 212',
-      text: 'Profondeur 9 214 m. Le trépan a traversé 40 cm de granit et débouché dans le vide. Le mur sonnait creux. Derrière, il y avait des rues. Pavées. Éclairées. Mes gars voulaient remonter. J\'ai fait élargir. C\'est moi qui ai dit qu\'une ville, c\'était une prime.',
+      text: 'Profondeur 2 304 m. Le trépan a traversé 40 cm de granit et débouché dans le vide. Le mur sonnait creux. Derrière, il y avait des rues. Pavées. Éclairées. Mes gars voulaient remonter. J\'ai fait élargir. C\'est moi qui ai dit qu\'une ville, c\'était une prime.',
     },
   },
   {

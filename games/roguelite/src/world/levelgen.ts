@@ -94,6 +94,8 @@ export interface Level {
   /** Zones à ciel ouvert : on sort par une porte (et on arrive par une autre) au lieu d'un ascenseur. */
   exitDoor?: DoorFace;
   entryDoor?: DoorFace;
+  /** Points des murs déjà encombrés (accessoires, consoles) : la narration évite de s'y poser. */
+  wallClutter?: { x: number; z: number }[];
 }
 
 /** Porte percée dans un mur : centre de la face, normale vers le mur (sortie de la salle). */

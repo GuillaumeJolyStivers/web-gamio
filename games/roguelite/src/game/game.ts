@@ -118,6 +118,7 @@ import { Doors } from './doors';
 import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { CiteMission } from './citeMission';
+import { Narrative } from './narrative';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
 import { ROOM_THEMES } from '../data/themes';
 import { quartierFor } from '../data/cite';
@@ -200,6 +201,7 @@ export class Game {
   threats: Threats;
   ev = new RunEvents(this);
   mission = new CiteMission(this);
+  narrative = new Narrative(this);
   arsenal = new Arsenal(this);
   grenades = new Grenades(this);
   hazards = new Hazards(this);
@@ -576,6 +578,7 @@ export class Game {
     this.tutorial.clear();
     this.ev.clear();
     this.mission.clear();
+    this.narrative.clear();
     this.grenades.clear();
     this.hazards.clear();
     this.doors.clear();
@@ -697,6 +700,7 @@ export class Game {
     }
     this.ev.setup();
     this.mission.setup();
+    this.narrative.setup();
     this.doors.setup();
     if (run.hub) {
       this.berceau = new Berceau(this, this.hubArrival);
@@ -1558,6 +1562,7 @@ export class Game {
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
       this.mission.update(dt);
+      this.narrative.update();
       if (this.passage && (this.passage.t -= dt) <= 0 && this.state === 'playing') this.playPassage();
       this.echoes.update(dt);
       this.berceau?.update(dt);

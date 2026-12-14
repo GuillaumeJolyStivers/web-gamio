@@ -487,6 +487,26 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - Chaque zone sème des indices sur la Cité et sur les fabricants.
 - *Fin* : au moins 2 éléments narratifs par étage, sans nuire à la lisibilité du combat.
 
+**Réalisé (derrière `?dev=story`) :**
+- **Échos** (`data/echoes.ts`) : 7 par zone (28), fidèles au canon, chacun avec un indice (glyphes sous la
+  peinture de TH4-0, fichier de l'ARCHIVE antérieur aux colons, passe 212 du forage 7, signal de 64
+  impulsions, souvenirs « montés par le puits »…). Silhouettes bâtisseuses (≈ 2,6 m, crâne allongé) dans la
+  Cité. Un écho ne se rejoue pas tant qu'un ennemi actif est à moins de 14 m.
+- **Vignettes** (`world/vignettes.ts`) : kit d'éléments étendu et 9 à 10 compositions par zone, choisies
+  selon le thème de la salle (agent Sonnet 5.5, relu).
+- **Inscriptions** (`data/inscriptions.ts`) : marquages de la Corporation (pochoir), graffitis (liseré
+  sombre, coulures) et glyphes des Bâtisseurs. Six « phrases » de glyphes récurrentes d'une zone à l'autre
+  (TH4-0, colons infectés, Ruche, Cité) ; chaque glyphe vu de près compte, et le sens se révèle au codex
+  par paliers (2, 5, 9, 14, 20, 28 glyphes relevés).
+- **Journaux** : 10 par zone (40), dont les indices sur la Cité et sur ce que savait la Corporation.
+- **Codex** (`data/chronicle.ts`) : chronologie (12 jalons), personnages (12), lieux (8), échos et glyphes,
+  chaque entrée débloquée par l'une de ses sources (archive d'hôte, écho, journal, zone, drapeau).
+- **Placement** (`game/narrative.ts`) : par étage, 1 à 2 vignettes, 2 à 4 inscriptions et un écho (d'abord
+  ceux pas encore recueillis), sur des murs dégagés, loin des sorties, des salles spéciales, des pads et des
+  accessoires. Tiré de la graine de l'étage (même décor en coopération). Mesuré : 2 à 6 éléments par
+  étage sur 36 étages tests, aucun étage sous 2.
+- Archive du Contremaître corrigée : 2 304 m (le forage 7 perce le Rempart à 2 300 m, canon).
+
 #### Étape 6 — Mises en scène narratives
 - Cinématiques dans le moteur : plans et mouvements de caméra, personnages animés, éclairage, musique,
   sous-titres. Les personnages non joueurs parlent ; les opérateurs (le joueur) restent muets.

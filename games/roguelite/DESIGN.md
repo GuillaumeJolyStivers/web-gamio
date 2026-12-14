@@ -265,6 +265,15 @@ le joueur ne voit rien tant que la 2.0 n'est pas livrée.
   ivoire, basalte veiné, or pâle ; lueur bleu glacier qui s'allume avant l'attaque.
 - Missions de la Corporation (`game/citeMission.ts`), affichées en « Ordre : » sous l'objectif.
 
+### Narration environnementale (v2.0, drapeau `story`)
+- Par étage (`game/narrative.ts`) : 1–2 vignettes, 2–4 inscriptions, un écho ; murs dégagés, à l'écart des
+  sorties, salles spéciales, pads et accessoires (`level.wallClutter`). Graine de l'étage.
+- Échos : hologrammes (avatars ou silhouettes bâtisseuses) qui rejouent un souvenir quand on approche, hors
+  combat ; recueillis au codex.
+- Glyphes : alphabet de 12 signes, 6 phrases récurrentes ; déchiffrement par paliers de glyphes relevés.
+- Codex : chronologie, personnages, lieux, échos, glyphes en tête ; puis bestiaire, journaux, Titan,
+  artefacts.
+
 ### Monde v2.0 (drapeau `monde`)
 - Zones à ciel ouvert (colonie, Cité) : sortie et arrivée par des portes murales (`world/gates.ts`).
 - Cycle jour/nuit par étage (`data/daytime.ts`) : matin, midi, après-midi, début de soirée, nuit.

@@ -91,16 +91,68 @@ export function holoFaceMaterial(color: string, shade = 1, back = 0.12, alpha = 
   });
 }
 
+/** Silhouette rejouée : opérateur / humain (avatar) ou Bâtisseur. */
+type Figure = { root: THREE.Object3D; body: THREE.Object3D; arms: THREE.Object3D[]; dispose(): void };
+
 interface Placed {
   def: EchoDef;
   group: THREE.Group;
-  figures: AvatarModel[];
+  figures: Figure[];
   mat: THREE.ShaderMaterial;
   x: number;
   z: number;
   state: 'idle' | 'playing' | 'fading' | 'done';
   t: number;
   line: number;
+}
+
+/**
+ * Bâtisseur en hologramme : plus grand qu'un humain (≈ 2,6 m), jambes et bras trop longs,
+ * cou étiré, crâne allongé vers l'arrière. Géométrie simple, colorée par le matériau d'écho.
+ */
+function builderFigure(pose?: 'stand' | 'kneel' | 'fallen'): Figure {
+  const geos: THREE.BufferGeometry[] = [];
+  const g = <T extends THREE.BufferGeometry>(x: T) => (geos.push(x), x);
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const kneel = pose === 'kneel';
+  const hip = kneel ? 0.75 : 1.25;
+  for (const s of [-1, 1]) {
+    const leg = new THREE.Mesh(g(new THREE.CylinderGeometry(0.07, 0.05, 1.3, 6)));
+    leg.position.set(s * 0.16, kneel ? 0.35 : hip - 0.62, kneel ? 0.25 : 0);
+    if (kneel) leg.rotation.x = s > 0 ? Math.PI / 2.2 : 0.4;
+    body.add(leg);
+  }
+  const torso = new THREE.Mesh(g(new THREE.CylinderGeometry(0.2, 0.13, 0.95, 6)));
+  torso.position.y = hip + 0.45;
+  torso.scale.z = 0.6;
+  body.add(torso);
+  const neck = new THREE.Mesh(g(new THREE.CylinderGeometry(0.04, 0.05, 0.32, 5)));
+  neck.position.set(0, hip + 1.06, 0.02);
+  body.add(neck);
+  const head = new THREE.Mesh(g(new THREE.SphereGeometry(0.15, 8, 6)));
+  head.scale.set(0.8, 1.05, 1.7);
+  head.position.set(0, hip + 1.3, -0.08);
+  head.rotation.x = -0.35;
+  body.add(head);
+  const arms: THREE.Object3D[] = [];
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(s * 0.25, hip + 0.86, 0);
+    const upper = new THREE.Mesh(g(new THREE.CylinderGeometry(0.045, 0.035, 1.25, 5)));
+    upper.position.y = -0.62;
+    arm.add(upper);
+    const hand = new THREE.Mesh(g(new THREE.ConeGeometry(0.05, 0.22, 4)));
+    hand.position.y = -1.32;
+    hand.rotation.x = Math.PI;
+    arm.add(hand);
+    arm.rotation.z = s * 0.08;
+    body.add(arm);
+    arms.push(arm);
+  }
+  if (pose === 'fallen') body.rotation.x = -Math.PI / 2.1;
+  return { root, body, arms, dispose: () => geos.forEach(x => x.dispose()) };
 }
 
 export class Echoes {
@@ -131,9 +183,9 @@ export class Echoes {
     if (!def) return false;
     const mat = holoMaterial(def.color ?? '#7df9ff', 0.12);
     const group = new THREE.Group();
-    const figures: AvatarModel[] = [];
+    const figures: Figure[] = [];
     for (const f of def.figures) {
-      const m = buildAvatar(DEFAULT_OUTFIT(), '#7df9ff');
+      const m: Figure = f.kind === 'batisseur' ? builderFigure(f.pose) : buildAvatar(DEFAULT_OUTFIT(), '#7df9ff');
       m.root.traverse(o => {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh) mesh.material = mat;
@@ -142,7 +194,7 @@ export class Echoes {
       m.root.rotation.y = f.ry ?? 0;
       m.root.scale.setScalar(f.scale ?? 1);
       // souvenir de l'équipage : sans arme, posture du moment rejoué
-      m.pose(f.pose === 'kneel' ? 'kneel' : f.pose === 'fallen' ? 'fallen' : 'attention');
+      if (f.kind !== 'batisseur') (m as AvatarModel).pose(f.pose === 'kneel' ? 'kneel' : f.pose === 'fallen' ? 'fallen' : 'attention');
       group.add(m.root);
       figures.push(m);
     }
@@ -160,9 +212,11 @@ export class Echoes {
       e.t += dt;
       e.mat.uniforms.uTime.value = g.time;
       const near = Math.hypot(p.x - e.x, p.z - e.z) < (e.def.radius ?? 3.5);
+      // pas de souvenir rejoué en plein combat : il attend que les ennemis proches soient tombés
+      const calm = e.state !== 'idle' || !g.enemies.some(en => !en.dead && en.active && Math.hypot(en.pos.x - p.x, en.pos.z - p.z) < 14);
       if (e.state === 'idle') {
         e.mat.uniforms.uAlpha.value = 0.1 + 0.06 * Math.sin(g.time * 5 + e.x);
-        if (near) {
+        if (near && calm) {
           e.state = 'playing';
           e.t = 0;
           e.line = -1;

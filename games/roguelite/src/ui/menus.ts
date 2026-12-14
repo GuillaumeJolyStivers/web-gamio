@@ -21,6 +21,9 @@ import { OUTFIT_COLORS, OUTFIT_PIECES, SLOTS, DEFAULT_OUTFIT, pieceState, type S
 import { WardrobePreview } from './wardrobe';
 import type { Stats } from '../core/stats';
 import { feature } from '../core/features';
+import { CHARACTERS, CHRONOLOGY, PLACES, entryOpen, type ChronicleEntry } from '../data/chronicle';
+import { echoesOf } from '../data/echoes';
+import { GLYPH_CHARS, GLYPH_SENTENCES } from '../data/inscriptions';
 import type { HubSpace } from '../game/hub';
 
 const screen = document.getElementById('screen')!;
@@ -800,10 +803,42 @@ export class Menus {
       ? `<div class="beast" style="--c:#ff6b3d"><b>${esc(t.title)}</b><p>${esc(t.text)}</p></div>`
       : `<div class="beast locked"><b>???</b><small>${esc(t.hint)}</small></div>`).join('');
     const titanCount = TITAN_LORE.filter(t => (meta.logs ?? []).includes(titanKey(t.id))).length;
-    return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et les hôtes de la Dérive, et en trouvant les artefacts. La Dérive est une infection micro-organique dont les colonies communiquent par signaux électriques : elles lisent et contrôlent leurs hôtes, et pilotent les machines. Chaque hôte vaincu livre une archive.</p>${zones}
-      <section class="codex-zone" style="--c:#25d8ff"><h3>Journaux des terminaux <small>${logCount}/15</small></h3><div class="beasts">${logs || '<p class="hint">Lisez les terminaux trouvés pendant les runs.</p>'}</div></section>
+    return `<h2>Codex</h2><p class="hint">Les entrées se débloquent en rencontrant les ennemis et les hôtes de la Dérive, et en trouvant les artefacts. La Dérive est une infection micro-organique dont les colonies communiquent par signaux électriques : elles lisent et contrôlent leurs hôtes, et pilotent les machines. Chaque hôte vaincu livre une archive.</p>
+      ${feature('story') ? this.storyCodexHtml() : ''}${zones}
+      <section class="codex-zone" style="--c:#25d8ff"><h3>Journaux des terminaux <small>${logCount}/${visibleZones().reduce((n, z) => n + LOGS[z.id].length, 0)}</small></h3><div class="beasts">${logs || '<p class="hint">Lisez les terminaux trouvés pendant les runs.</p>'}</div></section>
       <section class="codex-zone" style="--c:#ff6b3d"><h3>Programme Titan <small>${titanCount}/${TITAN_LORE.length}</small></h3><div class="beasts">${titan}</div></section>
       <section class="codex-zone" style="--c:#ff4fd8"><h3>Archives des artefacts</h3><div class="beasts">${arts || '<p class="hint">Aucun artefact découvert.</p>'}</div></section>`;
+  }
+
+  /** Codex v2.0 : chronologie, personnages, lieux, échos recueillis, glyphes relevés. */
+  private storyCodexHtml() {
+    const meta = this.game.meta;
+    const list = (title: string, color: string, entries: ChronicleEntry[], numbered = false) => {
+      const open = entries.filter(e => entryOpen(meta, e)).length;
+      const cards = entries.map((e, k) => entryOpen(meta, e)
+        ? `<div class="beast" style="--c:${color}"><b>${numbered ? `${k + 1}. ` : ''}${esc(e.title)}</b><small class="kind">${esc(e.tag)}</small><p>${esc(e.text)}</p></div>`
+        : `<div class="beast locked"><b>${numbered ? `${k + 1}. ` : ''}???</b><small>${esc(e.tag)}</small></div>`).join('');
+      return `<section class="codex-zone" style="--c:${color}"><h3>${title} <small>${open}/${entries.length}</small></h3><div class="beasts">${cards}</div></section>`;
+    };
+    const got = meta.story.echoes;
+    const echoes = visibleZones().flatMap(z => echoesOf(z.id).map(e => ({ z, e })));
+    const echoCards = echoes.map(({ z, e }) => got.includes(e.id)
+      ? `<div class="beast" style="--c:${e.color ?? '#7df9ff'}"><b>${esc(e.title)}</b><small class="kind">${esc(z.name)}</small><p>${e.lines.map(l => `<i>${esc(l.who)}</i> — ${esc(l.text)}`).join('<br>')}</p></div>`
+      : `<div class="beast locked"><b>???</b><small>Écho — ${esc(z.name)}</small></div>`).join('');
+    const nGlyph = meta.story.flags.glyphes ?? 0;
+    const glyphCards = GLYPH_SENTENCES.map(gs => {
+      const seen = !!meta.story.flags[`glyphe:${gs.id}`];
+      const read = seen && nGlyph >= gs.reveal;
+      const signs = gs.glyphs.map(k => GLYPH_CHARS[k]).join(' ');
+      return seen
+        ? `<div class="beast" style="--c:#f0d9a0"><b class="glyphs">${signs}</b><small class="kind">${read ? 'Déchiffré' : `Sens à ${gs.reveal} glyphes relevés`}</small><p>${read ? esc(gs.meaning) : '…'}</p></div>`
+        : '<div class="beast locked"><b>???</b><small>Phrase non relevée</small></div>';
+    }).join('');
+    return `${list('Chronologie', '#9fb4d8', CHRONOLOGY, true)}
+      ${list('Personnages', '#ffc27a', CHARACTERS)}
+      ${list('Lieux', '#7dffc4', PLACES)}
+      <section class="codex-zone" style="--c:#7df9ff"><h3>Échos de la Dérive <small>${echoes.filter(x => got.includes(x.e.id)).length}/${echoes.length}</small></h3><div class="beasts">${echoCards}</div></section>
+      <section class="codex-zone" style="--c:#f0d9a0"><h3>Glyphes des Bâtisseurs <small>${nGlyph} relevé${nGlyph > 1 ? 's' : ''}</small></h3><p class="hint">Les mêmes signes reviennent d'une zone à l'autre. Plus on en relève, plus le sens se dessine.</p><div class="beasts">${glyphCards}</div></section>`;
   }
 
   private artifactsHtml() {

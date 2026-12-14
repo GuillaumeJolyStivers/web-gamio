@@ -263,6 +263,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     // pas d'accessoire sur un pad de tyrolienne
     if ((level.ziplines ?? []).some(z => [z.a, z.b].some(e => Math.hypot(e.x - (f.x + f.nx * 2), e.z - (f.z + f.nz * 2)) < 1))) continue;
     placeModel(`w:${m}`, () => propModel(m, wallH), th, { x: f.x, z: f.z, rotY: f.rotY });
+    (level.wallClutter ??= []).push({ x: f.x, z: f.z });
     // collision : emprise au sol des accessoires qui dépassent du mur (lits, casiers, bacs…)
     if (!footprint.has(m)) {
       const box = new THREE.Box3();
@@ -468,6 +469,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
         if (side === 3 && cellAt(level, i + 1, j) === Cell.Wall) deco.push({ x: cx + CELL / 2 - 0.45, z: cz, rotY: -Math.PI / 2 });
       }
     }
+    for (const d of deco) (level.wallClutter ??= []).push({ x: d.x, z: d.z });
     if (deco.length) {
       let geo: THREE.BufferGeometry;
       let screenGeo: THREE.BufferGeometry;
