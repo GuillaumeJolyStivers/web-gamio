@@ -214,7 +214,7 @@ Mise en ligne de la branche à mi-parcours de la 2.0, pour tester le Berceau sur
 - Caché derrière `?dev=hub` (et `?dev=story`) : le Berceau, ses personnages et ses scènes ; visage de Varn
   comparable avec `&varn=0|1|2`.
 
-### v2.0 — Le Berceau et la Cité · *prête (étape 7 terminée), mise en ligne sur demande*
+### v2.0 — Le Berceau et la Cité · *en ligne*
 
 **Objectif.** Deux grosses nouveautés livrées ensemble, appuyées par une expansion du lore :
 1. **Le Berceau**, un hub 3D navigable qui remplace les menus et porte des mises en scène narratives.
@@ -543,7 +543,7 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
   Titan, finale avec alerte, arrivée dans la Cité, archives et relecture ; régressions Berceau, coop,
   bot. Aucune erreur console.
 
-#### Étape 7 — Intégration, QA, sortie · *terminée (reste la mise en ligne)*
+#### Étape 7 — Intégration, QA, sortie · *terminée, en ligne*
 - **Fonctions 2.0 actives par défaut** : Berceau, histoire, Cité, monde ouvert (`?off=…` pour en couper une).
   « v2.0 » sur l'écran titre.
 - **Équilibrage par palier** (voir DESIGN, « Équilibrage par palier ») :
