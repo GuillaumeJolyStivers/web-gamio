@@ -687,6 +687,10 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
   - *le bien commun* : détruire le corps. On comprend que Pell glisse en secret tout ce qu'il sait (le
     codex) dans chaque nouvelle Réplique pour la pousser à ce choix, au prix de son poste et de sa vie ;
     indices à semer dans le Berceau et le codex.
+- **Textes écrits** (bible, « Textes v3.0 ») : scènes au Berceau (nouvelle mission, passage vers le
+  Puits, retours de mort), trois séances du laboratoire (le Cortex répond avec la voix de Sand ; Pell
+  explique la directive), phrases et archives des cinq hôtes, 6 échos et 6 journaux, placement des
+  indices de Pell, finale (combat, choix, les deux fins plan par plan).
 - Étapes : écriture → laboratoire → Puits → hôtes → finale → intégration et mise en ligne.
 
 ---
