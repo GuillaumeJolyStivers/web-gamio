@@ -655,6 +655,8 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - [x] Testé à deux navigateurs (Playwright, serveur local) : partie privée en direct, partie rapide par
   le relais, run partagée, salon refusé après lancement, serveur injoignable → codes manuels ; mobile.
 - [x] Serveur déployé dans la VM, chemin `/neant` ouvert (depuis le PC de développement).
+- [x] Vérifié en production : service actif au démarrage, Funnel `/` (Choix Film) et `/neant` séparés,
+  origine du site seule acceptée ; partie à deux sur le site en ligne, run fluide par le relais de secours.
 - [ ] Après une défaite de toute l'équipe, l'hôte revient au menu mais l'invité au Berceau (réveil en
   cuve) : harmoniser.
 
