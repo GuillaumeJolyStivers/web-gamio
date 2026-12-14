@@ -666,10 +666,10 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - [x] Équipe entièrement à terre : tout le monde se réveille dans son Berceau (l'hôte revenait au menu).
   Un joueur hors service réapparaît à chaque nouvel étage (au moins 30 % des PV) : vérifié à deux.
 
-### v3.0 — Le Puits et la fin · *étape 1 : écriture en cours (bible)*
-Proposition dans la bible (section « Univers v3.0 »), révisée selon les idées de l'utilisateur :
+### v3.0 — Le Puits et la fin · *étape 1 : grandes lignes validées (bible)*
+Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
 - **Révélation** : au fond du puits, l'Auditeur, être vivant venu d'ailleurs ; la Dérive est son organe
-  sensoriel. En contaminant Aube-Grise, elle a lu le Dr Aurèle Sand (nom à valider), neuro-ingénieur à
+  sensoriel. En contaminant Aube-Grise, elle a lu le Dr Aurèle Sand, neuro-ingénieur à
   l'interface neuronale expérimentale : ensemble, son esprit et l'implant ont résisté et contre-piraté
   l'Auditeur. Leur guerre, menée à travers tous les contaminés, a causé le massacre. Sand l'a emporté au
   prix de son corps, devenu un super-Cortex qui se bat avec les câbles organiques.
@@ -677,11 +677,16 @@ Proposition dans la bible (section « Univers v3.0 »), révisée selon les idé
   des humains. **Varn** est humaine, cadre de la Corporation : elle reste évasive pour que la Réplique
   n'active pas sa **Directive d'action pour le bien commun**, imposée par les gouvernements humains à
   toute impression d'opérateur. **Pell** pousse à tuer Sand et détruire son corps.
-- **Le Puits d'écoute** (zone 5) : anneaux autour d'un vide ; onde du signal toutes les 64 impulsions ;
+- **Le Puits** (zone 5) : anneaux autour d'un vide ; onde du signal toutes les 64 impulsions ;
   les « Lus » ; hôtes R-0001, Mara Ilunga, le Chantre, ce qui reste de l'Auditeur, le Dr Sand.
 - **Laboratoire** du Berceau : échantillons, trois branches (Contre-signal, Quarantaine, Lecture).
-- **Finale** contre Sand en trois phases, puis deux fins : la consigne (livrer le corps, fin sombre) ou le
-  bien commun (le détruire, fin douce-amère).
+- **Finale** contre Sand en trois phases, puis un choix par un geste (opérateurs muets jusqu'au bout) :
+  - *la consigne* : livrer le corps. Fin sombre et ironique : la Corporation conquiert la galaxie, ses
+    dirigeants sont contaminés à leur tour, la Dérive, n'ayant plus rien à vouloir, cesse d'agir pour les
+    corps qu'elle tient ; la vie animale s'éteint, l'ère des insectes commence ;
+  - *le bien commun* : détruire le corps. On comprend que Pell glisse en secret tout ce qu'il sait (le
+    codex) dans chaque nouvelle Réplique pour la pousser à ce choix, au prix de son poste et de sa vie ;
+    indices à semer dans le Berceau et le codex.
 - Étapes : écriture → laboratoire → Puits → hôtes → finale → intégration et mise en ligne.
 
 ---
