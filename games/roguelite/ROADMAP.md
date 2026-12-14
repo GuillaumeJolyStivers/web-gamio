@@ -666,6 +666,19 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - [x] Équipe entièrement à terre : tout le monde se réveille dans son Berceau (l'hôte revenait au menu).
   Un joueur hors service réapparaît à chaque nouvel étage (au moins 30 % des PV) : vérifié à deux.
 
+### v3.0 — Le Puits et la fin · *étape 1 : écriture en cours (bible)*
+Proposition rédigée dans la bible (section « Univers v3.0 »), à valider avant tout code :
+- **Révélation** : au fond du puits, l'Auditeur, intelligence venue d'ailleurs ; la Dérive est son organe
+  sensoriel, les Cortex archivent pour lui, les 64 impulsions sont son accusé de réception.
+- **Corporation** : elle négocie avec lui depuis avant la colonie ; les Répliques sont la monnaie, le
+  Berceau un émetteur. Varn tronque les termes du marché ; proposée : Varn est elle-même une Réplique.
+- **Le Puits d'écoute** (zone 5) : anneaux autour d'un vide, fragments de mémoire figés ; onde du signal
+  toutes les 64 impulsions (boucliers et camouflages coupés, passages révélés) ; les « Lus », ennemis
+  rejoués de mémoire, dont des Répliques lues ; hôtes R-0001, Mara Ilunga, le Chantre, Varn lue, l'Auditeur.
+- **Laboratoire** du Berceau : échantillons, trois branches (Contre-signal, Quarantaine, Lecture).
+- **Finale** en trois phases puis un choix : le silence, le marché, la réponse (troisième fin cachée).
+- Étapes : écriture → laboratoire → Puits → hôtes → finale → intégration et mise en ligne.
+
 ---
 
 ## 3. Décisions déjà prises
