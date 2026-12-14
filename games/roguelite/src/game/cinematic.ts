@@ -46,6 +46,7 @@ const SPEAKERS: Record<string, { name: string; color: string }> = {
   pell: { name: 'Pell', color: '#ffc27a' },
   intendance: { name: 'Intendance', color: '#7dffc4' },
   voix: { name: '???', color: '#b44dff' },
+  cortex: { name: 'Cortex (voix de Sand)', color: '#b8a0ff' },
 };
 
 interface Running {

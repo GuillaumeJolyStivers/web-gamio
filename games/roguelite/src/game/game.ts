@@ -978,6 +978,7 @@ export class Game {
     const levels = grantXp(meta, run.classId, xp.total);
     const cores = run.stats.cores;
     meta.cores += cores;
+    meta.samples = (meta.samples ?? 0) + (run.stats.samples ?? 0);
     const score = runScore(run.stats, run.zone);
     const best = score > meta.bestScore;
     if (best) meta.bestScore = score;
@@ -2104,7 +2105,9 @@ function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0)
   const n = String(meta.runs + 1).padStart(4, '0');
   const pick = (xs: [string, string][]) => xs[Math.floor(Math.random() * xs.length)];
   // la contamination ronge les transmissions de la Superviseure (messages altérés)
-  const v = (text: string): [string, string] => ['varn', Math.random() < 0.35 ? corrupt(text, stage) : text];
+  // v3.0 : les filtres de grille du laboratoire rendent les transmissions intactes
+  const clean = !!meta.story.flags['labo:filtres'];
+  const v = (text: string): [string, string] => ['varn', !clean && Math.random() < 0.35 ? corrupt(text, stage) : text];
   const cost = (meta.runs + 1) * 1240;
   // Pell remarque ce qui change à bord, selon l'avancée de la contamination
   const ship: [string, string][] = stage >= 3

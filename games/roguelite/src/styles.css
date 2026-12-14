@@ -506,3 +506,17 @@ body.cine-on #hud, body.cine-on #touch, body.cine-on #crosshair, body.cine-on #p
 .coop-online p { margin: 2px 0 6px; }
 .coop-bigcode { font: 700 34px/1.1 ui-monospace, monospace; letter-spacing: 0.18em; color: #9fe8ff; margin: 4px 0 8px; user-select: all; }
 .coop-input::placeholder { text-transform: none; letter-spacing: normal; font-weight: 400; font-size: 14px; }
+/* v3.0 : laboratoire de rétro-ingénierie */
+.labo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 10px 0 14px; }
+@media (max-width: 760px) { .labo-grid { grid-template-columns: 1fr; } }
+.labo-branch { border: 1px solid #25405a; border-top: 3px solid var(--c); padding: 10px; background: rgba(6, 10, 18, 0.6); }
+.labo-branch h3 { color: var(--c); margin: 0 0 2px; }
+.labo-node { border-left: 2px solid #2a3442; padding: 6px 8px; margin: 8px 0; }
+.labo-node p { margin: 2px 0 6px; font-size: 12.5px; opacity: 0.85; }
+.labo-node em { opacity: 0.7; }
+.labo-name { font-weight: 700; }
+.labo-node.done { border-left-color: var(--c); }
+.labo-node.done .labo-name::after { content: ' ✓'; color: var(--c); }
+.labo-node.locked { opacity: 0.45; }
+.labo-node.buyable { border-left-color: var(--c); background: rgba(255, 255, 255, 0.03); }
+.labo-samples { color: #b8a0ff; }

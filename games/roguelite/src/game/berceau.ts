@@ -18,6 +18,9 @@ import { buildDrone } from './npc/drone';
 import { buildVatReplica, type ReplicaStage } from './npc/replica';
 import { buildPell } from './npc/pell';
 import { buildVarn } from './npc/varn';
+import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
+import { zoneById } from '../data/zones';
+import { laboOpen } from '../data/labo';
 import { consoleProps, dataStack, examTable, implantRack, lockerBank, wallSign, type Prop } from '../world/berceauProps';
 
 // Le Berceau (v2.0, étape 3) : décor, personnages (provisoires, refondus à l'étape 3 bis), postes
@@ -512,6 +515,8 @@ export class Berceau {
       onWall(examTable(), 'o', R.x0, R.z0 + 4);
       onWall(consoleProps('labo'), 'e', R.x1, R.z0 + 4.2);
       station('labo', 'Laboratoire de rétro-ingénierie', lx, lz - 2.6);
+      // v3.0 : l'Archiviste ramené de la Cité flotte dans la cuve et pulse au rythme du signal
+      if (feature('v3') && laboOpen(meta)) this.buildSpecimen(lx, lz);
     }
 
     // signalétique de la Corporation à côté de chaque porte
@@ -707,10 +712,35 @@ export class Berceau {
   }
 
   // ---------- Boucle
+  /** v3.0 : spécimen du laboratoire (Cortex-Archiviste réduit, en suspension dans la cuve). */
+  private specimen: { model: EnemyModel; y: number } | null = null;
+
+  private buildSpecimen(x: number, z: number) {
+    const model = buildEnemyModel('boss', zoneById('cite'), true, 'archiviste');
+    const box = new THREE.Box3().setFromObject(model.root);
+    const size = box.getSize(new THREE.Vector3());
+    const k = Math.min(2.2 / Math.max(0.1, size.x, size.z), 2.3 / Math.max(0.1, size.y));
+    model.root.scale.setScalar(k);
+    const y = 0.45 - box.min.y * k;
+    model.root.position.set(x, y, z);
+    this.group.add(model.root);
+    this.specimen = { model, y };
+  }
+
   update(dt: number) {
     const g = this.g;
     this.t += dt;
     const t = this.t;
+    if (this.specimen) {
+      // 64 impulsions (une toutes les 1,1 s), puis un silence : le spécimen bat avec le signal
+      const ph = t % 90;
+      const beat = ph < 70.4 ? Math.max(0, 1 - ((ph % 1.1) / 1.1) * 3) : 0;
+      const m = this.specimen.model;
+      m.root.rotation.y += dt * 0.15;
+      m.root.position.y = this.specimen.y + Math.sin(t * 0.7) * 0.06;
+      m.glowMat.color.setRGB(0.45 + 0.55 * beat, 0.35 + 0.45 * beat, 0.9);
+      for (const s of m.spinners) s.rotation.z += dt * 0.4;
+    }
     for (const m of this.holos) m.uniforms.uTime.value = t;
     // le givre respire au rythme du signal (64 impulsions, puis un silence)
     if (this.frostMat) {
@@ -796,6 +826,8 @@ export class Berceau {
   }
 
   dispose() {
+    if (this.specimen) disposeEnemyModel(this.specimen.model);
+    this.specimen = null;
     for (const n of Object.values(this.npcs)) n?.dispose();
     this.npcs = {};
     for (const v of this.vats) v.dispose();

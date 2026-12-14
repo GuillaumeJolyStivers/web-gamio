@@ -343,3 +343,21 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
 - **Cible** : au palier prévu, le bot (qui ne saute ni n'esquive) bat le boss en 45 à 150 s de combat ; un
   joueur qui esquive a de la marge, un joueur sous-équipé doit farmer un peu.
 
+### v3.0 (en chantier, drapeau `v3`, `?dev=v3`)
+- **Laboratoire** (`data/labo.ts`, panneau du poste « labo » du Berceau) : ouvert quand l'Archiviste a été
+  ramené (`cite:archiviste`). Le Cortex-Archiviste, réduit, flotte dans la cuve de confinement et pulse au
+  rythme du signal (64 battements de 1,1 s, puis un silence).
+- **Échantillons de Dérive** (`meta.samples`) : 20 à la livraison de l'Archiviste, puis dans la Cité (et le
+  Puits) une fois le labo ouvert : élites 1 sur 4, hôtes 6, gardiens 10. Comptés pendant la run
+  (`run.stats.samples`), versés à la sauvegarde en fin de run quelle que soit l'issue.
+- **12 recherches** en trois branches de 4 rangs (coûts 20, 45, 80, 130 ; 825 en tout), drapeaux
+  `labo:<id>` :
+  - *Contre-signal* (Métronome, Écran de phase, Grenade de contre-signal, Accord) : effets dans le Puits ;
+  - *Quarantaine* (Filtres de grille, Purge des conduits, Silence, Confinement total) : chaque recherche fait
+    reculer la contamination du Berceau d'un stade (tout au confinement) ; les filtres rendent les
+    transmissions de Varn intactes ;
+  - *Lecture* (Décodeur de fragments, Index Sand, Corrélation, Lecture complète) : quatre entrées de codex
+    (« Le porteur NX-7 », « La laisse », « Le marché », « La directive »).
+- **Séances de Pell** (scènes rejouables, plans serrés sur la cuve) : après la première recherche, après la
+  sixième, et après « Lecture complète ». Le Cortex parle avec la voix de Sand (locuteur `cortex`).
+

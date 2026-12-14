@@ -170,4 +170,42 @@ const passageScenes: SceneDef[] = PASSAGES.map(ps => ({
   steps: g => around(g, [['intendance', 'Zone terminée. Extraction automatique engagée.'], ...ps.lines] as [string, string][], g.sceneAnchor ?? undefined),
 }));
 
-export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale];
+// ---------------------------------------------------------------- v3.0 : séances du laboratoire
+
+const labo = hubRect('labo');
+/** Cuve de confinement du laboratoire, où pulse le Cortex-Archiviste. */
+const VAT: Vec3 = [labo.cx, 1.6, labo.z1 - 4];
+const vatClose = cam([labo.cx - 1.2, 1.7, VAT[2] - 3.4], VAT, 44);
+const vatLow = cam([labo.cx + 1.3, 0.9, VAT[2] - 2.6], [VAT[0], 2.1, VAT[2]], 50);
+const vatHigh = cam([labo.cx, 3.3, VAT[2] - 3.9], [VAT[0], 1.2, VAT[2]], 52);
+
+const seance = (id: string, title: string, lines: [string, string][]): SceneDef => ({
+  id, title, replayable: true, steps: () => inBerceau(lines, [vatClose, vatLow, vatHigh]),
+});
+
+const laboScenes: SceneDef[] = [
+  seance('labo:seance1', 'Laboratoire — le patient', [
+    ['pell', 'Bonjour, toi. Je vais t\'appeler Archiviste, ça t\'évitera de te sentir un numéro.'],
+    ['pell', 'Soixante-quatre impulsions toutes les quarante secondes. Tu attends quelque chose ?'],
+    ['intendance', 'Activité du spécimen : stable. Recommandation : sacrifice et dissection.'],
+    ['pell', 'Recommandation notée. Et rangée. Tout en bas.'],
+  ]),
+  seance('labo:seance2', 'Laboratoire — la voix', [
+    ['pell', 'Il y a une deuxième voix dans le signal. Plus lente. Humaine.'],
+    ['cortex', '… qui m\'entend ? Pas la Corporation. Ils n\'écoutent jamais. Ils mesurent.'],
+    ['pell', 'Qui êtes-vous ?'],
+    ['cortex', 'Aurèle Sand. Neuro-ingénieur. Aube-Grise. J\'étais. Je suis… en dessous.'],
+    ['cortex', 'Ne les laissez pas me remonter. Ils ne veulent pas me soigner. Ils veulent la laisse.'],
+    ['pell', 'La laisse. Bon sang.'],
+  ]),
+  seance('labo:seance3', 'Laboratoire — la directive', [
+    ['pell', 'Tu connais la Directive d\'action pour le bien commun ? Non. Bien sûr que non. Elle ne s\'affiche pas.'],
+    ['pell', 'C\'est la condition qu\'ont mise les gouvernements pour qu\'on ait le droit de t\'imprimer. Elle prime sur tout ordre.'],
+    ['pell', 'Sauf qu\'une directive ne se déclenche que si tu sais. Et Varn s\'arrange pour que tu ne saches jamais.'],
+    ['pell', 'Alors je vais faire une bêtise. Une de plus. Retiens bien ce que tu vas voir en bas.'],
+    ['varn', 'Pell. Mon bureau.'],
+    ['pell', 'J\'arrive, Superviseure. Le temps de ranger mes outils.'],
+  ]),
+];
+
+export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, ...laboScenes];

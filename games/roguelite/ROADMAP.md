@@ -692,6 +692,10 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
   explique la directive), phrases et archives des cinq hôtes, 6 échos et 6 journaux, placement des
   indices de Pell, finale (combat, choix, les deux fins plan par plan).
 - Étapes : écriture → laboratoire → Puits → hôtes → finale → intégration et mise en ligne.
+- [x] **Étape 2 — Laboratoire** (drapeau `v3`) : poste du Berceau ouvert après l'Archiviste, spécimen qui
+  pulse dans la cuve, échantillons de Dérive (Cité, puis Puits), 12 recherches en 3 branches, recul de la
+  contamination, 4 entrées de codex, 3 séances de Pell. Testé (Playwright) : achats, séances 1 et 2,
+  contamination 3 → 0, codex, gains sur un étage d'hôte, rien sans le drapeau.
 
 ---
 

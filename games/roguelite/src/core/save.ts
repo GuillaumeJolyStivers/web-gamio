@@ -123,6 +123,8 @@ export interface MetaSave {
   classFloors?: Partial<Record<ClassId, number>>;
   /** Avancement de l'histoire (v2.0) : drapeaux, scènes vues, échos collectés. */
   story: StoryState;
+  /** v3.0 : échantillons de Dérive pour le laboratoire (recherches dans story.flags « labo:<id> »). */
+  samples?: number;
 }
 
 /** Avancement narratif. Les jalons de progression (hôtes vaincus, zones) se lisent ailleurs. */
@@ -163,6 +165,7 @@ export interface RunStats {
   artifactsFound: string[];
   dmgBy?: Record<string, number>; // dégâts reçus par source
   bonusXp?: number; // objectifs secondaires, défis
+  samples?: number; // v3.0 : échantillons rapportés au laboratoire
   challenges?: number;
   killedBy?: string;
 }
@@ -273,6 +276,7 @@ function normalizeMeta(m: MetaSave, d: MetaSave): MetaSave {
     ...m,
     v: 1,
     cores: num(m.cores, 0),
+    samples: num(m.samples, 0),
     classes,
     best: { ...d.best, ...m.best },
     settings: { ...st, keys: { ...DEFAULT_KEYS, ...(m.settings?.keys ?? {}) }, padMap: { ...DEFAULT_PAD, ...(m.settings?.padMap ?? {}) }, touchLayout: { ...(m.settings?.touchLayout ?? {}) }, cosmetic: { ...d.settings.cosmetic, ...(m.settings?.cosmetic ?? {}) }, gfx: { ...DEFAULT_GFX, ...(m.settings?.gfx ?? {}) } },

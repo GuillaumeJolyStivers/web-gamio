@@ -1,6 +1,24 @@
 import type { MetaSave } from '../core/save';
 import { LOGS } from './run-events';
 import type { ZoneId } from './zones';
+import { feature } from '../core/features';
+
+function LABO_ENTRIES(): ChronicleEntry[] {
+  return [
+    { id: 'nx7', title: 'Le porteur NX-7', tag: 'Aube-Grise — lu dans le Cortex',
+      text: 'Le Dr Aurèle Sand, neuro-ingénieur de la colonie, portait une interface neuronale expérimentale de sa conception, financée par la Corporation. Quand la Dérive l\'a lu, l\'implant a lu en retour.',
+      sources: [{ flag: 'labo:fragments' }] },
+    { id: 'laisse', title: 'La laisse', tag: 'Laboratoire — séance 2',
+      text: 'Une voix humaine dans le signal : Sand. Il a contre-piraté ce qui écoute au fond du puits, au prix de son corps. Le massacre d\'Aube-Grise était leur guerre, menée à travers les colons. « Ils ne veulent pas me soigner. Ils veulent la laisse. »',
+      sources: [{ flag: 'labo:index' }] },
+    { id: 'marche', title: 'Le marché', tag: 'Ordres du siège',
+      text: 'Les ordres du siège, recoupés avec le catalogue : prioriser la récupération du porteur NX-7, pertes humaines acceptables. Étudié, son corps ferait de la Dérive une arme que des humains pourraient tenir.',
+      sources: [{ flag: 'labo:correlation' }] },
+    { id: 'directive', title: 'La directive', tag: 'Loi sur les entités imprimées, article 3',
+      text: 'Toute Réplique porte une Directive d\'action pour le bien commun, qui prime sur toute consigne contraire dès lors qu\'elle en a connaissance. C\'est pour cela que les consignes de la Superviseure arrivent tronquées.',
+      sources: [{ flag: 'labo:lecture' }] },
+  ];
+}
 
 // Codex v2.0 : chronologie, personnages et lieux. Chaque entrée se débloque quand le joueur a
 // trouvé au moins une de ses sources (archive d'hôte, écho, journal, zone atteinte, drapeau).
@@ -79,6 +97,8 @@ export const CHRONOLOGY: ChronicleEntry[] = [
   { id: 'reponse', title: 'La réponse', tag: 'Le Chœur',
     text: 'Le signal de 64 impulsions qui monte du puits n\'est pas un ordre : c\'est une réponse à tout ce que la Dérive envoie en bas. Qui écoute, et dans quel but : inconnu.',
     sources: [{ boss: 'ecoute' }, { echo: 'cite:signal' }] },
+  // v3.0 : ce que le laboratoire lit dans le Cortex (branche « Lecture »)
+  ...(feature('v3') ? LABO_ENTRIES() : []),
 ];
 
 export const CHARACTERS: ChronicleEntry[] = [

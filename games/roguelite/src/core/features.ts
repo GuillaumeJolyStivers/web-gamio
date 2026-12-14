@@ -5,9 +5,10 @@
 /** Version affichée sur l'écran titre. */
 export const GAME_VERSION = '2.0';
 
-export type Feature = 'hub' | 'story' | 'cite' | 'monde';
+/** v3 : contenu de la v3.0 en chantier (laboratoire, Puits, finale), masqué hors « ?dev=v3 ». */
+export type Feature = 'hub' | 'story' | 'cite' | 'monde' | 'v3';
 
-const DEFAULTS: Record<Feature, boolean> = { hub: true, story: true, cite: true, monde: true };
+const DEFAULTS: Record<Feature, boolean> = { hub: true, story: true, cite: true, monde: true, v3: false };
 
 const enabled = new Set<string>(
   (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dev') ?? '' : '')

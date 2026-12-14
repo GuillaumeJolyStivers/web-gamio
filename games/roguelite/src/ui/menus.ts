@@ -21,6 +21,7 @@ import { OUTFIT_COLORS, OUTFIT_PIECES, SLOTS, DEFAULT_OUTFIT, pieceState, type S
 import { WardrobePreview } from './wardrobe';
 import type { Stats } from '../core/stats';
 import { feature, GAME_VERSION } from '../core/features';
+import { BRANCHES, RESEARCH, buyResearch, dueSeance, laboOpen, researchCount, researchState, type Research } from '../data/labo';
 import { CHARACTERS, CHRONOLOGY, PLACES, entryOpen, type ChronicleEntry } from '../data/chronicle';
 import { echoesOf } from '../data/echoes';
 import { SCENES } from '../data/scenes';
@@ -1626,10 +1627,57 @@ export class Menus {
       case 'coursive':
         return this.terminal('Thessa-IV, orbite haute', 'En contrebas, Thessa-IV tourne lentement, couverte de nuages couleur de rouille. Le point lumineux qui la longe en orbite basse, c\'est Kessler-9. Plus bas encore, invisibles d\'ici : la colonie, puis le forage 7, puis ce que les mineurs ont ouvert.\n\nLa vitre est froide. Personne n\'a jamais demandé aux Répliques ce qu\'elles voyaient par ici.', false, close, 'COURSIVE D\'OBSERVATION // longue-vue');
       case 'labo':
+        if (feature('v3') && laboOpen(this.game.meta)) return this.laboPanel(done);
         return this.terminal('Laboratoire de rétro-ingénierie', 'Cellule de confinement : vide.\nProtocole d\'étude : prêt.\nSpécimen attendu : un Cortex, bio-ordinateur de la Dérive, capturé vivant.\n\nNote de Pell, scotchée sur la vitre : « Si ça bouge quand ça arrive, je veux pas être de garde. »', false, close, 'LABORATOIRE // en attente de spécimen');
       case 'cuve':
         return this.cuvePanel(done);
     }
+  }
+
+  /** v3.0 : laboratoire de rétro-ingénierie (recherches payées en échantillons de Dérive). */
+  private laboPanel(done: () => void) {
+    const meta = this.game.meta;
+    const samples = meta.samples ?? 0;
+    const n = researchCount(meta);
+    const node = (r: Research) => {
+      const st = researchState(meta, r);
+      const label = st === 'done' ? 'Terminée' : st === 'locked' ? 'Verrouillée' : `Lancer · <b>${r.cost}</b> éch.`;
+      return `<div class="labo-node ${st}">
+        <div class="labo-name">${esc(r.name)}</div>
+        <p>${esc(r.desc)}${r.later ? ' <em>(effet dans le Puits)</em>' : ''}</p>
+        <button class="btn small ${st === 'buyable' ? 'primary' : ''}" data-res="${r.id}" ${st === 'buyable' ? '' : 'disabled'}>${label}</button>
+      </div>`;
+    };
+    this.show(`<div class="panel wide">
+      <p class="sub">LABORATOIRE // spécimen : Cortex-Archiviste · confinement stable</p>
+      <h1>Rétro-ingénierie</h1>
+      <div class="statline">
+        <span>Échantillons de Dérive <b class="labo-samples">${samples}</b></span>
+        <span>Recherches <b>${n}/${RESEARCH.length}</b></span>
+      </div>
+      <p class="log">« On en prélève sur les élites et les hôtes, là-bas. Ramène-m'en. Lui, il ne m'en donne pas de bon cœur. » — Pell</p>
+      <div class="labo-grid">${BRANCHES.map(b => `<section class="labo-branch" style="--c:${b.color}">
+        <h3>${esc(b.name)}</h3><p class="sub">${esc(b.desc)}</p>
+        ${RESEARCH.filter(r => r.branch === b.id).sort((a, c) => a.rank - c.rank).map(node).join('')}
+      </section>`).join('')}</div>
+      <div class="row end"><button class="btn primary" id="b-close">Fermer</button></div></div>`);
+    this.bind('[data-res]', el => {
+      const r = RESEARCH.find(x => x.id === el.dataset.res);
+      if (!r || !buyResearch(meta, r)) return;
+      saveMeta(meta);
+      audio.play('levelup', 0.6);
+      this.laboPanel(done);
+    });
+    // en fermant : la séance de Pell que l'avancement a débloquée
+    const close = () => {
+      const due = dueSeance(meta);
+      done();
+      if (due) setTimeout(() => this.game.replayScene(due), 80);
+    };
+    this.bind('#b-close', close);
+    this.onKey = e => {
+      if (e.code === 'Escape') close();
+    };
   }
 
   /** Console de la cuve : état de la lignée de Répliques et dernier rapport. */
