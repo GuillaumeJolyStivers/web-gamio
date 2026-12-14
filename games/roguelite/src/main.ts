@@ -5,7 +5,9 @@ import { loadMeta, saveMeta } from './core/save';
 import { audio } from './core/audio';
 import { music } from './core/music';
 import { CLASSES } from './data/classes';
-import { buyNode, refundOverspent } from './core/progression';
+import { buyNode, enforceZoneRule, refundOverspent } from './core/progression';
+import { feature } from './core/features';
+import { zoneById } from './data/zones';
 import { flowField } from './world/levelgen';
 import { SECONDARY_WEAPONS } from './data/weapons';
 import { buildAvatar } from './game/avatar';
@@ -14,7 +16,9 @@ import { DEFAULT_OUTFIT } from './data/outfits';
 const meta = loadMeta();
 // nouveaux prix de l'arbre : les classes trop dépensières sont rachetées au mieux, le reste remboursé
 const refunds = refundOverspent(meta);
-if (refunds.length) saveMeta(meta);
+// zones : chacune (sauf la première) exige les 25 étages de la précédente
+const relocked = feature('monde') ? enforceZoneRule(meta) : [];
+if (refunds.length || relocked.length) saveMeta(meta);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 
 let menus: Menus;
@@ -34,12 +38,15 @@ const game = new Game(canvas, meta, {
 menus = new Menus(game);
 applyHudColor(meta);
 menus.title();
-if (refunds.length) {
+if (refunds.length || relocked.length) {
   // avis visible dès l'écran titre (le HUD de jeu y est masqué) ; un clic le ferme
   const lines = refunds.map(r => `${CLASSES.find(c => c.id === r.id)?.name ?? r.id} : ${r.kept} rangs conservés, ${r.refunded} remboursés`);
   const el = document.createElement('div');
   el.className = 'boot-note';
-  el.innerHTML = `<b>Arbre de compétences : nouveaux prix (2.0)</b><br>${lines.join('<br>')}<br>Les points remboursés sont à redépenser.`;
+  el.innerHTML = [
+    refunds.length ? `<b>Arbre de compétences : nouveaux prix (2.0)</b><br>${lines.join('<br>')}<br>Les points remboursés sont à redépenser.` : '',
+    relocked.length ? `<b>Zones : nouvelle règle</b><br>Chaque zone s'ouvre en terminant les 25 étages de la précédente. Refermée${relocked.length > 1 ? 's' : ''} : ${relocked.map(z => zoneById(z).name).join(', ')}.` : '',
+  ].filter(Boolean).join('<br><br>');
   el.addEventListener('click', () => el.remove());
   document.body.appendChild(el);
   setTimeout(() => el.classList.add('out'), 14000);

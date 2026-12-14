@@ -462,8 +462,9 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - **Progression** : la zone suivante se débloque en terminant une première fois les 25 étages
   (au lieu du boss de l'étage 5). À la chute de l'hôte de l'étage 25 : extraction automatique précédée
   d'une scène de passage (`data/passages.ts`, Varn, Pell et l'Intendance, caméra autour de l'arène) qui
-  justifie la zone suivante par les archives. Le rapport de fin annonce la nouvelle zone. Les zones déjà
-  débloquées des anciennes sauvegardes restent ouvertes. En coopération : déblocage sans extraction
+  justifie la zone suivante par les archives. Le rapport de fin annonce la nouvelle zone. Les zones
+  débloquées par les anciennes sauvegardes (boss de l'étage 5) sont refermées au chargement depuis la
+  v2.1, sauf si le classement prouve que la zone précédente a été terminée (voir v2.1). En coopération : déblocage sans extraction
   automatique. Passage de la Cité : pas de zone suivante pour l'instant (fin provisoire).
 
 #### Équilibrage de la progression (demandé en cours d'étape 4)
@@ -657,6 +658,11 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - [x] Serveur déployé dans la VM, chemin `/neant` ouvert (depuis le PC de développement).
 - [x] Vérifié en production : service actif au démarrage, Funnel `/` (Choix Film) et `/neant` séparés,
   origine du site seule acceptée ; partie à deux sur le site en ligne, run fluide par le relais de secours.
+- [x] Règle des 25 étages appliquée à toutes les zones sauf la Station (`enforceZoneRule`, au
+  chargement) : elle ne valait en pratique que pour la Cité, les anciennes sauvegardes gardant la Colonie
+  et la Ruche ouvertes. Une zone n'est ouverte que si la précédente est terminée (drapeau `zone:<id>:fin`,
+  ou classement : run au-delà de l'étage 25, ou extraite à l'étage 25) ; les zones refermées sont
+  annoncées sur l'écran titre. Testé sur trois sauvegardes.
 - [x] Équipe entièrement à terre : tout le monde se réveille dans son Berceau (l'hôte revenait au menu).
   Un joueur hors service réapparaît à chaque nouvel étage (au moins 30 % des PV) : vérifié à deux.
 

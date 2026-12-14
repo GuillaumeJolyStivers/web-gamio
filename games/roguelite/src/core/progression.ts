@@ -3,7 +3,8 @@ import { classById, xpForLevel, MAX_CLASS_LEVEL, POINTS_PER_LEVEL, SPEC_LEVEL, t
 import { ARTIFACTS, activeSets } from '../data/artifacts';
 import { implantById } from '../data/implants';
 import type { MetaSave, RunStats } from './save';
-import { zoneById, type ZoneId } from '../data/zones';
+import { ZONES, zoneById, type ZoneId } from '../data/zones';
+import { ZONE_FLOORS, zoneDoneFlag } from '../data/passages';
 
 export function computeStats(meta: MetaSave, classId: ClassId, implants: Record<string, number> = {}): Stats {
   const s = baseStats();
@@ -27,6 +28,27 @@ export function computeStats(meta: MetaSave, classId: ClassId, implants: Record<
     if (imp && n > 0) imp.apply(s, n);
   }
   return finalizeStats(s);
+}
+
+/**
+ * Règle de progression (2.0) : chaque zone, sauf la première, ne s'ouvre qu'une fois les 25 étages
+ * de la précédente terminés. Les anciennes sauvegardes avaient débloqué des zones en battant le boss
+ * de l'étage 5 : elles sont refermées, sauf si le classement prouve que la zone précédente a été
+ * terminée (run arrivée au-delà de l'étage 25, ou extraite à l'étage 25), ce qui pose le drapeau.
+ * Renvoie les zones refermées.
+ */
+export function enforceZoneRule(meta: MetaSave): ZoneId[] {
+  const flags = meta.story.flags;
+  for (const b of meta.board ?? [])
+    if (b.floor > ZONE_FLOORS || (b.floor === ZONE_FLOORS && b.extracted)) flags[zoneDoneFlag(b.zone)] = flags[zoneDoneFlag(b.zone)] || b.date || 1;
+  const open: ZoneId[] = [ZONES[0].id];
+  for (let k = 1; k < ZONES.length; k++) {
+    if (!flags[zoneDoneFlag(ZONES[k - 1].id)]) break;
+    open.push(ZONES[k].id);
+  }
+  const closed = meta.unlocked.filter(z => !open.includes(z));
+  meta.unlocked = open;
+  return closed;
 }
 
 export function spentPoints(meta: MetaSave, classId: ClassId): number {

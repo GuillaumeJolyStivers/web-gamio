@@ -318,7 +318,9 @@ accepté par les tests. Version affichée sur l'écran titre (`GAME_VERSION`).
 - Cité : câbles organiques des Cortex sur les façades, nœuds pulsant au rythme du signal ; les câbles
   respirent et des bulles lumineuses y circulent (déformation dans le shader, attributs par câble).
 - Progression : zone suivante débloquée en terminant les 25 étages une première fois ; extraction
-  automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`.
+  automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`. Règle appliquée à
+  toutes les zones sauf la Station, y compris aux anciennes sauvegardes (refermées au chargement si la
+  zone précédente n'a pas été terminée ; avis sur l'écran titre).
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
