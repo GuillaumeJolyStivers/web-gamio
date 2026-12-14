@@ -72,6 +72,22 @@ export function resetTree(meta: MetaSave, classId: ClassId) {
   meta.classes[classId].ranks = {};
 }
 
+/**
+ * Sauvegardes antérieures à la hausse des prix : une classe qui a dépensé plus de points qu'elle
+ * n'en possède est remboursée (arbre remis à zéro, points rendus). Renvoie les classes concernées.
+ */
+export function refundOverspent(meta: MetaSave): ClassId[] {
+  const out: ClassId[] = [];
+  for (const id of Object.keys(meta.classes) as ClassId[]) {
+    if (!classById(id)) continue;
+    if (availablePoints(meta, id) < 0) {
+      resetTree(meta, id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
 export interface XpBreakdown {
   lines: { label: string; value: number }[];
   total: number;

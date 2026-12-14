@@ -679,21 +679,24 @@ export class Menus {
     const need = prog.level >= MAX_CLASS_LEVEL ? 0 : xpForLevel(prog.level);
     const xpPct = need ? Math.min(100, (prog.xp / need) * 100) : 100;
     const specBtns = c.specs.map((s, k) => `<button class="spec ${prog.spec === k ? 'sel' : ''}" data-spec="${k}" ${prog.level < SPEC_LEVEL ? 'disabled' : ''} style="--c:${s.color}"><b>${s.name}</b><small>${esc(s.desc)}</small></button>`).join('');
-    // positions : 5 colonnes x 6 lignes
+    // positions : 5 colonnes ; la hauteur suit la dernière ligne de l'arbre
+    const ymax = Math.max(...c.tree.map(n => n.y));
+    const ky = 85 / ymax;
+    const top = (y: number) => y * ky + 5;
     const nodes = c.tree.map(n => {
       const r = prog.ranks[n.id] ?? 0;
       const st = nodeState(meta, classId, n);
       const val = n.value(Math.max(1, r));
       const desc = n.desc.replace('{v}', val);
       const color = n.spec !== undefined ? c.specs[n.spec].color : c.color;
-      return `<button class="node ${st} ${n.keystone ? 'key' : ''} ${this.selNode === n.id ? 'picked' : ''}" data-node="${n.id}" style="--x:${n.x};--y:${n.y};--c:${color}" title="${esc(n.name)} — ${esc(desc)}">
+      return `<button class="node ${st} ${n.keystone ? 'key' : ''} ${this.selNode === n.id ? 'picked' : ''}" data-node="${n.id}" style="--x:${n.x};--top:${top(n.y).toFixed(2)}%;--c:${color}" title="${esc(n.name)} — ${esc(desc)}">
         <b>${esc(n.name)}</b><small>${esc(desc)}</small><span class="rank">${n.minLevel && meta.classes[classId].level < n.minLevel ? `🔒 niv. ${n.minLevel}` : `${r}/${n.maxRank}${n.cost > 1 ? ` · ${n.cost} pts` : ''}`}</span></button>`;
     }).join('');
     // liens
     const links = c.tree.flatMap(n => n.requires.map(rid => {
       const r = c.tree.find(x => x.id === rid)!;
       const on = (prog.ranks[rid] ?? 0) > 0;
-      return `<line x1="${r.x * 20 + 10}" y1="${r.y * 11.5 + 5}" x2="${n.x * 20 + 10}" y2="${n.y * 11.5 + 5}" class="${on ? 'on' : ''}"/>`;
+      return `<line x1="${r.x * 20 + 10}" y1="${top(r.y)}" x2="${n.x * 20 + 10}" y2="${top(n.y)}" class="${on ? 'on' : ''}"/>`;
     })).join('');
     const st = computeStats(meta, classId);
     return `
@@ -705,7 +708,7 @@ export class Menus {
       <div class="specs">${specBtns}</div>
       <p class="hint">${prog.level < SPEC_LEVEL ? `Les spécialisations se débloquent au niveau ${SPEC_LEVEL}.` : prog.spec === -1 ? 'Choisissez une spécialisation (changement gratuit à tout moment).' : 'Seuls les nœuds de la spécialisation active s\'appliquent. Changement gratuit.'}</p>
       ${this.nodeDetail(classId)}
-      <div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>${nodes}</div>
+      <div class="tree" style="height:${Math.round(100 * (ymax + 1))}px"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>${nodes}</div>
       <div class="statline">${statSummary(st)}</div>
       <div class="row"><button class="btn small" id="b-reset">Réinitialiser l'arbre (gratuit)</button></div>`;
   }

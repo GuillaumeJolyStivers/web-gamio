@@ -466,6 +466,15 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
   débloquées des anciennes sauvegardes restent ouvertes. En coopération : déblocage sans extraction
   automatique. Passage de la Cité : pas de zone suivante pour l'instant (fin provisoire).
 
+#### Équilibrage de la progression (demandé en cours d'étape 4)
+- Arbre de compétences rallongé : troisième palier pour chaque spécialisation (niveaux 55 à 65) et
+  prolongement du tronc (Réimpression optimisée, Mémoire de combat, Adaptation, Réserves tactiques,
+  Endurance et Précision de série, Protocole NÉANT en 10 rangs). 36 nœuds par classe (au lieu de 23).
+- Prix +25 % arrondi au supérieur (2 points par rang, 4 par clé de voûte) ; niveau max 70 → 210.
+  Une voie complète demande 204 points (56 auparavant). Remboursement automatique des sauvegardes
+  dont l'arbre dépasse le budget.
+- Juggernaut : vitesse 7,4 → 8,3 m/s, accélération 4,5 → 5,5, allonge de mêlée +25 %.
+
 #### Étape 5 — Narration environnementale (toutes les zones)
 - **Échos de la Dérive** : elle rejoue en hologrammes électriques les derniers instants qu'elle a lus
   (fidèle au canon) ; 6 à 8 par zone, collectionnés au codex.

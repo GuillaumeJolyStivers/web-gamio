@@ -58,14 +58,19 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
   → Ruche Sous-Crustale (boss étage 5 de la colonie).
 
 ## Classes
+Arbre de compétences (par classe) : tronc commun, deux spécialisations à trois paliers, puis un
+prolongement commun jusqu'au *Protocole NÉANT* (niveau 85). 36 nœuds ; prix d'un rang 2 points,
+clé de voûte 4 points (+25 % arrondi au supérieur). Un point par niveau, niveau max 210 : une voie
+complète (tronc + une spécialisation) coûte 204 points. Les sauvegardes dont l'arbre dépasse le
+budget sont remboursées au chargement.
 - **Sentinelle** (fusil d'assaut, bouclier cinétique) : Bastion / Démolisseur.
 - **Spectre** (fusil à rail, saut phasique) : Lame fantôme / Tireur d'élite.
 - **Ingénieur** (lance-arc, drone-tourelle) : Essaim / Nanites.
 - **Juggernaut** (gantelet-pilon, rotor de siège) : Broyeur / Forteresse mobile. Armure de
   puissance lourde : 175 PV, 30 % d'armure, 3 PV/s, 20 % de vol de vie au corps à corps.
-  Rapide (7,4 m/s) mais avec beaucoup d'inertie (accélération 4,5 contre 14). Les coups
-  frappent tous les ennemis dans un cône devant soi et repoussent les petits ; les boucliers
-  frontaux ne les arrêtent pas.
+  Rapide (8,3 m/s) mais avec de l'inertie (accélération 5,5 contre 14). Allonge de base
+  +25 % sur toutes ses armes de mêlée. Les coups frappent tous les ennemis dans un cône devant
+  soi et repoussent les petits ; les boucliers frontaux ne les arrêtent pas.
   Lore en jeu (codex « Programme Titan », 3 entrées) : fiche technique au premier
   déploiement d'un Juggernaut ; journal de l'équipe de démolition du forage 7 sur un terminal
   de la Colonie (après deux journaux lus) ; épave Titan vide, affaissée contre une paroi, dans

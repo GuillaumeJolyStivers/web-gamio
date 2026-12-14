@@ -5,13 +5,15 @@ import { loadMeta, saveMeta } from './core/save';
 import { audio } from './core/audio';
 import { music } from './core/music';
 import { CLASSES } from './data/classes';
-import { buyNode } from './core/progression';
+import { buyNode, refundOverspent } from './core/progression';
 import { flowField } from './world/levelgen';
 import { SECONDARY_WEAPONS } from './data/weapons';
 import { buildAvatar } from './game/avatar';
 import { DEFAULT_OUTFIT } from './data/outfits';
 
 const meta = loadMeta();
+// nouveaux prix de l'arbre : les classes trop dépensières sont remboursées (points rendus)
+if (refundOverspent(meta).length) saveMeta(meta);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 
 let menus: Menus;

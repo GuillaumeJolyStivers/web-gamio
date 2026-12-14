@@ -119,6 +119,63 @@ function trunk(prefix: string, sigName: string): SkillNode[] {
   ];
 }
 
+// Prolongement du tronc commun (niveaux 45 à 85) : colonne centrale, puis deux branches et le
+// Protocole NÉANT, dernier nœud de l'arbre.
+function trunkLate(prefix: string): SkillNode[] {
+  return [
+    {
+      id: `${prefix}-reprint`, name: 'Réimpression optimisée', desc: '+{v} PV max et dégâts',
+      maxRank: 5, cost: 1, requires: [`${prefix}-veteran`], x: 2, y: 6.2, minLevel: 45,
+      value: r => pct(0.03 * r), apply: (s, r) => { s.maxHp *= 1 + 0.03 * r; s.damage *= 1 + 0.03 * r; },
+    },
+    {
+      id: `${prefix}-memory`, name: 'Mémoire de combat', desc: '+{v} chance de critique',
+      maxRank: 5, cost: 1, requires: [`${prefix}-reprint`], x: 2, y: 7.4, minLevel: 50,
+      value: r => pct(0.02 * r), apply: (s, r) => { s.critChance += 0.02 * r; },
+    },
+    {
+      id: `${prefix}-adapt`, name: 'Adaptation', desc: '+{v} vitesse, recharge de capacité plus rapide',
+      maxRank: 3, cost: 1, requires: [`${prefix}-memory`], x: 2, y: 8.6, minLevel: 55,
+      value: r => pct(0.03 * r), apply: (s, r) => { s.moveSpeed *= 1 + 0.03 * r; s.abilityCd *= 1 - 0.04 * r; },
+    },
+    {
+      id: `${prefix}-reserve`, name: 'Réserves tactiques', desc: '+{v} munitions et dégâts des grenades',
+      maxRank: 3, cost: 1, requires: [`${prefix}-adapt`], x: 2, y: 9.8, minLevel: 60,
+      value: r => pct(0.1 * r), apply: (s, r) => { s.magSize *= 1 + 0.1 * r; s.grenadeDamage *= 1 + 0.1 * r; },
+    },
+    {
+      id: `${prefix}-endure`, name: 'Endurance de série', desc: '+{v} PV max',
+      maxRank: 5, cost: 1, requires: [`${prefix}-reserve`], x: 1, y: 11, minLevel: 70,
+      value: r => pct(0.04 * r), apply: (s, r) => { s.maxHp *= 1 + 0.04 * r; },
+    },
+    {
+      id: `${prefix}-precision`, name: 'Précision de série', desc: '+{v} dégâts',
+      maxRank: 5, cost: 1, requires: [`${prefix}-reserve`], x: 3, y: 11, minLevel: 75,
+      value: r => pct(0.04 * r), apply: (s, r) => { s.damage *= 1 + 0.04 * r; },
+    },
+    {
+      id: `${prefix}-neant`, name: 'Protocole NÉANT', desc: '+{v} dégâts, PV max et vitesse',
+      maxRank: 10, cost: 1, requires: [`${prefix}-endure`, `${prefix}-precision`], x: 2, y: 12.2, minLevel: 85, keystone: true,
+      value: r => pct(0.02 * r), apply: (s, r) => { s.damage *= 1 + 0.02 * r; s.maxHp *= 1 + 0.02 * r; s.moveSpeed *= 1 + 0.01 * r; },
+    },
+  ];
+}
+
+/** Troisième palier d'une spécialisation (niveaux 55 à 65) : deux nœuds et une clé de voûte. */
+function specLate(
+  prefix: string, spec: 0 | 1, from: string,
+  a: Pick<SkillNode, 'name' | 'desc' | 'value' | 'apply'> & { id: string },
+  b: Pick<SkillNode, 'name' | 'desc' | 'value' | 'apply'> & { id: string },
+  key: Pick<SkillNode, 'name' | 'desc' | 'apply'> & { id: string },
+): SkillNode[] {
+  const x0 = spec === 0 ? 0 : 3;
+  return [
+    { ...a, id: `${prefix}-${a.id}`, maxRank: 5, cost: 1, requires: [from], spec, x: x0, y: 8.6, minLevel: 55 },
+    { ...b, id: `${prefix}-${b.id}`, maxRank: 5, cost: 1, requires: [from], spec, x: x0 + 1, y: 8.6, minLevel: 60 },
+    { ...key, id: `${prefix}-${key.id}`, value: () => '', maxRank: 1, cost: 3, requires: [`${prefix}-${a.id}`, `${prefix}-${b.id}`], spec, x: x0 + 0.5, y: 9.8, minLevel: 65, keystone: true },
+  ];
+}
+
 // Les spécialisations occupent les lignes 3 à 5 : colonne 0-1 (spec 0) et 3-4 (spec 1).
 export const CLASSES: ClassDef[] = [
   {
@@ -174,6 +231,15 @@ export const CLASSES: ClassDef[] = [
         value: r => pct(0.05 * r), apply: (s, r) => { s.explosiveChance += 0.05 * r; } },
       { id: 'se-d7', name: 'Pluie de feu', desc: '+2 grenades max, explosions +50 %', maxRank: 1, cost: 3, requires: ['se-d5', 'se-d6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
         value: () => '', apply: s => { s.grenadeMax += 2; s.explosiveDamage += 0.5; } },
+      ...specLate('se', 0, 'se-b7',
+        { id: 'b8', name: 'Matrice dissipative', desc: '+{v} armure', value: r => pct(0.02 * r), apply: (s, r) => { s.armor += 0.02 * r; } },
+        { id: 'b9', name: 'Surcharge du bouclier', desc: '+{v} bouclier max', value: r => `${12 * r}`, apply: (s, r) => { s.shieldMax += 12 * r; } },
+        { id: 'b10', name: 'Citadelle', desc: '+40 bouclier max, +25 % dégâts tant qu\'il tient', apply: s => { s.shieldMax += 40; s.shieldDamage += 0.25; } }),
+      ...specLate('se', 1, 'se-d7',
+        { id: 'd8', name: 'Poudre noire', desc: '+{v} dégâts d\'explosion', value: r => pct(0.1 * r), apply: (s, r) => { s.explosiveDamage += 0.1 * r; } },
+        { id: 'd9', name: 'Détonateurs', desc: '+{v} chance d\'explosion', value: r => pct(0.03 * r), apply: (s, r) => { s.explosiveChance += 0.03 * r; } },
+        { id: 'd10', name: 'Apocalypse', desc: 'Les éliminations explosent encore plus (+25 % PV max), +1 grenade', apply: s => { s.killExplode += 0.25; s.grenadeMax += 1; } }),
+      ...trunkLate('se'),
     ],
   },
   {
@@ -229,6 +295,15 @@ export const CLASSES: ClassDef[] = [
         value: r => pct(0.08 * r), apply: (s, r) => { s.secondaryDamage *= 1 + 0.08 * r; } },
       { id: 'sp-t7', name: 'Œil du vide', desc: '+2 perforations, +15 % dégâts', maxRank: 1, cost: 3, requires: ['sp-t5', 'sp-t6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
         value: () => '', apply: s => { s.pierce += 2; s.damage *= 1.15; } },
+      ...specLate('sp', 0, 'sp-l7',
+        { id: 'l8', name: 'Lame affûtée', desc: '+{v} dégâts critiques', value: r => pct(0.1 * r), apply: (s, r) => { s.critMult += 0.1 * r; } },
+        { id: 'l9', name: 'Ombre', desc: '+{v} esquive', value: r => pct(0.02 * r), apply: (s, r) => { s.dodge += 0.02 * r; } },
+        { id: 'l10', name: 'Fantôme parfait', desc: 'Le saut inflige +150 dégâts, +25 % de recharge rendue par élimination', apply: s => { s.dashDamage += 150; s.killResetCd += 0.25; } }),
+      ...specLate('sp', 1, 'sp-t7',
+        { id: 't8', name: 'Lunette', desc: '+{v} dégâts des tirs à la tête', value: r => pct(0.1 * r), apply: (s, r) => { s.headshotMult += 0.1 * r; } },
+        { id: 't9', name: 'Rail chargé', desc: '+{v} dégâts', value: r => pct(0.04 * r), apply: (s, r) => { s.damage *= 1 + 0.04 * r; } },
+        { id: 't10', name: 'Ligne de mire', desc: '+2 perforations, +15 % cadence', apply: s => { s.pierce += 2; s.fireRate *= 1.15; } }),
+      ...trunkLate('sp'),
     ],
   },
   {
@@ -284,6 +359,15 @@ export const CLASSES: ClassDef[] = [
         value: r => pct(0.01 * r), apply: (s, r) => { s.lifesteal += 0.01 * r; } },
       { id: 'in-n7', name: 'Seconde vie', desc: 'Une fois par étage, survit à un coup fatal avec 30 % PV', maxRank: 1, cost: 3, requires: ['in-n5', 'in-n6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
         value: () => '', apply: s => { s.secondWind += 1; } },
+      ...specLate('in', 0, 'in-e7',
+        { id: 'e8', name: 'Blindage des drones', desc: '+{v} puissance des tourelles', value: r => pct(0.08 * r), apply: (s, r) => { s.abilityPower *= 1 + 0.08 * r; } },
+        { id: 'e9', name: 'Logistique', desc: '-{v} recharge de capacité', value: r => pct(0.04 * r), apply: (s, r) => { s.abilityCd *= 1 - 0.04 * r; } },
+        { id: 'e10', name: 'Légion', desc: '+1 tourelle, +10 % chance de rebond d\'arc', apply: s => { s.turretCount += 1; s.chainChance += 0.1; } }),
+      ...specLate('in', 1, 'in-n7',
+        { id: 'n8', name: 'Hémostase', desc: '+{v} PV/s', value: r => (0.5 * r).toFixed(1), apply: (s, r) => { s.regen += 0.5 * r; } },
+        { id: 'n9', name: 'Siphon', desc: '+{v} vol de vie', value: r => pct(0.008 * r), apply: (s, r) => { s.lifesteal += 0.008 * r; } },
+        { id: 'n10', name: 'Immortel', desc: 'Une survie de plus par étage, +30 % soins reçus', apply: s => { s.secondWind += 1; s.healGain *= 1.3; } }),
+      ...trunkLate('in'),
     ],
   },
   {
@@ -306,7 +390,8 @@ export const CLASSES: ClassDef[] = [
       id: 'rotor', name: 'Rotor de siège', cooldown: 11,
       desc: 'Le gantelet se déploie en mitrailleuse rotative pendant 3 s : idéal contre les ennemis volants.',
     },
-    base: s => { s.maxHp = 175; s.armor = 0.3; s.regen = 3; s.moveSpeed = 7.4; s.accel = 4.5; s.meleeLifesteal = 0.2; s.critChance = 0.06; },
+    // allonge et vitesse de base relevées : il doit pouvoir rejoindre ses cibles et les atteindre
+    base: s => { s.maxHp = 175; s.armor = 0.3; s.regen = 3; s.moveSpeed = 8.3; s.accel = 5.5; s.meleeRange = 1.25; s.meleeLifesteal = 0.2; s.critChance = 0.06; },
     specs: [
       { name: 'Broyeur', desc: 'Coups plus lourds, plus larges, vol de vie.', color: '#ff6b3d' },
       { name: 'Forteresse mobile', desc: 'Armure, régénération et rotor prolongé.', color: '#ffc14d' },
@@ -341,9 +426,22 @@ export const CLASSES: ClassDef[] = [
         value: r => pct(0.08 * r), apply: (s, r) => { s.abilityCd *= 1 - 0.08 * r; } },
       { id: 'ju-f7', name: 'Titan', desc: '+60 PV max, +2 PV/s, survit une fois par étage à un coup fatal', maxRank: 1, cost: 3, requires: ['ju-f5', 'ju-f6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
         value: () => '', apply: s => { s.maxHp += 60; s.regen += 2; s.secondWind += 1; } },
+      ...specLate('ju', 0, 'ju-b7',
+        { id: 'b8', name: 'Masse d\'acier', desc: '+{v} dégâts de corps à corps', value: r => pct(0.06 * r), apply: (s, r) => { s.meleeDamage *= 1 + 0.06 * r; } },
+        { id: 'b9', name: 'Bras télescopique', desc: '+{v} portée de corps à corps', value: r => pct(0.05 * r), apply: (s, r) => { s.meleeRange *= 1 + 0.05 * r; } },
+        { id: 'b10', name: 'Séisme', desc: '+25 % dégâts de corps à corps, +10 % cadence de frappe', apply: s => { s.meleeDamage *= 1.25; s.fireRate *= 1.1; } }),
+      ...specLate('ju', 1, 'ju-f7',
+        { id: 'f8', name: 'Carcasse', desc: '+{v} PV max', value: r => `${15 * r}`, apply: (s, r) => { s.maxHp += 15 * r; } },
+        { id: 'f9', name: 'Rotor étendu', desc: '+{v} durée et puissance du rotor', value: r => pct(0.08 * r), apply: (s, r) => { s.abilityPower *= 1 + 0.08 * r; } },
+        { id: 'f10', name: 'Bastion vivant', desc: '+8 % armure, +2 PV/s', apply: s => { s.armor += 0.08; s.regen += 2; } }),
+      ...trunkLate('ju'),
     ],
   },
 ];
+
+// Prix des nœuds : +25 % arrondi au supérieur (1 → 2 points par rang, 3 → 4 pour une clé de voûte).
+export const COST_MULT = 1.25;
+for (const c of CLASSES) for (const n of c.tree) n.cost = Math.ceil(n.cost * COST_MULT);
 
 /** Mitrailleuse du rotor de siège (capacité du Juggernaut). */
 export const ROTOR_GUN: WeaponDef = {
@@ -360,7 +458,7 @@ export function classWithLoadout(id: ClassId, level: number, loadout: 'base' | '
 }
 
 export const SPEC_LEVEL = 3;
-export const MAX_CLASS_LEVEL = 70;
+export const MAX_CLASS_LEVEL = 210;
 
 export function xpForLevel(level: number): number {
   // XP nécessaire pour passer de level à level+1
