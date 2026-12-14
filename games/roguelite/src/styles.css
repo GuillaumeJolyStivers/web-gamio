@@ -498,3 +498,11 @@ body.cine-on #hud, body.cine-on #touch, body.cine-on #crosshair, body.cine-on #p
 .boot-note b { color: #ffd166; }
 .boot-note.out { opacity: 0; }
 .title-stats .ver { margin-left: auto; opacity: 0.45; }
+/* coopération en ligne : code de salon et saisie */
+.coop-coderow { display: flex; gap: 8px; align-items: stretch; }
+.coop-input { flex: 1; min-width: 0; padding: 10px 12px; background: #060a12; color: #e8f6ff; border: 1px solid #25405a; font: 600 16px/1.2 ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+.coop-input:focus { outline: none; border-color: #4fd1ff; }
+.coop-online { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid #25405a; background: rgba(6, 10, 18, 0.7); }
+.coop-online p { margin: 2px 0 6px; }
+.coop-bigcode { font: 700 34px/1.1 ui-monospace, monospace; letter-spacing: 0.18em; color: #9fe8ff; margin: 4px 0 8px; user-select: all; }
+.coop-input::placeholder { text-transform: none; letter-spacing: normal; font-weight: 400; font-size: 14px; }

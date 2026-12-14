@@ -26,3 +26,13 @@ la bible **sans attendre qu'il le demande**, dans le même tour.
 
 - Textes et commits en français ; commits terminés par les lignes d'attribution de la session.
 - Vérifier avec Playwright (Chromium) et le bot `tests/bot.mjs` avant de pousser.
+
+## Serveur de coopération (`server/`)
+
+- Mise en relation de la coop (salons à code, partie rapide, relais de secours) : Node + `ws`, hors du
+  site statique (le build Vite ne l'embarque pas). Voir `server/README.md`.
+- Il tourne dans la VM de Choix Film, derrière Tailscale Funnel (`/neant`) ; l'adresse est
+  `COOP_SERVER_DEFAULT` dans `src/core/matchServer.ts`. Le déploiement se fait depuis le PC de
+  l'utilisateur (`server/deploy/deploy-vm.ps1`) : la session n'a pas accès à son réseau.
+- Tests : `cd server && npm test`, puis le jeu avec `?coop=ws://localhost:8788` contre un serveur
+  local (`ALLOWED_ORIGINS=http://localhost:8080 npm start`).

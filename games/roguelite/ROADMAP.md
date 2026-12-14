@@ -642,6 +642,22 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 **Risques** : ampleur du chantier (avancer étape par étape, chacune testable) ; régressions de sauvegarde ; narration qui gênerait la lisibilité du combat ; poids du jeu
 (moins de 20 Mo).
 
+### v2.1 — Coopération en ligne · *prête, serveur à déployer*
+- [x] Menu Coopération refait : opérateur et zone, **Partie rapide** (salon public de la même zone,
+  écart de niveau ≤ 60 %, sinon on ouvre un salon public), **Partie privée** (code court de 6
+  caractères, sans 0/O/1/I/L), **Rejoindre avec un code** ; codes manuels conservés en repli.
+- [x] Serveur de mise en relation `games/roguelite/server/` (Node + `ws`, en mémoire) : salons, partie
+  rapide, transport des codes WebRTC, relais de secours si la liaison directe échoue en 12 s.
+  Protections : origine du site, débit et taille des messages, 12 connexions par adresse, codes
+  anti-devinette, invité limité à son hôte, salon verrouillé au lancement. 6 tests `node --test`.
+- [x] Déploiement prévu dans la VM de Choix Film (service `neant-coop` confiné, port 8788, Tailscale
+  Funnel sur `/neant`) : `server/deploy/deploy-vm.ps1`, `install.sh`, `server/README.md`.
+- [x] Testé à deux navigateurs (Playwright, serveur local) : partie privée en direct, partie rapide par
+  le relais, run partagée, salon refusé après lancement, serveur injoignable → codes manuels ; mobile.
+- [ ] Déployer le serveur dans la VM et ouvrir le chemin `/neant` (à faire depuis le PC de développement).
+- [ ] Après une défaite de toute l'équipe, l'hôte revient au menu mais l'invité au Berceau (réveil en
+  cuve) : harmoniser.
+
 ---
 
 ## 3. Décisions déjà prises

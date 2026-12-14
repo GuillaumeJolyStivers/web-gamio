@@ -1,0 +1,45 @@
+[Unit]
+Description=NEANT//PROTOCOLE - mise en relation de la cooperation
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=neantcoop
+Group=neantcoop
+WorkingDirectory=/opt/neant-coop
+Environment=NODE_ENV=production
+Environment=PORT=8788
+# Ecoute uniquement en local : Tailscale Funnel fait le HTTPS devant (chemin /neant).
+Environment=HOST=127.0.0.1
+# Seul le site du jeu peut se connecter (en-tete Origin).
+Environment=ALLOWED_ORIGINS=https://guillaumejolystivers.github.io
+EnvironmentFile=-/etc/neant-coop/env
+ExecStart=/usr/bin/node /opt/neant-coop/dist/index.js
+Restart=always
+RestartSec=3
+MemoryMax=200M
+
+# Confinement : lecture seule partout, aucun privilege, aucun acces materiel.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

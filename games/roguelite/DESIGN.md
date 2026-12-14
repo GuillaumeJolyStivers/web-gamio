@@ -151,9 +151,17 @@ enregistrée ne contient jamais de pièce non possédée.
   remappables, navigation des menus au pad, vibrations.
 
 ## Coopération
-- 2 à 4 joueurs, hébergée par un joueur, en WebRTC pair-à-pair : l'hôte crée un code
-  d'invitation par joueur, l'invité renvoie un code de réponse (échange manuel, aucun
-  serveur de partie ; un STUN public sert seulement à traverser les NAT).
+- 2 à 4 joueurs, hébergée par un joueur, en WebRTC pair-à-pair. Menu Coopération (v2.1) :
+  opérateur, zone, puis **Partie rapide** (salon public de la même zone et de niveau proche,
+  sinon on en ouvre un), **Partie privée** (code court `K7F-3QX` à donner à ses amis) ou
+  **Rejoindre avec un code**. Un petit serveur de mise en relation (`server/`, Node + WebSocket,
+  dans la VM de Choix Film derrière Tailscale Funnel, chemin `/neant`) transporte les codes de
+  connexion WebRTC ; la partie elle-même passe d'un joueur à l'autre. Si la liaison directe
+  n'aboutit pas en 12 s, les messages de jeu passent par le serveur (relais de secours). Salon
+  verrouillé au lancement de la run. Rien n'est stocké.
+- Sans serveur (injoignable, ou `?coop=off`) : **codes manuels**, comme avant (l'hôte crée un
+  code d'invitation par joueur, l'invité renvoie un code de réponse ; un STUN public sert
+  seulement à traverser les NAT). `?coop=URL` change de serveur, `&coopforce=relay` force le relais.
 - L'hôte simule les ennemis (ils visent le joueur le plus proche) et diffuse l'état ~15 fois
   par seconde ; chacun simule ses déplacements et ses tirs, l'hôte applique les dégâts.
 - Progression propre à chacun (classe, implants, noyaux, XP) ; butin instancié, sauf les
