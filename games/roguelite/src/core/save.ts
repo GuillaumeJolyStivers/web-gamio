@@ -204,7 +204,7 @@ function defaultMeta(): MetaSave {
     artifacts: {},
     cores: 0,
     unlocked: ['station'],
-    best: { station: 0, colonie: 0, ruche: 0, cite: 0 },
+    best: { station: 0, colonie: 0, ruche: 0, cite: 0, puits: 0 },
     bestScore: 0,
     runs: 0,
     settings: { keys: { ...DEFAULT_KEYS }, padMap: { ...DEFAULT_PAD }, padSens: 1, touchLayout: {}, sensitivity: 1, fov: 78, quality: 'auto', volume: 0.7, muted: false, invertY: false, shake: 1, reduceFlashes: false, visibleShots: false, aimAssist: 0.65, threats: true, aimToggle: false, retro: true, musicCalm: 'auto', musicCombat: 'auto', ziplines: true, gfx: { ...DEFAULT_GFX }, flashlight: true, autoFire: true, touchSens: 1, musicVolume: 0.5, cosmetic: { weapon: 'classe', hud: 'classe' } },

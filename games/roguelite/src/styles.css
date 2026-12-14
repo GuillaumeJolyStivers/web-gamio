@@ -520,3 +520,21 @@ body.cine-on #hud, body.cine-on #touch, body.cine-on #crosshair, body.cine-on #p
 .labo-node.locked { opacity: 0.45; }
 .labo-node.buyable { border-left-color: var(--c); background: rgba(255, 255, 255, 0.03); }
 .labo-samples { color: #b8a0ff; }
+
+/* Puits (v3.0) : compteur du signal (recherche « Métronome » du laboratoire) */
+.signal-meter {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px;
+  font: 600 12px/1 ui-monospace, monospace; letter-spacing: 0.12em; color: #e8dcff;
+  background: rgba(16, 8, 28, 0.55); border: 1px solid rgba(184, 160, 255, 0.35); border-radius: 3px;
+  pointer-events: none; transition: border-color 0.15s, box-shadow 0.15s;
+}
+.signal-meter .sm-label { color: #b8a0ff; }
+.signal-meter .sm-bar { width: 120px; height: 5px; background: rgba(184, 160, 255, 0.18); overflow: hidden; }
+.signal-meter .sm-bar i { display: block; height: 100%; width: 0; background: #b8a0ff; }
+.signal-meter b { min-width: 42px; text-align: right; }
+.signal-meter.beat { border-color: rgba(184, 160, 255, 0.75); }
+.signal-meter.warn .sm-bar i { background: #ff7ab8; }
+.signal-meter.warn { color: #ffd0e8; box-shadow: 0 0 12px rgba(255, 122, 184, 0.45); }
+.signal-meter.wave { color: #fff; background: rgba(120, 60, 160, 0.7); box-shadow: 0 0 18px rgba(184, 160, 255, 0.8); }
+@media (max-width: 760px) { .signal-meter { top: 52px; font-size: 10px; } .signal-meter .sm-bar { width: 80px; } }

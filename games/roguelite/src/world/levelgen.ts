@@ -10,6 +10,7 @@ export const enum Cell {
   Pillar = 2,
   Crate = 3,
   Door = 4, // sas fermé (dynamique : n'existe qu'à l'exécution)
+  Void = 5, // Puits (v3.0) : vide central, infranchissable mais transparent aux tirs et à la vue
 }
 
 export const CRATE_HEIGHT = 1.15;
@@ -83,6 +84,10 @@ export interface Level {
   doors: Door[];
   /** Tyroliennes extérieures : remplacent certains couloirs (station). */
   ziplines: Zipline[];
+  /** Puits (v3.0) : centre et rayon (en cases) du vide central. */
+  void?: { ci: number; cj: number; r: number };
+  /** Puits : niches scellées par une membrane (case `i, j`, murée) que l'onde du signal ouvre. */
+  secrets?: Secret[];
   /** Obstacles fins posés contre les murs (accessoires muraux), ajoutés à la construction. */
   obstacles?: Obstacle[];
   /** Station : part des murs de coque des salles qui reçoivent une baie vitrée (0,3 par défaut). */
@@ -105,6 +110,15 @@ export interface Level {
 }
 
 /** Porte percée dans un mur : centre de la face, normale vers le mur (sortie de la salle). */
+export interface Secret {
+  i: number;
+  j: number;
+  /** Direction de la niche depuis la membrane. */
+  di: number;
+  dj: number;
+  open: boolean;
+}
+
 export interface DoorFace {
   x: number;
   z: number;
@@ -140,6 +154,7 @@ export interface GenOptions {
   themes?: { id: string; layout: string; weight: number }[]; // thèmes de salle de la zone
   ziplines?: number; // nombre max de couloirs remplacés par des tyroliennes extérieures
   doors?: boolean; // sortie et arrivée par des portes murales (zones à ciel ouvert)
+  rings?: boolean; // Puits (v3.0) : salles en anneaux autour d'un vide central
 }
 
 export function cellCenter(i: number, j: number) {
@@ -190,6 +205,17 @@ function tryGenerate(opts: GenOptions): Level | null {
   const overlaps = (x: number, y: number, rw: number, rh: number) =>
     rooms.some(o => x < o.x + o.w + 2 && x + rw + 2 > o.x && y < o.y + o.h + 2 && y + rh + 2 > o.y);
 
+  // Puits : vide central (rayon en cases), galerie circulaire tout autour ; les salles restent au-delà
+  const ring = opts.rings && !opts.boss
+    ? { ci: w / 2, cj: h / 2, r: Math.round(4 + size * 0.04) }
+    : null;
+  const nearVoid = (x: number, y: number, rw: number, rh: number) => {
+    if (!ring) return false;
+    const dx = Math.max(x - ring.ci, 0, ring.ci - (x + rw));
+    const dy = Math.max(y - ring.cj, 0, ring.cj - (y + rh));
+    return Math.hypot(dx, dy) < ring.r + 3.5;
+  };
+
   if (opts.boss) {
     // Salle de départ, antichambre et arène
     // arène de 24 × 24 cases (96 m) : place pour esquiver, ondes et frappes à l'échelle
@@ -213,7 +239,7 @@ function tryGenerate(opts: GenOptions): Level | null {
       const rh = big ? rng.int(9, 12) : rng.int(6, 9);
       const x = rng.int(1, w - rw - 2);
       const y = rng.int(1, h - rh - 2);
-      if (overlaps(x, y, rw, rh)) continue;
+      if (overlaps(x, y, rw, rh) || nearVoid(x, y, rw, rh)) continue;
       rooms.push({ id: rooms.length, x, y, w: rw, h: rh, type: 'combat', links: [] });
     }
     if (rooms.length < 6) return null;
@@ -335,6 +361,23 @@ function tryGenerate(opts: GenOptions): Level | null {
       }
     }
 
+  // Puits : galeries circulaires (autour du vide, puis un anneau extérieur sur les grandes cartes),
+  // puis le vide lui-même, qui coupe les couloirs qui le traversaient : ils débouchent sur la galerie
+  if (ring) {
+    const annulus = (r0: number, r1: number) => {
+      for (let j = 1; j < h - 1; j++)
+        for (let i = 1; i < w - 1; i++) {
+          const d = Math.hypot(i + 0.5 - ring.ci, j + 0.5 - ring.cj);
+          if (d >= r0 && d < r1 && cells[j * w + i] === Cell.Wall) cells[j * w + i] = Cell.Floor;
+        }
+    };
+    annulus(ring.r, ring.r + 2.6);
+    const outer = ring.r + 2.6 + (w / 2 - ring.r - 2.6) * 0.55;
+    if (w >= 64) annulus(outer, outer + 1.6);
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) if (Math.hypot(i + 0.5 - ring.ci, j + 0.5 - ring.cj) < ring.r) cells[j * w + i] = Cell.Void;
+  }
+
   // Distances BFS depuis une salle pour choisir départ et sortie
   const bfs = (si: number, sj: number) => {
     const d = new Int32Array(w * h).fill(-1);
@@ -413,6 +456,8 @@ function tryGenerate(opts: GenOptions): Level | null {
     for (let k = 0; k < cells.length; k++) if (cells[k] === Cell.Floor && d[k] >= 0) reach++;
     return reach === floorCount();
   };
+  // Puits : un couloir coupé par le vide ne doit isoler aucune salle
+  if (ring && !reachableAll()) return null;
   const isDoorway = (i: number, j: number) => {
     // case de salle adjacente à un couloir (hors salle)
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -853,6 +898,46 @@ function tryGenerate(opts: GenOptions): Level | null {
     }
   }
 
+  // Puits : niches cachées (2 × 2 cases taillées dans la roche pleine), scellées par une membrane
+  // que l'onde du signal dissout ; une récompense attend au fond. Tirage séparé.
+  const secrets: Secret[] = [];
+  if (ring) {
+    const sr = new Rng(opts.seed ^ 0x5ec7);
+    const wallAt = (i: number, j: number) => i > 0 && j > 0 && i < w - 1 && j < h - 1 && cells[j * w + i] === Cell.Wall;
+    const cands: { i: number; j: number; di: number; dj: number; px: number; pz: number }[] = [];
+    for (let j = 2; j < h - 2; j++)
+      for (let i = 2; i < w - 2; i++) {
+        if (cells[j * w + i] !== Cell.Floor || roomOf[j * w + i] < -1) continue;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const si = i + di;
+          const sj = j + dj;
+          const px = dj; // perpendiculaire
+          const pz = di;
+          if (!wallAt(si, sj) || !wallAt(si + px, sj + pz) || !wallAt(si - px, sj - pz)) continue;
+          // niche : 2 cases de profondeur × 2 de large, entourée de roche pleine
+          let ok = true;
+          for (let d = 1; d <= 3 && ok; d++)
+            for (let l = -1; l <= 2 && ok; l++) if (!wallAt(si + di * d + px * l, sj + dj * d + pz * l)) ok = false;
+          if (ok) cands.push({ i: si, j: sj, di, dj, px, pz });
+        }
+      }
+    sr.shuffle(cands);
+    for (const c of cands) {
+      if (secrets.length >= 2 + (opts.floor >= 10 ? 1 : 0)) break;
+      if (secrets.some(o => Math.abs(o.i - c.i) + Math.abs(o.j - c.j) < 14)) continue;
+      for (let d = 1; d <= 2; d++)
+        for (let l = 0; l <= 1; l++) {
+          const k = (c.j + c.dj * d + c.pz * l) * w + c.i + c.di * d + c.px * l;
+          cells[k] = Cell.Floor;
+          roomOf[k] = -2;
+        }
+      secrets.push({ i: c.i, j: c.j, di: c.di, dj: c.dj, open: false });
+      const at = cellCenter(c.i + c.di * 2, c.j + c.dj * 2);
+      const roll = sr.next();
+      pickups.push({ x: at.x + c.px * CELL * 0.5, z: at.z + c.pz * CELL * 0.5, kind: roll < 0.15 ? 'artifact' : roll < 0.55 ? 'cores' : roll < 0.8 ? 'health' : 'weapon' });
+    }
+  }
+
   return {
     w, h, cells, roomOf, rooms,
     start: { x: sc.x, z: sc.z, yaw },
@@ -867,6 +952,8 @@ function tryGenerate(opts: GenOptions): Level | null {
     teleporters,
     doors,
     ziplines: zipPads.map(z => ({ a: { ...cellCenter(z.a.i, z.a.j), room: z.a.room }, b: { ...cellCenter(z.b.i, z.b.j), room: z.b.room } })),
+    void: ring ? { ...ring } : undefined,
+    secrets: secrets.length ? secrets : undefined,
   };
 }
 

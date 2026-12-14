@@ -2,8 +2,8 @@ import type { EnemyKind } from '../world/levelgen';
 import { feature } from '../core/features';
 import type { DayLook } from './daytime';
 
-export type ZoneId = 'station' | 'colonie' | 'ruche' | 'cite';
-export type ZoneStyle = 'station' | 'colonie' | 'ruche' | 'cite';
+export type ZoneId = 'station' | 'colonie' | 'ruche' | 'cite' | 'puits';
+export type ZoneStyle = 'station' | 'colonie' | 'ruche' | 'cite' | 'puits';
 
 export interface ZoneDef {
   id: ZoneId;
@@ -103,12 +103,30 @@ export const ZONES: ZoneDef[] = [
     extra: ['summoner', 'swarm', 'shielder', 'sniper', 'kamikaze', 'leaper', 'healer', 'splitter', 'charger', 'mortar', 'cloaker'],
     boss: 'Le Contremaître de la Brèche', style: 'cite',
   },
+  {
+    // v3.0 (drapeau « v3 ») : l'organe d'écoute de l'Auditeur, sous l'Écoute
+    id: 'puits', name: 'Le Puits', subtitle: 'Sous l\'Écoute — là où la Dérive range ce qu\'elle a lu',
+    lore: 'Des anneaux de galeries autour d\'un vide qui bat. Ni humain ni bâtisseur : ici, tout ce que la Dérive a lu est rejoué, mal recopié, dans la roche et dans les corps.',
+    difficulty: 3.6, xpMult: 3.5, unlock: 'Terminer les 25 étages de la Cité Close',
+    ceiling: false, wallHeight: 7,
+    fog: '#07040c', fogDensity: 0.032, sky: '#030106',
+    floor: '#2a2430', floorLine: '#463a50', wall: '#221a2a', wallLine: '#5a4870',
+    neon: '#b8a0ff', neon2: '#ffa8d0', lamp: '#e8dcff', ambient: '#20183a',
+    enemies: {
+      rusher: 'Colon lu', gunner: 'Réplique lue (Sentinelle)', flyer: 'Drone lu', heavy: 'Réplique lue (Juggernaut)',
+      kamikaze: 'Bulbe lu', sniper: 'Réplique lue (Spectre)', shielder: 'Garde anti-émeute lu', summoner: 'Réplique lue (Ingénieur)',
+      charger: 'Taureau lu', leaper: 'Puce lue', mortar: 'Encensoir lu', healer: 'Nourrice lue',
+      swarm: 'Rats lus', cloaker: 'Mime lu', splitter: 'Mosaïque lue',
+    },
+    extra: ['kamikaze', 'swarm', 'sniper', 'shielder', 'leaper', 'summoner', 'healer', 'charger', 'cloaker', 'mortar', 'splitter'],
+    boss: 'R-0001, la Première', style: 'puits',
+  },
 ];
 
 export const zoneById = (id: ZoneId) => ZONES.find(z => z.id === id)!;
 
-/** Zones proposées au joueur : la Cité (v2.0) reste masquée hors « ?dev=cite ». */
-export const zoneVisible = (id: ZoneId) => id !== 'cite' || feature('cite');
+/** Zones proposées au joueur : la Cité (v2.0) sans « ?off=cite », le Puits (v3.0) avec « ?dev=v3 ». */
+export const zoneVisible = (id: ZoneId) => (id !== 'cite' || feature('cite')) && (id !== 'puits' || feature('v3'));
 export const visibleZones = () => ZONES.filter(z => zoneVisible(z.id));
 
 /** Condition de déblocage affichée (v2.0 : terminer les 25 étages de la zone précédente). */
@@ -133,7 +151,7 @@ export const isBossFloor = (f: number) => f % BOSS_EVERY === 0;
  * de zone sont donc relevés (PV ×(1 + B), dégâts ×(1 + B)^0,75 : un coup coûte ~5–7 % des PV
  * effectifs, comme à la Station) et l'écart s'efface vers la fin de la zone (τ = 5 étages dès l'étage 5).
  */
-const ENTRY_BOOST: Partial<Record<ZoneId, number>> = { colonie: 4.7, ruche: 5.7, cite: 4.7 };
+const ENTRY_BOOST: Partial<Record<ZoneId, number>> = { colonie: 4.7, ruche: 5.7, cite: 4.7, puits: 4.7 };
 
 export function zoneEntry(zone: ZoneId, f: number) {
   const b = (ENTRY_BOOST[zone] ?? 0) * Math.exp(-(Math.max(5, f) - 5) / 5);

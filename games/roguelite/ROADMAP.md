@@ -696,6 +696,21 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
   pulse dans la cuve, échantillons de Dérive (Cité, puis Puits), 12 recherches en 3 branches, recul de la
   contamination, 4 entrées de codex, 3 séances de Pell. Testé (Playwright) : achats, séances 1 et 2,
   contamination 3 → 0, codex, gains sur un étage d'hôte, rien sans le drapeau.
+- [x] **Étape 3 — Le Puits** (drapeau `v3`) : zone 5 en anneaux autour d'un vide central (conduit qui bat,
+  câbles, fragments de mémoire), signal de 64 impulsions et onde (boucliers, camouflages, renfort ennemi,
+  niches cachées), Métronome / Écran de phase / Grenade de contre-signal, 15 Lus dont 4 Répliques lues,
+  hôtes en données avec modèles provisoires, journaux, échos, inscriptions, retours de mort, passage
+  « La descente » et scène « La nouvelle mission ». Testé (Playwright) : rendu du conduit, onde (bouclier
+  50 → 0, tenu avec l'Écran de phase, ennemis renforcés, niches ouvertes), étages d'hôte 5 à 25, fin de la
+  Cité → descente → Puits débloqué → finale → nouvelle mission, retours de mort, mobile, 4 autres zones
+  sans le drapeau. Bot (équipement du palier cité:25) : étages 1 à 3 du Puits terminés.
+  Bot corrigé : la mort ramène au Berceau (fin de run détectée), option `--as zone` pour jouer une zone avec
+  l'équipement d'un autre palier.
+- [ ] Étape 4 — Hôtes du Puits : modèles et schémas propres (R-0001, Mara Ilunga, le Chantre, ce qui reste
+  de l'Auditeur), arène du fond du puits.
+- [ ] Étape 5 — Finale : Sand en trois phases, le choix, les deux fins, Accord, indices de Pell (codex
+  « — P. », journal de cuve, paquetage).
+- [ ] Étape 6 — Intégration : équilibrage par palier étendu au Puits (paliers.json), coop, mise en ligne.
 
 ---
 

@@ -71,13 +71,15 @@ export class Narrative {
     const themeOf = (room: number) => (room >= 0 ? level.rooms[room]?.theme : undefined);
 
     // 1) vignettes (1 ou 2), de préférence là où le thème de la salle leur correspond
-    const pool = VIGNETTES.filter(v => v.zones.includes(zone));
+    // Puits (v3.0) : les vignettes sont des fragments de mémoire, tirés de toutes les autres zones
+    const lu = zone === 'puits';
+    const pool = lu ? VIGNETTES.filter(v => !v.zones.includes('puits')) : VIGNETTES.filter(v => v.zones.includes(zone));
     const want = 1 + (rng.chance(0.55) ? 1 : 0);
     const usedDefs = new Set<string>();
     for (const s of spots) {
       if (this.count >= want || !pool.length) break;
       if (!free(s, 9)) continue;
-      const th = themeOf(s.room);
+      const th = lu ? undefined : themeOf(s.room);
       const fits = pool.filter(v => !usedDefs.has(v.id) && (!v.themes?.length || (th && v.themes.includes(th))));
       const themed = fits.filter(v => v.themes?.length);
       const list = themed.length && rng.chance(0.75) ? themed : fits;
@@ -93,7 +95,7 @@ export class Narrative {
     }
 
     // 2) inscriptions murales (2 à 4)
-    const ins = INSCRIPTIONS[zone] ?? [];
+    const ins = (INSCRIPTIONS[zone] ?? []).filter(d => !d.floors || (run.floor >= d.floors[0] && run.floor <= d.floors[1]));
     const nIns = 2 + rng.int(0, 2);
     let placed = 0;
     for (const s of spots) {
@@ -109,7 +111,7 @@ export class Narrative {
 
     // 3) écho de la Dérive : d'abord ceux que le joueur n'a pas encore recueillis
     if (!level.isBoss) {
-      const all = echoesOf(zone);
+      const all = echoesOf(zone).filter(e => !e.floors || (run.floor >= e.floors[0] && run.floor <= e.floors[1]));
       const got = g.meta.story.echoes;
       const fresh = all.filter(e => !got.includes(e.id));
       const def = fresh.length ? fresh[rng.int(0, fresh.length - 1)] : rng.chance(0.3) && all.length ? all[rng.int(0, all.length - 1)] : null;

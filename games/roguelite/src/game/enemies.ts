@@ -4,8 +4,10 @@ import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyMode
 import { CELL, Cell, cellAt, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { collideCircle, lineOfSight } from '../world/physics';
 import { audio } from '../core/audio';
+import { SIGNAL_FX } from './signal';
 
 const ELITE_GLOW = new THREE.Color(0xffd400);
+const SIGNAL_GLOW = new THREE.Color('#ff7ab8');
 const WHITE = new THREE.Color(1, 1, 1);
 /** Intensité des néons ennemis hors attaque (1 = plein éclat, qui « bave » avec le bloom). */
 const GLOW_IDLE = 0.4;
@@ -125,11 +127,12 @@ const PAT_FIT: Record<BossPattern, { near: number; mid: number; far: number; are
   dash: { near: 0.8, mid: 1.6, far: 2.4 },
 };
 
-const BOSS_PATTERNS: Record<'station' | 'colonie' | 'ruche' | 'cite', BossPattern[]> = {
+const BOSS_PATTERNS: Record<'station' | 'colonie' | 'ruche' | 'cite' | 'puits', BossPattern[]> = {
   station: ['ring', 'laser', 'burst', 'drones', 'homing', 'laser', 'fan'],
   colonie: ['charge', 'mortar', 'fan', 'blades', 'charge', 'mortar', 'burst'],
   ruche: ['acid', 'larvae', 'burrow', 'ring', 'acid', 'burst', 'burrow'],
   cite: ['rain', 'fan', 'ring', 'clones', 'laser', 'burst', 'rain'],
+  puits: ['nova', 'homing', 'spiral', 'clones', 'ring', 'laser', 'quake'],
 };
 
 export interface EnemyCtx {
@@ -171,6 +174,11 @@ export class Enemy {
   summoned = 0;
   hidden = false;
   shieldHp = 0;
+  /** Puits : effets de l'onde du signal (s restantes) ; `signalBuff` : renfort appliqué. */
+  signalT = 0;
+  private signalBuff = false;
+  /** Grenade de contre-signal : étourdi et soustrait à la prochaine onde (s). */
+  counterT = 0;
   sweepT = 0;
   sweepA = 0;
   sweepDir = 1;
@@ -391,9 +399,17 @@ export class Enemy {
       this.flashT -= dt;
       const on = this.flashT > 0;
       const f = on ? Enemy.flashStrength : 0;
-      for (const mat of m.materials) mat.emissive.setRGB(f, f, f);
+      for (const mat of m.materials) {
+        if (m.emissiveBase && f === 0) mat.emissive.copy(m.emissiveBase);
+        else mat.emissive.setRGB(f, f, f);
+      }
     }
     this.stagger = Math.max(0, this.stagger - dt);
+    if (this.counterT > 0) this.counterT = Math.max(0, this.counterT - dt);
+    if (this.signalT > 0) {
+      this.signalT = Math.max(0, this.signalT - dt);
+      if (this.signalT === 0) this.signalEnd();
+    }
 
     const toP = tmpV.set(ctx.player.x - this.pos.x, 0, ctx.player.z - this.pos.z);
     const dist = toP.length();
@@ -466,7 +482,10 @@ export class Enemy {
     if (this.flashT > 0) {
       this.flashT -= dt;
       const f = this.flashT > 0 ? Enemy.flashStrength : 0;
-      for (const mat of m.materials) mat.emissive.setRGB(f, f, f);
+      for (const mat of m.materials) {
+        if (m.emissiveBase && f === 0) mat.emissive.copy(m.emissiveBase);
+        else mat.emissive.setRGB(f, f, f);
+      }
     }
     const k = Math.min(1, dt * 12);
     const ox = this.pos.x;
@@ -489,7 +508,10 @@ export class Enemy {
     const m = this.model;
     // animation
     const speed = Math.hypot(this.vel.x, this.vel.z);
-    const walk = this.animT * (4 + speed * 2);
+    // Puits : les Lus rejouent leurs gestes par à-coups (temps d'animation quantifié)
+    const T = m.stutter ? Math.floor(this.animT * 8) / 8 : this.animT;
+    const walk = T * (4 + speed * 2);
+    m.drive?.(dt, speed, this.windup > 0 || (this.attackT < 0.6 && this.hasLos) ? 1 : 0.3);
     m.legs.forEach((l, k) => {
       if (this.kind === 'flyer') l.rotation.x = Math.PI + Math.sin(this.animT * 4 + k) * 0.3;
       else l.rotation.x = Math.sin(walk + (k % 2) * Math.PI) * Math.min(0.7, speed * 0.15);
@@ -501,7 +523,7 @@ export class Enemy {
     });
     // camouflage du rôdeur : visible de près, touché, ou en frappant
     if (this.kind === 'cloaker') {
-      const want = this.remote ? 0.45 : this.lastDist < 6 || this.sinceHit < 1.5 || this.windup > 0 ? 1 : 0.1;
+      const want = this.remote ? 0.45 : this.lastDist < 6 || this.sinceHit < 1.5 || this.windup > 0 || this.signalT > 0 ? 1 : 0.1;
       this.cloak += (want - this.cloak) * Math.min(1, dt * 4);
       for (const mat of m.materials) mat.opacity = this.cloak;
       m.glowMat.opacity = this.cloak;
@@ -512,10 +534,15 @@ export class Enemy {
     m.glowMat.color.copy(this.elite && this.kind !== 'boss' ? ELITE_GLOW : this.shotColor)
       .multiplyScalar(GLOW_IDLE + (1 - GLOW_IDLE) * charge)
       .lerp(WHITE, charge * 0.6);
+    // Puits : renforcé par l'onde, l'ennemi luit rose vif ; étourdi par le contre-signal, il s'éteint
+    if (this.signalBuff) m.glowMat.color.lerp(SIGNAL_GLOW, 0.8);
+    else if (this.counterT > 0) m.glowMat.color.multiplyScalar(0.2);
 
     const bob = this.def.hover > 0 ? Math.sin(this.animT * 2.2) * 0.25 : Math.abs(Math.sin(walk)) * 0.05 * Math.min(1, speed);
     m.root.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
-    m.root.rotation.y = this.yaw;
+    m.root.rotation.y = m.stutter ? Math.round(this.yaw * 6) / 6 : this.yaw;
+    // Lus : à-coups de « mauvaise copie » (décalage bref du corps)
+    if (m.stutter) m.body.position.x = Math.sin(T * 37 + this.id) > 0.93 ? 0.12 * Math.sin(this.id + T) : 0;
     // sursaut à l'impact
     m.body.rotation.z = this.twitch > 0 ? Math.sin(this.twitch * 80) * this.twitch * 1.6 : 0;
     m.body.rotation.x = this.twitch * 1.2;
@@ -1337,6 +1364,30 @@ export class Enemy {
     }
   }
 
+  /**
+   * Puits : l'onde du signal traverse l'ennemi. Bouclier et camouflage tombent, et il s'emballe
+   * (+25 % de dégâts, +20 % de vitesse) quelques secondes. Un Lu étourdi par une grenade de
+   * contre-signal n'est pas renforcé.
+   */
+  signalHit() {
+    this.signalT = SIGNAL_FX;
+    const sh = this.model.body.getObjectByName('shield');
+    if (sh) sh.visible = false;
+    if (this.counterT > 0 || this.signalBuff || this.kind === 'boss') return;
+    this.signalBuff = true;
+    this.dmg *= 1.25;
+    this.speed *= 1.2;
+  }
+
+  private signalEnd() {
+    const sh = this.model.body.getObjectByName('shield');
+    if (sh && this.shieldHp > 0) sh.visible = true;
+    if (!this.signalBuff) return;
+    this.signalBuff = false;
+    this.dmg /= 1.25;
+    this.speed /= 1.2;
+  }
+
   /** Le bouclier absorbe un tir ; il se brise quand sa résistance tombe à zéro. */
   hitShield(dmg: number): boolean {
     this.shieldHp -= dmg;
@@ -1357,7 +1408,7 @@ export class Enemy {
     let d = a - this.yaw;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    return Math.abs(d) < 1.0 && this.shieldHp > 0;
+    return Math.abs(d) < 1.0 && this.shieldHp > 0 && this.signalT <= 0;
   }
 
   takeHit(amount: number, knock?: THREE.Vector3) {

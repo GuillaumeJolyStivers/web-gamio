@@ -7,7 +7,7 @@ import { audio } from './audio';
 // le passage ne s'entende pas. Le joueur peut choisir chacune des deux dans le menu pause.
 // Chaîne d'effets par piste : compression « pompée » sur la grosse caisse, délai, réverbération.
 
-type Style = 'menu' | 'station' | 'colonie' | 'ruche' | 'cite';
+type Style = 'menu' | 'station' | 'colonie' | 'ruche' | 'cite' | 'puits';
 type Wave = OscillatorType;
 
 interface Track {
@@ -177,6 +177,7 @@ const POOLS: Record<Style, { calm: string[]; combat: string[] }> = {
   colonie: { calm: ['hotes', 'brume', 'orbite'], combat: ['derive', 'kessler', 'impulsion'] },
   ruche: { calm: ['hotes', 'veille', 'brume'], combat: ['derive', 'surcharge', 'impulsion'] },
   cite: { calm: ['reverberes', 'veille', 'reverberes', 'hotes'], combat: ['soixantequatre', 'derive', 'soixantequatre', 'surcharge'] },
+  puits: { calm: ['veille', 'brume', 'reverberes'], combat: ['soixantequatre', 'surcharge', 'soixantequatre', 'derive'] },
 };
 
 export const trackLabel = (id: string) => (TRACKS[id] ? `${TRACKS[id].name} — ${TRACKS[id].genre}` : id);

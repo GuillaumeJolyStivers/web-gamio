@@ -1,7 +1,7 @@
 import type { Game } from './game';
 import type { CamPose, SceneDef, Step, Vec3 } from './cinematic';
 import { HUB_WAKE, hubRect } from './hub';
-import { PASSAGES } from '../data/passages';
+import { PASSAGES, passageFrom } from '../data/passages';
 import { bossById } from '../data/bosses';
 
 // Mises en scène narratives (v2.0, étape 6). Toutes les scènes sont passables (Échap) et
@@ -75,6 +75,11 @@ export const HOST_LINES: Record<string, [string, string][]> = {
   veilleuse: [['pell', 'Elle rallumait des lampes pour personne. Je connais ça, moi : j\'imprime des gens pour personne.'], ['varn', 'Pell.']],
   archiviste: [['varn', 'Le Cortex-Archiviste est entre nos mains. Le laboratoire est à vous, Pell.'], ['pell', 'Il y a des souvenirs là-dedans qui ne sont ni à nous, ni à eux.']],
   macon: [['pell', '« Ce n\'est pas à nous qu\'il fallait la cacher. » Alors à qui, Superviseure ?'], ['varn', 'Ce n\'est pas votre question.']],
+  // v3.0 : hôtes du Puits (jalons joués seulement avec le drapeau « v3 », seule façon de les vaincre)
+  premiere: [['pell', 'La Première. Je l\'ai imprimée de mes mains. Elle n\'avait rien à quoi se raccrocher.'], ['varn', 'R-0001 est sortie du registre il y a six ans. Poursuivez.']],
+  ilunga: [['pell', 'Le massacre n\'était pas une infection. C\'était une guerre, et les colons étaient le champ de bataille.'], ['varn', 'Ce carnet est classé. Il ne quitte pas le Berceau.']],
+  chantre: [['pell', 'Une berceuse. Toute cette horreur pour une berceuse chantée à l\'envers.'], ['varn', 'Notez le décalage. La Corporation voudra le reproduire.']],
+  auditeur: [['pell', 'Il avait mal. Je ne sais pas quoi faire de ça.'], ['varn', 'La créature est neutralisée. L\'actif est à portée.']],
 };
 
 // ---------------------------------------------------------------- scènes
@@ -165,9 +170,10 @@ const hostScenes: SceneDef[] = Object.entries(HOST_LINES).map(([id, lines]) => (
   steps: () => inBerceau(lines),
 }));
 
+// le passage de la Cité change avec la v3.0 (descente au Puits) : textes résolus au moment de jouer
 const passageScenes: SceneDef[] = PASSAGES.map(ps => ({
-  id: `passage:${ps.from}`, title: ps.title, replayable: true,
-  steps: g => around(g, [['intendance', 'Zone terminée. Extraction automatique engagée.'], ...ps.lines] as [string, string][], g.sceneAnchor ?? undefined),
+  id: `passage:${ps.from}`, get title() { return (passageFrom(ps.from) ?? ps).title; }, replayable: true,
+  steps: g => around(g, [['intendance', 'Zone terminée. Extraction automatique engagée.'], ...(passageFrom(ps.from) ?? ps).lines] as [string, string][], g.sceneAnchor ?? undefined),
 }));
 
 // ---------------------------------------------------------------- v3.0 : séances du laboratoire
@@ -208,4 +214,17 @@ const laboScenes: SceneDef[] = [
   ]),
 ];
 
-export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, ...laboScenes];
+// ---------------------------------------------------------------- v3.0 : la nouvelle mission
+
+const mission: SceneDef = {
+  id: 'v3:mission', title: 'La nouvelle mission', replayable: true,
+  steps: () => inBerceau([
+    ['varn', 'La Corporation a statué. Ce qui répondait au fond du puits est un actif.'],
+    ['varn', 'Vous descendrez le chercher. Les détails vous seront transmis en temps utile.'],
+    ['pell', 'Un actif. Elle a dit un actif. Personne ne dit « actif » pour un caillou.'],
+    ['varn', 'Pell, le laboratoire. Le Cortex ne va pas s\'étudier tout seul.'],
+    ['pell', '(plus bas, quand Varn a coupé la projection) Lis bien ce qu\'on te donne, Réplique. Et ce qu\'on ne te donne pas.'],
+  ]),
+};
+
+export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, mission, ...laboScenes];

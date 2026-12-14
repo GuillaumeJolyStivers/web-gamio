@@ -22,7 +22,8 @@ export function raycastWorld(
   // Sol et plafond
   if (dy < -1e-6) {
     const t = -oy / dy;
-    if (t < best.dist) best = { dist: t, nx: 0, ny: 1, nz: 0 };
+    // Puits : pas de sol au-dessus du vide central, le tir continue dans le puits
+    if (t < best.dist && !(level.void && cellAt(level, Math.floor((ox + dx * t) / CELL), Math.floor((oz + dz * t) / CELL)) === Cell.Void)) best = { dist: t, nx: 0, ny: 1, nz: 0 };
   } else if (dy > 1e-6 && ceiling > 0) {
     const t = (ceiling - oy) / dy;
     if (t < best.dist) best = { dist: t, nx: 0, ny: -1, nz: 0 };
@@ -39,7 +40,7 @@ export function raycastWorld(
   let side = -1;
   for (let n = 0; n < 200 && t < best.dist; n++) {
     const c = cellAt(level, i, j);
-    if (c !== Cell.Floor && side >= 0) {
+    if (c !== Cell.Floor && c !== Cell.Void && side >= 0) {
       if (c === Cell.Crate) {
         // bloque si la hauteur au point d'entrée est sous la caisse, ou si le rayon descend dedans
         const yIn = oy + dy * t;

@@ -225,6 +225,25 @@ export const BESTIARY: Record<ZoneId, Partial<Record<EnemyKind, BeastEntry>>> = 
     splitter: { lore: 'Mosaïque : un corps de tesselles assemblées. Brisée, elle libère des Glyphes vivants.', tip: 'Préparez-vous à l\'essaim qui sort à sa mort : gardez une grenade ou une explosion.' },
     boss: { lore: 'Les cinq hôtes de la Cité Close : le Contremaître, la Veilleuse, l\'Archiviste, le Maître-Maçon et l\'Écoute.', tip: 'Un hôte tous les cinq étages. Renforts à 66 % et 33 % de PV.' },
   },
+  // v3.0 : les Lus, souvenirs rejoués par l'Auditeur (modèles des autres zones, teintés)
+  puits: {
+    rusher: { lore: 'Colon lu : un colon d\'Aube-Grise recopié de mémoire. La combinaison est juste, le visage ne l\'est pas : l\'Auditeur ne savait pas ce qu\'était un visage.', tip: 'Fonce droit sur vous, avec un temps de retard sur chaque geste. Tirez dans le creux de ses saccades.' },
+    gunner: { lore: 'Réplique lue (Sentinelle) : la copie d\'une opératrice morte ici. Elle reprend le fusil et les gestes de la classe, sans la matrice.', tip: 'Tire en rafales comme une Sentinelle. À couvert pendant ses rafales, sortez quand elle recharge.' },
+    flyer: { lore: 'Drone lu : un drone de sécurité de Kessler-9 rejoué de mémoire. Il patrouille un couloir qui n\'existe plus.', tip: 'Fragile et rapide. Une rafale courte suffit ; ne le laissez pas tourner dans votre dos.' },
+    heavy: { lore: 'Réplique lue (Juggernaut) : une copie lourde, bouclier levé. La Dérive a gardé l\'armure et oublié la peur.', tip: 'Avance bouclier levé et charge à courte portée. Contournez-la, ou attendez l\'onde du signal qui coupe son bouclier.' },
+    kamikaze: { lore: 'Bulbe lu : une poche de la Ruche recopiée en cristal. Elle éclate comme l\'originale, avec un éclat de verre en plus.', tip: 'Abattez-le de loin : l\'explosion couvre une large zone.' },
+    sniper: { lore: 'Réplique lue (Spectre) : un tireur d\'élite rejoué à l\'identique, jusqu\'au réflexe de se cacher. Personne ne lui a dit que la guerre était finie.', tip: 'Le trait de visée précède le tir. Changez de ligne de vue, ou frappez pendant l\'onde : son camouflage tombe.' },
+    shielder: { lore: 'Garde anti-émeute lu : le bouclier est fidèle, le bras qui le tient est en os.', tip: 'Frontal, il encaisse tout. L\'onde du signal coupe son bouclier : c\'est le moment.' },
+    summoner: { lore: 'Réplique lue (Ingénieur) : elle déploie des tourelles et des drones lus, comme l\'Ingénieur dont elle est la copie.', tip: 'Priorité absolue : ses tourelles se multiplient. Tuez la Réplique, les tourelles s\'éteignent.' },
+    charger: { lore: 'Taureau lu : un taureau de forage d\'Aube-Grise. Le moteur est un battement de cœur.', tip: 'Charge en ligne droite. Esquivez de côté au dernier moment, il met longtemps à se retourner.' },
+    leaper: { lore: 'Puce lue : une puce de galerie de la Ruche, recopiée trop grande, aux pattes de cristal.', tip: 'Bondit par-dessus les obstacles. Reculez pendant le saut et tirez à l\'atterrissage.' },
+    mortar: { lore: 'Encensoir lu : un brûle-parfum bâtisseur qui projette de la mémoire en fusion.', tip: 'Les cercles au sol annoncent les impacts : sortez-en, puis foncez sur lui.' },
+    healer: { lore: 'Nourrice lue : elle recoud les Lus avec des fils de lumière, comme la Nourrice de la Ruche soignait ses larves.', tip: 'À abattre en premier : elle remet les autres sur pied.' },
+    swarm: { lore: 'Rats lus : une nuée de rats de rouille d\'Aube-Grise, rejouée en boucle. Ce sont toujours les mêmes rats.', tip: 'Petits et nombreux. Grenades et tirs de zone ; ne les laissez pas vous encercler.' },
+    cloaker: { lore: 'Mime lu : la copie d\'une copie. Translucide, il a pris la silhouette de la dernière chose qu\'il a vue.', tip: 'Invisible jusqu\'à frapper. L\'onde du signal le dévoile : comptez les impulsions.' },
+    splitter: { lore: 'Mosaïque lue : des tesselles de la Cité, de chitine et d\'acier, assemblées au hasard des souvenirs.', tip: 'Se brise en fragments plus petits. Reculez en tirant pour ne pas être débordé.' },
+    boss: { lore: 'Les hôtes du Puits : R-0001, Mara Ilunga, le Chantre, ce qui reste de l\'Auditeur et, au fond, le Dr Aurèle Sand.', tip: 'Chacun se bat au rythme du signal. Les recherches du laboratoire aident à tenir le tempo.' },
+  },
 };
 
 export const ARTIFACT_LORE: Record<string, string> = {

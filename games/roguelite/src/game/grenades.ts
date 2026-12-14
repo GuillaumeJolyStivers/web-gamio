@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from './game';
 import { CELL, CRATE_HEIGHT, Cell, cellAt } from '../world/levelgen';
+import { hasResearch } from '../data/labo';
 
 // Projectiles du joueur : grenades à main (rebondissent, minuterie) et obus du
 // lance-grenades (explosent à l'impact).
@@ -45,14 +46,15 @@ export class Grenades {
         const before = s.pos[ax];
         s.pos[ax] += s.vel[ax] * dt;
         const c = cellAt(lvl, Math.floor(s.pos.x / CELL), Math.floor(s.pos.z / CELL));
-        if (c !== Cell.Floor && !(c === Cell.Crate && s.pos.y > CRATE_HEIGHT)) {
+        if (c !== Cell.Floor && c !== Cell.Void && !(c === Cell.Crate && s.pos.y > CRATE_HEIGHT)) {
           s.pos[ax] = before;
           s.vel[ax] *= -0.45;
           hit = true;
         }
       }
       s.pos.y += s.vel.y * dt;
-      if (s.pos.y < 0.13) {
+      const overVoid = cellAt(lvl, Math.floor(s.pos.x / CELL), Math.floor(s.pos.z / CELL)) === Cell.Void;
+      if (s.pos.y < 0.13 && !overVoid) {
         s.pos.y = 0.13;
         s.vel.y *= -0.4;
         s.vel.x *= 0.7;
@@ -79,6 +81,15 @@ export class Grenades {
       }
       if (touch || s.fuse <= 0 || (s.contact && hit)) {
         this.g.combat.explosion(s.pos.clone(), s.radius, s.dmg, s.color, true);
+        // Puits : grenade de contre-signal (laboratoire) : étourdit les Lus et les soustrait à l'onde
+        if (this.g.signal.active && hasResearch(this.g.meta, 'contre')) {
+          for (const e of this.g.enemies) {
+            if (e.dead || e.kind === 'boss' || e.pos.distanceTo(s.pos) > s.radius * 1.4 + e.bodyR) continue;
+            e.stagger = Math.max(e.stagger, 2.5);
+            e.counterT = 12;
+          }
+          this.g.particles.emit(s.pos.x, s.pos.y + 0.5, s.pos.z, 50, new THREE.Color('#e8dcff'), 12, 0.6, 0.25, 0);
+        }
         this.g.decals.add(new THREE.Vector3(s.pos.x, 0.02, s.pos.z), new THREE.Vector3(0, 1, 0), 4);
         this.g.scene.remove(s.mesh);
         (s.mesh.material as THREE.Material).dispose();

@@ -5,7 +5,8 @@ type Sfx =
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
   | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
   | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim'
-  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo' | 'torch' | 'gnaw';
+  | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo' | 'torch' | 'gnaw'
+  | 'pulse' | 'signalWave';
 
 export interface Vec3 {
   x: number;
@@ -253,6 +254,17 @@ export class Audio {
       case 'levelup':
         [392, 523, 659, 784, 1046].forEach((f, k) => this.tone('square', f, f, 0.18, 0.08 * v, k * 0.08));
         break;
+      case 'pulse':
+        // Puits : une impulsion du signal, battement grave et sourd
+        this.tone('sine', 82, 46, 0.32, 0.5 * v);
+        this.tone('triangle', 164, 120, 0.08, 0.12 * v);
+        break;
+      case 'signalWave':
+        // l'onde : souffle qui monte du fond, accord grave qui se déchire
+        this.tone('sawtooth', 41, 110, 2.4, 0.22 * v);
+        this.tone('sawtooth', 61.5, 165, 2.4, 0.16 * v);
+        this.noise(2.6, 0.3 * v, 'bandpass', 120, 1800, 0.8);
+        break;
       case 'boss':
         this.tone('sawtooth', 55, 40, 2, 0.35 * v);
         this.tone('sawtooth', 58, 41, 2, 0.3 * v);
@@ -401,7 +413,7 @@ export class Audio {
     out.gain.linearRampToValueAtTime(0.14, ctx.currentTime + 2);
     out.connect(this.master);
     const nodes: AudioScheduledSourceNode[] = [];
-    const base = style === 'ruche' ? 41 : style === 'colonie' ? 49 : style === 'cite' ? 35 : 55;
+    const base = style === 'ruche' ? 41 : style === 'colonie' ? 49 : style === 'cite' ? 35 : style === 'puits' ? 29 : 55;
     for (const mul of [1, 1.5, 2.01]) {
       const o = ctx.createOscillator();
       o.type = 'sawtooth';

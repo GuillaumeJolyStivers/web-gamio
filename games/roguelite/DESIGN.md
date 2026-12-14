@@ -360,4 +360,38 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
     (« Le porteur NX-7 », « La laisse », « Le marché », « La directive »).
 - **Séances de Pell** (scènes rejouables, plans serrés sur la cuve) : après la première recherche, après la
   sixième, et après « Lecture complète ». Le Cortex parle avec la voix de Sand (locuteur `cortex`).
+- **Le Puits** (zone 5, `puits`, style `puits`) : ouvert en terminant les 25 étages de la Cité (avec le
+  drapeau, le passage « La descente » remplace la fin provisoire « La réponse »). Difficulté 3,6, XP ×3,5,
+  rattrapage d'entrée 4,7. Noir abyssal, violet `#b8a0ff`, blanc d'os, veines rose pâle ; pas de cycle
+  jour/nuit, les lampes battent avec le signal.
+  - **Génération en anneaux** (`levelgen`, option `rings`) : vide central (`Cell.Void`, rayon 4 + 4 % de la
+    carte), galerie circulaire de 2,6 cases tout autour, second anneau sur les cartes de 64 cases et plus ;
+    les salles restent au-delà, les couloirs coupés par le vide débouchent sur la galerie. Le vide bloque
+    les corps mais pas la vue ni les tirs (`raycastWorld`, projectiles et grenades y tombent).
+  - **Le conduit** (`world/puits.ts`) : parois qui plongent de 30 m (anneaux de veines lumineuses, peau
+    additive hors brouillard), membrane du fond qui luit, câbles de Cortex qui descendent de la Cité,
+    fragments de mémoire en suspension, spores qui montent. Sol percé (`holedFloorGeometry`), pas de terrain
+    extérieur. Thèmes de salle : galeries de tissu et fragments de mémoire matérialisés (coursive de
+    Kessler-9, rue d'Aube-Grise, galerie de la Ruche, cuves du Berceau, tous « lus ») ; les vignettes sont
+    tirées de toutes les autres zones.
+  - **Le signal** (`game/signal.ts`) : 64 impulsions de 0,625 s (40 s), puis une onde part du vide (du centre
+    de l'arène aux étages d'hôte) et balaie l'étage en 3,2 s, puis 3 s de silence ; première onde ~25 s après
+    l'arrivée. Au passage : bouclier du joueur vidé et régénération suspendue 2,5 s, boucliers ennemis et
+    camouflages coupés 4,5 s, ennemis renforcés (+25 % dégâts, +20 % vitesse ; pas les hôtes), membranes
+    des niches dissoutes.
+  - **Niches cachées** : 2 (3 dès l'étage 10) alcôves de 2 × 2 cases taillées dans la roche, scellées par une
+    membrane ; récompense au fond (noyaux, soin, arme, parfois un artefact).
+  - **Contre-signal** (labo) : Métronome = compteur à l'écran (rose à 56/64) ; Écran de phase = le bouclier
+    tient ; Grenade de contre-signal = les grenades étourdissent les Lus 2,5 s et les soustraient à la
+    prochaine onde (12 s). Accord : pour la finale (étape 5).
+  - **Les Lus** : souvenirs recopiés. 11 modèles d'autres zones (colons, drones et gardes de Kessler-9,
+    bulbes, puces et nourrices de la Ruche, encensoirs, mimes et mosaïques de la Cité), lavés vers l'os et le
+    violet, gestes saccadés (animation quantifiée, à-coups du corps) ; 4 **Répliques lues** (Sentinelle,
+    Spectre, Ingénieur, Juggernaut) bâties sur le modèle d'opérateur, avec l'éclat violet de la lecture.
+  - **Hôtes** : R-0001 (5), Mara Ilunga (10), le Chantre (15), ce qui reste de l'Auditeur (20), le Dr Sand
+    (25) : textes, phases et archives de la bible, **modèles provisoires** (ceux d'hôtes d'autres zones,
+    teintés) jusqu'à l'étape 4 ; le combat de Sand est provisoire jusqu'à la finale (étape 5).
+  - **Textes** : 9 journaux de terminal, 6 échos (R-0112 aux étages 11–15), inscriptions (« CE QUE PELL T'A
+    DONNÉ, GARDE-LE » aux étages 21–24), retours de mort propres au Puits (l'Intendance « corrige une
+    anomalie », Pell : « Corrigée. Si on veut. »), scène « La nouvelle mission » après la finale de la Cité.
 

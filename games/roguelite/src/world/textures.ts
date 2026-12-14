@@ -161,6 +161,45 @@ export function floorTexture(style: string, base: string, line: string, seed: nu
       }
       g.stroke();
     }
+  } else if (style === 'puits') {
+    // tissu d'os nervuré : côtes transversales, éclats de cristal noir, veines rose pâle
+    for (let y = 0; y < size; y += 16) {
+      const v = 0.5 + 0.5 * Math.sin(y * 0.4);
+      g.fillStyle = `rgba(232,220,206,${0.05 + v * 0.07})`;
+      g.fillRect(0, y, size, 9);
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      g.fillRect(0, y + 9, size, 2);
+    }
+    for (let k = 0; k < 14; k++) {
+      const x = rng.range(0, size);
+      const y = rng.range(0, size);
+      const r = rng.range(5, 14);
+      g.fillStyle = 'rgba(8,4,14,0.75)';
+      g.beginPath();
+      g.moveTo(x, y - r);
+      g.lineTo(x + r * 0.6, y);
+      g.lineTo(x, y + r * 0.7);
+      g.lineTo(x - r * 0.5, y + r * 0.1);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(184,160,255,0.35)';
+      g.lineWidth = 1;
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(255,168,208,0.28)';
+    for (let k = 0; k < 6; k++) {
+      g.lineWidth = rng.range(1, 2.5);
+      g.beginPath();
+      let x = rng.range(0, size);
+      let y = rng.range(0, size);
+      g.moveTo(x, y);
+      for (let q = 0; q < 9; q++) {
+        x += rng.range(-16, 16);
+        y += rng.range(-16, 16);
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
   } else if (style === 'colonie') {
     // dalles de béton coulé : joints, fissures, taches d'huile, sable
     for (const [x, y] of [[0, 0], [h, 0], [0, h], [h, h]]) {
@@ -389,6 +428,52 @@ export function wallTexture(style: string, base: string, line: string, accent: s
       }
       g.stroke();
     }
+  } else if (style === 'puits') {
+    // paroi de l'organe : nervures verticales, plaques de cristal noir, veines violettes et roses
+    for (let x = 0; x < size; x += 8) {
+      const v = Math.sin(x * 0.13 + rng.range(0, 0.6)) * 0.5 + 0.5;
+      g.fillStyle = `rgba(230,214,255,${0.03 + v * 0.07})`;
+      g.fillRect(x, 0, 4, size);
+      g.fillStyle = `rgba(0,0,0,${0.12 + (1 - v) * 0.25})`;
+      g.fillRect(x + 4, 0, 4, size);
+    }
+    for (let k = 0; k < 7; k++) {
+      const x = rng.range(0, size);
+      const y = rng.range(0, size);
+      const w = rng.range(14, 34);
+      const h = rng.range(20, 60);
+      g.fillStyle = 'rgba(6,3,12,0.82)';
+      g.beginPath();
+      g.moveTo(x, y - h / 2);
+      g.lineTo(x + w / 2, y - h / 6);
+      g.lineTo(x + w / 3, y + h / 2);
+      g.lineTo(x - w / 2, y + h / 3);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(184,160,255,0.45)';
+      g.lineWidth = 1;
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.12)';
+      g.fillRect(x - w / 6, y - h / 3, 2, h / 3);
+    }
+    for (const [col, n, wmax] of [[accent, 6, 3], ['#ffa8d0', 4, 2]] as [string, number, number][]) {
+      g.strokeStyle = col;
+      g.globalAlpha = 0.45;
+      for (let k = 0; k < n; k++) {
+        g.lineWidth = rng.range(1, wmax);
+        g.beginPath();
+        let x = rng.range(0, size);
+        let y = size;
+        g.moveTo(x, y);
+        while (y > 0) {
+          x += rng.range(-10, 10);
+          y -= rng.range(6, 16);
+          g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
   } else {
     // paroi vivante : fibres verticales ombrées, pores, veines lumineuses
     for (let x = 0; x < size; x += 6) {
@@ -521,6 +606,7 @@ export interface SkyDay {
 
 export function skyTexture(top: string, bottom: string, seed: number, style = '', day?: SkyDay) {
   if (style === 'cite') return caveSky(top, bottom, seed, day);
+  if (style === 'puits') return shaftSky(seed);
   const w = 1024;
   const h = 512;
   const c = document.createElement('canvas');
@@ -870,6 +956,60 @@ function caveSky(top: string, bottom: string, seed: number, day?: SkyDay) {
     g.fillStyle = gr;
     g.fillRect(x - 160, h * 0.4, 320, h * 0.5);
   }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
+}
+
+/**
+ * Puits (v3.0) : on regarde vers le haut d'un conduit. Parois de tissu en perspective, câbles
+ * qui remontent vers l'Écoute, et très loin une pâleur violette : la Cité, trois kilomètres plus haut.
+ */
+function shaftSky(seed: number) {
+  const w = 1024;
+  const h = 512;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  const rng = new Rng(seed);
+  const grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, '#1a1030');
+  grd.addColorStop(0.18, '#0a0612');
+  grd.addColorStop(0.5, '#050308');
+  grd.addColorStop(1, '#000');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, w, h);
+  // câbles qui montent (verticales légèrement courbes, plus fines vers le haut)
+  for (let k = 0; k < 46; k++) {
+    let x = rng.range(0, w);
+    const lw = rng.range(2, 9);
+    g.strokeStyle = rng.chance(0.25) ? 'rgba(90,60,140,0.55)' : 'rgba(20,12,30,0.8)';
+    g.lineWidth = lw;
+    g.beginPath();
+    g.moveTo(x, h * 0.5);
+    for (let y = h * 0.5; y > 0; y -= 16) {
+      x += rng.range(-5, 5);
+      g.lineTo(x, y);
+      g.lineWidth = Math.max(1, lw * (y / (h * 0.5)));
+    }
+    g.stroke();
+  }
+  // veines luisantes et spores en suspension
+  for (let k = 0; k < 420; k++) {
+    const y = rng.range(0, h * 0.5);
+    g.globalAlpha = rng.range(0.15, 0.8) * (1 - y / h);
+    g.fillStyle = rng.chance(0.7) ? '#b8a0ff' : rng.chance(0.6) ? '#ffa8d0' : '#f4eee0';
+    g.fillRect(rng.range(0, w), y, 1, rng.chance(0.1) ? 3 : 1);
+  }
+  g.globalAlpha = 1;
+  // la lueur de la Cité, au zénith
+  const top = g.createLinearGradient(0, 0, 0, h * 0.12);
+  top.addColorStop(0, 'rgba(184,160,255,0.35)');
+  top.addColorStop(1, 'rgba(184,160,255,0)');
+  g.fillStyle = top;
+  g.fillRect(0, 0, w, h * 0.12);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.mapping = THREE.EquirectangularReflectionMapping;

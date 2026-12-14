@@ -26,6 +26,8 @@ export interface EchoDef {
   color?: string;
   /** Distance de déclenchement (m). */
   radius?: number;
+  /** Étages où l'écho peut apparaître (bornes incluses). */
+  floors?: [number, number];
 }
 
 const B = 'batisseur' as const;
@@ -286,6 +288,65 @@ export const ECHOES: EchoDef[] = [
     ],
   },
 ];
+
+// ------------------------------------------------------------ Le Puits (v3.0, drapeau « v3 »)
+ECHOES.push(
+  {
+    id: 'puits:implant', zone: 'puits', title: 'L\'implant', color: '#b8a0ff',
+    figures: [{ x: -0.5, z: 0, ry: 0.3 }, { x: 0.7, z: 0.2, ry: -0.5 }],
+    lines: [
+      { who: 'Dr Sand', text: 'Interface NX, version sept. Elle lit mes neurones, j\'écris dans les siens.' },
+      { who: 'Assistante', text: 'Docteur, la colonie entend un bourdonnement.' },
+      { who: 'Dr Sand', text: 'Moi aussi. Et lui m\'entend.' },
+    ],
+  },
+  {
+    id: 'puits:nuit', zone: 'puits', title: 'La première nuit', color: '#ffa8d0',
+    figures: [{ x: -0.7, z: 0, ry: 0.4, pose: 'kneel' }, { x: 0.6, z: 0.1, ry: -0.4 }, { x: 0, z: -1.6, ry: 0, scale: 0.9 }],
+    lines: [
+      { who: 'Colon', text: 'Mon bras ne m\'obéit plus. Il se bat contre ma jambe.' },
+      { who: 'Colon', text: 'C\'est pareil pour tout le monde.' },
+      { who: 'Dr Sand (au loin)', text: 'Tenez bon. Je l\'emmène loin de vous.' },
+    ],
+  },
+  {
+    id: 'puits:choix', zone: 'puits', title: 'Le choix de Sand', color: '#b8a0ff',
+    figures: [{ x: 0, z: 0, ry: 0 }, { x: 1, z: 0.4, ry: -0.7 }],
+    lines: [
+      { who: 'Dr Sand', text: 'Si je le lâche, il prend tout le monde. Si je le tiens, il me prend moi.' },
+      { who: 'Dr Sand', text: 'Alors il me prendra moi.' },
+      { who: 'Dr Sand', text: 'Mara, coupez ma ligne de vie dans une heure. Pas avant.' },
+    ],
+  },
+  {
+    id: 'puits:sonde', zone: 'puits', title: 'La sonde du siège', color: '#d8dcd0',
+    figures: [{ x: -0.6, z: 0, ry: 0.5, pose: 'kneel' }, { x: 0.6, z: -0.2, ry: -0.3 }],
+    lines: [
+      { who: 'Technicien Corporation', text: 'Signal humain dans le puits. Il domine l\'autre.' },
+      { who: 'Responsable', text: 'Alors ce n\'est plus un monstre. C\'est un modèle.' },
+      { who: 'Responsable', text: 'On le veut entier.' },
+    ],
+  },
+  {
+    // indice de Pell : une ancienne Réplique savait déjà
+    id: 'puits:r0112', zone: 'puits', title: 'R-0112', color: '#7df9ff', floors: [11, 15],
+    figures: [{ x: 0, z: 0, ry: 0, pose: 'kneel' }],
+    lines: [
+      { who: 'R-0112', text: 'J\'ai vu un corps humain au fond. Il me regardait.' },
+      { who: 'Voix du Berceau', text: 'Transfert de mémoire en cours.' },
+      { who: 'R-0112', text: 'Pell, si tu m\'entends : ne les laisse pas le prendre.' },
+    ],
+  },
+  {
+    id: 'puits:berceuse', zone: 'puits', title: 'La berceuse', color: '#e8dcff',
+    figures: [{ x: -0.6, z: 0, ry: 0.3, kind: B }, { x: 0.7, z: 0.2, ry: -0.3, kind: B, pose: 'kneel' }],
+    lines: [
+      { who: 'Chantre (traduction partielle)', text: 'Soixante-quatre. Silence.' },
+      { who: 'Bâtisseur (traduction partielle)', text: 'Il chante à contretemps.' },
+      { who: 'Chantre (traduction partielle)', text: 'Alors ce n\'est plus une berceuse. C\'est une chaîne.' },
+    ],
+  },
+);
 
 // ------------------------------------------------------------ Le Berceau (contamination)
 ECHOES.push(

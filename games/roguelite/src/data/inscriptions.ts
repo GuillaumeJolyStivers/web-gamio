@@ -34,6 +34,8 @@ export interface InscriptionDef {
   text?: string;
   /** Glyphes : indice de la phrase. */
   sentence?: number;
+  /** Étages où l'inscription peut apparaître (bornes incluses). */
+  floors?: [number, number];
   color: string;
 }
 
@@ -88,5 +90,18 @@ export const INSCRIPTIONS: Record<ZoneId, InscriptionDef[]> = {
     { kind: 'glyphe', sentence: 3, color: '#f0d9a0' },
     { kind: 'glyphe', sentence: 4, color: '#f0d9a0' },
     { kind: 'glyphe', sentence: 5, color: '#f0d9a0' },
+  ],
+  // v3.0 : graffitis d'opérateurs passés avant, consignes de la Corporation, glyphes bâtisseurs rejoués
+  puits: [
+    { kind: 'corpo', text: 'ACTIF — NE PAS ENDOMMAGER', color: CORP },
+    { kind: 'corpo', text: 'PROFONDEUR CIBLE : INCONNUE', color: '#ffcc33' },
+    { kind: 'graffiti', text: 'IL NOUS LIT', color: '#ffa8d0' },
+    { kind: 'graffiti', text: 'COMPTE JUSQU\'À 64', color: RUST },
+    { kind: 'graffiti', text: 'R-0001 EST PASSÉE ICI', color: RED },
+    // indice de Pell (étages 21 à 24)
+    { kind: 'graffiti', text: 'CE QUE PELL T\'A DONNÉ, GARDE-LE', color: '#7df9ff', floors: [21, 24] },
+    { kind: 'graffiti', text: 'CE QUE PELL T\'A DONNÉ, GARDE-LE', color: '#7df9ff', floors: [21, 24] },
+    { kind: 'glyphe', sentence: 3, color: '#b8a0ff' },
+    { kind: 'glyphe', sentence: 5, color: '#b8a0ff' },
   ],
 };

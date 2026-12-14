@@ -103,6 +103,18 @@ export const LOGS: Record<ZoneId, { title: string; text: string }[]> = {
     { title: 'Consigne de mission (tronquée)', text: 'Superviseure Varn : objectif, un Cortex vivant. Motif : ███████. Les Répliques n\'ont pas à connaître ████ ██ ███████. Fin de consigne.' },
     { title: 'Forges du Puits', text: 'Les cuves des Cortex impriment des Simulacres à partir de souvenirs. Les cuves du Berceau impriment des Répliques. Pell dit que les deux procédés se ressemblent trop.' },
   ],
+  // v3.0 : journaux du Puits (bible, « Textes v3.0 »)
+  puits: [
+    { title: 'Fiche projet NX-7', text: 'Interface neuronale bidirectionnelle, portée expérimentale. Porteur unique : Dr A. Sand. Financement : Corporation, ligne « colonisation, volet recherche ».' },
+    { title: 'Relevé sismique — Puits', text: 'Profondeur 11 400 m. La roche bat à 41 pulsations par minute. Entre deux salves, un second battement, plus lent, décalé d\'un temps.' },
+    { title: 'Ordre de mission archivé', text: '« En cas de contact, prioriser la récupération du porteur NX-7. Les pertes humaines sont acceptables. » Signé : direction générale.' },
+    { title: 'Analyse de l\'Intendance', text: 'Les hostiles de la zone portent les signatures de quatre zones distinctes et de nos propres opérateurs. Hypothèse : copies tirées des Archives Vives. Fidélité : 91 %.' },
+    { title: 'Texte de loi, article 3', text: '« Toute entité imprimée porte une Directive d\'action pour le bien commun. Elle prime sur toute consigne contraire dès lors que l\'entité en a connaissance. »' },
+    { title: 'Carnet d\'opérateur — R-0347', text: 'Les gardes que je croise ont des visages de Kessler. Ils lèvent l\'arme une fraction de seconde trop tard, comme une bande qu\'on rejoue. Et l\'un d\'eux avait mon matricule.' },
+    { title: 'Note de Varn (copie)', text: '« Consignes v3 : ne jamais nommer l\'actif. Ne jamais mentionner son usage. La directive ne doit pas trouver de prise. »' },
+    { title: 'Relevé de l\'Intendance', text: 'Anomalies de matrice : 412 depuis la mise en service du Berceau. Toutes sous l\'identifiant P. Toutes entre 3 h et 4 h.' },
+    { title: 'Mot griffonné sur une paroi', text: '« Si tu lis ça, tu n\'es pas la première. Ce que Pell t\'a donné, garde-le. »' },
+  ],
 };
 
 // ---------- Paliers (tous les 10 étages) : variations de palette
@@ -124,6 +136,11 @@ export const TIER_PALETTES: Record<ZoneId, { neon: string; neon2: string; lamp: 
   ],
   // Cité : la palette suit le quartier (data/cite.ts) ; valeur de repli
   cite: [{ neon: '#8fc6ff', neon2: '#f0d9a0', lamp: '#dfe8ff', fog: '#070a12' }],
+  puits: [
+    { neon: '#b8a0ff', neon2: '#ffa8d0', lamp: '#e8dcff', fog: '#07040c' },
+    { neon: '#ff7ab8', neon2: '#b8a0ff', lamp: '#ffd0e8', fog: '#0c0409' }, // veines à vif
+    { neon: '#f4eee0', neon2: '#8a6bff', lamp: '#fff6e6', fog: '#050408' }, // blanc d'os
+  ],
 };
 
 // ---------- Boutique

@@ -118,6 +118,7 @@ import { Doors } from './doors';
 import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { CiteMission } from './citeMission';
+import { PuitsSignal } from './signal';
 import { Narrative } from './narrative';
 import { echoesOf } from '../data/echoes';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
@@ -175,6 +176,8 @@ export class Game {
   private storyTrash: { dispose(): void }[] = [];
   input: Input;
   hud = new Hud();
+  /** Puits (v3.0) : les 64 impulsions et l'onde. */
+  signal = new PuitsSignal(this);
   tmpFwd = new THREE.Vector3();
   combat = new Combat(this);
   player = new PlayerCtl(this);
@@ -634,6 +637,7 @@ export class Game {
       ambushChance: run.floor >= 2 ? Math.min(0.45, 0.2 + run.floor * 0.02) : 0,
       themes: quartier ? ROOM_THEMES.cite.filter(t => quartier.themes.includes(t.id)) : ROOM_THEMES[base.style],
       doors: !run.hub && doorZone(base.style),
+      rings: !run.hub && base.style === 'puits',
       ziplines: base.style === 'station' && (this.coop.isGuest ? this.coop.zip : this.meta.settings.ziplines !== false) ? Math.min(3, 1 + Math.floor(run.floor / 4)) : 0,
     });
     this.level = lvl;
@@ -708,6 +712,7 @@ export class Game {
     }
     this.ev.setup();
     this.mission.setup();
+    this.signal.reset();
     this.narrative.setup();
     this.doors.setup();
     if (run.hub) {
@@ -1160,6 +1165,8 @@ export class Game {
     const hosts = BOSSES.filter(b => logs.includes(`boss:${b.id}`) && sceneById(`hote:${b.id}`) && !seen(`hote:${b.id}`)).slice(0, 2);
     out.push(...hosts.map(b => `hote:${b.id}`));
     if ((st.flags[zoneDoneFlag('cite')] || logs.includes('boss:ecoute')) && !seen('finale')) out.push('finale');
+    // v3.0 : la nouvelle mission (l'« actif ») suit la finale de la Cité
+    if (feature('v3') && (seen('finale') || out.includes('finale')) && !seen('v3:mission')) out.push('v3:mission');
     return out;
   }
 
@@ -1661,6 +1668,7 @@ export class Game {
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
       this.mission.update(dt);
+      this.signal.update(dt);
       this.narrative.update();
       if (this.passage && (this.passage.t -= dt) <= 0 && this.state === 'playing') this.playPassage();
       if (this.pendingScene && this.arriveT <= 0 && this.state === 'playing') {
@@ -2071,6 +2079,8 @@ export class Game {
       // scintillement d'ambiance
       if (this.zone.style === 'station' && k === 3) i *= Math.sin(this.time * 23) > 0.6 ? 0.2 : 1;
       if (this.zone.style === 'ruche') i *= 0.8 + Math.sin(this.time * 1.5 + k) * 0.2;
+      // Puits : l'éclairage suit le pouls (et s'embrase au passage de l'onde)
+      if (this.signal.active) i *= 0.45 + this.signal.beat * 0.4 + this.signal.wave * 0.6;
       // Berceau contaminé : néons qui grésillent ; alerte de la finale : rouge pulsé
       const b = this.berceau;
       if (b && b.stage >= 1 && k % 3 === 1) i *= Math.sin(this.time * (13 + k) + k * 2) > 0.8 - b.stage * 0.1 ? 0.12 : 1;
@@ -2144,6 +2154,16 @@ function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0)
       : floor <= 2
         ? [['pell', `Étage ${floor}. On va dire que c'était un échauffement.`]]
         : [['pell', `Étage ${floor}, ${zone}. T'aurais dû prendre l'escalier.`]];
+    // v3.0 : mort dans le Puits. L'Intendance « corrige une anomalie », Pell commente (indice)
+    if (r?.zone === 'puits') {
+      const pairs: [string, string][][] = [
+        [['pell', 'Bon retour. Tu as encore vu des choses que je n\'ai pas imprimées, hein ?']],
+        [v('Perte enregistrée. Le quota de la zone n\'est pas atteint.'), ['pell', 'Le quota. Tu l\'as entendue ? Elle compte. Moi aussi, je compte. Pas la même chose.']],
+        [v('Pell, vos journaux de cuve affichent encore des écritures hors protocole.'), ['pell', 'C\'est la machine, Superviseure. Elle radote. Comme moi.']],
+      ];
+      const [first, ...reply] = pairs[Math.floor(Math.random() * pairs.length)];
+      return [first, ...reply, ['intendance', 'Matrice transférée. Anomalie mineure détectée. Anomalie corrigée.'], ['pell', '(chuchoté) Corrigée. Si on veut.']];
+    }
     return [pick([...copy, ...cause, ...depth, ...ship]), pick([
       v(`Réplique ${n} opérationnelle. La précédente a coûté plus qu'elle n'a rapporté.`),
       v('Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.'),

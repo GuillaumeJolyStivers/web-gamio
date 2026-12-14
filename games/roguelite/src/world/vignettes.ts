@@ -68,7 +68,7 @@ export type VItem =
 export interface VignetteDef {
   id: string;
   /** Zones où elle peut apparaître. */
-  zones: ('station' | 'colonie' | 'ruche' | 'cite')[];
+  zones: ('station' | 'colonie' | 'ruche' | 'cite' | 'puits')[];
   /** Thèmes de salle préférés (identifiants de data/themes), vide = partout. */
   themes?: string[];
   items: VItem[];
