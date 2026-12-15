@@ -768,6 +768,10 @@ Version courte de corrections, après des parties sur la 3.0.
    mais garde la couche isolante (proposition : une partie à Purge des conduits, une autre à Silence). Une
    fois toutes les contre-mesures achetées (Confinement total), il retire tout et reprend sa tenue
    d'origine. Répliques à écrire, relues avec la révision du lore de l'étape 4.
+6. [ ] **Fin secrète : sauver Pell** : une troisième fin, cachée, qui permet de sauver Pell. Elle s'obtient en
+   mettant en place une antenne pirate pour contacter les autorités qui régulent la Corporation, et leur
+   révéler ses agissements avec la Dérive. Détails et conditions d'accès à définir avec l'utilisateur au
+   lancement de l'étape (cohérence à vérifier avec la révision du lore de l'étape 4).
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
