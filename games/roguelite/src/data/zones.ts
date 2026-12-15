@@ -151,7 +151,7 @@ export const isBossFloor = (f: number) => f % BOSS_EVERY === 0;
  * de zone sont donc relevés (PV ×(1 + B), dégâts ×(1 + B)^0,75 : un coup coûte ~5–7 % des PV
  * effectifs, comme à la Station) et l'écart s'efface vers la fin de la zone (τ = 5 étages dès l'étage 5).
  */
-const ENTRY_BOOST: Partial<Record<ZoneId, number>> = { colonie: 4.7, ruche: 5.7, cite: 4.7, puits: 4.7 };
+const ENTRY_BOOST: Partial<Record<ZoneId, number>> = { colonie: 4.7, ruche: 5.7, cite: 4.7, puits: 3.8 };
 
 export function zoneEntry(zone: ZoneId, f: number) {
   const b = (ENTRY_BOOST[zone] ?? 0) * Math.exp(-(Math.max(5, f) - 5) / 5);

@@ -1440,7 +1440,7 @@ export class Enemy {
         const n = 24 + this.phase * 8;
         for (let k = 0; k < n; k++) {
           const a = (k / n) * Math.PI * 2;
-          ctx.shoot(from.clone().setY(1.3), new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), 8 + this.phase, this.dmg * 0.7, this.shotColor, 0.6);
+          ctx.shoot(from.clone().setY(1.3), new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), 8 + this.phase, this.dmg * 0.55, this.shotColor, 0.6);
         }
         this.patternT = 3.6 * speedUp;
         break;

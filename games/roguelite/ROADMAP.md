@@ -666,7 +666,7 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - [x] Équipe entièrement à terre : tout le monde se réveille dans son Berceau (l'hôte revenait au menu).
   Un joueur hors service réapparaît à chaque nouvel étage (au moins 30 % des PV) : vérifié à deux.
 
-### v3.0 — Le Puits et la fin · *étape 1 : grandes lignes validées (bible)*
+### v3.0 — Le Puits et la fin · *étapes 1 à 6 terminées, prête à la mise en ligne*
 Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
 - **Révélation** : au fond du puits, l'Auditeur, être vivant venu d'ailleurs ; la Dérive est son organe
   sensoriel. En contaminant Aube-Grise, elle a lu le Dr Aurèle Sand, neuro-ingénieur à
@@ -719,7 +719,26 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
   deux fins de bout en bout (phases, piratage, câbles, choix, scènes, drapeaux, Berceau guéri après « Le
   bien commun »), sans erreur. Bot (équipement cité:25) : Sand encore à 24 % après 7 min (le bot ne vise
   pas les câbles de l'Auditeur) : à reprendre à l'équilibrage.
-- [ ] Étape 6 — Intégration : équilibrage par palier étendu au Puits (paliers.json), coop, mise en ligne.
+- [x] **Étape 6 — Intégration** (drapeau `v3`) :
+  - *Coop* : la finale se joue à plusieurs. Le choix revient à l'hôte ou, réglage du salon « Choix final au
+    fond du Puits », à un vote démocratique (majorité, égalité tranchée par le vote de l'hôte). Câbles de
+    l'Auditeur et drones du piratage créés par l'hôte et synchronisés. Testé (Playwright, 2 et 3 joueurs) :
+    refus du geste de l'invité en mode hôte, égalité 1–1 → choix de l'hôte, majorité 2–1 → choix des
+    invités ; même fin et même Berceau pour tous, sans bannière « liaison perdue ».
+  - *Génération* : passe de raccordement des composantes isolées (anneaux coupés) : ~9 % d'échecs
+    « Génération de niveau impossible » au Puits → 0 sur 120 graines.
+  - *Paliers* : `paliers.json` étendu au Puits (niveau 180, artefacts 240 → 287). Bot : le palier vise en
+    priorité les câbles de l'Auditeur. Réglages : Sand PV 1,6 → 0,65, câbles 5 → 2 % de ses PV, Auditeur
+    1,3 → 0,85, anneau du Chantre 0,7 → 0,55, rattrapage d'entrée du Puits 4,7 → 3,8 (un Juggernaut
+    mourait à l'étage 4).
+  - *Mesures* (bot, palier du boss, s de combat ; Sentinelle / Spectre / Ingénieur / Juggernaut) :
+    R-0001 112 / 105 / 27 / 121 ; Mara 147 / 129 / 34 / 150 ; Chantre 155 / 108 / 32 / 135 ;
+    Auditeur — / 144 / 50 / 127 ; Sand 223 / 160 / 71 / 187. Étages 1 à 4 (palier puits:5) : les trois
+    classes testées atteignent R-0001 sans mourir.
+  - *Sauvegarde* : une partie 2.x qui a fini la Cité ouvre le Puits sous le drapeau, réveil → « La nouvelle
+    mission ». Régressions : les quatre autres zones sans le drapeau ; mobile (repères du choix déplacés
+    hors des câbles de Sand).
+- [ ] Mise en ligne de la 3.0 (drapeau `v3` activé par défaut) : sur demande.
 
 ---
 

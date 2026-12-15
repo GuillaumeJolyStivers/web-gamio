@@ -229,6 +229,7 @@ for (let r = 0; r < opts.runs; r++) {
         const alive = g.enemies.filter(e => !e.dead);
         const heal = g.pickups.find(pk => pk.kind === 'health');
         if (heal && p.hp < g.stats.maxHp * 0.5) goal = { x: heal.x, z: heal.z };
+        else if (target?.anchor && td >= 12) goal = { x: target.pos.x, z: target.pos.z };
         else if (alive.length && !(target && td < 12)) {
           const near = alive.reduce((a, b) => (a.pos.distanceTo(p.pos) < b.pos.distanceTo(p.pos) ? a : b));
           goal = { x: near.pos.x, z: near.pos.z };

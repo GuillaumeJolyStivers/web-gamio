@@ -384,8 +384,8 @@ export class Finale {
   private spots() {
     const b = this.body!;
     return [
-      { kind: 'consigne' as Ending, x: b.x - 4.2, z: b.z + 3.2 },
-      { kind: 'bien' as Ending, x: b.x + 4.2, z: b.z + 3.2 },
+      { kind: 'consigne' as Ending, x: b.x - 5, z: b.z + 6.5 },
+      { kind: 'bien' as Ending, x: b.x + 5, z: b.z + 6.5 },
     ];
   }
 
@@ -402,14 +402,14 @@ export class Finale {
     const mk = (dx: number, color: number) => {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.05, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(dx, 0.04, 3.2);
+      ring.position.set(dx, 0.04, 6.5);
       marks.add(ring);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), new THREE.MeshBasicMaterial({ color }));
-      beam.position.set(dx, 1.1, 3.2);
+      beam.position.set(dx, 1.1, 6.5);
       marks.add(beam);
     };
-    mk(-4.2, 0x25d8ff);
-    mk(4.2, 0xffae35);
+    mk(-5, 0x25d8ff);
+    mk(5, 0xffae35);
     marks.visible = false;
     group.add(marks);
     group.position.set(x, 0, z);
@@ -446,7 +446,7 @@ export class Finale {
       const ang = Math.PI / 4 + (k * Math.PI * 2) / 4;
       const r = (v ? v.r + 1.2 : 6.5) * CELL;
       const e = g.spawnEnemy('heavy', cx + Math.cos(ang) * r, cz + Math.sin(ang) * r, false);
-      e.maxHp = e.hp = s.maxHp * 0.05;
+      e.maxHp = e.hp = s.maxHp * 0.02;
       this.asAnchor(e);
       // les invités transforment leur copie (créée par le message « spawn » juste avant)
       if (g.coop.active) g.coop.sendAll({ t: 'anchor', id: e.id, hp: Math.round(e.hp) });

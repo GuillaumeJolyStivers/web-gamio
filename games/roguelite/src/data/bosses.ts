@@ -330,7 +330,7 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'auditeur', zone: 'puits', name: 'Ce qui reste de l\'Auditeur', title: 'La part que Sand ne tient pas encore', model: 'auditeur',
-    patterns: ['thrash', 'laser', 'thrash', 'quake', 'homing', 'nova', 'thrash', 'spiral'], hp: 1.3, speed: 0, minions: ['splitter', 'summoner'], color: '#ff7ab8',
+    patterns: ['thrash', 'laser', 'thrash', 'quake', 'homing', 'nova', 'thrash', 'spiral'], hp: 0.85, speed: 0, minions: ['splitter', 'summoner'], color: '#ff7ab8',
     intro: 'Une bête de nerfs et de cristal se débat, enchaînée par des câbles qui remontent vers le fond.',
     lore: 'La part de l\'Auditeur que Sand ne contrôle pas encore : une bête de nerfs et de cristal qui se débat, enchaînée par les câbles.',
     tip: 'Enchaînée sur l\'îlot, elle frappe sans viser tout autour d\'elle, Lus compris. Profitez des silences entre deux salves.',
@@ -343,7 +343,7 @@ export const BOSSES: BossDef[] = [
   {
     // finale (étape 5) : trois phases (schémas par phase dans enemies.ts), puis le choix (game/finale.ts)
     id: 'sand', zone: 'puits', name: 'Le Dr Aurèle Sand', title: 'L\'homme fondu dans la Dérive', model: 'sand',
-    patterns: ['whip', 'impale', 'grab', 'roots', 'whip', 'burst'], hp: 1.6, speed: 0, minions: ['gunner', 'healer'], color: '#b8a0ff',
+    patterns: ['whip', 'impale', 'grab', 'roots', 'whip', 'burst'], hp: 0.65, speed: 0, minions: ['gunner', 'healer'], color: '#b8a0ff',
     intro: 'Au fond du puits, un torse encore humain au centre d\'une masse de tissu et de cristal.',
     lore: 'Le super-Cortex : l\'homme fondu dans la Dérive, qui se bat avec les câbles organiques comme avec des membres. Il ne défend pas l\'Auditeur : il se défend, lui, contre tous ceux qui veulent son corps.',
     tip: 'Fouets, empalements et saisies de câbles ; puis il pirate votre équipement (l\'Accord du laboratoire l\'en empêche) ; enfin l\'Auditeur se réveille : coupez les câbles qui le relient à Sand.',

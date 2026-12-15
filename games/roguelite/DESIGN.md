@@ -342,6 +342,10 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
   La Station n'est pas concernée. Foreuse-Mère et Maître-Maçon (gardiens de l'étage 20) allégés.
 - **Cible** : au palier prévu, le bot (qui ne saute ni n'esquive) bat le boss en 45 à 150 s de combat ; un
   joueur qui esquive a de la marge, un joueur sous-équipé doit farmer un peu.
+- **Le Puits (v3.0)** : niveau attendu 180 (plafond), artefacts 240 → 287, XP ×3,5 ; B = 3,8. Hôtes réglés
+  (PV relatifs) : R-0001 inchangée, Auditeur 0,85, Sand 0,65 avec des câbles de l'Auditeur à 2 % de ses PV ;
+  anneau du chant du Chantre à 55 % des dégâts de base. La finale (Sand) vise 70 à 230 s : c'est le combat
+  le plus long du jeu, en trois phases.
 
 ### v3.0 (en chantier, drapeau `v3`, `?dev=v3`)
 - **Laboratoire** (`data/labo.ts`, panneau du poste « labo » du Berceau) : ouvert quand l'Archiviste a été
