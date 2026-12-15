@@ -106,5 +106,32 @@
    "artifacts": 228,
    "cores": 436412
   }
+ },
+ "puits": {
+  "5": {
+   "level": 180,
+   "artifacts": 240,
+   "cores": 461793
+  },
+  "10": {
+   "level": 180,
+   "artifacts": 245,
+   "cores": 466581
+  },
+  "15": {
+   "level": 180,
+   "artifacts": 254,
+   "cores": 479430
+  },
+  "20": {
+   "level": 180,
+   "artifacts": 267,
+   "cores": 505715
+  },
+  "25": {
+   "level": 180,
+   "artifacts": 287,
+   "cores": 552514
+  }
  }
 }

@@ -472,7 +472,53 @@ function tryGenerate(opts: GenOptions): Level | null {
     for (let k = 0; k < cells.length; k++) if (cells[k] === Cell.Floor && d[k] >= 0) reach++;
     return reach === floorCount();
   };
-  // Puits : un couloir coupé par le vide ne doit isoler aucune salle
+  // Puits : une galerie circulaire peut rester isolée dans la roche (aucun couloir ne la croise), et un
+  // couloir coupé par le vide peut isoler une salle. On relie chaque morceau isolé au reste par le plus
+  // court chemin creusé dans la roche (jamais à travers le vide).
+  if (ring)
+    for (let pass = 0; pass < 40; pass++) {
+      const d = bfs(startC.i, startC.j);
+      let seed = -1;
+      for (let k = 0; k < cells.length; k++) if (cells[k] === Cell.Floor && d[k] < 0) { seed = k; break; }
+      if (seed < 0) break;
+      // morceau isolé (case de départ comprise), puis BFS à travers la roche vers une case atteinte
+      const prev = new Int32Array(w * h).fill(-2);
+      const q: number[] = [];
+      const comp: number[] = [seed];
+      prev[seed] = -1;
+      for (let c = 0; c < comp.length; c++) {
+        const k = comp[c];
+        q.push(k);
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const n = k + dj * w + di;
+          if (prev[n] === -2 && cells[n] === Cell.Floor) {
+            prev[n] = -1;
+            comp.push(n);
+          }
+        }
+      }
+      let hit = -1;
+      for (let c = 0; c < q.length && hit < 0; c++) {
+        const k = q[c];
+        const i = k % w;
+        const j = (k / w) | 0;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ni = i + di;
+          const nj = j + dj;
+          if (ni < 1 || nj < 1 || ni >= w - 1 || nj >= h - 1) continue;
+          const n = nj * w + ni;
+          if (prev[n] !== -2 || cells[n] === Cell.Void) continue;
+          prev[n] = k;
+          if (cells[n] === Cell.Floor && d[n] >= 0) {
+            hit = n;
+            break;
+          }
+          q.push(n);
+        }
+      }
+      if (hit < 0) return null;
+      for (let k = prev[hit]; k >= 0 && cells[k] !== Cell.Floor; k = prev[k]) cells[k] = Cell.Floor;
+    }
   if (ring && !reachableAll()) return null;
   const isDoorway = (i: number, j: number) => {
     // case de salle adjacente à un couloir (hors salle)

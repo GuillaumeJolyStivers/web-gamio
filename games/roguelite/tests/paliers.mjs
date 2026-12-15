@@ -18,8 +18,9 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, arr) => (x.startsWith('--') ? [...a, [x.slice(2), arr[i + 1]]] : a), []));
 const url = args.url ?? 'http://localhost:8080/games/roguelite/?dev=all';
-const ZONES = ['station', 'colonie', 'ruche', 'cite'];
-const XP_MULT = { station: 1, colonie: 1.6, ruche: 2.4, cite: 3.0 };
+// v3.0 : le Puits (drapeau « v3 », inclus dans ?dev=all) suit la Cité
+const ZONES = ['station', 'colonie', 'ruche', 'cite', 'puits'];
+const XP_MULT = { station: 1, colonie: 1.6, ruche: 2.4, cite: 3.0, puits: 3.5 };
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
@@ -34,7 +35,7 @@ for (const zone of ZONES) {
     g.applyQuality();
     document.getElementById('screen').className = '';
     g.showMenuScene(false);
-    g.meta.unlocked = ['station', 'colonie', 'ruche', 'cite'];
+    g.meta.unlocked = ['station', 'colonie', 'ruche', 'cite', 'puits'];
     const out = [];
     for (let f = 1; f <= 25; f++) {
       const acc = { n: 0, elites: 0, hp: 0, cores: 0, bossHp: 0, vault: 0 };
