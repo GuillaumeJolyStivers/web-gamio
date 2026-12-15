@@ -770,8 +770,10 @@ Version courte de corrections, après des parties sur la 3.0.
    d'origine. Répliques à écrire, relues avec la révision du lore de l'étape 4.
 6. [ ] **Fin secrète : sauver Pell** : une troisième fin, cachée, qui permet de sauver Pell. Elle s'obtient en
    mettant en place une antenne pirate pour contacter les autorités qui régulent la Corporation, et leur
-   révéler ses agissements avec la Dérive. Détails et conditions d'accès à définir avec l'utilisateur au
-   lancement de l'étape (cohérence à vérifier avec la révision du lore de l'étape 4).
+   révéler ses agissements avec la Dérive. Piste de départ retenue par l'utilisateur : la puce de Pell
+   « sauvegarde — au cas où » (vue dans son tiroir à la fin « Le bien commun »). Détails et conditions
+   d'accès à définir avec l'utilisateur au lancement de l'étape (cohérence à vérifier avec la révision du
+   lore de l'étape 4).
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
