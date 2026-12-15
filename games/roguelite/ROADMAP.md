@@ -797,6 +797,10 @@ Version courte de corrections, après des parties sur la 3.0.
     arme alternative, tenue et carrure au vestiaire, place dans le lore (origine, codex), équilibrage par
     palier (bot), synchronisation en coopération. Liens : accessoires des deux armes (étape 2), maniement à
     deux mains visible en vue subjective et sur l'avatar (étape 3), HUD des deux chargeurs (étape 9).
+12. [ ] **Musique bien plus dynamique** : des musiques qui réagissent davantage à l'action. Pistes à valider au
+    lancement : couches qui entrent et sortent selon l'intensité du combat (nombre d'ennemis, PV, élites),
+    montées et transitions calées sur la mesure, thèmes propres aux boss et à leurs phases, accents sur
+    l'onde du signal au Puits, tempo plus soutenu en combat, tout en gardant le choix des pistes en pause.
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
