@@ -749,8 +749,14 @@ Version courte de corrections, après des parties sur la 3.0.
    à rail du Spectre (Aiguille). Retour préliminaire, à reproduire puis corriger ; vérifier **toutes** les
    lunettes et visées : armes de départ et alternatives des quatre classes, armes secondaires, souris,
    tactile et manette.
-2. [ ] **Personnalisation poussée des armes de classe** : contenu à préciser avec l'utilisateur.
-3. [ ] **Animation poussée du maniement des armes et des personnages** : contenu à préciser avec l'utilisateur.
+2. [ ] **Personnalisation poussée des armes de classe** : des accessoires à monter sur chaque arme de classe
+   (viseur, canon, poignée, crosse, chargeur…), chacun avec ses avantages et ses défauts (ex. un canon plus
+   long inflige plus de dégâts mais ralentit la cadence). Chaque pièce change aussi l'arme visuellement
+   (vue subjective, vestiaire, avatar vu par les autres). **Modèles visuels des pièces délégués à des agents
+   Sonnet.**
+3. [ ] **Animation poussée du maniement des armes et des personnages** : voir les personnages manier leurs armes.
+   En vue subjective, les mains de la Réplique sont visibles et manient l'arme (tir, recharge, changement
+   d'arme…), et le recul se ressent davantage. Ces mouvements se voient aussi sur les avatars en coopération.
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
