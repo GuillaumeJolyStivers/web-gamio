@@ -118,6 +118,8 @@ import { Doors } from './doors';
 import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { CiteMission } from './citeMission';
+import { PuitsSignal } from './signal';
+import { Finale, endingFlag } from './finale';
 import { Narrative } from './narrative';
 import { echoesOf } from '../data/echoes';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
@@ -175,6 +177,10 @@ export class Game {
   private storyTrash: { dispose(): void }[] = [];
   input: Input;
   hud = new Hud();
+  /** Puits (v3.0) : les 64 impulsions et l'onde. */
+  signal = new PuitsSignal(this);
+  /** Puits, étage 25 (v3.0) : Sand, le choix, les deux fins. */
+  finale = new Finale(this);
   tmpFwd = new THREE.Vector3();
   combat = new Combat(this);
   player = new PlayerCtl(this);
@@ -584,6 +590,7 @@ export class Game {
     this.tutorial.clear();
     this.ev.clear();
     this.mission.clear();
+    this.finale.clear();
     this.narrative.clear();
     this.grenades.clear();
     this.hazards.clear();
@@ -634,6 +641,7 @@ export class Game {
       ambushChance: run.floor >= 2 ? Math.min(0.45, 0.2 + run.floor * 0.02) : 0,
       themes: quartier ? ROOM_THEMES.cite.filter(t => quartier.themes.includes(t.id)) : ROOM_THEMES[base.style],
       doors: !run.hub && doorZone(base.style),
+      rings: !run.hub && base.style === 'puits',
       ziplines: base.style === 'station' && (this.coop.isGuest ? this.coop.zip : this.meta.settings.ziplines !== false) ? Math.min(3, 1 + Math.floor(run.floor / 4)) : 0,
     });
     this.level = lvl;
@@ -708,6 +716,8 @@ export class Game {
     }
     this.ev.setup();
     this.mission.setup();
+    this.signal.reset();
+    this.finale.setup();
     this.narrative.setup();
     this.doors.setup();
     if (run.hub) {
@@ -972,13 +982,13 @@ export class Game {
   endRun(outcome: EndReport['outcome'], unlocked: ZoneId | null = null) {
     const run = this.run!;
     this.noteClassFloor(run.floor);
-    const wasCoop = this.coop.role !== 'off';
     this.coop.leave();
     const meta = this.meta;
     const xp = computeRunXp(run.stats, run.zone, this.stats?.xpGain ?? 1, outcome);
     const levels = grantXp(meta, run.classId, xp.total);
     const cores = run.stats.cores;
     meta.cores += cores;
+    meta.samples = (meta.samples ?? 0) + (run.stats.samples ?? 0);
     const score = runScore(run.stats, run.zone);
     const best = score > meta.bestScore;
     if (best) meta.bestScore = score;
@@ -1003,8 +1013,9 @@ export class Game {
       artifacts: run.stats.artifactsFound, score, stats: run.stats, unlocked, best,
     };
     this.run = null;
-    if (feature('hub') && !wasCoop) {
-      // v2.0 : la copie suivante se réveille dans la cuve du Berceau (l'extraction ramène la capsule)
+    if (feature('hub')) {
+      // v2.0 : la copie suivante se réveille dans la cuve du Berceau (l'extraction ramène la capsule) ;
+      // en coopération aussi : après la perte de l'équipe, chacun se réveille dans son Berceau
       this.state = 'paused';
       this.startHub(report.classId, report.zone, outcome, report);
       return;
@@ -1159,6 +1170,10 @@ export class Game {
     const hosts = BOSSES.filter(b => logs.includes(`boss:${b.id}`) && sceneById(`hote:${b.id}`) && !seen(`hote:${b.id}`)).slice(0, 2);
     out.push(...hosts.map(b => `hote:${b.id}`));
     if ((st.flags[zoneDoneFlag('cite')] || logs.includes('boss:ecoute')) && !seen('finale')) out.push('finale');
+    // v3.0 : la nouvelle mission (l'« actif ») suit la finale de la Cité
+    if (feature('v3') && (seen('finale') || out.includes('finale')) && !seen('v3:mission')) out.push('v3:mission');
+    // v3.0 : la fin choisie au fond du puits se termine au Berceau
+    for (const e of ['consigne', 'bien'] as const) if (feature('v3') && st.flags[endingFlag(e)] && !seen(`fin:${e}`)) out.push(`fin:${e}`);
     return out;
   }
 
@@ -1660,6 +1675,8 @@ export class Game {
       this.floorT += dt;
       this.ev.update(dt, this.floorT);
       this.mission.update(dt);
+      this.signal.update(dt);
+      this.finale.update(dt);
       this.narrative.update();
       if (this.passage && (this.passage.t -= dt) <= 0 && this.state === 'playing') this.playPassage();
       if (this.pendingScene && this.arriveT <= 0 && this.state === 'playing') {
@@ -1818,7 +1835,7 @@ export class Game {
       const dx = p.pos.x - level.exit.x;
       const dz = p.pos.z - level.exit.z;
       if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
-        const lock = this.mission.exitLock();
+        const lock = this.finale.exitLock() ?? this.mission.exitLock();
         if (this.bossAlive) {
           if (this.time % 2 < dt) this.hud.notify(`${this.level?.exitDoor ? 'Porte verrouillée' : 'Ascenseur verrouillé'} : éliminez le boss`, '#ff3355', 1.5);
         } else if (lock) {
@@ -2017,8 +2034,19 @@ export class Game {
         }
         return n;
       },
+      signalBeat: () => game.signal.beat,
+      signalWave(x, z) {
+        game.signal.waveFrom(x, z);
+      },
+      hack(e, dur) {
+        game.finale.hack(e, dur);
+      },
+      announce(text, color) {
+        game.hud.notify(text, color, 2.5);
+      },
       onBossPhase(e, phase) {
         coop.onBossPhase(e.name, phase);
+        game.finale.onPhase(e, phase);
         game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
         const line = e.bossDef?.phases[phase - 1];
         if (line) game.hud.transmit(`Transmission — ${e.bossDef!.name}`, line, game.zone.neon2, 8);
@@ -2070,6 +2098,8 @@ export class Game {
       // scintillement d'ambiance
       if (this.zone.style === 'station' && k === 3) i *= Math.sin(this.time * 23) > 0.6 ? 0.2 : 1;
       if (this.zone.style === 'ruche') i *= 0.8 + Math.sin(this.time * 1.5 + k) * 0.2;
+      // Puits : l'éclairage suit le pouls (et s'embrase au passage de l'onde)
+      if (this.signal.active) i *= 0.45 + this.signal.beat * 0.4 + this.signal.wave * 0.6;
       // Berceau contaminé : néons qui grésillent ; alerte de la finale : rouge pulsé
       const b = this.berceau;
       if (b && b.stage >= 1 && k % 3 === 1) i *= Math.sin(this.time * (13 + k) + k * 2) > 0.8 - b.stage * 0.1 ? 0.12 : 1;
@@ -2104,7 +2134,9 @@ function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0)
   const n = String(meta.runs + 1).padStart(4, '0');
   const pick = (xs: [string, string][]) => xs[Math.floor(Math.random() * xs.length)];
   // la contamination ronge les transmissions de la Superviseure (messages altérés)
-  const v = (text: string): [string, string] => ['varn', Math.random() < 0.35 ? corrupt(text, stage) : text];
+  // v3.0 : les filtres de grille du laboratoire rendent les transmissions intactes
+  const clean = !!meta.story.flags['labo:filtres'];
+  const v = (text: string): [string, string] => ['varn', !clean && Math.random() < 0.35 ? corrupt(text, stage) : text];
   const cost = (meta.runs + 1) * 1240;
   // Pell remarque ce qui change à bord, selon l'avancée de la contamination
   const ship: [string, string][] = stage >= 3
@@ -2141,6 +2173,16 @@ function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0)
       : floor <= 2
         ? [['pell', `Étage ${floor}. On va dire que c'était un échauffement.`]]
         : [['pell', `Étage ${floor}, ${zone}. T'aurais dû prendre l'escalier.`]];
+    // v3.0 : mort dans le Puits. L'Intendance « corrige une anomalie », Pell commente (indice)
+    if (r?.zone === 'puits') {
+      const pairs: [string, string][][] = [
+        [['pell', 'Bon retour. Tu as encore vu des choses que je n\'ai pas imprimées, hein ?']],
+        [v('Perte enregistrée. Le quota de la zone n\'est pas atteint.'), ['pell', 'Le quota. Tu l\'as entendue ? Elle compte. Moi aussi, je compte. Pas la même chose.']],
+        [v('Pell, vos journaux de cuve affichent encore des écritures hors protocole.'), ['pell', 'C\'est la machine, Superviseure. Elle radote. Comme moi.']],
+      ];
+      const [first, ...reply] = pairs[Math.floor(Math.random() * pairs.length)];
+      return [first, ...reply, ['intendance', 'Matrice transférée. Anomalie mineure détectée. Anomalie corrigée.'], ['pell', '(chuchoté) Corrigée. Si on veut.']];
+    }
     return [pick([...copy, ...cause, ...depth, ...ship]), pick([
       v(`Réplique ${n} opérationnelle. La précédente a coûté plus qu'elle n'a rapporté.`),
       v('Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.'),

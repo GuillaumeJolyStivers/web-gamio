@@ -2,7 +2,7 @@ import type { Game, EndReport } from '../game/game';
 import { CLASSES, classById, xpForLevel, SPEC_LEVEL, MAX_CLASS_LEVEL, POINTS_PER_LEVEL, type ClassId } from '../data/classes';
 import { unlockText, visibleZones, zoneById, zoneVisible, type ZoneId } from '../data/zones';
 import { ARTIFACTS, ARTIFACT_MAX_LEVEL, ARTIFACT_SETS, artifactUpgradeCost } from '../data/artifacts';
-import { ARTIFACT_LORE, BESTIARY } from '../data/codex';
+import { ARTIFACT_LORE, BESTIARY, PELL_NOTES } from '../data/codex';
 import { BOSSES } from '../data/bosses';
 import { ACHIEVEMENTS, COSMETICS, cosmeticUnlocked } from '../data/achievements';
 import type { EnemyKind } from '../world/levelgen';
@@ -21,6 +21,7 @@ import { OUTFIT_COLORS, OUTFIT_PIECES, SLOTS, DEFAULT_OUTFIT, pieceState, type S
 import { WardrobePreview } from './wardrobe';
 import type { Stats } from '../core/stats';
 import { feature, GAME_VERSION } from '../core/features';
+import { BRANCHES, RESEARCH, buyResearch, dueSeance, laboOpen, researchCount, researchState, type Research } from '../data/labo';
 import { CHARACTERS, CHRONOLOGY, PLACES, entryOpen, type ChronicleEntry } from '../data/chronicle';
 import { echoesOf } from '../data/echoes';
 import { SCENES } from '../data/scenes';
@@ -35,6 +36,8 @@ function esc(s: string) {
   return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
 
+/** v3.0 : note de Pell dans une fiche du codex (indice de la fin « Le bien commun »). */
+const pellNote = (key: string) => (feature('v3') && PELL_NOTES[key] ? `<p class="pell-note">${esc(PELL_NOTES[key])}</p>` : '');
 const codexTotal = () => visibleZones().reduce((n, z) => n + 4 + z.extra.length, 0) + BOSSES.filter(b => zoneVisible(b.zone)).length;
 function codexCount(meta: { codex: Record<string, number> }) {
   const keys = new Set([...visibleZones().flatMap(z => ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra].map(k => `${z.id}:${k}`)), ...BOSSES.filter(b => zoneVisible(b.zone)).map(b => `boss:${b.id}`)]);
@@ -582,6 +585,11 @@ export class Menus {
           </div>` : ''}
         <h3>Équipe (${n}/4)</h3>
         ${this.lobbyHtml()}
+        ${feature('v3') ? `<h3>Choix final au fond du Puits</h3>
+        <div class="coop-list">
+          <button class="btn ${this.game.meta.settings.coopVote ? '' : 'primary'}" data-cvote="0">Décidé par l'hôte<small>vous choisissez pour l'équipe</small></button>
+          <button class="btn ${this.game.meta.settings.coopVote ? 'primary' : ''}" data-cvote="1">Vote démocratique<small>la majorité ; en cas d'égalité, votre vote</small></button>
+        </div>` : ''}
         <h3>Votre opérateur</h3>
         ${this.classPicker()}
         ${n < 4 ? inv ? `
@@ -600,6 +608,12 @@ export class Menus {
     this.bind('[data-cc]', el => {
       this.selClass = el.dataset.cc as ClassId;
       coop.setClass(this.selClass);
+      this.coopHost();
+    });
+    this.bind('[data-cvote]', el => {
+      this.game.meta.settings.coopVote = el.dataset.cvote === '1';
+      saveMeta(this.game.meta);
+      coop.refreshLobby();
       this.coopHost();
     });
     this.bind('#b-invite', async () => {
@@ -679,6 +693,7 @@ export class Menus {
         ${this.classPicker()}
         ${connected ? `
           <h3>Équipe</h3>${this.lobbyHtml()}
+          ${feature('v3') ? `<p class="hint">Choix final au fond du Puits : ${coop.vote ? 'vote démocratique (majorité ; égalité : l\'hôte)' : 'décidé par l\'hôte'}.</p>` : ''}
           <p class="sub">Connecté${coop.relayed(0) ? ' (liaison relayée par le serveur : connexion directe impossible)' : ''}. En attente du lancement par l'hôte…</p>` : coop.online || coop.linkStatus ? `
           ${coop.online ? `<p class="sub">Partie ${esc(coop.online.code)}</p>` : ''}
           <p class="sub">${esc(coop.linkStatus || 'Connexion…')}</p>` : `
@@ -920,14 +935,14 @@ export class Menus {
         const name = k === 'boss' ? z.boss : z.enemies[k] ?? k;
         if (n === undefined) return `<div class="beast locked"><b>???</b><small>${kindLabel[k]} — pas encore rencontré</small></div>`;
         const e = BESTIARY[z.id][k] ?? { lore: '', tip: '' };
-        return `<div class="beast" style="--c:${k === 'boss' ? z.neon2 : z.neon}"><b>${esc(name)}</b><small class="kind">${kindLabel[k]} · ${n} éliminé${n > 1 ? 's' : ''}</small><p>${esc(e.lore)}</p><p class="tip">▸ ${esc(e.tip)}</p></div>`;
+        return `<div class="beast" style="--c:${k === 'boss' ? z.neon2 : z.neon}"><b>${esc(name)}</b><small class="kind">${kindLabel[k]} · ${n} éliminé${n > 1 ? 's' : ''}</small><p>${esc(e.lore)}</p><p class="tip">▸ ${esc(e.tip)}</p>${pellNote(`${z.id}:${k}`)}</div>`;
       }).join('');
       // hôtes de la Dérive : les 5 boss de la zone, dans l'ordre de rencontre
       const hosts = BOSSES.filter(b => b.zone === z.id).map((b, k) => {
         const n = meta.codex[`boss:${b.id}`];
         if (n === undefined) return `<div class="beast locked"><b>???</b><small>Hôte n° ${k + 1} — étage ${(k + 1) * 5}</small></div>`;
         const arch = (meta.logs ?? []).includes(`boss:${b.id}`);
-        return `<div class="beast" style="--c:${z.neon2}"><b>${esc(b.name)}</b><small class="kind">${esc(b.title)} · étage ${(k + 1) * 5} · ${n} victoire${n > 1 ? 's' : ''}</small><p>${esc(b.lore)}</p><p class="tip">▸ ${esc(b.tip)}</p>${arch ? `<p class="archive"><b>${esc(b.archive.title)}</b><br>${esc(b.archive.text)}</p>` : '<p class="hint">Archive : vaincre cet hôte.</p>'}</div>`;
+        return `<div class="beast" style="--c:${z.neon2}"><b>${esc(b.name)}</b><small class="kind">${esc(b.title)} · étage ${(k + 1) * 5} · ${n} victoire${n > 1 ? 's' : ''}</small><p>${esc(b.lore)}</p><p class="tip">▸ ${esc(b.tip)}</p>${pellNote(`boss:${b.id}`)}${arch ? `<p class="archive"><b>${esc(b.archive.title)}</b><br>${esc(b.archive.text)}</p>` : '<p class="hint">Archive : vaincre cet hôte.</p>'}</div>`;
       }).join('');
       return `<section class="codex-zone" style="--c:${z.neon}">
         <h3>${esc(z.name)} <small>${esc(z.subtitle)}</small></h3>
@@ -1626,10 +1641,63 @@ export class Menus {
       case 'coursive':
         return this.terminal('Thessa-IV, orbite haute', 'En contrebas, Thessa-IV tourne lentement, couverte de nuages couleur de rouille. Le point lumineux qui la longe en orbite basse, c\'est Kessler-9. Plus bas encore, invisibles d\'ici : la colonie, puis le forage 7, puis ce que les mineurs ont ouvert.\n\nLa vitre est froide. Personne n\'a jamais demandé aux Répliques ce qu\'elles voyaient par ici.', false, close, 'COURSIVE D\'OBSERVATION // longue-vue');
       case 'labo':
+        if (feature('v3') && laboOpen(this.game.meta)) return this.laboPanel(done);
         return this.terminal('Laboratoire de rétro-ingénierie', 'Cellule de confinement : vide.\nProtocole d\'étude : prêt.\nSpécimen attendu : un Cortex, bio-ordinateur de la Dérive, capturé vivant.\n\nNote de Pell, scotchée sur la vitre : « Si ça bouge quand ça arrive, je veux pas être de garde. »', false, close, 'LABORATOIRE // en attente de spécimen');
       case 'cuve':
         return this.cuvePanel(done);
     }
+  }
+
+  /** v3.0 : laboratoire de rétro-ingénierie (recherches payées en échantillons de Dérive). */
+  private laboPanel(done: () => void) {
+    const meta = this.game.meta;
+    const samples = meta.samples ?? 0;
+    const n = researchCount(meta);
+    const node = (r: Research) => {
+      const st = researchState(meta, r);
+      const label = st === 'done' ? 'Terminée' : st === 'locked' ? 'Verrouillée' : `Lancer · <b>${r.cost}</b> éch.`;
+      return `<div class="labo-node ${st}">
+        <div class="labo-name">${esc(r.name)}</div>
+        <p>${esc(r.desc)}${r.later ? ' <em>(effet dans le Puits)</em>' : ''}</p>
+        <button class="btn small ${st === 'buyable' ? 'primary' : ''}" data-res="${r.id}" ${st === 'buyable' ? '' : 'disabled'}>${label}</button>
+      </div>`;
+    };
+    this.show(`<div class="panel wide">
+      <p class="sub">LABORATOIRE // spécimen : Cortex-Archiviste · confinement stable</p>
+      <h1>Rétro-ingénierie</h1>
+      <div class="statline">
+        <span>Échantillons de Dérive <b class="labo-samples">${samples}</b></span>
+        <span>Recherches <b>${n}/${RESEARCH.length}</b></span>
+      </div>
+      <p class="log">« On en prélève sur les élites et les hôtes, là-bas. Ramène-m'en. Lui, il ne m'en donne pas de bon cœur. » — Pell</p>
+      <div class="labo-grid">${BRANCHES.map(b => `<section class="labo-branch" style="--c:${b.color}">
+        <h3>${esc(b.name)}</h3><p class="sub">${esc(b.desc)}</p>
+        ${RESEARCH.filter(r => r.branch === b.id).sort((a, c) => a.rank - c.rank).map(node).join('')}
+      </section>`).join('')}</div>
+      ${meta.story.scenes.includes('labo:seance1') ? `<details class="labo-journal"><summary>Journal d'entretien de la cuve</summary>
+        <p>Cycle 4 117 — 03 h 12 — écriture hors protocole, matrice R-${String(meta.runs).padStart(4, '0')} — opérateur : P.</p>
+        <p>Cycle 4 118 — 03 h 47 — écriture hors protocole, matrice R-${String(meta.runs + 1).padStart(4, '0')} — opérateur : P.</p>
+        <p>Cycle 4 119 — 03 h 05 — écriture hors protocole — opérateur : P. — annotation : « elle a le droit de savoir ».</p>
+        <p>Cycle 4 120 — 08 h 00 — contrôle de conformité demandé par la Superviseure Varn. Résultat : anomalie de matrice.</p>
+      </details>` : ''}
+      <div class="row end"><button class="btn primary" id="b-close">Fermer</button></div></div>`);
+    this.bind('[data-res]', el => {
+      const r = RESEARCH.find(x => x.id === el.dataset.res);
+      if (!r || !buyResearch(meta, r)) return;
+      saveMeta(meta);
+      audio.play('levelup', 0.6);
+      this.laboPanel(done);
+    });
+    // en fermant : la séance de Pell que l'avancement a débloquée
+    const close = () => {
+      const due = dueSeance(meta);
+      done();
+      if (due) setTimeout(() => this.game.replayScene(due), 80);
+    };
+    this.bind('#b-close', close);
+    this.onKey = e => {
+      if (e.code === 'Escape') close();
+    };
   }
 
   /** Console de la cuve : état de la lignée de Répliques et dernier rapport. */

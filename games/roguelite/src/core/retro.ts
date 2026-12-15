@@ -122,7 +122,7 @@ export interface Grade {
   vignette: number;
 }
 
-export const GRADES: Record<'station' | 'colonie' | 'ruche' | 'cite', Grade> = {
+export const GRADES: Record<'station' | 'colonie' | 'ruche' | 'cite' | 'puits', Grade> = {
   // station : ombres bleu acier, hautes lumières neutres, contraste franc
   station: { lift: [0.012, 0.02, 0.04], gain: [1.0, 1.02, 1.05], contrast: 1.12, saturation: 1.08, vignette: 0.42 },
   // colonie : ombres brun rouille, lumière chaude et poussiéreuse
@@ -131,6 +131,8 @@ export const GRADES: Record<'station' | 'colonie' | 'ruche' | 'cite', Grade> = {
   ruche: { lift: [0.0, 0.028, 0.02], gain: [0.96, 1.04, 1.0], contrast: 1.14, saturation: 1.12, vignette: 0.48 },
   // cité : ombres bleu nuit, hautes lumières ivoire, couleurs retenues (pierre, or pâle)
   cite: { lift: [0.01, 0.016, 0.034], gain: [1.04, 1.02, 0.98], contrast: 1.1, saturation: 0.9, vignette: 0.46 },
+  // puits : noirs violacés, hautes lumières blanc d'os, contraste dur, vignette lourde
+  puits: { lift: [0.02, 0.008, 0.034], gain: [1.03, 0.98, 1.06], contrast: 1.16, saturation: 1.0, vignette: 0.52 },
 };
 
 /**

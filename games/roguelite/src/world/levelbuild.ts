@@ -10,6 +10,7 @@ import { buildGore } from './gore';
 import { buildCiteWalls } from './citeWalls';
 import { buildGate, type Gate } from './gates';
 import { archModel, centerModel, crateModel, pillarModel, propModel, propTextures, type MatKey, type Part } from './props';
+import { buildPuitsShaft, holedFloorGeometry } from './puits';
 
 export interface LevelVisuals {
   group: THREE.Group;
@@ -22,6 +23,10 @@ export interface LevelVisuals {
   dust: THREE.Points | null;
   sky: THREE.Texture | null;
   decor: Decor;
+  /** Puits (v3.0) : enveloppe de l'impulsion (0–1) et de l'onde du signal (0–1). */
+  setSignal(beat: number, wave: number): void;
+  /** Puits : dissout la membrane de la niche `k` (level.secrets). */
+  openSecret(k: number): void;
   /** Portes murales (zones à ciel ouvert) : sortie et arrivée. */
   exitGate?: Gate;
   entryGate?: Gate;
@@ -50,12 +55,13 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
 
   // --- Sol
   const floorTex = track(floorTexture(zone.style, zone.floor, zone.floorLine, seed));
-  floorTex.repeat.set(level.w, level.h);
+  // Puits : sol percé au-dessus du vide central (UV en cases, texture répétée 1×1)
+  floorTex.repeat.set(level.void ? 1 : level.w, level.void ? 1 : level.h);
   const floorMat = track(new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.75, metalness: zone.style === 'station' ? 0.5 : 0.1 }));
-  const floorGeo = track(new THREE.PlaneGeometry(W, H));
-  floorGeo.rotateX(-Math.PI / 2);
+  const floorGeo = track(level.void ? holedFloorGeometry(level) : new THREE.PlaneGeometry(W, H));
+  if (!level.void) floorGeo.rotateX(-Math.PI / 2);
   const floor = new THREE.Mesh(floorGeo, floorMat);
-  floor.position.set(W / 2, 0, H / 2);
+  if (!level.void) floor.position.set(W / 2, 0, H / 2);
   group.add(floor);
 
   // --- Plafond
@@ -84,10 +90,11 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
       pos.setY(k, hgt);
     }
     outGeo.computeVertexNormals();
-    const outMat = track(new THREE.MeshStandardMaterial({ color: zone.style === 'cite' ? 0x24221e : 0x3a2418, roughness: 1, flatShading: true }));
+    const outMat = track(new THREE.MeshStandardMaterial({ color: zone.style === 'cite' ? 0x24221e : zone.style === 'puits' ? 0x120c18 : 0x3a2418, roughness: 1, flatShading: true }));
     const out = new THREE.Mesh(outGeo, outMat);
     out.position.set(W / 2, -0.02, H / 2);
-    group.add(out);
+    // Puits : pas de terrain sous la carte (il boucherait le vide central)
+    if (zone.style !== 'puits') group.add(out);
   }
 
   // --- Murs (seulement les cases solides visibles)
@@ -97,6 +104,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   for (let j = 0; j < level.h; j++)
     for (let i = 0; i < level.w; i++) {
       if (cellAt(level, i, j) !== Cell.Wall) continue;
+      if (level.secrets?.some(q => q.i === i && q.j === j)) continue; // membrane du Puits (puits.ts)
       let exposed = false;
       for (let dj = -1; dj <= 1 && !exposed; dj++)
         for (let di = -1; di <= 1; di++) {
@@ -115,6 +123,8 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     if (zone.style === 'colonie') hgt = wallH * (0.85 + rng.next() * 0.9);
     // Cité : la plupart des murs sont des façades ; certaines montent en tours (la ville verticale)
     else if (zone.style === 'cite') hgt = wallH * (rng.chance(0.14) ? 1.6 + rng.next() * 1.6 : 1 + rng.next() * 0.25);
+    // Puits : parois hautes et inégales (on est au fond d'une gorge), quelques aiguilles
+    else if (zone.style === 'puits') hgt = wallH * (rng.chance(0.1) ? 2.2 + rng.next() * 1.4 : 1.3 + rng.next() * 0.7);
     wallHeights[k] = hgt;
     tmpS.set(1, hgt, 1);
     tmpP.set((c.i + 0.5) * CELL, 0, (c.j + 0.5) * CELL);
@@ -126,8 +136,8 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   // Cité : corniche massive au sommet de chaque mur, fenêtres éclairées sur les tours
   const citeUpdate = zone.style === 'cite' ? buildCiteWalls(level, group, visibleWalls, wallHeights, wallH, zone, rng, track) : null;
 
-  // Ruche : rochers organiques en saillie le long des murs
-  if (zone.style === 'ruche') {
+  // Ruche (et Puits) : rochers organiques en saillie le long des murs
+  if (zone.style === 'ruche' || zone.style === 'puits') {
     const rockGeo = track(new THREE.IcosahedronGeometry(1, 1));
     const p = rockGeo.attributes.position as THREE.BufferAttribute;
     for (let k = 0; k < p.count; k++) {
@@ -392,7 +402,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const lampAnchors: THREE.Vector3[] = [];
   const lampColors: THREE.Color[] = [];
   const lampMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  const lampGeo = zone.style === 'ruche' || zone.style === 'cite'
+  const lampGeo = zone.style === 'ruche' || zone.style === 'cite' || zone.style === 'puits'
     ? track(new THREE.SphereGeometry(0.35, 8, 6))
     : track(new THREE.BoxGeometry(1.6, 0.1, 0.5));
   const lamps = new THREE.InstancedMesh(lampGeo, lampMat, level.lights.length);
@@ -436,8 +446,8 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     shafts.name = 'gfx-shafts';
     group.add(shafts);
   }
-  // Lampadaires en surface
-  if (!zone.ceiling) {
+  // Lampadaires en surface (au Puits, les lueurs flottent : pas de poteau)
+  if (!zone.ceiling && zone.style !== 'puits') {
     const poleGeo = track(new THREE.CylinderGeometry(0.08, 0.12, 3.2, 6));
     poleGeo.translate(0, 1.6, 0);
     const poleMat = track(new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.6 }));
@@ -564,7 +574,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     }
     const g = track(new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const sprite = track(glowSprite(zone.style === 'ruche' ? '#9fffcf' : zone.style === 'colonie' ? '#ffb27a' : '#a0d8ff'));
+    const sprite = track(glowSprite(zone.style === 'ruche' ? '#9fffcf' : zone.style === 'colonie' ? '#ffb27a' : zone.style === 'puits' ? '#ffb8dc' : '#a0d8ff'));
     const m = track(new THREE.PointsMaterial({ size: 0.12, map: sprite, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
     dust = new THREE.Points(g, m);
     dust.frustumCulled = false;
@@ -572,6 +582,9 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   }
 
   const decor = buildDecor(level, zone, group, rng, track, dust);
+  // Puits : le conduit central, qui bat au rythme du signal (enveloppes posées par la partie)
+  const shaft = zone.style === 'puits' ? buildPuitsShaft(level, zone, group, new Rng(seed ^ 0x5e1f), track, wallTex) : null;
+  const sig = { beat: 0, wave: 0 };
   // traces de l'abandon : sang et cadavres (tirage séparé)
   if (!level.clean) buildGore({ level, style, group, rng: new Rng(seed ^ 0x6b1d), track, themeOfRoom });
   // animation des matériaux de thème : voyants clignotants, fluides pulsants
@@ -580,6 +593,7 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   decor.update = (t, dt, eye) => {
     baseUpdate(t, dt, eye);
     citeUpdate?.(t);
+    shaft?.update(t, sig.beat, sig.wave);
     blinkMats.forEach((m, k) => m.color.copy(blinkBase[k]).multiplyScalar(Math.sin(t * (5 + k * 1.3) + k) > 0.2 ? 1 : 0.15));
     for (const p of pulseMats) p.m.opacity = p.base * (0.75 + 0.25 * Math.sin(t * 1.6));
   };
@@ -587,6 +601,13 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   return {
     group,
     decor,
+    openSecret(k: number) {
+      shaft?.openSecret(k);
+    },
+    setSignal(beat: number, wave: number) {
+      sig.beat = beat;
+      sig.wave = wave;
+    },
     exitMesh,
     exitBeam: beam,
     exitRing: ring,

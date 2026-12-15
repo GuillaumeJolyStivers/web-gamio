@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import { audio } from '../core/audio';
 import { saveMeta } from '../core/save';
+import { paintCard, type CardId } from './cards';
 
 // Moteur de mise en scène (v2.0) : séquences scriptées jouées dans le moteur, caméra libre,
 // bandes noires, sous-titres des personnages non joueurs (les Répliques restent muettes).
@@ -28,6 +29,8 @@ export type Step =
   | { t: 'bars'; on: boolean }
   /** Action libre sur le jeu ; `keep` : exécutée même si la scène est passée. */
   | { t: 'call'; fn: (g: Game) => void; keep?: boolean }
+  /** Carton illustré plein écran (fins de la v3.0), avec légende ; `text` : titre peint au centre. */
+  | { t: 'card'; id: CardId; caption?: string; text?: string; dur: number }
   /** Étapes jouées ensemble (la plus longue fixe la durée). */
   | { t: 'par'; steps: Step[] };
 
@@ -46,6 +49,8 @@ const SPEAKERS: Record<string, { name: string; color: string }> = {
   pell: { name: 'Pell', color: '#ffc27a' },
   intendance: { name: 'Intendance', color: '#7dffc4' },
   voix: { name: '???', color: '#b44dff' },
+  cortex: { name: 'Cortex (voix de Sand)', color: '#b8a0ff' },
+  sand: { name: 'Dr Aurèle Sand', color: '#b8a0ff' },
 };
 
 interface Running {
@@ -68,6 +73,7 @@ export class Cinematics {
   private root: HTMLDivElement;
   private sub: HTMLDivElement;
   private fadeEl: HTMLDivElement;
+  private cardEl: HTMLDivElement;
   private tmpA = new THREE.Vector3();
   private tmpB = new THREE.Vector3();
   private look = new THREE.Vector3();
@@ -76,10 +82,12 @@ export class Cinematics {
     this.root = document.createElement('div');
     this.root.id = 'cine';
     this.root.innerHTML = `<div class="bar top"></div><div class="bar bottom"></div><div class="cine-sub"></div>
+      <div class="cine-card"><canvas></canvas><p></p></div>
       <button class="cine-skip" type="button">Passer ›</button><div class="cine-fade"></div>`;
     document.body.appendChild(this.root);
     this.sub = this.root.querySelector('.cine-sub')!;
     this.fadeEl = this.root.querySelector('.cine-fade')!;
+    this.cardEl = this.root.querySelector('.cine-card')!;
     this.root.querySelector('.cine-skip')!.addEventListener('click', e => {
       e.stopPropagation();
       this.skip();
@@ -128,7 +136,8 @@ export class Cinematics {
     const r = this.run;
     if (!r) return;
     const s = r.steps[r.index];
-    if (s && (s.t === 'say' || s.t === 'wait')) r.t = Number.POSITIVE_INFINITY;
+    if (s && (s.t === 'say' || s.t === 'wait' || s.t === 'card')) r.t = Number.POSITIVE_INFINITY;
+    else if (s && s.t === 'par' && s.steps.some(x => x.t === 'say' || x.t === 'card')) r.t = Number.POSITIVE_INFINITY;
   }
 
   update(dt: number) {
@@ -184,6 +193,16 @@ export class Cinematics {
       case 'sfx':
         audio.play(s.id, s.vol ?? 1);
         break;
+      case 'card': {
+        paintCard(this.cardEl.querySelector('canvas')!, s.id, s.text);
+        // typographie : pas de guillemet seul en bout de ligne
+        (this.cardEl.querySelector('p') as HTMLElement).textContent = (s.caption ?? '').replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
+        this.cardEl.classList.remove('on');
+        void this.cardEl.offsetWidth; // relance le lent zoom
+        this.cardEl.style.setProperty('--dur', `${s.dur}s`);
+        this.cardEl.classList.add('on');
+        break;
+      }
       case 'bars':
         this.root.classList.toggle('bars', s.on);
         break;
@@ -231,6 +250,12 @@ export class Cinematics {
         return false;
       case 'wait':
         return t >= s.dur;
+      case 'card':
+        if (t >= s.dur) {
+          this.cardEl.classList.remove('on');
+          return true;
+        }
+        return false;
       case 'fade': {
         const k = Math.min(1, t / Math.max(0.001, s.dur));
         this.fadeEl.style.opacity = String((ctx.o0 as number) + (s.to - (ctx.o0 as number)) * k);
@@ -265,6 +290,7 @@ export class Cinematics {
     this.onSpeak?.(null);
     if (g.viewModel) g.viewModel.root.visible = true;
     this.sub.classList.remove('on');
+    this.cardEl.classList.remove('on');
     this.root.classList.remove('on', 'bars');
     this.fadeEl.style.opacity = '0';
     document.body.classList.remove('cine-on');

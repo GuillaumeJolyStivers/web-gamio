@@ -166,7 +166,9 @@ enregistrée ne contient jamais de pièce non possédée.
   par seconde ; chacun simule ses déplacements et ses tirs, l'hôte applique les dégâts.
 - Progression propre à chacun (classe, implants, noyaux, XP) ; butin instancié, sauf les
   artefacts, au premier qui les ramasse. Les éliminations récompensent tout le monde.
-- 0 PV → à terre 35 s : un allié relève (≈2,5 s). Équipe entièrement à terre → fin de run.
+- 0 PV → à terre 35 s : un allié relève (≈2,5 s). Sinon « hors service » : on réapparaît à l'étage
+  suivant (au moins 30 % des PV). Équipe entièrement à terre → fin de run : chacun se réveille dans
+  la cuve de son Berceau (comme en solo).
 - Un joueur sur l'ascenseur fait descendre tout le groupe. Hôte perdu → l'invité continue seul.
 - **Visée à la mire** : chaque arme porte une mire holographique. À la mire : zoom (×1,5 ;
   ×2 au fusil à rail, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,
@@ -316,7 +318,9 @@ accepté par les tests. Version affichée sur l'écran titre (`GAME_VERSION`).
 - Cité : câbles organiques des Cortex sur les façades, nœuds pulsant au rythme du signal ; les câbles
   respirent et des bulles lumineuses y circulent (déformation dans le shader, attributs par câble).
 - Progression : zone suivante débloquée en terminant les 25 étages une première fois ; extraction
-  automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`.
+  automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`. Règle appliquée à
+  toutes les zones sauf la Station, y compris aux anciennes sauvegardes (refermées au chargement si la
+  zone précédente n'a pas été terminée ; avis sur l'écran titre).
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
@@ -338,4 +342,110 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
   La Station n'est pas concernée. Foreuse-Mère et Maître-Maçon (gardiens de l'étage 20) allégés.
 - **Cible** : au palier prévu, le bot (qui ne saute ni n'esquive) bat le boss en 45 à 150 s de combat ; un
   joueur qui esquive a de la marge, un joueur sous-équipé doit farmer un peu.
+- **Le Puits (v3.0)** : niveau attendu 180 (plafond), artefacts 240 → 287, XP ×3,5 ; B = 3,8. Hôtes réglés
+  (PV relatifs) : R-0001 inchangée, Auditeur 0,85, Sand 0,65 avec des câbles de l'Auditeur à 2 % de ses PV ;
+  anneau du chant du Chantre à 55 % des dégâts de base. La finale (Sand) vise 70 à 230 s : c'est le combat
+  le plus long du jeu, en trois phases.
+
+### v3.0 (en ligne ; drapeau `v3` actif par défaut, `?off=v3` le coupe)
+- **Laboratoire** (`data/labo.ts`, panneau du poste « labo » du Berceau) : ouvert quand l'Archiviste a été
+  ramené (`cite:archiviste`). Le Cortex-Archiviste, réduit, flotte dans la cuve de confinement et pulse au
+  rythme du signal (64 battements de 1,1 s, puis un silence).
+- **Échantillons de Dérive** (`meta.samples`) : 20 à la livraison de l'Archiviste, puis dans la Cité (et le
+  Puits) une fois le labo ouvert : élites 1 sur 4, hôtes 6, gardiens 10. Comptés pendant la run
+  (`run.stats.samples`), versés à la sauvegarde en fin de run quelle que soit l'issue.
+- **12 recherches** en trois branches de 4 rangs (coûts 20, 45, 80, 130 ; 825 en tout), drapeaux
+  `labo:<id>` :
+  - *Contre-signal* (Métronome, Écran de phase, Grenade de contre-signal, Accord) : effets dans le Puits ;
+  - *Quarantaine* (Filtres de grille, Purge des conduits, Silence, Confinement total) : chaque recherche fait
+    reculer la contamination du Berceau d'un stade (tout au confinement) ; les filtres rendent les
+    transmissions de Varn intactes ;
+  - *Lecture* (Décodeur de fragments, Index Sand, Corrélation, Lecture complète) : quatre entrées de codex
+    (« Le porteur NX-7 », « La laisse », « Le marché », « La directive »).
+- **Séances de Pell** (scènes rejouables, plans serrés sur la cuve) : après la première recherche, après la
+  sixième, et après « Lecture complète ». Le Cortex parle avec la voix de Sand (locuteur `cortex`).
+- **Le Puits** (zone 5, `puits`, style `puits`) : ouvert en terminant les 25 étages de la Cité (avec le
+  drapeau, le passage « La descente » remplace la fin provisoire « La réponse »). Difficulté 3,6, XP ×3,5,
+  rattrapage d'entrée 4,7. Noir abyssal, violet `#b8a0ff`, blanc d'os, veines rose pâle ; pas de cycle
+  jour/nuit, les lampes battent avec le signal.
+  - **Génération en anneaux** (`levelgen`, option `rings`) : vide central (`Cell.Void`, rayon 4 + 4 % de la
+    carte), galerie circulaire de 2,6 cases tout autour, second anneau sur les cartes de 64 cases et plus ;
+    les salles restent au-delà, les couloirs coupés par le vide débouchent sur la galerie. Le vide bloque
+    les corps mais pas la vue ni les tirs (`raycastWorld`, projectiles et grenades y tombent).
+  - **Le conduit** (`world/puits.ts`) : parois qui plongent de 30 m (anneaux de veines lumineuses, peau
+    additive hors brouillard), membrane du fond qui luit, câbles de Cortex qui descendent de la Cité,
+    fragments de mémoire en suspension, spores qui montent. Sol percé (`holedFloorGeometry`), pas de terrain
+    extérieur. Thèmes de salle : galeries de tissu et fragments de mémoire matérialisés (coursive de
+    Kessler-9, rue d'Aube-Grise, galerie de la Ruche, cuves du Berceau, tous « lus ») ; les vignettes sont
+    tirées de toutes les autres zones.
+  - **Le signal** (`game/signal.ts`) : 64 impulsions de 0,625 s (40 s), puis une onde part du vide (du centre
+    de l'arène aux étages d'hôte) et balaie l'étage en 3,2 s, puis 3 s de silence ; première onde ~25 s après
+    l'arrivée. Au passage : bouclier du joueur vidé et régénération suspendue 2,5 s, boucliers ennemis et
+    camouflages coupés 4,5 s, ennemis renforcés (+25 % dégâts, +20 % vitesse ; pas les hôtes), membranes
+    des niches dissoutes.
+  - **Niches cachées** : 2 (3 dès l'étage 10) alcôves de 2 × 2 cases taillées dans la roche, scellées par une
+    membrane ; récompense au fond (noyaux, soin, arme, parfois un artefact).
+  - **Contre-signal** (labo) : Métronome = compteur à l'écran (rose à 56/64) ; Écran de phase = le bouclier
+    tient ; Grenade de contre-signal = les grenades étourdissent les Lus 2,5 s et les soustraient à la
+    prochaine onde (12 s). Accord : pour la finale (étape 5).
+  - **Les Lus** : souvenirs recopiés. 11 modèles d'autres zones (colons, drones et gardes de Kessler-9,
+    bulbes, puces et nourrices de la Ruche, encensoirs, mimes et mosaïques de la Cité), lavés vers l'os et le
+    violet, gestes saccadés (animation quantifiée, à-coups du corps) ; 4 **Répliques lues** (Sentinelle,
+    Spectre, Ingénieur, Juggernaut) bâties sur le modèle d'opérateur, avec l'éclat violet de la lecture.
+  - **Le fond du puits** (arène des hôtes) : l'arène de 24 × 24 cases garde son vide central, réduit à un
+    anneau (rayon 2,6 à 5,6 cases) autour d'un îlot où se tient l'hôte, relié par quatre passerelles de deux
+    cases. Le signal part du centre de l'arène.
+  - **Hôtes** (`game/puits/bosses.ts`, R-0001 dans `enemyModels.ts`) :
+    - *R-0001, la Première* (5) : une Réplique géante (modèle d'opérateur ×2,15) aux quatre armes de classe
+      dans le dos. Elle **rejoue les classes tour à tour** (toutes les 9 s, 5 s en phase 3), arme en main
+      et couleur des tirs comprises : Sentinelle (rafales, éventail, murs), Spectre (tir précis, ruées),
+      Ingénieur (drones lus, orbes, frappe orbitale), Juggernaut (charges, ondes, lames).
+    - *Mara Ilunga* (10) : l'agronome portée par des racines, dans une forêt de mémoire (arbres d'os aux
+      feuillages de cristal). Schéma **racines** : des éruptions filent en ligne de l'hôte vers le joueur
+      (une ligne de plus par phase) ; plus spores, anneaux, colons lus.
+    - *Le Chantre* (15) : Bâtisseur aux bras levés, couronne de 64 glyphes. Il **frappe sur le temps** (il
+      attend l'impulsion du signal, 0,7 s au plus) et son **chant** lance une onde du signal depuis lui
+      (42 m : bouclier coupé, Lus renforcés), avec un anneau de projectiles.
+    - *Ce qui reste de l'Auditeur* (20) : bête de nerfs et de cristal, pavillon d'écoute en spirale (point
+      faible), **enchaînée** à l'îlot par cinq câbles qui plongent dans le puits (immobile). **Salves
+      aveugles** : impacts au hasard tout autour (Lus compris) et un sur le joueur, puis un silence de 3 à
+      4,6 s.
+    - *Le Dr Sand* (25) : la finale, ci-dessous.
+  - **La finale** (`game/finale.ts`) :
+    - *Arrivée* : le paquetage révèle la charge de Pell (« au cas où — P. ») ; à 34 m de l'îlot, Sand parle
+      (« Encore une. Ils impriment plus vite que je ne lis. »).
+    - *Phase 1, les câbles* : fouets (arc d'impacts), empalements (trois à cinq, sous les pas du joueur),
+      saisies (un câble se tend 0,9 s, puis tire le joueur vers lui et frappe), et des attaques d'hôtes lues
+      (racines…). Sand est immobile au centre de l'îlot.
+    - *Phase 2, le contre-piratage* : l'interface se brouille (HUD décalé, mini-carte éteinte) et deux drones
+      lus surgissent à côté du joueur ; les ondes du signal s'accélèrent (×1,6). La recherche **Accord** en
+      protège entièrement.
+    - *Phase 3, l'Auditeur se réveille* : quatre **câbles de l'Auditeur** (trois avec Confinement total)
+      remontent du vide sur l'anneau extérieur ; tant qu'il en reste un, Sand ne prend que 25 % des dégâts, et
+      la bête frappe au hasard autour d'eux. Signal ×1,9. **Lecture complète** : Sand prend +25 %.
+    - *Le choix* : Sand à zéro ne meurt pas. Scène du canal partagé (Sand, Varn, Pell), puis deux repères
+      devant le corps : **Prélever** (ordre de Varn, harnais bleu) ou **Détruire** (la charge de Pell,
+      ambre). La sortie reste fermée tant que le choix n'est pas fait.
+    - *Les deux fins*, en deux temps (au fond du puits, puis au Berceau, rejouables depuis les archives) :
+      « La consigne » (le corps remonte ; Varn : « Actif récupéré » ; cartons : flottes, commande, conseil,
+      corps arrêtés, coursives envahies, insectes sur une coque de Kessler-9, « L'ère des insectes ») et
+      « Le bien commun » (trois bips, « Merci… la berceuse est finie », le signal se tait ; au Berceau la
+      contamination est levée pour de bon, Varn découvre les 412 anomalies, des agents emmènent Pell, la puce
+      « sauvegarde — au cas où »). Drapeaux `fin:consigne`, `fin:bien`. Le jeu continue après la fin.
+    - *Cartons* (`game/cards.ts`, étape de cinématique `card`) : illustrations peintes au canevas en gros
+      pixels, lent zoom, légende.
+    - *En coopération* : le choix revient à l'**hôte** (les invités voient « Le choix revient à l'hôte »),
+      ou, si l'hôte l'a réglé dans le salon (« Choix final au fond du Puits »), au **vote démocratique** :
+      chacun vote devant le corps (vote modifiable), le décompte s'affiche à tous ; quand toute l'équipe a
+      voté, la majorité l'emporte, et en cas d'égalité le vote de l'hôte. Un joueur qui quitte la partie ne
+      bloque pas le vote. L'hôte crée les câbles de l'Auditeur et les drones du piratage ; chaque joueur
+      subit le brouillage sur son propre équipement (et son propre Accord l'en protège). Tous jouent la fin
+      décidée et se réveillent dans leur Berceau.
+  - **Indices de Pell** : notes « — P. » dans cinq fiches du codex (les gravures de TH4-0, la Matrone…),
+    journal d'entretien de la cuve au laboratoire après la première séance (écritures hors protocole entre
+    3 h et 4 h, sous l'identifiant P.), la charge dans le paquetage, l'écho R-0112 et le graffiti des
+    étages 21 à 24.
+  - **Textes** : 9 journaux de terminal, 6 échos (R-0112 aux étages 11–15), inscriptions (« CE QUE PELL T'A
+    DONNÉ, GARDE-LE » aux étages 21–24), retours de mort propres au Puits (l'Intendance « corrige une
+    anomalie », Pell : « Corrigée. Si on veut. »), scène « La nouvelle mission » après la finale de la Cité.
 

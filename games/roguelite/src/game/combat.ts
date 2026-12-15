@@ -6,6 +6,7 @@ import { Enemy } from './enemies';
 import { audio } from '../core/audio';
 import { ZONES, zoneVisible } from '../data/zones';
 import { saveMeta } from '../core/save';
+import { laboOpen } from '../data/labo';
 import { lineOfSight, raycastWorld, raySphere } from '../world/physics';
 import type { WeaponDef } from '../data/classes';
 
@@ -437,6 +438,7 @@ export class Combat {
     const ck = e.bossDef ? `boss:${e.bossDef.id}` : `${this.g.zone.id}:${e.kind}`;
     this.g.meta.codex[ck] = (this.g.meta.codex[ck] ?? 0) + 1;
     if (e.elite && e.kind !== 'boss') run.stats.elites++;
+    this.dropSamples(e);
     this.g.hud.hit('kill');
     const c = e.bodyCenter(new THREE.Vector3());
     audio.play('kill', 1, c);
@@ -467,9 +469,24 @@ export class Combat {
     if (e.kind === 'boss') {
       this.onBossKilled(e);
       this.g.mission.onBossKilled(e);
+      this.g.finale.onSandDown(e);
       this.g.onHostDown(e);
     }
     this.markDrops(e, before);
+  }
+
+  /**
+   * v3.0 : échantillons de Dérive pour le laboratoire (une fois l'Archiviste ramené), sur les élites
+   * (1 sur 4) et les hôtes (6, 10 pour un gardien) de la Cité et du Puits.
+   */
+  private dropSamples(e: Enemy) {
+    const g = this.g;
+    const run = g.run!;
+    if (!feature('v3') || run.hub || (run.zone !== 'cite' && (run.zone as string) !== 'puits') || !laboOpen(g.meta)) return;
+    const n = e.kind === 'boss' ? (run.floor % 10 === 0 ? 10 : 6) : e.elite && Math.random() < 0.25 ? 1 : 0;
+    if (!n) return;
+    run.stats.samples = (run.stats.samples ?? 0) + n;
+    g.hud.notify(`+${n} échantillon${n > 1 ? 's' : ''} de Dérive <small>(${run.stats.samples} cette run)</small>`, '#b8a0ff', 2);
   }
 
   /** Marque les objets apparus depuis `from` comme butin de l'ennemi (salle de sa mort). */
@@ -507,7 +524,8 @@ export class Combat {
         saveMeta(meta);
         setTimeout(() => {
           const g = this.g;
-          if (g.state !== 'playing') {
+          // Sand : pas de terminal par-dessus la scène du choix ; l'archive va au codex
+          if (g.state !== 'playing' || bd.id === 'sand') {
             g.hud.notify(`<b>Archive récupérée :</b> ${bd.archive.title} (codex)`, g.zone.neon2, 5);
             return;
           }

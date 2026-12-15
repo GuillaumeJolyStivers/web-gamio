@@ -14,13 +14,18 @@ export type BossPattern =
   | 'ring' | 'burst' | 'charge' | 'homing' | 'fan' | 'laser' | 'drones' | 'mortar'
   | 'blades' | 'acid' | 'larvae' | 'burrow' | 'nova' | 'rain' | 'clones'
   // v2.0 : spirale, murs à trouée, tir précis, ondes à sauter, frappe orbitale, ruées
-  | 'spiral' | 'wall' | 'snipe' | 'quake' | 'strike' | 'dash';
+  | 'spiral' | 'wall' | 'snipe' | 'quake' | 'strike' | 'dash'
+  // v3.0 (Puits) : racines de Mara, chant du Chantre (onde dirigée), salve aveugle de l'Auditeur
+  | 'roots' | 'chorus' | 'thrash'
+  // finale : fouet, empalement, saisie et contre-piratage de Sand
+  | 'whip' | 'impale' | 'grab' | 'hack';
 
 export type BossModel =
   | 'iris' | 'surgeon' | 'choir' | 'loader' | 'archive'
   | 'harvester' | 'governor' | 'twins' | 'driller' | 'beacon'
   | 'matrone' | 'firsthost' | 'architect' | 'voice' | 'eye'
-  | 'breach' | 'veilleuse' | 'archiviste' | 'macon' | 'ecoute';
+  | 'breach' | 'veilleuse' | 'archiviste' | 'macon' | 'ecoute'
+  | 'premiere' | 'ilunga' | 'chantre' | 'auditeur' | 'sand' | 'cable';
 
 export interface BossDef {
   id: string;
@@ -283,6 +288,69 @@ export const BOSSES: BossDef[] = [
     archive: {
       title: 'Transcription du signal — puits central',
       text: 'Pell a aligné les 64 impulsions sur l\'en-tête des paquets que la Dérive envoyait depuis Kessler-9. Identiques. Ce qui monte du puits n\'est pas un ordre adressé aux Cortex. C\'est une réponse. Quelqu\'un, en bas, répond à tout ce que la Dérive lui envoie depuis des siècles : nos souvenirs, ceux des colons, ceux des Bâtisseurs. Ce qui est en bas sait tout ce que nous savons. Et cela fait des siècles qu\'il écoute.',
+    },
+  },
+  // ------------------------------------------------------------ Le Puits (v3.0, drapeau « v3 »)
+  // Modèles propres (étape 4) ; Sand garde un modèle provisoire jusqu'à la finale (étape 5).
+  {
+    id: 'premiere', zone: 'puits', name: 'R-0001, la Première', title: 'La toute première Réplique perdue', model: 'premiere',
+    patterns: ['burst', 'snipe', 'drones', 'charge', 'fan', 'dash', 'homing', 'wall'], hp: 1, speed: 1, minions: ['gunner', 'sniper'], color: '#b8a0ff',
+    intro: 'Une Réplique sans matricule lisible, quatre armes accrochées dans le dos.',
+    lore: 'La toute première Réplique perdue, lue en entier par l\'Auditeur. Elle se bat avec les quatre armes de classe. Sa directive du bien commun s\'est éteinte en bas.',
+    tip: 'Elle rejoue les quatre classes tour à tour : rafales (Sentinelle), tir précis et ruées (Spectre), drones et frappes (Ingénieur), charges et ondes (Juggernaut). Lisez l\'arme qu\'elle tient.',
+    phases: ['« Je suis descendue la première. Personne ne m\'a dit pourquoi. »', '« Ma directive s\'est éteinte ici. Je ne sais plus ce qu\'est le bien commun. »'],
+    archive: {
+      title: 'Matrice R-0001 — journal d\'impression',
+      text: 'Première impression du programme. Champ « Directive » : présent. Champ « Consigne de mission » : vide. Annotation manuscrite, sous l\'identifiant de Pell : « Elle est partie sans savoir. Plus jamais. »',
+    },
+  },
+  {
+    id: 'ilunga', zone: 'puits', name: 'Mara Ilunga', title: 'L\'agronome qui a vu le conflit commencer', model: 'ilunga',
+    patterns: ['roots', 'acid', 'roots', 'rain', 'ring', 'larvae', 'nova', 'roots', 'spiral'], hp: 1.05, speed: 0.8, minions: ['rusher', 'healer'], color: '#ffa8d0',
+    intro: 'Une forêt de mémoire pousse autour d\'une femme en combinaison agricole.',
+    lore: 'L\'agronome d\'Aube-Grise. Elle a vu les colons se battre entre eux sans arme, deux volontés se disputant leurs corps. Une forêt de mémoire pousse autour d\'elle.',
+    tip: 'Des racines jaillissent en ligne vers vous (pas de côté), pluies de spores, colons lus en renfort. Gardez le mouvement et coupez les renforts.',
+    phases: ['« J\'ai vu Aurèle se battre de l\'intérieur. Les colons tombaient comme des pions. »', '« Il a gagné. Nous, on a juste servi de terrain. »'],
+    archive: {
+      title: 'Carnet de l\'agronome — dernière page',
+      text: '« Les contaminés se battent entre eux sans arme, debout, les yeux ouverts. Deux volontés se disputent nos corps. L\'une est vieille, immense. L\'autre, je la reconnais : c\'est Aurèle. »',
+    },
+  },
+  {
+    id: 'chantre', zone: 'puits', name: 'Le Chantre', title: 'Il chantait pour que l\'Auditeur dorme', model: 'chantre',
+    patterns: ['chorus', 'ring', 'spiral', 'nova', 'chorus', 'wall', 'ring', 'strike'], hp: 1.1, speed: 0.6, minions: ['healer', 'cloaker'], color: '#e8dcff',
+    intro: 'Un Bâtisseur aux bras levés, qui chante en 64 temps.',
+    lore: 'Le dernier Bâtisseur qui chantait le signal pour apaiser l\'Auditeur. Il dirige les ondes au lieu de les subir.',
+    tip: 'Ses attaques tombent sur les impulsions du signal : comptez, et esquivez sur le temps. Il lance lui-même des ondes, qui coupent votre bouclier.',
+    phases: ['« Nous chantions pour qu\'il dorme. Le petit humain l\'a réveillé en se défendant. »', '« Maintenant ils sont deux à écouter. Et l\'un des deux a votre visage. »'],
+    archive: {
+      title: 'Partition du Chantre — traduction de Pell',
+      text: 'Les 64 impulsions sont une berceuse. Les Bâtisseurs la chantaient pour garder l\'Auditeur endormi. Depuis Aube-Grise, quelqu\'un d\'autre la chante, en décalage d\'un temps : Sand, qui la retourne contre lui.',
+    },
+  },
+  {
+    id: 'auditeur', zone: 'puits', name: 'Ce qui reste de l\'Auditeur', title: 'La part que Sand ne tient pas encore', model: 'auditeur',
+    patterns: ['thrash', 'laser', 'thrash', 'quake', 'homing', 'nova', 'thrash', 'spiral'], hp: 0.85, speed: 0, minions: ['splitter', 'summoner'], color: '#ff7ab8',
+    intro: 'Une bête de nerfs et de cristal se débat, enchaînée par des câbles qui remontent vers le fond.',
+    lore: 'La part de l\'Auditeur que Sand ne contrôle pas encore : une bête de nerfs et de cristal qui se débat, enchaînée par les câbles.',
+    tip: 'Enchaînée sur l\'îlot, elle frappe sans viser tout autour d\'elle, Lus compris. Profitez des silences entre deux salves.',
+    phases: ['(des impulsions affolées, sous-titrées par l\'Intendance) « Signal non traduisible. Intensité : douleur. »', '(la voix de Sand, très loin) « Ne la libérez pas. Elle ne sait que lire. »'],
+    archive: {
+      title: 'Ce qu\'il voulait',
+      text: 'L\'Auditeur n\'a jamais voulu de mal. Il lisait parce qu\'il ne savait faire que ça. Ce qui reste de lui se débat contre Sand depuis des années, et chaque secousse se propage dans la Dérive jusqu\'au Berceau.',
+    },
+  },
+  {
+    // finale (étape 5) : trois phases (schémas par phase dans enemies.ts), puis le choix (game/finale.ts)
+    id: 'sand', zone: 'puits', name: 'Le Dr Aurèle Sand', title: 'L\'homme fondu dans la Dérive', model: 'sand',
+    patterns: ['whip', 'impale', 'grab', 'roots', 'whip', 'burst'], hp: 0.65, speed: 0, minions: ['gunner', 'healer'], color: '#b8a0ff',
+    intro: 'Au fond du puits, un torse encore humain au centre d\'une masse de tissu et de cristal.',
+    lore: 'Le super-Cortex : l\'homme fondu dans la Dérive, qui se bat avec les câbles organiques comme avec des membres. Il ne défend pas l\'Auditeur : il se défend, lui, contre tous ceux qui veulent son corps.',
+    tip: 'Fouets, empalements et saisies de câbles ; puis il pirate votre équipement (l\'Accord du laboratoire l\'en empêche) ; enfin l\'Auditeur se réveille : coupez les câbles qui le relient à Sand.',
+    phases: ['« Ton arme a une interface. Toutes les interfaces me parlent. »', '« Non. Pas maintenant. Reste en bas ! »'],
+    archive: {
+      title: 'Journal NX-7 — dernière entrée',
+      text: 'Interface NX, version sept. Elle lit mes neurones, j\'écris dans les siens. Il a voulu lire la colonie entière d\'un coup. Je l\'ai retenu. Je le retiens encore. Si vous lisez ceci, c\'est que la Corporation vous a envoyée. Alors vous savez ce qu\'ils veulent faire de moi.',
     },
   },
 ];

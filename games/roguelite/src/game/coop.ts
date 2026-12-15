@@ -105,6 +105,8 @@ export class Coop {
   onStart: (seed: number, zone: ZoneId) => void = () => {};
   /** Réglage de l'hôte (tyroliennes) pour générer exactement les mêmes étages. */
   zip = true;
+  /** Choix final du Puits : décidé par l'hôte (false) ou au vote démocratique (true). */
+  vote = false;
   // état local
   downed = false;
   out = false;
@@ -465,14 +467,21 @@ export class Coop {
       this.g.p.hp = Math.max(1, this.g.stats.maxHp * 0.3);
     }
     this.renderTeam();
-    if (this.g.run) this.g.hud.banner('LIAISON PERDUE', 'L\'hôte s\'est déconnecté — vous continuez seul', 3);
+    // équipe perdue : l'hôte part au Berceau en même temps que nous, pas de bandeau
+    if (this.g.run && this.g.state !== 'dead' && !this.g.finale.ending) this.g.hud.banner('LIAISON PERDUE', 'L\'hôte s\'est déconnecté — vous continuez seul', 3);
     this.onLobby();
+  }
+
+  /** Hôte : renvoie l'état du salon (après un changement de réglage). */
+  refreshLobby() {
+    this.broadcastLobby();
   }
 
   private broadcastLobby() {
     if (!this.isHost) return;
     const list = this.lobby().map(e => [e.id, e.cls, e.me ? this.myOutfit() : this.players.get(e.id)?.outfit ?? null]);
-    this.sendAll({ t: 'lobby', list });
+    this.vote = !!this.g.meta.settings.coopVote;
+    this.sendAll({ t: 'lobby', list, vote: this.vote ? 1 : 0 });
     this.onLobby();
   }
 
@@ -524,6 +533,7 @@ export class Coop {
         this.onLobby();
         break;
       case 'lobby': {
+        this.vote = !!m.vote;
         const list = m.list as [number, ClassId, Outfit | null][];
         for (const [id, cls, outfit] of list) {
           if (id === this.myId) continue;
@@ -544,6 +554,7 @@ export class Coop {
         break;
       case 'start':
         this.zip = m.zip !== false;
+        this.vote = !!m.vote;
         this.onStart(m.seed as number, m.zone as ZoneId);
         break;
       case 'floor':
@@ -636,6 +647,7 @@ export class Coop {
       }
       case 'phase':
         g.hud.banner(String(m.n ?? '').toUpperCase(), m.p === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
+        g.finale.onPhase(null, m.p as number);
         break;
       case 'artifact':
         this.removeArtifactNear(m.x as number, m.z as number);
@@ -652,6 +664,27 @@ export class Coop {
       case 'wipe':
         if (g.run) this.wipe();
         break;
+      // finale du Puits : votes (invité → hôte), décompte (hôte → tous), décision (hôte → tous)
+      case 'vote':
+        if (this.isHost) g.finale.onVote(src, m.e === 'bien' ? 'bien' : 'consigne');
+        break;
+      case 'votes':
+        g.finale.onTally(m.c as number, m.b as number, m.n as number, m.tot as number);
+        break;
+      case 'fin':
+        g.finale.resolve(m.e === 'bien' ? 'bien' : 'consigne');
+        break;
+      case 'hack':
+        g.finale.hack(null, m.d as number);
+        break;
+      case 'anchor': {
+        const e = g.enemies.find(x => x.id === m.id);
+        if (e && !e.anchor) {
+          g.finale.asAnchor(e);
+          e.maxHp = e.hp = m.hp as number;
+        }
+        break;
+      }
     }
   }
 
@@ -661,7 +694,8 @@ export class Coop {
     this.lockRoom();
     this.downed = this.out = false;
     this.floorMsgs.clear();
-    this.sendAll({ t: 'start', seed, zone, zip: this.g.meta.settings.ziplines !== false });
+    this.vote = !!this.g.meta.settings.coopVote;
+    this.sendAll({ t: 'start', seed, zone, zip: this.g.meta.settings.ziplines !== false, vote: this.vote ? 1 : 0 });
   }
 
   /** Après le chargement local d'un étage. */

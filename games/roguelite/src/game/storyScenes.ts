@@ -1,7 +1,7 @@
 import type { Game } from './game';
 import type { CamPose, SceneDef, Step, Vec3 } from './cinematic';
 import { HUB_WAKE, hubRect } from './hub';
-import { PASSAGES } from '../data/passages';
+import { PASSAGES, passageFrom } from '../data/passages';
 import { bossById } from '../data/bosses';
 
 // Mises en scène narratives (v2.0, étape 6). Toutes les scènes sont passables (Échap) et
@@ -75,6 +75,11 @@ export const HOST_LINES: Record<string, [string, string][]> = {
   veilleuse: [['pell', 'Elle rallumait des lampes pour personne. Je connais ça, moi : j\'imprime des gens pour personne.'], ['varn', 'Pell.']],
   archiviste: [['varn', 'Le Cortex-Archiviste est entre nos mains. Le laboratoire est à vous, Pell.'], ['pell', 'Il y a des souvenirs là-dedans qui ne sont ni à nous, ni à eux.']],
   macon: [['pell', '« Ce n\'est pas à nous qu\'il fallait la cacher. » Alors à qui, Superviseure ?'], ['varn', 'Ce n\'est pas votre question.']],
+  // v3.0 : hôtes du Puits (jalons joués seulement avec le drapeau « v3 », seule façon de les vaincre)
+  premiere: [['pell', 'La Première. Je l\'ai imprimée de mes mains. Elle n\'avait rien à quoi se raccrocher.'], ['varn', 'R-0001 est sortie du registre il y a six ans. Poursuivez.']],
+  ilunga: [['pell', 'Le massacre n\'était pas une infection. C\'était une guerre, et les colons étaient le champ de bataille.'], ['varn', 'Ce carnet est classé. Il ne quitte pas le Berceau.']],
+  chantre: [['pell', 'Une berceuse. Toute cette horreur pour une berceuse chantée à l\'envers.'], ['varn', 'Notez le décalage. La Corporation voudra le reproduire.']],
+  auditeur: [['pell', 'Il avait mal. Je ne sais pas quoi faire de ça.'], ['varn', 'La créature est neutralisée. L\'actif est à portée.']],
 };
 
 // ---------------------------------------------------------------- scènes
@@ -165,9 +170,111 @@ const hostScenes: SceneDef[] = Object.entries(HOST_LINES).map(([id, lines]) => (
   steps: () => inBerceau(lines),
 }));
 
+// le passage de la Cité change avec la v3.0 (descente au Puits) : textes résolus au moment de jouer
 const passageScenes: SceneDef[] = PASSAGES.map(ps => ({
-  id: `passage:${ps.from}`, title: ps.title, replayable: true,
-  steps: g => around(g, [['intendance', 'Zone terminée. Extraction automatique engagée.'], ...ps.lines] as [string, string][], g.sceneAnchor ?? undefined),
+  id: `passage:${ps.from}`, get title() { return (passageFrom(ps.from) ?? ps).title; }, replayable: true,
+  steps: g => around(g, [['intendance', 'Zone terminée. Extraction automatique engagée.'], ...(passageFrom(ps.from) ?? ps).lines] as [string, string][], g.sceneAnchor ?? undefined),
 }));
 
-export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale];
+// ---------------------------------------------------------------- v3.0 : séances du laboratoire
+
+const labo = hubRect('labo');
+/** Cuve de confinement du laboratoire, où pulse le Cortex-Archiviste. */
+const VAT: Vec3 = [labo.cx, 1.6, labo.z1 - 4];
+const vatClose = cam([labo.cx - 1.2, 1.7, VAT[2] - 3.4], VAT, 44);
+const vatLow = cam([labo.cx + 1.3, 0.9, VAT[2] - 2.6], [VAT[0], 2.1, VAT[2]], 50);
+const vatHigh = cam([labo.cx, 3.3, VAT[2] - 3.9], [VAT[0], 1.2, VAT[2]], 52);
+
+const seance = (id: string, title: string, lines: [string, string][]): SceneDef => ({
+  id, title, replayable: true, steps: () => inBerceau(lines, [vatClose, vatLow, vatHigh]),
+});
+
+const laboScenes: SceneDef[] = [
+  seance('labo:seance1', 'Laboratoire — le patient', [
+    ['pell', 'Bonjour, toi. Je vais t\'appeler Archiviste, ça t\'évitera de te sentir un numéro.'],
+    ['pell', 'Soixante-quatre impulsions toutes les quarante secondes. Tu attends quelque chose ?'],
+    ['intendance', 'Activité du spécimen : stable. Recommandation : sacrifice et dissection.'],
+    ['pell', 'Recommandation notée. Et rangée. Tout en bas.'],
+  ]),
+  seance('labo:seance2', 'Laboratoire — la voix', [
+    ['pell', 'Il y a une deuxième voix dans le signal. Plus lente. Humaine.'],
+    ['cortex', '… qui m\'entend ? Pas la Corporation. Ils n\'écoutent jamais. Ils mesurent.'],
+    ['pell', 'Qui êtes-vous ?'],
+    ['cortex', 'Aurèle Sand. Neuro-ingénieur. Aube-Grise. J\'étais. Je suis… en dessous.'],
+    ['cortex', 'Ne les laissez pas me remonter. Ils ne veulent pas me soigner. Ils veulent la laisse.'],
+    ['pell', 'La laisse. Bon sang.'],
+  ]),
+  seance('labo:seance3', 'Laboratoire — la directive', [
+    ['pell', 'Tu connais la Directive d\'action pour le bien commun ? Non. Bien sûr que non. Elle ne s\'affiche pas.'],
+    ['pell', 'C\'est la condition qu\'ont mise les gouvernements pour qu\'on ait le droit de t\'imprimer. Elle prime sur tout ordre.'],
+    ['pell', 'Sauf qu\'une directive ne se déclenche que si tu sais. Et Varn s\'arrange pour que tu ne saches jamais.'],
+    ['pell', 'Alors je vais faire une bêtise. Une de plus. Retiens bien ce que tu vas voir en bas.'],
+    ['varn', 'Pell. Mon bureau.'],
+    ['pell', 'J\'arrive, Superviseure. Le temps de ranger mes outils.'],
+  ]),
+];
+
+// ---------------------------------------------------------------- v3.0 : la nouvelle mission
+
+const mission: SceneDef = {
+  id: 'v3:mission', title: 'La nouvelle mission', replayable: true,
+  steps: () => inBerceau([
+    ['varn', 'La Corporation a statué. Ce qui répondait au fond du puits est un actif.'],
+    ['varn', 'Vous descendrez le chercher. Les détails vous seront transmis en temps utile.'],
+    ['pell', 'Un actif. Elle a dit un actif. Personne ne dit « actif » pour un caillou.'],
+    ['varn', 'Pell, le laboratoire. Le Cortex ne va pas s\'étudier tout seul.'],
+    ['pell', '(plus bas, quand Varn a coupé la projection) Lis bien ce qu\'on te donne, Réplique. Et ce qu\'on ne te donne pas.'],
+  ]),
+};
+
+// ---------------------------------------------------------------- v3.0 : les deux fins (au Berceau)
+// Le début de chaque fin se joue au fond du puits (game/finale.ts) ; la suite ici, rejouable.
+
+const card = (id: Extract<Step, { t: 'card' }>['id'], caption: string, dur = 6.5): Step => ({ t: 'card', id, caption, dur });
+
+const finConsigne: SceneDef = {
+  id: 'fin:consigne', title: 'Fin — La consigne', replayable: true,
+  steps: () => [
+    { t: 'bars', on: true },
+    { t: 'fade', to: 1, dur: 0.3 },
+    { t: 'cam', to: tactWide, dur: 0.01 },
+    { t: 'fade', to: 0, dur: 0.9 },
+    { t: 'par', steps: [{ t: 'cam', to: tactVarn, dur: 4, ease: 'doux' }, say('varn', 'Actif récupéré. Bon travail.')] },
+    // Pell ne dit rien ; son pupitre s'éteint
+    { t: 'cam', to: pellClose, dur: 2.2, ease: 'doux' },
+    { t: 'sfx', id: 'servo', vol: 0.4 },
+    { t: 'wait', dur: 2.2 },
+    { t: 'fade', to: 1, dur: 1.6 },
+    card('flotte', 'Des années plus tard, les flottes de la Corporation quittent Thessa-IV.'),
+    card('commande', 'Des équipages tapent la même commande au même instant, sur des vaisseaux différents.'),
+    card('conseil', 'La salle du conseil. Les dirigeants de la Corporation, immobiles, les yeux ouverts. Au mur, la galaxie entièrement coloriée.', 7.5),
+    { t: 'par', steps: [card('arret', 'Plus rien ne bouge : les corps tenus par la Dérive s\'arrêtent, partout.', 7), say('intendance', 'Objectif atteint. Aucun objectif suivant.')] },
+    card('jungle', 'Silence. Des plantes envahissent les coursives.'),
+    card('insectes', '', 6),
+    { t: 'card', id: 'titre', text: 'L\'ère des insectes', dur: 5 },
+    { t: 'bars', on: false },
+    { t: 'fade', to: 0, dur: 1.2 },
+  ],
+};
+
+const finBien: SceneDef = {
+  id: 'fin:bien', title: 'Fin — Le bien commun', replayable: true,
+  steps: () => [
+    { t: 'bars', on: true },
+    { t: 'fade', to: 1, dur: 0.3 },
+    { t: 'cam', to: tactSide, dur: 0.01 },
+    { t: 'fade', to: 0, dur: 0.9 },
+    // le givre a reculé des grilles, les néons sont stables (la contamination est levée)
+    { t: 'par', steps: [{ t: 'cam', to: tactWide, dur: 4.5, ease: 'doux' }, say('varn', 'Programme suspendu. Toutes les matrices seront effacées.')] },
+    { t: 'par', steps: [{ t: 'cam', to: tactVarn, dur: 4.2, ease: 'doux' }, say('varn', 'Pell. 412 anomalies de matrice. Toutes à votre nom.')] },
+    { t: 'par', steps: [{ t: 'cam', to: pellClose, dur: 4, ease: 'doux' }, say('pell', 'J\'ai toujours eu une belle écriture.')] },
+    { t: 'fade', to: 1, dur: 1 },
+    card('agents', 'Des agents de la Corporation emmènent Pell.', 5),
+    { t: 'par', steps: [card('agents', 'Il se retourne vers la cuve.', 5), say('pell', 'Tu as bien fait, Réplique.')] },
+    card('tiroir', 'Le pupitre de Pell, éteint. Dans un tiroir, une puce étiquetée « sauvegarde — au cas où ».', 8),
+    { t: 'bars', on: false },
+    { t: 'fade', to: 0, dur: 1.2 },
+  ],
+};
+
+export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, mission, ...laboScenes, finConsigne, finBien];

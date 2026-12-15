@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { glowSprite } from '../world/textures';
-import { isSolid, worldToCell, type Level } from '../world/levelgen';
+import { Cell, isSolid, worldToCell, type Level } from '../world/levelgen';
 
 // Projectiles ennemis (pool de sprites lumineux).
 
@@ -70,7 +70,9 @@ export class Projectiles {
       }
       p.pos.addScaledVector(p.vel, dt);
       const { i, j } = worldToCell(p.pos.x, p.pos.z);
-      const hitWall = p.pos.y < 0 || p.pos.y > 12 || (isSolid(level, i, j) && (p.pos.y < 1.15 || level.cells[j * level.w + i] !== 3));
+      // Puits : au-dessus du vide central, rien n'arrête le projectile (il tombe dans le puits)
+      const overVoid = level.cells[j * level.w + i] === Cell.Void && i >= 0 && j >= 0 && i < level.w && j < level.h;
+      const hitWall = overVoid ? p.pos.y < -40 || p.pos.y > 12 : p.pos.y < 0 || p.pos.y > 12 || (isSolid(level, i, j) && (p.pos.y < 1.15 || level.cells[j * level.w + i] !== 3));
       if (p.life <= 0 || hitWall) {
         if (hitWall) onWall(p);
         this.kill(p);

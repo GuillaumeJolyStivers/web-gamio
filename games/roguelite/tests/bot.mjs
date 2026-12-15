@@ -3,7 +3,7 @@
 //   node scripts/build-site.mjs && npx http-server _site -p 8080 -s   (à la racine du dépôt)
 //   node games/roguelite/tests/bot.mjs [--url URL] [--class sentinelle] [--zone station]
 //        [--level 5] [--floors 10] [--minutes 25] [--runs 1] [--zip off] [--start 1]
-//        [--palier station:10] [--spec 0|1] [--loadout base|alt]
+//        [--palier station:10] [--spec 0|1] [--loadout base|alt] [--as puits]
 //
 // --palier zone:étage : personnage équipé au mieux pour ce palier (tests/paliers.json, voir
 // paliers.mjs) : niveau attendu, points répartis, meilleurs artefacts trouvés et améliorés avec
@@ -67,7 +67,8 @@ if (args.palier) {
       if (lv[a] && lv[a] < 5 && c >= cost) { c -= cost; lv[a]++; changed = true; }
     }
   }
-  Object.assign(opts, { zone, start: Number(floor), level: row.level, artifacts: lv });
+  // --as puits : joue une autre zone avec l'équipement de ce palier (zone sans palier mesuré)
+  Object.assign(opts, { zone: args.as ?? zone, start: Number(args.start ?? floor), level: row.level, artifacts: lv });
   if (args.floors === undefined) opts.floors = opts.start;
   console.log(`palier ${zone}:${floor} → niv. ${row.level}, artefacts ${Object.entries(lv).map(([a, l]) => a + l).join(' ')}`);
 }
@@ -103,7 +104,7 @@ for (let r = 0; r < opts.runs; r++) {
     prog.spec = o.level >= 3 ? o.spec : -1;
     prog.loadout = o.loadout;
     if (o.artifacts) g.meta.artifacts = { ...o.artifacts };
-    g.meta.unlocked = ['station', 'colonie', 'ruche', 'cite'];
+    g.meta.unlocked = ['station', 'colonie', 'ruche', 'cite', 'puits'];
     g.meta.settings.ziplines = o.zip;
     return { ok: true };
   }, opts);
@@ -173,7 +174,8 @@ for (let r = 0; r < opts.runs; r++) {
           log.push(`étage ${g.run.floor - 1} fini à ${Math.round(simTime)} s, PV ${Math.round(g.p.hp)}, encaissé ${Math.round(rawFloor)} (PV max ${Math.round(g.stats.maxHp)} + bouclier ${Math.round(g.stats.shieldMax)})`);
           rawFloor = 0;
         }
-        if (!g.run || g.state === 'menu') {
+        // mort : retour au menu, ou réveil dans le Berceau (v2.0, run de Berceau)
+        if (!g.run || g.state === 'menu' || g.run.hub) {
           return resolve({ ended: true, log, simTime, dmgBy: lastStats && lastStats.dmgBy, boss: bossName && { name: bossName, pct: bossPct, t: Math.round(bossT), byPat } });
         }
         if (g.cine?.playing) g.cine.skip(); // cinématiques (arrivée dans la Cité…) : passées
@@ -205,11 +207,14 @@ for (let r = 0; r < opts.runs; r++) {
         // cible : ennemi visible le plus proche, sinon objectif
         let target = null;
         let td = 1e9;
+        // finale : les câbles de l'Auditeur d'abord (Sand n'encaisse presque rien tant qu'ils tiennent)
+        const cables = g.enemies.some(e => e.anchor && !e.dead);
         for (const e of g.enemies) {
           if (e.dead) continue;
-          const d = e.pos.distanceTo(p.pos);
-          if (d < td && d < 30 && e.hasLos) { td = d; target = e; }
+          const d = e.pos.distanceTo(p.pos) - (cables && e.anchor ? 40 : 0);
+          if (d < td && (d < 30 || e.anchor) && (e.hasLos || e.anchor)) { td = d; target = e; }
         }
+        if (target?.anchor) td = target.pos.distanceTo(p.pos);
         const eye = g.camera.position;
         if (target) {
           const c = target.bodyCenter(new Vec());
@@ -224,6 +229,7 @@ for (let r = 0; r < opts.runs; r++) {
         const alive = g.enemies.filter(e => !e.dead);
         const heal = g.pickups.find(pk => pk.kind === 'health');
         if (heal && p.hp < g.stats.maxHp * 0.5) goal = { x: heal.x, z: heal.z };
+        else if (target?.anchor && td >= 12) goal = { x: target.pos.x, z: target.pos.z };
         else if (alive.length && !(target && td < 12)) {
           const near = alive.reduce((a, b) => (a.pos.distanceTo(p.pos) < b.pos.distanceTo(p.pos) ? a : b));
           goal = { x: near.pos.x, z: near.pos.z };

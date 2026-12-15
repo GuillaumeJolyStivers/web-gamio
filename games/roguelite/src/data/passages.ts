@@ -1,4 +1,5 @@
 import type { ZoneId } from './zones';
+import { feature } from '../core/features';
 
 // Passages entre zones (v2.0, drapeau « monde ») : la première fois qu'un opérateur termine
 // les 25 étages d'une zone, il est extrait automatiquement et une courte scène explique,
@@ -51,7 +52,19 @@ export const PASSAGES: Passage[] = [
   },
 ];
 
-export const passageFrom = (z: ZoneId) => PASSAGES.find(p => p.from === z) ?? null;
+/** v3.0 : la fin de la Cité n'est plus une fin provisoire, la Réplique descend au Puits. */
+const PASSAGE_PUITS: Passage = {
+  from: 'cite', to: 'puits', title: 'La descente',
+  lines: [
+    ['varn', 'Le signal a repris. Une salve complète, puis une seconde. Il ne répond plus : il appelle.'],
+    ['pell', 'Le puits descend encore de trois kilomètres sous l\'Écoute. Les câbles des Cortex y convergent tous.'],
+    ['intendance', 'Capsule de forage prête. Profondeur cible : inconnue.'],
+    ['varn', 'Objectif : l\'actif, intact. Je répète : intact.'],
+  ],
+};
+
+export const passageFrom = (z: ZoneId): Passage | null =>
+  (z === 'cite' && feature('v3') ? PASSAGE_PUITS : PASSAGES.find(p => p.from === z)) ?? null;
 
 /** Drapeau d'histoire : zone terminée une première fois (25 étages). */
 export const zoneDoneFlag = (z: ZoneId) => `zone:${z}:fin`;

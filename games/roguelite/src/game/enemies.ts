@@ -4,8 +4,10 @@ import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyMode
 import { CELL, Cell, cellAt, worldToCell, type EnemyKind, type Level } from '../world/levelgen';
 import { collideCircle, lineOfSight } from '../world/physics';
 import { audio } from '../core/audio';
+import { SIGNAL_FX } from './signal';
 
 const ELITE_GLOW = new THREE.Color(0xffd400);
+const SIGNAL_GLOW = new THREE.Color('#ff7ab8');
 const WHITE = new THREE.Color(1, 1, 1);
 /** Intensité des néons ennemis hors attaque (1 = plein éclat, qui « bave » avec le bloom). */
 const GLOW_IDLE = 0.4;
@@ -84,6 +86,12 @@ const BOSS_FIT: Record<string, Partial<KindDef>> = {
   archiviste: { radius: 2.6 },
   macon: { headY: 4.2, headF: 1.0 },
   ecoute: { bodyY: 3.2, bodyR: 2.4, headY: 3.4, headF: 0.2, headR: 1.0, radius: 2.6 },
+  // Puits (v3.0)
+  premiere: { bodyY: 2.1, bodyR: 0.8, headY: 3.5, headR: 0.45, headF: 0.1, radius: 1.0 },
+  ilunga: { bodyY: 3.0, bodyR: 0.9, headY: 4.1, headR: 0.4, headF: 0.1, radius: 1.6 },
+  chantre: { bodyY: 3.6, bodyR: 1.1, headY: 6.35, headR: 0.55, headF: 0.3, radius: 1.8 },
+  auditeur: { bodyY: 3.2, bodyR: 2.3, headY: 3.6, headR: 0.8, headF: 1.4, radius: 2.4 },
+  sand: { bodyY: 3.1, bodyR: 1.3, headY: 4.4, headR: 0.42, headF: 0.5, radius: 2.6 },
 };
 
 export type Affix = 'blinde' | 'rapide' | 'volatile' | 'regen' | 'miroir';
@@ -96,6 +104,24 @@ export const AFFIXES: Record<Affix, { name: string; color: number; desc: string 
   miroir: { name: 'Miroir', color: 0xc77dff, desc: 'Bouclier d\'invulnérabilité périodique' },
 };
 
+
+/** R-0001, la Première : les quatre classes qu'elle rejoue tour à tour, et leurs schémas. */
+const ARSENAL: { name: string; color: string; patterns: BossPattern[] }[] = [
+  { name: 'Sentinelle', color: '#7df9ff', patterns: ['burst', 'fan', 'burst', 'wall'] },
+  { name: 'Spectre', color: '#ff2e88', patterns: ['snipe', 'dash', 'snipe', 'fan'] },
+  { name: 'Ingénieur', color: '#ffae35', patterns: ['drones', 'homing', 'strike', 'homing'] },
+  { name: 'Juggernaut', color: '#9dff3a', patterns: ['charge', 'quake', 'blades', 'charge'] },
+];
+
+/**
+ * Le Dr Sand (finale du Puits) : schémas par phase. 1 — les câbles (fouets, empalements, saisies, et
+ * des attaques d'hôtes lues dans la Dérive) ; 2 — le contre-piratage ; 3 — l'Auditeur se réveille.
+ */
+const SAND_PATTERNS: BossPattern[][] = [
+  ['whip', 'impale', 'grab', 'roots', 'whip', 'burst', 'impale'],
+  ['hack', 'impale', 'chorus', 'whip', 'grab', 'spiral', 'hack', 'impale'],
+  ['thrash', 'impale', 'whip', 'grab', 'chorus', 'quake', 'impale'],
+];
 
 /** PV des boss : +400 % (×5) par rapport au gabarit d'origine. */
 export const BOSS_HP_BONUS = 5;
@@ -119,17 +145,25 @@ const PAT_FIT: Record<BossPattern, { near: number; mid: number; far: number; are
   clones: { near: 0.8, mid: 1.2, far: 1.2, area: true, summon: true },
   spiral: { near: 1.2, mid: 2, far: 1.2 },
   wall: { near: 0.8, mid: 2, far: 1.6 },
+  roots: { near: 1, mid: 1.8, far: 1.6, area: true },
+  chorus: { near: 1.4, mid: 1.4, far: 1.4, area: true },
+  thrash: { near: 1.6, mid: 1.6, far: 1.2, area: true },
+  whip: { near: 2.2, mid: 1.6, far: 0.4, area: true },
+  impale: { near: 1.2, mid: 1.6, far: 1.6, area: true },
+  grab: { near: 0.4, mid: 1.6, far: 2.2 },
+  hack: { near: 1, mid: 1, far: 1, area: true },
   snipe: { near: 0.3, mid: 1.4, far: 2.6 },
   quake: { near: 2.2, mid: 1.6, far: 0.8, area: true },
   strike: { near: 1, mid: 1.6, far: 2, area: true },
   dash: { near: 0.8, mid: 1.6, far: 2.4 },
 };
 
-const BOSS_PATTERNS: Record<'station' | 'colonie' | 'ruche' | 'cite', BossPattern[]> = {
+const BOSS_PATTERNS: Record<'station' | 'colonie' | 'ruche' | 'cite' | 'puits', BossPattern[]> = {
   station: ['ring', 'laser', 'burst', 'drones', 'homing', 'laser', 'fan'],
   colonie: ['charge', 'mortar', 'fan', 'blades', 'charge', 'mortar', 'burst'],
   ruche: ['acid', 'larvae', 'burrow', 'ring', 'acid', 'burst', 'burrow'],
   cite: ['rain', 'fan', 'ring', 'clones', 'laser', 'burst', 'rain'],
+  puits: ['nova', 'homing', 'spiral', 'clones', 'ring', 'laser', 'quake'],
 };
 
 export interface EnemyCtx {
@@ -154,6 +188,13 @@ export interface EnemyCtx {
   onBossPhase(e: Enemy, phase: number): void;
   /** Projette le joueur visé loin de l'ennemi (charge). */
   knock(e: Enemy, force: number): void;
+  /** Puits : enveloppe de l'impulsion du signal (0–1), et onde dirigée depuis un point (le Chantre). */
+  signalBeat?(): number;
+  signalWave?(x: number, z: number): void;
+  /** Finale : contre-piratage de Sand (brouillage, drones retournés), pendant `dur` s. */
+  hack?(e: Enemy, dur: number): void;
+  /** Message court à l'écran (changement de classe de R-0001…). */
+  announce?(text: string, color: string): void;
   /** Soigne les alliés dans un rayon (soigneur), d'une fraction de leurs PV max ; renvoie le nombre d'alliés soignés. */
   healAllies(e: Enemy, radius: number, amount: number): number;
 }
@@ -171,6 +212,11 @@ export class Enemy {
   summoned = 0;
   hidden = false;
   shieldHp = 0;
+  /** Puits : effets de l'onde du signal (s restantes) ; `signalBuff` : renfort appliqué. */
+  signalT = 0;
+  private signalBuff = false;
+  /** Grenade de contre-signal : étourdi et soustrait à la prochaine onde (s). */
+  counterT = 0;
   sweepT = 0;
   sweepA = 0;
   sweepDir = 1;
@@ -239,6 +285,16 @@ export class Enemy {
   private streamTick = 0;
   private streamN = 0;
   private recent: BossPattern[] = [];
+  /** R-0001 : classe rejouée (0 Sentinelle, 1 Spectre, 2 Ingénieur, 3 Juggernaut) et minuterie. */
+  private armK = 0;
+  private armT = 9;
+  /** Le Chantre : attente de l'impulsion suivante avant de frapper. */
+  private beatWait = 0;
+  /** Multiplicateur des dégâts reçus (finale : Sand protégé par les câbles de l'Auditeur). */
+  dmgTaken = 1;
+  /** Finale : câble de l'Auditeur (cible fixe ; la bête frappe autour de lui). */
+  anchor = false;
+  private anchorT = 2 + Math.random() * 3;
   private summonCd = 0;
   private noLosT = 0;
   private strafeFlip = 2;
@@ -300,6 +356,7 @@ export class Enemy {
     this.name = kind === 'boss' ? bossDef?.name ?? zone.boss : zone.enemies[kind] ?? kind;
     if (elite && kind !== 'boss') this.name += ' (élite)';
     this.shotColor = new THREE.Color(kind === 'boss' ? bossDef?.color ?? zone.neon2 : zone.style === 'ruche' ? '#9dff3a' : zone.style === 'colonie' ? '#ff7b2e' : zone.style === 'cite' ? '#9fd4ff' : '#ff2e6a');
+    if (bossDef?.id === 'premiere') this.shotColor.set(ARSENAL[0].color);
   }
 
   get radius() {
@@ -391,10 +448,22 @@ export class Enemy {
       this.flashT -= dt;
       const on = this.flashT > 0;
       const f = on ? Enemy.flashStrength : 0;
-      for (const mat of m.materials) mat.emissive.setRGB(f, f, f);
+      for (const mat of m.materials) {
+        if (m.emissiveBase && f === 0) mat.emissive.copy(m.emissiveBase);
+        else mat.emissive.setRGB(f, f, f);
+      }
     }
     this.stagger = Math.max(0, this.stagger - dt);
+    if (this.counterT > 0) this.counterT = Math.max(0, this.counterT - dt);
+    if (this.signalT > 0) {
+      this.signalT = Math.max(0, this.signalT - dt);
+      if (this.signalT === 0) this.signalEnd();
+    }
 
+    if (this.anchor) {
+      this.updateAnchor(ctx);
+      return;
+    }
     const toP = tmpV.set(ctx.player.x - this.pos.x, 0, ctx.player.z - this.pos.z);
     const dist = toP.length();
     this.lastDist = dist;
@@ -466,7 +535,10 @@ export class Enemy {
     if (this.flashT > 0) {
       this.flashT -= dt;
       const f = this.flashT > 0 ? Enemy.flashStrength : 0;
-      for (const mat of m.materials) mat.emissive.setRGB(f, f, f);
+      for (const mat of m.materials) {
+        if (m.emissiveBase && f === 0) mat.emissive.copy(m.emissiveBase);
+        else mat.emissive.setRGB(f, f, f);
+      }
     }
     const k = Math.min(1, dt * 12);
     const ox = this.pos.x;
@@ -489,7 +561,10 @@ export class Enemy {
     const m = this.model;
     // animation
     const speed = Math.hypot(this.vel.x, this.vel.z);
-    const walk = this.animT * (4 + speed * 2);
+    // Puits : les Lus rejouent leurs gestes par à-coups (temps d'animation quantifié)
+    const T = m.stutter ? Math.floor(this.animT * 8) / 8 : this.animT;
+    const walk = T * (4 + speed * 2);
+    m.drive?.(dt, speed, this.windup > 0 || (this.attackT < 0.6 && this.hasLos) ? 1 : 0.3);
     m.legs.forEach((l, k) => {
       if (this.kind === 'flyer') l.rotation.x = Math.PI + Math.sin(this.animT * 4 + k) * 0.3;
       else l.rotation.x = Math.sin(walk + (k % 2) * Math.PI) * Math.min(0.7, speed * 0.15);
@@ -501,7 +576,7 @@ export class Enemy {
     });
     // camouflage du rôdeur : visible de près, touché, ou en frappant
     if (this.kind === 'cloaker') {
-      const want = this.remote ? 0.45 : this.lastDist < 6 || this.sinceHit < 1.5 || this.windup > 0 ? 1 : 0.1;
+      const want = this.remote ? 0.45 : this.lastDist < 6 || this.sinceHit < 1.5 || this.windup > 0 || this.signalT > 0 ? 1 : 0.1;
       this.cloak += (want - this.cloak) * Math.min(1, dt * 4);
       for (const mat of m.materials) mat.opacity = this.cloak;
       m.glowMat.opacity = this.cloak;
@@ -512,10 +587,15 @@ export class Enemy {
     m.glowMat.color.copy(this.elite && this.kind !== 'boss' ? ELITE_GLOW : this.shotColor)
       .multiplyScalar(GLOW_IDLE + (1 - GLOW_IDLE) * charge)
       .lerp(WHITE, charge * 0.6);
+    // Puits : renforcé par l'onde, l'ennemi luit rose vif ; étourdi par le contre-signal, il s'éteint
+    if (this.signalBuff) m.glowMat.color.lerp(SIGNAL_GLOW, 0.8);
+    else if (this.counterT > 0) m.glowMat.color.multiplyScalar(0.2);
 
     const bob = this.def.hover > 0 ? Math.sin(this.animT * 2.2) * 0.25 : Math.abs(Math.sin(walk)) * 0.05 * Math.min(1, speed);
     m.root.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
-    m.root.rotation.y = this.yaw;
+    m.root.rotation.y = m.stutter ? Math.round(this.yaw * 6) / 6 : this.yaw;
+    // Lus : à-coups de « mauvaise copie » (décalage bref du corps)
+    if (m.stutter) m.body.position.x = Math.sin(T * 37 + this.id) > 0.93 ? 0.12 * Math.sin(this.id + T) : 0;
     // sursaut à l'impact
     m.body.rotation.z = this.twitch > 0 ? Math.sin(this.twitch * 80) * this.twitch * 1.6 : 0;
     m.body.rotation.x = this.twitch * 1.2;
@@ -1001,6 +1081,12 @@ export class Enemy {
     if (this.windT > 0) {
       this.windT -= dt;
       this.attackT = Math.max(0, this.windT); // halo de charge (et côté invités)
+      if (this.windPat === 'grab') {
+        // un câble se tend vers le joueur (télégraphie de la saisie)
+        const from = new THREE.Vector3();
+        this.model.muzzle.getWorldPosition(from);
+        ctx.beam(from, new THREE.Vector3(ctx.player.x, ctx.player.y - 0.6, ctx.player.z), this.shotColor, this.windT < 0.25 ? 0.12 : 0.04, 0.05);
+      }
       if (this.windPat === 'snipe') {
         // ligne de visée vers la position anticipée
         const from = new THREE.Vector3();
@@ -1015,9 +1101,28 @@ export class Enemy {
       }
       return;
     }
+    // R-0001 : elle change de classe (et d'arme) toutes les 9 s, plus vite en fin de combat
+    if (this.bossDef?.id === 'premiere') {
+      this.armT -= dt;
+      if (this.armT <= 0) {
+        this.armK = (this.armK + 1) % 4;
+        this.armT = 9 - this.phase * 2;
+        this.model.variant?.(this.armK);
+        this.shotColor.set(ARSENAL[this.armK].color);
+        ctx.announce?.(`R-0001 rejoue : ${ARSENAL[this.armK].name}`, ARSENAL[this.armK].color);
+      }
+    }
     if (this.patternT > 0 || this.chargeT > 0) return;
+    // le Chantre frappe sur le temps : il attend l'impulsion du signal (0,7 s au plus)
+    if (this.bossDef?.id === 'chantre' && ctx.signalBeat) {
+      this.beatWait += dt;
+      if (ctx.signalBeat() < 0.85 && this.beatWait < 0.7) return;
+      this.beatWait = 0;
+    }
     const speedUp = 1 - this.phase * 0.18;
-    const seq = this.bossDef?.patterns ?? BOSS_PATTERNS[style];
+    const seq = this.bossDef?.id === 'premiere' ? ARSENAL[this.armK].patterns
+      : this.bossDef?.id === 'sand' ? SAND_PATTERNS[this.phase]
+        : this.bossDef?.patterns ?? BOSS_PATTERNS[style];
     let pat = this.choosePattern(seq, dist);
     if (pat === 'burst' && this.bossDef?.model === 'matrone' && this.phase > 0) pat = 'charge';
     this.recent.unshift(pat);
@@ -1066,6 +1171,15 @@ export class Enemy {
   /** Déclenchement après la télégraphie (charge, ruée, tir précis). */
   private release(ctx: EnemyCtx, dist: number) {
     const pat = this.windPat;
+    if (pat === 'grab') {
+      // la saisie : le câble tire le joueur vers Sand, puis un coup au point d'arrivée
+      this.windPat = null;
+      if (this.hasLos) {
+        ctx.knock(this, -Math.min(22, 6 + dist * 0.6));
+        ctx.blast(this.pos.x + (ctx.player.x - this.pos.x) * 0.45, this.pos.z + (ctx.player.z - this.pos.z) * 0.45, 3, 0.55, this.dmg * 1.2, this.shotColor, this.name);
+      }
+      return;
+    }
     if (pat === 'charge' || pat === 'dash') {
       // vise là où sera le joueur
       const lead = pat === 'dash' ? 0.45 : 0.3;
@@ -1303,6 +1417,76 @@ export class Enemy {
         this.patternT = 2.6 * speedUp;
         break;
       }
+      case 'roots': {
+        // Mara : des racines jaillissent en ligne de l'hôte vers le joueur (une ligne de plus par phase)
+        const lines = 1 + this.phase;
+        const base = Math.atan2(ctx.player.x + this.pVel.x * 0.4 - this.pos.x, ctx.player.z + this.pVel.z * 0.4 - this.pos.z);
+        for (let l = 0; l < lines; l++) {
+          const a = base + (l - (lines - 1) / 2) * 0.32;
+          for (let d = 2.5; d < 30; d += 1.9) {
+            const x = this.pos.x + Math.sin(a) * d;
+            const z = this.pos.z + Math.cos(a) * d;
+            if (ctx.wallDist(this.pos.x, 1, this.pos.z, Math.sin(a), Math.cos(a), d + 0.5) < d) break;
+            ctx.blast(x, z, 1.5, 0.55 + d * 0.04, this.dmg, this.shotColor, this.name);
+          }
+        }
+        this.patternT = 2.4 * speedUp;
+        break;
+      }
+      case 'chorus': {
+        // le Chantre « dirige » le signal : une onde part de lui (boucliers coupés, Lus renforcés),
+        // accompagnée d'un anneau de projectiles sur le temps
+        ctx.signalWave?.(this.pos.x, this.pos.z);
+        const n = 24 + this.phase * 8;
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2;
+          ctx.shoot(from.clone().setY(1.3), new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), 8 + this.phase, this.dmg * 0.55, this.shotColor, 0.6);
+        }
+        this.patternT = 3.6 * speedUp;
+        break;
+      }
+      case 'thrash': {
+        // l'Auditeur se débat : impacts au hasard tout autour de lui, Lus compris ; puis un silence
+        const n = 14 + this.phase * 6;
+        for (let k = 0; k < n; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 6.5 + Math.random() * 17;
+          ctx.blast(this.pos.x + Math.cos(a) * r, this.pos.z + Math.sin(a) * r, 2.2, 0.9 + Math.random() * 1.4, this.dmg * 1.1, this.shotColor, this.name, true);
+        }
+        // une frappe sur le joueur à chaque salve, pour qu'on ne puisse pas rester immobile
+        ctx.blast(ctx.player.x, ctx.player.z, 2.4, 1.3, this.dmg * 1.1, this.shotColor, this.name, true);
+        this.patternT = (4.6 - this.phase * 0.6) * speedUp;
+        break;
+      }
+      case 'whip': {
+        // fouet de câbles : un arc d'impacts devant Sand, du plus proche au plus loin
+        const base = Math.atan2(ctx.player.x - this.pos.x, ctx.player.z - this.pos.z);
+        const span = 1.0 + this.phase * 0.35;
+        for (let r = 4; r <= 15; r += 2.2)
+          for (let a = -span; a <= span; a += 0.22 * (8 / r)) {
+            ctx.blast(this.pos.x + Math.sin(base + a) * r, this.pos.z + Math.cos(base + a) * r, 1.5, 0.6 + r * 0.035, this.dmg, this.shotColor, this.name);
+          }
+        this.patternT = 2.4 * speedUp;
+        break;
+      }
+      case 'impale': {
+        // empalements : des câbles jaillissent sous le joueur, trois fois de suite, en le suivant
+        for (let k = 0; k < 3 + this.phase; k++) {
+          const t = 0.8 + k * 0.45;
+          ctx.blast(ctx.player.x + this.pVel.x * t * 0.7, ctx.player.z + this.pVel.z * t * 0.7, 1.9, t, this.dmg * 1.25, this.shotColor, this.name);
+        }
+        this.patternT = 2.6 * speedUp;
+        break;
+      }
+      case 'grab':
+        this.windT = 0.9 - this.phase * 0.12;
+        this.windPat = 'grab';
+        this.patternT = 2.4 * speedUp;
+        break;
+      case 'hack':
+        ctx.hack?.(this, 5 + this.phase);
+        this.patternT = 2.2 * speedUp;
+        break;
       case 'burrow':
         this.burrowT = 2.0;
         {
@@ -1337,6 +1521,50 @@ export class Enemy {
     }
   }
 
+  /**
+   * Puits : l'onde du signal traverse l'ennemi. Bouclier et camouflage tombent, et il s'emballe
+   * (+25 % de dégâts, +20 % de vitesse) quelques secondes. Un Lu étourdi par une grenade de
+   * contre-signal n'est pas renforcé.
+   */
+  signalHit() {
+    this.signalT = SIGNAL_FX;
+    const sh = this.model.body.getObjectByName('shield');
+    if (sh) sh.visible = false;
+    if (this.counterT > 0 || this.signalBuff || this.kind === 'boss') return;
+    this.signalBuff = true;
+    this.dmg *= 1.25;
+    this.speed *= 1.2;
+  }
+
+  private signalEnd() {
+    const sh = this.model.body.getObjectByName('shield');
+    if (sh && this.shieldHp > 0) sh.visible = true;
+    if (!this.signalBuff) return;
+    this.signalBuff = false;
+    this.dmg /= 1.25;
+    this.speed /= 1.2;
+  }
+
+  /** Câble de l'Auditeur : immobile, il se tord ; la bête frappe au hasard autour de lui. */
+  private updateAnchor(ctx: EnemyCtx) {
+    const dt = ctx.dt;
+    const m = this.model;
+    for (const l of m.legs) l.rotation.x = Math.sin(this.animT * 2 + this.id) * 0.15;
+    m.body.rotation.z = Math.sin(this.animT * 1.3 + this.id) * 0.06 + (this.twitch > 0 ? Math.sin(this.twitch * 80) * this.twitch : 0);
+    if (this.twitch > 0) this.twitch = Math.max(0, this.twitch - dt);
+    m.root.position.set(this.pos.x, this.pos.y, this.pos.z);
+    m.glowMat.color.copy(this.shotColor).multiplyScalar(0.6 + 0.4 * Math.sin(this.animT * 5));
+    this.anchorT -= dt;
+    if (this.anchorT <= 0) {
+      this.anchorT = 5 + Math.random() * 3;
+      for (let k = 0; k < 6; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 3 + Math.random() * 9;
+        ctx.blast(this.pos.x + Math.cos(a) * r, this.pos.z + Math.sin(a) * r, 2.0, 1.0 + Math.random() * 0.8, this.dmg, this.shotColor, this.name, true);
+      }
+    }
+  }
+
   /** Le bouclier absorbe un tir ; il se brise quand sa résistance tombe à zéro. */
   hitShield(dmg: number): boolean {
     this.shieldHp -= dmg;
@@ -1357,10 +1585,11 @@ export class Enemy {
     let d = a - this.yaw;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    return Math.abs(d) < 1.0 && this.shieldHp > 0;
+    return Math.abs(d) < 1.0 && this.shieldHp > 0 && this.signalT <= 0;
   }
 
   takeHit(amount: number, knock?: THREE.Vector3) {
+    amount *= this.dmgTaken;
     this.sinceHit = 0;
     if (this.kind === 'boss') this.recentDmg += amount;
     this.hp -= amount;

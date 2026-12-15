@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { feature } from '../core/features';
 import type { Game } from './game';
 import type { Enemy } from './enemies';
 import { audio } from '../core/audio';
@@ -204,6 +205,8 @@ export class CiteMission {
     flags[FLAG_ARCHIVISTE] = flags[FLAG_ARCHIVISTE] ?? Date.now();
     run.stats.bonusXp = (run.stats.bonusXp ?? 0) + 150 * run.floor;
     run.stats.cores += 40 * run.floor;
+    // v3.0 : le spécimen lui-même fournit les premiers échantillons du laboratoire
+    if (first && feature('v3')) run.stats.samples = (run.stats.samples ?? 0) + 20;
     saveMeta(g.meta);
     g.hud.notify(`<b>Archiviste extrait vivant</b><br>+${150 * run.floor} XP bonus · +${40 * run.floor} noyaux${first ? '<br>Le labo du Berceau l\'attend' : ''}`, '#ffd400', 5);
   }

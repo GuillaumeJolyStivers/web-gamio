@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import type { EnemyKind } from '../world/levelgen';
-import type { ZoneDef } from '../data/zones';
+import { zoneById, type ZoneDef, type ZoneId } from '../data/zones';
+import { BOSSES } from '../data/bosses';
+import type { ClassId } from '../data/classes';
+import { DEFAULT_OUTFIT } from '../data/outfits';
+import { buildAvatar, type AvatarModel } from './avatar';
 import { edgeWear, grain, pixelTexture, ps1 } from '../core/retro';
 import { CITE_A, buildCiteEnemyA } from './cite/enemiesA';
 import { buildCiteEnemyB } from './cite/enemiesB';
 import { CITE_BOSSES, buildCiteBoss } from './cite/bosses';
+import { PUITS_BOSSES, buildPuitsBoss } from './puits/bosses';
 
 // Modèles low-poly des ennemis, façon PS1 : textures en gros pixels par zone,
 // silhouettes articulées (humanoïdes, araignées, drones, créatures), sommets calés.
@@ -20,6 +25,18 @@ export interface EnemyModel {
   /** Autres matériaux propres au modèle (faisceaux, halos…), libérés avec lui. */
   others?: THREE.Material[];
   glowMat: THREE.MeshBasicMaterial;
+  /** Puits (v3.0) : Lu (souvenir rejoué) : gestes saccadés, teinte violette au repos. */
+  stutter?: boolean;
+  /** Émission de base (rétablie après le flash d'impact). */
+  emissiveBase?: THREE.Color;
+  /** Modèle animé par son propre squelette (Répliques lues) : vitesse au sol, visée 0–1. */
+  drive?(dt: number, speed: number, aim: number): void;
+  /** Libération supplémentaire (squelette d'avatar). */
+  dispose?(): void;
+  /** Modèle d'opérateur sous-jacent (Répliques lues, R-0001). */
+  avatar?: AvatarModel;
+  /** Variante affichée (R-0001 : arme de la classe rejouée). */
+  variant?(k: number): void;
 }
 
 /**
@@ -288,7 +305,137 @@ function tex(style: Style, part: 'body' | 'dark' | 'trim'): THREE.Texture {
   return t;
 }
 
+// ---------------------------------------------------------------- Puits (v3.0) : les Lus
+
+/** Zone d'origine de chaque Lu (souvenir recopié) ; les quatre « Répliques lues » prennent une classe. */
+const LU_SOURCE: Record<Exclude<EnemyKind, 'boss'>, ZoneId | ClassId> = {
+  rusher: 'colonie', flyer: 'station', shielder: 'station', charger: 'colonie', swarm: 'colonie',
+  kamikaze: 'ruche', leaper: 'ruche', healer: 'ruche', mortar: 'cite', cloaker: 'cite', splitter: 'cite',
+  gunner: 'sentinelle', sniper: 'spectre', summoner: 'ingenieur', heavy: 'juggernaut',
+};
+const LU_TINT = new THREE.Color('#b8a0ff');
+const LU_BONE = new THREE.Color('#e8e0d0');
+const LU_EMIT = new THREE.Color('#1c1030');
+
 export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossModel?: string): EnemyModel {
+  if (zone.style !== 'puits') return buildBaseModel(kind, zone, elite, bossModel);
+  // hôtes provisoires (avant leurs modèles propres) : modèle de leur zone d'origine, teinté
+  const src = kind === 'boss'
+    ? BOSSES.find(b => b.model === bossModel && b.zone !== 'puits')?.zone ?? 'cite'
+    : LU_SOURCE[kind];
+  const m = bossModel === 'premiere'
+    ? buildPremiere()
+    : src === 'sentinelle' || src === 'spectre' || src === 'ingenieur' || src === 'juggernaut'
+      ? buildReplicaLue(kind, src, elite)
+      : buildBaseModel(kind, zoneById(src), elite, bossModel);
+  // souvenir mal recopié : couleurs lavées vers l'os et le violet, lueur violette, gestes saccadés
+  for (const mat of m.materials) {
+    mat.color.lerp(LU_BONE, 0.25).lerp(LU_TINT, 0.28);
+    mat.emissive.copy(LU_EMIT);
+  }
+  if (!(elite && kind !== 'boss')) m.glowMat.color.set(kind === 'boss' ? zone.neon2 : zone.neon);
+  m.stutter = kind !== 'boss';
+  m.emissiveBase = LU_EMIT.clone();
+  return m;
+}
+
+/**
+ * R-0001, la Première (hôte du Puits, étage 5) : une Réplique géante, lue en entier. Les quatre armes de
+ * classe sont accrochées dans son dos ; celle qu'elle tient change avec la classe qu'elle rejoue
+ * (`variant` : 0 Sentinelle, 1 Spectre, 2 Ingénieur, 3 Juggernaut).
+ */
+function buildPremiere(): EnemyModel {
+  const m = buildReplicaLue('boss', 'sentinelle', false, 2.15, 'R-0001');
+  const av = m.avatar!;
+  const gun = av.gun;
+  const mk = (k: number) => {
+    const g = new THREE.Group();
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2632, roughness: 0.5, metalness: 0.5, flatShading: true });
+    const acc = new THREE.MeshStandardMaterial({ color: ['#7df9ff', '#ff2e88', '#ffae35', '#9dff3a'][k], emissive: ['#7df9ff', '#ff2e88', '#ffae35', '#9dff3a'][k], emissiveIntensity: 0.8, flatShading: true });
+    (m.others ??= []).push(dark, acc);
+    if (k === 0) {
+      // fusil d'assaut
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.55), dark).translateZ(0.15));
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.06), dark).translateY(-0.11));
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.015, 0.4), acc).translateX(0.04).translateZ(0.15));
+    } else if (k === 1) {
+      // fusil à rail, long, anneaux
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.85), dark).translateZ(0.3));
+      for (let r = 0; r < 4; r++) g.add(new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 8), acc).translateZ(0.2 + r * 0.15));
+    } else if (k === 2) {
+      // lanceur d'ingénieur, tube et module de drones
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 7), dark).rotateX(Math.PI / 2).translateY(0.15));
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.14), acc).translateY(0.08));
+    } else {
+      // canon rotatif du Juggernaut
+      for (let b = 0; b < 4; b++) g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 5), dark).rotateX(Math.PI / 2).translateX(Math.cos(b * 1.57) * 0.05).translateZ(Math.sin(b * 1.57) * 0.05).translateY(0.2));
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.2), acc));
+    }
+    return g;
+  };
+  const inHand = [0, 1, 2, 3].map(mk);
+  const onBack = [0, 1, 2, 3].map(mk);
+  if (gun) {
+    for (const c of [...gun.children]) c.visible = false;
+    for (const g of inHand) gun.add(g);
+  }
+  // dans le dos, en éventail
+  onBack.forEach((g, k) => {
+    g.position.set(-0.12 + k * 0.08, 0.05 + k * 0.03, -0.2);
+    g.rotation.set(Math.PI / 2 + 0.3, 0, -0.9 + k * 0.6);
+    av.rig.chest.add(g);
+  });
+  m.variant = k => {
+    inHand.forEach((g, i) => (g.visible = i === k));
+    onBack.forEach((g, i) => (g.visible = i !== k));
+  };
+  m.variant(0);
+  m.muzzle.position.set(0.5, 3.0, 1.6);
+  return m;
+}
+
+/** Réplique lue : un opérateur mort, rejoué avec la tenue et l'arme de sa classe. */
+function buildReplicaLue(kind: EnemyKind, cls: ClassId, elite: boolean, scale = kind === 'heavy' ? 1.25 : 1.04, serial?: string): EnemyModel {
+  const av = buildAvatar(DEFAULT_OUTFIT(cls), elite ? '#ffd400' : '#b8a0ff', cls, { serial: serial ?? `R-${String(100 + Math.floor(Math.random() * 900)).padStart(4, '0')}` });
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  body.add(av.root);
+  av.root.scale.setScalar(scale);
+  const materials: THREE.MeshStandardMaterial[] = [];
+  av.root.traverse(o => {
+    const mm = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const x of Array.isArray(mm) ? mm : mm ? [mm] : [])
+      if ((x as THREE.MeshStandardMaterial).isMeshStandardMaterial && !materials.includes(x as THREE.MeshStandardMaterial)) materials.push(x as THREE.MeshStandardMaterial);
+  });
+  // marque de la lecture : un éclat violet planté dans la poitrine (sert de « néon » au repos)
+  const glowMat = ps1(new THREE.MeshBasicMaterial({ color: elite ? 0xffd400 : 0xb8a0ff }));
+  const shard = new THREE.Mesh(geo('lu-shard', () => new THREE.OctahedronGeometry(0.09, 0)), glowMat);
+  shard.scale.set(0.8, 1.6, 0.8);
+  shard.position.set(0, 1.32 * scale / 1.04, 0.16 * scale);
+  shard.scale.multiplyScalar(scale / 1.04);
+  body.add(shard);
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0.22, 1.35, 0.7);
+  root.add(muzzle);
+  if (elite) {
+    const aura = new THREE.Mesh(geo('lu-aura', () => new THREE.TorusGeometry(0.7, 0.03, 4, 18)), glowMat);
+    aura.rotation.x = Math.PI / 2;
+    aura.position.y = 0.08;
+    root.add(aura);
+  }
+  return {
+    root, body, legs: [], arms: [], spinners: [], muzzle, materials, glowMat, avatar: av,
+    drive(dt, speed, aim) {
+      av.animate(dt, { speed, aim });
+    },
+    dispose() {
+      av.dispose();
+    },
+  };
+}
+
+function buildBaseModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossModel?: string): EnemyModel {
   const style = zone.style as Style;
   const palette = {
     station: { body: 0x9aa4b6, dark: 0x3a4250, trim: 0xffffff, glow: kind === 'flyer' ? 0xff3355 : 0xff2e88 },
@@ -1110,7 +1257,9 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
     const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false });
     extra.push(glass);
     muzzle.position.set(0, 3, 1.4);
-    if (CITE_BOSSES.has(model)) {
+    if (PUITS_BOSSES.has(model)) {
+      buildPuitsBoss(model, kit);
+    } else if (CITE_BOSSES.has(model)) {
       buildCiteBoss(model, kit);
     } else if (model === 'iris') {
       // Superviseur IRIS : noyau à facettes, œil, anneaux, panneaux orbitaux
@@ -1466,6 +1615,7 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
 }
 
 export function disposeEnemyModel(m: EnemyModel) {
+  m.dispose?.();
   for (const mat of m.materials) mat.dispose();
   for (const mat of m.others ?? []) mat.dispose();
   m.glowMat.dispose();

@@ -462,8 +462,9 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - **Progression** : la zone suivante se débloque en terminant une première fois les 25 étages
   (au lieu du boss de l'étage 5). À la chute de l'hôte de l'étage 25 : extraction automatique précédée
   d'une scène de passage (`data/passages.ts`, Varn, Pell et l'Intendance, caméra autour de l'arène) qui
-  justifie la zone suivante par les archives. Le rapport de fin annonce la nouvelle zone. Les zones déjà
-  débloquées des anciennes sauvegardes restent ouvertes. En coopération : déblocage sans extraction
+  justifie la zone suivante par les archives. Le rapport de fin annonce la nouvelle zone. Les zones
+  débloquées par les anciennes sauvegardes (boss de l'étage 5) sont refermées au chargement depuis la
+  v2.1, sauf si le classement prouve que la zone précédente a été terminée (voir v2.1). En coopération : déblocage sans extraction
   automatique. Passage de la Cité : pas de zone suivante pour l'instant (fin provisoire).
 
 #### Équilibrage de la progression (demandé en cours d'étape 4)
@@ -655,8 +656,90 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - [x] Testé à deux navigateurs (Playwright, serveur local) : partie privée en direct, partie rapide par
   le relais, run partagée, salon refusé après lancement, serveur injoignable → codes manuels ; mobile.
 - [x] Serveur déployé dans la VM, chemin `/neant` ouvert (depuis le PC de développement).
-- [ ] Après une défaite de toute l'équipe, l'hôte revient au menu mais l'invité au Berceau (réveil en
-  cuve) : harmoniser.
+- [x] Vérifié en production : service actif au démarrage, Funnel `/` (Choix Film) et `/neant` séparés,
+  origine du site seule acceptée ; partie à deux sur le site en ligne, run fluide par le relais de secours.
+- [x] Règle des 25 étages appliquée à toutes les zones sauf la Station (`enforceZoneRule`, au
+  chargement) : elle ne valait en pratique que pour la Cité, les anciennes sauvegardes gardant la Colonie
+  et la Ruche ouvertes. Une zone n'est ouverte que si la précédente est terminée (drapeau `zone:<id>:fin`,
+  ou classement : run au-delà de l'étage 25, ou extraite à l'étage 25) ; les zones refermées sont
+  annoncées sur l'écran titre. Testé sur trois sauvegardes.
+- [x] Équipe entièrement à terre : tout le monde se réveille dans son Berceau (l'hôte revenait au menu).
+  Un joueur hors service réapparaît à chaque nouvel étage (au moins 30 % des PV) : vérifié à deux.
+
+### v3.0 — Le Puits et la fin · *en ligne*
+Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
+- **Révélation** : au fond du puits, l'Auditeur, être vivant venu d'ailleurs ; la Dérive est son organe
+  sensoriel. En contaminant Aube-Grise, elle a lu le Dr Aurèle Sand, neuro-ingénieur à
+  l'interface neuronale expérimentale : ensemble, son esprit et l'implant ont résisté et contre-piraté
+  l'Auditeur. Leur guerre, menée à travers tous les contaminés, a causé le massacre. Sand l'a emporté au
+  prix de son corps, devenu un super-Cortex qui se bat avec les câbles organiques.
+- **Corporation** : elle veut récupérer le corps de Sand pour faire de la Dérive une arme contrôlable par
+  des humains. **Varn** est humaine, cadre de la Corporation : elle reste évasive pour que la Réplique
+  n'active pas sa **Directive d'action pour le bien commun**, imposée par les gouvernements humains à
+  toute impression d'opérateur. **Pell** pousse à tuer Sand et détruire son corps.
+- **Le Puits** (zone 5) : anneaux autour d'un vide ; onde du signal toutes les 64 impulsions ;
+  les « Lus » ; hôtes R-0001, Mara Ilunga, le Chantre, ce qui reste de l'Auditeur, le Dr Sand.
+- **Laboratoire** du Berceau : échantillons, trois branches (Contre-signal, Quarantaine, Lecture).
+- **Finale** contre Sand en trois phases, puis un choix par un geste (opérateurs muets jusqu'au bout) :
+  - *la consigne* : livrer le corps. Fin sombre et ironique : la Corporation conquiert la galaxie, ses
+    dirigeants sont contaminés à leur tour, la Dérive, n'ayant plus rien à vouloir, cesse d'agir pour les
+    corps qu'elle tient ; la vie animale s'éteint, l'ère des insectes commence ;
+  - *le bien commun* : détruire le corps. On comprend que Pell glisse en secret tout ce qu'il sait (le
+    codex) dans chaque nouvelle Réplique pour la pousser à ce choix, au prix de son poste et de sa vie ;
+    indices à semer dans le Berceau et le codex.
+- **Textes écrits** (bible, « Textes v3.0 ») : scènes au Berceau (nouvelle mission, passage vers le
+  Puits, retours de mort), trois séances du laboratoire (le Cortex répond avec la voix de Sand ; Pell
+  explique la directive), phrases et archives des cinq hôtes, 6 échos et 6 journaux, placement des
+  indices de Pell, finale (combat, choix, les deux fins plan par plan).
+- Étapes : écriture → laboratoire → Puits → hôtes → finale → intégration et mise en ligne.
+- [x] **Étape 2 — Laboratoire** (drapeau `v3`) : poste du Berceau ouvert après l'Archiviste, spécimen qui
+  pulse dans la cuve, échantillons de Dérive (Cité, puis Puits), 12 recherches en 3 branches, recul de la
+  contamination, 4 entrées de codex, 3 séances de Pell. Testé (Playwright) : achats, séances 1 et 2,
+  contamination 3 → 0, codex, gains sur un étage d'hôte, rien sans le drapeau.
+- [x] **Étape 3 — Le Puits** (drapeau `v3`) : zone 5 en anneaux autour d'un vide central (conduit qui bat,
+  câbles, fragments de mémoire), signal de 64 impulsions et onde (boucliers, camouflages, renfort ennemi,
+  niches cachées), Métronome / Écran de phase / Grenade de contre-signal, 15 Lus dont 4 Répliques lues,
+  hôtes en données avec modèles provisoires, journaux, échos, inscriptions, retours de mort, passage
+  « La descente » et scène « La nouvelle mission ». Testé (Playwright) : rendu du conduit, onde (bouclier
+  50 → 0, tenu avec l'Écran de phase, ennemis renforcés, niches ouvertes), étages d'hôte 5 à 25, fin de la
+  Cité → descente → Puits débloqué → finale → nouvelle mission, retours de mort, mobile, 4 autres zones
+  sans le drapeau. Bot (équipement du palier cité:25) : étages 1 à 3 du Puits terminés.
+  Bot corrigé : la mort ramène au Berceau (fin de run détectée), option `--as zone` pour jouer une zone avec
+  l'équipement d'un autre palier.
+- [x] **Étape 4 — Hôtes du Puits** (drapeau `v3`) : arène du fond du puits (îlot, anneau de vide, quatre
+  passerelles) ; modèles de R-0001, Mara Ilunga, du Chantre et de ce qui reste de l'Auditeur ; schémas
+  propres (arsenal tournant des quatre classes, racines, chant calé sur le signal et ondes dirigées, salves
+  aveugles d'une bête enchaînée). Testé (Playwright) : rendu des quatre hôtes, chaque schéma déclenché,
+  l'Auditeur immobile. Bot (équipement cité:25) : R-0001 en 68 s, Mara en 183 s, le Chantre en 203 s, l'Auditeur en
+  223 s (équilibrage à l'étape 6).
+- [x] **Étape 5 — Finale** (drapeau `v3`) : Sand en trois phases (câbles ; contre-piratage et signal
+  accéléré ; câbles de l'Auditeur à couper), le choix par un geste devant le corps, les deux fins (au fond
+  du puits puis au Berceau, cartons illustrés), Accord / Confinement total / Lecture complète comme clés
+  de la descente, indices de Pell (codex « — P. », journal de cuve, paquetage). Testé (Playwright) : les
+  deux fins de bout en bout (phases, piratage, câbles, choix, scènes, drapeaux, Berceau guéri après « Le
+  bien commun »), sans erreur. Bot (équipement cité:25) : Sand encore à 24 % après 7 min (le bot ne vise
+  pas les câbles de l'Auditeur) : à reprendre à l'équilibrage.
+- [x] **Étape 6 — Intégration** (drapeau `v3`) :
+  - *Coop* : la finale se joue à plusieurs. Le choix revient à l'hôte ou, réglage du salon « Choix final au
+    fond du Puits », à un vote démocratique (majorité, égalité tranchée par le vote de l'hôte). Câbles de
+    l'Auditeur et drones du piratage créés par l'hôte et synchronisés. Testé (Playwright, 2 et 3 joueurs) :
+    refus du geste de l'invité en mode hôte, égalité 1–1 → choix de l'hôte, majorité 2–1 → choix des
+    invités ; même fin et même Berceau pour tous, sans bannière « liaison perdue ».
+  - *Génération* : passe de raccordement des composantes isolées (anneaux coupés) : ~9 % d'échecs
+    « Génération de niveau impossible » au Puits → 0 sur 120 graines.
+  - *Paliers* : `paliers.json` étendu au Puits (niveau 180, artefacts 240 → 287). Bot : le palier vise en
+    priorité les câbles de l'Auditeur. Réglages : Sand PV 1,6 → 0,65, câbles 5 → 2 % de ses PV, Auditeur
+    1,3 → 0,85, anneau du Chantre 0,7 → 0,55, rattrapage d'entrée du Puits 4,7 → 3,8 (un Juggernaut
+    mourait à l'étage 4).
+  - *Mesures* (bot, palier du boss, s de combat ; Sentinelle / Spectre / Ingénieur / Juggernaut) :
+    R-0001 112 / 105 / 27 / 121 ; Mara 147 / 129 / 34 / 150 ; Chantre 155 / 108 / 32 / 135 ;
+    Auditeur — / 144 / 50 / 127 ; Sand 223 / 160 / 71 / 187. Étages 1 à 4 (palier puits:5) : les trois
+    classes testées atteignent R-0001 sans mourir.
+  - *Sauvegarde* : une partie 2.x qui a fini la Cité ouvre le Puits sous le drapeau, réveil → « La nouvelle
+    mission ». Régressions : les quatre autres zones sans le drapeau ; mobile (repères du choix déplacés
+    hors des câbles de Sand).
+- [x] **Mise en ligne de la 3.0** : drapeau `v3` activé par défaut (`?off=v3` le coupe), version 3.0 sur
+  l'écran titre. Vérifié sans paramètre : une sauvegarde 2.x qui a fini la Cité ouvre le Puits, sans erreur.
 
 ---
 

@@ -520,7 +520,7 @@ export function centerModel(c: CenterKind, H: number): Part[] {
 export function archModel(style: string, H: number): Part[] {
   const b = new Builder();
   const half = CELL / 2 - 0.15;
-  if (style === 'ruche') {
+  if (style === 'ruche' || style === 'puits') {
     b.add('bone', new THREE.TorusGeometry(half, 0.16, 5, 14, Math.PI), 0, 0, 0, 0, 0, 0, 1, (H - 0.3) / half, 1);
     b.add('accent', new THREE.SphereGeometry(0.1, 5, 4), 0, H - 0.35, 0.12);
   } else if (style === 'cite') {

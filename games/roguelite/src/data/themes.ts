@@ -26,7 +26,7 @@ export interface RoomTheme {
   gore?: boolean;
 }
 
-export const ROOM_THEMES: Record<'station' | 'colonie' | 'ruche' | 'cite', RoomTheme[]> = {
+export const ROOM_THEMES: Record<'station' | 'colonie' | 'ruche' | 'cite' | 'puits', RoomTheme[]> = {
   station: [
     { id: 'baie', name: 'Baie de maintenance', layout: 'clusters', pillar: 'stack', crate: 'crate', props: ['locker', 'cables'], floor: 'hazard', center: 'none', light: '#dfe9ff', tint: '#ffffff', accent: '#ffb020', weight: 3 },
     { id: 'serveurs', name: 'Salle des serveurs', layout: 'rows', pillar: 'rack', crate: 'desk', props: ['screens', 'cables'], floor: 'grate', center: 'holo', light: '#4fd1ff', tint: '#a9c8ff', accent: '#25d8ff', weight: 3 },
@@ -76,6 +76,18 @@ export const ROOM_THEMES: Record<'station' | 'colonie' | 'ruche' | 'cite', RoomT
     { id: 'nef', name: 'Nef du Chœur', layout: 'terraces', pillar: 'colonnade', crate: 'terrace', props: ['glyphs', 'frieze'], floor: 'carpet', center: 'none', light: '#dfe8ff', tint: '#e8ecff', accent: '#8fc6ff', weight: 3 },
     { id: 'margelle', name: 'Margelle du puits', layout: 'ring', pillar: 'obelisk', crate: 'altar', props: ['glyphs'], floor: 'paving', center: 'well', light: '#bcd8ff', tint: '#dce6ff', accent: '#dfe8ff', weight: 2 },
     { id: 'reliquaire', name: 'Reliquaire', layout: 'sparse', pillar: 'statue', crate: 'bonepile', props: ['niches', 'shards'], floor: 'paving', center: 'beacon', light: '#f0d9a0', tint: '#f0e8d8', accent: '#f0d9a0', weight: 2 },
+  ],
+  // v3.0 — Le Puits : galeries de tissu et de cristal noir, et fragments de mémoire matérialisés
+  // (une coursive de Kessler-9, une rue d'Aube-Grise, une cuve du Berceau…), figés dans la roche
+  puits: [
+    { id: 'nervure', name: 'Galerie nervurée', layout: 'clusters', pillar: 'trunk', crate: 'bonepile', props: ['cables'], floor: 'moss', center: 'none', light: '#c8b4ff', tint: '#d8c8ff', accent: '#b8a0ff', weight: 3 },
+    { id: 'cristal', name: 'Cristallerie noire', layout: 'columns', pillar: 'crystal', crate: 'egg', props: ['shards'], floor: 'none', center: 'none', light: '#e8dcff', tint: '#c8c0e0', accent: '#b8a0ff', weight: 2 },
+    { id: 'faisceau', name: 'Faisceau de câbles', layout: 'rows', pillar: 'trunk', crate: 'altar', props: ['cables', 'pipes'], floor: 'none', center: 'none', light: '#ffb8dc', tint: '#e8c8dc', accent: '#ffa8d0', weight: 2 },
+    { id: 'margelle', name: 'Margelle intérieure', layout: 'ring', pillar: 'obelisk', crate: 'altar', props: ['glyphs'], floor: 'paving', center: 'well', light: '#d0c0ff', tint: '#dcd4f0', accent: '#b8a0ff', weight: 2 },
+    { id: 'lu-coursive', name: 'Coursive de Kessler-9 (lue)', layout: 'perimeter', pillar: 'rack', crate: 'crate', props: ['screens', 'cables'], floor: 'grate', center: 'holo', light: '#c0d0ff', tint: '#c8d0f0', accent: '#25d8ff', weight: 2 },
+    { id: 'lu-rue', name: 'Rue d\'Aube-Grise (lue)', layout: 'sparse', pillar: 'silo', crate: 'barrels', props: ['minerlamps'], floor: 'sand', center: 'none', light: '#ffc8a0', tint: '#e8d0c8', accent: '#ffae35', weight: 2, gore: true },
+    { id: 'lu-ruche', name: 'Galerie de la Ruche (lue)', layout: 'clusters', pillar: 'trunk', crate: 'egg', props: ['plants', 'bones'], floor: 'acid', center: 'pit', light: '#a8ffd8', tint: '#c0e0d8', accent: '#39ff9f', weight: 1 },
+    { id: 'lu-cuve', name: 'Cuves du Berceau (lues)', layout: 'grid', pillar: 'tank', crate: 'desk', props: ['screens'], floor: 'tiles', center: 'none', light: '#dcd0ff', tint: '#e0d8f0', accent: '#b8a0ff', weight: 2, gore: true },
   ],
 };
 
