@@ -786,6 +786,12 @@ Version courte de corrections, après des parties sur la 3.0.
    français seulement avec sous-titres traduits, ou doublage par langue).
 9. [ ] **Amélioration du HUD** : contenu à préciser avec l'utilisateur au lancement (lisibilité, placement,
    informations affichées, adaptation mobile, cohérence avec les accessoires d'armes de l'étape 2).
+10. [ ] **Mouvement plus fluide** : le déplacement paraît encore un peu rigide ; viser un mouvement plus coulé, dans
+    l'esprit des FPS nerveux récents cités par l'utilisateur, **sans changer la vitesse de base** (jugée bonne).
+    Pistes à valider au lancement : inertie et accélération plus douces, glissade qui conserve l'élan et
+    s'enchaîne avec un saut, contrôle en l'air, escalade et franchissement des rebords (mantle), caméra qui
+    accompagne (inclinaison, oscillation). À vérifier : équilibrage (bot), tyroliennes, tactile et manette,
+    synchronisation en coopération.
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
