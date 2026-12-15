@@ -761,6 +761,11 @@ Version courte de corrections, après des parties sur la 3.0.
    scènes, dialogues, cartons) pour ne laisser aucune incohérence. Rapporter chaque point suspect à
    l'utilisateur avec une proposition : le garder (une explication plausible existe, à rendre visible ou non)
    ou le corriger. Aucune correction sans son accord.
+5. [ ] **Pell et l'armure Titan** : Pell récupère une armure Titan (programme du Juggernaut) pour se protéger de
+   la contamination, pièce par pièce selon son avancement dans le Berceau (stades 0 à 3 de `contaminationStage`).
+   À préciser : ce qu'il porte à chaque stade, s'il l'allège quand les recherches de Quarantaine font reculer
+   la contamination ou après « Le bien commun », et la ou les répliques qui l'accompagnent (à vérifier avec la
+   révision du lore de l'étape 4).
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
