@@ -2026,6 +2026,13 @@ export class Game {
         }
         return n;
       },
+      signalBeat: () => game.signal.beat,
+      signalWave(x, z) {
+        game.signal.waveFrom(x, z);
+      },
+      announce(text, color) {
+        game.hud.notify(text, color, 2.5);
+      },
       onBossPhase(e, phase) {
         coop.onBossPhase(e.name, phase);
         game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);

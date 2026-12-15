@@ -229,12 +229,12 @@ export function buildPuitsShaft(
       const t = s2 / 8;
       const y = top - t * (top + DEPTH - 4);
       // descend en spirale lente vers le centre du fond
-      const rr = r0 * (1 - t * 0.7);
+      const rr = level.isBoss ? R * 0.72 : r0 * (1 - t * 0.7);
       const aa = a + t * rng.range(0.4, 1.1);
       pts.push(new THREE.Vector3(cx + Math.cos(aa) * rr, y, cz + Math.sin(aa) * rr));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const thick = rng.range(0.45, 0.9);
+    const thick = level.isBoss ? rng.range(0.3, 0.5) : rng.range(0.45, 0.9);
     const cable = new THREE.Mesh(track(new THREE.TubeGeometry(curve, 48, thick, 7, false)), cableMat);
     group.add(cable);
     // une veine luisante le long du câble
@@ -242,8 +242,8 @@ export function buildPuitsShaft(
     vein.position.set(Math.cos(a) * thick * 0.85, 0, Math.sin(a) * thick * 0.85);
     group.add(vein);
   }
-  // deux câbles tendus au-dessus du vide (on tire dessous, on ne marche pas dessus)
-  for (let k = 0; k < 2; k++) {
+  // deux câbles tendus au-dessus du vide (on tire dessous, on ne marche pas dessus) ; pas au-dessus de l'hôte
+  for (let k = 0; k < (level.isBoss ? 0 : 2); k++) {
     const a = rng.range(0, Math.PI * 2);
     const A = new THREE.Vector3(cx + Math.cos(a) * (R + 6), rng.range(6, 9), cz + Math.sin(a) * (R + 6));
     const B = new THREE.Vector3(cx - Math.cos(a + 0.3) * (R + 6), rng.range(6, 9), cz - Math.sin(a + 0.3) * (R + 6));

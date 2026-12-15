@@ -86,6 +86,11 @@ const BOSS_FIT: Record<string, Partial<KindDef>> = {
   archiviste: { radius: 2.6 },
   macon: { headY: 4.2, headF: 1.0 },
   ecoute: { bodyY: 3.2, bodyR: 2.4, headY: 3.4, headF: 0.2, headR: 1.0, radius: 2.6 },
+  // Puits (v3.0)
+  premiere: { bodyY: 2.1, bodyR: 0.8, headY: 3.5, headR: 0.45, headF: 0.1, radius: 1.0 },
+  ilunga: { bodyY: 3.0, bodyR: 0.9, headY: 4.1, headR: 0.4, headF: 0.1, radius: 1.6 },
+  chantre: { bodyY: 3.6, bodyR: 1.1, headY: 6.35, headR: 0.55, headF: 0.3, radius: 1.8 },
+  auditeur: { bodyY: 3.2, bodyR: 2.3, headY: 3.6, headR: 0.8, headF: 1.4, radius: 2.4 },
 };
 
 export type Affix = 'blinde' | 'rapide' | 'volatile' | 'regen' | 'miroir';
@@ -98,6 +103,14 @@ export const AFFIXES: Record<Affix, { name: string; color: number; desc: string 
   miroir: { name: 'Miroir', color: 0xc77dff, desc: 'Bouclier d\'invulnérabilité périodique' },
 };
 
+
+/** R-0001, la Première : les quatre classes qu'elle rejoue tour à tour, et leurs schémas. */
+const ARSENAL: { name: string; color: string; patterns: BossPattern[] }[] = [
+  { name: 'Sentinelle', color: '#7df9ff', patterns: ['burst', 'fan', 'burst', 'wall'] },
+  { name: 'Spectre', color: '#ff2e88', patterns: ['snipe', 'dash', 'snipe', 'fan'] },
+  { name: 'Ingénieur', color: '#ffae35', patterns: ['drones', 'homing', 'strike', 'homing'] },
+  { name: 'Juggernaut', color: '#9dff3a', patterns: ['charge', 'quake', 'blades', 'charge'] },
+];
 
 /** PV des boss : +400 % (×5) par rapport au gabarit d'origine. */
 export const BOSS_HP_BONUS = 5;
@@ -121,6 +134,9 @@ const PAT_FIT: Record<BossPattern, { near: number; mid: number; far: number; are
   clones: { near: 0.8, mid: 1.2, far: 1.2, area: true, summon: true },
   spiral: { near: 1.2, mid: 2, far: 1.2 },
   wall: { near: 0.8, mid: 2, far: 1.6 },
+  roots: { near: 1, mid: 1.8, far: 1.6, area: true },
+  chorus: { near: 1.4, mid: 1.4, far: 1.4, area: true },
+  thrash: { near: 1.6, mid: 1.6, far: 1.2, area: true },
   snipe: { near: 0.3, mid: 1.4, far: 2.6 },
   quake: { near: 2.2, mid: 1.6, far: 0.8, area: true },
   strike: { near: 1, mid: 1.6, far: 2, area: true },
@@ -157,6 +173,11 @@ export interface EnemyCtx {
   onBossPhase(e: Enemy, phase: number): void;
   /** Projette le joueur visé loin de l'ennemi (charge). */
   knock(e: Enemy, force: number): void;
+  /** Puits : enveloppe de l'impulsion du signal (0–1), et onde dirigée depuis un point (le Chantre). */
+  signalBeat?(): number;
+  signalWave?(x: number, z: number): void;
+  /** Message court à l'écran (changement de classe de R-0001…). */
+  announce?(text: string, color: string): void;
   /** Soigne les alliés dans un rayon (soigneur), d'une fraction de leurs PV max ; renvoie le nombre d'alliés soignés. */
   healAllies(e: Enemy, radius: number, amount: number): number;
 }
@@ -247,6 +268,11 @@ export class Enemy {
   private streamTick = 0;
   private streamN = 0;
   private recent: BossPattern[] = [];
+  /** R-0001 : classe rejouée (0 Sentinelle, 1 Spectre, 2 Ingénieur, 3 Juggernaut) et minuterie. */
+  private armK = 0;
+  private armT = 9;
+  /** Le Chantre : attente de l'impulsion suivante avant de frapper. */
+  private beatWait = 0;
   private summonCd = 0;
   private noLosT = 0;
   private strafeFlip = 2;
@@ -308,6 +334,7 @@ export class Enemy {
     this.name = kind === 'boss' ? bossDef?.name ?? zone.boss : zone.enemies[kind] ?? kind;
     if (elite && kind !== 'boss') this.name += ' (élite)';
     this.shotColor = new THREE.Color(kind === 'boss' ? bossDef?.color ?? zone.neon2 : zone.style === 'ruche' ? '#9dff3a' : zone.style === 'colonie' ? '#ff7b2e' : zone.style === 'cite' ? '#9fd4ff' : '#ff2e6a');
+    if (bossDef?.id === 'premiere') this.shotColor.set(ARSENAL[0].color);
   }
 
   get radius() {
@@ -1042,9 +1069,26 @@ export class Enemy {
       }
       return;
     }
+    // R-0001 : elle change de classe (et d'arme) toutes les 9 s, plus vite en fin de combat
+    if (this.bossDef?.id === 'premiere') {
+      this.armT -= dt;
+      if (this.armT <= 0) {
+        this.armK = (this.armK + 1) % 4;
+        this.armT = 9 - this.phase * 2;
+        this.model.variant?.(this.armK);
+        this.shotColor.set(ARSENAL[this.armK].color);
+        ctx.announce?.(`R-0001 rejoue : ${ARSENAL[this.armK].name}`, ARSENAL[this.armK].color);
+      }
+    }
     if (this.patternT > 0 || this.chargeT > 0) return;
+    // le Chantre frappe sur le temps : il attend l'impulsion du signal (0,7 s au plus)
+    if (this.bossDef?.id === 'chantre' && ctx.signalBeat) {
+      this.beatWait += dt;
+      if (ctx.signalBeat() < 0.85 && this.beatWait < 0.7) return;
+      this.beatWait = 0;
+    }
     const speedUp = 1 - this.phase * 0.18;
-    const seq = this.bossDef?.patterns ?? BOSS_PATTERNS[style];
+    const seq = this.bossDef?.id === 'premiere' ? ARSENAL[this.armK].patterns : this.bossDef?.patterns ?? BOSS_PATTERNS[style];
     let pat = this.choosePattern(seq, dist);
     if (pat === 'burst' && this.bossDef?.model === 'matrone' && this.phase > 0) pat = 'charge';
     this.recent.unshift(pat);
@@ -1328,6 +1372,47 @@ export class Enemy {
         const kind = this.bossDef?.minions[0] ?? 'gunner';
         for (let k = 0; k < 2 + this.phase; k++) ctx.summon(kind, this.pos.x + Math.cos(k * 2.3) * 3.5, this.pos.z + Math.sin(k * 2.3) * 3.5);
         this.patternT = 2.6 * speedUp;
+        break;
+      }
+      case 'roots': {
+        // Mara : des racines jaillissent en ligne de l'hôte vers le joueur (une ligne de plus par phase)
+        const lines = 1 + this.phase;
+        const base = Math.atan2(ctx.player.x + this.pVel.x * 0.4 - this.pos.x, ctx.player.z + this.pVel.z * 0.4 - this.pos.z);
+        for (let l = 0; l < lines; l++) {
+          const a = base + (l - (lines - 1) / 2) * 0.32;
+          for (let d = 2.5; d < 30; d += 1.9) {
+            const x = this.pos.x + Math.sin(a) * d;
+            const z = this.pos.z + Math.cos(a) * d;
+            if (ctx.wallDist(this.pos.x, 1, this.pos.z, Math.sin(a), Math.cos(a), d + 0.5) < d) break;
+            ctx.blast(x, z, 1.5, 0.55 + d * 0.04, this.dmg, this.shotColor, this.name);
+          }
+        }
+        this.patternT = 2.4 * speedUp;
+        break;
+      }
+      case 'chorus': {
+        // le Chantre « dirige » le signal : une onde part de lui (boucliers coupés, Lus renforcés),
+        // accompagnée d'un anneau de projectiles sur le temps
+        ctx.signalWave?.(this.pos.x, this.pos.z);
+        const n = 24 + this.phase * 8;
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2;
+          ctx.shoot(from.clone().setY(1.3), new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), 8 + this.phase, this.dmg * 0.7, this.shotColor, 0.6);
+        }
+        this.patternT = 3.6 * speedUp;
+        break;
+      }
+      case 'thrash': {
+        // l'Auditeur se débat : impacts au hasard tout autour de lui, Lus compris ; puis un silence
+        const n = 14 + this.phase * 6;
+        for (let k = 0; k < n; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 6.5 + Math.random() * 17;
+          ctx.blast(this.pos.x + Math.cos(a) * r, this.pos.z + Math.sin(a) * r, 2.2, 0.9 + Math.random() * 1.4, this.dmg * 1.1, this.shotColor, this.name, true);
+        }
+        // une frappe sur le joueur à chaque salve, pour qu'on ne puisse pas rester immobile
+        ctx.blast(ctx.player.x, ctx.player.z, 2.4, 1.3, this.dmg * 1.1, this.shotColor, this.name, true);
+        this.patternT = (4.6 - this.phase * 0.6) * speedUp;
         break;
       }
       case 'burrow':

@@ -19,6 +19,8 @@ const CYCLE = SALVE * BEAT + WAVE_T + SILENCE;
 /** Durée des effets de l'onde sur un ennemi (s). */
 export const SIGNAL_FX = 4.5;
 const VIOLET = new THREE.Color('#b8a0ff');
+/** Portée de l'onde dirigée du Chantre (m). */
+const EXTRA_R = 42;
 
 export class PuitsSignal {
   active = false;
@@ -33,7 +35,9 @@ export class PuitsSignal {
   private lastK = -1;
   private radius = -1;
   private maxR = 0;
-  private playerHit = false;
+  private hit = { player: false };
+  /** Onde dirigée (le Chantre) : part d'un point, plus courte, en plus du cycle. */
+  private extra: { x: number; z: number; r: number; hit: { player: boolean } } | null = null;
   private el: HTMLDivElement | null = null;
   private seen = false;
   /** Origine de l'onde : le vide central, ou le centre de l'arène aux étages d'hôte. */
@@ -49,6 +53,7 @@ export class PuitsSignal {
     this.t = SALVE * BEAT - 25;
     this.lastK = -1;
     this.radius = -1;
+    this.extra = null;
     this.beat = 0;
     this.wave = 0;
     this.count = 0;
@@ -102,13 +107,21 @@ export class PuitsSignal {
         this.count = 0;
       }
     }
+    if (this.extra) {
+      const e = this.extra;
+      const prev = e.r;
+      e.r += (EXTRA_R / 1.6) * dt;
+      this.sweep(prev, e.r, e.x, e.z, e.hit);
+      this.wave = Math.max(this.wave, 0.8 * (1 - e.r / EXTRA_R));
+      if (e.r >= EXTRA_R) this.extra = null;
+    }
     g.visuals?.setSignal(this.beat, this.wave);
     this.meter(hasResearch(g.meta, 'metronome'));
   }
 
   private startWave() {
     const g = this.g;
-    this.playerHit = false;
+    this.hit = { player: false };
     audio.play('signalWave', 1);
     if (!this.seen && !g.meta.story.flags['puits:onde']) {
       this.seen = true;
@@ -117,20 +130,25 @@ export class PuitsSignal {
     }
   }
 
-  /** L'onde avance de `r0` à `r1` (m depuis le centre du vide) : effets sur ce qu'elle traverse. */
-  private sweep(r0: number, r1: number) {
+  /** Onde dirigée depuis (x, z) : le Chantre « dirige » le signal au lieu de le subir. */
+  waveFrom(x: number, z: number) {
+    if (!this.active) return;
+    this.extra = { x, z, r: 0, hit: { player: false } };
+    audio.play('signalWave', 0.8);
+  }
+
+  /** L'onde avance de `r0` à `r1` (m depuis son origine) : effets sur ce qu'elle traverse. */
+  private sweep(r0: number, r1: number, cx = this.ox, cz = this.oz, hit = this.hit) {
     const g = this.g;
     const lvl = g.level!;
-    const cx = this.ox;
-    const cz = this.oz;
     const inBand = (x: number, z: number) => {
       const d = Math.hypot(x - cx, z - cz);
       return d >= r0 && d < r1;
     };
     // le joueur
     const p = g.p;
-    if (!this.playerHit && Math.hypot(p.pos.x - cx, p.pos.z - cz) < r1) {
-      this.playerHit = true;
+    if (!hit.player && Math.hypot(p.pos.x - cx, p.pos.z - cz) < r1) {
+      hit.player = true;
       const keep = hasResearch(g.meta, 'phase');
       if (!keep && p.shield > 0) {
         p.shield = 0;

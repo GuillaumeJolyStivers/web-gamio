@@ -378,6 +378,22 @@ function tryGenerate(opts: GenOptions): Level | null {
       for (let i = 0; i < w; i++) if (Math.hypot(i + 0.5 - ring.ci, j + 0.5 - ring.cj) < ring.r) cells[j * w + i] = Cell.Void;
   }
 
+  // Puits, étage d'hôte : le fond du puits. Îlot central (où se tient l'hôte) cerné par un anneau de
+  // vide, relié au reste de l'arène par quatre passerelles de deux cases
+  let arenaVoid: { ci: number; cj: number; r: number } | null = null;
+  if (opts.rings && opts.boss) {
+    const a = rooms[0];
+    const ci = a.x + a.w / 2;
+    const cj = a.y + a.h / 2;
+    arenaVoid = { ci, cj, r: 5.6 };
+    for (let j = a.y; j < a.y + a.h; j++)
+      for (let i = a.x; i < a.x + a.w; i++) {
+        const d = Math.hypot(i + 0.5 - ci, j + 0.5 - cj);
+        const bridge = Math.abs(i + 0.5 - ci) < 1 || Math.abs(j + 0.5 - cj) < 1;
+        if (d >= 2.6 && d < arenaVoid.r && !bridge) cells[j * w + i] = Cell.Void;
+      }
+  }
+
   // Distances BFS depuis une salle pour choisir départ et sortie
   const bfs = (si: number, sj: number) => {
     const d = new Int32Array(w * h).fill(-1);
@@ -513,9 +529,9 @@ function tryGenerate(opts: GenOptions): Level | null {
       // piliers symétriques (couronne extérieure et intérieure) et îlots de caisses pour se couvrir ;
       // le centre et l'axe d'entrée restent dégagés
       const pillars = [[4, 4], [19, 4], [4, 19], [19, 19], [8, 8], [15, 8], [8, 15], [15, 15], [2, 11], [21, 12], [11, 2]];
-      for (const [oi, oj] of pillars) cells[(r.y + oj) * w + r.x + oi] = Cell.Pillar;
+      for (const [oi, oj] of pillars) if (cells[(r.y + oj) * w + r.x + oi] === Cell.Floor) cells[(r.y + oj) * w + r.x + oi] = Cell.Pillar;
       const crates = [[6, 11], [6, 12], [17, 11], [17, 12], [10, 17], [14, 17], [3, 7], [20, 16], [7, 21], [16, 21], [12, 5]];
-      for (const [oi, oj] of crates) cells[(r.y + oj) * w + r.x + oi] = Cell.Crate;
+      for (const [oi, oj] of crates) if (cells[(r.y + oj) * w + r.x + oi] === Cell.Floor) cells[(r.y + oj) * w + r.x + oi] = Cell.Crate;
       continue;
     }
     // Angles découpés : salles en L, en T ou en croix
@@ -677,7 +693,8 @@ function tryGenerate(opts: GenOptions): Level | null {
     const at = (c: { i: number; j: number }) => cellCenter(c.i, c.j);
     if (r.type === 'start') continue;
     if (r.type === 'boss') {
-      const c = cellCenter(Math.floor(r.x + r.w / 2), r.y + 9);
+      // au fond du puits, l'hôte attend sur l'îlot central
+      const c = arenaVoid ? { x: (r.x + r.w / 2) * CELL, z: (r.y + r.h / 2) * CELL } : cellCenter(Math.floor(r.x + r.w / 2), r.y + 9);
       spawns.push({ ...c, kind: 'boss', elite: true, room: r.id });
       continue;
     }
@@ -952,7 +969,7 @@ function tryGenerate(opts: GenOptions): Level | null {
     teleporters,
     doors,
     ziplines: zipPads.map(z => ({ a: { ...cellCenter(z.a.i, z.a.j), room: z.a.room }, b: { ...cellCenter(z.b.i, z.b.j), room: z.b.room } })),
-    void: ring ? { ...ring } : undefined,
+    void: ring ? { ...ring } : arenaVoid ?? undefined,
     secrets: secrets.length ? secrets : undefined,
   };
 }

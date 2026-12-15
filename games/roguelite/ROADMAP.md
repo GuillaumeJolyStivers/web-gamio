@@ -706,8 +706,12 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
   sans le drapeau. Bot (équipement du palier cité:25) : étages 1 à 3 du Puits terminés.
   Bot corrigé : la mort ramène au Berceau (fin de run détectée), option `--as zone` pour jouer une zone avec
   l'équipement d'un autre palier.
-- [ ] Étape 4 — Hôtes du Puits : modèles et schémas propres (R-0001, Mara Ilunga, le Chantre, ce qui reste
-  de l'Auditeur), arène du fond du puits.
+- [x] **Étape 4 — Hôtes du Puits** (drapeau `v3`) : arène du fond du puits (îlot, anneau de vide, quatre
+  passerelles) ; modèles de R-0001, Mara Ilunga, du Chantre et de ce qui reste de l'Auditeur ; schémas
+  propres (arsenal tournant des quatre classes, racines, chant calé sur le signal et ondes dirigées, salves
+  aveugles d'une bête enchaînée). Testé (Playwright) : rendu des quatre hôtes, chaque schéma déclenché,
+  l'Auditeur immobile. Bot (équipement cité:25) : R-0001 en 68 s, Mara en 183 s, le Chantre en 203 s, l'Auditeur en
+  223 s (équilibrage à l'étape 6).
 - [ ] Étape 5 — Finale : Sand en trois phases, le choix, les deux fins, Accord, indices de Pell (codex
   « — P. », journal de cuve, paquetage).
 - [ ] Étape 6 — Intégration : équilibrage par palier étendu au Puits (paliers.json), coop, mise en ligne.

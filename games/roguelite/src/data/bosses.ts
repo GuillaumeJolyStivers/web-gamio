@@ -14,13 +14,16 @@ export type BossPattern =
   | 'ring' | 'burst' | 'charge' | 'homing' | 'fan' | 'laser' | 'drones' | 'mortar'
   | 'blades' | 'acid' | 'larvae' | 'burrow' | 'nova' | 'rain' | 'clones'
   // v2.0 : spirale, murs à trouée, tir précis, ondes à sauter, frappe orbitale, ruées
-  | 'spiral' | 'wall' | 'snipe' | 'quake' | 'strike' | 'dash';
+  | 'spiral' | 'wall' | 'snipe' | 'quake' | 'strike' | 'dash'
+  // v3.0 (Puits) : racines de Mara, chant du Chantre (onde dirigée), salve aveugle de l'Auditeur
+  | 'roots' | 'chorus' | 'thrash';
 
 export type BossModel =
   | 'iris' | 'surgeon' | 'choir' | 'loader' | 'archive'
   | 'harvester' | 'governor' | 'twins' | 'driller' | 'beacon'
   | 'matrone' | 'firsthost' | 'architect' | 'voice' | 'eye'
-  | 'breach' | 'veilleuse' | 'archiviste' | 'macon' | 'ecoute';
+  | 'breach' | 'veilleuse' | 'archiviste' | 'macon' | 'ecoute'
+  | 'premiere' | 'ilunga' | 'chantre' | 'auditeur';
 
 export interface BossDef {
   id: string;
@@ -286,13 +289,13 @@ export const BOSSES: BossDef[] = [
     },
   },
   // ------------------------------------------------------------ Le Puits (v3.0, drapeau « v3 »)
-  // Modèles provisoires (ceux de la zone d'origine, teintés comme les Lus) jusqu'à l'étape 4.
+  // Modèles propres (étape 4) ; Sand garde un modèle provisoire jusqu'à la finale (étape 5).
   {
-    id: 'premiere', zone: 'puits', name: 'R-0001, la Première', title: 'La toute première Réplique perdue', model: 'firsthost',
+    id: 'premiere', zone: 'puits', name: 'R-0001, la Première', title: 'La toute première Réplique perdue', model: 'premiere',
     patterns: ['burst', 'snipe', 'drones', 'charge', 'fan', 'dash', 'homing', 'wall'], hp: 1, speed: 1, minions: ['gunner', 'sniper'], color: '#b8a0ff',
     intro: 'Une Réplique sans matricule lisible, quatre armes accrochées dans le dos.',
     lore: 'La toute première Réplique perdue, lue en entier par l\'Auditeur. Elle se bat avec les quatre armes de classe. Sa directive du bien commun s\'est éteinte en bas.',
-    tip: 'Elle change d\'arme comme de classe : rafales, tir précis, drones, ruées. Lisez l\'arme qu\'elle tient et adaptez la distance.',
+    tip: 'Elle rejoue les quatre classes tour à tour : rafales (Sentinelle), tir précis et ruées (Spectre), drones et frappes (Ingénieur), charges et ondes (Juggernaut). Lisez l\'arme qu\'elle tient.',
     phases: ['« Je suis descendue la première. Personne ne m\'a dit pourquoi. »', '« Ma directive s\'est éteinte ici. Je ne sais plus ce qu\'est le bien commun. »'],
     archive: {
       title: 'Matrice R-0001 — journal d\'impression',
@@ -300,11 +303,11 @@ export const BOSSES: BossDef[] = [
     },
   },
   {
-    id: 'ilunga', zone: 'puits', name: 'Mara Ilunga', title: 'L\'agronome qui a vu le conflit commencer', model: 'harvester',
-    patterns: ['acid', 'rain', 'ring', 'larvae', 'nova', 'acid', 'quake', 'spiral'], hp: 1.05, speed: 0.8, minions: ['rusher', 'healer'], color: '#ffa8d0',
+    id: 'ilunga', zone: 'puits', name: 'Mara Ilunga', title: 'L\'agronome qui a vu le conflit commencer', model: 'ilunga',
+    patterns: ['roots', 'acid', 'roots', 'rain', 'ring', 'larvae', 'nova', 'roots', 'spiral'], hp: 1.05, speed: 0.8, minions: ['rusher', 'healer'], color: '#ffa8d0',
     intro: 'Une forêt de mémoire pousse autour d\'une femme en combinaison agricole.',
     lore: 'L\'agronome d\'Aube-Grise. Elle a vu les colons se battre entre eux sans arme, deux volontés se disputant leurs corps. Une forêt de mémoire pousse autour d\'elle.',
-    tip: 'Pluies de spores et ondes au sol ; les colons lus la protègent. Gardez le mouvement et coupez les renforts.',
+    tip: 'Des racines jaillissent en ligne vers vous (pas de côté), pluies de spores, colons lus en renfort. Gardez le mouvement et coupez les renforts.',
     phases: ['« J\'ai vu Aurèle se battre de l\'intérieur. Les colons tombaient comme des pions. »', '« Il a gagné. Nous, on a juste servi de terrain. »'],
     archive: {
       title: 'Carnet de l\'agronome — dernière page',
@@ -312,11 +315,11 @@ export const BOSSES: BossDef[] = [
     },
   },
   {
-    id: 'chantre', zone: 'puits', name: 'Le Chantre', title: 'Il chantait pour que l\'Auditeur dorme', model: 'choir',
-    patterns: ['ring', 'spiral', 'nova', 'wall', 'ring', 'laser', 'spiral', 'strike'], hp: 1.1, speed: 0.6, minions: ['healer', 'cloaker'], color: '#e8dcff',
+    id: 'chantre', zone: 'puits', name: 'Le Chantre', title: 'Il chantait pour que l\'Auditeur dorme', model: 'chantre',
+    patterns: ['chorus', 'ring', 'spiral', 'nova', 'chorus', 'wall', 'ring', 'strike'], hp: 1.1, speed: 0.6, minions: ['healer', 'cloaker'], color: '#e8dcff',
     intro: 'Un Bâtisseur aux bras levés, qui chante en 64 temps.',
     lore: 'Le dernier Bâtisseur qui chantait le signal pour apaiser l\'Auditeur. Il dirige les ondes au lieu de les subir.',
-    tip: 'Ses attaques tombent sur les impulsions du signal. Comptez, et esquivez sur le temps.',
+    tip: 'Ses attaques tombent sur les impulsions du signal : comptez, et esquivez sur le temps. Il lance lui-même des ondes, qui coupent votre bouclier.',
     phases: ['« Nous chantions pour qu\'il dorme. Le petit humain l\'a réveillé en se défendant. »', '« Maintenant ils sont deux à écouter. Et l\'un des deux a votre visage. »'],
     archive: {
       title: 'Partition du Chantre — traduction de Pell',
@@ -324,11 +327,11 @@ export const BOSSES: BossDef[] = [
     },
   },
   {
-    id: 'auditeur', zone: 'puits', name: 'Ce qui reste de l\'Auditeur', title: 'La part que Sand ne tient pas encore', model: 'eye',
-    patterns: ['laser', 'quake', 'homing', 'nova', 'burrow', 'laser', 'strike', 'spiral', 'wall'], hp: 1.3, speed: 0.4, minions: ['splitter', 'summoner'], color: '#ff7ab8',
+    id: 'auditeur', zone: 'puits', name: 'Ce qui reste de l\'Auditeur', title: 'La part que Sand ne tient pas encore', model: 'auditeur',
+    patterns: ['thrash', 'laser', 'thrash', 'quake', 'homing', 'nova', 'thrash', 'spiral'], hp: 1.3, speed: 0, minions: ['splitter', 'summoner'], color: '#ff7ab8',
     intro: 'Une bête de nerfs et de cristal se débat, enchaînée par des câbles qui remontent vers le fond.',
     lore: 'La part de l\'Auditeur que Sand ne contrôle pas encore : une bête de nerfs et de cristal qui se débat, enchaînée par les câbles.',
-    tip: 'Elle frappe sans viser, tout autour d\'elle. Restez à mi-distance et profitez des silences entre deux salves.',
+    tip: 'Enchaînée sur l\'îlot, elle frappe sans viser tout autour d\'elle, Lus compris. Profitez des silences entre deux salves.',
     phases: ['(des impulsions affolées, sous-titrées par l\'Intendance) « Signal non traduisible. Intensité : douleur. »', '(la voix de Sand, très loin) « Ne la libérez pas. Elle ne sait que lire. »'],
     archive: {
       title: 'Ce qu\'il voulait',

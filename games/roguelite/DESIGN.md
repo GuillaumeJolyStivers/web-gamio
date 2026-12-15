@@ -388,9 +388,25 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
     bulbes, puces et nourrices de la Ruche, encensoirs, mimes et mosaïques de la Cité), lavés vers l'os et le
     violet, gestes saccadés (animation quantifiée, à-coups du corps) ; 4 **Répliques lues** (Sentinelle,
     Spectre, Ingénieur, Juggernaut) bâties sur le modèle d'opérateur, avec l'éclat violet de la lecture.
-  - **Hôtes** : R-0001 (5), Mara Ilunga (10), le Chantre (15), ce qui reste de l'Auditeur (20), le Dr Sand
-    (25) : textes, phases et archives de la bible, **modèles provisoires** (ceux d'hôtes d'autres zones,
-    teintés) jusqu'à l'étape 4 ; le combat de Sand est provisoire jusqu'à la finale (étape 5).
+  - **Le fond du puits** (arène des hôtes) : l'arène de 24 × 24 cases garde son vide central, réduit à un
+    anneau (rayon 2,6 à 5,6 cases) autour d'un îlot où se tient l'hôte, relié par quatre passerelles de deux
+    cases. Le signal part du centre de l'arène.
+  - **Hôtes** (`game/puits/bosses.ts`, R-0001 dans `enemyModels.ts`) :
+    - *R-0001, la Première* (5) : une Réplique géante (modèle d'opérateur ×2,15) aux quatre armes de classe
+      dans le dos. Elle **rejoue les classes tour à tour** (toutes les 9 s, 5 s en phase 3), arme en main
+      et couleur des tirs comprises : Sentinelle (rafales, éventail, murs), Spectre (tir précis, ruées),
+      Ingénieur (drones lus, orbes, frappe orbitale), Juggernaut (charges, ondes, lames).
+    - *Mara Ilunga* (10) : l'agronome portée par des racines, dans une forêt de mémoire (arbres d'os aux
+      feuillages de cristal). Schéma **racines** : des éruptions filent en ligne de l'hôte vers le joueur
+      (une ligne de plus par phase) ; plus spores, anneaux, colons lus.
+    - *Le Chantre* (15) : Bâtisseur aux bras levés, couronne de 64 glyphes. Il **frappe sur le temps** (il
+      attend l'impulsion du signal, 0,7 s au plus) et son **chant** lance une onde du signal depuis lui
+      (42 m : bouclier coupé, Lus renforcés), avec un anneau de projectiles.
+    - *Ce qui reste de l'Auditeur* (20) : bête de nerfs et de cristal, pavillon d'écoute en spirale (point
+      faible), **enchaînée** à l'îlot par cinq câbles qui plongent dans le puits (immobile). **Salves
+      aveugles** : impacts au hasard tout autour (Lus compris) et un sur le joueur, puis un silence de 3 à
+      4,6 s.
+    - *Le Dr Sand* (25) : modèle et combat provisoires jusqu'à la finale (étape 5).
   - **Textes** : 9 journaux de terminal, 6 échos (R-0112 aux étages 11–15), inscriptions (« CE QUE PELL T'A
     DONNÉ, GARDE-LE » aux étages 21–24), retours de mort propres au Puits (l'Intendance « corrige une
     anomalie », Pell : « Corrigée. Si on veut. »), scène « La nouvelle mission » après la finale de la Cité.
