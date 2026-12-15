@@ -26,6 +26,8 @@ la bible **sans attendre qu'il le demande**, dans le même tour.
 
 - Textes et commits en français ; commits terminés par les lignes d'attribution de la session.
 - Vérifier avec Playwright (Chromium) et le bot `tests/bot.mjs` avant de pousser.
+- Atelier de test pour l'utilisateur : `?test` dans l'adresse (sauvegarde séparée, panneau F9). Ajouter
+  au panneau (`src/ui/testlab.ts`) un raccourci pour chaque nouvelle fonction difficile à atteindre.
 
 ## Serveur de coopération (`server/`)
 

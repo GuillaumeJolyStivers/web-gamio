@@ -5,7 +5,7 @@
 //        [--level 5] [--floors 10] [--minutes 25] [--runs 1] [--zip off] [--start 1]
 //        [--palier station:10] [--spec 0|1] [--loadout base|alt] [--as puits]
 //
-// --palier zone:étage : personnage équipé au mieux pour ce palier (tests/paliers.json, voir
+// --palier zone:étage : personnage équipé au mieux pour ce palier (src/data/paliers.json, voir
 // paliers.mjs) : niveau attendu, points répartis, meilleurs artefacts trouvés et améliorés avec
 // les noyaux gagnés, implants des étages précédents choisis au mieux ; la run commence à l'étage.
 //
@@ -47,7 +47,7 @@ const opts = {
 const ART_PRIO = ['coeur', 'plaque', 'oeil', 'graine', 'sangsue', 'sablier', 'lentille', 'carapace', 'larme', 'talisman', 'serment', 'cristal', 'pile', 'fragment', 'batterie', 'boucle', 'eclat', 'relais', 'condensateur', 'gyro', 'ceinture', 'musette', 'canon', 'oracle', 'aimant'];
 if (args.palier) {
   const [zone, floor] = args.palier.split(':');
-  const table = JSON.parse(readFileSync(new URL('./paliers.json', import.meta.url), 'utf8'));
+  const table = JSON.parse(readFileSync(new URL('../src/data/paliers.json', import.meta.url), 'utf8'));
   const row = table[zone][Math.min(25, Math.ceil(Number(floor) / 5) * 5)];
   const lv = {};
   for (let k = 0; k < row.artifacts; k++) {

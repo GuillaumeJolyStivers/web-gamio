@@ -1,6 +1,6 @@
 import { CELL } from '../world/levelgen';
 import * as THREE from 'three';
-import { feature } from '../core/features';
+import { feature, testCheats } from '../core/features';
 import type { Game } from './game';
 import { Enemy } from './enemies';
 import { audio } from '../core/audio';
@@ -385,6 +385,7 @@ export class Combat {
   /** `from` : joueur distant à l'origine du coup (coopération, côté hôte), -1 = moi. */
   applyDamage(e: Enemy, dmg: number, crit: boolean, head: boolean, point: THREE.Vector3, dir: THREE.Vector3 | null, from = -1) {
     if (e.dead || e.hidden) return;
+    if (from < 0) dmg *= testCheats.dmg;
     const s = this.g.stats;
     // variantes d'élite
     if (e.affix === 'miroir' && e.mirrorT > 0) {
@@ -583,7 +584,7 @@ export class Combat {
     if (coop.downed) return;
     const p = this.g.p;
     const s = this.g.stats;
-    if (p.invulnT > 0 || p.dashT > 0) return;
+    if (p.invulnT > 0 || p.dashT > 0 || testCheats.god) return;
     if (Math.random() < s.dodge) {
       this.g.dmgNums.spawn(this.g.camera.position.clone().add(new THREE.Vector3(0, 0, -1.5).applyQuaternion(this.g.camera.quaternion)), 0, 'player');
       return;

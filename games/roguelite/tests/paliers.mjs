@@ -6,7 +6,7 @@
 // 2. Simule un joueur type qui progresse sans farmer : chaque boss demande deux runs (une mort
 //    contre lui, puis une victoire suivie d'une mort deux étages plus loin) ; les zones se suivent
 //    (la suivante s'ouvre après les 25 étages de la précédente).
-// 3. Écrit tests/paliers.json : pour chaque zone et chaque boss (5, 10… 25), le niveau de classe
+// 3. Écrit src/data/paliers.json (lu par le bot et l'atelier de test) : pour chaque zone et chaque boss (5, 10… 25), le niveau de classe
 //    au moment du combat gagnant, le nombre d'artefacts trouvés et les noyaux gagnés.
 // Le bot (--palier zone:étage) s'en sert pour équiper son personnage au mieux pour ce palier.
 import { createRequire } from 'node:module';
@@ -103,6 +103,6 @@ for (const zone of ZONES) {
     else run(zone, 25, 5, true); // zone terminée : extraction automatique
   }
 }
-const file = join(dirname(fileURLToPath(import.meta.url)), 'paliers.json');
+const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data', 'paliers.json');
 writeFileSync(file, JSON.stringify(table, null, 1) + '\n');
 for (const zone of ZONES) console.log(zone.padEnd(8), Object.entries(table[zone]).map(([f, t]) => `${f}: niv ${t.level}, ${t.artifacts} art., ${t.cores} noy.`).join(' · '));

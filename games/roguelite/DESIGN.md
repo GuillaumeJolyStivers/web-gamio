@@ -326,8 +326,29 @@ accepté par les tests. Version affichée sur l'écran titre (`GAME_VERSION`).
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
 ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'élite/boss.
 
+### Atelier de test (`?test`, `ui/testlab.ts`)
+Pour tester une fonction sans rejouer toute la progression. Ajouter `?test` à l'adresse du jeu (en local ou
+en ligne) :
+- **Sauvegarde séparée** : préfixe `web-gamio:roguelite:test:` ; la vraie partie n'est ni lue ni écrite.
+- **Panneau** (F9, ou bouton 🧪 TEST) qui met le jeu en pause :
+  - *Aller directement à* : classe, spécialisation, zone, étage (1 à 25, hôtes nommés) ou Berceau, puis
+    Lancer. Options : équipé comme au palier (même modèle que le bot, `src/data/paliers.json` : niveau,
+    arbre acheté, artefacts améliorés avec les noyaux, implants des étages précédents) et histoire avancée
+    jusqu'à cette zone (zones précédentes finies, hôtes vaincus et leurs scènes vues, Archiviste ramené).
+  - *Pendant la partie* : invincible, dégâts infligés ×10 / ×100, vitesse du jeu ×2 / ×4 (pas de
+    simulation entiers), soigner, implants au maximum, révéler la carte, aller à la sortie, étage suivant,
+    étage d'hôte suivant, tuer les ennemis ; boss : y aller, phase 2, phase 3, 5 %, abattre ; Puits :
+    lancer l'onde, couper les câbles de l'Auditeur, Sand à terre (le choix final).
+  - *Histoire et ressources* : préréglages (Berceau visité, chaque zone ouverte, Puits + toutes les
+    recherches, une des deux fins choisie : sa scène se joue au prochain réveil), +100 000 noyaux,
+    +200 échantillons.
+  - *Scènes* : jouer n'importe quelle scène du registre (depuis l'écran titre, on entre au Berceau) ;
+    passer la scène en cours.
+  - *Profil* : effacer la sauvegarde de test, quitter le mode test.
+- Hors `?test`, rien n'est chargé ni affiché (les réglages `testCheats` restent neutres).
+
 ### Équilibrage par palier (2.0)
-- **Modèle de progression** (`tests/paliers.mjs` → `tests/paliers.json`) : les 25 étages de chaque zone sont
+- **Modèle de progression** (`tests/paliers.mjs` → `src/data/paliers.json`) : les 25 étages de chaque zone sont
   générés (deux graines) pour relever ennemis, élites, PV et noyaux ; un joueur type progresse sans farmer
   (chaque boss demande deux runs : une mort contre lui, puis une victoire suivie d'une mort deux étages plus
   loin ; extraction automatique à l'étage 25) ; zones dans l'ordre. On en tire, pour chaque boss, le niveau
