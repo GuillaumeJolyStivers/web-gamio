@@ -780,6 +780,10 @@ Version courte de corrections, après des parties sur la 3.0.
    navigateur, ou enregistrements), le volume du doublage (aucune clé d'API dans le code ; viser moins de
    20 Mo pour le jeu entier, soit des fichiers compressés et chargés à la demande), et les réglages (volume
    des voix, sous-titres conservés).
+8. [ ] **Localisation des textes** : rendre tous les textes traduisibles (interface, menus, HUD, codex, journaux,
+   échos, inscriptions, scènes, cartons…) et choisir la langue dans les options. À trancher au lancement :
+   les langues visées (proposition : anglais en premier), et le lien avec le doublage de l'étape 7 (voix en
+   français seulement avec sous-titres traduits, ou doublage par langue).
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
