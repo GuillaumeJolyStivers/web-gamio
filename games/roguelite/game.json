@@ -1,7 +1,13 @@
 {
   "title": "NÉANT//PROTOCOLE",
-  "description": "FPS roguelite incrémental en 3D néon : quatre zones générées procéduralement (station orbitale, colonie, ruche, Cité Close), un vaisseau-hub à explorer entre deux morts, une histoire mise en scène, arbre de compétences et artefacts permanents.",
-  "tags": ["3d", "fps", "roguelite", "incremental", "procedural"],
+  "description": "FPS roguelite incrémental en 3D néon : cinq zones générées procéduralement (station orbitale, colonie, ruche, Cité Close, le Puits), un vaisseau-hub à explorer entre deux morts, une histoire mise en scène jusqu'à sa fin, coop en ligne, arbre de compétences et artefacts permanents.",
+  "tags": [
+    "3d",
+    "fps",
+    "roguelite",
+    "incremental",
+    "procedural"
+  ],
   "tier": 3,
   "build": "vite",
   "thumbnail": "thumb.png"

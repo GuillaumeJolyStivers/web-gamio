@@ -666,7 +666,7 @@ Demandé après l'étape 4, réalisé (masqué derrière `?dev=monde`, la Cité 
 - [x] Équipe entièrement à terre : tout le monde se réveille dans son Berceau (l'hôte revenait au menu).
   Un joueur hors service réapparaît à chaque nouvel étage (au moins 30 % des PV) : vérifié à deux.
 
-### v3.0 — Le Puits et la fin · *étapes 1 à 6 terminées, prête à la mise en ligne*
+### v3.0 — Le Puits et la fin · *en ligne*
 Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
 - **Révélation** : au fond du puits, l'Auditeur, être vivant venu d'ailleurs ; la Dérive est son organe
   sensoriel. En contaminant Aube-Grise, elle a lu le Dr Aurèle Sand, neuro-ingénieur à
@@ -738,7 +738,8 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
   - *Sauvegarde* : une partie 2.x qui a fini la Cité ouvre le Puits sous le drapeau, réveil → « La nouvelle
     mission ». Régressions : les quatre autres zones sans le drapeau ; mobile (repères du choix déplacés
     hors des câbles de Sand).
-- [ ] Mise en ligne de la 3.0 (drapeau `v3` activé par défaut) : sur demande.
+- [x] **Mise en ligne de la 3.0** : drapeau `v3` activé par défaut (`?off=v3` le coupe), version 3.0 sur
+  l'écran titre. Vérifié sans paramètre : une sauvegarde 2.x qui a fini la Cité ouvre le Puits, sans erreur.
 
 ---
 

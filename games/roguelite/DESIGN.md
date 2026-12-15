@@ -347,7 +347,7 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
   anneau du chant du Chantre à 55 % des dégâts de base. La finale (Sand) vise 70 à 230 s : c'est le combat
   le plus long du jeu, en trois phases.
 
-### v3.0 (en chantier, drapeau `v3`, `?dev=v3`)
+### v3.0 (en ligne ; drapeau `v3` actif par défaut, `?off=v3` le coupe)
 - **Laboratoire** (`data/labo.ts`, panneau du poste « labo » du Berceau) : ouvert quand l'Archiviste a été
   ramené (`cite:archiviste`). Le Cortex-Archiviste, réduit, flotte dans la cuve de confinement et pulse au
   rythme du signal (64 battements de 1,1 s, puis un silence).
