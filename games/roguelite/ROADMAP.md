@@ -801,6 +801,16 @@ Version courte de corrections, après des parties sur la 3.0.
     lancement : couches qui entrent et sortent selon l'intensité du combat (nombre d'ennemis, PV, élites),
     montées et transitions calées sur la mesure, thèmes propres aux boss et à leurs phases, accents sur
     l'onde du signal au Puits, tempo plus soutenu en combat, tout en gardant le choix des pistes en pause.
+13. [ ] **Moteur de son : plus de coupures** : l'utilisateur a constaté des **pertes totales du son** pendant
+    certains affrontements. État actuel : tous les sons sont synthétisés à la volée (Web Audio), chaque tir
+    crée ses propres nœuds, puis tout (bruitages et musique) passe par un seul gain maître et un compresseur ;
+    seule une limite de répétition par type de son existe, sans plafond global. Pistes à vérifier en premier :
+    une valeur invalide (NaN) transmise à un son spatialisé, qui rend muette toute la chaîne de sortie jusqu'au
+    rechargement ; la saturation du moteur audio quand des dizaines de sons partent en même temps ; un
+    contexte audio suspendu. Correctifs envisagés : **canaux séparés** (armes, ennemis, impacts, voix,
+    musique, interface) avec chacun son volume, son plafond de voix simultanées et une priorité (les sons
+    lointains ou répétés cèdent la place), garde-fous sur les positions, et surveillance qui relance le son
+    s'il se coupe. Reproduire d'abord avec l'atelier de test (combats chargés, vitesse ×4).
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
