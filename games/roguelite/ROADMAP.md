@@ -757,6 +757,10 @@ Version courte de corrections, après des parties sur la 3.0.
 3. [ ] **Animation poussée du maniement des armes et des personnages** : voir les personnages manier leurs armes.
    En vue subjective, les mains de la Réplique sont visibles et manient l'arme (tir, recharge, changement
    d'arme…), et le recul se ressent davantage. Ces mouvements se voient aussi sur les avatars en coopération.
+4. [ ] **Révision du lore** : relire tout le lore (bible, codex, archives d'hôtes, échos, journaux, inscriptions,
+   scènes, dialogues, cartons) pour ne laisser aucune incohérence. Rapporter chaque point suspect à
+   l'utilisateur avec une proposition : le garder (une explication plausible existe, à rendre visible ou non)
+   ou le corriger. Aucune correction sans son accord.
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
