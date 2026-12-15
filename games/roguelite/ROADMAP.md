@@ -784,6 +784,8 @@ Version courte de corrections, après des parties sur la 3.0.
    échos, inscriptions, scènes, cartons…) et choisir la langue dans les options. À trancher au lancement :
    les langues visées (proposition : anglais en premier), et le lien avec le doublage de l'étape 7 (voix en
    français seulement avec sous-titres traduits, ou doublage par langue).
+9. [ ] **Amélioration du HUD** : contenu à préciser avec l'utilisateur au lancement (lisibilité, placement,
+   informations affichées, adaptation mobile, cohérence avec les accessoires d'armes de l'étape 2).
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
