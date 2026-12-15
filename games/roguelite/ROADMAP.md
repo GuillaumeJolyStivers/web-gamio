@@ -774,6 +774,12 @@ Version courte de corrections, après des parties sur la 3.0.
    « sauvegarde — au cas où » (vue dans son tiroir à la fin « Le bien commun »). Détails et conditions
    d'accès à définir avec l'utilisateur au lancement de l'étape (cohérence à vérifier avec la révision du
    lore de l'étape 4).
+7. [ ] **Doublage intégral** : toutes les répliques doublées (scènes, dialogues du Berceau, transmissions,
+   hôtes, Sand et le Cortex, Intendance, échos, retours de mort…), une voix par personnage. À trancher au
+   lancement : la source des voix (voix de synthèse générées à l'avance et livrées en fichiers audio, voix du
+   navigateur, ou enregistrements), le volume du doublage (aucune clé d'API dans le code ; viser moins de
+   20 Mo pour le jeu entier, soit des fichiers compressés et chargés à la demande), et les réglages (volume
+   des voix, sous-titres conservés).
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
