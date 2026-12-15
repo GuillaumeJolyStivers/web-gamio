@@ -119,6 +119,7 @@ import { SECONDARY_WEAPONS } from '../data/weapons';
 import { RunEvents, planFloor } from './runevents';
 import { CiteMission } from './citeMission';
 import { PuitsSignal } from './signal';
+import { Finale, endingFlag } from './finale';
 import { Narrative } from './narrative';
 import { echoesOf } from '../data/echoes';
 import { TIER_PALETTES, type PactDef, type ShopOffer } from '../data/run-events';
@@ -178,6 +179,8 @@ export class Game {
   hud = new Hud();
   /** Puits (v3.0) : les 64 impulsions et l'onde. */
   signal = new PuitsSignal(this);
+  /** Puits, étage 25 (v3.0) : Sand, le choix, les deux fins. */
+  finale = new Finale(this);
   tmpFwd = new THREE.Vector3();
   combat = new Combat(this);
   player = new PlayerCtl(this);
@@ -587,6 +590,7 @@ export class Game {
     this.tutorial.clear();
     this.ev.clear();
     this.mission.clear();
+    this.finale.clear();
     this.narrative.clear();
     this.grenades.clear();
     this.hazards.clear();
@@ -713,6 +717,7 @@ export class Game {
     this.ev.setup();
     this.mission.setup();
     this.signal.reset();
+    this.finale.setup();
     this.narrative.setup();
     this.doors.setup();
     if (run.hub) {
@@ -1167,6 +1172,8 @@ export class Game {
     if ((st.flags[zoneDoneFlag('cite')] || logs.includes('boss:ecoute')) && !seen('finale')) out.push('finale');
     // v3.0 : la nouvelle mission (l'« actif ») suit la finale de la Cité
     if (feature('v3') && (seen('finale') || out.includes('finale')) && !seen('v3:mission')) out.push('v3:mission');
+    // v3.0 : la fin choisie au fond du puits se termine au Berceau
+    for (const e of ['consigne', 'bien'] as const) if (feature('v3') && st.flags[endingFlag(e)] && !seen(`fin:${e}`)) out.push(`fin:${e}`);
     return out;
   }
 
@@ -1669,6 +1676,7 @@ export class Game {
       this.ev.update(dt, this.floorT);
       this.mission.update(dt);
       this.signal.update(dt);
+      this.finale.update(dt);
       this.narrative.update();
       if (this.passage && (this.passage.t -= dt) <= 0 && this.state === 'playing') this.playPassage();
       if (this.pendingScene && this.arriveT <= 0 && this.state === 'playing') {
@@ -1827,7 +1835,7 @@ export class Game {
       const dx = p.pos.x - level.exit.x;
       const dz = p.pos.z - level.exit.z;
       if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
-        const lock = this.mission.exitLock();
+        const lock = this.finale.exitLock() ?? this.mission.exitLock();
         if (this.bossAlive) {
           if (this.time % 2 < dt) this.hud.notify(`${this.level?.exitDoor ? 'Porte verrouillée' : 'Ascenseur verrouillé'} : éliminez le boss`, '#ff3355', 1.5);
         } else if (lock) {
@@ -2030,11 +2038,15 @@ export class Game {
       signalWave(x, z) {
         game.signal.waveFrom(x, z);
       },
+      hack(e, dur) {
+        game.finale.hack(e, dur);
+      },
       announce(text, color) {
         game.hud.notify(text, color, 2.5);
       },
       onBossPhase(e, phase) {
         coop.onBossPhase(e.name, phase);
+        game.finale.onPhase(e, phase);
         game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
         const line = e.bossDef?.phases[phase - 1];
         if (line) game.hud.transmit(`Transmission — ${e.bossDef!.name}`, line, game.zone.neon2, 8);

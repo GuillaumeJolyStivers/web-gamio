@@ -16,14 +16,16 @@ export type BossPattern =
   // v2.0 : spirale, murs à trouée, tir précis, ondes à sauter, frappe orbitale, ruées
   | 'spiral' | 'wall' | 'snipe' | 'quake' | 'strike' | 'dash'
   // v3.0 (Puits) : racines de Mara, chant du Chantre (onde dirigée), salve aveugle de l'Auditeur
-  | 'roots' | 'chorus' | 'thrash';
+  | 'roots' | 'chorus' | 'thrash'
+  // finale : fouet, empalement, saisie et contre-piratage de Sand
+  | 'whip' | 'impale' | 'grab' | 'hack';
 
 export type BossModel =
   | 'iris' | 'surgeon' | 'choir' | 'loader' | 'archive'
   | 'harvester' | 'governor' | 'twins' | 'driller' | 'beacon'
   | 'matrone' | 'firsthost' | 'architect' | 'voice' | 'eye'
   | 'breach' | 'veilleuse' | 'archiviste' | 'macon' | 'ecoute'
-  | 'premiere' | 'ilunga' | 'chantre' | 'auditeur';
+  | 'premiere' | 'ilunga' | 'chantre' | 'auditeur' | 'sand' | 'cable';
 
 export interface BossDef {
   id: string;
@@ -339,12 +341,13 @@ export const BOSSES: BossDef[] = [
     },
   },
   {
-    id: 'sand', zone: 'puits', name: 'Le Dr Aurèle Sand', title: 'L\'homme fondu dans la Dérive', model: 'ecoute',
-    patterns: ['blades', 'charge', 'homing', 'drones', 'nova', 'laser', 'quake', 'spiral', 'strike', 'wall'], hp: 1.5, speed: 0.3, minions: ['gunner', 'healer'], color: '#b8a0ff',
+    // finale (étape 5) : trois phases (schémas par phase dans enemies.ts), puis le choix (game/finale.ts)
+    id: 'sand', zone: 'puits', name: 'Le Dr Aurèle Sand', title: 'L\'homme fondu dans la Dérive', model: 'sand',
+    patterns: ['whip', 'impale', 'grab', 'roots', 'whip', 'burst'], hp: 1.6, speed: 0, minions: ['gunner', 'healer'], color: '#b8a0ff',
     intro: 'Au fond du puits, un torse encore humain au centre d\'une masse de tissu et de cristal.',
     lore: 'Le super-Cortex : l\'homme fondu dans la Dérive, qui se bat avec les câbles organiques comme avec des membres. Il ne défend pas l\'Auditeur : il se défend, lui, contre tous ceux qui veulent son corps.',
-    tip: 'Combat provisoire : la finale (trois phases, le choix) arrive avec l\'étape 5 de la v3.0.',
-    phases: ['« Vous aussi, ils vous ont envoyée me chercher. »', '« Je ne les laisserai pas me remonter. Ni vous. »'],
+    tip: 'Fouets, empalements et saisies de câbles ; puis il pirate votre équipement (l\'Accord du laboratoire l\'en empêche) ; enfin l\'Auditeur se réveille : coupez les câbles qui le relient à Sand.',
+    phases: ['« Ton arme a une interface. Toutes les interfaces me parlent. »', '« Non. Pas maintenant. Reste en bas ! »'],
     archive: {
       title: 'Journal NX-7 — dernière entrée',
       text: 'Interface NX, version sept. Elle lit mes neurones, j\'écris dans les siens. Il a voulu lire la colonie entière d\'un coup. Je l\'ai retenu. Je le retiens encore. Si vous lisez ceci, c\'est que la Corporation vous a envoyée. Alors vous savez ce qu\'ils veulent faire de moi.',

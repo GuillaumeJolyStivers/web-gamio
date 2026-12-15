@@ -31,11 +31,11 @@ export const RESEARCH: Research[] = [
   { id: 'filtres', branch: 'quarantaine', rank: 1, cost: 20, name: 'Filtres de grille', desc: 'Les messages ne sont plus altérés ; la contamination du Berceau recule d\'un stade.' },
   { id: 'purge', branch: 'quarantaine', rank: 2, cost: 45, name: 'Purge des conduits', desc: 'Le givre organique recule des grilles ; la contamination recule encore.' },
   { id: 'silence', branch: 'quarantaine', rank: 3, cost: 80, name: 'Silence', desc: 'Les échos cessent d\'apparaître dans le Berceau.' },
-  { id: 'confinement', branch: 'quarantaine', rank: 4, cost: 130, name: 'Confinement total', desc: 'Le Berceau est sain. Et la Dérive ne pourra plus remonter par la cuve.' },
+  { id: 'confinement', branch: 'quarantaine', rank: 4, cost: 130, name: 'Confinement total', desc: 'Le Berceau est sain. Et la Dérive ne pourra plus remonter par la cuve. Au fond du puits : un câble de l\'Auditeur en moins.' },
   { id: 'fragments', branch: 'lecture', rank: 1, cost: 20, name: 'Décodeur de fragments', desc: 'Le Cortex livre ses premières fiches. Codex : « Le porteur NX-7 ».' },
   { id: 'index', branch: 'lecture', rank: 2, cost: 45, name: 'Index Sand', desc: 'Une voix humaine dans le signal. Codex : « La laisse ».' },
   { id: 'correlation', branch: 'lecture', rank: 3, cost: 80, name: 'Corrélation', desc: 'Les ordres du siège recoupés avec le catalogue. Codex : « Le marché ».' },
-  { id: 'lecture', branch: 'lecture', rank: 4, cost: 130, name: 'Lecture complète', desc: 'Tout ce que le Cortex sait de Sand et de la Corporation. Codex : « La directive ».' },
+  { id: 'lecture', branch: 'lecture', rank: 4, cost: 130, name: 'Lecture complète', desc: 'Tout ce que le Cortex sait de Sand et de la Corporation. Codex : « La directive ». Au fond du puits : vous savez où frapper (Sand encaisse +25 %).' },
 ];
 
 export const laboFlag = (id: string) => `labo:${id}`;

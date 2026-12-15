@@ -30,6 +30,8 @@ export class PuitsSignal {
   beat = 0;
   /** Intensité de l'onde en cours (0–1). */
   wave = 0;
+  /** Cadence (finale : Sand accélère les ondes en phase 2). */
+  speed = 1;
   /** Impulsions comptées dans la salve en cours (0–64). */
   count = 0;
   private lastK = -1;
@@ -54,6 +56,7 @@ export class PuitsSignal {
     this.lastK = -1;
     this.radius = -1;
     this.extra = null;
+    this.speed = 1;
     this.beat = 0;
     this.wave = 0;
     this.count = 0;
@@ -78,7 +81,7 @@ export class PuitsSignal {
   update(dt: number) {
     if (!this.active) return;
     const g = this.g;
-    this.t += dt;
+    this.t += dt * this.speed;
     if (this.t >= CYCLE) {
       this.t -= CYCLE;
       this.lastK = -1;

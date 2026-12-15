@@ -227,4 +227,54 @@ const mission: SceneDef = {
   ]),
 };
 
-export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, mission, ...laboScenes];
+// ---------------------------------------------------------------- v3.0 : les deux fins (au Berceau)
+// Le début de chaque fin se joue au fond du puits (game/finale.ts) ; la suite ici, rejouable.
+
+const card = (id: Extract<Step, { t: 'card' }>['id'], caption: string, dur = 6.5): Step => ({ t: 'card', id, caption, dur });
+
+const finConsigne: SceneDef = {
+  id: 'fin:consigne', title: 'Fin — La consigne', replayable: true,
+  steps: () => [
+    { t: 'bars', on: true },
+    { t: 'fade', to: 1, dur: 0.3 },
+    { t: 'cam', to: tactWide, dur: 0.01 },
+    { t: 'fade', to: 0, dur: 0.9 },
+    { t: 'par', steps: [{ t: 'cam', to: tactVarn, dur: 4, ease: 'doux' }, say('varn', 'Actif récupéré. Bon travail.')] },
+    // Pell ne dit rien ; son pupitre s'éteint
+    { t: 'cam', to: pellClose, dur: 2.2, ease: 'doux' },
+    { t: 'sfx', id: 'servo', vol: 0.4 },
+    { t: 'wait', dur: 2.2 },
+    { t: 'fade', to: 1, dur: 1.6 },
+    card('flotte', 'Des années plus tard, les flottes de la Corporation quittent Thessa-IV.'),
+    card('commande', 'Des équipages tapent la même commande au même instant, sur des vaisseaux différents.'),
+    card('conseil', 'La salle du conseil. Les dirigeants de la Corporation, immobiles, les yeux ouverts. Au mur, la galaxie entièrement coloriée.', 7.5),
+    { t: 'par', steps: [card('arret', 'Plus rien ne bouge : les corps tenus par la Dérive s\'arrêtent, partout.', 7), say('intendance', 'Objectif atteint. Aucun objectif suivant.')] },
+    card('jungle', 'Silence. Des plantes envahissent les coursives.'),
+    card('insectes', '', 6),
+    { t: 'card', id: 'titre', text: 'L\'ère des insectes', dur: 5 },
+    { t: 'bars', on: false },
+    { t: 'fade', to: 0, dur: 1.2 },
+  ],
+};
+
+const finBien: SceneDef = {
+  id: 'fin:bien', title: 'Fin — Le bien commun', replayable: true,
+  steps: () => [
+    { t: 'bars', on: true },
+    { t: 'fade', to: 1, dur: 0.3 },
+    { t: 'cam', to: tactSide, dur: 0.01 },
+    { t: 'fade', to: 0, dur: 0.9 },
+    // le givre a reculé des grilles, les néons sont stables (la contamination est levée)
+    { t: 'par', steps: [{ t: 'cam', to: tactWide, dur: 4.5, ease: 'doux' }, say('varn', 'Programme suspendu. Toutes les matrices seront effacées.')] },
+    { t: 'par', steps: [{ t: 'cam', to: tactVarn, dur: 4.2, ease: 'doux' }, say('varn', 'Pell. 412 anomalies de matrice. Toutes à votre nom.')] },
+    { t: 'par', steps: [{ t: 'cam', to: pellClose, dur: 4, ease: 'doux' }, say('pell', 'J\'ai toujours eu une belle écriture.')] },
+    { t: 'fade', to: 1, dur: 1 },
+    card('agents', 'Des agents de la Corporation emmènent Pell.', 5),
+    { t: 'par', steps: [card('agents', 'Il se retourne vers la cuve.', 5), say('pell', 'Tu as bien fait, Réplique.')] },
+    card('tiroir', 'Le pupitre de Pell, éteint. Dans un tiroir, une puce étiquetée « sauvegarde — au cas où ».', 8),
+    { t: 'bars', on: false },
+    { t: 'fade', to: 0, dur: 1.2 },
+  ],
+};
+
+export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, mission, ...laboScenes, finConsigne, finBien];

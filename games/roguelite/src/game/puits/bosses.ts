@@ -5,11 +5,13 @@ import type { CiteKit } from '../enemyModels';
 // Échelle : centre de masse ≈ 3 m, point faible = tête, avancé vers +z. Le jeu lave ensuite les
 // couleurs vers l'os et le violet (ce sont des souvenirs lus).
 
-export const PUITS_BOSSES = new Set<string>(['ilunga', 'chantre', 'auditeur']);
+export const PUITS_BOSSES = new Set<string>(['ilunga', 'chantre', 'auditeur', 'sand', 'cable']);
 
 export function buildPuitsBoss(model: string, k: CiteKit) {
   if (model === 'ilunga') ilunga(k);
   else if (model === 'chantre') chantre(k);
+  else if (model === 'sand') sand(k);
+  else if (model === 'cable') cable(k);
   else auditeur(k);
 }
 
@@ -247,4 +249,96 @@ function auditeur(k: CiteKit) {
   void box;
   void sph;
   k.muzzle.position.set(0, 3.6, 2.0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Le Dr Aurèle Sand — le super-Cortex. Un torse encore humain au centre d'une masse de tissu et de
+// cristal, l'interface NX-7 incrustée dans le front ; des dizaines de câbles organiques jaillissent
+// du sol et plongent dans le puits : ce sont ses bras.
+function sand(k: CiteKit) {
+  const { THREE, mesh, box, sph, cyl, cone, oct, blob, tor, body, glowMat } = k;
+  const flesh = extraMat(k, 0x4a2a44, { rough: 0.9 });
+  const tissue = extraMat(k, 0x7a4a6a, { rough: 0.7 });
+  const skin = extraMat(k, 0xc8a898, { rough: 0.8 });
+  const crystal = extraMat(k, 0x1a1028, { rough: 0.2, emissive: 0x6050c0, opacity: 0.92 });
+  const metal = extraMat(k, 0x8a90a0, { rough: 0.35 });
+  const cableM = extraMat(k, 0x2a1c30, { rough: 0.7 });
+  const vein = extraMat(k, 0xffa8d0, { rough: 0.4, emissive: 0xc05090 });
+  // la masse : socle de tissu et de cristal, fondu dans l'îlot
+  const base = mesh(blob(2.4, 111), flesh, 0, 1.0, 0);
+  base.scale.set(1.25, 0.6, 1.2);
+  body.add(base);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    body.add(mesh(blob(0.9 + (i % 3) * 0.25, 112 + i), i % 2 ? tissue : flesh, Math.cos(a) * 2.2, 1.2 + (i % 2) * 0.5, Math.sin(a) * 2.0));
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.2;
+    body.add(mesh(cone(0.3, 2.0 + (i % 3) * 0.8, 4), crystal, Math.cos(a) * 2.6, 2.0, Math.sin(a) * 2.4 - 0.3, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5));
+  }
+  // le torse humain, émergeant de la masse, bras pris dans les câbles
+  const torso = mesh(cyl(0.48, 0.42, 1.3, 7), skin, 0, 3.1, 0.4);
+  torso.scale.set(1, 1, 0.7);
+  body.add(torso);
+  body.add(mesh(box(1.1, 0.25, 0.5), skin, 0, 3.75, 0.4));
+  for (let i = 0; i < 4; i++) body.add(mesh(box(0.7, 0.04, 0.05), vein, 0, 2.7 + i * 0.18, 0.72, 0, 0, (i % 2 ? 1 : -1) * 0.2));
+  body.add(mesh(cyl(0.14, 0.16, 0.3, 6), skin, 0, 4.0, 0.42));
+  const head = mesh(blob(0.34, 121), skin, 0, 4.4, 0.48);
+  head.scale.set(0.85, 1.05, 0.95);
+  body.add(head);
+  // l'interface NX-7 : couronne de métal et d'électrodes incrustée dans le front, qui luit
+  body.add(mesh(tor(0.3, 0.05, Math.PI * 1.2), metal, 0, 4.62, 0.5, 0.2, 0, Math.PI * -0.1));
+  body.add(mesh(box(0.34, 0.08, 0.08), glowMat, 0, 4.58, 0.8));
+  for (let i = 0; i < 5; i++) body.add(mesh(cyl(0.015, 0.015, 0.6, 3), metal, (i - 2) * 0.1, 4.95, 0.4 - Math.abs(i - 2) * 0.04, -0.4, 0, (i - 2) * 0.2));
+  // yeux fermés, une larme de lumière
+  body.add(mesh(box(0.22, 0.03, 0.03), crystal, 0, 4.42, 0.8));
+  // bras : avalés par des câbles à hauteur des coudes (animés : ils se tendent)
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group();
+    a.position.set(s * 0.6, 3.6, 0.4);
+    a.add(mesh(cyl(0.11, 0.1, 0.9, 5), skin, s * 0.3, -0.25, 0.1, 0, 0, s * 1.0));
+    a.add(mesh(cyl(0.16, 0.28, 2.6, 5), cableM, s * 1.6, -0.9, 0.4, 0.3, 0, s * 1.2));
+    a.add(mesh(sph(0.12, 4, 3), vein, s * 0.75, -0.45, 0.2));
+    body.add(a);
+    k.arms.push(a);
+  }
+  // les câbles : quatorze faisceaux fins qui jaillissent de la masse, ras du sol, et plongent vers le
+  // vide ; aucun devant le torse (on doit voir l'homme) (animés)
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + 0.31;
+    if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.5) continue;
+    const g = new THREE.Group();
+    g.position.set(Math.cos(a) * 2.2, 0.9, Math.sin(a) * 2.0);
+    g.rotation.y = -a + Math.PI / 2;
+    const up = 0.9 + (i % 3) * 0.6;
+    const pts = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, up, 1.2),
+      new THREE.Vector3(0, up * 0.5, 3.0),
+      new THREE.Vector3(0, -1.2, 6.5),
+      new THREE.Vector3(0, -16, 10),
+    ];
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 22, 0.1 + (i % 3) * 0.05, 5, false);
+    g.add(new THREE.Mesh(tube, i % 4 === 0 ? vein : cableM));
+    g.add(mesh(oct(0.1), glowMat, 0, up * 0.9, 1.4));
+    body.add(g);
+    if (i % 2 === 0) k.legs.push(g);
+  }
+  void tor;
+  k.muzzle.position.set(0, 3.6, 1.5);
+}
+
+// Câble de l'Auditeur (phase 3 de la finale) : un faisceau de nerfs qui sort du vide et tient la bête.
+// Le couper affaiblit le lien entre Sand et ce qui reste de l'Auditeur.
+function cable(k: CiteKit) {
+  const { THREE, mesh, cyl, oct, blob, body, glowMat } = k;
+  const nerve = extraMat(k, 0xd8a0b8, { rough: 0.6, emissive: 0x803060 });
+  const cableM = extraMat(k, 0x2a1c30, { rough: 0.7 });
+  const pts = [new THREE.Vector3(0, -12, -3), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.3, 2.5, 0.2), new THREE.Vector3(-0.2, 4.6, 0), new THREE.Vector3(0, 5.2, -1.5)];
+  body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.55, 6, false), cableM));
+  for (let i = 0; i < 4; i++) body.add(mesh(cyl(0.6, 0.6, 0.12, 6), nerve, 0, 0.8 + i * 1.0, 0.05));
+  const knot = mesh(blob(0.75, 131), nerve, 0, 3.6, 0.1);
+  body.add(knot);
+  body.add(mesh(oct(0.35), glowMat, 0, 3.6, 0.6));
+  k.muzzle.position.set(0, 3.6, 0.8);
 }

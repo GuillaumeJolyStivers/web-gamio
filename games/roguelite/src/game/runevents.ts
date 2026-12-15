@@ -530,7 +530,7 @@ export class RunEvents {
       if (Math.hypot(p.pos.x - it.x, p.pos.z - it.z) < 2.2) this.near = it;
     }
     const hub = g.berceau?.near ?? null;
-    const mis = !hub ? g.mission.near() : null;
+    const mis = !hub ? g.finale.near() ?? g.mission.near() : null;
     if (mis) this.near = null;
     const zip = !this.near && !hub && !mis && !g.zip.ride ? g.zip.padNear(p.pos.x, p.pos.z) : null;
     const wpk = !this.near && !hub && !zip && g.arsenal.secondary ? g.loot.nearWeapon() : null;

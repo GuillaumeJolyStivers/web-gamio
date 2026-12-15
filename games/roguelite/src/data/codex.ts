@@ -273,3 +273,15 @@ export const ARTIFACT_LORE: Record<string, string> = {
   pile: 'Une pile expérimentale de la Corporation. Elle ne devrait plus fonctionner. Elle fonctionne mieux.',
   larme: 'Une perle translucide tombée de l\'œil de la Matrone. Elle se nourrit de la mort qui l\'entoure.',
 };
+
+/**
+ * v3.0 — indices de Pell : des notes ajoutées aux fiches existantes, signées « — P. ». Le codex est son
+ * œuvre : chaque entrée est un souvenir qu'il glisse dans la matrice des Répliques (drapeau « v3 »).
+ */
+export const PELL_NOTES: Record<string, string> = {
+  'boss:docker': 'Les gravures de TH4-0 ne sont pas décoratives. Ce sont des instructions. Je n\'ai pas réussi à les lire. Elles, si. — P.',
+  'boss:matrone': 'La Matrone pondait plus vite que nos cuves n\'impriment. J\'ai vérifié. Deux fois. Ne le répète pas à la Superviseure. — P.',
+  'colonie:rusher': 'Ils se battaient entre eux, pas contre nous. Retiens ça, ça servira plus bas. — P.',
+  'cite:healer': 'Il chante faux. Un temps de retard. Comme quelqu\'un qui chanterait contre. — P.',
+  'boss:archiviste': 'Celui-là, je l\'ai appelé Archiviste pour lui éviter de se sentir un numéro. On a ça en commun, toi et lui. — P.',
+};

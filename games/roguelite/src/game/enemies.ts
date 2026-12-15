@@ -91,6 +91,7 @@ const BOSS_FIT: Record<string, Partial<KindDef>> = {
   ilunga: { bodyY: 3.0, bodyR: 0.9, headY: 4.1, headR: 0.4, headF: 0.1, radius: 1.6 },
   chantre: { bodyY: 3.6, bodyR: 1.1, headY: 6.35, headR: 0.55, headF: 0.3, radius: 1.8 },
   auditeur: { bodyY: 3.2, bodyR: 2.3, headY: 3.6, headR: 0.8, headF: 1.4, radius: 2.4 },
+  sand: { bodyY: 3.1, bodyR: 1.3, headY: 4.4, headR: 0.42, headF: 0.5, radius: 2.6 },
 };
 
 export type Affix = 'blinde' | 'rapide' | 'volatile' | 'regen' | 'miroir';
@@ -110,6 +111,16 @@ const ARSENAL: { name: string; color: string; patterns: BossPattern[] }[] = [
   { name: 'Spectre', color: '#ff2e88', patterns: ['snipe', 'dash', 'snipe', 'fan'] },
   { name: 'Ingénieur', color: '#ffae35', patterns: ['drones', 'homing', 'strike', 'homing'] },
   { name: 'Juggernaut', color: '#9dff3a', patterns: ['charge', 'quake', 'blades', 'charge'] },
+];
+
+/**
+ * Le Dr Sand (finale du Puits) : schémas par phase. 1 — les câbles (fouets, empalements, saisies, et
+ * des attaques d'hôtes lues dans la Dérive) ; 2 — le contre-piratage ; 3 — l'Auditeur se réveille.
+ */
+const SAND_PATTERNS: BossPattern[][] = [
+  ['whip', 'impale', 'grab', 'roots', 'whip', 'burst', 'impale'],
+  ['hack', 'impale', 'chorus', 'whip', 'grab', 'spiral', 'hack', 'impale'],
+  ['thrash', 'impale', 'whip', 'grab', 'chorus', 'quake', 'impale'],
 ];
 
 /** PV des boss : +400 % (×5) par rapport au gabarit d'origine. */
@@ -137,6 +148,10 @@ const PAT_FIT: Record<BossPattern, { near: number; mid: number; far: number; are
   roots: { near: 1, mid: 1.8, far: 1.6, area: true },
   chorus: { near: 1.4, mid: 1.4, far: 1.4, area: true },
   thrash: { near: 1.6, mid: 1.6, far: 1.2, area: true },
+  whip: { near: 2.2, mid: 1.6, far: 0.4, area: true },
+  impale: { near: 1.2, mid: 1.6, far: 1.6, area: true },
+  grab: { near: 0.4, mid: 1.6, far: 2.2 },
+  hack: { near: 1, mid: 1, far: 1, area: true },
   snipe: { near: 0.3, mid: 1.4, far: 2.6 },
   quake: { near: 2.2, mid: 1.6, far: 0.8, area: true },
   strike: { near: 1, mid: 1.6, far: 2, area: true },
@@ -176,6 +191,8 @@ export interface EnemyCtx {
   /** Puits : enveloppe de l'impulsion du signal (0–1), et onde dirigée depuis un point (le Chantre). */
   signalBeat?(): number;
   signalWave?(x: number, z: number): void;
+  /** Finale : contre-piratage de Sand (brouillage, drones retournés), pendant `dur` s. */
+  hack?(e: Enemy, dur: number): void;
   /** Message court à l'écran (changement de classe de R-0001…). */
   announce?(text: string, color: string): void;
   /** Soigne les alliés dans un rayon (soigneur), d'une fraction de leurs PV max ; renvoie le nombre d'alliés soignés. */
@@ -273,6 +290,11 @@ export class Enemy {
   private armT = 9;
   /** Le Chantre : attente de l'impulsion suivante avant de frapper. */
   private beatWait = 0;
+  /** Multiplicateur des dégâts reçus (finale : Sand protégé par les câbles de l'Auditeur). */
+  dmgTaken = 1;
+  /** Finale : câble de l'Auditeur (cible fixe ; la bête frappe autour de lui). */
+  anchor = false;
+  private anchorT = 2 + Math.random() * 3;
   private summonCd = 0;
   private noLosT = 0;
   private strafeFlip = 2;
@@ -438,6 +460,10 @@ export class Enemy {
       if (this.signalT === 0) this.signalEnd();
     }
 
+    if (this.anchor) {
+      this.updateAnchor(ctx);
+      return;
+    }
     const toP = tmpV.set(ctx.player.x - this.pos.x, 0, ctx.player.z - this.pos.z);
     const dist = toP.length();
     this.lastDist = dist;
@@ -1055,6 +1081,12 @@ export class Enemy {
     if (this.windT > 0) {
       this.windT -= dt;
       this.attackT = Math.max(0, this.windT); // halo de charge (et côté invités)
+      if (this.windPat === 'grab') {
+        // un câble se tend vers le joueur (télégraphie de la saisie)
+        const from = new THREE.Vector3();
+        this.model.muzzle.getWorldPosition(from);
+        ctx.beam(from, new THREE.Vector3(ctx.player.x, ctx.player.y - 0.6, ctx.player.z), this.shotColor, this.windT < 0.25 ? 0.12 : 0.04, 0.05);
+      }
       if (this.windPat === 'snipe') {
         // ligne de visée vers la position anticipée
         const from = new THREE.Vector3();
@@ -1088,7 +1120,9 @@ export class Enemy {
       this.beatWait = 0;
     }
     const speedUp = 1 - this.phase * 0.18;
-    const seq = this.bossDef?.id === 'premiere' ? ARSENAL[this.armK].patterns : this.bossDef?.patterns ?? BOSS_PATTERNS[style];
+    const seq = this.bossDef?.id === 'premiere' ? ARSENAL[this.armK].patterns
+      : this.bossDef?.id === 'sand' ? SAND_PATTERNS[this.phase]
+        : this.bossDef?.patterns ?? BOSS_PATTERNS[style];
     let pat = this.choosePattern(seq, dist);
     if (pat === 'burst' && this.bossDef?.model === 'matrone' && this.phase > 0) pat = 'charge';
     this.recent.unshift(pat);
@@ -1137,6 +1171,15 @@ export class Enemy {
   /** Déclenchement après la télégraphie (charge, ruée, tir précis). */
   private release(ctx: EnemyCtx, dist: number) {
     const pat = this.windPat;
+    if (pat === 'grab') {
+      // la saisie : le câble tire le joueur vers Sand, puis un coup au point d'arrivée
+      this.windPat = null;
+      if (this.hasLos) {
+        ctx.knock(this, -Math.min(22, 6 + dist * 0.6));
+        ctx.blast(this.pos.x + (ctx.player.x - this.pos.x) * 0.45, this.pos.z + (ctx.player.z - this.pos.z) * 0.45, 3, 0.55, this.dmg * 1.2, this.shotColor, this.name);
+      }
+      return;
+    }
     if (pat === 'charge' || pat === 'dash') {
       // vise là où sera le joueur
       const lead = pat === 'dash' ? 0.45 : 0.3;
@@ -1415,6 +1458,35 @@ export class Enemy {
         this.patternT = (4.6 - this.phase * 0.6) * speedUp;
         break;
       }
+      case 'whip': {
+        // fouet de câbles : un arc d'impacts devant Sand, du plus proche au plus loin
+        const base = Math.atan2(ctx.player.x - this.pos.x, ctx.player.z - this.pos.z);
+        const span = 1.0 + this.phase * 0.35;
+        for (let r = 4; r <= 15; r += 2.2)
+          for (let a = -span; a <= span; a += 0.22 * (8 / r)) {
+            ctx.blast(this.pos.x + Math.sin(base + a) * r, this.pos.z + Math.cos(base + a) * r, 1.5, 0.6 + r * 0.035, this.dmg, this.shotColor, this.name);
+          }
+        this.patternT = 2.4 * speedUp;
+        break;
+      }
+      case 'impale': {
+        // empalements : des câbles jaillissent sous le joueur, trois fois de suite, en le suivant
+        for (let k = 0; k < 3 + this.phase; k++) {
+          const t = 0.8 + k * 0.45;
+          ctx.blast(ctx.player.x + this.pVel.x * t * 0.7, ctx.player.z + this.pVel.z * t * 0.7, 1.9, t, this.dmg * 1.25, this.shotColor, this.name);
+        }
+        this.patternT = 2.6 * speedUp;
+        break;
+      }
+      case 'grab':
+        this.windT = 0.9 - this.phase * 0.12;
+        this.windPat = 'grab';
+        this.patternT = 2.4 * speedUp;
+        break;
+      case 'hack':
+        ctx.hack?.(this, 5 + this.phase);
+        this.patternT = 2.2 * speedUp;
+        break;
       case 'burrow':
         this.burrowT = 2.0;
         {
@@ -1473,6 +1545,26 @@ export class Enemy {
     this.speed /= 1.2;
   }
 
+  /** Câble de l'Auditeur : immobile, il se tord ; la bête frappe au hasard autour de lui. */
+  private updateAnchor(ctx: EnemyCtx) {
+    const dt = ctx.dt;
+    const m = this.model;
+    for (const l of m.legs) l.rotation.x = Math.sin(this.animT * 2 + this.id) * 0.15;
+    m.body.rotation.z = Math.sin(this.animT * 1.3 + this.id) * 0.06 + (this.twitch > 0 ? Math.sin(this.twitch * 80) * this.twitch : 0);
+    if (this.twitch > 0) this.twitch = Math.max(0, this.twitch - dt);
+    m.root.position.set(this.pos.x, this.pos.y, this.pos.z);
+    m.glowMat.color.copy(this.shotColor).multiplyScalar(0.6 + 0.4 * Math.sin(this.animT * 5));
+    this.anchorT -= dt;
+    if (this.anchorT <= 0) {
+      this.anchorT = 5 + Math.random() * 3;
+      for (let k = 0; k < 6; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 3 + Math.random() * 9;
+        ctx.blast(this.pos.x + Math.cos(a) * r, this.pos.z + Math.sin(a) * r, 2.0, 1.0 + Math.random() * 0.8, this.dmg, this.shotColor, this.name, true);
+      }
+    }
+  }
+
   /** Le bouclier absorbe un tir ; il se brise quand sa résistance tombe à zéro. */
   hitShield(dmg: number): boolean {
     this.shieldHp -= dmg;
@@ -1497,6 +1589,7 @@ export class Enemy {
   }
 
   takeHit(amount: number, knock?: THREE.Vector3) {
+    amount *= this.dmgTaken;
     this.sinceHit = 0;
     if (this.kind === 'boss') this.recentDmg += amount;
     this.hp -= amount;

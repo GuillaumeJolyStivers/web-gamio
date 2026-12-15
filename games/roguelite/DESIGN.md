@@ -406,7 +406,34 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
       faible), **enchaînée** à l'îlot par cinq câbles qui plongent dans le puits (immobile). **Salves
       aveugles** : impacts au hasard tout autour (Lus compris) et un sur le joueur, puis un silence de 3 à
       4,6 s.
-    - *Le Dr Sand* (25) : modèle et combat provisoires jusqu'à la finale (étape 5).
+    - *Le Dr Sand* (25) : la finale, ci-dessous.
+  - **La finale** (`game/finale.ts`, solo uniquement ; en coopération Sand tombe comme un hôte ordinaire) :
+    - *Arrivée* : le paquetage révèle la charge de Pell (« au cas où — P. ») ; à 34 m de l'îlot, Sand parle
+      (« Encore une. Ils impriment plus vite que je ne lis. »).
+    - *Phase 1, les câbles* : fouets (arc d'impacts), empalements (trois à cinq, sous les pas du joueur),
+      saisies (un câble se tend 0,9 s, puis tire le joueur vers lui et frappe), et des attaques d'hôtes lues
+      (racines…). Sand est immobile au centre de l'îlot.
+    - *Phase 2, le contre-piratage* : l'interface se brouille (HUD décalé, mini-carte éteinte) et deux drones
+      lus surgissent à côté du joueur ; les ondes du signal s'accélèrent (×1,6). La recherche **Accord** en
+      protège entièrement.
+    - *Phase 3, l'Auditeur se réveille* : quatre **câbles de l'Auditeur** (trois avec Confinement total)
+      remontent du vide sur l'anneau extérieur ; tant qu'il en reste un, Sand ne prend que 25 % des dégâts, et
+      la bête frappe au hasard autour d'eux. Signal ×1,9. **Lecture complète** : Sand prend +25 %.
+    - *Le choix* : Sand à zéro ne meurt pas. Scène du canal partagé (Sand, Varn, Pell), puis deux repères
+      devant le corps : **Prélever** (ordre de Varn, harnais bleu) ou **Détruire** (la charge de Pell,
+      ambre). La sortie reste fermée tant que le choix n'est pas fait.
+    - *Les deux fins*, en deux temps (au fond du puits, puis au Berceau, rejouables depuis les archives) :
+      « La consigne » (le corps remonte ; Varn : « Actif récupéré » ; cartons : flottes, commande, conseil,
+      corps arrêtés, coursives envahies, insectes sur une coque de Kessler-9, « L'ère des insectes ») et
+      « Le bien commun » (trois bips, « Merci… la berceuse est finie », le signal se tait ; au Berceau la
+      contamination est levée pour de bon, Varn découvre les 412 anomalies, des agents emmènent Pell, la puce
+      « sauvegarde — au cas où »). Drapeaux `fin:consigne`, `fin:bien`. Le jeu continue après la fin.
+    - *Cartons* (`game/cards.ts`, étape de cinématique `card`) : illustrations peintes au canevas en gros
+      pixels, lent zoom, légende.
+  - **Indices de Pell** : notes « — P. » dans cinq fiches du codex (les gravures de TH4-0, la Matrone…),
+    journal d'entretien de la cuve au laboratoire après la première séance (écritures hors protocole entre
+    3 h et 4 h, sous l'identifiant P.), la charge dans le paquetage, l'écho R-0112 et le graffiti des
+    étages 21 à 24.
   - **Textes** : 9 journaux de terminal, 6 échos (R-0112 aux étages 11–15), inscriptions (« CE QUE PELL T'A
     DONNÉ, GARDE-LE » aux étages 21–24), retours de mort propres au Puits (l'Intendance « corrige une
     anomalie », Pell : « Corrigée. Si on veut. »), scène « La nouvelle mission » après la finale de la Cité.

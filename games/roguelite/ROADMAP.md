@@ -712,8 +712,13 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
   aveugles d'une bête enchaînée). Testé (Playwright) : rendu des quatre hôtes, chaque schéma déclenché,
   l'Auditeur immobile. Bot (équipement cité:25) : R-0001 en 68 s, Mara en 183 s, le Chantre en 203 s, l'Auditeur en
   223 s (équilibrage à l'étape 6).
-- [ ] Étape 5 — Finale : Sand en trois phases, le choix, les deux fins, Accord, indices de Pell (codex
-  « — P. », journal de cuve, paquetage).
+- [x] **Étape 5 — Finale** (drapeau `v3`) : Sand en trois phases (câbles ; contre-piratage et signal
+  accéléré ; câbles de l'Auditeur à couper), le choix par un geste devant le corps, les deux fins (au fond
+  du puits puis au Berceau, cartons illustrés), Accord / Confinement total / Lecture complète comme clés
+  de la descente, indices de Pell (codex « — P. », journal de cuve, paquetage). Testé (Playwright) : les
+  deux fins de bout en bout (phases, piratage, câbles, choix, scènes, drapeaux, Berceau guéri après « Le
+  bien commun »), sans erreur. Bot (équipement cité:25) : Sand encore à 24 % après 7 min (le bot ne vise
+  pas les câbles de l'Auditeur) : à reprendre à l'équilibrage.
 - [ ] Étape 6 — Intégration : équilibrage par palier étendu au Puits (paliers.json), coop, mise en ligne.
 
 ---

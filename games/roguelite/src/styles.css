@@ -538,3 +538,25 @@ body.cine-on #hud, body.cine-on #touch, body.cine-on #crosshair, body.cine-on #p
 .signal-meter.warn { color: #ffd0e8; box-shadow: 0 0 12px rgba(255, 122, 184, 0.45); }
 .signal-meter.wave { color: #fff; background: rgba(120, 60, 160, 0.7); box-shadow: 0 0 18px rgba(184, 160, 255, 0.8); }
 @media (max-width: 760px) { .signal-meter { top: 52px; font-size: 10px; } .signal-meter .sm-bar { width: 80px; } }
+
+/* Finale v3.0 : cartons illustrés des fins (canevas en gros pixels, lent zoom, légende) */
+#cine .cine-card { position: absolute; inset: 0; background: #000; display: none; align-items: center; justify-content: center; flex-direction: column; overflow: hidden; z-index: 1; }
+#cine .cine-card.on { display: flex; }
+#cine .cine-card canvas { width: min(100vw, 177.7vh); height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; animation: card-zoom var(--dur, 6s) linear both; }
+#cine .cine-card p { position: absolute; left: 0; right: 0; top: 8%; margin: 0 auto; max-width: 760px; padding: 0 16px; text-align: center; color: #e8dcff; font: 500 clamp(14px, 2.2vw, 20px)/1.45 ui-serif, Georgia, serif; text-shadow: 0 2px 6px #000; letter-spacing: 0.02em; }
+#cine .cine-card p:empty { display: none; }
+@keyframes card-zoom { from { transform: scale(1); opacity: 0; } 8% { opacity: 1; } to { transform: scale(1.08); opacity: 1; } }
+#cine .cine-sub { z-index: 2; }
+#cine .cine-skip { z-index: 3; }
+
+/* Finale v3.0 : interface brouillée par le contre-piratage de Sand */
+#hud.hacked { animation: hud-hack 0.18s steps(2) infinite; filter: hue-rotate(220deg) saturate(2.2); }
+#hud.hacked .minimap, #hud.hacked canvas { opacity: 0.25; }
+@keyframes hud-hack { 0% { transform: translate(0, 0); } 50% { transform: translate(-3px, 2px) skewX(2deg); } 100% { transform: translate(2px, -1px); } }
+
+/* v3.0 : notes de Pell dans le codex, journal de la cuve au laboratoire */
+.beast .pell-note { color: #ffc27a; font-style: italic; border-left: 2px solid #ffc27a; padding-left: 8px; margin-top: 6px; }
+.labo-journal { margin: 10px 0; padding: 8px 12px; border: 1px solid rgba(255, 194, 122, 0.35); background: rgba(40, 28, 12, 0.35); font: 12px/1.5 var(--mono); color: #e8d8c0; }
+.labo-journal summary { cursor: pointer; color: #ffc27a; }
+.labo-journal p { margin: 4px 0; }
+#cine .cine-card p { background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0) 75%); padding: 10px 24px; }

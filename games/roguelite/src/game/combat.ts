@@ -469,6 +469,7 @@ export class Combat {
     if (e.kind === 'boss') {
       this.onBossKilled(e);
       this.g.mission.onBossKilled(e);
+      this.g.finale.onSandDown(e);
       this.g.onHostDown(e);
     }
     this.markDrops(e, before);
@@ -523,7 +524,8 @@ export class Combat {
         saveMeta(meta);
         setTimeout(() => {
           const g = this.g;
-          if (g.state !== 'playing') {
+          // Sand : pas de terminal par-dessus la scène du choix ; l'archive va au codex
+          if (g.state !== 'playing' || bd.id === 'sand') {
             g.hud.notify(`<b>Archive récupérée :</b> ${bd.archive.title} (codex)`, g.zone.neon2, 5);
             return;
           }
