@@ -810,7 +810,9 @@ Version courte de corrections, après des parties sur la 3.0.
     contexte audio suspendu. Correctifs envisagés : **canaux séparés** (armes, ennemis, impacts, voix,
     musique, interface) avec chacun son volume, son plafond de voix simultanées et une priorité (les sons
     lointains ou répétés cèdent la place), garde-fous sur les positions, et surveillance qui relance le son
-    s'il se coupe. Reproduire d'abord avec l'atelier de test (combats chargés, vitesse ×4).
+    s'il se coupe. Constaté par l'utilisateur **pendant le combat contre Sand** (finale du Puits : câbles,
+    piratage, signal accéléré, câbles de l'Auditeur) : reproduire d'abord là avec l'atelier de test (Puits,
+    étage 25, phases 1 à 3), puis sur d'autres combats chargés.
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
