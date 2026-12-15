@@ -15,6 +15,9 @@ import type { Game } from './game';
 // par un geste, devant le corps. Chaque fin se joue en deux temps : au fond du puits, puis au Berceau
 // (scènes « fin:consigne » et « fin:bien », rejouables depuis les archives).
 //
+// En coopération (étape 6) : le choix revient à l'hôte, ou, si l'hôte l'a réglé ainsi dans le salon, au
+// vote de toute l'équipe (majorité ; en cas d'égalité, le vote de l'hôte l'emporte).
+//
 // Les dernières recherches du laboratoire sont « la clé de la descente » : Accord (pas de piratage),
 // Confinement total (moins de câbles de l'Auditeur), Lecture complète (Sand prend +25 % de dégâts).
 
@@ -35,6 +38,11 @@ export class Finale {
   private hackT = 0;
   private hackSeen = false;
   private noteT = 0;
+  /** Fin en cours (scènes) : pas de bandeau « liaison perdue » si l'hôte part avant nous. */
+  ending = false;
+  /** Coopération, vote : votes reçus (hôte), mon vote, dernier décompte affiché. */
+  private votes = new Map<number, Ending>();
+  private myVote: Ending | null = null;
 
   constructor(private g: Game) {}
 
@@ -49,17 +57,33 @@ export class Finale {
     this.choice = 'none';
     this.introDone = false;
     this.active = false;
+    this.armed = false;
+    this.ending = false;
+    this.sceneT = -1;
+    this.votes.clear();
+    this.myVote = null;
     this.hackT = 0;
     document.getElementById('hud')?.classList.remove('hacked');
   }
 
-  /** Étage chargé : la finale n'existe qu'en solo, au Puits, à l'étage 25, avec le drapeau v3. */
+  /** Étage chargé : la finale se joue au Puits, à l'étage 25, avec le drapeau v3 (seul ou en équipe). */
   setup() {
     const g = this.g;
     const run = g.run;
     this.clear();
-    const sand = g.boss?.bossDef?.id === 'sand' ? g.boss : null;
-    if (!feature('v3') || !run || run.hub || run.zone !== 'puits' || !sand || g.coop.active) return;
+    if (!feature('v3') || !run || run.hub || run.zone !== 'puits' || run.floor !== 25) return;
+    // en équipe, l'invité reçoit les ennemis de l'hôte après le chargement : Sand est cherché en continu
+    this.armed = true;
+    this.findSand();
+  }
+
+  private armed = false;
+
+  private findSand() {
+    const g = this.g;
+    const sand = g.boss?.bossDef?.id === 'sand' ? g.boss : g.enemies.find(e => e.bossDef?.id === 'sand') ?? null;
+    if (!sand) return;
+    this.armed = false;
     this.active = true;
     this.sand = sand;
     // le paquetage : la charge de Pell (indice), quelques secondes après l'arrivée
@@ -71,8 +95,17 @@ export class Finale {
     if (this.choice !== 'pending' || !this.body || this.g.state !== 'playing') return null;
     const p = this.g.p.pos;
     const b = this.body;
+    const coop = this.g.coop;
     for (const s of this.spots()) {
       if (Math.hypot(p.x - s.x, p.z - s.z) > 2.6) continue;
+      // équipe, choix de l'hôte : les invités regardent
+      if (coop.active && !coop.vote && coop.isGuest) return { label: 'Le choix revient à l\'hôte de la partie', use: () => this.g.hud.notify('L\'hôte décide', '#b8a0ff', 2) };
+      if (coop.active && coop.vote) {
+        const mine = this.myVote === s.kind ? ' ✓' : '';
+        return s.kind === 'consigne'
+          ? { label: `Voter : prélever le corps${mine}`, use: () => this.choose('consigne') }
+          : { label: `Voter : détruire le corps${mine}`, use: () => this.choose('bien') };
+      }
       return s.kind === 'consigne'
         ? { label: 'Prélever le corps de Sand (ordre de Varn)', use: () => this.choose('consigne') }
         : { label: 'Poser la charge de Pell et détruire le corps', use: () => this.choose('bien') };
@@ -90,6 +123,7 @@ export class Finale {
   }
 
   update(dt: number) {
+    if (this.armed) this.findSand();
     if (!this.active) return;
     const g = this.g;
     if (this.noteT > 0 && (this.noteT -= dt) <= 0)
@@ -105,7 +139,15 @@ export class Finale {
       const tied = this.anchors.some(a => !a.dead);
       s.dmgTaken = (tied ? 0.25 : 1) * (hasResearch(g.meta, 'lecture') ? 1.25 : 1);
     }
+    if (this.sceneT > 0 && (this.sceneT -= dt) <= 0) this.sceneT = 0;
+    if (this.sceneT === 0 && this.choice === 'none' && g.state === 'playing') {
+      this.sceneT = -1;
+      this.startChoiceScene();
+    }
     if (this.hackT > 0 && (this.hackT -= dt) <= 0) document.getElementById('hud')?.classList.remove('hacked');
+    // vote en équipe : un joueur parti ne bloque pas la décision
+    const c = g.coop;
+    if (this.choice === 'pending' && c.active && c.vote && c.isHost && this.votes.size && this.votes.size >= c.players.size + 1) this.tally();
     // corps immobilisé : il respire ; prélevé, il remonte dans le puits
     const b = this.body;
     if (b) {
@@ -121,8 +163,9 @@ export class Finale {
   }
 
   /** Changement de phase de Sand (appelé par la partie). */
-  onPhase(e: Enemy, phase: number) {
-    if (!this.active || e !== this.sand) return;
+  onPhase(e: Enemy | null, phase: number) {
+    // e = null : annonce de l'hôte reçue par un invité (pas de câbles créés de son côté)
+    if (!this.active || (e && e !== this.sand)) return;
     const g = this.g;
     if (phase === 1) {
       // le contre-piratage : les ondes du signal s'accélèrent
@@ -130,15 +173,17 @@ export class Finale {
     } else if (phase === 2) {
       // l'Auditeur se réveille : ses câbles remontent du vide autour de l'arène
       g.signal.speed = 1.9;
-      this.spawnAnchors();
+      if (!g.coop.isGuest) this.spawnAnchors();
       setTimeout(() => g.hud.transmit('Pell', 'Les câbles ! Coupe ce qui le relie à la bête, sinon tu ne l\'entameras pas !', '#ffc27a', 7), 2500);
     }
   }
 
   /** Contre-piratage : interface brouillée, drones retournés contre la Réplique. L'Accord l'en empêche. */
-  hack(e: Enemy, dur: number) {
+  hack(e: Enemy | null, dur: number) {
     const g = this.g;
-    if (!this.active || e !== this.sand) return;
+    if (!this.active || (e && e !== this.sand)) return;
+    // en équipe : chacun subit le piratage sur son propre équipement (et son propre Accord le protège)
+    if (e && g.coop.active && g.coop.isHost) g.coop.sendAll({ t: 'hack', d: dur });
     if (hasResearch(g.meta, 'accord')) {
       g.hud.notify('<b>Accord</b> : le piratage glisse sur votre équipement', '#b8a0ff', 2.5);
       return;
@@ -150,7 +195,8 @@ export class Finale {
     this.hackT = dur;
     document.getElementById('hud')?.classList.add('hacked');
     audio.play('shieldBreak', 0.5);
-    // « tes » drones : deux drones lus surgissent à côté de la Réplique
+    // « tes » drones : deux drones lus surgissent à côté de la Réplique (créés par l'hôte)
+    if (g.coop.isGuest) return;
     const p = g.p.pos;
     for (let k = 0; k < 2; k++) {
       const a = g.p.yaw + (k ? 1 : -1) * 1.2;
@@ -165,13 +211,24 @@ export class Finale {
     for (const a of this.anchors) if (!a.dead) a.takeHit(a.hp + 1);
     this.body = this.buildBody(e.pos.x, e.pos.z);
     g.hud.setObjective('Sand est immobilisé');
-    setTimeout(() => {
-      if (!this.active || g.state !== 'playing') return;
+    this.sceneT = 2.4;
+  }
+
+  /** Délai avant la scène du choix (elle attend la fin d'une autre scène ou d'un menu). */
+  private sceneT = -1;
+
+  private startChoiceScene() {
+    const g = this.g;
+    {
       g.cine.play(this.choiceScene(), () => {
+        if (this.choice === 'done') return;
         this.choice = 'pending';
-        g.hud.setObjective('Choisir : prélever le corps, ou le détruire');
+        const c = g.coop;
+        g.hud.setObjective(!c.active ? 'Choisir : prélever le corps, ou le détruire'
+          : c.vote ? 'Voter : prélever le corps, ou le détruire (majorité ; égalité : l\'hôte)'
+            : c.isHost ? 'Vous êtes l\'hôte : à vous de choisir' : 'L\'hôte de la partie choisit');
       });
-    }, 2400);
+    }
   }
 
   // ---------------------------------------------------------------- scènes du fond du puits
@@ -212,10 +269,62 @@ export class Finale {
     return { id: 'finale:choix', title: 'Le choix', steps: () => steps };
   }
 
+  /** Geste devant le corps : décision (seul, ou hôte), ou vote (équipe en mode démocratique). */
   private choose(kind: Ending) {
     const g = this.g;
-    if (this.choice !== 'pending' || !this.body) return;
+    const c = g.coop;
+    if (this.choice !== 'pending') return;
+    if (!c.active) return this.resolve(kind);
+    if (!c.vote) {
+      if (!c.isHost) return;
+      c.sendAll({ t: 'fin', e: kind });
+      return this.resolve(kind);
+    }
+    this.myVote = kind;
+    audio.play('ui', 0.6);
+    g.hud.notify(`Vote enregistré : ${kind === 'consigne' ? 'prélever' : 'détruire'}`, '#b8a0ff', 2);
+    if (c.isHost) this.onVote(0, kind);
+    else c.send(0, { t: 'vote', e: kind });
+  }
+
+  /** Hôte : un vote arrive (0 = l'hôte). Quand toute l'équipe a voté, la majorité décide. */
+  onVote(id: number, kind: Ending) {
+    const c = this.g.coop;
+    if (!c.isHost || this.choice === 'done') return;
+    this.votes.set(id, kind);
+    this.tally();
+  }
+
+  private tally() {
+    const g = this.g;
+    const c = g.coop;
+    const ids = [0, ...c.players.keys()];
+    for (const k of [...this.votes.keys()]) if (!ids.includes(k)) this.votes.delete(k);
+    const nc = [...this.votes.values()].filter(v => v === 'consigne').length;
+    const nb = this.votes.size - nc;
+    c.sendAll({ t: 'votes', c: nc, b: nb, n: this.votes.size, tot: ids.length });
+    this.onTally(nc, nb, this.votes.size, ids.length);
+    if (this.votes.size < ids.length) return;
+    // tout le monde a voté : majorité, sinon le vote de l'hôte
+    const kind: Ending = nc > nb ? 'consigne' : nb > nc ? 'bien' : this.votes.get(0)!;
+    c.sendAll({ t: 'fin', e: kind });
+    g.hud.notify(`Décision de l'équipe : ${kind === 'consigne' ? 'prélever' : 'détruire'}${nc === nb ? ' (égalité : vote de l\'hôte)' : ''}`, '#b8a0ff', 4);
+    this.resolve(kind);
+  }
+
+  /** Décompte des votes, affiché à toute l'équipe. */
+  onTally(nc: number, nb: number, n: number, tot: number) {
+    if (this.choice === 'done') return;
+    this.g.hud.setObjective(`Votes : prélever ${nc} · détruire ${nb} (${n}/${tot})`);
+  }
+
+  /** La décision est prise : scène de fin au fond du puits, puis retour au Berceau. */
+  resolve(kind: Ending) {
+    const g = this.g;
+    if (this.choice === 'done' || !this.body || !this.active) return;
+    if (g.cine.playing) g.cine.skip();
     this.choice = 'done';
+    this.ending = true;
     const b = this.body;
     const look: Vec3 = [b.x, 3, b.z];
     const p = g.p.pos;
@@ -308,6 +417,23 @@ export class Finale {
     return { group, model, x, z, lift: 0 };
   }
 
+  /** Un ennemi devient un câble de l'Auditeur (modèle, cible fixe, zones de touche). */
+  asAnchor(e: Enemy) {
+    const g = this.g;
+    g.scene.remove(e.model.root);
+    disposeEnemyModel(e.model);
+    e.model = buildEnemyModel('boss', g.zone, false, 'cable');
+    e.model.stutter = false;
+    g.scene.add(e.model.root);
+    e.anchor = true;
+    e.speed = 0;
+    e.name = 'Câble de l\'Auditeur';
+    e.def = { ...e.def, bodyY: 2.4, bodyR: 0.9, headY: 3.6, headR: 0.7, headF: 0.1, radius: 0.9 };
+    e.shotColor.set('#ff7ab8');
+    e.model.root.position.set(e.pos.x, 0, e.pos.z);
+    this.anchors.push(e);
+  }
+
   /** Câbles de l'Auditeur : 4 (3 avec le Confinement total) sur l'anneau extérieur, en diagonale. */
   private spawnAnchors() {
     const g = this.g;
@@ -320,19 +446,10 @@ export class Finale {
       const ang = Math.PI / 4 + (k * Math.PI * 2) / 4;
       const r = (v ? v.r + 1.2 : 6.5) * CELL;
       const e = g.spawnEnemy('heavy', cx + Math.cos(ang) * r, cz + Math.sin(ang) * r, false);
-      g.scene.remove(e.model.root);
-      disposeEnemyModel(e.model);
-      e.model = buildEnemyModel('boss', g.zone, false, 'cable');
-      e.model.stutter = false;
-      g.scene.add(e.model.root);
-      e.anchor = true;
-      e.speed = 0;
-      e.name = 'Câble de l\'Auditeur';
       e.maxHp = e.hp = s.maxHp * 0.05;
-      e.def = { ...e.def, bodyY: 2.4, bodyR: 0.9, headY: 3.6, headR: 0.7, headF: 0.1, radius: 0.9 };
-      e.shotColor.set('#ff7ab8');
-      e.model.root.position.set(e.pos.x, 0, e.pos.z);
-      this.anchors.push(e);
+      this.asAnchor(e);
+      // les invités transforment leur copie (créée par le message « spawn » juste avant)
+      if (g.coop.active) g.coop.sendAll({ t: 'anchor', id: e.id, hp: Math.round(e.hp) });
     }
     g.hud.notify(`<b>Câbles de l'Auditeur</b> : ${n} faisceaux le relient à Sand. Tant qu'ils tiennent, Sand encaisse à peine.`, '#ff7ab8', 6);
   }

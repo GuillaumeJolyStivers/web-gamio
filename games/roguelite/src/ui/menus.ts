@@ -585,6 +585,11 @@ export class Menus {
           </div>` : ''}
         <h3>Équipe (${n}/4)</h3>
         ${this.lobbyHtml()}
+        ${feature('v3') ? `<h3>Choix final au fond du Puits</h3>
+        <div class="coop-list">
+          <button class="btn ${this.game.meta.settings.coopVote ? '' : 'primary'}" data-cvote="0">Décidé par l'hôte<small>vous choisissez pour l'équipe</small></button>
+          <button class="btn ${this.game.meta.settings.coopVote ? 'primary' : ''}" data-cvote="1">Vote démocratique<small>la majorité ; en cas d'égalité, votre vote</small></button>
+        </div>` : ''}
         <h3>Votre opérateur</h3>
         ${this.classPicker()}
         ${n < 4 ? inv ? `
@@ -603,6 +608,12 @@ export class Menus {
     this.bind('[data-cc]', el => {
       this.selClass = el.dataset.cc as ClassId;
       coop.setClass(this.selClass);
+      this.coopHost();
+    });
+    this.bind('[data-cvote]', el => {
+      this.game.meta.settings.coopVote = el.dataset.cvote === '1';
+      saveMeta(this.game.meta);
+      coop.refreshLobby();
       this.coopHost();
     });
     this.bind('#b-invite', async () => {
@@ -682,6 +693,7 @@ export class Menus {
         ${this.classPicker()}
         ${connected ? `
           <h3>Équipe</h3>${this.lobbyHtml()}
+          ${feature('v3') ? `<p class="hint">Choix final au fond du Puits : ${coop.vote ? 'vote démocratique (majorité ; égalité : l\'hôte)' : 'décidé par l\'hôte'}.</p>` : ''}
           <p class="sub">Connecté${coop.relayed(0) ? ' (liaison relayée par le serveur : connexion directe impossible)' : ''}. En attente du lancement par l'hôte…</p>` : coop.online || coop.linkStatus ? `
           ${coop.online ? `<p class="sub">Partie ${esc(coop.online.code)}</p>` : ''}
           <p class="sub">${esc(coop.linkStatus || 'Connexion…')}</p>` : `

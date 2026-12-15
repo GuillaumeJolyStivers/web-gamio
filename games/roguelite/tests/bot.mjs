@@ -207,11 +207,14 @@ for (let r = 0; r < opts.runs; r++) {
         // cible : ennemi visible le plus proche, sinon objectif
         let target = null;
         let td = 1e9;
+        // finale : les câbles de l'Auditeur d'abord (Sand n'encaisse presque rien tant qu'ils tiennent)
+        const cables = g.enemies.some(e => e.anchor && !e.dead);
         for (const e of g.enemies) {
           if (e.dead) continue;
-          const d = e.pos.distanceTo(p.pos);
-          if (d < td && d < 30 && e.hasLos) { td = d; target = e; }
+          const d = e.pos.distanceTo(p.pos) - (cables && e.anchor ? 40 : 0);
+          if (d < td && (d < 30 || e.anchor) && (e.hasLos || e.anchor)) { td = d; target = e; }
         }
+        if (target?.anchor) td = target.pos.distanceTo(p.pos);
         const eye = g.camera.position;
         if (target) {
           const c = target.bodyCenter(new Vec());

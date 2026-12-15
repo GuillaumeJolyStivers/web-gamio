@@ -407,7 +407,7 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
       aveugles** : impacts au hasard tout autour (Lus compris) et un sur le joueur, puis un silence de 3 à
       4,6 s.
     - *Le Dr Sand* (25) : la finale, ci-dessous.
-  - **La finale** (`game/finale.ts`, solo uniquement ; en coopération Sand tombe comme un hôte ordinaire) :
+  - **La finale** (`game/finale.ts`) :
     - *Arrivée* : le paquetage révèle la charge de Pell (« au cas où — P. ») ; à 34 m de l'îlot, Sand parle
       (« Encore une. Ils impriment plus vite que je ne lis. »).
     - *Phase 1, les câbles* : fouets (arc d'impacts), empalements (trois à cinq, sous les pas du joueur),
@@ -430,6 +430,13 @@ ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'�
       « sauvegarde — au cas où »). Drapeaux `fin:consigne`, `fin:bien`. Le jeu continue après la fin.
     - *Cartons* (`game/cards.ts`, étape de cinématique `card`) : illustrations peintes au canevas en gros
       pixels, lent zoom, légende.
+    - *En coopération* : le choix revient à l'**hôte** (les invités voient « Le choix revient à l'hôte »),
+      ou, si l'hôte l'a réglé dans le salon (« Choix final au fond du Puits »), au **vote démocratique** :
+      chacun vote devant le corps (vote modifiable), le décompte s'affiche à tous ; quand toute l'équipe a
+      voté, la majorité l'emporte, et en cas d'égalité le vote de l'hôte. Un joueur qui quitte la partie ne
+      bloque pas le vote. L'hôte crée les câbles de l'Auditeur et les drones du piratage ; chaque joueur
+      subit le brouillage sur son propre équipement (et son propre Accord l'en protège). Tous jouent la fin
+      décidée et se réveillent dans leur Berceau.
   - **Indices de Pell** : notes « — P. » dans cinq fiches du codex (les gravures de TH4-0, la Matrone…),
     journal d'entretien de la cuve au laboratoire après la première séance (écritures hors protocole entre
     3 h et 4 h, sous l'identifiant P.), la charge dans le paquetage, l'écho R-0112 et le graffiti des

@@ -61,6 +61,8 @@ export interface Settings {
   musicCalm: string; // piste d'exploration choisie (« auto » = rotation par zone)
   musicCombat: string; // piste de combat choisie
   ziplines: boolean; // tyroliennes extérieures à la place de certains couloirs (station)
+  /** Coopération (hôte) : le choix final du Puits se fait au vote (majorité ; égalité : l'hôte). */
+  coopVote?: boolean;
   gfx: GfxSettings; // options graphiques détaillées
   flashlight: boolean; // lampe frontale allumée
   autoFire: boolean; // tactile : tir automatique quand un ennemi est sous le réticule
