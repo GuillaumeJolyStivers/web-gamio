@@ -745,8 +745,12 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
 Version courte de corrections, après des parties sur la 3.0.
 
 **Étapes (retours de l'utilisateur)**
-1. [ ] **Lunette du fusil du Spectre** : la visée de précision (clic droit ou bouton de visée) ne fonctionne pas avec le fusil à
-   rail du Spectre (Aiguille ; vérifier aussi l'Écho). Retour préliminaire, à reproduire puis corriger.
+1. [ ] **Lunettes et visée de précision** : la visée (clic droit ou bouton de visée) ne fonctionne pas avec le fusil
+   à rail du Spectre (Aiguille). Retour préliminaire, à reproduire puis corriger ; vérifier **toutes** les
+   lunettes et visées : armes de départ et alternatives des quatre classes, armes secondaires, souris,
+   tactile et manette.
+2. [ ] **Personnalisation poussée des armes de classe** : contenu à préciser avec l'utilisateur.
+3. [ ] **Animation poussée du maniement des armes et des personnages** : contenu à préciser avec l'utilisateur.
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
