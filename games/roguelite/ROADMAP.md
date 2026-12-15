@@ -741,6 +741,15 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
 - [x] **Mise en ligne de la 3.0** : drapeau `v3` activé par défaut (`?off=v3` le coupe), version 3.0 sur
   l'écran titre. Vérifié sans paramètre : une sauvegarde 2.x qui a fini la Cité ouvre le Puits, sans erreur.
 
+### v3.1 — Retours de la 3.0 · *en attente des retours de jeu*
+Version courte de corrections, après des parties sur la 3.0. Points déjà relevés :
+- [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
+  selon le ressenti en jeu.
+- [ ] Étage 4 du Puits : le Spectre encaisse ~1,6× sa réserve (PV + bouclier) ; il passe, mais de justesse.
+- [ ] Mesurer l'Auditeur avec la Sentinelle (non mesuré à l'étape 6).
+- [ ] Fluidité du Puits sur mobile (si besoin, reprendre E3 : pools d'ennemis et d'objets).
+- [ ] Retours de jeu de l'utilisateur (à compléter).
+
 ---
 
 ## 3. Décisions déjà prises
