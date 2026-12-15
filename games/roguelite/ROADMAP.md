@@ -792,6 +792,11 @@ Version courte de corrections, après des parties sur la 3.0.
     s'enchaîne avec un saut, contrôle en l'air, escalade et franchissement des rebords (mantle), caméra qui
     accompagne (inclinaison, oscillation). À vérifier : équilibrage (bot), tyroliennes, tactile et manette,
     synchronisation en coopération.
+11. [ ] **Nouvelle classe : le Commando** : cinquième classe, armée de deux pistolets-mitrailleurs tenus en akimbo
+    (une arme dans chaque main). À définir au lancement : capacité, arbre de compétences et spécialisations,
+    arme alternative, tenue et carrure au vestiaire, place dans le lore (origine, codex), équilibrage par
+    palier (bot), synchronisation en coopération. Liens : accessoires des deux armes (étape 2), maniement à
+    deux mains visible en vue subjective et sur l'avatar (étape 3), HUD des deux chargeurs (étape 9).
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
