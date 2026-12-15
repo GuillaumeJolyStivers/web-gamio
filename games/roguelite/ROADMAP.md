@@ -765,8 +765,9 @@ Version courte de corrections, après des parties sur la 3.0.
    (seuil à fixer, proposition : stade 2, quand le givre organique gagne les grilles), Pell revêt d'un coup
    une armure Titan complète (programme du Juggernaut) par-dessus une combinaison isolante. Quand les
    contre-mesures du laboratoire (branche Quarantaine) sont assez avancées, il retire peu à peu le blindage
-   (proposition : une partie à chaque recherche à partir de Purge des conduits), mais garde toujours la
-   couche isolante. Répliques à écrire, relues avec la révision du lore de l'étape 4.
+   mais garde la couche isolante (proposition : une partie à Purge des conduits, une autre à Silence). Une
+   fois toutes les contre-mesures achetées (Confinement total), il retire tout et reprend sa tenue
+   d'origine. Répliques à écrire, relues avec la révision du lore de l'étape 4.
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
