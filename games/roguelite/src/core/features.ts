@@ -39,3 +39,20 @@ export function setFeature(f: Feature, on: boolean) {
     disabled.add(f);
   }
 }
+
+/**
+ * Atelier de test (« ?test » dans l'adresse) : sauvegarde séparée (préfixe « test: », la vraie partie
+ * n'est jamais touchée) et panneau de test (F9 ou bouton 🧪) pour aller directement à n'importe quel
+ * contenu. Voir ui/testlab.ts.
+ */
+export const TEST_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('test');
+
+/** Réglages de l'atelier de test, lus par le combat et la boucle de jeu. Neutres hors mode test. */
+export const testCheats = {
+  /** Aucun dégât reçu. */
+  god: false,
+  /** Multiplicateur des dégâts infligés par le joueur. */
+  dmg: 1,
+  /** Vitesse de la simulation (1, 2, 4). */
+  speed: 1,
+};

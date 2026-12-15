@@ -12,6 +12,7 @@ import { flowField } from './world/levelgen';
 import { SECONDARY_WEAPONS } from './data/weapons';
 import { buildAvatar } from './game/avatar';
 import { DEFAULT_OUTFIT } from './data/outfits';
+import { initTestLab } from './ui/testlab';
 
 const meta = loadMeta();
 // nouveaux prix de l'arbre : les classes trop dépensières sont rachetées au mieux, le reste remboursé
@@ -38,6 +39,8 @@ const game = new Game(canvas, meta, {
 menus = new Menus(game);
 applyHudColor(meta);
 menus.title();
+// atelier de test (« ?test ») : sauvegarde séparée et panneau F9
+initTestLab(game, menus);
 if (refunds.length || relocked.length) {
   // avis visible dès l'écran titre (le HUD de jeu y est masqué) ; un clic le ferme
   const lines = refunds.map(r => `${CLASSES.find(c => c.id === r.id)?.name ?? r.id} : ${r.kept} rangs conservés, ${r.refunded} remboursés`);

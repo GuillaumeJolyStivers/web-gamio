@@ -1,8 +1,10 @@
 import { DEFAULT_OUTFIT, LEGACY_OUTFIT, pieceById, type Outfit, type Slot } from '../data/outfits';
 import type { ClassId } from '../data/classes';
 import type { ZoneId } from '../data/zones';
+import { TEST_MODE } from './features';
 
-const PREFIX = 'web-gamio:roguelite:';
+// mode test (« ?test ») : sauvegarde à part, la vraie partie n'est jamais lue ni écrite
+const PREFIX = TEST_MODE ? 'web-gamio:roguelite:test:' : 'web-gamio:roguelite:';
 
 export interface ClassProgress {
   level: number;

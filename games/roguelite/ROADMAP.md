@@ -749,6 +749,11 @@ Version courte de corrections, après des parties sur la 3.0. Points déjà rele
 - [ ] Mesurer l'Auditeur avec la Sentinelle (non mesuré à l'étape 6).
 - [ ] Fluidité du Puits sur mobile (si besoin, reprendre E3 : pools d'ennemis et d'objets).
 - [ ] Retours de jeu de l'utilisateur (à compléter).
+- [x] **Atelier de test** (`?test`) : sauvegarde séparée, panneau F9 / 🧪 pour lancer n'importe quelle zone et
+  n'importe quel étage équipé comme au palier, avancer l'histoire, jouer une scène, et en partie :
+  invincible, dégâts ×10/×100, vitesse ×2/×4, téléportations, PV du boss, onde du signal, Sand à terre.
+  Testé (Playwright) : Puits 25 équipé (niv. 180, 25 artefacts, 24 implants), Sand en phase 3 puis à terre,
+  Cité 12 en Juggernaut, scène « Le bien commun », vraie sauvegarde intacte, panneau sur mobile, 0 erreur.
 
 ---
 

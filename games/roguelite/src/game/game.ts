@@ -14,7 +14,7 @@ import { buildHubLevel, hubZone, type HubSpace } from './hub';
 import { Berceau, cuveEye, type HubArrival } from './berceau';
 import type { CamPose, Step, Vec3 } from './cinematic';
 import { buildVignette, VIGNETTES } from '../world/vignettes';
-import { feature } from '../core/features';
+import { feature, testCheats } from '../core/features';
 import { sceneById } from '../data/scenes';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
@@ -1346,7 +1346,8 @@ export class Game {
         this.hitstop -= dt;
         dt *= 0.08;
       }
-      this.update(dt);
+      // atelier de test : simulation accélérée par pas entiers (même physique)
+      for (let k = 0; k < testCheats.speed; k++) this.update(dt);
     } else if (this.state === 'cinematic') {
       // mise en scène : le monde est figé, seule la caméra (et le décor animé) bouge
       this.time += dt;
