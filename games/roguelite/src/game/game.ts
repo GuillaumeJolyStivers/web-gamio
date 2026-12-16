@@ -1358,6 +1358,11 @@ export class Game {
     } else if (this.state === 'menu') {
       this.updateMenuCamera(dt);
     }
+    // lunette (v3.1) : hors du jeu (scène, menu, mort…), on sort de la vue dans l'optique
+    if (this.state !== 'playing' && this.state !== 'paused' && document.body.classList.contains('scoped')) {
+      document.body.classList.remove('scoped');
+      if (this.viewModel) this.viewModel.root.visible = true;
+    }
     this.input.endFrame();
     if (this.composer && this.state !== 'menu') this.composer.render();
     else {

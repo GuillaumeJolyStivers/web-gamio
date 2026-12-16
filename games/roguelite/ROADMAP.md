@@ -741,14 +741,21 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
 - [x] **Mise en ligne de la 3.0** : drapeau `v3` activé par défaut (`?off=v3` le coupe), version 3.0 sur
   l'écran titre. Vérifié sans paramètre : une sauvegarde 2.x qui a fini la Cité ouvre le Puits, sans erreur.
 
-### v3.1 — Retours de la 3.0 · *retours en cours, corrections pas encore lancées*
+### v3.1 — Retours de la 3.0 · *en cours (étape 1 faite)*
 Version courte de corrections, après des parties sur la 3.0.
 
 **Étapes (retours de l'utilisateur)**
-1. [ ] **Lunettes et visée de précision** : la visée (clic droit ou bouton de visée) ne fonctionne pas avec le fusil
+1. [x] **Lunettes et visée de précision** : la visée (clic droit ou bouton de visée) ne fonctionne pas avec le fusil
    à rail du Spectre (Aiguille). Retour préliminaire, à reproduire puis corriger ; vérifier **toutes** les
    lunettes et visées : armes de départ et alternatives des quatre classes, armes secondaires, souris,
    tactile et manette.
+   *Fait* : cause trouvée : la lunette de l'Aiguille restait un petit disque noir à 22 cm de l'œil, le corps
+   du fusil masquait le bas de l'écran et on ne voyait jamais à travers. En visée, la vue passe désormais
+   dans l'optique (cercle plein écran, fils, point rouge, arme masquée, grossissement ×3,5, HUD visible).
+   Vérifié (Playwright, captures en visée) : les 12 armes (base et alternative des quatre classes, quatre
+   secondaires) ont leur réticule au centre ; les mires holographiques fonctionnent ; le Juggernaut (mêlée)
+   ne vise pas, comme prévu. Lunette testée à la souris et au bouton tactile ◎ (mobile), sortie au
+   rechargement, au changement d'arme et à la mort ; 0 erreur. La manette passe par la même commande.
 2. [ ] **Personnalisation poussée des armes de classe** : des accessoires à monter sur chaque arme de classe
    (viseur, canon, poignée, crosse, chargeur…), chacun avec ses avantages et ses défauts (ex. un canon plus
    long inflige plus de dégâts mais ralentit la cadence). Chaque pièce change aussi l'arme visuellement

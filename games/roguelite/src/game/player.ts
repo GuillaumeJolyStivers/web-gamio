@@ -90,7 +90,13 @@ export class PlayerCtl {
     this.aimK += ((this.aiming ? 1 : 0) - this.aimK) * Math.min(1, dt * 14);
     if (prevAim < 0.5 && this.aimK >= 0.5) audio.play('aim', 0.6);
     document.body.classList.toggle('ads', this.aimK > 0.6);
-    const zoom = curWk.kind === 'rail' ? 0.45 : curWk.kind === 'minigun' ? 0.12 : curWk.kind === 'shotgun' ? 0.15 : 0.28;
+    // lunette : en fin de visée, on regarde « dans » l'optique (calque plein écran, arme masquée) et le
+    // grossissement monte à ~×3,5 ; les viseurs holographiques gardent la vue de l'arme
+    const scoped = !!this.g.viewModel?.hasScope;
+    const inScope = scoped && this.aimK > 0.82;
+    document.body.classList.toggle('scoped', inScope);
+    if (this.g.viewModel) this.g.viewModel.root.visible = !inScope;
+    const zoom = scoped ? 0.72 : curWk.kind === 'rail' ? 0.45 : curWk.kind === 'minigun' ? 0.12 : curWk.kind === 'shotgun' ? 0.15 : 0.28;
     const fov = this.g.baseFov * (1 - zoom * this.aimK);
     if (Math.abs(fov - this.g.camera.fov) > 0.01) {
       this.g.camera.fov = fov;

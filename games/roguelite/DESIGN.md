@@ -171,8 +171,12 @@ enregistrée ne contient jamais de pièce non possédée.
   la cuve de son Berceau (comme en solo).
 - Un joueur sur l'ascenseur fait descendre tout le groupe. Hôte perdu → l'invité continue seul.
 - **Visée à la mire** : chaque arme porte une mire holographique. À la mire : zoom (×1,5 ;
-  ×2 au fusil à rail, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,
+  ×2 à l'Écho, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,
   déplacement −35 %, sensibilité réduite d'autant que le zoom ; incompatible avec le sprint.
+- **Lunette** (v3.1, fusil à rail Aiguille du Spectre, `hasScope` du modèle d'arme) : en fin de visée,
+  la vue passe dans l'optique : cercle plein écran, fils fins et point rouge au centre, arme masquée,
+  grossissement ×3,5 (sensibilité réduite d'autant) ; le HUD reste visible. On en sort au rechargement,
+  au changement d'arme, en pause de scène et à la mort. Souris, tactile (◎) et manette.
 
 ## Direction artistique
 Low-poly sombre + néons, façon PS1 « léger » : textures en gros pixels nets (canvas

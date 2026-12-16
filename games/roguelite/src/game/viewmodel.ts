@@ -196,6 +196,8 @@ export class ViewModel {
   /** Centre de la mire au-dessus de l'axe de l'arme (repère local). */
   private sightY = 0.14;
   private sightZ = -0.12;
+  /** Arme à lunette : en visée complète, la vue passe « dans la lunette » (calque plein écran). */
+  hasScope = false;
   private aimK = 0;
   private hip = new THREE.Vector3(0.22, -0.2, -0.33);
   private ads = new THREE.Vector3();
@@ -313,6 +315,7 @@ export class ViewModel {
 
   /** Lunette : tube creux, lentille avant, réticule à l'oculaire (arrière). */
   private scope(y: number, zRear: number, len: number, r: number, mountY: number) {
+    this.hasScope = true;
     this.sightY = y;
     this.sightZ = zRear - 0.004;
     this.part(cz(r, r, len, 10, true), 'scopeIn', 0, y, zRear - len / 2);
