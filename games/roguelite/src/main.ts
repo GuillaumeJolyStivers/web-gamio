@@ -91,4 +91,4 @@ window.addEventListener('pointerdown', unlock);
 window.addEventListener('keydown', unlock);
 
 // Accès debug pour les tests automatisés (tests/bot.mjs)
-Object.assign(window as object, { __game: game, __classes: CLASSES, __buyNode: buyNode, __flowField: flowField, __weapons: SECONDARY_WEAPONS, __music: music, __buildAvatar: buildAvatar, __outfit: DEFAULT_OUTFIT });
+Object.assign(window as object, { __game: game, __menus: menus, __classes: CLASSES, __buyNode: buyNode, __flowField: flowField, __weapons: SECONDARY_WEAPONS, __music: music, __buildAvatar: buildAvatar, __outfit: DEFAULT_OUTFIT });

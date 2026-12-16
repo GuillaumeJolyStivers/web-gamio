@@ -252,6 +252,15 @@ class Deck {
   /** Programme les notes jusqu'à `until` ; une piste muette garde son horloge sans jouer. */
   schedule(until: number, audible: boolean, boss: boolean) {
     const sixteenth = 60 / this.track.bpm / 4;
+    // après un blocage (onglet en arrière-plan, image très longue), ne pas rattraper les pas
+    // manqués d'un coup : des centaines de notes lancées ensemble saturent le moteur audio.
+    // On saute les pas perdus en gardant le rythme, puis on reprend à l'heure.
+    const lag = this.ctx.currentTime - 0.05 - this.nextT;
+    if (lag > 0.25) {
+      const skip = Math.ceil(lag / sixteenth);
+      this.step = (this.step + skip) % 64;
+      this.nextT += skip * sixteenth;
+    }
     while (this.nextT < until) {
       if (audible) this.playStep(this.step, this.nextT, sixteenth, boss);
       this.nextT += sixteenth;
@@ -267,6 +276,14 @@ class Deck {
       this.out.disconnect();
       for (const n of this.nodes) n.disconnect();
     }, fade * 1000 + 600);
+  }
+
+  /** Abandon immédiat (pas de fondu) : coupe la sortie de la piste. */
+  drop() {
+    this.out.gain.cancelScheduledValues(0);
+    this.out.gain.value = 0;
+    this.out.disconnect();
+    for (const n of this.nodes) n.disconnect();
   }
 
   private note(deg: number, octave = 0) {
@@ -389,7 +406,8 @@ export class Music {
   /** Lance la musique d'une zone ; `seed` fait tourner les pistes, `boss` impose la piste de boss. */
   start(style: Style, seed = 0, boss = false) {
     const ctx = audio.ctx;
-    if (!ctx || !audio.master) {
+    const out = audio.bus('music');
+    if (!ctx || !out) {
       this.pending = { style, seed, boss };
       return;
     }
@@ -401,7 +419,7 @@ export class Music {
       this.bus = ctx.createGain();
       this.bus.gain.value = 0;
       this.bus.gain.setTargetAtTime(this.volume * 0.55, ctx.currentTime, 1.2);
-      this.bus.connect(audio.master);
+      this.bus.connect(out);
     }
     if (!this.fx) this.fx = makeFx(ctx);
     this.load(false);
@@ -455,6 +473,39 @@ export class Music {
     if (this.pending) this.start(this.pending.style, this.pending.seed, this.pending.boss);
   }
 
+  /** La musique est en train de jouer (ou doit l'être). */
+  get active() {
+    return this.timer !== null && (!!this.calm || !!this.fight);
+  }
+
+  /**
+   * Reconstruit toute la chaîne musicale (nouveau contexte audio, ou nœuds corrompus par une valeur
+   * non finie) : les anciennes pistes sont abandonnées sans fondu, puis la zone est relancée.
+   */
+  reset() {
+    const was = this.timer !== null || !!this.pending;
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+    for (const d of [this.calm, this.fight]) {
+      try {
+        d?.drop();
+      } catch {
+        /* nœuds d'un contexte fermé */
+      }
+    }
+    try {
+      this.bus?.disconnect();
+    } catch {
+      /* idem */
+    }
+    this.calm = this.fight = null;
+    this.calmId = this.combatId = '';
+    this.bus = null;
+    this.fx = null;
+    this.inCombat = false;
+    if (was) this.start(this.style, this.seed, this.boss);
+  }
+
   stop() {
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
@@ -497,7 +548,8 @@ export class Music {
       }
     }
     const boss = this.target >= 2;
-    const until = t + 0.12;
+    // en arrière-plan le navigateur n'appelle plus la minuterie que 1 fois par seconde : voir plus loin
+    const until = t + (document.hidden ? 1.3 : 0.12);
     if (this.calm) this.calm.schedule(until, !this.inCombat || this.calm.level > 0.02, boss);
     if (this.fight) this.fight.schedule(until, this.inCombat || this.fight.level > 0.02, boss);
   }
@@ -683,3 +735,7 @@ function leadNote(ctx: AudioContext, freq: number, t: number, dur: number, out: 
 }
 
 export const music = new Music();
+
+// liens avec le moteur audio (surveillance de la sortie) : voir core/audio.ts
+audio.hooks.musicActive = () => music.active && music.volume > 0.02;
+audio.hooks.resetMusic = () => music.reset();

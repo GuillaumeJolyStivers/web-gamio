@@ -1,6 +1,7 @@
 import { DEFAULT_OUTFIT, LEGACY_OUTFIT, pieceById, type Outfit, type Slot } from '../data/outfits';
 import type { ClassId } from '../data/classes';
 import type { ZoneId } from '../data/zones';
+import type { ArmorySave } from '../data/weaponMods';
 import { TEST_MODE } from './features';
 
 // mode test (« ?test ») : sauvegarde à part, la vraie partie n'est jamais lue ni écrite
@@ -129,6 +130,8 @@ export interface MetaSave {
   story: StoryState;
   /** v3.0 : échantillons de Dérive pour le laboratoire (recherches dans story.flags « labo:<id> »). */
   samples?: number;
+  /** v3.1 : armurerie (pièces achetées, montage de chaque arme de classe). */
+  armory?: ArmorySave;
 }
 
 /** Avancement narratif. Les jalons de progression (hôtes vaincus, zones) se lisent ailleurs. */

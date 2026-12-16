@@ -105,6 +105,45 @@ sous-titres des scènes). Outils partagés : `game/lowpoly.ts`.
 La Superviseure Varn (visage retenu : mèche grise, fines lunettes) apparaît en projection : visage
 plein et lisible de face, arrière de la tête presque transparent, corps en hologramme plus discret.
 
+## Armurerie (v3.1, `data/weaponMods.ts`)
+Onglet « Armurerie » du hangar (poste Hangar du Berceau, ou Hangar du menu) : des accessoires pour les huit
+armes de classe (arme de départ et arme alternative de chaque classe ; pas les armes secondaires).
+- **Emplacements** : armes à feu : viseur, canon, poignée, crosse, chargeur ; mêlée (Juggernaut) : tête de
+  frappe, manche, vérins. Chaque emplacement reçoit la pièce d'origine (aucun effet) ou un accessoire.
+- **Avantages et défauts** (multiplicateurs, cumulés, jamais sous 20 % de l'arme d'origine) :
+
+  | Pièce | Avantages | Défauts |
+  | --- | --- | --- |
+  | Point rouge compact | mise en visée +35 % | grossissement −45 % |
+  | Mire holographique | (remplace une lunette) | — |
+  | Lunette ×3,5 | vue dans la lunette, dispersion −15 % | mise en visée −35 %, déplacement en visée −20 % |
+  | Canon long | dégâts +15 %, portée +25 % | cadence −12 %, mise en visée −10 % |
+  | Canon court | cadence +12 %, mise en visée +15 % | dégâts −8 %, dispersion +20 %, portée −15 % |
+  | Frein de bouche | recul −35 %, dispersion −10 % | dégâts −5 % |
+  | Poignée verticale | recul −25 % | mise en visée −10 % |
+  | Poignée d'angle | mise en visée +25 % | recul +8 % |
+  | Stabilisateur | dispersion −30 % | déplacement en visée −15 % |
+  | Crosse lourde | recul −30 % | mise en visée −12 %, déplacement en visée −8 % |
+  | Crosse squelette | mise en visée +20 %, déplacement en visée +15 % | recul +15 % |
+  | Crosse repliée | mise en visée +30 %, déplacement en visée +20 % | dispersion +25 %, recul +20 % |
+  | Chargeur étendu | chargeur +40 % | rechargement +20 % |
+  | Chargeur à languette | rechargement −30 % | chargeur −15 % |
+  | Chargeur tambour | chargeur +100 % | rechargement +45 %, mise en visée −15 %, déplacement en visée −5 % |
+  | Tête lestée | dégâts +22 % | vitesse de frappe −15 % |
+  | Arêtes tranchantes | vitesse de frappe +15 % | dégâts −10 % |
+  | Manche allongé | allonge +30 % | vitesse de frappe −8 % |
+  | Manche court | vitesse de frappe +12 % | allonge −15 % |
+  | Vérins renforcés | dégâts +12 % | vitesse de frappe −6 % |
+  | Vérins à détente rapide | vitesse de frappe +18 % | dégâts −4 % |
+- **Achat** en noyaux (450 à 1 600) ; une pièce achetée sert à toutes les armes de sa famille (armes à feu ou
+  mêlée), chaque arme garde son montage (`meta.armory` : pièces possédées, montage par arme).
+- **Fiche** : valeurs de l'arme montée et écart avec l'arme d'origine (vert : mieux, rouge : moins bien),
+  pastilles d'effets sur chaque pièce, aperçu 3D de l'arme montée qu'on fait pivoter.
+- **À l'écran** : chaque pièce change le modèle de l'arme en vue subjective (`game/weaponParts.ts`) ; la mire
+  suit le viseur monté (une lunette donne la vue dans l'optique). Les avatars vus par les autres joueurs
+  portent encore une arme générique : leurs armes réelles, pièces comprises, arrivent avec l'étape 3.
+- Atelier de test : « Toutes les pièces d'armes ».
+
 ## Vestiaire
 Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
 composée librement : tête, visage, corps, pantalon, chaussures, équipement, avec une couleur
@@ -149,6 +188,16 @@ enregistrée ne contient jamais de pièce non possédée.
   taille des boutons modifiables (Options → Commandes tactiles).
 - Manette (API Gamepad, disposition standard) : sticks, gâchettes tir/visée, actions
   remappables, navigation des menus au pad, vibrations.
+- **Mouvement (v3.1)** : coulé, vitesses inchangées (marche, sprint ×1,45). Au sol, démarrage et arrêt
+  progressifs (≈ 0,1 s), demi-tour plus vif, on longe les murs. En l'air, l'élan est conservé et la
+  trajectoire s'infléchit (40 m/s²) ; sans commande, la vitesse ne baisse que de 15 %/s. Glissade (sprint +
+  C) à 1,9× la vitesse de base (plafond 2,1×), qui conserve l'élan, s'infléchit à gauche/droite et dure
+  jusqu'à 1,1 s ; recul 0,9 s. Sauter en glissade garde toute la vitesse (slide-jump) ; une glissade
+  demandée juste avant l'atterrissage part à la réception. Saut tolérant (0,1 s après un rebord, 0,12 s
+  avant l'atterrissage). Rebords : en sautant contre une caisse, on se hisse dessus en 0,3 s et on repart
+  avec 80 % de l'élan, dans la direction où l'on pousse. Caméra : roulis (1,7° en marche, 3° en
+  glissade), balancement de marche, tassement à la réception, liés à l'option « Secousses » (0 = aucun)
+  et atténués à la mire. Réglages en tête de `game/player.ts`.
 
 ## Coopération
 - 2 à 4 joueurs, hébergée par un joueur, en WebRTC pair-à-pair. Menu Coopération (v2.1) :
@@ -325,6 +374,32 @@ accepté par les tests. Version affichée sur l'écran titre (`GAME_VERSION`).
   automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`. Règle appliquée à
   toutes les zones sauf la Station, y compris aux anciennes sauvegardes (refermées au chargement si la
   zone précédente n'a pas été terminée ; avis sur l'écran titre).
+
+## Pell et l'armure Titan (v3.1, `game/npc/pell.ts`)
+La tenue de Pell suit la contamination du Berceau (`pellOutfit`, états 0 à 3, testés à chaque réveil) :
+- dès que le stade brut atteint 2 (après la Ruche, avant tout recul du labo), il revêt d'un coup une armure
+  Titan récupérée à la soute 4 (coque pleine, aucun réseau embarqué : « la Dérive n'y entend rien »), rouille
+  écaillée, pochoir « T-07 », casque à visière ambrée, par-dessus une combinaison isolante gris-vert ;
+- la branche Quarantaine du labo la lui fait retirer par morceaux : « Purge des conduits » (jambières,
+  épaulières, bloc dorsal), puis « Silence » (casque, brassards, bottes) ; plastron et gantelets restent sur
+  la combinaison isolante ;
+- « Confinement total » (toutes les contre-mesures) : il reprend sa tenue d'origine ; « Le bien commun » aussi.
+Chaque changement est annoncé une fois au réveil suivant par quelques répliques (Pell, Varn, Intendance ;
+drapeau `pell:tenue`). Atelier de test : quatre préréglages « Pell : … ».
+
+## Moteur de son (v3.1, `core/audio.ts`, `core/music.ts`)
+- Chaîne : voix → bus de catégorie (armes, ennemis, impacts, interface, monde, voix, musique) → gain maître →
+  compresseur → analyseur → sortie. Chaque son est une voix qu'on peut couper. Plafonds : 40 voix au total
+  (12 impacts, 10 armes, 10 ennemis, 8 interface, 8 monde, 4 voix) et 6 par type de son par défaut.
+- Saturation : on abandonne d'abord les sons peu prioritaires (priorité du son moins la distance / 20) ; les
+  sons du joueur (blessure, armes, interface) passent avant ceux des ennemis ; rien au-delà de 90 m.
+- Garde-fous : aucune valeur non finie (volume, position, auditeur) n'entre dans le graphe ; `play()` ne
+  lance jamais d'exception vers le jeu.
+- Surveillance toutes les 250 ms : contexte suspendu repris, compresseur ou bus remplacé en cas de NaN ou
+  de sortie muette, contexte reconstruit s'il est fermé ou figé, musique relancée si elle disparaît. La
+  musique saute les pas manqués après un blocage au lieu de les rattraper (onglet caché : 1,3 s d'avance).
+- Le bus « voix » est prêt pour le doublage (étape 7). Diagnostic : `__audio.snapshot()` ; atelier de test :
+  « État du son », « Simuler une coupure ».
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des

@@ -17,6 +17,8 @@ import { RESEARCH, laboFlag } from '../data/labo';
 import { zoneDoneFlag } from '../data/passages';
 import { SCENES } from '../data/scenes';
 import { IMPLANTS } from '../data/implants';
+import { MOD_PARTS, emptyArmory } from '../data/weaponMods';
+import { audio } from '../core/audio';
 import { buyNode } from '../core/progression';
 import { worldToCell } from '../world/levelgen';
 import PALIERS from '../data/paliers.json';
@@ -121,6 +123,17 @@ const PRESETS: Preset[] = [
       for (const s of ['labo:seance1', 'labo:seance2', 'labo:seance3']) if (!m.story.scenes.includes(s)) m.story.scenes.push(s);
     },
   },
+  // v3.1 : tenue de Pell (armure Titan) ; les répliques de changement se rejouent au prochain réveil
+  ...([['pell1', 'Pell : armure Titan complète', []], ['pell2', 'Pell : après Purge des conduits', ['purge']], ['pell3', 'Pell : après Silence', ['purge', 'silence']], ['pell0', 'Pell : tenue d\'origine (Confinement total)', ['purge', 'silence', 'confinement']]] as [string, string, string[]][]).map(([id, label, res]) => ({
+    id, label, apply: (m: MetaSave) => {
+      unlockTo(m, 'cite');
+      for (const r of ['filtres', 'purge', 'silence', 'confinement']) delete m.story.flags[laboFlag(r)];
+      m.story.flags[laboFlag('filtres')] = 1;
+      for (const r of res) m.story.flags[laboFlag(r)] = 1;
+      delete m.story.flags['pell:tenue'];
+      delete m.story.flags['fin:bien'];
+    },
+  })),
   { id: 'fin:consigne', label: 'Fin « La consigne » choisie (scène au prochain réveil)', apply: m => endPreset(m, 'consigne') },
   { id: 'fin:bien', label: 'Fin « Le bien commun » choisie (scène au prochain réveil)', apply: m => endPreset(m, 'bien') },
 ];
@@ -370,6 +383,12 @@ export function initTestLab(g: Game, menus: Menus) {
       save();
       toast('+100 000 noyaux');
     },
+    parts: () => {
+      const arm = (g.meta.armory ??= emptyArmory());
+      arm.owned = MOD_PARTS.map(p => p.id);
+      save();
+      toast('toutes les pièces d\'armes achetées (armurerie du hangar)');
+    },
     samples: () => {
       g.meta.samples = (g.meta.samples ?? 0) + 200;
       save();
@@ -381,6 +400,15 @@ export function initTestLab(g: Game, menus: Menus) {
       for (const i of IMPLANTS) run.implants[i.id] = i.max;
       g.recomputeStats();
       toast('tous les implants au maximum');
+    },
+    sound: () => {
+      const s = audio.snapshot();
+      toast(`son ${s.state} · ${s.voices} voix · ${s.sources} sources (max ${s.maxSrc}) · refusés ${s.droppedCap} · relances ${s.resumes + s.ctxResets + s.compResets + s.busResets}`);
+    },
+    soundCut: () => {
+      // simule une coupure : le contexte audio est suspendu ; la surveillance doit le relancer seule
+      void audio.ctx?.suspend();
+      toast('son suspendu : il doit revenir seul en moins de 2 s');
     },
     scene: () => playScene(sel.scene),
     skip: () => {
@@ -502,8 +530,11 @@ export function initTestLab(g: Game, menus: Menus) {
 
       <h3>Histoire et ressources</h3>
       <div class="tl-row"><select data-k="preset">${PRESETS.map(p => opt(p.id, p.label, sel.preset)).join('')}</select><button data-a="preset">Appliquer</button></div>
-      <div class="tl-row"><button data-a="cores">+100 000 noyaux</button><button data-a="samples">+200 échantillons</button></div>
+      <div class="tl-row"><button data-a="cores">+100 000 noyaux</button><button data-a="samples">+200 échantillons</button><button data-a="parts">Toutes les pièces d'armes</button></div>
       <p class="tl-note">L'avancement s'applique à la sauvegarde de test ; les scènes en attente se jouent au prochain réveil au Berceau.</p>
+
+      <h3>Son</h3>
+      <div class="tl-row"><button data-a="sound">État du son</button><button data-a="soundCut">Simuler une coupure</button></div>
 
       <h3>Scènes</h3>
       <div class="tl-row"><select data-k="scene">${SCENES.map(s => opt(s.id, `${s.title} (${s.id})`, sel.scene)).join('')}</select><button data-a="scene">Jouer</button><button data-a="skip"${g.cine.playing ? '' : ' disabled'}>Passer la scène en cours</button></div>

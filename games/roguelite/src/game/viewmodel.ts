@@ -3,6 +3,8 @@ import type { WeaponDef, WeaponKind } from '../data/classes';
 import { glowSprite } from '../world/textures';
 import { edgeWear, grain, pixelTexture, ps1 } from '../core/retro';
 import { audio } from '../core/audio';
+import type { ModSlot } from '../data/weaponMods';
+import { buildPart, canonDelta, type Anchor, type PartInfo, type PartKit, type PartMat } from './weaponParts';
 
 // Arme en vue subjective : modèles low-poly façon PS1 (profils extrudés biseautés,
 // textures en gros pixels), recul, balancement, flash de bouche, visée à la mire.
@@ -151,7 +153,7 @@ function prof(pts: [number, number][], width: number, holes: [number, number][][
   return g;
 }
 
-type Mat = 'glove' | 'sleeve' | 'metal' | 'dark' | 'paint' | 'paint2' | 'glow' | 'glass' | 'fluid' | 'brass' | 'shell' | 'hazard' | 'wood' | 'lens' | 'reticle' | 'scopeIn';
+type Mat = PartMat;
 
 interface Palette {
   metal: number;
@@ -173,6 +175,15 @@ const PALETTES: Record<WeaponKind, Palette> = {
 export class ViewModel {
   root = new THREE.Group();
   private gun = new THREE.Group();
+  /** Parent par défaut des pièces (le groupe de l'emplacement en cours de construction). */
+  private cur: THREE.Object3D = this.gun;
+  /** Pièces montées : emplacement → id (absent ou 'std' = pièce d'origine). */
+  private mods: Partial<Record<ModSlot, string>> = {};
+  /** Un groupe par emplacement : la géométrie d'origine ou la pièce montée à l'ancrage. */
+  slots: Partial<Record<ModSlot, THREE.Group>> = {};
+  /** Allongement du chargeur monté (la main descend d'autant au rechargement). */
+  private magExtra = 0;
+  private pistonZ = -0.18;
   muzzle = new THREE.Object3D();
   private flash: THREE.Sprite;
   private flashT = 0;
@@ -225,6 +236,7 @@ export class ViewModel {
     const variant = typeof w === 'string' ? '' : w.id ?? w.name;
     this.kind = kind;
     this.variant = variant;
+    this.mods = typeof w === 'string' ? {} : w.mods ?? {};
     this.pal = PALETTES[kind] ?? PALETTES.rifle;
     this.glow = ps1(new THREE.MeshBasicMaterial({ color }));
     this.fluidMat = ps1(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }));
@@ -280,7 +292,7 @@ export class ViewModel {
     return m;
   }
 
-  private part(geo: THREE.BufferGeometry, key: Mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent: THREE.Object3D = this.gun) {
+  private part(geo: THREE.BufferGeometry, key: Mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent: THREE.Object3D = this.cur) {
     this.disposables.push(geo);
     const o = new THREE.Mesh(geo, this.mat(key));
     o.position.set(x, y, z);
@@ -356,6 +368,81 @@ export class ViewModel {
     this.gun.add(h);
   }
 
+  // ---------------------------------------------------------------- armurerie : emplacements et pièces montées
+
+  /** Pièce montée sur l'emplacement, ou undefined (pièce d'origine). */
+  private fitId(slot: ModSlot): string | undefined {
+    const id = this.mods[slot];
+    return id && id !== 'std' ? id : undefined;
+  }
+
+  /** Ouvre le groupe d'un emplacement : `build` y construit la géométrie d'origine ou la pièce montée. */
+  private slot(name: ModSlot, build: (id: string | undefined) => void, parent: THREE.Object3D = this.gun) {
+    const g = new THREE.Group();
+    g.name = `slot-${name}`;
+    parent.add(g);
+    this.slots[name] = g;
+    const prev = this.cur;
+    this.cur = g;
+    build(this.fitId(name));
+    this.cur = prev;
+    return g;
+  }
+
+  /** Outils bas-poly de viewmodel.ts, liés à un groupe de montage. */
+  private kit(g: THREE.Object3D): PartKit {
+    return {
+      group: g,
+      P: (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent = g) => this.part(geo, m, x, y, z, rx, ry, rz, parent),
+      bx, cz, cx, prof,
+      coil: this.coil,
+      pistons: this.pistons,
+    };
+  }
+
+  /** Monte la pièce `id` à l'ancrage `a` (position et échelle dans le repère local de `parent`). */
+  private mount(id: string, a: Anchor, parent: THREE.Object3D = this.cur): PartInfo {
+    const g = new THREE.Group();
+    g.name = `part-${id}`;
+    g.position.set(a.x ?? 0, a.y, a.z);
+    if (a.s) g.scale.setScalar(a.s);
+    parent.add(g);
+    return buildPart(id, this.kit(g), a);
+  }
+
+  /** Viseur : mire holographique d'origine (ou `native`), ou pièce montée (point rouge, holo, lunette). */
+  private sight(base: number, z: number, native?: () => void) {
+    this.slot('viseur', id => {
+      if (!id) (native ?? (() => this.holo(base, z)))();
+      else if (id === 'v-holo') this.holo(base, z);
+      else if (id === 'v-lunette') (native ?? (() => this.scope(base + 0.05, z, 0.24, 0.028, base)))();
+      else {
+        const i = this.mount(id, { y: base, z });
+        this.sightY = base + (i.sightY ?? 0.036);
+        this.sightZ = z + (i.sightZ ?? 0);
+      }
+    });
+  }
+
+  /** Décalage de la bouche selon le canon monté (négatif = plus long). */
+  private canonDz(ext: number, cut: number) {
+    return canonDelta(this.fitId('canon'), ext, cut);
+  }
+
+  /** Dispositif de bouche de la pièce de canon montée (collier, manchon, frein) au bout du canon. */
+  private deco(a: Anchor) {
+    const id = this.fitId('canon');
+    if (id) this.mount(id, a);
+  }
+
+  /** Emplacement du chargeur : groupe animé `name` ; `orig` construit le chargeur d'origine dans le groupe. */
+  private magSlot(g: THREE.Group, a: Anchor, orig: (g: THREE.Group) => void) {
+    this.slots.chargeur = g;
+    const id = this.fitId('chargeur');
+    if (!id) orig(g);
+    else this.magExtra = this.mount(id, a, g).extra ?? 0;
+  }
+
   private build(kind: WeaponKind, variant: string) {
     const P = this.part.bind(this);
     if (kind === 'melee') {
@@ -364,6 +451,7 @@ export class ViewModel {
     }
     if (kind === 'rifle') {
       // Fusil Marteau-K : carabine d'assaut industrielle, crosse squelette
+      const cdz = this.canonDz(0.22, 0.12);
       P(prof([[0.1, -0.01], [0.1, 0.045], [0.06, 0.06], [-0.3, 0.06], [-0.34, 0.035], [-0.34, -0.01]], 0.08), 'paint');
       P(prof([[0.08, -0.01], [-0.26, -0.01], [-0.26, -0.045], [-0.12, -0.06], [0.02, -0.06], [0.08, -0.04]], 0.07), 'metal');
       P(prof([[-0.34, 0.045], [-0.6, 0.04], [-0.63, 0.02], [-0.63, -0.03], [-0.34, -0.035]], 0.072, [
@@ -374,62 +462,104 @@ export class ViewModel {
       P(cz(0.012, 0.012, 0.3, 6), 'metal', 0, 0.016, -0.48);
       P(bx(0.004, 0.008, 0.24), 'glow', 0.038, -0.014, -0.48);
       P(bx(0.004, 0.008, 0.24), 'glow', -0.038, -0.014, -0.48);
-      P(cz(0.014, 0.014, 0.2, 8), 'metal', 0, 0.006, -0.72);
       P(bx(0.032, 0.036, 0.03), 'metal', 0, 0.016, -0.65);
-      P(bx(0.036, 0.036, 0.075), 'dark', 0, 0.006, -0.84);
-      for (const z of [-0.825, -0.85]) {
-        P(bx(0.042, 0.008, 0.01), 'metal', 0, 0.012, z);
-        P(bx(0.042, 0.008, 0.01), 'metal', 0, -0.002, z);
-      }
-      const mag = this.grp('mag', -0.19, -0.04, 0);
-      P(prof([[-0.14 + 0.19, 0], [-0.21 + 0.19, 0], [-0.24 + 0.19, -0.16], [-0.17 + 0.19, -0.175]], 0.045), 'metal', 0, 0, 0, 0, 0, 0, mag);
-      P(bx(0.05, 0.012, 0.07), 'dark', 0, -0.165, -0.015, -0.25, 0, 0, mag);
+      // canon : fût et bouche d'origine, ou fût recoupé / rallongé et dispositif de la pièce montée
+      this.slot('canon', id => {
+        if (!id) {
+          P(cz(0.014, 0.014, 0.2, 8), 'metal', 0, 0.006, -0.72);
+          P(bx(0.036, 0.036, 0.075), 'dark', 0, 0.006, -0.84);
+          for (const z of [-0.825, -0.85]) {
+            P(bx(0.042, 0.008, 0.01), 'metal', 0, 0.012, z);
+            P(bx(0.042, 0.008, 0.01), 'metal', 0, -0.002, z);
+          }
+          return;
+        }
+        const end = -0.88 + cdz;
+        const len = -0.62 - end;
+        P(cz(0.014, 0.014, len, 8), 'metal', 0, 0.006, -0.62 - len / 2);
+        this.deco({ y: 0.006, z: end, r: 0.014, bw: 0.056, bh: 0.05 });
+      });
+      this.magSlot(this.grp('mag', 0, -0.04, -0.19), { y: 0, z: 0, style: 'box', magL: 0.16, zr: 0.05, zf: -0.02, lean: 0.03, magW: 0.045, drumR: 0.085 }, mag => {
+        P(prof([[-0.14 + 0.19, 0], [-0.21 + 0.19, 0], [-0.24 + 0.19, -0.16], [-0.17 + 0.19, -0.175]], 0.045), 'metal', 0, 0, 0, 0, 0, 0, mag);
+        P(bx(0.05, 0.012, 0.07), 'dark', 0, -0.165, -0.015, -0.25, 0, 0, mag);
+      });
       P(prof([[0.04, -0.05], [-0.02, -0.05], [0.005, -0.19], [0.065, -0.18]], 0.055), 'dark');
       P(prof([[-0.02, -0.06], [-0.1, -0.06], [-0.1, -0.1], [-0.02, -0.1]], 0.01, [[[-0.03, -0.07], [-0.09, -0.07], [-0.09, -0.09], [-0.03, -0.09]]], 0), 'metal');
-      P(prof([[0.1, 0.04], [0.23, 0.035], [0.25, -0.09], [0.2, -0.1], [0.1, -0.03]], 0.05, [[[0.135, 0.015], [0.2, 0.012], [0.21, -0.06], [0.15, -0.035]]]), 'paint');
-      P(bx(0.056, 0.13, 0.02), 'dark', 0, -0.025, 0.25);
+      this.slot('crosse', id => {
+        if (id) return void this.mount(id, { y: 0.005, z: 0.1, ht: 0.035, w: 0.04, len: 0.15 });
+        P(prof([[0.1, 0.04], [0.23, 0.035], [0.25, -0.09], [0.2, -0.1], [0.1, -0.03]], 0.05, [[[0.135, 0.015], [0.2, 0.012], [0.21, -0.06], [0.15, -0.035]]]), 'paint');
+        P(bx(0.056, 0.13, 0.02), 'dark', 0, -0.025, 0.25);
+      });
+      this.slot('poignee', id => id && this.mount(id, { y: -0.033, z: -0.5 }));
       P(bx(0.004, 0.025, 0.07), 'dark', 0.042, 0.03, -0.08);
       P(bx(0.03, 0.014, 0.03), 'metal', 0, 0, 0, 0, 0, 0, this.grp('bolt', 0.05, 0.035, 0.0));
       P(bx(0.04, 0.012, 0.32), 'dark', 0, 0.066, -0.13);
       for (let k = 0; k < 10; k++) P(bx(0.044, 0.006, 0.012), 'metal', 0, 0.074, 0.01 - k * 0.03);
       P(bx(0.002, 0.02, 0.06), 'hazard', -0.041, 0.04, -0.2);
-      this.holo(0.077, -0.06);
-      this.muzzle.position.set(0, 0.006, -0.89);
+      this.sight(0.077, -0.06);
+      this.muzzle.position.set(0, 0.006, -0.89 + cdz);
     } else if (kind === 'rail' && variant.includes('Écho')) {
       // Fusil à fléchettes Écho : carabine compacte, chargeur tambour
+      const cdz = this.canonDz(0.2, 0.05);
       P(prof([[0.14, -0.02], [0.14, 0.04], [0.08, 0.055], [-0.22, 0.055], [-0.3, 0.03], [-0.3, -0.03], [-0.05, -0.04], [0.06, -0.05]], 0.07), 'paint');
       P(cz(0.028, 0.03, 0.26, 8), 'dark', 0, 0.01, -0.42);
       for (let k = 0; k < 3; k++) this.coil.push(P(new THREE.TorusGeometry(0.036, 0.007, 4, 10), 'glow', 0, 0.01, -0.36 - k * 0.07));
-      P(cz(0.012, 0.012, 0.08, 6), 'metal', 0, 0.01, -0.58);
-      const emag = this.grp('mag', 0, -0.085, -0.12);
-      P(cx(0.065, 0.045, 12), 'metal', 0, 0, 0, 0, 0, 0, emag);
-      P(cx(0.03, 0.05, 10), 'glow', 0, 0, 0, 0, 0, 0, emag);
+      this.slot('canon', id => {
+        if (!id) return void P(cz(0.012, 0.012, 0.08, 6), 'metal', 0, 0.01, -0.58);
+        const end = -0.62 + cdz;
+        const len = -0.54 - end;
+        P(cz(0.012, 0.012, len, 6), 'metal', 0, 0.01, -0.54 - len / 2);
+        this.deco({ y: 0.01, z: end, r: 0.012, bw: 0.05, bh: 0.045 });
+      });
+      this.magSlot(this.grp('mag', 0, -0.085, -0.12), { y: 0, z: 0, style: 'drum' }, emag => {
+        P(cx(0.065, 0.045, 12), 'metal', 0, 0, 0, 0, 0, 0, emag);
+        P(cx(0.03, 0.05, 10), 'glow', 0, 0, 0, 0, 0, 0, emag);
+      });
       P(prof([[0.06, -0.04], [0.0, -0.04], [0.025, -0.17], [0.085, -0.16]], 0.05), 'dark');
-      P(prof([[0.14, 0.03], [0.26, 0.02], [0.27, -0.08], [0.2, -0.08], [0.14, -0.02]], 0.045, [[[0.17, 0.005], [0.23, 0.0], [0.235, -0.055], [0.18, -0.04]]]), 'dark');
+      this.slot('crosse', id => {
+        if (id) return void this.mount(id, { y: 0.005, z: 0.14, ht: 0.025, w: 0.035, len: 0.13 });
+        P(prof([[0.14, 0.03], [0.26, 0.02], [0.27, -0.08], [0.2, -0.08], [0.14, -0.02]], 0.045, [[[0.17, 0.005], [0.23, 0.0], [0.235, -0.055], [0.18, -0.04]]]), 'dark');
+      });
+      this.slot('poignee', id => id && this.mount(id, { y: -0.03, z: -0.4 }));
       P(bx(0.004, 0.01, 0.2), 'glow', 0.037, 0.02, -0.1);
       P(bx(0.004, 0.01, 0.2), 'glow', -0.037, 0.02, -0.1);
       P(bx(0.036, 0.012, 0.22), 'dark', 0, 0.062, -0.08);
-      this.holo(0.068, -0.04);
-      this.muzzle.position.set(0, 0.01, -0.64);
+      this.sight(0.068, -0.04);
+      this.muzzle.position.set(0, 0.01, -0.64 + cdz);
     } else if (kind === 'rail') {
       // Fusil à rail Aiguille : long, céramique blanche, bobines entre deux rails, lunette
+      const cdz = this.canonDz(0.18, 0.16);
       P(prof([[0.2, -0.01], [0.13, 0.05], [-0.06, 0.055], [-0.13, 0.035], [-0.4, 0.035], [-0.42, 0.0], [-0.4, -0.03], [-0.06, -0.035], [0.0, -0.06], [0.13, -0.05]], 0.066,
         [[[0.06, 0.0], [0.13, 0.008], [0.12, -0.03], [0.06, -0.028]]]), 'paint');
-      P(bx(0.024, 0.022, 0.52), 'dark', 0, 0.024, -0.66);
-      P(bx(0.024, 0.022, 0.52), 'dark', 0, -0.02, -0.66);
       P(bx(0.03, 0.07, 0.02), 'metal', 0, 0.002, -0.43);
-      P(bx(0.03, 0.07, 0.02), 'metal', 0, 0.002, -0.91);
-      for (let k = 0; k < 5; k++) this.coil.push(P(new THREE.TorusGeometry(0.05, 0.009, 4, 12), 'glow', 0, 0.002, -0.5 - k * 0.09));
+      // canon : rails, bobines et attache avant ; la longueur suit la pièce montée
+      this.slot('canon', id => {
+        const end = -0.92 + cdz;
+        const len = -0.4 - end;
+        P(bx(0.024, 0.022, len), 'dark', 0, 0.024, -0.4 - len / 2);
+        P(bx(0.024, 0.022, len), 'dark', 0, -0.02, -0.4 - len / 2);
+        P(bx(0.03, 0.07, 0.02), 'metal', 0, 0.002, end + 0.01);
+        const n = 5 + Math.round(-cdz / 0.09);
+        for (let k = 0; k < n; k++) this.coil.push(P(new THREE.TorusGeometry(0.05, 0.009, 4, 12), 'glow', 0, 0.002, -0.5 - k * 0.09));
+        if (id) this.deco({ y: 0.002, z: end, r: 0.016, bw: 0.06, bh: 0.085 });
+      });
       for (let k = 0; k < 3; k++) {
         P(cz(0.012, 0.012, 0.06, 6), 'glass', -0.045, 0.0, -0.16 - k * 0.075);
         P(cz(0.006, 0.006, 0.05, 6), 'glow', -0.045, 0.0, -0.16 - k * 0.075);
       }
       P(prof([[0.0, -0.05], [-0.05, -0.05], [-0.03, -0.18], [0.03, -0.17]], 0.05), 'dark');
-      P(prof([[0.03, 0], [-0.03, 0], [-0.03, -0.07], [0.03, -0.07]], 0.04), 'metal', 0, 0, 0, 0, 0, 0, this.grp('mag', 0, -0.03, -0.13));
+      this.magSlot(this.grp('mag', 0, -0.03, -0.13), { y: 0, z: 0, style: 'box', magL: 0.07, zr: 0.03, zf: -0.03, lean: 0, magW: 0.04, drumR: 0.075 }, mag => {
+        P(prof([[0.03, 0], [-0.03, 0], [-0.03, -0.07], [0.03, -0.07]], 0.04), 'metal', 0, 0, 0, 0, 0, 0, mag);
+      });
       P(bx(0.004, 0.01, 0.3), 'glow', 0.035, 0.012, -0.18);
-      P(bx(0.07, 0.02, 0.018), 'dark', 0, -0.015, 0.2);
-      this.scope(0.118, -0.03, 0.24, 0.028, 0.055);
-      this.muzzle.position.set(0, 0.002, -0.95);
+      this.slot('crosse', id => {
+        if (id) return void this.mount(id, { y: -0.01, z: 0.15, ht: 0.03, w: 0.033, len: 0.12 });
+        P(bx(0.07, 0.02, 0.018), 'dark', 0, -0.015, 0.2);
+      });
+      this.slot('poignee', id => id && this.mount(id, { y: -0.033, z: -0.31 }));
+      // lunette d'origine (calque « dans la lunette » en visée) ; un viseur monté la remplace
+      this.sight(0.054, -0.03, () => this.scope(0.118, -0.03, 0.24, 0.028, 0.055));
+      this.muzzle.position.set(0, 0.002, -0.95 + cdz);
     } else if (kind === 'shotgun' && variant === 'pompe') {
       // Brise-Coque : fusil à double canon scié, crosse en bois
       P(prof([[0.04, -0.045], [0.04, 0.05], [-0.12, 0.05], [-0.12, -0.045]], 0.1), 'metal');
@@ -460,29 +590,53 @@ export class ViewModel {
       this.muzzle.position.set(0, 0.026, -0.64);
     } else if (kind === 'shotgun') {
       // Fusil à pompe Fléau : pompe de combat, cache-chaleur ajouré, porte-cartouches
+      const cdz = this.canonDz(0.2, 0.1);
+      const mid = this.fitId('chargeur');
       P(prof([[0.06, -0.04], [0.06, 0.045], [0.03, 0.056], [-0.22, 0.056], [-0.22, -0.04]], 0.08), 'metal');
-      P(cz(0.022, 0.022, 0.56, 10), 'metal', 0, 0.028, -0.5);
-      P(new THREE.CircleGeometry(0.016, 10), 'dark', 0, 0.028, -0.781);
-      P(prof([[-0.24, 0.06], [-0.7, 0.06], [-0.72, 0.035], [-0.24, 0.035]], 0.05, [
-        [[-0.3, 0.054], [-0.36, 0.054], [-0.36, 0.042], [-0.3, 0.042]],
-        [[-0.42, 0.054], [-0.48, 0.054], [-0.48, 0.042], [-0.42, 0.042]],
-        [[-0.54, 0.054], [-0.6, 0.054], [-0.6, 0.042], [-0.54, 0.042]],
-      ], 0.003), 'dark');
-      P(cz(0.017, 0.017, 0.5, 8), 'metal', 0, -0.018, -0.47);
-      P(cz(0.02, 0.02, 0.03, 8), 'dark', 0, -0.018, -0.725);
+      // canon, cache-chaleur, tube magasin : tout suit la longueur du canon monté
+      this.slot('canon', id => {
+        P(cz(0.022, 0.022, 0.56 - cdz, 10), 'metal', 0, 0.028, -0.22 - (0.56 - cdz) / 2);
+        P(new THREE.CircleGeometry(0.016, 10), 'dark', 0, 0.028, -0.781 + cdz);
+        const holes: [number, number][][] = [];
+        for (let k = 0; -0.3 - k * 0.12 - 0.06 > -0.67 + cdz; k++) {
+          const z0 = -0.3 - k * 0.12;
+          holes.push([[z0, 0.054], [z0 - 0.06, 0.054], [z0 - 0.06, 0.042], [z0, 0.042]]);
+        }
+        P(prof([[-0.24, 0.06], [-0.7 + cdz, 0.06], [-0.72 + cdz, 0.035], [-0.24, 0.035]], 0.05, holes, 0.003), 'dark');
+        // magasin allongé (chargeur étendu) : le tube dépasse de la bouche
+        const tx = mid === 'm-etendu' ? 0.1 : 0;
+        const tlen = 0.5 - cdz + tx;
+        P(cz(0.017, 0.017, tlen, 8), 'metal', 0, -0.018, -0.22 - tlen / 2);
+        P(cz(0.02, 0.02, 0.03, 8), 'dark', 0, -0.018, -0.725 + cdz - tx);
+        if (id) this.deco({ y: 0.028, z: -0.78 + cdz, r: 0.022, bw: 0.07, bh: 0.07 });
+      });
       const pump = this.grp('pump', 0, -0.014, -0.42);
       P(bx(0.062, 0.05, 0.18), 'wood', 0, 0, 0, 0, 0, 0, pump);
       for (let k = 0; k < 6; k++) P(bx(0.066, 0.054, 0.008), 'dark', 0, 0, 0.07 - k * 0.028, 0, 0, 0, pump);
-      P(prof([[0.06, 0.03], [0.24, 0.0], [0.25, -0.1], [0.18, -0.1], [0.08, -0.06], [0.03, -0.17], [-0.03, -0.16], [0.0, -0.04]], 0.055), 'wood');
-      P(bx(0.06, 0.13, 0.018), 'dark', 0, -0.045, 0.25);
+      // crosse en bois (avec la poignée pistolet) : une crosse montée ne garde que la poignée
+      this.slot('crosse', id => {
+        if (!id) {
+          P(prof([[0.06, 0.03], [0.24, 0.0], [0.25, -0.1], [0.18, -0.1], [0.08, -0.06], [0.03, -0.17], [-0.03, -0.16], [0.0, -0.045]], 0.055), 'wood');
+          P(bx(0.06, 0.13, 0.018), 'dark', 0, -0.045, 0.25);
+          return;
+        }
+        P(prof([[0.075, -0.045], [0.08, -0.06], [0.03, -0.17], [-0.03, -0.16], [0.0, -0.045]], 0.055), 'wood');
+        this.mount(id, { y: 0.008, z: 0.06, ht: 0.045, w: 0.04, len: 0.19 });
+      });
+      this.slot('poignee', id => id && this.mount(id, { y: -0.036, z: -0.575 }));
       P(bx(0.006, 0.05, 0.14), 'dark', -0.044, 0.0, -0.1);
-      for (let k = 0; k < 4; k++) {
-        P(new THREE.CylinderGeometry(0.011, 0.011, 0.05, 8), 'shell', -0.054, 0.004, -0.05 - k * 0.028);
-        P(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 8), 'brass', -0.054, -0.024, -0.05 - k * 0.028);
-      }
+      // porte-cartouches latéral (d'origine ou pièce montée) ; le tambour se loge sous la carcasse et s'efface au chargement
+      if (mid === 'm-tambour') this.magSlot(this.grp('mag', 0, -0.1, -0.13), { y: 0, z: 0, style: 'drum' }, () => {});
+      else this.slot('chargeur', id => {
+        if (id) return void this.mount(id, { y: 0, z: -0.05, style: 'saddle' });
+        for (let k = 0; k < 4; k++) {
+          P(new THREE.CylinderGeometry(0.011, 0.011, 0.05, 8), 'shell', -0.054, 0.004, -0.05 - k * 0.028);
+          P(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 8), 'brass', -0.054, -0.024, -0.05 - k * 0.028);
+        }
+      });
       P(bx(0.004, 0.01, 0.16), 'glow', 0.042, 0.01, -0.1);
-      this.holo(0.06, -0.08);
-      this.muzzle.position.set(0, 0.028, -0.8);
+      this.sight(0.06, -0.08);
+      this.muzzle.position.set(0, 0.028, -0.8 + cdz);
     } else if (kind === 'launcher') {
       // Pilon : lance-grenades à barillet
       const drum = new THREE.Group();
@@ -512,26 +666,40 @@ export class ViewModel {
       this.muzzle.position.set(0, -0.012, -0.55);
     } else if (kind === 'plasma') {
       // Lance-plasma Halo : réservoir vitré, buse à ailettes, veilleuse
+      const cdz = this.canonDz(0.16, 0.09);
       P(prof([[0.08, -0.04], [0.08, 0.045], [0.04, 0.058], [-0.2, 0.058], [-0.25, 0.02], [-0.25, -0.04]], 0.09), 'metal');
-      const pcell = this.grp('cell', 0, -0.075, -0.08);
-      P(cz(0.045, 0.045, 0.22, 10), 'glass', 0, 0, 0, 0, 0, 0, pcell);
-      P(cz(0.032, 0.032, 0.2, 8), 'fluid', 0, 0, 0, 0, 0, 0, pcell);
-      P(cz(0.05, 0.05, 0.025, 10), 'paint', 0, 0, 0.115, 0, 0, 0, pcell);
-      P(cz(0.05, 0.05, 0.025, 10), 'paint', 0, 0, -0.115, 0, 0, 0, pcell);
+      this.magSlot(this.grp('cell', 0, -0.075, -0.08), { y: 0, z: 0, style: 'tank' }, pcell => {
+        P(cz(0.045, 0.045, 0.22, 10), 'glass', 0, 0, 0, 0, 0, 0, pcell);
+        P(cz(0.032, 0.032, 0.2, 8), 'fluid', 0, 0, 0, 0, 0, 0, pcell);
+        P(cz(0.05, 0.05, 0.025, 10), 'paint', 0, 0, 0.115, 0, 0, 0, pcell);
+        P(cz(0.05, 0.05, 0.025, 10), 'paint', 0, 0, -0.115, 0, 0, 0, pcell);
+      });
       for (const x of [-0.035, 0.035]) P(bx(0.008, 0.012, 0.22), 'paint', x, -0.03, -0.08);
-      P(cz(0.032, 0.05, 0.2, 8), 'dark', 0, 0.005, -0.34);
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-        P(bx(0.005, 0.03, 0.14), 'metal', Math.cos(a) * 0.05, 0.005 + Math.sin(a) * 0.05, -0.33, 0, 0, a);
-      }
-      P(new THREE.TorusGeometry(0.036, 0.008, 4, 12), 'glow', 0, 0.005, -0.445);
-      P(new THREE.SphereGeometry(0.009, 6, 4), 'glow', 0, -0.04, -0.43);
-      P(new THREE.TorusGeometry(0.06, 0.008, 4, 8, Math.PI), 'dark', -0.05, -0.04, -0.25, 0, Math.PI / 2, Math.PI / 2);
+      // buse, ailettes, anneau lumineux et veilleuse : la buse s'allonge ou se raccourcit avec le canon
+      this.slot('canon', id => {
+        const nl = 0.2 - cdz;
+        P(cz(0.032, 0.05, nl, 8), 'dark', 0, 0.005, -0.24 - nl / 2);
+        const fl = 0.14 - cdz;
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+          P(bx(0.005, 0.03, fl), 'metal', Math.cos(a) * 0.05, 0.005 + Math.sin(a) * 0.05, -0.26 - fl / 2, 0, 0, a);
+        }
+        P(new THREE.TorusGeometry(0.036, 0.008, 4, 12), 'glow', 0, 0.005, -0.445 + cdz);
+        P(new THREE.SphereGeometry(0.009, 6, 4), 'glow', 0, -0.04, -0.43 + cdz);
+        if (id) this.deco({ y: 0.005, z: -0.455 + cdz, r: 0.032, bw: 0.098, bh: 0.098 });
+      });
+      this.slot('poignee', id => {
+        if (id) return void this.mount(id, { y: -0.045, z: -0.3 });
+        P(new THREE.TorusGeometry(0.06, 0.008, 4, 8, Math.PI), 'dark', -0.05, -0.04, -0.25, 0, Math.PI / 2, Math.PI / 2);
+      });
       P(prof([[0.04, -0.04], [-0.02, -0.04], [0.005, -0.17], [0.065, -0.16]], 0.055), 'dark');
-      P(prof([[0.08, 0.04], [0.2, 0.02], [0.21, -0.07], [0.15, -0.07], [0.08, -0.02]], 0.045), 'paint');
+      this.slot('crosse', id => {
+        if (id) return void this.mount(id, { y: 0, z: 0.08, ht: 0.03, w: 0.045, len: 0.13 });
+        P(prof([[0.08, 0.04], [0.2, 0.02], [0.21, -0.07], [0.15, -0.07], [0.08, -0.02]], 0.045), 'paint');
+      });
       P(bx(0.004, 0.012, 0.16), 'hazard', 0.046, 0.025, -0.1);
-      this.holo(0.062, -0.06);
-      this.muzzle.position.set(0, 0.005, -0.46);
+      this.sight(0.062, -0.06);
+      this.muzzle.position.set(0, 0.005, -0.46 + cdz);
     } else if (kind === 'minigun') {
       // Moulin : mitrailleuse rotative, boîte à munitions et bande
       P(cz(0.072, 0.072, 0.2, 10), 'dark', 0, 0, -0.08);
@@ -560,27 +728,38 @@ export class ViewModel {
       this.muzzle.position.set(0, 0, -0.74);
     } else {
       // Lance-arc Ohm-3 : bobine Tesla, réservoir de condensateur, peinture industrielle
+      const cdz = this.canonDz(0.18, 0.09);
       P(prof([[0.1, -0.05], [0.1, 0.05], [0.05, 0.068], [-0.22, 0.068], [-0.26, 0.03], [-0.26, -0.06], [-0.05, -0.07]], 0.11), 'paint');
       P(bx(0.114, 0.022, 0.12), 'hazard', 0, -0.035, -0.12);
       for (let k = 0; k < 4; k++) P(bx(0.116, 0.006, 0.05), 'dark', 0, 0.025 - k * 0.012, -0.03);
       P(cz(0.044, 0.044, 0.2, 10), 'dark', 0, 0.005, -0.36);
       for (let k = 0; k < 5; k++) this.coil.push(P(new THREE.TorusGeometry(0.052, 0.01, 4, 12), 'brass', 0, 0.005, -0.28 - k * 0.04));
       P(cz(0.07, 0.07, 0.02, 10), 'metal', 0, 0.005, -0.47);
-      for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * Math.PI * 2 + Math.PI / 2;
-        P(cz(0.007, 0.007, 0.16, 5), 'metal', Math.cos(a) * 0.05, 0.005 + Math.sin(a) * 0.05, -0.55);
-        P(new THREE.SphereGeometry(0.013, 6, 4), 'glow', Math.cos(a) * 0.05, 0.005 + Math.sin(a) * 0.05, -0.635);
-      }
-      const acell = this.grp('cell', -0.078, 0.015, -0.1);
-      P(cz(0.03, 0.03, 0.17, 10), 'glass', 0, 0, 0, 0, 0, 0, acell);
-      P(cz(0.014, 0.014, 0.15, 6), 'glow', 0, 0, 0, 0, 0, 0, acell);
-      P(cz(0.034, 0.034, 0.02, 10), 'metal', 0, 0, 0.095, 0, 0, 0, acell);
-      P(cz(0.034, 0.034, 0.02, 10), 'metal', 0, 0, -0.095, 0, 0, 0, acell);
-      P(new THREE.TorusGeometry(0.07, 0.008, 4, 8, Math.PI), 'dark', -0.07, 0.015, -0.27, 0, Math.PI / 2, 0);
+      // électrodes : trois tiges à pointe lumineuse, rallongées ou raccourcies avec le canon
+      this.slot('canon', id => {
+        const el = 0.16 - cdz;
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI * 2 + Math.PI / 2;
+          P(cz(0.007, 0.007, el, 5), 'metal', Math.cos(a) * 0.05, 0.005 + Math.sin(a) * 0.05, -0.47 - el / 2);
+          P(new THREE.SphereGeometry(0.013, 6, 4), 'glow', Math.cos(a) * 0.05, 0.005 + Math.sin(a) * 0.05, -0.635 + cdz);
+        }
+        if (id) this.deco({ y: 0.005, z: -0.645 + cdz, r: 0.03, bw: 0.08, bh: 0.08 });
+      });
+      this.magSlot(this.grp('cell', -0.078, 0.015, -0.1), { y: 0, z: 0, style: 'cell' }, acell => {
+        P(cz(0.03, 0.03, 0.17, 10), 'glass', 0, 0, 0, 0, 0, 0, acell);
+        P(cz(0.014, 0.014, 0.15, 6), 'glow', 0, 0, 0, 0, 0, 0, acell);
+        P(cz(0.034, 0.034, 0.02, 10), 'metal', 0, 0, 0.095, 0, 0, 0, acell);
+        P(cz(0.034, 0.034, 0.02, 10), 'metal', 0, 0, -0.095, 0, 0, 0, acell);
+      });
+      this.slot('poignee', id => {
+        if (id) return void this.mount(id, { y: -0.055, z: -0.36 });
+        P(new THREE.TorusGeometry(0.07, 0.008, 4, 8, Math.PI), 'dark', -0.07, 0.015, -0.27, 0, Math.PI / 2, 0);
+      });
       P(prof([[0.04, -0.06], [-0.02, -0.06], [0.005, -0.19], [0.065, -0.18]], 0.06), 'dark');
+      this.slot('crosse', id => id && this.mount(id, { y: 0, z: 0.1, ht: 0.05, w: 0.055, len: 0.17 }));
       P(bx(0.07, 0.016, 0.12), 'metal', 0, 0.076, 0.0);
-      this.holo(0.084, 0.0);
-      this.muzzle.position.set(0, 0.005, -0.66);
+      this.sight(0.084, 0.0);
+      this.muzzle.position.set(0, 0.005, -0.66 + cdz);
     }
   }
 
@@ -593,59 +772,90 @@ export class ViewModel {
     // tout le bloc est avancé et remonté : le poing doit rester dans le cadre
     const mg = new THREE.Group();
     this.gun.add(mg);
-    const P = (g: THREE.BufferGeometry, m: Mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent: THREE.Object3D = mg) => this.part(g, m, x, y, z, rx, ry, rz, parent);
+    this.cur = mg;
+    const P = (g: THREE.BufferGeometry, m: Mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent: THREE.Object3D = this.cur) => this.part(g, m, x, y, z, rx, ry, rz, parent);
+    const mid = this.fitId('manche');
     if (!hammer) {
       mg.position.set(-0.03, 0.05, -0.16);
       mg.rotation.set(0.12, 0.12, 0);
-      // avant-bras blindé (profil z/y extrudé en x), dessous sombre, pistons latéraux
-      P(prof([[0.16, -0.07], [0.16, 0.06], [0.1, 0.095], [-0.18, 0.095], [-0.2, 0.06], [-0.2, -0.07]], 0.2), 'paint');
-      P(cz(0.08, 0.09, 0.34, 8), 'dark', 0, -0.04, -0.02);
-      P(bx(0.205, 0.02, 0.12), 'hazard', 0, 0.098, 0.05);
-      for (let k = 0; k < 3; k++) P(bx(0.21, 0.012, 0.016), 'metal', 0, 0.06 - k * 0.04, -0.15);
-      for (const sx of [-1, 1]) {
-        P(cz(0.018, 0.018, 0.22, 6), 'metal', sx * 0.115, -0.02, -0.02);
-        const rod = new THREE.Group();
-        rod.position.set(sx * 0.115, -0.02, -0.13);
-        mg.add(rod);
-        P(cz(0.011, 0.011, 0.12, 6), 'brass', 0, 0, -0.03, 0, 0, 0, rod);
-        this.pistons.push(rod);
-      }
-      // évents de frappe sur le dessus
-      for (const x of [-0.045, 0.045]) P(bx(0.03, 0.012, 0.09), 'glow', x, 0.102, -0.06);
-      // poing : bloc de la main, jointures, pouce côté intérieur
-      P(bx(0.2, 0.16, 0.15), 'dark', 0, 0.0, -0.27);
-      P(bx(0.21, 0.05, 0.12), 'paint', 0, 0.085, -0.27);
-      for (let k = 0; k < 4; k++) {
-        P(bx(0.046, 0.07, 0.05), 'metal', -0.072 + k * 0.048, 0.03, -0.36);
-        P(bx(0.03, 0.012, 0.03), 'glow', -0.072 + k * 0.048, 0.07, -0.35);
-      }
-      P(bx(0.2, 0.06, 0.05), 'metal', 0, -0.035, -0.355);
-      P(bx(0.06, 0.07, 0.1), 'paint', -0.12, -0.01, -0.29, 0, 0, 0.25);
-      P(bx(0.22, 0.018, 0.03), 'hazard', 0, -0.075, -0.33);
-      this.muzzle.position.set(0, 0.05, -0.55);
+      // manche : l'avant-bras allongé ou raccourci décale le poing (et la bouche de frappe) d'autant
+      const dz = mid === 'h-long' ? -0.2 : mid === 'h-court' ? 0.09 : 0;
+      this.pistonZ = -0.18 + dz;
+      // avant-bras blindé (profil z/y extrudé en x), dessous sombre, évents de frappe
+      this.slot('manche', () => {
+        P(prof([[0.16, -0.07], [0.16, 0.06], [0.1, 0.095], [-0.18 + dz, 0.095], [-0.2 + dz, 0.06], [-0.2 + dz, -0.07]], 0.2), 'paint');
+        P(cz(0.08, 0.09, 0.34 - dz, 8), 'dark', 0, -0.04, -0.02 + dz / 2);
+        P(bx(0.205, 0.02, 0.12), 'hazard', 0, 0.098, 0.05);
+        for (let k = 0; k < 3; k++) P(bx(0.21, 0.012, 0.016), 'metal', 0, 0.06 - k * 0.04, -0.15 + dz);
+        for (const x of [-0.045, 0.045]) P(bx(0.03, 0.012, 0.09), 'glow', x, 0.102, -0.06);
+        // manche modifié : collier de raccord et tronçons visibles
+        if (mid === 'h-long') for (const z of [-0.06, -0.12]) P(bx(0.212, 0.172, 0.02), 'metal', 0, 0, z + dz * 0.4);
+        if (mid === 'h-court') P(bx(0.212, 0.172, 0.03), 'metal', 0, 0, -0.18 + dz);
+      }, mg);
+      // vérins : un piston de chaque côté, tige mobile (brass) qui sort au coup de poing
+      this.slot('verins', id => {
+        if (id) return void this.mount(id, { y: 0, z: 0, style: 'fist', len: dz });
+        for (const sx of [-1, 1]) {
+          P(cz(0.018, 0.018, 0.22, 6), 'metal', sx * 0.115, -0.02, -0.02);
+          const rod = new THREE.Group();
+          rod.position.set(sx * 0.115, -0.02, -0.13 + dz);
+          mg.add(rod);
+          P(cz(0.011, 0.011, 0.12, 6), 'brass', 0, 0, -0.03, 0, 0, 0, rod);
+          this.pistons.push(rod);
+        }
+      }, mg);
+      // tête : poing, jointures, pouce côté intérieur
+      const fist = this.slot('tete', id => {
+        if (id) return void this.mount(id, { y: 0, z: 0, style: 'fist' });
+        P(bx(0.2, 0.16, 0.15), 'dark', 0, 0.0, 0);
+        P(bx(0.21, 0.05, 0.12), 'paint', 0, 0.085, 0);
+        for (let k = 0; k < 4; k++) {
+          P(bx(0.046, 0.07, 0.05), 'metal', -0.072 + k * 0.048, 0.03, -0.09);
+          P(bx(0.03, 0.012, 0.03), 'glow', -0.072 + k * 0.048, 0.07, -0.08);
+        }
+        P(bx(0.2, 0.06, 0.05), 'metal', 0, -0.035, -0.085);
+        P(bx(0.06, 0.07, 0.1), 'paint', -0.12, -0.01, -0.02, 0, 0, 0.25);
+        P(bx(0.22, 0.018, 0.03), 'hazard', 0, -0.075, -0.06);
+      }, mg);
+      fist.position.z = -0.27 + dz;
+      this.muzzle.position.set(0, 0.05, -0.55 + dz - (this.fitId('tete') === 't-lourde' ? 0.04 : 0));
     } else {
       mg.position.set(0.05, -0.1, -0.06);
       mg.rotation.set(0, 0.05, -0.42);
       mg.scale.setScalar(0.85);
+      // manche : longueur de la hampe (la tête suit)
+      const L = 0.72 + (mid === 'h-long' ? 0.22 : mid === 'h-court' ? -0.2 : 0);
       // marteau : manche gainé tenu à deux mains, tête à réacteur et face d'impact striée
       P(bx(0.15, 0.13, 0.18), 'dark', 0, -0.03, 0.08);
       P(bx(0.155, 0.03, 0.1), 'paint', 0, 0.04, 0.08);
-      P(cz(0.024, 0.024, 0.72, 8), 'metal', 0, 0.06, -0.22, -0.5);
-      for (let k = 0; k < 4; k++) P(cz(0.03, 0.03, 0.03, 8), 'dark', 0, 0.0 + k * 0.035, -0.03 - k * 0.07, -0.5);
-      const head = new THREE.Group();
-      head.position.set(0, 0.25, -0.56);
+      // la hampe monte vers l'avant, de la poignée à la tête (axe local z, +z vers la poignée)
+      const sh = this.slot('manche', () => {
+        P(cz(0.024, 0.024, L, 8), 'metal');
+        const n = Math.max(1, Math.round((L - 0.44) / 0.07));
+        for (let k = 0; k < n; k++) P(cz(0.03, 0.03, 0.03, 8), 'dark', 0, 0, L / 2 - 0.17 - k * 0.07);
+      }, mg);
+      sh.position.set(0, -0.1126 + 0.4794 * (L / 2), 0.0959 - 0.8776 * (L / 2));
+      sh.rotation.x = 0.5;
+      const head = this.slot('tete', id => {
+        if (id) return void this.mount(id, { y: 0, z: 0, style: 'hammer' });
+        P(bx(0.4, 0.2, 0.22), 'paint');
+        P(bx(0.06, 0.24, 0.26), 'metal', -0.22, 0, 0);
+        P(bx(0.06, 0.24, 0.26), 'metal', 0.22, 0, 0);
+        for (let k = 0; k < 3; k++) P(bx(0.012, 0.2, 0.22), 'dark', -0.256, -0.07 + k * 0.07, 0);
+        P(bx(0.41, 0.04, 0.05), 'hazard', 0, 0.12, 0);
+        P(bx(0.3, 0.02, 0.012), 'glow', 0, 0, -0.112);
+      }, mg);
+      head.position.set(0, -0.1126 + 0.4794 * L + 0.0174, 0.0959 - 0.8776 * L - 0.0244);
       head.rotation.x = -0.5;
-      mg.add(head);
-      P(bx(0.4, 0.2, 0.22), 'paint', 0, 0, 0, 0, 0, 0, head);
-      P(bx(0.06, 0.24, 0.26), 'metal', -0.22, 0, 0, 0, 0, 0, head);
-      P(bx(0.06, 0.24, 0.26), 'metal', 0.22, 0, 0, 0, 0, 0, head);
-      for (let k = 0; k < 3; k++) P(bx(0.012, 0.2, 0.22), 'dark', -0.256, -0.07 + k * 0.07, 0, 0, 0, 0, head);
-      P(bx(0.41, 0.04, 0.05), 'hazard', 0, 0.12, 0, 0, 0, 0, head);
-      P(cz(0.05, 0.06, 0.1, 8), 'dark', 0.06, 0.13, 0.06, 0, 0, 0, head);
-      P(new THREE.CircleGeometry(0.04, 8), 'glow', 0.06, 0.13, 0.112, 0, 0, 0, head);
-      P(bx(0.3, 0.02, 0.012), 'glow', 0, 0, -0.112, 0, 0, 0, head);
-      this.muzzle.position.set(0, 0.25, -0.66);
+      // vérins : réacteur d'origine sur la tête, ou deux vérins le long de la hampe
+      this.slot('verins', id => {
+        if (id) return void this.mount(id, { y: 0, z: 0, style: 'hammer', len: L }, sh);
+        P(cz(0.05, 0.06, 0.1, 8), 'dark', 0.06, 0.13, 0.06);
+        P(new THREE.CircleGeometry(0.04, 8), 'glow', 0.06, 0.13, 0.112);
+      }, head);
+      this.muzzle.position.set(0, head.position.y, head.position.z - 0.1);
     }
+    this.cur = this.gun;
     this.coil = [];
   }
 
@@ -735,7 +945,7 @@ export class ViewModel {
       // --- chargeur (fusil, rail, tambour de l'Écho, boîte de la mitrailleuse)
       const mag = R.mag;
       const base = this.rpBase.get(mag)!.p;
-      const hOff = kind === 'minigun' ? -0.07 : this.variant.includes('Écho') ? -0.075 : kind === 'rail' ? -0.1 : -0.2;
+      const hOff = (kind === 'minigun' ? -0.07 : this.variant.includes('Écho') ? -0.075 : kind === 'rail' ? -0.1 : -0.2) - this.magExtra;
       const ph = fast ? { out: [0.08, 0.26], away: [0.26, 0.46], inn: [0.46, 0.68], insp: null, fin: null }
         : st === 'slow' ? { out: [0.1, 0.24], away: [0.24, 0.44], inn: [0.44, 0.6], insp: [0.6, 0.78], fin: [0.8, 0.94] }
         : { out: [0.12, 0.3], away: [0.3, 0.52], inn: [0.52, 0.72], insp: null, fin: [0.76, 0.9] };
@@ -855,6 +1065,14 @@ export class ViewModel {
           this.ev(p, a + span * 0.7, `shell${i}`, 'shell', 0.9);
         }
       }
+      // tambour monté : il s'efface pendant le chargement par le dessous, puis revient claquer en place
+      if (R.mag) {
+        const mb = this.rpBase.get(R.mag)!.p;
+        const away = e(k(0.04, 0.12)) * (1 - e(k(a1 - 0.06, a1)));
+        R.mag.position.set(mb.x, mb.y - 0.3 * away, mb.z);
+        R.mag.visible = away < 0.97;
+        this.ev(p, a1 - 0.02, 'magIn', 'magIn', 0.8);
+      }
       const pump = R.pump;
       const pb = this.rpBase.get(pump)!.p;
       if (p >= a1) {
@@ -895,7 +1113,7 @@ export class ViewModel {
       // --- Halo : réservoir dévissé, échangé, revissé, puis montée en pression
       const cell = R.cell;
       const cb = this.rpBase.get(cell)!.p;
-      const hO = -0.065;
+      const hO = -0.065 - this.magExtra;
       if (p < 0.4) {
         const un = e(k(0.08, 0.26));
         const dr = e(k(0.26, 0.4));
@@ -939,7 +1157,7 @@ export class ViewModel {
         cell.rotation.z = 0.8 * t;
         this.ev(p, 0.11, 'out', 'cellOut');
         const g = e(k(0.05, 0.12));
-        this.setHand(lerp(rest.x, cell.position.x - 0.03, g), lerp(rest.y, cell.position.y - 0.05, g), cb.z, -0.25, 0, -0.9);
+        this.setHand(lerp(rest.x, cell.position.x - 0.03 - this.magExtra, g), lerp(rest.y, cell.position.y - 0.05, g), cb.z, -0.25, 0, -0.9);
       } else if (p < 0.5) {
         cell.visible = false;
         const g = e(k(0.3, 0.42));
@@ -949,7 +1167,7 @@ export class ViewModel {
         cell.visible = true;
         cell.rotation.z = 0.8 * (1 - t);
         cell.position.set(cb.x - 0.18 * (1 - t), cb.y, cb.z);
-        this.setHand(cell.position.x - 0.03, cell.position.y - 0.05, cb.z, -0.25, 0, -0.9);
+        this.setHand(cell.position.x - 0.03 - this.magExtra, cell.position.y - 0.05, cb.z, -0.25, 0, -0.9);
         this.ev(p, 0.68, 'in', 'cellIn');
       } else {
         cell.position.copy(cb);
@@ -1014,7 +1232,7 @@ export class ViewModel {
         srx = wind * 0.18 - hit * 0.12;
         sry = hit * 0.2;
         srz = hit * 0.15;
-        for (const r of this.pistons) r.position.z = -0.18 - hit * 0.08;
+        for (const r of this.pistons) r.position.z = this.pistonZ - hit * 0.08;
       } else {
         const lift = p < 0.38 ? sm(p / 0.38) : 0;
         const slam = p < 0.38 ? 0 : p < 0.52 ? sm((p - 0.38) / 0.14) : 1 - sm((p - 0.52) / 0.48);

@@ -27,10 +27,13 @@ import { echoesOf } from '../data/echoes';
 import { SCENES } from '../data/scenes';
 import { GLYPH_CHARS, GLYPH_SENTENCES } from '../data/inscriptions';
 import type { HubSpace } from '../game/hub';
+import { MOD_PARTS, SLOT_NAMES, STD, applyFit, emptyArmory, nativeScope, partById, partsFor, slotsFor, type ModFx, type ModSlot, type WeaponKey } from '../data/weaponMods';
+import type { WeaponDef } from '../data/classes';
+import { ArmoryPreview } from './armoryPreview';
 
 const screen = document.getElementById('screen')!;
 
-type HangarTab = 'arbre' | 'artefacts' | 'codex' | 'succes' | 'classement';
+type HangarTab = 'arbre' | 'armurerie' | 'artefacts' | 'codex' | 'succes' | 'classement';
 
 function esc(s: string) {
   return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -49,7 +52,10 @@ export class Menus {
   private selZone: ZoneId = 'station';
   private hangarTab: HangarTab = 'arbre';
   /** Onglets proposés par l'écran du hangar (le Berceau répartit ces onglets entre ses postes). */
-  private hangarTabs: HangarTab[] = ['arbre', 'artefacts', 'succes', 'codex'];
+  private hangarTabs: HangarTab[] = ['arbre', 'armurerie', 'artefacts', 'succes', 'codex'];
+  /** Armurerie (v3.1) : arme affichée, angle de l'aperçu conservé d'un écran à l'autre. */
+  private armKey: WeaponKey | null = null;
+  private armYaw: number | null = null;
   private boardZone: ZoneId | 'tous' = 'tous';
   /** Dernier rapport de run (console de la cuve). */
   private lastReport: EndReport | null = null;
@@ -227,7 +233,7 @@ export class Menus {
     });
     this.bind('#b-tree', () => {
       this.hangarTab = 'arbre';
-      this.hangar(() => this.prep(hub), hub ? ['arbre', 'artefacts'] : undefined);
+      this.hangar(() => this.prep(hub), hub ? ['arbre', 'armurerie', 'artefacts'] : undefined);
     });
     this.bind('#b-go', deploy);
     this.onKey = e => {
@@ -737,19 +743,20 @@ export class Menus {
   hangar(back: () => void = () => this.title(), only?: HangarTab[]) {
     const meta = this.game.meta;
     if (only) this.hangarTabs = only;
-    else if (back !== this.hangarBack) this.hangarTabs = ['arbre', 'artefacts', 'succes', 'codex'];
+    else if (back !== this.hangarBack) this.hangarTabs = ['arbre', 'armurerie', 'artefacts', 'succes', 'codex'];
     this.hangarBack = back;
     const allow = this.hangarTabs;
     if (!allow.includes(this.hangarTab)) this.hangarTab = allow[0];
     const has = (t: HangarTab) => allow.includes(t);
     const tabs = `<div class="tabs">
       ${has('arbre') ? CLASSES.map(c => `<button class="tab ${this.hangarTab === 'arbre' && this.selClass === c.id ? 'sel' : ''}" data-tabclass="${c.id}" style="--c:${c.color}">${c.name} <small>niv. ${meta.classes[c.id].level}</small></button>`).join('') : ''}
+      ${has('armurerie') ? `<button class="tab ${this.hangarTab === 'armurerie' ? 'sel' : ''}" id="tab-arm" style="--c:#ffb347">Armurerie <small>${(meta.armory?.owned ?? []).length}/${MOD_PARTS.length}</small></button>` : ''}
       ${has('artefacts') ? `<button class="tab ${this.hangarTab === 'artefacts' ? 'sel' : ''}" id="tab-art" style="--c:#ff4fd8">Artefacts <small>${Object.keys(meta.artifacts).length}/${ARTIFACTS.length}</small></button>` : ''}
       ${has('classement') ? `<button class="tab ${this.hangarTab === 'classement' ? 'sel' : ''}" id="tab-board" style="--c:#ffb347">Classement <small>${(meta.board ?? []).length}</small></button>` : ''}
       ${has('succes') ? `<button class="tab ${this.hangarTab === 'succes' ? 'sel' : ''}" id="tab-ach" style="--c:#ffd400">Succès <small>${Object.keys(meta.achievements ?? {}).length}/${ACHIEVEMENTS.length}</small></button>` : ''}
       ${has('codex') ? `<button class="tab ${this.hangarTab === 'codex' ? 'sel' : ''}" id="tab-codex" style="--c:#9be7ff">Codex <small>${codexCount(meta)}/${codexTotal()}</small></button>` : ''}
     </div>`;
-    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'codex' ? this.codexHtml() : this.hangarTab === 'succes' ? this.achievementsHtml() : this.hangarTab === 'classement' ? this.boardHtml(this.boardZone) : this.artifactsHtml();
+    const body = this.hangarTab === 'arbre' ? this.treeHtml(this.selClass) : this.hangarTab === 'armurerie' ? this.armoryHtml() : this.hangarTab === 'codex' ? this.codexHtml() : this.hangarTab === 'succes' ? this.achievementsHtml() : this.hangarTab === 'classement' ? this.boardHtml(this.boardZone) : this.artifactsHtml();
     this.show(`<div class="panel wide">${tabs}${body}<div class="row end"><button class="btn" id="b-back">Retour</button></div></div>`);
     this.bind('[data-tabclass]', el => {
       this.hangarTab = 'arbre';
@@ -784,6 +791,11 @@ export class Menus {
       this.hangarTab = 'artefacts';
       this.hangar(back);
     });
+    this.bind('#tab-arm', () => {
+      this.hangarTab = 'armurerie';
+      this.hangar(back);
+    });
+    if (this.hangarTab === 'armurerie') this.bindArmory(() => this.hangar(back));
     this.bind('#b-back', back);
     // un clic sélectionne le nœud (détail lisible sur mobile), le bouton l'achète
     this.bind('[data-node]', el => {
@@ -1005,6 +1017,134 @@ export class Menus {
       ${list('Lieux', '#7dffc4', PLACES)}
       <section class="codex-zone" style="--c:#7df9ff"><h3>Échos de la Dérive <small>${echoes.filter(x => got.includes(x.e.id)).length}/${echoes.length}</small></h3><div class="beasts">${echoCards}</div></section>
       <section class="codex-zone" style="--c:#f0d9a0"><h3>Glyphes des Bâtisseurs <small>${nGlyph} relevé${nGlyph > 1 ? 's' : ''}</small></h3><p class="hint">Les mêmes signes reviennent d'une zone à l'autre. Plus on en relève, plus le sens se dessine.</p><div class="beasts">${glyphCards}</div></section>`;
+  }
+
+  // ---------- Armurerie (v3.1) : accessoires des armes de classe
+  private armWeapon(key: WeaponKey): WeaponDef {
+    const [cid, lo] = key.split(':') as [ClassId, 'base' | 'alt'];
+    const c = classById(cid);
+    return lo === 'alt' ? c.alt.weapon : c.weapon;
+  }
+
+  private armoryHtml() {
+    const meta = this.game.meta;
+    const arm = (meta.armory ??= emptyArmory());
+    const key = (this.armKey ??= `${this.selClass}:base`);
+    const [cid, lo] = key.split(':') as [ClassId, 'base' | 'alt'];
+    const cls = classById(cid);
+    const base = this.armWeapon(key);
+    const fit = arm.fit[key] ?? {};
+    const w = applyFit(base, fit);
+    const melee = base.kind === 'melee';
+    // choix de l'arme : départ et alternative de chaque classe
+    const picker = CLASSES.map(c => (['base', 'alt'] as const).map(l => {
+      const k = `${c.id}:${l}` as WeaponKey;
+      const def = l === 'alt' ? c.alt.weapon : c.weapon;
+      const locked = l === 'alt' && meta.classes[c.id].level < c.alt.level;
+      const n = Object.values(arm.fit[k] ?? {}).filter(id => id && id !== STD).length;
+      return `<button class="tab arm-w ${k === key ? 'sel' : ''}" data-armw="${k}" style="--c:${c.color}" ${locked ? 'disabled' : ''}>${locked ? '🔒 ' : ''}${esc(def.name)}<small>${esc(c.name)}${locked ? ` · niv. ${c.alt.level}` : n ? ` · ${n} pièce${n > 1 ? 's' : ''}` : ''}</small></button>`;
+    }).join('')).join('');
+    // fiche : valeur montée, écart avec l'arme d'origine (vert = mieux, rouge = moins bien)
+    const pct = (a: number, b: number) => (b ? Math.round((a / b - 1) * 100) : 0);
+    const row = (label: string, val: string, d: number, goodUp = true) => {
+      const cls2 = !d ? '' : (d > 0) === goodUp ? 'up' : 'down';
+      return `<tr><td>${label}</td><td>${val}</td><td class="${cls2}">${d ? `${d > 0 ? '+' : ''}${d} %` : ''}</td></tr>`;
+    };
+    const dmg = base.pellets ? `${Math.round(w.damage)} × ${base.pellets}` : `${Math.round(w.damage)}`;
+    const rows = [
+      row('Dégâts', dmg, pct(w.damage, base.damage)),
+      row(melee ? 'Frappes / min' : 'Cadence (coups / min)', `${Math.round(w.rpm)}`, pct(w.rpm, base.rpm)),
+      melee ? '' : row('Chargeur', `${w.mag}`, pct(w.mag, base.mag)),
+      melee ? '' : row('Rechargement', `${w.reload.toFixed(2)} s`, pct(w.reload, base.reload), false),
+      melee || !base.spread ? '' : row('Dispersion', `${(w.spread * 1000).toFixed(1)} mrad`, pct(w.spread, base.spread), false),
+      melee ? '' : row('Recul', `${(w.recoil * 100).toFixed(1)}`, pct(w.recoil, base.recoil), false),
+      row(melee ? 'Allonge' : 'Portée', `${Math.round(w.range * 10) / 10} m`, pct(w.range, base.range)),
+      melee ? '' : row('Mise en visée', `×${(w.adsSpeed ?? 1).toFixed(2)}`, Math.round(((w.adsSpeed ?? 1) - 1) * 100)),
+      melee ? '' : row('Déplacement en visée', `×${(w.adsMove ?? 1).toFixed(2)}`, Math.round(((w.adsMove ?? 1) - 1) * 100)),
+      melee ? '' : row('Viseur', (w.scope ?? nativeScope(base)) ? 'lunette' : 'mire', 0),
+    ].join('');
+    // emplacements et pièces
+    const slots = slotsFor(base).map(slot => {
+      const cur = fit[slot] ?? STD;
+      const stdName = slot === 'viseur' && nativeScope(base) ? 'Lunette d\'origine' : 'D\'origine';
+      const card = (id: string, name: string, desc: string, chips: string, cost: number) => {
+        const owned = id === STD || arm.owned.includes(id);
+        const on = cur === id;
+        const act = on ? '<span class="arm-on">Monté</span>'
+          : owned ? `<button class="btn small" data-armfit="${slot}:${id}">Monter</button>`
+          : `<button class="btn small" data-armbuy="${slot}:${id}" ${meta.cores >= cost ? '' : 'disabled'}>Acheter · <span class="core">${cost}</span></button>`;
+        return `<div class="arm-part ${on ? 'on' : ''}"><b>${esc(name)}</b>${chips ? `<div class="arm-fx">${chips}</div>` : ''}<small>${esc(desc)}</small>${act}</div>`;
+      };
+      const cards = [card(STD, stdName, 'La pièce montée à l\'impression de la Réplique : ni avantage ni défaut.', '', 0),
+        ...partsFor(slot).map(p => card(p.id, p.name, p.desc, this.fxChips(p.fx, melee), p.cost))].join('');
+      return `<div class="arm-slot"><h3>${SLOT_NAMES[slot]}</h3><div class="arm-parts">${cards}</div></div>`;
+    }).join('');
+    return `<div class="art-head"><h2>Armurerie</h2><div class="points"><b class="core">${meta.cores}</b> noyaux</div></div>
+      <p class="hint">Chaque pièce a ses avantages et ses défauts. Une pièce achetée sert à toutes les armes de sa famille ; chaque arme garde son montage.</p>
+      <div class="tabs arm-picker">${picker}</div>
+      <div class="arm-top"><div class="arm-view"><canvas id="arm-preview"></canvas><p class="hint">${esc(w.name)} — ${esc(cls.name)}${lo === 'alt' ? ' (arme alternative)' : ''}. Glissez pour faire pivoter.</p></div>
+        <table class="arm-stats">${rows}</table></div>
+      ${slots}`;
+  }
+
+  /** Effets d'une pièce, en pastilles vertes (avantage) ou rouges (défaut). */
+  private fxChips(fx: ModFx, melee: boolean) {
+    const L: [keyof ModFx, string, boolean][] = [
+      ['damage', 'dégâts', true], ['rpm', melee ? 'vitesse de frappe' : 'cadence', true], ['mag', 'chargeur', true],
+      ['reload', 'rechargement', false], ['spread', 'dispersion', false], ['recoil', 'recul', false],
+      ['range', melee ? 'allonge' : 'portée', true], ['zoom', 'grossissement', true], ['adsSpeed', 'mise en visée', true], ['adsMove', 'déplacement en visée', true],
+    ];
+    const out: string[] = [];
+    if (fx.scope) out.push('<i class="info">lunette</i>');
+    for (const [k, label, goodUp] of L) {
+      const v = fx[k] as number | undefined;
+      if (!v) continue;
+      const good = (v > 0) === goodUp;
+      out.push(`<i class="${good ? 'good' : 'bad'}">${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)} % ${label}</i>`);
+    }
+    return out.join('');
+  }
+
+  private bindArmory(again: () => void) {
+    const meta = this.game.meta;
+    const arm = (meta.armory ??= emptyArmory());
+    const key = (this.armKey ??= `${this.selClass}:base`);
+    const base = this.armWeapon(key);
+    const canvas = document.getElementById('arm-preview') as HTMLCanvasElement | null;
+    if (canvas) {
+      const pv = new ArmoryPreview(canvas);
+      if (this.armYaw !== null) pv.yaw = this.armYaw;
+      pv.set(applyFit(base, arm.fit[key]), classById(key.split(':')[0] as ClassId).color);
+      this.cleanup = () => {
+        this.armYaw = pv.yaw;
+        pv.dispose();
+      };
+    }
+    this.bind('[data-armw]', el => {
+      this.armKey = el.dataset.armw as WeaponKey;
+      again();
+    });
+    const mount = (slot: ModSlot, id: string) => {
+      const f = (arm.fit[key] ??= {});
+      if (id === STD) delete f[slot];
+      else f[slot] = id;
+      saveMeta(meta);
+      audio.play('reload');
+      again();
+    };
+    this.bind('[data-armfit]', el => {
+      const [slot, id] = el.dataset.armfit!.split(':') as [ModSlot, string];
+      mount(slot, id);
+    });
+    this.bind('[data-armbuy]', el => {
+      const [slot, id] = el.dataset.armbuy!.split(':') as [ModSlot, string];
+      const p = partById(id);
+      if (!p || arm.owned.includes(id) || meta.cores < p.cost) return;
+      meta.cores -= p.cost;
+      arm.owned.push(id);
+      audio.play('levelup');
+      mount(slot, id);
+    });
   }
 
   private artifactsHtml() {
@@ -1623,7 +1763,7 @@ export class Menus {
         return this.wardrobe(done);
       case 'hangar':
         this.hangarTab = 'arbre';
-        return this.hangar(done, ['arbre', 'artefacts']);
+        return this.hangar(done, ['arbre', 'armurerie', 'artefacts']);
       case 'archives':
         this.hangarTab = 'codex';
         return this.hangar(done, ['codex']);

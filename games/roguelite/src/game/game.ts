@@ -12,6 +12,7 @@ import { Cinematics } from './cinematic';
 import { Echoes } from './echoes';
 import { buildHubLevel, hubZone, type HubSpace } from './hub';
 import { Berceau, cuveEye, type HubArrival } from './berceau';
+import { pellOutfitLines } from './npc/pell';
 import type { CamPose, Step, Vec3 } from './cinematic';
 import { buildVignette, VIGNETTES } from '../world/vignettes';
 import { feature, testCheats } from '../core/features';
@@ -606,7 +607,7 @@ export class Game {
     const run = this.run!;
     this.clearFloor();
     const prog = this.meta.classes[run.classId];
-    this.cls = classWithLoadout(run.classId, prog.level, prog.loadout);
+    this.cls = classWithLoadout(run.classId, prog.level, prog.loadout, this.meta.armory);
     // plan de l'étage : événement, objectif, palier ; palette du palier
     const plan = run.hub ? { modifier: null, objective: null, guardian: false, tier: 0, specials: {} } : planFloor(run.seed, run.floor, run.zone);
     this.ev.plan = plan;
@@ -1129,7 +1130,10 @@ export class Game {
         return;
       }
     }
-    const lines = hubLines(a, this.meta, report, contaminationStage(this.meta));
+    // v3.1 : Pell change de tenue (armure Titan, retrait progressif) : quelques répliques au réveil
+    const tenue = pellOutfitLines(this.meta);
+    if (tenue.length) saveMeta(this.meta);
+    const lines = [...tenue, ...hubLines(a, this.meta, report, contaminationStage(this.meta))];
     const say = lines.map(l => ({ t: 'say' as const, who: l[0], text: l[1] }));
     if (a === 'extraction') {
       // la capsule se pose : vue depuis l'arche, vers la table tactique
@@ -1199,7 +1203,7 @@ export class Game {
     if (classId === run.classId) {
       // l'arme de départ a pu changer : on recharge aussi
       const prog = this.meta.classes[classId];
-      if (classWithLoadout(classId, prog.level, prog.loadout).weapon.id === this.cls.weapon.id) {
+      if (classWithLoadout(classId, prog.level, prog.loadout, this.meta.armory).weapon === this.cls.weapon) {
         this.hubObjective();
         return;
       }

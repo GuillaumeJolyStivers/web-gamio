@@ -16,7 +16,7 @@ import { audio } from '../core/audio';
 import type { NpcModel } from './npc/types';
 import { buildDrone } from './npc/drone';
 import { buildVatReplica, type ReplicaStage } from './npc/replica';
-import { buildPell } from './npc/pell';
+import { buildPell, pellOutfit } from './npc/pell';
 import { buildVarn } from './npc/varn';
 import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
 import { zoneById } from '../data/zones';
@@ -246,7 +246,8 @@ export class Berceau {
       const dz = R.z1 - 2.2;
       // pupitre face au sud : Pell y travaille, dos au mur, face à la salle
       place(consoleProps('cuve'), dx, dz, 0);
-      const pell = buildPell();
+      // v3.1 : armure Titan selon la contamination et les contre-mesures du laboratoire (voir pellOutfit)
+      const pell = buildPell(pellOutfit(meta));
       pell.root.position.set(dx, 0, dz + 0.88);
       pell.root.rotation.y = Math.PI;
       this.group.add(pell.root);

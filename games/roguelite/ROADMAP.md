@@ -756,11 +756,23 @@ Version courte de corrections, après des parties sur la 3.0.
    secondaires) ont leur réticule au centre ; les mires holographiques fonctionnent ; le Juggernaut (mêlée)
    ne vise pas, comme prévu. Lunette testée à la souris et au bouton tactile ◎ (mobile), sortie au
    rechargement, au changement d'arme et à la mort ; 0 erreur. La manette passe par la même commande.
-2. [ ] **Personnalisation poussée des armes de classe** : des accessoires à monter sur chaque arme de classe
+2. [x] **Personnalisation poussée des armes de classe** : des accessoires à monter sur chaque arme de classe
    (viseur, canon, poignée, crosse, chargeur…), chacun avec ses avantages et ses défauts (ex. un canon plus
    long inflige plus de dégâts mais ralentit la cadence). Chaque pièce change aussi l'arme visuellement
    (vue subjective, vestiaire, avatar vu par les autres). **Modèles visuels des pièces délégués à des agents
    Sonnet.**
+   *Fait* : onglet « Armurerie » du hangar (Berceau ou menu), 21 pièces (`data/weaponMods.ts`) : viseur,
+   canon, poignée, crosse, chargeur pour les armes à feu ; tête, manche, vérins pour la mêlée ; chacune avec
+   avantages et défauts (dégâts, cadence, chargeur, rechargement, dispersion, recul, portée, grossissement,
+   mise en visée, déplacement en visée). Achat en noyaux (450 à 1 600), une pièce sert à toute sa famille,
+   montage par arme ; fiche comparée à l'arme d'origine et aperçu 3D pivotant. Modèles 3D (agent Sonnet,
+   `game/weaponParts.ts`) sur les 8 armes de classe : canon long/court qui déplace la bouche, lunette qui
+   donne la vue dans l'optique, chargeurs animés au rechargement, manche qui change l'allonge en mêlée.
+   Deux défauts d'origine corrigés au passage : chargeur du Marteau-K qui flottait à côté de la carcasse,
+   hampe du marteau Ruine qui ne rejoignait pas la tête. Vérifié : 114 captures en visée (mire à moins de
+   2 px du centre pour chaque pièce et combinaisons), rechargements, armes sans pièce identiques à avant,
+   achat et montage dans l'interface, effets appliqués en partie, mobile. Les avatars vus en coopération
+   portent encore une arme générique : leurs vraies armes, pièces comprises, viennent avec l'étape 3.
 3. [ ] **Animation poussée du maniement des armes et des personnages** : voir les personnages manier leurs armes.
    En vue subjective, les mains de la Réplique sont visibles et manient l'arme (tir, recharge, changement
    d'arme…), et le recul se ressent davantage. Ces mouvements se voient aussi sur les avatars en coopération.
@@ -768,13 +780,23 @@ Version courte de corrections, après des parties sur la 3.0.
    scènes, dialogues, cartons) pour ne laisser aucune incohérence. Rapporter chaque point suspect à
    l'utilisateur avec une proposition : le garder (une explication plausible existe, à rendre visible ou non)
    ou le corriger. Aucune correction sans son accord.
-5. [ ] **Pell et l'armure Titan** : dès que la contamination du Berceau devient visible au-delà d'un certain stade
+   *Rapport fait* (53 points : 15 incohérences franches, 17 points douteux, 9 questions ouvertes, 12 détails ;
+   aucune coquille de nom propre). 14 corrections de texte proposées, 16 points à garder en rendant
+   l'explication visible, 6 décisions structurantes (qui a fabriqué la Dérive, origine du signal, échelle
+   de temps et matricules, déblocage des notes de Pell, pilotes Titan, continuité après les fins).
+   **En attente des décisions de l'utilisateur** ; rien n'est corrigé.
+5. [x] **Pell et l'armure Titan** : dès que la contamination du Berceau devient visible au-delà d'un certain stade
    (seuil à fixer, proposition : stade 2, quand le givre organique gagne les grilles), Pell revêt d'un coup
    une armure Titan complète (programme du Juggernaut) par-dessus une combinaison isolante. Quand les
    contre-mesures du laboratoire (branche Quarantaine) sont assez avancées, il retire peu à peu le blindage
    mais garde la couche isolante (proposition : une partie à Purge des conduits, une autre à Silence). Une
    fois toutes les contre-mesures achetées (Confinement total), il retire tout et reprend sa tenue
    d'origine. Répliques à écrire, relues avec la révision du lore de l'étape 4.
+   *Fait* (`game/npc/pell.ts`, deux lignes dans `berceau.ts` et `game.ts`) : quatre états de tenue (origine,
+   armure complète, sans jambières/épaulières/dos après Purge, sans casque/brassards/bottes après Silence),
+   seuil au stade brut 2, retour à l'origine à Confinement total ; répliques de changement (Pell, Varn,
+   Intendance) au réveil suivant. Vérifié : chaque état en plans large et serré, réveil et prologue avec
+   l'armure, aucune erreur console. À relire avec la révision du lore (point B1 : les pilotes Titan).
 6. [ ] **Fin secrète : sauver Pell** : une troisième fin, cachée, qui permet de sauver Pell. Elle s'obtient en
    mettant en place une antenne pirate pour contacter les autorités qui régulent la Corporation, et leur
    révéler ses agissements avec la Dérive. Piste de départ retenue par l'utilisateur : la puce de Pell
@@ -793,12 +815,18 @@ Version courte de corrections, après des parties sur la 3.0.
    français seulement avec sous-titres traduits, ou doublage par langue).
 9. [ ] **Amélioration du HUD** : contenu à préciser avec l'utilisateur au lancement (lisibilité, placement,
    informations affichées, adaptation mobile, cohérence avec les accessoires d'armes de l'étape 2).
-10. [ ] **Mouvement plus fluide** : le déplacement paraît encore un peu rigide ; viser un mouvement plus coulé, dans
+10. [x] **Mouvement plus fluide** : le déplacement paraît encore un peu rigide ; viser un mouvement plus coulé, dans
     l'esprit des FPS nerveux récents cités par l'utilisateur, **sans changer la vitesse de base** (jugée bonne).
     Pistes à valider au lancement : inertie et accélération plus douces, glissade qui conserve l'élan et
     s'enchaîne avec un saut, contrôle en l'air, escalade et franchissement des rebords (mantle), caméra qui
     accompagne (inclinaison, oscillation). À vérifier : équilibrage (bot), tyroliennes, tactile et manette,
     synchronisation en coopération.
+    *Fait* (`game/player.ts`) : démarrage et arrêt progressifs, élan conservé et contrôle en l'air, glissade à
+    frottement enchaînable avec un saut qui garde la vitesse, tolérances de saut, franchissement de rebord
+    animé (0,3 s), roulis/balancement/tassement de caméra liés aux secousses ; vitesses de base inchangées.
+    Mesures (Spectre, graine fixe) : slide-jump 14,7 → 10,1 avant, 15,5 constant après ; caisses franchies
+    32/39 → 39/39 ; aucune chute sous le sol ; bot sans régression. Pas de pente dans le jeu : « la glissade
+    se prolonge en pente » est remplacé par l'élan conservé à la réception.
 11. [ ] **Nouvelle classe : le Commando** : cinquième classe, armée de deux pistolets-mitrailleurs tenus en akimbo
     (une arme dans chaque main). À définir au lancement : capacité, arbre de compétences et spécialisations,
     arme alternative, tenue et carrure au vestiaire, place dans le lore (origine, codex), équilibrage par
@@ -808,7 +836,7 @@ Version courte de corrections, après des parties sur la 3.0.
     lancement : couches qui entrent et sortent selon l'intensité du combat (nombre d'ennemis, PV, élites),
     montées et transitions calées sur la mesure, thèmes propres aux boss et à leurs phases, accents sur
     l'onde du signal au Puits, tempo plus soutenu en combat, tout en gardant le choix des pistes en pause.
-13. [ ] **Moteur de son : plus de coupures** : l'utilisateur a constaté des **pertes totales du son** pendant
+13. [x] **Moteur de son : plus de coupures** : l'utilisateur a constaté des **pertes totales du son** pendant
     certains affrontements. État actuel : tous les sons sont synthétisés à la volée (Web Audio), chaque tir
     crée ses propres nœuds, puis tout (bruitages et musique) passe par un seul gain maître et un compresseur ;
     seule une limite de répétition par type de son existe, sans plafond global. Pistes à vérifier en premier :
@@ -820,6 +848,13 @@ Version courte de corrections, après des parties sur la 3.0.
     s'il se coupe. Constaté par l'utilisateur **pendant le combat contre Sand** (finale du Puits : câbles,
     piratage, signal accéléré, câbles de l'Auditeur) : reproduire d'abord là avec l'atelier de test (Puits,
     étage 25, phases 1 à 3), puis sur d'autres combats chargés.
+    *Fait* : bus par catégorie, plafonds de voix et priorités, garde-fous contre les valeurs non finies,
+    surveillance et relance de la sortie, musique sans rattrapage après un blocage. Mesures : contre Sand,
+    300 → 73 à 89 sources audio actives au plus ; blocage de 10 s : 144 → 21 ; 1 200 sons en rafale tenus à
+    40 voix ; contexte suspendu, fermé ou NaN injecté : le son revient en moins de 2 s. Cause la plus
+    probable : saturation du moteur audio par des salves de sons et de notes de musique (l'hypothèse du NaN
+    qui verrouille le compresseur n'a pas pu être reproduite dans Chromium). Coupure réelle non reproduite :
+    à confirmer en jeu par l'utilisateur.
 
 **Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir

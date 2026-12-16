@@ -1,3 +1,4 @@
+import { applyFit, type ArmorySave, type Fit } from './weaponMods';
 import type { Stats, StatFn } from '../core/stats';
 
 export type ClassId = 'sentinelle' | 'spectre' | 'ingenieur' | 'juggernaut';
@@ -26,6 +27,17 @@ export interface WeaponDef {
   moveSlow?: number; // ralentissement pendant le tir
   color?: string;
   desc?: string;
+  // --- v3.1 : armurerie (data/weaponMods.ts), renseignés par applyFit
+  /** Multiplicateur du grossissement en visée. */
+  adsZoom?: number;
+  /** Multiplicateur de la vitesse de mise en visée. */
+  adsSpeed?: number;
+  /** Multiplicateur de la vitesse de déplacement en visée. */
+  adsMove?: number;
+  /** Le viseur monté est une lunette (vue dans l'optique en visée). */
+  scope?: boolean;
+  /** Pièces montées, par emplacement (modèle 3D de l'arme). */
+  mods?: Fit;
 }
 
 export interface SkillNode {
@@ -454,9 +466,13 @@ export const ROTOR_GUN: WeaponDef = {
 export const classById = (id: ClassId) => CLASSES.find(c => c.id === id)!;
 
 /** Classe avec l'arme de départ choisie au hangar (si débloquée). */
-export function classWithLoadout(id: ClassId, level: number, loadout: 'base' | 'alt' | undefined): ClassDef {
+export function classWithLoadout(id: ClassId, level: number, loadout: 'base' | 'alt' | undefined, armory?: ArmorySave): ClassDef {
   const c = classById(id);
-  return loadout === 'alt' && level >= c.alt.level ? { ...c, weapon: c.alt.weapon } : c;
+  const alt = loadout === 'alt' && level >= c.alt.level;
+  const w = alt ? c.alt.weapon : c.weapon;
+  // v3.1 : pièces de l'armurerie montées sur cette arme
+  const fitted = applyFit(w, armory?.fit[`${id}:${alt ? 'alt' : 'base'}`]);
+  return fitted === c.weapon ? c : { ...c, weapon: fitted };
 }
 
 export const SPEC_LEVEL = 3;
