@@ -784,7 +784,28 @@ Version courte de corrections, après des parties sur la 3.0.
    aucune coquille de nom propre). 14 corrections de texte proposées, 16 points à garder en rendant
    l'explication visible, 6 décisions structurantes (qui a fabriqué la Dérive, origine du signal, échelle
    de temps et matricules, déblocage des notes de Pell, pilotes Titan, continuité après les fins).
-   **En attente des décisions de l'utilisateur** ; rien n'est corrigé.
+   **Décisions de l'utilisateur (toutes prises)** — corrections à appliquer :
+   - A1 : l'Auditeur a bien façonné la Dérive ; il s'en sert pour explorer et se répliquer à travers la galaxie et la vie qu'il rencontre. Il n'est pas spécialement belliqueux mais curieux. Il ne devient agressif (via la Dérive) que quand il sait que les sujets infectés comprennent ce qui leur arrive et essaient de le tuer.
+   - A9 : chaîne unique (battement de l'Auditeur → en-tête de la Dérive → berceuse copiée par les Bâtisseurs → chant décalé de Sand) ; deux phrases ajoutées.
+   - A12 : décaler les numéros (copies du joueur à partir de 0348) ; garder « six ans » ; remplacer seulement « trois cycles ».
+   - A13 : notes « — P. » visibles seulement après la séance 3 du labo.
+   - A2 : les deux — la Dérive devient hostile quand les colons comprennent et tentent de la détruire (règle A1), et Sand fait taire l'appel de détresse pour lui-même (« S'ils venaient, ils me prendraient »).
+   - A8 : changer les mots (Varn « maîtrisée » ; phase 3 « la part de l'Auditeur que Sand retenait tire sur ses liens »), mécanique inchangée.
+   - B1 : les pilotes Titan ont été immobilisés par la Dérive et se sont entièrement désagrégés : les Répliques imprimées sont prévues pour se désagréger dans la nature (pas de recyclage). → à vérifier avec la réplique de Pell « la Dérive n'y entend rien ».
+   - B10 : hors récit, assumé (le jeu continue comme avant la fin pour rejouer ; une phrase le dit à la fin) ; décision définitive à l'étape 6.
+   - A3, A4, A6, A7, A10, A14, D12 (Réplique 47) : les 7 corrections de texte appliquées telles que proposées.
+   - A5 : la colonie « n'émet plus depuis des mois » ; « La Corporation a longtemps cru parler à un homme ».
+   - A11 : adopter (les Bâtisseurs murent la Dérive dedans pour que ce qui écoute n'entende rien de plus).
+   - A15 : adopter (réplique de Pell « Normalement ça ne doit pas arriver. Ça arrive de plus en plus. »).
+   - B2–B9, B13–B17 : toutes les précisions adoptées telles que proposées.
+   - B11 : adopter (Mara du Puits = ce que l'Auditeur a gardé d'elle ; ligne de vie = câble descendu par le forage 7, coupé par Mara ; « automatisée » corrigé).
+   - B12 : « l'un des deux est de votre espèce ».
+   - Pell en armure (lien B1) : l'armure protège de l'infection mais pas d'une attaque ; à son âge, ses chances de survie en cas d'attaque seraient faibles. Réécrire sa réplique en ce sens (remplace « la Dérive n'y entend rien »).
+   - C1, C3, C5, C6 : adoptés (cuves du Berceau issues de fouilles bâtisseuses étudiées par la Corporation ; la Corporation savait et a envoyé Sand comme sonde, NX-7 financé d'avance ; « le contrat » lie la Corporation aux gouvernements, loi sur les entités imprimées ; TH4-0 = caisson bâtisseur repeint).
+   - C2 : un cycle = un jour standard (cohérent avec « six ans » gardé et « Cycle 4 120 » ≈ 11 ans de service).
+   - C4 : l'Auditeur meurt avec Sand dans « Le bien commun » (trop liés).
+   - C9 : l'autorité qui impose la Directive = le Conseil de la Charte (Charte des entités imprimées signée par les gouvernements) ; c'est lui que la fin secrète contactera.
+   - D1–D4, D6, D8, D9, D11 : adoptés ; D5, D7, D10 : rien à faire ; C7, C8 : couverts.
 5. [x] **Pell et l'armure Titan** : dès que la contamination du Berceau devient visible au-delà d'un certain stade
    (seuil à fixer, proposition : stade 2, quand le givre organique gagne les grilles), Pell revêt d'un coup
    une armure Titan complète (programme du Juggernaut) par-dessus une combinaison isolante. Quand les
