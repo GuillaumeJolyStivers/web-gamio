@@ -773,9 +773,13 @@ Version courte de corrections, après des parties sur la 3.0.
    2 px du centre pour chaque pièce et combinaisons), rechargements, armes sans pièce identiques à avant,
    achat et montage dans l'interface, effets appliqués en partie, mobile. Les avatars vus en coopération
    portent encore une arme générique : leurs vraies armes, pièces comprises, viennent avec l'étape 3.
-3. [ ] **Animation poussée du maniement des armes et des personnages** : voir les personnages manier leurs armes.
+3. [x] **Animation poussée du maniement des armes et des personnages** : voir les personnages manier leurs armes.
    En vue subjective, les mains de la Réplique sont visibles et manient l'arme (tir, recharge, changement
    d'arme…), et le recul se ressent davantage. Ces mouvements se voient aussi sur les avatars en coopération.
+   *Fait* : mains et avant-bras sur chaque arme (pompe, poignée avant, poignée d'armurerie), recul à ressort
+   plus marqué, rechargement main gauche, mêlée, lancer de capacité, inspection ; akimbo (deux armes miroir).
+   Coop : gestes ajoutés au paquet d'état (`p[9..14]`, compatible avec un pair plus ancien), avatars qui
+   tirent, rechargent, frappent et lancent. Atelier : section « Maniement » (inspecter, allié factice).
 4. [x] **Révision du lore** : relire tout le lore (bible, codex, archives d'hôtes, échos, journaux, inscriptions,
    scènes, dialogues, cartons) pour ne laisser aucune incohérence. Rapporter chaque point suspect à
    l'utilisateur avec une proposition : le garder (une explication plausible existe, à rendre visible ou non)
@@ -844,12 +848,17 @@ Version courte de corrections, après des parties sur la 3.0.
    navigateur, ou enregistrements), le volume du doublage (aucune clé d'API dans le code ; viser moins de
    20 Mo pour le jeu entier, soit des fichiers compressés et chargés à la demande), et les réglages (volume
    des voix, sous-titres conservés).
+   *Décision* : voix de synthèse du navigateur, filtrée par personnage, dans la langue choisie (après l'étape 8).
 8. [ ] **Localisation des textes** : rendre tous les textes traduisibles (interface, menus, HUD, codex, journaux,
    échos, inscriptions, scènes, cartons…) et choisir la langue dans les options. À trancher au lancement :
    les langues visées (proposition : anglais en premier), et le lien avec le doublage de l'étape 7 (voix en
    français seulement avec sous-titres traduits, ou doublage par langue).
-9. [ ] **Amélioration du HUD** : contenu à préciser avec l'utilisateur au lancement (lisibilité, placement,
+   *Décision* : anglais, espagnol, allemand, italien et portugais, en plus du français.
+9. [x] **Amélioration du HUD** : contenu à préciser avec l'utilisateur au lancement (lisibilité, placement,
    informations affichées, adaptation mobile, cohérence avec les accessoires d'armes de l'étape 2).
+   *Fait* (priorités : lisibilité, style, infos manquantes) : barres à traînée, alertes munitions, arcs de
+   dégâts, marqueurs touche/crit/élimination ; visière et parasites liés à la contamination (option pour
+   les couper) ; boussole d'objectifs, marqueurs d'élites, de butin et de coéquipiers ; deux jauges akimbo.
 10. [x] **Mouvement plus fluide** : le déplacement paraît encore un peu rigide ; viser un mouvement plus coulé, dans
     l'esprit des FPS nerveux récents cités par l'utilisateur, **sans changer la vitesse de base** (jugée bonne).
     Pistes à valider au lancement : inertie et accélération plus douces, glissade qui conserve l'élan et
@@ -871,10 +880,13 @@ Version courte de corrections, après des parties sur la 3.0.
     Classes. Jumeaux Rafale-2 (smg, akimbo, tir alterné), clic droit = tir croisé (pas de visée), capacité
     Surrégime, spés Acrobate / Tempête (36 nœuds), armurerie sans viseur, tenue, succès. Bot station:10 :
     boss en 84 s (Sentinelle 168 s), colonie:10 : 104-111 s (Sentinelle 87 s, Spectre 82 s).
-12. [ ] **Musique bien plus dynamique** : des musiques qui réagissent davantage à l'action. Pistes à valider au
+12. [x] **Musique bien plus dynamique** : des musiques qui réagissent davantage à l'action. Pistes à valider au
     lancement : couches qui entrent et sortent selon l'intensité du combat (nombre d'ennemis, PV, élites),
     montées et transitions calées sur la mesure, thèmes propres aux boss et à leurs phases, accents sur
     l'onde du signal au Puits, tempo plus soutenu en combat, tout en gardant le choix des pistes en pause.
+    *Fait* : 5 niveaux (calme, tension, combat, intense, boss ×3 phases) en couches, changements sur la mesure,
+    risers, stingers (mort de boss, fin de vague, mort), filtre et battement de cœur à PV bas, variations
+    toutes les 4/8 mesures, caractère par zone. Atelier : forcer un niveau, état musical. À juger à l'oreille.
 13. [x] **Moteur de son : plus de coupures** : l'utilisateur a constaté des **pertes totales du son** pendant
     certains affrontements. État actuel : tous les sons sont synthétisés à la volée (Web Audio), chaque tir
     crée ses propres nœuds, puis tout (bruitages et musique) passe par un seul gain maître et un compresseur ;
