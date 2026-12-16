@@ -24,7 +24,7 @@ export const GLYPH_SENTENCES: GlyphSentence[] = [
   { id: 2, glyphs: [0, 11, 2, 10], meaning: '« Puits ». Une flèche gravée vers le bas l\'accompagne.', reveal: 9 },
   { id: 3, glyphs: [8, 2, 9, 4, 6], meaning: '« Ne pas répondre ». Une mise en garde, gravée par centaines.', reveal: 14 },
   { id: 4, glyphs: [10, 5, 10, 1, 11], meaning: '« Ceux d\'en bas ». Jamais nommés autrement.', reveal: 20 },
-  { id: 5, glyphs: [3, 7, 1, 0, 6, 9], meaning: '« Nous l\'avons murée avec nous. Ce n\'est pas à nous qu\'il fallait la cacher. »', reveal: 28 },
+  { id: 5, glyphs: [3, 7, 1, 0, 6, 9, 10], meaning: '« Nous l\'avons murée avec nous. Ce n\'est pas à nous qu\'il fallait la cacher. »', reveal: 28 },
 ];
 
 export type InscriptionKind = 'corpo' | 'graffiti' | 'glyphe';

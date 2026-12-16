@@ -1262,7 +1262,7 @@ function buildBaseModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossMode
     } else if (CITE_BOSSES.has(model)) {
       buildCiteBoss(model, kit);
     } else if (model === 'iris') {
-      // Superviseur IRIS : noyau à facettes, œil, anneaux, panneaux orbitaux
+      // Superviseure IRIS : noyau à facettes, œil, anneaux, panneaux orbitaux
       body.add(mesh(ico(1.3, 1), mat, 0, 3, 0));
       body.add(mesh(ico(1.36, 0), dark, 0, 3, 0)).scale.set(1, 1, 0.6);
       body.add(mesh(cyl(0.75, 0.75, 0.3, 12), dark, 0, 3, 0.95, Math.PI / 2));

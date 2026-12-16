@@ -776,7 +776,7 @@ Version courte de corrections, après des parties sur la 3.0.
 3. [ ] **Animation poussée du maniement des armes et des personnages** : voir les personnages manier leurs armes.
    En vue subjective, les mains de la Réplique sont visibles et manient l'arme (tir, recharge, changement
    d'arme…), et le recul se ressent davantage. Ces mouvements se voient aussi sur les avatars en coopération.
-4. [ ] **Révision du lore** : relire tout le lore (bible, codex, archives d'hôtes, échos, journaux, inscriptions,
+4. [x] **Révision du lore** : relire tout le lore (bible, codex, archives d'hôtes, échos, journaux, inscriptions,
    scènes, dialogues, cartons) pour ne laisser aucune incohérence. Rapporter chaque point suspect à
    l'utilisateur avec une proposition : le garder (une explication plausible existe, à rendre visible ou non)
    ou le corriger. Aucune correction sans son accord.
@@ -784,7 +784,13 @@ Version courte de corrections, après des parties sur la 3.0.
    aucune coquille de nom propre). 14 corrections de texte proposées, 16 points à garder en rendant
    l'explication visible, 6 décisions structurantes (qui a fabriqué la Dérive, origine du signal, échelle
    de temps et matricules, déblocage des notes de Pell, pilotes Titan, continuité après les fins).
-   **Décisions de l'utilisateur (toutes prises)** — corrections à appliquer :
+   **Corrections appliquées** (trois agents Sonnet, un par groupe de fichiers, puis relecture croisée) dans
+   les archives d'hôtes, le codex, les inscriptions, le programme Titan, le labo, les vignettes, les échos, les
+   journaux, les passages, les zones, la chronologie (entrées « L'organe », « La Corporation savait », « Le bien
+   commun », personnages Sand, Mara Ilunga, le Chantre, l'Auditeur, jalon du Puits), les scènes, la finale,
+   les répliques du Berceau et de Pell ; numéros des copies à partir de 0348, notes « — P. » après la séance
+   3, mur des pertes (« Répliques perdues »), lore de DESIGN.md réécrit.
+   **Décisions de l'utilisateur** :
    - A1 : l'Auditeur a bien façonné la Dérive ; il s'en sert pour explorer et se répliquer à travers la galaxie et la vie qu'il rencontre. Il n'est pas spécialement belliqueux mais curieux. Il ne devient agressif (via la Dérive) que quand il sait que les sujets infectés comprennent ce qui leur arrive et essaient de le tuer.
    - A9 : chaîne unique (battement de l'Auditeur → en-tête de la Dérive → berceuse copiée par les Bâtisseurs → chant décalé de Sand) ; deux phrases ajoutées.
    - A12 : décaler les numéros (copies du joueur à partir de 0348) ; garder « six ans » ; remplacer seulement « trois cycles ».

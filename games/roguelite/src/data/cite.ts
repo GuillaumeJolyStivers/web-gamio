@@ -12,7 +12,7 @@ export interface Quartier {
 export const QUARTIERS: Quartier[] = [
   {
     id: 'rempart', name: 'Le Rempart',
-    desc: 'La brèche du forage 7 : foreuses, câbles et lampes de mineurs dans une maçonnerie millénaire.',
+    desc: 'La brèche du forage 7, tapissée d\'un film vivant : foreuses, câbles et lampes de mineurs devant une maçonnerie vieille de siècles.',
     themes: ['breche', 'chantier', 'rempart'],
     palette: { neon: '#ffcf8a', neon2: '#8fc6ff', lamp: '#ffe2b8', fog: '#0a0907', ambient: '#2a2418' },
   },

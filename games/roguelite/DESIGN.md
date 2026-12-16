@@ -1,20 +1,43 @@
 # NÉANT//PROTOCOLE — design
 
-**Pitch** : FPS roguelite incrémental en 3D low-poly néon. Un opérateur cybernétique
-est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dérive.
+**Pitch** : FPS roguelite incrémental en 3D low-poly néon. Une Réplique, copie imprimée d'un opérateur,
+est réimprimée à chaque mort pour descendre, zone après zone, jusqu'au fond du Puits de Thessa-IV.
 
 ## Lore
-La **Dérive** est une infection micro-organique. Ses colonies communiquent par **signaux
-électriques** : branchées sur un système nerveux, elles interceptent les influx, lisent la
-mémoire (souvenirs, compétences, codes d'accès) et contrôlent les pensées ; branchées sur un
-circuit, elles pilotent directement les machines. Elles agissent de concert, comme un seul
-réseau. C'est le premier contact de l'humanité avec cet organisme, et l'analyse révèle qu'il
-a été **fabriqué** : par qui, et dans quel but, reste inconnu.
-Chronologie découverte à rebours : forage 7 sur Thessa-IV (premier contact, Ilya
-Moretti) → colonie Aube-Grise (gouverneur Sato fait taire la colonie) → conteneur TH4-0
-envoyé à Kessler-9 → infection de l'équipage, puis d'IRIS, pilotée directement par
-impulsions avec les codes lus dans leur mémoire. Chaque opérateur tué transmet aussi son
-savoir : la réimpression nourrit la Dérive. Au fond du puits : la preuve d'une fabrication.
+(Canon validé avec l'utilisateur à la révision du lore de la v3.1 ; la bible fait foi pour le détail.)
+- **La Dérive** est une infection micro-organique dont les colonies communiquent par **signaux électriques** :
+  branchées sur un système nerveux, elles lisent la mémoire et contrôlent les pensées ; branchées sur un
+  circuit, elles pilotent les machines. Elle a été **fabriquée** : c'est l'organe que **l'Auditeur**, être
+  vivant venu d'ailleurs et enfoui sous Thessa-IV, a façonné pour explorer la galaxie et se répliquer à
+  travers la vie qu'il rencontre. L'Auditeur est curieux, pas belliqueux : il ne devient agressif (par la
+  Dérive) que lorsque ses hôtes comprennent ce qui leur arrive et cherchent à le tuer.
+- **Le signal de 64 impulsions** est le battement de l'Auditeur (64 coups puis un silence, son rythme de
+  sommeil) ; la Dérive s'en sert comme en-tête ; les Bâtisseurs l'ont copié pour l'endormir (la berceuse) ;
+  Sand le chante décalé d'un temps pour le tenir.
+- **Les Bâtisseurs**, il y a des siècles, ont muré leur Cité avec la Dérive dedans, pour que ce qui écoute
+  n'entende rien de plus du monde du dessus. La Corporation a étudié leurs fouilles avant la colonie : les
+  cuves du Berceau en viennent.
+- **La Corporation savait** : elle a financé l'interface neuronale NX-7 « en cas de contact » et envoyé le
+  Dr Aurèle Sand comme sonde. Au forage 7, Ilya Moretti touche la paroi à mains nues (premier contact) ; la
+  Dérive gagne la colonie Aube-Grise ; quand les colons comprennent et résistent, elle devient hostile ;
+  les rapports automatiques du bureau de Sato rassurent longtemps le siège, et Sand fait taire l'appel de détresse pour qu'on ne vienne pas le
+  prendre. La colonie n'émet plus depuis des mois. Le conteneur TH4-0 (un caisson bâtisseur repeint) gagne
+  Kessler-9 et l'infection prend l'équipage, puis IRIS.
+- **Sand**, lu par la Dérive, a lu en retour : avec son implant, il a contre-piraté l'Auditeur et le tient,
+  au prix de son corps devenu un super-Cortex au fond du Puits. La Corporation veut ce corps pour faire de
+  la Dérive une arme. L'Auditeur vaincu à l'étage 20 n'était que la part que Sand ne retenait pas.
+- **Les Répliques** sont imprimées dans les cuves du Berceau, numérotées par lignée (les copies du joueur
+  à partir de 0348 ; R-0001, la Première, est descendue il y a six ans) ; un cycle vaut un jour standard.
+  Imprimées, elles sont prévues pour se désagréger dans la nature : les pilotes Titan, immobilisés par la
+  Dérive dans leurs coques, ont disparu ainsi. Toute Réplique porte la **Directive d'action pour le bien
+  commun**, imposée par le **Conseil de la Charte** (Charte des entités imprimées signée par les
+  gouvernements) : elle ne choisit pas pour la Réplique, elle la force à regarder. **Varn**, cadre de la
+  Corporation, reste évasive pour ne pas l'activer ; **Pell** glisse en secret le codex dans chaque Réplique
+  (ses notes « — P. » apparaissent après la troisième séance du labo).
+- **Les fins** : « La consigne » (livrer le corps ; l'ère des insectes) ou « Le bien commun » (détruire le
+  corps ; l'Auditeur meurt avec Sand, Pell est emmené). Le jeu continue ensuite « comme avant » pour
+  rejouer, hors récit. Une fin secrète (sauver Pell, en alertant le Conseil de la Charte par une antenne
+  pirate) est prévue à l'étape 6 de la v3.1.
 
 ## Boss (hôtes de la Dérive)
 5 par zone, aux étages 5, 10, 15, 20, 25 puis en cycle. Présentation à l'entrée en

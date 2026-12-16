@@ -2141,7 +2141,7 @@ const HUB_RETURN = { x: 88, z: 30.2, yaw: Math.PI / 2 };
 
 /** Répliques d'accueil au Berceau (quelques variantes ; les retours de mort complets arrivent à l'étape 6). */
 function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0): [string, string][] {
-  const n = String(meta.runs + 1).padStart(4, '0');
+  const n = String(meta.runs + 348).padStart(4, '0'); // numérotation de la lignée : la première copie du joueur est la 0348
   const pick = (xs: [string, string][]) => xs[Math.floor(Math.random() * xs.length)];
   // la contamination ronge les transmissions de la Superviseure (messages altérés)
   // v3.0 : les filtres de grille du laboratoire rendent les transmissions intactes
@@ -2173,7 +2173,7 @@ function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0)
       ['pell', 'Petit défaut sur l\'oreille gauche. Rien qui t\'empêche de tirer.'],
       ['pell', 'Les empreintes digitales ne correspondent plus au dossier. Je corrige le dossier.'],
       ['pell', `Copie n° ${n}. La matrice commence à fatiguer. Toi, non. Tant mieux.`],
-      ['pell', 'Tu as gardé une cicatrice de la précédente. Je sais pas comment. Je l\'ai pas imprimée.'],
+      ['pell', 'Tu as gardé une cicatrice de la précédente. Je sais pas comment. Je l\'ai pas imprimée. Normalement ça ne doit pas arriver. Ça arrive de plus en plus.'],
     ];
     const cause: [string, string][] = by
       ? [['pell', `${by}, hein ? La prochaine fois, tu lui rends la politesse.`], ['pell', `D'après les capteurs, c'est ${by}. Je l'ai noté sur le mur des pertes, à côté des autres.`]]

@@ -10,7 +10,7 @@ import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyMode
 import type { Game } from './game';
 
 // Finale de la v3.0 (bible, « La fin » et « Textes v3.0 ») : au fond du Puits, étage 25, le Dr Aurèle
-// Sand. Trois phases (les câbles ; le contre-piratage ; l'Auditeur se réveille), puis Sand immobilisé
+// Sand. Trois phases (les câbles ; le contre-piratage ; la part de l'Auditeur que Sand retenait tire sur ses liens), puis Sand immobilisé
 // attend : Varn ordonne de le prélever, Pell supplie de le détruire. La Réplique reste muette et choisit
 // par un geste, devant le corps. Chaque fin se joue en deux temps : au fond du puits, puis au Berceau
 // (scènes « fin:consigne » et « fin:bien », rejouables depuis les archives).
@@ -171,7 +171,7 @@ export class Finale {
       // le contre-piratage : les ondes du signal s'accélèrent
       g.signal.speed = 1.6;
     } else if (phase === 2) {
-      // l'Auditeur se réveille : ses câbles remontent du vide autour de l'arène
+      // la part de l'Auditeur que Sand retenait tire sur ses liens : ses câbles remontent du vide autour de l'arène
       g.signal.speed = 1.9;
       if (!g.coop.isGuest) this.spawnAnchors();
       setTimeout(() => g.hud.transmit('Pell', 'Les câbles ! Coupe ce qui le relie à la bête, sinon tu ne l\'entameras pas !', '#ffc27a', 7), 2500);
@@ -245,6 +245,7 @@ export class Finale {
       { t: 'cam', to: cam([c.x + Math.cos(a) * 16, 2.2, c.z + Math.sin(a) * 16], look, 50), dur: 0.01 },
       { t: 'par', steps: [{ t: 'cam', to: cam([c.x + Math.cos(a + 0.5) * 9, 4.2, c.z + Math.sin(a + 0.5) * 9], look, 44), dur: 5, ease: 'doux' }, say('sand', 'Encore une. Ils impriment plus vite que je ne lis.')] },
       { t: 'par', steps: [{ t: 'cam', to: cam([c.x + Math.cos(a - 0.2) * 5, 4.5, c.z + Math.sin(a - 0.2) * 5], [c.x, 4.4, c.z], 38), dur: 5.5, ease: 'doux' }, say('sand', 'Tu ne sais pas pourquoi tu es là. C\'est voulu. Alors je vais me défendre. Ne le prends pas mal.')] },
+      { t: 'par', steps: [{ t: 'cam', to: cam([c.x + Math.cos(a - 0.4) * 5, 4.8, c.z + Math.sin(a - 0.4) * 5], [c.x, 4.4, c.z], 36), dur: 5.5, ease: 'doux' }, say('sand', 'Lui n\'est pas un monstre. Il a façonné la Dérive pour voir et se copier, partout où il y a de la vie. Elle ne mord que si on veut le tuer.')] },
       { t: 'bars', on: false },
     ];
     g.cine.play({ id: 'finale:avant', title: 'Le fond du puits', steps: () => steps }, () => {
@@ -260,6 +261,7 @@ export class Finale {
       ['sand', 'Voilà. Ils vont me remonter. Et après moi, ils en feront d\'autres.'],
       ['varn', 'Actif neutralisé. Procédez au prélèvement. Intact.'],
       ['pell', 'Réplique, c\'est Pell. Tu as tout vu. Tu sais ce qu\'ils feront de lui. La charge est dans ton sac.'],
+      ['pell', 'La Directive ne choisit pas pour toi. Elle te force seulement à regarder.'],
       ['varn', 'Pell, coupez ce canal. C\'est un ordre.'],
       ['pell', 'Trop tard, Superviseure. C\'est elle qui décide, maintenant.'],
     ];
@@ -346,6 +348,7 @@ export class Finale {
         { t: 'wait', dur: 0.6 },
         { t: 'sfx', id: 'ui', vol: 0.8 },
         { t: 'par', steps: [{ t: 'cam', to: cam([b.x + Math.cos(a + 0.3) * 6, 3.4, b.z + Math.sin(a + 0.3) * 6], [b.x, 4.2, b.z], 40), dur: 5, ease: 'doux' }, say('sand', 'Merci. Dis à ton technicien que la berceuse est finie.')] },
+        { t: 'par', steps: [{ t: 'cam', to: cam([b.x + Math.cos(a + 0.1) * 6, 4.2, b.z + Math.sin(a + 0.1) * 6], [b.x, 4.2, b.z], 38), dur: 3.5, ease: 'doux' }, say('sand', 'Lui et moi, nous sommes trop liés. Il s\'éteint avec moi.')] },
         { t: 'sfx', id: 'ui', vol: 1 },
         { t: 'call', fn: () => this.explode(), keep: true },
         { t: 'cam', to: cam([b.x + Math.cos(a) * 18, 6, b.z + Math.sin(a) * 18], look, 55), dur: 2.5, ease: 'doux' },

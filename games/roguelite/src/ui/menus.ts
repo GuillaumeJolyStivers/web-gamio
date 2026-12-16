@@ -39,8 +39,8 @@ function esc(s: string) {
   return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
 
-/** v3.0 : note de Pell dans une fiche du codex (indice de la fin « Le bien commun »). */
-const pellNote = (key: string) => (feature('v3') && PELL_NOTES[key] ? `<p class="pell-note">${esc(PELL_NOTES[key])}</p>` : '');
+/** v3.0 : note de Pell dans une fiche du codex (indice de la fin « Le bien commun »). Pell ne les ajoute qu'après la séance 3 du labo. */
+const pellNote = (meta: { story: { scenes: string[] } }, key: string) => (feature('v3') && meta.story.scenes.includes('labo:seance3') && PELL_NOTES[key] ? `<p class="pell-note">${esc(PELL_NOTES[key])}</p>` : '');
 const codexTotal = () => visibleZones().reduce((n, z) => n + 4 + z.extra.length, 0) + BOSSES.filter(b => zoneVisible(b.zone)).length;
 function codexCount(meta: { codex: Record<string, number> }) {
   const keys = new Set([...visibleZones().flatMap(z => ['rusher', 'gunner', 'flyer', 'heavy', ...z.extra].map(k => `${z.id}:${k}`)), ...BOSSES.filter(b => zoneVisible(b.zone)).map(b => `boss:${b.id}`)]);
@@ -947,14 +947,14 @@ export class Menus {
         const name = k === 'boss' ? z.boss : z.enemies[k] ?? k;
         if (n === undefined) return `<div class="beast locked"><b>???</b><small>${kindLabel[k]} — pas encore rencontré</small></div>`;
         const e = BESTIARY[z.id][k] ?? { lore: '', tip: '' };
-        return `<div class="beast" style="--c:${k === 'boss' ? z.neon2 : z.neon}"><b>${esc(name)}</b><small class="kind">${kindLabel[k]} · ${n} éliminé${n > 1 ? 's' : ''}</small><p>${esc(e.lore)}</p><p class="tip">▸ ${esc(e.tip)}</p>${pellNote(`${z.id}:${k}`)}</div>`;
+        return `<div class="beast" style="--c:${k === 'boss' ? z.neon2 : z.neon}"><b>${esc(name)}</b><small class="kind">${kindLabel[k]} · ${n} éliminé${n > 1 ? 's' : ''}</small><p>${esc(e.lore)}</p><p class="tip">▸ ${esc(e.tip)}</p>${pellNote(meta, `${z.id}:${k}`)}</div>`;
       }).join('');
       // hôtes de la Dérive : les 5 boss de la zone, dans l'ordre de rencontre
       const hosts = BOSSES.filter(b => b.zone === z.id).map((b, k) => {
         const n = meta.codex[`boss:${b.id}`];
         if (n === undefined) return `<div class="beast locked"><b>???</b><small>Hôte n° ${k + 1} — étage ${(k + 1) * 5}</small></div>`;
         const arch = (meta.logs ?? []).includes(`boss:${b.id}`);
-        return `<div class="beast" style="--c:${z.neon2}"><b>${esc(b.name)}</b><small class="kind">${esc(b.title)} · étage ${(k + 1) * 5} · ${n} victoire${n > 1 ? 's' : ''}</small><p>${esc(b.lore)}</p><p class="tip">▸ ${esc(b.tip)}</p>${pellNote(`boss:${b.id}`)}${arch ? `<p class="archive"><b>${esc(b.archive.title)}</b><br>${esc(b.archive.text)}</p>` : '<p class="hint">Archive : vaincre cet hôte.</p>'}</div>`;
+        return `<div class="beast" style="--c:${z.neon2}"><b>${esc(b.name)}</b><small class="kind">${esc(b.title)} · étage ${(k + 1) * 5} · ${n} victoire${n > 1 ? 's' : ''}</small><p>${esc(b.lore)}</p><p class="tip">▸ ${esc(b.tip)}</p>${pellNote(meta, `boss:${b.id}`)}${arch ? `<p class="archive"><b>${esc(b.archive.title)}</b><br>${esc(b.archive.text)}</p>` : '<p class="hint">Archive : vaincre cet hôte.</p>'}</div>`;
       }).join('');
       return `<section class="codex-zone" style="--c:${z.neon}">
         <h3>${esc(z.name)} <small>${esc(z.subtitle)}</small></h3>
@@ -1815,8 +1815,8 @@ export class Menus {
         ${RESEARCH.filter(r => r.branch === b.id).sort((a, c) => a.rank - c.rank).map(node).join('')}
       </section>`).join('')}</div>
       ${meta.story.scenes.includes('labo:seance1') ? `<details class="labo-journal"><summary>Journal d'entretien de la cuve</summary>
-        <p>Cycle 4 117 — 03 h 12 — écriture hors protocole, matrice R-${String(meta.runs).padStart(4, '0')} — opérateur : P.</p>
-        <p>Cycle 4 118 — 03 h 47 — écriture hors protocole, matrice R-${String(meta.runs + 1).padStart(4, '0')} — opérateur : P.</p>
+        <p>Cycle 4 117 — 03 h 12 — écriture hors protocole, matrice R-${String(meta.runs + 347).padStart(4, '0')} — opérateur : P.</p>
+        <p>Cycle 4 118 — 03 h 47 — écriture hors protocole, matrice R-${String(meta.runs + 348).padStart(4, '0')} — opérateur : P.</p>
         <p>Cycle 4 119 — 03 h 05 — écriture hors protocole — opérateur : P. — annotation : « elle a le droit de savoir ».</p>
         <p>Cycle 4 120 — 08 h 00 — contrôle de conformité demandé par la Superviseure Varn. Résultat : anomalie de matrice.</p>
       </details>` : ''}

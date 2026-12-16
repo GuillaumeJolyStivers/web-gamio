@@ -115,7 +115,7 @@ const ARSENAL: { name: string; color: string; patterns: BossPattern[] }[] = [
 
 /**
  * Le Dr Sand (finale du Puits) : schémas par phase. 1 — les câbles (fouets, empalements, saisies, et
- * des attaques d'hôtes lues dans la Dérive) ; 2 — le contre-piratage ; 3 — l'Auditeur se réveille.
+ * des attaques d'hôtes lues dans la Dérive) ; 2 — le contre-piratage ; 3 — la part de l'Auditeur que Sand retenait tire sur ses liens.
  */
 const SAND_PATTERNS: BossPattern[][] = [
   ['whip', 'impale', 'grab', 'roots', 'whip', 'burst', 'impale'],

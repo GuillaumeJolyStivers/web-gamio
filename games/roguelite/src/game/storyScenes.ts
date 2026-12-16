@@ -69,7 +69,7 @@ export const HOST_LINES: Record<string, [string, string][]> = {
   matrone: [['pell', 'Elle contenait de l\'ADN d\'opérateurs. Des copies d\'avant toi, Réplique.'], ['varn', 'Les pertes restent dans les marges prévues. Poursuivez.']],
   moretti: [['pell', 'Ilya Moretti. Il a touché le mur à mains nues, et la Dérive l\'a feuilleté comme un livre.'], ['varn', 'Son souvenir est archivé. Inutile de le relire.']],
   architecte: [['pell', 'Une bibliothèque vivante. Un glyphe par hôte. On est rangés quelque part, nous aussi.'], ['varn', 'Concentrez-vous sur l\'objectif.']],
-  voix: [['pell', 'Elle t\'a appelé par ton matricule. Ça m\'a glacé.'], ['varn', 'Elle imite ce qu\'elle a lu. Rien de plus.']],
+  voix: [['pell', 'Elle t\'a appelée par ton matricule. Ça m\'a glacé.'], ['varn', 'Elle imite ce qu\'elle a lu. Rien de plus.']],
   oeil: [['pell', 'Le puits descend plus loin que la croûte. Et l\'Œil ne nous regardait pas : il regardait vers le bas.'], ['varn', 'Notez-le. Et passez à la suite.']],
   breche: [['pell', '« Le mur sonnait creux. Derrière, il y avait des rues. » Une ville entière, sous nos pieds.'], ['varn', 'Toute découverte archéologique est la propriété du siège. Comme vous.']],
   veilleuse: [['pell', 'Elle rallumait des lampes pour personne. Je connais ça, moi : j\'imprime des gens pour personne.'], ['varn', 'Pell.']],
@@ -79,7 +79,7 @@ export const HOST_LINES: Record<string, [string, string][]> = {
   premiere: [['pell', 'La Première. Je l\'ai imprimée de mes mains. Elle n\'avait rien à quoi se raccrocher.'], ['varn', 'R-0001 est sortie du registre il y a six ans. Poursuivez.']],
   ilunga: [['pell', 'Le massacre n\'était pas une infection. C\'était une guerre, et les colons étaient le champ de bataille.'], ['varn', 'Ce carnet est classé. Il ne quitte pas le Berceau.']],
   chantre: [['pell', 'Une berceuse. Toute cette horreur pour une berceuse chantée à l\'envers.'], ['varn', 'Notez le décalage. La Corporation voudra le reproduire.']],
-  auditeur: [['pell', 'Il avait mal. Je ne sais pas quoi faire de ça.'], ['varn', 'La créature est neutralisée. L\'actif est à portée.']],
+  auditeur: [['pell', 'Il avait mal. Je ne sais pas quoi faire de ça.'], ['varn', 'La créature est maîtrisée. L\'actif est à portée.']],
 };
 
 // ---------------------------------------------------------------- scènes
@@ -254,6 +254,8 @@ const finConsigne: SceneDef = {
     { t: 'card', id: 'titre', text: 'L\'ère des insectes', dur: 5 },
     { t: 'bars', on: false },
     { t: 'fade', to: 0, dur: 1.2 },
+    // hors récit : le Berceau reprend comme avant, pour rejouer
+    say('intendance', 'Cuve réinitialisée. Réplique suivante en cours d\'impression.'),
   ],
 };
 
@@ -265,7 +267,8 @@ const finBien: SceneDef = {
     { t: 'cam', to: tactSide, dur: 0.01 },
     { t: 'fade', to: 0, dur: 0.9 },
     // le givre a reculé des grilles, les néons sont stables (la contamination est levée)
-    { t: 'par', steps: [{ t: 'cam', to: tactWide, dur: 4.5, ease: 'doux' }, say('varn', 'Programme suspendu. Toutes les matrices seront effacées.')] },
+    { t: 'par', steps: [{ t: 'cam', to: tactWide, dur: 4.5, ease: 'doux' }, say('varn', 'Je vous ai laissé faire tant que j\'avais besoin de vous.')] },
+    { t: 'par', steps: [{ t: 'cam', to: tactSide, dur: 4.2, ease: 'doux' }, say('varn', 'Programme suspendu. Toutes les matrices seront effacées.')] },
     { t: 'par', steps: [{ t: 'cam', to: tactVarn, dur: 4.2, ease: 'doux' }, say('varn', 'Pell. 412 anomalies de matrice. Toutes à votre nom.')] },
     { t: 'par', steps: [{ t: 'cam', to: pellClose, dur: 4, ease: 'doux' }, say('pell', 'J\'ai toujours eu une belle écriture.')] },
     { t: 'fade', to: 1, dur: 1 },
@@ -274,6 +277,8 @@ const finBien: SceneDef = {
     card('tiroir', 'Le pupitre de Pell, éteint. Dans un tiroir, une puce étiquetée « sauvegarde — au cas où ».', 8),
     { t: 'bars', on: false },
     { t: 'fade', to: 0, dur: 1.2 },
+    // hors récit : le Berceau reprend comme avant, pour rejouer
+    say('intendance', 'Cuve réinitialisée. Réplique suivante en cours d\'impression.'),
   ],
 };
 

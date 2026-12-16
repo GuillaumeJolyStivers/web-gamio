@@ -255,7 +255,7 @@ export class Berceau {
       block(dx - 0.35, dz + 0.55, dx + 0.35, dz + 1.25, 1.2);
       station('cuve', 'Console de la cuve', dx, dz - 1.2);
       // écran mural : numéro de la Réplique en service
-      const n = meta.runs + 1;
+      const n = meta.runs + 348; // les copies du joueur suivent la lignée du programme (R-0001 à R-0347)
       const scr = textCanvas(1024, 256, c => {
         panelBg(c, 1024, 256, '#7df9ff');
         c.fillStyle = '#7df9ff';
@@ -435,7 +435,7 @@ export class Berceau {
     // ---------- Mur des pertes : chaque Réplique perdue y laisse une ligne
     {
       const R = hubRect('pertes');
-      const lost = meta.runs;
+      const lost = (meta.board ?? []).filter(b => !b.extracted).length;
       const board = (meta.board ?? []).slice(0, 7);
       const wall = textCanvas(2048, 512, c => {
         panelBg(c, 2048, 512, '#ffb347');
@@ -444,7 +444,7 @@ export class Berceau {
         c.fillText('MUR DES PERTES', 70, 110);
         c.font = '40px monospace';
         c.fillStyle = '#cfd8e3';
-        c.fillText(`Répliques déployées : ${lost} · Meilleur score : ${meta.bestScore}`, 70, 175);
+        c.fillText(`Répliques perdues : ${lost} · Meilleur score : ${meta.bestScore}`, 70, 175);
         c.font = '34px monospace';
         c.fillStyle = '#8fa0b4';
         board.forEach((b, k) => {

@@ -103,7 +103,7 @@ export const ECHOES: EchoDef[] = [
     id: 'colonie:sato', zone: 'colonie', title: 'L\'appel annulé', color: '#ffc27a',
     figures: [{ x: -0.5, z: 0, ry: 0.3 }, { x: 0.8, z: 0.2, ry: -0.6, pose: 'kneel' }],
     lines: [
-      { who: 'Opératrice radio', text: 'Gouverneur, le siège attend notre appel de détresse.' },
+      { who: 'Opératrice radio', text: 'Gouverneur, le siège a notre appel de détresse et attend la suite.' },
       { who: 'Gouverneur Sato', text: 'Annulez-le. Tout va bien à Aube-Grise.' },
       { who: 'Opératrice radio', text: 'Gouverneur… vous ne clignez plus des yeux.' },
     ],
@@ -222,7 +222,7 @@ export const ECHOES: EchoDef[] = [
     lines: [
       { who: 'Mineur', text: 'L\'armure Titan est scellée de l\'intérieur. Et vide.' },
       { who: 'Mineuse', text: 'Le pilote est sorti comment ?' },
-      { who: 'Mineur', text: 'Il n\'est pas sorti.' },
+      { who: 'Mineur', text: 'Il n\'est pas sorti. Il s\'est défait là-dedans.' },
     ],
   },
   // ------------------------------------------------------------ La Cité Close
@@ -284,7 +284,7 @@ export const ECHOES: EchoDef[] = [
     lines: [
       { who: 'Chantre (traduction partielle)', text: 'Soixante-quatre. Silence. Soixante-quatre.' },
       { who: 'Bâtisseur (traduction partielle)', text: 'Ce n\'est pas nous qu\'il appelle.' },
-      { who: 'Chantre (traduction partielle)', text: 'Alors qui lui répond ?' },
+      { who: 'Chantre (traduction partielle)', text: 'Alors c\'est lui qui nous chante.' },
     ],
   },
 ];
@@ -315,7 +315,7 @@ ECHOES.push(
     lines: [
       { who: 'Dr Sand', text: 'Si je le lâche, il prend tout le monde. Si je le tiens, il me prend moi.' },
       { who: 'Dr Sand', text: 'Alors il me prendra moi.' },
-      { who: 'Dr Sand', text: 'Mara, coupez ma ligne de vie dans une heure. Pas avant.' },
+      { who: 'Dr Sand', text: 'Mara, coupez ma ligne de vie, le câble du forage 7, dans une heure. Pas avant.' },
     ],
   },
   {
@@ -370,8 +370,8 @@ ECHOES.push(
     id: 'berceau:varn', zone: 'berceau', title: 'Ligne directe', color: '#b8a0ff',
     figures: [{ x: 0, z: 0, ry: 0 }],
     lines: [
-      { who: 'Superviseure Varn', text: 'Siège, ici le Berceau. Le spécimen est à bord. La contamination aussi.' },
-      { who: 'Voix du siège', text: 'Conformément au contrat. Poursuivez. Les Répliques n\'ont pas à savoir.' },
+      { who: 'Superviseure Varn', text: 'Siège, ici le Berceau. La contamination est à bord. Le spécimen n\'est pas encore là.' },
+      { who: 'Voix du siège', text: 'Conformément au contrat avec les gouvernements. Poursuivez. Les Répliques n\'ont pas à savoir.' },
     ],
   },
 );

@@ -48,7 +48,8 @@ export function pellOutfitLines(meta: MetaSave): [string, string][] {
   switch (o) {
     case 1:
       return [
-        ['pell', 'Ne fais pas cette tête. Armure Titan, soute 4. Coque pleine, aucun réseau embarqué : la Dérive n\'y entend rien.'],
+        ['pell', 'Ne fais pas cette tête. Armure Titan, soute 4. Elle protège de l\'infection, pas d\'une attaque. Et à mon âge, mes chances de survie en cas d\'attaque tiennent sur un post-it. Je l\'ai perdu.'],
+        ['pell', 'Les pilotes d\'origine, la Dérive les a immobilisés dedans. Ils se sont défaits comme toute copie laissée dehors. Moi, je ne me défais pas : je rouille.'],
         ['varn', 'Pell, cet équipement relève du programme Titan. Retirez-le.'],
         ['pell', 'Vous avez un formulaire pour ce qui pousse dans les grilles, Superviseure ? Non ? Alors je garde la ferraille.'],
       ];

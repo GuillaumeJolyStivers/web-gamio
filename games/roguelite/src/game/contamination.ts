@@ -10,7 +10,7 @@ import { quarantineRelief } from '../data/labo';
 export function contaminationStage(meta: MetaSave): 0 | 1 | 2 | 3 {
   // v3.0 : les recherches de quarantaine du laboratoire font reculer la contamination
   const relief = feature('v3') ? quarantineRelief(meta) : 0;
-  // fin « Le bien commun » : la Dérive a perdu son maître, le Berceau guérit
+  // fin « Le bien commun » : Sand et l'Auditeur meurent ensemble (trop liés) ; la Dérive perd son maître, le Berceau guérit
   if (feature('v3') && meta.story.flags['fin:bien']) return 0;
   return Math.max(0, rawStage(meta) - relief) as 0 | 1 | 2 | 3;
 }

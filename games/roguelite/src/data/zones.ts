@@ -50,11 +50,11 @@ export const ZONES: ZoneDef[] = [
       swarm: 'Essaim de nettoyeurs', cloaker: 'Ombre de la passerelle', splitter: 'Amas de nanites',
     },
     extra: ['swarm', 'sniper', 'shielder', 'charger', 'healer', 'leaper', 'kamikaze', 'mortar', 'cloaker', 'summoner', 'splitter'],
-    boss: 'Superviseur IRIS', style: 'station',
+    boss: 'Superviseure IRIS', style: 'station',
   },
   {
     id: 'colonie', name: 'Colonie Aube-Grise', subtitle: 'Surface de Thessa-IV — tempête de rouille',
-    lore: 'Les colons ont cessé d\'émettre il y a trois cycles. Quelque chose porte encore leurs combinaisons.',
+    lore: 'Les colons ont cessé d\'émettre il y a des mois. Quelque chose porte encore leurs combinaisons.',
     difficulty: 1.7, xpMult: 1.6, unlock: 'Vaincre le boss de l\'étage 5 de la Station Kessler-9',
     ceiling: false, wallHeight: 5,
     fog: '#1a0d08', fogDensity: 0.04, sky: '#2a120a',
@@ -71,7 +71,7 @@ export const ZONES: ZoneDef[] = [
   },
   {
     id: 'ruche', name: 'Ruche Sous-Crustale', subtitle: 'Galeries extraterrestres — profondeur inconnue',
-    lore: 'Sous la colonie, une structure vivante respire. Elle n\'a pas été construite. Elle a poussé.',
+    lore: 'Sous la colonie, une structure vivante respire. Elle n\'a pas été construite. Elle a poussé, selon un plan.',
     difficulty: 2.6, xpMult: 2.4, unlock: 'Vaincre le boss de l\'étage 5 de la Colonie Aube-Grise',
     ceiling: true, wallHeight: 3.8,
     fog: '#03080a', fogDensity: 0.055, sky: '#010304',
