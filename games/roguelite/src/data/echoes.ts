@@ -28,6 +28,8 @@ export interface EchoDef {
   radius?: number;
   /** Étages où l'écho peut apparaître (bornes incluses). */
   floors?: [number, number];
+  /** v3.1 : n'apparaît qu'une fois la quête de l'antenne lancée ; porte un fragment de la fréquence. */
+  quete?: boolean;
 }
 
 const B = 'batisseur' as const;
@@ -344,6 +346,28 @@ ECHOES.push(
       { who: 'Chantre (traduction partielle)', text: 'Soixante-quatre. Silence.' },
       { who: 'Bâtisseur (traduction partielle)', text: 'Il chante à contretemps.' },
       { who: 'Chantre (traduction partielle)', text: 'Alors ce n\'est plus une berceuse. C\'est une chaîne.' },
+    ],
+  },
+);
+
+// ------------------------------------------------------------ v3.1 : fragments de la fréquence du Conseil
+ECHOES.push(
+  {
+    id: 'colonie:appel', zone: 'colonie', title: 'L\'appel qu\'on a fait taire', color: '#7df9ff', quete: true, floors: [2, 25],
+    figures: [{ x: 0, z: 0, ry: 0.2 }, { x: 1, z: 0.4, ry: -0.7, pose: 'kneel' }],
+    lines: [
+      { who: 'Opératrice du relais', text: 'Aube-Grise au Conseil de la Charte. Canal trente et un, fenêtre sept. Répétez : fenêtre sept.' },
+      { who: 'Opératrice du relais', text: 'Nous avons un contact non répertorié, des morts qui marchent, et une Corporation qui ne répond pas.' },
+      { who: 'Voix de Sand', text: 'Coupez la liaison. S\'ils viennent, ils me prendront. Coupez.' },
+    ],
+  },
+  {
+    id: 'puits:r0001', zone: 'puits', title: 'R-0001, la Première', color: '#7df9ff', quete: true, floors: [6, 24],
+    figures: [{ x: 0, z: 0, ry: 0, pose: 'kneel' }],
+    lines: [
+      { who: 'R-0001', text: 'Six ans que je descends. J\'ai appelé dehors sur toutes les bandes, avec ce qu\'il me restait de batterie.' },
+      { who: 'R-0001', text: 'La Charte n\'écoute pas le battement. Elle écoute un six, puis un quatre. Je l\'ai appris trop tard.' },
+      { who: 'R-0001', text: 'Pell, si tu retrouves ces chiffres : dis-les dans l\'ordre. Et ne laisse pas la Superviseure t\'entendre.' },
     ],
   },
 );

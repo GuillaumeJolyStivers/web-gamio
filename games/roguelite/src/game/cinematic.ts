@@ -51,6 +51,7 @@ const SPEAKERS: Record<string, { name: string; color: string }> = {
   voix: { name: '???', color: '#b44dff' },
   cortex: { name: 'Cortex (voix de Sand)', color: '#b8a0ff' },
   sand: { name: 'Dr Aurèle Sand', color: '#b8a0ff' },
+  conseil: { name: 'Conseil de la Charte', color: '#7dffd0' },
 };
 
 interface Running {

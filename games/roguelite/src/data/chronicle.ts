@@ -29,6 +29,28 @@ function LABO_ENTRIES(): ChronicleEntry[] {
     { id: 'fin-bien', title: 'Le bien commun', tag: 'Fin',
       text: 'Sand et l\'Auditeur sont trop liés : l\'un ne meurt pas sans l\'autre. La berceuse s\'arrête, le signal aussi. La Dérive perd son maître.',
       sources: [{ flag: 'fin:bien' }] },
+    // v3.1, étape 6 : la quête de l'antenne pirate (indices) et la fin secrète
+    { id: 'puce', title: 'La puce de Pell', tag: 'Berceau — « sauvegarde — au cas où »',
+      text: 'Pell garde dans un tiroir de son pupitre une puce : les preuves de ce que la Corporation savait, et le protocole pour joindre le Conseil de la Charte. Le Berceau est brouillé par le siège. Pour appeler dehors, il faut une antenne que personne n\'a déclarée, et le canal d\'alerte du Conseil.',
+      sources: [{ flag: 'antenne:quete' }] },
+    { id: 'antenne', title: 'Une antenne à reconstituer', tag: 'Pell — liste de pièces',
+      text: 'Une parabole de relais : Aube-Grise en avait partout ; il en reste une, dans une salle écartée de la Colonie. Une bobine d\'émission : prise dans un cocon de la Ruche, gardée. Un amplificateur à cristal : un socle de la Cité Close, dans une salle que personne ne traverse, qui ne brille que de près. Pell les monte dans la coursive d\'observation.',
+      sources: [{ flag: 'antenne:quete' }] },
+    { id: 'frag1', title: 'Fréquence : les deux premiers chiffres', tag: 'Pochoir de la Station',
+      text: '« CHARTE — ALERTE : 3 1 · · · ». Quelqu\'un a peint le début du canal d\'alerte sur un mur de Kessler-9, avant la quarantaine.',
+      sources: [{ flag: 'freq:1' }] },
+    { id: 'frag2', title: 'Fréquence : le troisième chiffre', tag: 'Aube-Grise — l\'appel qu\'on a fait taire',
+      text: 'L\'opératrice du relais appelait le Conseil : « Canal trente et un, fenêtre sept. » Sand a fait couper la liaison. Le troisième chiffre est un 7.',
+      sources: [{ echo: 'colonie:appel' }] },
+    { id: 'frag3', title: 'Fréquence : le quatrième chiffre', tag: 'Graffiti de la Cité Close',
+      text: '« POUR APPELER DEHORS : LE SIX D\'ABORD ». Quelqu\'un est descendu jusque-là avec une radio. Le quatrième chiffre est un 6.',
+      sources: [{ flag: 'freq:3' }] },
+    { id: 'frag4', title: 'Fréquence : le cinquième chiffre', tag: 'Le Puits — R-0001',
+      text: 'La Première a essayé toutes les bandes pendant six ans : « La Charte écoute un six, puis un quatre. » Le cinquième chiffre est un 4. Les cinq : 3, 1, 7, 6, 4.',
+      sources: [{ echo: 'puits:r0001' }] },
+    { id: 'fin-secrete', title: 'La Charte', tag: 'Fin secrète',
+      text: 'Pell a parlé, la Réplique a tenu la ligne, Sand a prêté sa voix. Le Conseil de la Charte a tout entendu : les ordres du siège, la Directive cachée, les 412 anomalies de matrice. Pell est témoin protégé ; Sand reste au fond du puits, sous garde, à chanter. Le Conseil dit « conserver », pas « sauver ».',
+      sources: [{ flag: 'fin:secrete' }] },
   ];
 }
 
@@ -164,6 +186,9 @@ export const CHARACTERS: ChronicleEntry[] = [
     { id: 'auditeur', title: 'L\'Auditeur', tag: 'Le Puits — ce qui écoute',
       text: 'Il a façonné la Dérive pour lire les mondes qu\'il ne peut pas visiter. Curieux, pas belliqueux : il ne se défend que lorsque ses hôtes comprennent et tentent de le tuer.',
       sources: [{ boss: 'auditeur' }, { flag: 'labo:lecture' }] },
+    { id: 'charte', title: 'Le Conseil de la Charte', tag: 'Gouvernements signataires — la Directive',
+      text: 'Né de la Charte des entités imprimées. Il a imposé la Directive d\'action pour le bien commun et reçoit les alertes sur un canal réservé, que le siège de la Corporation brouille depuis le Berceau. Personne, ici, ne l\'a jamais vu.',
+      sources: [{ flag: 'labo:lecture' }, { flag: 'antenne:quete' }] },
   ] satisfies ChronicleEntry[] : []),
 ];
 

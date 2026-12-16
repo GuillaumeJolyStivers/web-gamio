@@ -26,7 +26,8 @@ import { CHARACTERS, CHRONOLOGY, PLACES, entryOpen, type ChronicleEntry } from '
 import { echoesOf } from '../data/echoes';
 import { SCENES } from '../data/scenes';
 import { GLYPH_CHARS, GLYPH_SENTENCES } from '../data/inscriptions';
-import type { HubSpace } from '../game/hub';
+import type { HubStationId } from '../game/berceau';
+import { antennaPanel } from './frequence';
 import { MOD_PARTS, SLOT_NAMES, STD, applyFit, emptyArmory, nativeScope, partById, partsFor, slotsFor, type ModFx, type ModSlot, type WeaponKey } from '../data/weaponMods';
 import type { WeaponDef } from '../data/classes';
 import { ArmoryPreview } from './armoryPreview';
@@ -254,7 +255,7 @@ export class Menus {
     const cur = altOk && prog.loadout === 'alt' ? 'alt' : 'base';
     const w = (k: 'base' | 'alt', name: string, desc: string, ok: boolean) =>
       `<button class="loadout ${cur === k ? 'sel' : ''}" data-loadout="${k}" ${ok ? '' : 'disabled'} style="--c:${c.color}"><b>${ok ? '' : '🔒 '}${esc(name)}</b><small>${esc(desc)}</small></button>`;
-    const kindDesc: Record<string, string> = { rifle: 'Automatique polyvalent', rail: 'Précision perforante', arc: 'Arc électrique à rebonds', shotgun: 'Plombs à courte portée', plasma: 'Cône brûlant à courte portée', minigun: 'Rotative à montée en régime', launcher: 'Grenades explosives', melee: 'Corps à corps, vol de vie' };
+    const kindDesc: Record<string, string> = { rifle: 'Automatique polyvalent', rail: 'Précision perforante', arc: 'Arc électrique à rebonds', shotgun: 'Plombs à courte portée', plasma: 'Cône brûlant à courte portée', minigun: 'Rotative à montée en régime', launcher: 'Grenades explosives', melee: 'Corps à corps, vol de vie', smg: 'Akimbo à très haute cadence' };
     return `<div class="loadouts"><span class="lbl">Arme de départ</span>
       ${w('base', c.weapon.name, kindDesc[c.weapon.kind] ?? '', true)}
       ${w('alt', c.alt.weapon.name, altOk ? kindDesc[c.alt.weapon.kind] ?? '' : `Débloquée au niveau ${c.alt.level}`, altOk)}</div>`;
@@ -1294,6 +1295,7 @@ export class Menus {
         <label class="opt">Tyroliennes extérieures (station) : certains couloirs passent par l'extérieur, en apesanteur <input type="checkbox" id="o-zip" ${s.ziplines !== false ? 'checked' : ''}></label>
         <label class="opt">Tir automatique (tactile) : tire quand un ennemi est sous le réticule <input type="checkbox" id="o-autofire" ${s.autoFire ? 'checked' : ''}></label>
         <label class="opt">Réduire les flashs lumineux <input type="checkbox" id="o-flash" ${s.reduceFlashes ? 'checked' : ''}></label>
+        <label class="opt">Parasites de l'interface (contamination) <input type="checkbox" id="o-hudfx" ${s.hudGlitch !== false ? 'checked' : ''}></label>
         <label class="opt">Projectiles ennemis haute visibilité <input type="checkbox" id="o-shots" ${s.visibleShots ? 'checked' : ''}></label>
         <label class="opt">Indicateurs de menace (flèches, lasers) <input type="checkbox" id="o-threats" ${s.threats ? 'checked' : ''}></label>
         <div class="row"><button class="btn small" id="b-tuto">Revoir le tutoriel</button></div>
@@ -1328,6 +1330,8 @@ export class Menus {
       this.game.input.touchSens = s.touchSens;
       s.reduceFlashes = (document.getElementById('o-flash') as HTMLInputElement).checked;
       s.visibleShots = (document.getElementById('o-shots') as HTMLInputElement).checked;
+      s.hudGlitch = (document.getElementById('o-hudfx') as HTMLInputElement).checked;
+      this.game.hud.fx.apply();
       s.threats = (document.getElementById('o-threats') as HTMLInputElement).checked;
       screen.querySelectorAll('label.opt').forEach(l => {
         const i = l.querySelector('input[type=range]') as HTMLInputElement | null;
@@ -1749,7 +1753,7 @@ export class Menus {
   }
 
   /** Postes du Berceau : chaque poste ouvre l'écran correspondant en surimpression. */
-  hubPanel(id: HubSpace, close: () => void) {
+  hubPanel(id: HubStationId, close: () => void) {
     const g = this.game;
     const run = g.run!;
     const done = () => {
@@ -1785,6 +1789,9 @@ export class Menus {
         return this.terminal('Laboratoire de rétro-ingénierie', 'Cellule de confinement : vide.\nProtocole d\'étude : prêt.\nSpécimen attendu : un Cortex, bio-ordinateur de la Dérive, capturé vivant.\n\nNote de Pell, scotchée sur la vitre : « Si ça bouge quand ça arrive, je veux pas être de garde. »', false, close, 'LABORATOIRE // en attente de spécimen');
       case 'cuve':
         return this.cuvePanel(done);
+      case 'antenne':
+        // v3.1, étape 6 : console de l'antenne pirate (pièces, fragments, cadrans de fréquence)
+        return antennaPanel({ show: h => this.show(h), bind: (sel, fn) => this.bind(sel, fn), setKey: fn => { this.onKey = fn; } }, g, done);
     }
   }
 

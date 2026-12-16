@@ -43,6 +43,9 @@ export class PlayerCtl {
   /** Visée à la mire : 0 = hanche, 1 = mire. */
   aimK = 0;
   aiming = false;
+  /** Akimbo (Commando) : clic droit = tir croisé (les deux armes ensemble, plus groupé, déplacement ralenti). */
+  crossfire = false;
+  fireCarry = 0;
   private aimLatch = false;
   /** Vitesse de glissade courante (m/s) : décroît par frottement. */
   private slideV = 0;
@@ -127,7 +130,8 @@ export class PlayerCtl {
     if (sprintKey && this.aimLatch && mz > 0.3) this.aimLatch = false;
     const sprint = (sprintKey || (input.touchMode && ml > 0.95 && !wantAim)) && mz > 0.3 && !firing;
     const curWk = this.g.arsenal.weapon;
-    this.aiming = wantAim && curWk.kind !== 'melee' && !sprint && p.reloadT <= 0 && this.slideT <= 0 && p.dashT <= 0;
+    this.aiming = wantAim && curWk.kind !== 'melee' && !curWk.akimbo && !sprint && p.reloadT <= 0 && this.slideT <= 0 && p.dashT <= 0;
+    this.crossfire = wantAim && !!curWk.akimbo && !sprint && p.reloadT <= 0;
     const prevAim = this.aimK;
     // armurerie : la vitesse de mise en visée dépend des pièces montées
     this.aimK += ((this.aiming ? 1 : 0) - this.aimK) * Math.min(1, dt * 14 * (curWk.adsSpeed ?? 1));
@@ -149,7 +153,9 @@ export class PlayerCtl {
     this.sprinting = sprint && p.onGround;
     const curW = this.g.arsenal.weapon;
     const slowFire = firing && curW.kind === 'minigun' ? 1 - (curW.moveSlow ?? 0) : 1;
-    const speed = s.moveSpeed * (sprint ? 1.45 : 1) * slowFire * (1 - Math.min(0.8, 0.35 * (2 - (curW.adsMove ?? 1))) * this.aimK);
+    // Surrégime (Commando) : +25 % de vitesse ; tir croisé : -20 %
+    const frenzyMove = p.abilityActiveT > 0 && this.g.cls.ability.id === 'frenzy' ? 1.25 : 1;
+    const speed = s.moveSpeed * (sprint ? 1.45 : 1) * slowFire * frenzyMove * (this.crossfire && firing ? 0.8 : 1) * (1 - Math.min(0.8, 0.35 * (2 - (curW.adsMove ?? 1))) * this.aimK);
     // glissade : en sprint, touche accroupi → élan bas qui conserve la vitesse acquise.
     // Demandée en l'air juste avant de toucher le sol (0,3 s), elle part à l'atterrissage.
     this.slideCd = Math.max(0, this.slideCd - dt);
@@ -164,7 +170,7 @@ export class PlayerCtl {
       this.slideT = 1.1;
       this.slideCd = 0.9;
       this.crouchBuf = 0;
-      this.slideV = Math.min(baseSpeed * SLIDE_MAX, Math.max(hs0 * 1.12, baseSpeed * SLIDE_BOOST));
+      this.slideV = Math.min(baseSpeed * SLIDE_MAX * s.slideSpeed, Math.max(hs0 * 1.12, baseSpeed * SLIDE_BOOST * s.slideSpeed));
       this.slideDir.set(p.vel.x, 0, p.vel.z).normalize();
       audio.play('slide');
     }
@@ -287,7 +293,7 @@ export class PlayerCtl {
     this.jumpBuf = Math.max(0, this.jumpBuf - dt);
     if (input.wasPressed(K.jump, 'act:jump')) this.jumpBuf = JUMP_BUFFER;
     if (this.jumpBuf > 0 && (p.onGround || (this.coyote > 0 && p.vy <= 0)) && this.mantleT <= 0) {
-      p.vy = 7;
+      p.vy = 7 * s.jumpMul;
       p.onGround = false;
       this.coyote = 0;
       this.jumpBuf = 0;
@@ -382,6 +388,8 @@ export class PlayerCtl {
     if (input.wasPressed('Digit2')) ars.swap(1);
     ars.updateRotor(dt);
     const w = ars.weapon;
+    // reliquat de l'intervalle écoulé (tir akimbo à cadence très élevée : on ne perd pas le dépassement)
+    this.fireCarry = Math.max(-0.034, Math.min(0, p.fireT - dt));
     p.fireT = Math.max(0, p.fireT - dt);
     if (p.reloadT > 0) {
       p.reloadT -= dt;
@@ -506,6 +514,17 @@ export class PlayerCtl {
         }
       }
       this.g.trauma = Math.min(1, this.g.trauma + 0.4);
+    } else if (ab.id === 'frenzy') {
+      // Surrégime : chargeurs pleins, cadence et vitesse en hausse, aucune munition consommée
+      p.abilityActiveT = 6 * s.abilityPower;
+      p.reloadT = 0;
+      p.ammo = p.mag;
+      p.fireT = 0;
+      audio.play('ability');
+      this.g.trauma = Math.min(1, this.g.trauma + 0.2);
+      const c = p.pos.clone().setY(1);
+      this.g.particles.emit(c.x, c.y, c.z, 40, new THREE.Color(this.g.cls.color), 8, 0.5, 0.25, 2);
+      this.g.flashes.flash(c, this.g.cls.color, 24, 10, 0.3);
     } else if (ab.id === 'rotor') {
       p.abilityActiveT = 3 * s.abilityPower;
       this.g.arsenal.startRotor(p.abilityActiveT);

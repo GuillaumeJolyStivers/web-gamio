@@ -161,7 +161,7 @@ interface Palette {
   paint: number;
 }
 
-const PALETTES: Record<WeaponKind, Palette> = {
+const PALETTES: Record<string, Palette> = {
   rifle: { metal: 0x7a808c, dark: 0x3a3e46, paint: 0x6b7a4c },
   shotgun: { metal: 0x6a6e76, dark: 0x34373e, paint: 0x8a5a36 },
   rail: { metal: 0x5a5e6a, dark: 0x2c2f38, paint: 0xd6dae2 },
@@ -170,6 +170,7 @@ const PALETTES: Record<WeaponKind, Palette> = {
   launcher: { metal: 0x6c7078, dark: 0x30333a, paint: 0x5a6638 },
   minigun: { metal: 0x7a7e88, dark: 0x3a3e46, paint: 0x5e6a40 },
   melee: { metal: 0x8a8e96, dark: 0x2e3036, paint: 0xc4581e },
+  smg: { metal: 0x70757f, dark: 0x30333a, paint: 0x2f6f86 },
 };
 
 export class ViewModel {
@@ -210,7 +211,7 @@ export class ViewModel {
   /** Arme à lunette : en visée complète, la vue passe « dans la lunette » (calque plein écran). */
   hasScope = false;
   private aimK = 0;
-  private hip = new THREE.Vector3(0.22, -0.2, -0.33);
+  private hip = new THREE.Vector3(0.19, -0.1, -0.36);
   private ads = new THREE.Vector3();
   // --- rechargement animé
   private kind: WeaponKind;
@@ -230,9 +231,70 @@ export class ViewModel {
   private swingMax = 0.35;
   private hammer = false;
   private pistons: THREE.Object3D[] = [];
+  // --- mains et avant-bras
+  private ks: string;
+  /** Second modèle (miroir) d'une arme akimbo ; piloté par le premier. */
+  private slave: boolean;
+  private akimbo: boolean;
+  private twin: ViewModel | null = null;
+  /** Pas de main d'appui (akimbo : chaque main tient sa propre arme). */
+  private supportOff = false;
+  /** Mains + avant-bras (masqués sur le modèle « au sol »). */
+  private limbs = new THREE.Group();
+  private handR = new THREE.Group();
+  private handW = new THREE.Group(); // main gauche refermée (poignée avant, manche)
+  private foreR!: THREE.Mesh;
+  private foreL!: THREE.Mesh;
+  private rightHidden = false;
+  private rPos = new THREE.Vector3(0, -0.11, 0.03);
+  private rRot = new THREE.Euler(0, 0, 0);
+  private lPos = new THREE.Vector3(0, -0.06, -0.47);
+  private lRot = new THREE.Euler(0, 0, 0);
+  private lWrap = false;
+  private lPump = false;
+  private anchorR = new THREE.Vector3(0.1, -0.8, 0.8);
+  private anchorL = new THREE.Vector3(-0.8, -0.8, 0.7);
+  private freeHand = false;
+  private freePos = new THREE.Vector3(0.08, -0.55, 0.08);
+  private freeRot = new THREE.Euler(-0.25, 0, 0);
+  private leftK = 0;
+  private kick = 0;
+  private kickV = 0;
+  private pumpT = 0;
+  private pumpBeat = false;
+  private inspectT = 0;
+  /** Compteurs d'événements (lus par la coopération pour animer l'avatar). */
+  fireCount = 0;
+  meleeCount = 0;
+  castCount = 0;
+  get reloading() {
+    return this.reloadT > 0;
+  }
+  get reloadDuration() {
+    return this.reloadMax;
+  }
+  /** Bouche de l'arme de la main gauche (akimbo), sinon null. */
+  get muzzleLeft(): THREE.Object3D | null {
+    return this.twin ? this.twin.muzzle : null;
+  }
+  /** Tirs de l'arme de la main gauche (akimbo). */
+  get fireCount2() {
+    return this.twin ? this.twin.fireCount : 0;
+  }
+  private mgRef: THREE.Group | null = null;
+  private shRef: THREE.Group | null = null;
+  private shLen = 0.72;
+  private tmpP = new THREE.Vector3();
+  private tmpD = new THREE.Vector3();
+  private tmpW = new THREE.Vector3();
+  private static Z = new THREE.Vector3(0, 0, 1);
 
-  constructor(w: WeaponDef | WeaponKind, color: string) {
+  constructor(w: WeaponDef | WeaponKind, color: string, slave = false) {
     const kind: WeaponKind = typeof w === 'string' ? w : w.kind;
+    this.ks = kind;
+    this.slave = slave;
+    this.supportOff = slave;
+    this.akimbo = !slave && typeof w !== 'string' && !!(w as { akimbo?: boolean }).akimbo;
     const variant = typeof w === 'string' ? '' : w.id ?? w.name;
     this.kind = kind;
     this.variant = variant;
@@ -243,6 +305,7 @@ export class ViewModel {
     this.disposables.push(this.glow, this.fluidMat);
     this.build(kind, variant);
     this.buildHand();
+    this.buildArms();
     this.gun.add(this.muzzle);
     const ft = glowSprite('#ffffff');
     const fm = new THREE.SpriteMaterial({ map: ft, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -256,6 +319,15 @@ export class ViewModel {
     this.root.scale.setScalar(S);
     // pose de visée : le centre du réticule sur l'axe de la caméra, à 22 cm de l'œil
     this.ads.set(0, -this.sightY * S, -0.22 - this.sightZ * S);
+    this.supportOff ||= this.akimbo;
+    if (this.akimbo) {
+      // deux armes, une par main : la seconde est un modèle miroir piloté par celle-ci
+      this.twin = new ViewModel(w, color, true);
+      this.twin.root.scale.set(-1, 1, 1);
+      this.root.add(this.twin.root);
+      this.hip.set(0.23, -0.07, -0.34);
+      this.ads.set(0.1, -0.08, -0.34);
+    }
     this.root.traverse(o => {
       o.frustumCulled = false;
     });
@@ -272,8 +344,8 @@ export class ViewModel {
     switch (key) {
       case 'metal': m = new THREE.MeshStandardMaterial({ map: T.metal, color: p.metal, roughness: 0.42, metalness: 0.55, flatShading: true }); break;
       // gant sombre et manche de la tenue, comme sur le modèle d'opérateur
-      case 'glove': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: 0x464b55, roughness: 0.8, metalness: 0.1, flatShading: true }); break;
-      case 'sleeve': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: SLEEVE, roughness: 0.88, metalness: 0.02, flatShading: true }); break;
+      case 'glove': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: 0x8d94a2, emissive: 0x1a1c22, roughness: 0.8, metalness: 0.1, flatShading: true }); break;
+      case 'sleeve': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: SLEEVE, emissive: new THREE.Color(SLEEVE).multiplyScalar(0.16), roughness: 0.88, metalness: 0.02, flatShading: true }); break;
       case 'dark': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: p.dark, roughness: 0.75, metalness: 0.15, flatShading: true }); break;
       case 'scopeIn': m = new THREE.MeshStandardMaterial({ map: T.polymer, color: p.dark, roughness: 0.75, metalness: 0.15, flatShading: true, side: THREE.DoubleSide }); break;
       case 'paint': m = new THREE.MeshStandardMaterial({ map: T.paint, color: p.paint, roughness: 0.6, metalness: 0.25, flatShading: true }); break;
@@ -359,13 +431,183 @@ export class ViewModel {
     for (let k = 0; k < 4; k++) P(bx(0.015, 0.016, 0.055), 'glove', -0.027 + k * 0.018, 0.006, -0.065, 0.35);
     P(bx(0.018, 0.018, 0.05), 'glove', 0.045, 0.004, -0.02, 0, 0.6);
     P(bx(0.082, 0.042, 0.05), 'glove', 0, -0.004, 0.065);
-    P(bx(0.07, 0.056, 0.26), 'sleeve', 0, -0.01, 0.21);
     // objet tenu : cartouche, obus ou cellule
     const big = this.kind === 'launcher';
     this.handShell = P(cz(big ? 0.022 : 0.012, big ? 0.022 : 0.012, big ? 0.08 : 0.05, 8), big ? 'brass' : 'shell', 0, 0.025, -0.07);
     this.handShell.visible = false;
     h.visible = false;
-    this.gun.add(h);
+    this.limbs.add(h);
+  }
+
+
+  // ---------------------------------------------------------------- mains et avant-bras
+
+  /** Main refermée autour d'une poignée verticale (origine au centre de la poignée, pouce côté -x). */
+  private wrapHand(h: THREE.Group) {
+    const P = (g: THREE.BufferGeometry, m: Mat, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => this.part(g, m, x, y, z, rx, ry, rz, h);
+    P(bx(0.07, 0.092, 0.024), 'glove', 0, 0, 0.036); // talon de la main
+    P(bx(0.022, 0.092, 0.08), 'glove', 0.042, 0, 0.0); // dos de la main
+    for (let k = 0; k < 4; k++) P(bx(0.084, 0.021, 0.021), 'glove', 0.004, -0.036 + k * 0.024, -0.04 - (k === 1 || k === 2 ? 0.003 : 0)); // doigts
+    P(bx(0.016, 0.017, 0.07), 'glove', -0.04, 0.034, 0.0, 0, 0.12, 0); // pouce
+    P(bx(0.09, 0.07, 0.03), 'sleeve', 0.008, -0.018, 0.082); // manchette
+    h.visible = false;
+    this.limbs.add(h);
+  }
+
+  private fore(): THREE.Mesh {
+    const m = this.part(cz(0.047, 0.033, 1, 6), 'sleeve', 0, 0, 0, 0, 0, 0, this.limbs);
+    m.visible = false;
+    return m;
+  }
+
+  /** Mains : droite sur la poignée, gauche sur le garde-main (ou la pompe, la poignée avant, le manche). */
+  private buildArms() {
+    this.gun.add(this.limbs);
+    this.wrapHand(this.handR);
+    this.wrapHand(this.handW);
+    this.handW.scale.x = -1;
+    this.foreR = this.fore();
+    this.foreL = this.fore();
+    const ks = this.ks;
+    const v = this.variant;
+    const poi = this.fitId('poignee');
+    // [grip droit y, z] ; [appui gauche x, y, z]
+    let r: [number, number] = [-0.12, 0.025];
+    let l: [number, number, number] = [0, -0.062, -0.47];
+    let pz = -0.5;
+    if (ks === 'rifle') {
+      r = [-0.12, 0.025];
+    } else if (ks === 'rail' && v.includes('Écho')) {
+      r = [-0.1, 0.03];
+      l = [0, -0.05, -0.4];
+      pz = -0.4;
+    } else if (ks === 'rail') {
+      r = [-0.115, 0.0];
+      l = [0, -0.065, -0.3];
+      pz = -0.31;
+    } else if (ks === 'shotgun' && v === 'pompe') {
+      r = [-0.11, 0.0];
+      l = [0, -0.07, -0.27];
+    } else if (ks === 'shotgun') {
+      r = [-0.11, 0.015];
+      l = [0, -0.065, -0.42];
+      pz = -0.575;
+      this.lPump = true;
+    } else if (ks === 'launcher') {
+      r = [-0.115, 0.0];
+      l = [0, -0.115, -0.365];
+      this.lWrap = true;
+    } else if (ks === 'plasma') {
+      r = [-0.105, 0.02];
+      l = [0, -0.065, -0.3];
+      pz = -0.3;
+    } else if (ks === 'minigun') {
+      r = [-0.125, 0.04];
+      l = [0.02, -0.095, -0.15];
+    } else if (ks === 'smg') {
+      r = [-0.1, 0.02];
+      l = [0, -0.08, -0.22];
+      pz = -0.2;
+    } else if (ks === 'arc') {
+      r = [-0.12, 0.02];
+      l = [0, -0.075, -0.28];
+      pz = -0.36;
+    }
+    if (poi && !this.lPump) {
+      this.lWrap = true;
+      l = [0, -0.115, pz];
+    }
+    this.rPos.set(0, r[0], r[1]);
+    this.lPos.set(l[0], l[1], l[2]);
+    this.rRot.set(0, 0, 0);
+    if (ks === 'melee') {
+      const mg = this.mgRef!;
+      this.lWrap = true;
+      if (!this.hammer) {
+        // poing hydraulique : l'avant-bras de l'opérateur est derrière le gantelet ; l'autre main garde le centre
+        this.handR.visible = false;
+        this.rightHidden = true;
+        this.lPos.set(-0.66, -0.1, -0.05);
+        this.lRot.set(0.2, 0.5, 0.15);
+      } else {
+        // marteau : deux mains sur la hampe
+        mg.updateMatrix();
+        const sh = this.shRef!;
+        sh.updateMatrix();
+        const m = new THREE.Matrix4().multiplyMatrices(mg.matrix, sh.matrix);
+        const axis = new THREE.Vector3(0, 0, -1).transformDirection(m);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+        this.rPos.set(0, 0, this.shLen / 2 - 0.1).applyMatrix4(m);
+        this.lPos.set(0, 0, this.shLen / 2 - 0.34).applyMatrix4(m);
+        this.rRot.setFromQuaternion(q);
+        this.lRot.setFromQuaternion(q);
+        this.anchorR.set(0.15, -0.8, 0.8);
+        this.anchorL.set(-0.5, -0.8, 0.8);
+      }
+    }
+    if (this.slave || this.akimbo) this.anchorR.x = 0;
+    // mains en place dès la première image
+    this.updateArms(0, 0, 0);
+  }
+
+  /** Pose le tube d'avant-bras entre le poignet de `h` et l'épaule `a`. */
+  private placeFore(f: THREE.Mesh, h: THREE.Object3D, lx: number, ly: number, lz: number, a: THREE.Vector3) {
+    const w = this.tmpW.set(lx, ly, lz).applyQuaternion(h.quaternion).add(h.position);
+    const d = this.tmpD.subVectors(a, w).normalize();
+    f.position.copy(w).addScaledVector(d, 0.2);
+    f.quaternion.setFromUnitVectors(ViewModel.Z, d);
+    f.scale.set(1, 1, 0.42);
+    f.visible = true;
+  }
+
+  private updateArms(dt: number, cast: number, hit: number) {
+    // main droite : tient la poignée, le poignet encaisse le recul
+    if (!this.rightHidden) {
+      this.handR.position.copy(this.rPos);
+      this.handR.rotation.set(this.rRot.x + this.kick * 0.2, this.rRot.y, this.rRot.z);
+      this.handR.visible = true;
+      this.placeFore(this.foreR, this.handR, 0.01, -0.02, 0.085, this.anchorR);
+    }
+    if (this.supportOff) {
+      this.hand.visible = false;
+      this.handW.visible = false;
+      this.foreL.visible = false;
+      return;
+    }
+    // main gauche : appui, libre (rechargement) ou geste de capacité
+    const want = this.freeHand ? 1 : 0;
+    this.leftK += (want - this.leftK) * Math.min(1, dt * (want ? 16 : 9));
+    const castW = Math.min(1, cast * 1.7);
+    const P = this.tmpP;
+    P.copy(this.lPos);
+    if (this.lPump && this.rp.pump) P.set(this.rpBase.get(this.rp.pump)!.p.x, this.rp.pump.position.y - 0.05, this.rp.pump.position.z);
+    P.z += this.kick * 0.035 + hit * 0.34;
+    P.y += this.kick * 0.01;
+    const ex = this.lRot.x + this.kick * 0.1;
+    const lk = this.leftK;
+    const wrapShown = this.lWrap && lk < 0.5 && castW < 0.5;
+    const hand = wrapShown ? this.handW : this.hand;
+    this.hand.visible = !wrapShown;
+    this.handW.visible = wrapShown;
+    // pose de l'appui, ramenée vers la pose libre puis vers celle du lancer
+    let x = P.x + (this.freePos.x - P.x) * lk;
+    let y = P.y + (this.freePos.y - P.y) * lk;
+    let z = P.z + (this.freePos.z - P.z) * lk;
+    let rx = ex + (this.freeRot.x - ex) * lk;
+    let ry = this.lRot.y + (this.freeRot.y - this.lRot.y) * lk;
+    let rz = this.lRot.z + (this.freeRot.z - this.lRot.z) * lk;
+    if (castW > 0) {
+      // paume tendue vers l'avant, doigts en l'air
+      x += (-0.22 - x) * castW;
+      y += (0.03 - y) * castW;
+      z += (-0.5 - z) * castW;
+      rx += (Math.PI / 2 - rx) * castW;
+      ry += (0 - ry) * castW;
+      rz += (Math.PI - rz) * castW;
+    }
+    hand.position.set(x, y, z);
+    hand.rotation.set(rx, ry, rz);
+    this.placeFore(this.foreL, hand, wrapShown ? -0.01 : 0, wrapShown ? -0.02 : 0, wrapShown ? 0.085 : 0.075, this.anchorL);
   }
 
   // ---------------------------------------------------------------- armurerie : emplacements et pièces montées
@@ -726,6 +968,29 @@ export class ViewModel {
       P(bx(0.06, 0.05, 0.12), 'metal', 0, -0.03, 0.07);
       this.holo(0.085, 0.03);
       this.muzzle.position.set(0, 0, -0.74);
+    } else if (this.ks === 'smg') {
+      // Pistolet-mitrailleur compact (akimbo) : boîtier court, canon caréné, chargeur droit, mire holo
+      const cdz = this.canonDz(0.16, 0.06);
+      P(prof([[0.1, -0.025], [0.1, 0.045], [0.06, 0.056], [-0.2, 0.056], [-0.24, 0.03], [-0.24, -0.03]], 0.058), 'paint');
+      P(prof([[0.06, -0.03], [-0.2, -0.03], [-0.2, -0.05], [-0.1, -0.055], [0.04, -0.05]], 0.05), 'metal');
+      this.slot('canon', id => {
+        P(cz(0.02, 0.02, 0.2 - cdz, 8), 'metal', 0, 0.018, -0.24 - (0.2 - cdz) / 2);
+        P(cz(0.026, 0.026, 0.1, 8), 'dark', 0, 0.018, -0.3 + cdz * 0.4);
+        if (!id) P(cz(0.028, 0.028, 0.05, 8), 'dark', 0, 0.018, -0.46 + cdz);
+        else this.deco({ y: 0.018, z: -0.44 + cdz, r: 0.02, bw: 0.05, bh: 0.05 });
+      });
+      this.magSlot(this.grp('mag', 0, -0.03, -0.1), { y: 0, z: 0, style: 'box', magL: 0.15, zr: 0.04, zf: -0.02, lean: 0.015, magW: 0.04, drumR: 0.075 }, mag => {
+        P(prof([[0.03, 0], [-0.03, 0], [-0.034, -0.15], [0.026, -0.155]], 0.04), 'metal', 0, 0, 0, 0, 0, 0, mag);
+        P(bx(0.044, 0.01, 0.065), 'dark', 0, -0.15, 0, 0, 0, 0, mag);
+      });
+      P(prof([[0.07, -0.04], [0.02, -0.04], [0.04, -0.17], [0.1, -0.16]], 0.05), 'dark');
+      this.slot('poignee', id => id && this.mount(id, { y: -0.04, z: -0.2 }));
+      this.slot('crosse', id => id && this.mount(id, { y: 0.0, z: 0.1, ht: 0.03, w: 0.035, len: 0.12 }));
+      P(bx(0.03, 0.014, 0.03), 'metal', 0, 0, 0, 0, 0, 0, this.grp('bolt', 0.04, 0.035, 0.0));
+      P(bx(0.004, 0.012, 0.12), 'glow', 0.031, 0.02, -0.08);
+      P(bx(0.034, 0.01, 0.2), 'dark', 0, 0.06, -0.06);
+      this.sight(0.065, -0.03);
+      this.muzzle.position.set(0, 0.018, -0.47 + cdz);
     } else {
       // Lance-arc Ohm-3 : bobine Tesla, réservoir de condensateur, peinture industrielle
       const cdz = this.canonDz(0.18, 0.09);
@@ -772,6 +1037,7 @@ export class ViewModel {
     // tout le bloc est avancé et remonté : le poing doit rester dans le cadre
     const mg = new THREE.Group();
     this.gun.add(mg);
+    this.mgRef = mg;
     this.cur = mg;
     const P = (g: THREE.BufferGeometry, m: Mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent: THREE.Object3D = this.cur) => this.part(g, m, x, y, z, rx, ry, rz, parent);
     const mid = this.fitId('manche');
@@ -804,6 +1070,9 @@ export class ViewModel {
           this.pistons.push(rod);
         }
       }, mg);
+      // manche de la tenue derrière le gantelet : le bras de l'opérateur
+      P(bx(0.1, 0.085, 0.4), 'sleeve', 0, 0.0, 0.4, 0, 0, 0, mg);
+      P(bx(0.13, 0.11, 0.05), 'glove', 0, 0, 0.2, 0, 0, 0, mg);
       // tête : poing, jointures, pouce côté intérieur
       const fist = this.slot('tete', id => {
         if (id) return void this.mount(id, { y: 0, z: 0, style: 'fist' });
@@ -836,6 +1105,8 @@ export class ViewModel {
       }, mg);
       sh.position.set(0, -0.1126 + 0.4794 * (L / 2), 0.0959 - 0.8776 * (L / 2));
       sh.rotation.x = 0.5;
+      this.shRef = sh;
+      this.shLen = L;
       const head = this.slot('tete', id => {
         if (id) return void this.mount(id, { y: 0, z: 0, style: 'hammer' });
         P(bx(0.4, 0.2, 0.22), 'paint');
@@ -859,11 +1130,25 @@ export class ViewModel {
     this.coil = [];
   }
 
-  fire(strength: number) {
+  /** Tir : `strength` = puissance du recul ; `side` 1 = arme de la main gauche (akimbo). */
+  fire(strength: number, side: 0 | 1 = 0): void {
+    if (side === 1 && this.twin) {
+      this.twin.fire(strength, 0);
+      return;
+    }
     if (this.kind === 'melee') {
       this.swingT = this.swingMax;
       this.kickRoll = (Math.random() - 0.5) * 0.1;
+      this.meleeCount++;
       return;
+    }
+    this.fireCount++;
+    // recul : impulsion dans un ressort amorti (l'arme recule, se relève, revient en rebondissant)
+    this.kickV += Math.min(2.4, strength) * 17;
+    if (this.kick > 1.3) this.kickV *= 0.4;
+    if (this.ks === 'shotgun' && this.rp.pump && this.reloadT <= 0) {
+      this.pumpT = 0.46;
+      this.pumpBeat = false;
     }
     this.recoil = Math.min(1.8, this.recoil + strength);
     this.kickRoll = (Math.random() - 0.5) * strength * 0.18;
@@ -878,6 +1163,7 @@ export class ViewModel {
    * Rapide (< 1,3 s) : gestes vifs, chargeur lâché ; lente (> 2,3 s) : inspection.
    */
   startReload(t: number, missing = 1) {
+    this.twin?.startReload(t * 1.08, missing);
     this.reloadT = this.reloadMax = t;
     this.reloadStyle = t < 1.3 ? 'fast' : t > 2.3 ? 'slow' : 'normal';
     this.reloadCount = Math.max(1, Math.min(this.reloadStyle === 'fast' ? 3 : 6, missing));
@@ -885,6 +1171,7 @@ export class ViewModel {
   }
 
   cancelReload() {
+    this.twin?.cancelReload();
     this.reloadT = 0;
     this.restoreParts();
   }
@@ -895,7 +1182,7 @@ export class ViewModel {
       o.rotation.copy(b.r);
       o.visible = o !== this.rp.ejecta;
     }
-    this.hand.visible = false;
+    this.freeHand = false;
     this.handShell.visible = false;
     this.fluidMat.opacity = 0.75;
     this.coilBoost = 0;
@@ -911,10 +1198,11 @@ export class ViewModel {
     }
   }
 
+  /** La main gauche quitte l'arme et va à cette pose (repère de l'arme) ; sans appel, elle revient à l'appui. */
   private setHand(x: number, y: number, z: number, rx = -0.25, ry = 0, rz = 0) {
-    this.hand.visible = true;
-    this.hand.position.set(x, y, z);
-    this.hand.rotation.set(rx, ry, rz);
+    this.freeHand = true;
+    this.freePos.set(x, y, z);
+    this.freeRot.set(rx, ry, rz);
   }
 
   /** Pose de l'arme et des pièces à l'instant p ∈ [0, 1] du rechargement. */
@@ -933,19 +1221,19 @@ export class ViewModel {
     const tilt = e(k(0, 0.12)) * (1 - e(k(0.9, 1)));
     // armes chargées par le dessous : on montre le dessous
     const under = this.kind === 'plasma' || this.kind === 'minigun';
-    P.rz = (under ? 0.35 : 0.85) * tilt * (fast ? 0.8 : 1);
+    P.rz = (under ? -0.3 : -0.55) * tilt * (fast ? 0.8 : 1);
     // réservoir / boîte sous l'arme : canon légèrement abaissé pour les montrer
-    P.rx = (under ? -0.32 : 0.3) * tilt;
-    P.y = (under ? 0.18 : 0.24) * tilt;
-    P.x = -0.16 * tilt;
+    P.rx = (under ? -0.2 : 0.2) * tilt;
+    P.y = (under ? -0.04 : 0.0) * tilt;
+    P.x = -0.04 * tilt;
     P.ry = 0;
     P.z = 0;
     const kind = this.kind;
-    if (kind === 'rifle' || kind === 'rail' || kind === 'minigun') {
+    if (kind === 'rifle' || kind === 'rail' || kind === 'minigun' || this.ks === 'smg') {
       // --- chargeur (fusil, rail, tambour de l'Écho, boîte de la mitrailleuse)
       const mag = R.mag;
       const base = this.rpBase.get(mag)!.p;
-      const hOff = (kind === 'minigun' ? -0.07 : this.variant.includes('Écho') ? -0.075 : kind === 'rail' ? -0.1 : -0.2) - this.magExtra;
+      const hOff = (kind === 'minigun' ? -0.07 : this.ks === 'smg' ? -0.17 : this.variant.includes('Écho') ? -0.075 : kind === 'rail' ? -0.1 : -0.2) - this.magExtra;
       const ph = fast ? { out: [0.08, 0.26], away: [0.26, 0.46], inn: [0.46, 0.68], insp: null, fin: null }
         : st === 'slow' ? { out: [0.1, 0.24], away: [0.24, 0.44], inn: [0.44, 0.6], insp: [0.6, 0.78], fin: [0.8, 0.94] }
         : { out: [0.12, 0.3], away: [0.3, 0.52], inn: [0.52, 0.72], insp: null, fin: [0.76, 0.9] };
@@ -957,10 +1245,8 @@ export class ViewModel {
         if (fast) mag.rotation.x = 1.3 * t;
         this.ev(p, ph.out[0] + 0.02, 'out', 'magOut');
         // rapide : on lâche le chargeur ; normal : la main l'accompagne
-        if (!fast) {
-          const g = e(k(ph.out[0] - 0.1, ph.out[0]));
-          this.setHand(lerp(rest.x, base.x, g), lerp(rest.y, mag.position.y + hOff, g), lerp(rest.z, base.z, g));
-        }
+        const g = e(k(ph.out[0] - 0.1, ph.out[0]));
+        this.setHand(lerp(rest.x, base.x, g), lerp(rest.y, mag.position.y + hOff, g), lerp(rest.z, base.z, g));
       } else if (p < ph.away[1]) {
         const t = k(ph.away[0], ph.away[1]);
         if (t < 0.5) {
@@ -997,7 +1283,7 @@ export class ViewModel {
           this.setHand(lerp(base.x, rest.x, g), lerp(base.y + hOff, rest.y, g), rest.z);
         } else if (ph.fin && p < ph.fin[1]) {
           const b = bump(ph.fin[0], ph.fin[1]);
-          if (kind === 'rifle' && R.bolt) {
+          if ((kind === 'rifle' || this.ks === 'smg') && R.bolt) {
             // armement : la main tire le levier
             const bb = this.rpBase.get(R.bolt)!.p;
             R.bolt.position.z = bb.z + 0.06 * b;
@@ -1006,15 +1292,15 @@ export class ViewModel {
           } else if (kind === 'minigun') {
             // relance des canons
             this.spinner.rotation.z += 0.9 * b;
-            this.hand.visible = false;
+            this.freeHand = false;
             this.ev(p, ph.fin[0] + 0.02, 'fin', 'cock');
           } else {
             // recharge des bobines du rail
             this.coilBoost = b;
-            this.hand.visible = false;
+            this.freeHand = false;
             this.ev(p, ph.fin[0] + 0.02, 'fin', 'charge');
           }
-        } else this.hand.visible = false;
+        } else this.freeHand = false;
       }
     } else if (kind === 'shotgun' && this.variant === 'pompe') {
       // --- Brise-Coque : canons basculés, douilles éjectées, deux cartouches, fermeture sèche
@@ -1043,13 +1329,13 @@ export class ViewModel {
           this.ev(p, a + 0.12, `shell${i}`, 'shell');
         }
       }
-      if (p >= 0.76) this.hand.visible = false;
+      if (p >= 0.76) this.freeHand = false;
       this.ev(p, 0.85, 'close', 'breakClose');
       P.rx -= 0.25 * bump(0.82, 0.96);
     } else if (kind === 'shotgun') {
       // --- Fléau : cartouches une à une par le dessous, puis coup de pompe
-      P.rz = 0.55 * tilt * (fast ? 0.85 : 1);
-      P.rx = 0.6 * tilt;
+      P.rz = -0.45 * tilt * (fast ? 0.85 : 1);
+      P.rx = 0.4 * tilt;
       const n = this.reloadCount;
       const a0 = fast ? 0.1 : 0.12;
       const a1 = fast ? 0.74 : 0.78;
@@ -1106,7 +1392,7 @@ export class ViewModel {
         }
       }
       if (p >= 0.76) {
-        this.hand.visible = false;
+        this.freeHand = false;
         drum.rotation.z += 6 * e(k(0.88, 1));
       }
     } else if (kind === 'plasma') {
@@ -1140,7 +1426,7 @@ export class ViewModel {
       } else {
         cell.position.copy(cb);
         cell.rotation.set(0, 0, 0);
-        this.hand.visible = false;
+        this.freeHand = false;
         this.fluidMat.opacity = 0.2 + 0.55 * e(k(0.82, 1));
         this.ev(p, 0.84, 'charge', 'charge');
       }
@@ -1172,7 +1458,7 @@ export class ViewModel {
       } else {
         cell.position.copy(cb);
         cell.rotation.set(0, 0, 0);
-        this.hand.visible = false;
+        this.freeHand = false;
         this.coilBoost = bump(0.72, 0.96);
         this.ev(p, 0.73, 'charge', 'charge');
       }
@@ -1182,20 +1468,41 @@ export class ViewModel {
   /** Petit geste de lancement de capacité (l'arme plonge puis revient). */
   cast() {
     this.castT = 0.45;
+    this.castCount++;
+    this.twin?.cast();
+  }
+
+  /** Inspection de l'arme (touche dédiée ou atelier de test). */
+  inspect() {
+    this.inspectT = 2.4;
+    this.twin?.inspect();
   }
 
   /** Animation de sortie de l'arme après un changement. */
   raise() {
     this.raiseT = 0.35;
+    this.twin?.raise();
   }
 
   update(dt: number, moveSpeed: number, look: { x: number; y: number }, ready: number, sprint = false, aim = 0) {
     this.aimK = aim;
     const calm = 1 - 0.85 * aim;
     const k = aim * aim * (3 - 2 * aim);
-    this.root.position.lerpVectors(this.hip, this.ads, k);
-    // à la hanche, l'arme est légèrement tournée vers le centre : on voit son flanc
-    this.root.rotation.set(0.04 * (1 - k), 0.1 * (1 - k), 0.03 * (1 - k));
+    if (!this.slave) {
+      this.root.position.lerpVectors(this.hip, this.ads, k);
+      // à la hanche, l'arme est légèrement tournée vers le centre : on voit son flanc
+      this.root.rotation.set(0.04 * (1 - k), 0.1 * (1 - k), 0.03 * (1 - k));
+    }
+    // ressort du recul (position kick, vitesse kickV) : recule, se relève et rebondit un peu
+    {
+      let h = Math.min(dt, 0.05);
+      while (h > 0) {
+        const st = Math.min(h, 0.012);
+        this.kickV += (-170 * this.kick - 15 * this.kickV) * st;
+        this.kick += this.kickV * st;
+        h -= st;
+      }
+    }
     this.raiseT = Math.max(0, this.raiseT - dt);
     const raise = Math.pow(this.raiseT / 0.35, 2);
     this.spinner.rotation.z += dt * this.spinSpeed * 40;
@@ -1250,11 +1557,44 @@ export class ViewModel {
       Math.abs(Math.cos(this.bobT)) * bobA + P.y + this.sway.y - this.sprintK * 0.08 - cast * 0.22 - raise * 0.45,
       this.recoil * (0.12 - 0.06 * this.aimK) + this.sprintK * 0.04 + P.z,
     );
+    const kr = (this.kick / (1 + 0.4 * Math.abs(this.kick))) * (1 - 0.45 * this.aimK);
     this.gun.position.x += P.x + sx;
-    this.gun.position.y += sy;
-    this.gun.position.z += sz;
+    this.gun.position.y += sy + kr * 0.025;
+    this.gun.position.z += sz + kr * 0.3;
     this.kickRoll *= Math.max(0, 1 - dt * 10);
-    this.gun.rotation.set(this.recoil * (0.32 - 0.22 * this.aimK) + P.rx - this.sprintK * 0.35 + cast * 0.5 - raise * 0.8 + srx, this.sprintK * 0.7 + P.ry + this.kickRoll * 0.5 + sry, P.rz + this.sprintK * 0.25 + this.kickRoll + srz);
+    // inspection : l'arme se retourne devant la caméra
+    let ix = 0, iy = 0, iz = 0, ib = 0;
+    if (this.inspectT > 0) {
+      this.inspectT = Math.max(0, this.inspectT - dt);
+      const u = 1 - this.inspectT / 2.4;
+      ib = Math.sin(Math.min(1, u * 1.15) * Math.PI);
+      ib = Math.min(1, ib * 2.2);
+      ix = 0.2 * ib;
+      iy = ib * (0.9 + 0.6 * Math.sin(u * 7));
+      iz = ib * 0.5 * Math.sin(u * 5);
+      this.gun.position.x -= 0.12 * ib;
+      this.gun.position.y += 0.05 * ib;
+    }
+    this.gun.rotation.set(this.recoil * (0.32 - 0.22 * this.aimK) + kr * 0.55 + P.rx - this.sprintK * 0.35 + cast * 0.5 - raise * 0.8 + srx + ix, this.sprintK * 0.7 + P.ry + this.kickRoll * 0.5 + this.kick * 0.04 + sry + iy, P.rz + this.sprintK * 0.25 + this.kickRoll + kr * 0.05 + srz + iz);
+    // pompe du fusil à pompe : elle recule puis revient après le coup
+    if (this.pumpT > 0 && this.reloadT <= 0) {
+      this.pumpT = Math.max(0, this.pumpT - dt);
+      const u = 1 - this.pumpT / 0.46;
+      const b = Math.sin(Math.min(1, Math.max(0, (u - 0.25) / 0.75)) * Math.PI);
+      const pump = this.rp.pump;
+      pump.position.z = this.rpBase.get(pump)!.p.z + 0.09 * b;
+      if (u > 0.45 && !this.pumpBeat) {
+        this.pumpBeat = true;
+        if (!this.slave) audio.play('cock', 0.45);
+      }
+    }
+    this.updateArms(dt, cast, this.swingT > 0 ? Math.max(0, Math.sin(Math.min(1, (1 - this.swingT / this.swingMax) * 1.4) * Math.PI)) * (this.hammer ? 0.4 : 0.5) : 0);
+    if (this.twin) {
+      this.twin.update(dt, moveSpeed, look, ready, sprint, aim);
+      const t = this.twin.root;
+      t.position.set((-2 * this.root.position.x) / S, 0, 0);
+      t.rotation.set(0, -2 * this.root.rotation.y, -2 * this.root.rotation.z);
+    }
     for (const c of this.coil) c.scale.setScalar(0.6 + 0.4 * ready + 0.35 * this.coilBoost * Math.abs(Math.sin(this.bobT * 6)));
   }
 
@@ -1269,15 +1609,24 @@ export class ViewModel {
       o.frustumCulled = true;
     });
     this.flash.visible = false;
+    this.limbs.visible = false;
+    if (this.twin) {
+      this.twin.limbs.visible = false;
+      this.twin.flash.visible = false;
+      this.twin.root.position.set(-0.3, 0, 0);
+      this.twin.root.rotation.set(0, 0, 0);
+    }
     return this.root;
   }
 
   setGlow(color: THREE.ColorRepresentation) {
+    this.twin?.setGlow(color);
     this.glow.color.set(color);
     this.fluidMat.color.set(color);
   }
 
   dispose() {
+    this.twin?.dispose();
     for (const d of this.disposables) d.dispose();
   }
 }

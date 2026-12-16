@@ -7,6 +7,7 @@ import { raySphere } from '../world/physics';
 import { holoMaterial } from './echoes';
 import { buildAvatar, replicaSerial, type AvatarModel } from './avatar';
 import { DEFAULT_OUTFIT } from '../data/outfits';
+import { ANTENNE_X, antennaMounted, freqFound, hasPiece, questOn, type PieceId } from './antenne';
 import { CLASSES, classById } from '../data/classes';
 import { ARTIFACTS } from '../data/artifacts';
 import { ZONES, visibleZones } from '../data/zones';
@@ -27,8 +28,11 @@ import { consoleProps, dataStack, examTable, implantRack, lockerBank, wallSign, 
 // interactifs et stand de tir. Le décor statique est fusionné par matériau pour tenir le budget
 // d'appels de dessin ; seules les pièces animées restent des objets séparés.
 
+/** Postes du Berceau : les salles, plus la console de l'antenne pirate (v3.1, étape 6). */
+export type HubStationId = HubSpace | 'antenne';
+
 export interface HubStation {
-  id: HubSpace;
+  id: HubStationId;
   label: string;
   x: number;
   z: number;
@@ -171,7 +175,7 @@ export class Berceau {
     };
     const obstacles: Obstacle[] = [];
     const block = (x0: number, z0: number, x1: number, z1: number, h: number) => obstacles.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h });
-    const station = (id: HubSpace, label: string, x: number, z: number, r = 2.2) => this.stations.push({ id, label, x, z, r });
+    const station = (id: HubStationId, label: string, x: number, z: number, r = 2.2) => this.stations.push({ id, label, x, z, r });
     /** Pose un accessoire (centre x, z ; rotation ry) et reporte son emprise au sol en collision. */
     const place = (pr: Prop, x: number, z: number, ry = 0, y = 0) => {
       pr.group.position.set(x, y, z);
@@ -286,6 +290,49 @@ export class Berceau {
       kit.add(M.cyan, new THREE.CircleGeometry(0.11, 10), tx, 1.73, tz - 0.83, 0, -1.1 - Math.PI / 2);
       block(tx - 0.4, tz - 0.6, tx + 0.4, tz + 0.4, 1.6);
       station('coursive', 'Longue-vue', tx, tz + 1.2);
+      // v3.1, étape 6 : l'antenne pirate de Pell, montée pièce par pièce contre les baies (extrémité est)
+      if (questOn(meta)) {
+        const ax = ANTENNE_X;
+        const az = R.z0 + 1.8;
+        kit.box(M.dark, 3.6, 0.16, 2.6, ax, 0, az);
+        for (const s of [-1, 1]) {
+          kit.box(M.white, 0.2, 4.7, 0.2, ax + s * 1.15, 0.16, az - 0.2);
+          kit.box(M.amber, 0.05, 4.6, 0.05, ax + s * 1.15, 0.2, az - 0.04);
+        }
+        for (const y of [0.9, 2.2, 3.5]) kit.box(M.white, 2.3, 0.1, 0.1, ax, y, az - 0.2);
+        kit.box(M.white, 0.1, 4.4, 0.1, ax, 0.16, az - 0.2);
+        // diodes de veille sur le châssis (vertes une fois la fréquence réglée)
+        for (const y of [1.2, 2.5, 3.8]) kit.box(freqFound(meta) ? M.green : M.red, 0.1, 0.1, 0.05, ax + 1.15, y, az - 0.04);
+        const hasP = (n: PieceId) => hasPiece(meta, n);
+        if (hasP(1)) {
+          // parabole, tournée vers les baies et le ciel
+          kit.add(M.white, new THREE.SphereGeometry(1.25, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), ax, 4.15, az - 0.1, 0, Math.PI / 2 + 0.5);
+          kit.cyl(M.metal, 0.04, 0.04, 1.0, ax, 4.1, az - 0.7, 6);
+          kit.box(M.amber, 0.16, 0.16, 0.16, ax, 4.55, az - 1.15);
+        }
+        if (hasP(2)) {
+          // bobine d'émission enroulée sur le mât
+          for (let k = 0; k < 7; k++) kit.add(M.amber, new THREE.TorusGeometry(0.46, 0.045, 5, 18), ax, 1.05 + k * 0.17, az - 0.2, 0, Math.PI / 2);
+        }
+        if (hasP(3)) {
+          // amplificateur à cristal, au pied du mât, relié par un câble au pupitre
+          kit.box(M.metal, 1.1, 0.9, 0.7, ax + 2.35, 0, az + 0.4);
+          kit.box(M.dark, 0.9, 0.5, 0.05, ax + 2.35, 0.2, az + 0.78);
+          kit.add(M.cyan, new THREE.OctahedronGeometry(0.3), ax + 2.35, 1.3, az + 0.4);
+          kit.box(M.green, 0.1, 0.06, 0.04, ax + 2.0, 0.72, az + 0.78);
+          kit.box(M.dark, 2.4, 0.04, 0.05, ax + 1.2, 0.03, az + 0.2);
+          block(ax + 1.8, az, ax + 2.9, az + 0.8, 0.9);
+        } else {
+          // emplacement vide : le caisson de l'amplificateur attend son cristal
+          kit.box(M.dark, 1.1, 0.9, 0.7, ax + 2.35, 0, az + 0.4);
+          block(ax + 1.8, az, ax + 2.9, az + 0.8, 0.9);
+        }
+        // fréquence réglée : halo d'émission autour de la parabole
+        if (freqFound(meta) && hasP(1)) kit.add(M.cyan, new THREE.TorusGeometry(1.5, 0.03, 4, 32), ax, 4.4, az - 0.9, 0, Math.PI + 0.5);
+        block(ax - 1.8, az - 1.2, ax + 1.8, az + 1.2, 4.5);
+        onWall(consoleProps('labo'), 'n', R.z0, ax - 4);
+        station('antenne', antennaMounted(meta) ? 'Console de l\'antenne pirate' : 'Console de l\'antenne (pièces manquantes)', ax - 4, R.z0 + 3.2, 2.6);
+      }
     }
 
     // ---------- Vestiaire : casiers, miroir, mannequin dans la tenue de l'opérateur

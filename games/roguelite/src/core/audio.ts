@@ -18,7 +18,7 @@ export type Sfx =
   | 'rifle' | 'rail' | 'arc' | 'reload' | 'empty' | 'hit' | 'crit' | 'kill' | 'hurt'
   | 'explode' | 'enemyShot' | 'pickup' | 'core' | 'artifact' | 'ability' | 'dash'
   | 'exit' | 'ui' | 'levelup' | 'boss' | 'shieldBreak' | 'step' | 'land' | 'elevator' | 'hint'
-  | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim'
+  | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'smg' | 'throw' | 'swap' | 'slide' | 'doorLock' | 'doorOpen' | 'aim'
   | 'magOut' | 'magIn' | 'cock' | 'shell' | 'breakOpen' | 'breakClose' | 'cellOut' | 'cellIn' | 'charge' | 'melee' | 'meleeHit' | 'servo' | 'torch' | 'gnaw'
   | 'pulse' | 'signalWave';
 
@@ -53,7 +53,7 @@ const SFX: Record<Sfx, SfxMeta> = {
   // armes et gestes du joueur
   rifle: { bus: 'weapons', prio: 9 }, rail: { bus: 'weapons', prio: 9 }, arc: { bus: 'weapons', prio: 8 },
   shotgun: { bus: 'weapons', prio: 9 }, launcher: { bus: 'weapons', prio: 9 }, plasma: { bus: 'weapons', prio: 8, gap: 0.06 },
-  minigun: { bus: 'weapons', prio: 8, gap: 0.05 }, melee: { bus: 'weapons', prio: 8 }, throw: { bus: 'weapons', prio: 7 },
+  minigun: { bus: 'weapons', prio: 8, gap: 0.05 }, smg: { bus: 'weapons', prio: 8, gap: 0.03 }, melee: { bus: 'weapons', prio: 8 }, throw: { bus: 'weapons', prio: 7 },
   charge: { bus: 'weapons', prio: 7, max: 2 }, ability: { bus: 'weapons', prio: 9, max: 3 }, dash: { bus: 'weapons', prio: 8, max: 3 },
   reload: { bus: 'weapons', prio: 7, max: 2 }, empty: { bus: 'weapons', prio: 7, max: 2 }, swap: { bus: 'weapons', prio: 6, max: 2 },
   aim: { bus: 'weapons', prio: 4, max: 2 }, torch: { bus: 'weapons', prio: 5, max: 2 }, servo: { bus: 'weapons', prio: 6, max: 2 },
@@ -736,6 +736,12 @@ export class Audio {
         this.crack(0.32 * v);
         this.noise(0.05, 0.5 * v, 'lowpass', 3200, 600, 1);
         this.thump(130, 60, 0.05, 0.32 * v);
+        break;
+      case 'smg':
+        // pistolet-mitrailleur : claquement sec et court, léger décalage de hauteur à chaque coup
+        this.crack(0.4 * v);
+        this.noise(0.04, 0.45 * v, 'lowpass', 3600 + Math.random() * 600, 700, 1);
+        this.thump(150 + Math.random() * 25, 70, 0.04, 0.3 * v);
         break;
       case 'melee':
         // gantelet hydraulique : souffle d'air + piston

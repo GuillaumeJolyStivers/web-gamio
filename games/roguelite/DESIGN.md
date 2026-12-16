@@ -36,8 +36,8 @@ est réimprimée à chaque mort pour descendre, zone après zone, jusqu'au fond 
   (ses notes « — P. » apparaissent après la troisième séance du labo).
 - **Les fins** : « La consigne » (livrer le corps ; l'ère des insectes) ou « Le bien commun » (détruire le
   corps ; l'Auditeur meurt avec Sand, Pell est emmené). Le jeu continue ensuite « comme avant » pour
-  rejouer, hors récit. Une fin secrète (sauver Pell, en alertant le Conseil de la Charte par une antenne
-  pirate) est prévue à l'étape 6 de la v3.1.
+  rejouer, hors récit. Une **fin secrète** (« La Charte » : sauver Pell en alertant le Conseil de la
+  Charte par une antenne pirate) s'ajoute depuis l'étape 6 de la v3.1 : voir « La fin secrète » plus bas.
 
 ## Boss (hôtes de la Dérive)
 5 par zone, aux étages 5, 10, 15, 20, 25 puis en cycle. Présentation à l'entrée en
@@ -117,6 +117,25 @@ Les sauvegardes dont l'arbre dépasse le budget sont remboursées au chargement.
   lent, onde de choc au sol (rayon 2,6 m, épargne les volants). Capacité *Rotor de siège* :
   le gantelet se déploie en mitrailleuse rotative pendant 3 s (× puissance de capacité),
   la réponse aux ennemis volants. Clé de voûte *Inarrêtable* : ignore les projections.
+- **Commando** (v3.1 étape 11 ; deux pistolets-mitrailleurs en akimbo, Surrégime) : Acrobate / Tempête.
+  Assaut mobile : 110 PV, 4 % d'armure, 0,4 PV/s, vitesse 7 (avant bonus général), 8 % de critique.
+  Arme de départ *Jumeaux Rafale-2* (`kind: 'smg'`, `akimbo: true`) : 5,5 dégâts, 1 500 coups/min cumulés
+  (une balle par main, tir alterné droite/gauche), 60 munitions au total (deux chargeurs de 30), rechargement
+  1,5 s, dispersion 0,03 qui monte en tir prolongé (jusqu'à ×3,2 du réglage de l'arme, retombe en ~0,5 s).
+  Arme alternative (niv. 12) : *Jumeaux Grondin-4*, 9,5 dégâts, 900 coups/min, 40 munitions, plus sage.
+  **Pas de visée à la mire** : le clic droit (ou le bouton de visée tactile / gâchette de manette) passe en
+  **tir croisé** : les deux armes tirent ensemble, dispersion ×0,55, même cadence cumulée, déplacement
+  −20 % pendant le tir. Mobilité : tir en courant avec seulement 40 % de la pénalité de dispersion de
+  déplacement (`runGun`), glissade plus longue (+20 %), saut plus haut (+10 %), +10 % de dégâts en glissade
+  ou en l'air (`moveDamage`). Capacité *Surrégime* (14 s) : 6 s de cadence +40 %, vitesse +25 %, chargeurs
+  pleins et aucune munition consommée ; chaque élimination ajoute 0,3 s (plafond 12 s). Spé *Acrobate* :
+  dégâts en mouvement, glissade, saut, esquive (clés de voûte Tourbillon, Funambule, Acrobate parfait) ;
+  spé *Tempête* : cadence, chargeurs, dispersion, tirs gratuits, Surrégime prolongé (Fusillade, Pluie de
+  plomb, Tempête parfaite). Armurerie : mêmes pièces que les armes à feu sauf le viseur (pas de visée) ;
+  le montage s'applique aux deux armes. Tenue d'origine : casque de brèche à crête, harnais de brèche
+  rose vif ; équipements débloqués aux étages 5, 10, 20 avec la classe. Succès « Deux mains, zéro pause ».
+  Toujours disponible dès le début (comme les autres classes).
+  Lore : Réplique imprimée en urgence pour les sas de la station, fiche de lignée « Vite ».
 
 ## Opérateurs et personnages (v2.0)
 Modèle d'opérateur articulé (`game/avatar.ts`) : squelette complet, volumes biseautés low-poly, usure
@@ -222,6 +241,21 @@ enregistrée ne contient jamais de pièce non possédée.
   glissade), balancement de marche, tassement à la réception, liés à l'option « Secousses » (0 = aucun)
   et atténués à la mire. Réglages en tête de `game/player.ts`.
 
+## Interface / HUD (v3.1, étape 9 ; `ui/hud.ts`, `ui/hudfx.ts`, `ui/hudmarks.ts`)
+
+DOM + CSS uniquement ; le HUD n'écrit dans le DOM que lorsqu'une valeur change (barres en `scaleX`, animations en `transform` / `opacity`, flashs en Web Animations), donc aucune réécriture de mise en page par image.
+
+- **Habillage « visière de la réplique »** : coins de visière aux couleurs d'accent, lignes de balayage très légères, bande de balayage lente, animation d'apparition au lancement d'une partie (`#hud.boot`).
+- **Lisibilité en combat** :
+  - PV : segments de 10 %, traînée claire de perte récente (maintenue 0,45 s puis résorbée), barre et vignette qui clignotent sous 30 % (plus vite sous 15 %) ; bouclier avec traînée, éclat quand il casse et valeur chiffrée ;
+  - munitions : chargeur / réserve, rouge sous 25 %, clignotement à vide, messages « CHARGEUR BAS », « RECHARGER ! », « RÉSERVE VIDE », barre de rechargement qui se remplit, grenades en anneaux ; capacité : anneau de recharge, secondes restantes, éclat quand elle est prête ;
+  - **akimbo (Commando)** : `WeaponDef.akimbo` → deux jauges G / D (chaque main = la moitié du total, la main droite prend l'éventuel tir impair) ; le grand nombre reste le total des deux chargeurs ;
+  - dégâts : jusqu'à 6 arcs directionnels autour du réticule (taille et durée selon les dégâts, un arc existant dans la même direction est relancé) ; marqueurs de touche (blanc), critique (jaune, plus long, anneau) et élimination (rouge, croix épaisse, anneau qui s'étend).
+- **Boussole** (haut, centre ; sur mobile, pleine largeur à gauche de la mini-carte) : cap en degrés, N/E/S/O, repères pour la sortie (grisée tant que le boss vit), l'hôte, la cible marquée, les câbles de Sand, boutique / défi / autel / terminal / téléporteur découverts, coéquipiers ; hors champ le repère reste collé au bord, estompé.
+- **Marqueurs dans le monde** (`HudMarks`, lecture seule sur le jeu) : élites et boss (flèche sur un ovale autour du réticule quand ils sont hors écran), butin proche (13 m : arme, artefact, données, noyau, soin si PV < 60 %), coéquipiers (nom, distance, PV, « À TERRE » clignotant). L'ovale évite les coins (boutons tactiles, mini-carte). Sélection 4 fois par seconde, positions à chaque image.
+- **Contamination** : les paliers du Berceau (`contaminationStage`) règlent le niveau de parasites de l'interface (0 / 0,22 / 0,5 / 0,85) : à bas niveau un tremblement rare de quelques blocs, à haut niveau bandes de parasites, décalage chromatique du texte, texte altéré un instant, coins qui scintillent. Coupé par l'option « Parasites de l'interface (contamination) » (`settings.hudGlitch`), par « Réduire les flashs » ou par `prefers-reduced-motion` (le clignotement PV bas devient statique dans ces cas).
+- **Atelier de test** (section « HUD ») : contamination forcée 0 / 50 / 100 % ou automatique, dégâts directionnels, PV bas / critiques, marqueurs de touche, coéquipiers factices (`HudMarks.fake`).
+
 ## Coopération
 - 2 à 4 joueurs, hébergée par un joueur, en WebRTC pair-à-pair. Menu Coopération (v2.1) :
   opérateur, zone, puis **Partie rapide** (salon public de la même zone et de niveau proche,
@@ -326,9 +360,9 @@ sauf les **réfectoires, cantines et salles de contrôle**, lieux du massacre.
 Tier 3, Three.js + Vite. Niveau en grille (collisions cercle/grille, raycast DDA pour le
 tir), murs en InstancedMesh, pool de lumières ponctuelles, bloom optionnel (qualité).
 SFX synthétisés en WebAudio. Tout est procédural, aucun asset externe.
-Musique dynamique : une piste calme (exploration) et une piste énergique (techno,
-darksynth) jouent en continu ; le jeu passe de l'une à l'autre en temps réel (fondu de volume
-et de filtre, piste de combat transposée dans la tonalité de la piste calme). Le menu pause
+Musique adaptative (voir « Musique adaptative ») : une piste calme et une piste énergique (techno,
+darksynth) jouent en continu ; cinq niveaux d'intensité, transitions sur la mesure, couches et
+variations, stingers (piste de combat transposée dans la tonalité de la piste calme). Le menu pause
 permet de choisir chacune des deux (ou la rotation automatique par zone). 10 pistes : Orbite
 basse, Les hôtes, Néon liquide, Veille, Brume de rouille / Nuit de Kessler, Impulsion,
 Surcharge, Dérive, Course contre l'hôte (boss). Sauvegardes versionnées (schéma, migrations, copie de secours).
@@ -423,6 +457,34 @@ drapeau `pell:tenue`). Atelier de test : quatre préréglages « Pell : … ».
   musique saute les pas manqués après un blocage au lieu de les rattraper (onglet caché : 1,3 s d'avance).
 - Le bus « voix » est prêt pour le doublage (étape 7). Diagnostic : `__audio.snapshot()` ; atelier de test :
   « État du son », « Simuler une coupure ».
+
+### Musique adaptative (v3.1, étape 12, `core/music.ts`)
+- **Cinq niveaux** : 0 calme · 1 tension · 2 combat · 3 intense · 4 boss (phase 1, 2 à 65 %, 3 à 32 %).
+  Chaque niveau règle cinq couches (nappe, basse, batterie, arpège, lead) et la densité des motifs. Deux pistes
+  tournent en permanence (calme : niveaux 0-1 ; combat : niveaux 2-4), la seconde transposée dans la tonalité de la première.
+- **Déclencheurs** (`music.feed()`, appelé à chaque image par `game.ts`) : tension = ennemi éveillé à moins de 45 m
+  ou ennemi endormi à moins de 16 m ; combat = au moins un ennemi éveillé en vue à moins de 26 m (ou 3 en alerte) ;
+  intense = 5 ennemis en vue, ou 3 avec PV < 40 %, ou 2 élites/lourds + 2 en vue, ou 9 en alerte ; boss = boss éveillé.
+  Un niveau est maintenu après la menace (tension 3,5 s, combat 4,5 s, intense 7 s) pour éviter les va-et-vient.
+- **Transitions quantifiées** : le changement est appliqué à la prochaine mesure de la piste concernée (au prochain
+  temps pour les montées urgentes : boss, saut calme → intense, changement de phase), jamais au-delà de 3,2 s.
+  Une montée est annoncée par un riser (bruit filtré + glissando, roulement de caisse claire vers l'intense) et marquée
+  par une cymbale et un impact grave ; les phases du boss accélèrent le tempo (+3,5 %, +7 %) et ajoutent hats, galop de caisse claire, lead doublé.
+- **Variations** (déterministes par piste et graine) : ghost notes et grosse caisse supplémentaires, ghost hats en
+  doubles-croches, petit fill toutes les 4 mesures, grand break (roulement, silence, retour cymbale) toutes les 8,
+  basse mobile (pulsation en croches, notes de passage, sauts d'octave), arpège qui monte à la seconde moitié, se lit à
+  l'envers avant le break et se remplit en intense, lead de 2 mesures qui se transforme toutes les 4 mesures, filtre qui
+  s'ouvre sur 6 mesures puis se ferme sur 2, pompage de la grosse caisse (nappe, basse, un peu l'arpège et le lead).
+- **Zones** : station = nette, techno ; colonie = swing, basse très mobile ; ruche = roulements de charleston, tempo +2 % ;
+  cité = rituel, arpèges aux cloches (octave haute), peu de fills ; puits = lourd, swing léger, tempo +3 %.
+- **Coupures** : mort d'un boss = silence (≈1,7 s), impact, retour au calme et accord de soulagement ; fin de vague de défi
+  ou fin d'un combat de plus de 5 s = cymbale + petite phrase ascendante ; mort du joueur = le son s'étouffe ;
+  PV < 30 % = filtre global qui se ferme et battement de cœur sous la musique.
+- **Légèreté** : environ 8 sources audio en exploration, 25 à 30 en boss, hors effets ; elles sont créées à la note,
+  pas de fichier audio ; mode allégé sur écran tactile (une seule oscillation de nappe, pas de vibrato, pas de ghost hats).
+  Les effets de jeu n'en sont pas affectés (plafonds du bus de la musique inchangés, aucune voix refusée en combat de boss).
+- Atelier de test (section Son) : forcer calme / tension / combat / intense / boss (3 phases), retour en automatique,
+  état musical courant, stingers de boss et de vague. `__music.describe()`, `__music.renderOffline({...})` (rendu hors ligne).
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
@@ -564,6 +626,39 @@ en ligne) :
       bloque pas le vote. L'hôte crée les câbles de l'Auditeur et les drones du piratage ; chaque joueur
       subit le brouillage sur son propre équipement (et son propre Accord l'en protège). Tous jouent la fin
       décidée et se réveillent dans leur Berceau.
+  - **La fin secrète** (v3.1, étape 6 ; `game/antenne.ts`, `ui/frequence.ts`) — sauver Pell :
+    - *Départ* : après la séance 3 du laboratoire (« Lecture complète »), un jalon au réveil joue « La puce
+      de Pell » (`antenne:puce`) : la puce « sauvegarde — au cas où » (preuves et protocole du Conseil de la
+      Charte, que le siège brouille depuis le Berceau). Drapeau `antenne:quete`.
+    - *Trois pièces* (drapeaux `antenne:p1..p3`, objets de run, 40 % par étage hors hôtes à partir de
+      l'étage 3, même tirage pour toute l'équipe, dans l'une des trois salles les plus reculées, contre un
+      mur ; « signal faible » à 26 m, la lueur ne devient nette que de près) : *parabole de relais* (Colonie),
+      *bobine d'émission* (Ruche, enfouie dans un cocon : la prendre réveille une embuscade), *amplificateur
+      à cristal* (Cité). Enregistrées dès le ramassage. Indices : scène de la puce et chronique.
+    - *Fréquence* (drapeau `antenne:freq`) : cinq chiffres, **3 1 7 6 4**, en quatre fragments qui n'existent
+      qu'une fois la quête lancée : pochoir « CHARTE — ALERTE : 3 1 » (Station), écho « L'appel qu'on a fait
+      taire » (Colonie : « canal trente et un, fenêtre sept »), graffiti « LE SIX D'ABORD » (Cité), écho
+      « R-0001, la Première » (Puits : « un six, puis un quatre »). Un inscription se relève en la regardant
+      (`freq:1`, `freq:3`) ; un écho entre dans `story.echoes`. Chaque fragment a son entrée de chronique.
+    - *Montage* : un mât dans la coursive d'observation (extrémité est) se dresse avec la quête, la parabole,
+      la bobine et l'amplificateur s'y ajoutent au fil des pièces (diodes rouges, puis vertes une fois la
+      fréquence réglée, halo autour de la parabole) ; Pell commente chaque pièce au réveil suivant.
+      Pell garde sa tenue (`pellOutfit` n'est pas modifié).
+    - *Console* (poste « antenne », `ui/frequence.ts`) : carnet des pièces et des fragments (avec « où
+      chercher » pour les manquants) et cinq cadrans ▲ ▼ : clavier (← →, ↑ ↓ ou chiffres, Entrée), tactile
+      (grands boutons) et manette (navigation au focus). Aucun retour partiel : seule la bonne fréquence répond.
+    - *À la finale* : antenne montée et fréquence réglée → un troisième repère (turquoise, au nord du corps),
+      « Brancher l'antenne pirate et appeler le Conseil de la Charte », et deux répliques de Pell et de Sand
+      dans la scène du choix. En coopération, la troisième option passe par le même mécanisme (choix de l'hôte,
+      ou vote : majorité relative, égalité tranchée par le vote de l'hôte) ; elle existe pour qui a l'antenne
+      prête (l'hôte ou un votant). Drapeau `fin:secrete` (scène `fin:secrete` au Berceau, succès « Radio
+      pirate » et « Le Conseil entend », couleur « Fréquence de la Charte »).
+    - *Déroulé et prix* : Pell ouvre la ligne ; Varn ordonne de couper, l'Intendance coupe la liaison du
+      Berceau ; Sand prête sa voix (elle traverse la roche) mais le chant glisse d'un temps et l'Auditeur
+      s'agite ; le Conseil répond. Au Berceau : le Conseil saisit le vaisseau, la Corporation est dessaisie,
+      les 412 anomalies deviennent des pièces à conviction, Pell est témoin protégé. Mais Sand reste au fond
+      sous garde, la Dérive n'est pas finie, Thessa-IV est mise sous scellés et le Conseil « conserve » plus
+      qu'il ne sauve. Cartons « antenne » et « charte » (`game/cards.ts`).
   - **Indices de Pell** : notes « — P. » dans cinq fiches du codex (les gravures de TH4-0, la Matrone…),
     journal d'entretien de la cuve au laboratoire après la première séance (écritures hors protocole entre
     3 h et 4 h, sous l'identifiant P.), la charge dans le paquetage, l'écho R-0112 et le graffiti des

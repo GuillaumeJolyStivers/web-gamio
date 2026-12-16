@@ -8,6 +8,7 @@ import type { CamPose, SceneDef, Step, Vec3 } from './cinematic';
 import type { Enemy } from './enemies';
 import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
 import type { Game } from './game';
+import { antennaReady } from './antenne';
 
 // Finale de la v3.0 (bible, « La fin » et « Textes v3.0 ») : au fond du Puits, étage 25, le Dr Aurèle
 // Sand. Trois phases (les câbles ; le contre-piratage ; la part de l'Auditeur que Sand retenait tire sur ses liens), puis Sand immobilisé
@@ -18,11 +19,17 @@ import type { Game } from './game';
 // En coopération (étape 6) : le choix revient à l'hôte, ou, si l'hôte l'a réglé ainsi dans le salon, au
 // vote de toute l'équipe (majorité ; en cas d'égalité, le vote de l'hôte l'emporte).
 //
+// v3.1, étape 6 : une troisième option, « La Charte » (fin secrète), existe quand l'antenne du Berceau est
+// montée et la fréquence trouvée (voir antenne.ts) : appeler le Conseil de la Charte et sauver Pell.
+//
 // Les dernières recherches du laboratoire sont « la clé de la descente » : Accord (pas de piratage),
 // Confinement total (moins de câbles de l'Auditeur), Lecture complète (Sand prend +25 % de dégâts).
 
-export type Ending = 'consigne' | 'bien';
+export type Ending = 'consigne' | 'bien' | 'secrete';
 export const endingFlag = (e: Ending) => `fin:${e}`;
+/** Fin reçue d'un autre joueur (réseau) : toute valeur inconnue vaut « la consigne ». */
+export const parseEnding = (e: unknown): Ending => (e === 'bien' || e === 'secrete' ? e : 'consigne');
+const ENDING_VERB: Record<Ending, string> = { consigne: 'prélever', bien: 'détruire', secrete: 'appeler le Conseil' };
 
 const say = (who: string, text: string): Step => ({ t: 'say', who, text });
 const cam = (pos: Vec3, look: Vec3, fov = 52): CamPose => ({ pos, look, fov });
@@ -102,13 +109,13 @@ export class Finale {
       if (coop.active && !coop.vote && coop.isGuest) return { label: 'Le choix revient à l\'hôte de la partie', use: () => this.g.hud.notify('L\'hôte décide', '#b8a0ff', 2) };
       if (coop.active && coop.vote) {
         const mine = this.myVote === s.kind ? ' ✓' : '';
-        return s.kind === 'consigne'
-          ? { label: `Voter : prélever le corps${mine}`, use: () => this.choose('consigne') }
-          : { label: `Voter : détruire le corps${mine}`, use: () => this.choose('bien') };
+        return { label: `Voter : ${s.kind === 'secrete' ? 'appeler le Conseil de la Charte' : `${ENDING_VERB[s.kind]} le corps`}${mine}`, use: () => this.choose(s.kind) };
       }
       return s.kind === 'consigne'
         ? { label: 'Prélever le corps de Sand (ordre de Varn)', use: () => this.choose('consigne') }
-        : { label: 'Poser la charge de Pell et détruire le corps', use: () => this.choose('bien') };
+        : s.kind === 'bien'
+          ? { label: 'Poser la charge de Pell et détruire le corps', use: () => this.choose('bien') }
+          : { label: 'Brancher l\'antenne pirate et appeler le Conseil de la Charte', use: () => this.choose('secrete') };
     }
     void b;
     return null;
@@ -224,8 +231,9 @@ export class Finale {
         if (this.choice === 'done') return;
         this.choice = 'pending';
         const c = g.coop;
-        g.hud.setObjective(!c.active ? 'Choisir : prélever le corps, ou le détruire'
-          : c.vote ? 'Voter : prélever le corps, ou le détruire (majorité ; égalité : l\'hôte)'
+        const third = antennaReady(g.meta) ? ', ou appeler le Conseil de la Charte' : '';
+        g.hud.setObjective(!c.active ? `Choisir : prélever le corps, le détruire${third}`
+          : c.vote ? `Voter : prélever le corps, le détruire${third} (majorité ; égalité : l\'hôte)`
             : c.isHost ? 'Vous êtes l\'hôte : à vous de choisir' : 'L\'hôte de la partie choisit');
       });
     }
@@ -265,6 +273,10 @@ export class Finale {
       ['varn', 'Pell, coupez ce canal. C\'est un ordre.'],
       ['pell', 'Trop tard, Superviseure. C\'est elle qui décide, maintenant.'],
     ];
+    // v3.1 : l'antenne du Berceau écoute, la fréquence est réglée (fin secrète)
+    if (antennaReady(this.g.meta)) lines.splice(5, 0,
+      ['pell', 'Et il y a une troisième porte, Réplique. L\'antenne tient, le canal est réglé. Le Conseil de la Charte écoute, si on lui parle. Ça se paie, mais pas en vies.'],
+      ['sand', 'Une troisième porte. Je n\'avais pas prévu d\'avoir le choix. Vous aurez le mien : je vous prête ma voix.']);
     const steps: Step[] = [{ t: 'bars', on: true }, { t: 'cam', to: orbit(0.4, 13, 3), dur: 0.01 }];
     lines.forEach(([who, text], k) => steps.push({ t: 'par', steps: [{ t: 'cam', to: orbit(0.4 + (k + 1) * 0.5, 12 - k, 3 + k * 0.4, 46 - k * 2), dur: 4.6, ease: 'lin' }, say(who, text)] }));
     steps.push({ t: 'bars', on: false });
@@ -284,7 +296,7 @@ export class Finale {
     }
     this.myVote = kind;
     audio.play('ui', 0.6);
-    g.hud.notify(`Vote enregistré : ${kind === 'consigne' ? 'prélever' : 'détruire'}`, '#b8a0ff', 2);
+    g.hud.notify(`Vote enregistré : ${ENDING_VERB[kind]}`, '#b8a0ff', 2);
     if (c.isHost) this.onVote(0, kind);
     else c.send(0, { t: 'vote', e: kind });
   }
@@ -302,22 +314,26 @@ export class Finale {
     const c = g.coop;
     const ids = [0, ...c.players.keys()];
     for (const k of [...this.votes.keys()]) if (!ids.includes(k)) this.votes.delete(k);
-    const nc = [...this.votes.values()].filter(v => v === 'consigne').length;
-    const nb = this.votes.size - nc;
-    c.sendAll({ t: 'votes', c: nc, b: nb, n: this.votes.size, tot: ids.length });
-    this.onTally(nc, nb, this.votes.size, ids.length);
+    const count = (k: Ending) => [...this.votes.values()].filter(v => v === k).length;
+    const nc = count('consigne');
+    const nb = count('bien');
+    const ns = count('secrete');
+    c.sendAll({ t: 'votes', c: nc, b: nb, s: ns, n: this.votes.size, tot: ids.length });
+    this.onTally(nc, nb, this.votes.size, ids.length, ns);
     if (this.votes.size < ids.length) return;
-    // tout le monde a voté : majorité, sinon le vote de l'hôte
-    const kind: Ending = nc > nb ? 'consigne' : nb > nc ? 'bien' : this.votes.get(0)!;
+    // tout le monde a voté : majorité (relative) ; en cas d'égalité en tête, le vote de l'hôte
+    const top = Math.max(nc, nb, ns);
+    const leaders = ([['consigne', nc], ['bien', nb], ['secrete', ns]] as [Ending, number][]).filter(([, n]) => n === top).map(([k]) => k);
+    const kind: Ending = leaders.length === 1 ? leaders[0] : (leaders.includes(this.votes.get(0)!) ? this.votes.get(0)! : leaders[0]);
     c.sendAll({ t: 'fin', e: kind });
-    g.hud.notify(`Décision de l'équipe : ${kind === 'consigne' ? 'prélever' : 'détruire'}${nc === nb ? ' (égalité : vote de l\'hôte)' : ''}`, '#b8a0ff', 4);
+    g.hud.notify(`Décision de l'équipe : ${ENDING_VERB[kind]}${leaders.length > 1 ? ' (égalité : vote de l\'hôte)' : ''}`, '#b8a0ff', 4);
     this.resolve(kind);
   }
 
   /** Décompte des votes, affiché à toute l'équipe. */
-  onTally(nc: number, nb: number, n: number, tot: number) {
+  onTally(nc: number, nb: number, n: number, tot: number, ns = 0) {
     if (this.choice === 'done') return;
-    this.g.hud.setObjective(`Votes : prélever ${nc} · détruire ${nb} (${n}/${tot})`);
+    this.g.hud.setObjective(`Votes : prélever ${nc} · détruire ${nb}${ns || antennaReady(this.g.meta) ? ` · Conseil ${ns}` : ''} (${n}/${tot})`);
   }
 
   /** La décision est prise : scène de fin au fond du puits, puis retour au Berceau. */
@@ -341,6 +357,26 @@ export class Finale {
         { t: 'cam', to: cam([b.x + Math.cos(a) * 9, 1.4, b.z + Math.sin(a) * 9], [b.x, 22, b.z], 60), dur: 6, ease: 'doux' },
         { t: 'fade', to: 1, dur: 1.6 },
       );
+    } else if (kind === 'secrete') {
+      // l'antenne pirate : Pell ouvre la ligne, le siège la coupe, Sand prête sa voix (la roche la porte), le Conseil répond
+      const orbit = (k: number, r: number, y: number, fov = 44) => cam([b.x + Math.cos(a + k) * r, y, b.z + Math.sin(a + k) * r], [b.x, 3.6, b.z], fov);
+      steps.push(
+        { t: 'sfx', id: 'ui', vol: 0.8 },
+        { t: 'par', steps: [{ t: 'cam', to: orbit(0.3, 8, 3.2), dur: 5, ease: 'doux' }, say('pell', 'Antenne alignée, canal tenu. Conseil de la Charte, ici une antenne pirate du Berceau. Vous m\'entendez ?')] },
+        { t: 'par', steps: [{ t: 'cam', to: orbit(0.1, 7, 3.6), dur: 3.6, ease: 'doux' }, say('varn', 'Pell, coupez ça. Coupez ça immédiatement.')] },
+        { t: 'sfx', id: 'shieldBreak', vol: 0.7 },
+        { t: 'par', steps: [{ t: 'cam', to: orbit(-0.1, 7, 3), dur: 4.2, ease: 'doux' }, say('intendance', 'Émission non autorisée. Liaison du Berceau coupée.')] },
+        { t: 'par', steps: [{ t: 'cam', to: cam([b.x + Math.cos(a - 0.2) * 5, 4.4, b.z + Math.sin(a - 0.2) * 5], [b.x, 4.4, b.z], 36), dur: 5.4, ease: 'doux' }, say('sand', 'Elle ne passera pas par leurs câbles. Par les miens, si. Ma voix traverse la roche. Tenez-moi la ligne.')] },
+        { t: 'call', fn: () => { g.trauma = 1; g.signal.speed = 2.2; }, keep: true },
+        { t: 'sfx', id: 'boss', vol: 0.6 },
+        { t: 'par', steps: [{ t: 'cam', to: orbit(0.5, 9, 5.2, 50), dur: 4.2, ease: 'doux' }, say('sand', 'Le chant glisse. Il se réveille. Vite, le temps que je le tienne !')] },
+        { t: 'sfx', id: 'ui', vol: 1 },
+        { t: 'par', steps: [{ t: 'cam', to: orbit(0.2, 11, 3.4, 48), dur: 5.6, ease: 'doux' }, say('conseil', 'Ici le Conseil de la Charte. Directive d\'action pour le bien commun reçue, avec ses pièces. Nous avons tout entendu. Ne touchez à rien. Nous venons.')] },
+        { t: 'par', steps: [{ t: 'cam', to: cam([b.x + Math.cos(a) * 5.5, 4.2, b.z + Math.sin(a) * 5.5], [b.x, 4.2, b.z], 38), dur: 5.4, ease: 'doux' }, say('sand', 'Ils ne détruisent pas. Ils conservent. Je ne sortirai plus d\'ici : on m\'y laissera un fauteuil, un contrat et un chant. Dis à Pell que c\'est un meilleur marché que le leur.')] },
+        { t: 'call', fn: () => { g.signal.speed = 1; }, keep: true },
+        { t: 'wait', dur: 1 },
+        { t: 'fade', to: 1, dur: 1.8 },
+      );
     } else {
       // la charge de Pell : trois bips, un merci, et le signal s'arrête pour de bon
       steps.push(
@@ -356,7 +392,7 @@ export class Finale {
         { t: 'fade', to: 1, dur: 1.8 },
       );
     }
-    g.cine.play({ id: `fin:${kind}:puits`, title: kind === 'consigne' ? 'Prélèvement' : 'La charge', steps: () => steps }, () => this.finish(kind));
+    g.cine.play({ id: `fin:${kind}:puits`, title: kind === 'consigne' ? 'Prélèvement' : kind === 'secrete' ? 'L\'antenne' : 'La charge', steps: () => steps }, () => this.finish(kind));
   }
 
   private explode() {
@@ -386,10 +422,13 @@ export class Finale {
   /** Les deux gestes : prélever (côté ouest) ou détruire (côté est), devant le corps. */
   private spots() {
     const b = this.body!;
-    return [
-      { kind: 'consigne' as Ending, x: b.x - 5, z: b.z + 6.5 },
-      { kind: 'bien' as Ending, x: b.x + 5, z: b.z + 6.5 },
+    const spots: { kind: Ending; x: number; z: number }[] = [
+      { kind: 'consigne', x: b.x - 5, z: b.z + 6.5 },
+      { kind: 'bien', x: b.x + 5, z: b.z + 6.5 },
     ];
+    // v3.1 : côté nord, derrière le corps, le branchement de l'antenne pirate (si elle est prête)
+    if (antennaReady(this.g.meta)) spots.push({ kind: 'secrete', x: b.x, z: b.z - 7.5 });
+    return spots;
   }
 
   private buildBody(x: number, z: number) {
@@ -402,17 +441,18 @@ export class Finale {
     // les deux repères au sol : harnais de prélèvement (bleu Corporation) et charge de Pell (ambre)
     const marks = new THREE.Group();
     marks.name = 'marks';
-    const mk = (dx: number, color: number) => {
+    const mk = (dx: number, color: number, dz = 6.5) => {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.05, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(dx, 0.04, 6.5);
+      ring.position.set(dx, 0.04, dz);
       marks.add(ring);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), new THREE.MeshBasicMaterial({ color }));
-      beam.position.set(dx, 1.1, 6.5);
+      beam.position.set(dx, 1.1, dz);
       marks.add(beam);
     };
     mk(-5, 0x25d8ff);
     mk(5, 0xffae35);
+    if (antennaReady(g.meta)) mk(0, 0x7dffd0, -7.5);
     marks.visible = false;
     group.add(marks);
     group.position.set(x, 0, z);

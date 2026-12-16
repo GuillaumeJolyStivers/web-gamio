@@ -11,6 +11,8 @@ import { ContactShadows } from './blobs';
 import { Cinematics } from './cinematic';
 import { Echoes } from './echoes';
 import { buildHubLevel, hubZone, type HubSpace } from './hub';
+import { antennaLines } from './antenne';
+import type { HubStationId } from './berceau';
 import { Berceau, cuveEye, type HubArrival } from './berceau';
 import { pellOutfitLines } from './npc/pell';
 import type { CamPose, Step, Vec3 } from './cinematic';
@@ -73,7 +75,7 @@ export interface GameEvents {
   onTerminal(title: string, text: string, isNew: boolean, close: () => void, header?: string): void;
   onReward(options: ImplantDef[], pick: (id: string | null) => void): void;
   /** Berceau (v2.0) : ouvre le panneau d'un poste ; `close` rend la main au joueur. */
-  onHub?(station: HubSpace, close: () => void): void;
+  onHub?(station: HubStationId, close: () => void): void;
   /** Berceau : rapport de la run qui vient de finir, montré au réveil. */
   onHubReport?(report: EndReport, close: () => void): void;
   /** Berceau : retour au menu principal. */
@@ -112,6 +114,7 @@ import { Combat } from './combat';
 import { PlayerCtl } from './player';
 import { Loot } from './loot';
 import { Threats } from './threats';
+import { HudMarks } from '../ui/hudmarks';
 import { Arsenal } from './arsenal';
 import { Grenades } from './grenades';
 import { Hazards } from './hazards';
@@ -208,6 +211,8 @@ export class Game {
   dmgNums: DamageNumbers;
   viewModel: ViewModel | null = null;
   threats: Threats;
+  /** Boussole et marqueurs du HUD (lecture seule sur le jeu). */
+  hudMarks: HudMarks;
   ev = new RunEvents(this);
   mission = new CiteMission(this);
   narrative = new Narrative(this);
@@ -222,6 +227,7 @@ export class Game {
   floorT = 0;
   shooter = '';
   combatT = 0;
+  private musicWave = 0;
   secondWindLeft = 0;
   seen: Uint8Array = new Uint8Array(0);
   exitSeen = false;
@@ -348,6 +354,8 @@ export class Game {
     this.decals = new Decals(this.scene);
     this.dmgNums = new DamageNumbers(document.getElementById('dmgnums')!);
     this.threats = new Threats(this.scene, this.hud.root);
+    this.hud.settings = meta.settings;
+    this.hudMarks = new HudMarks(this);
     this.tutorial = new Tutorial(meta, this.hud.root);
     this.zip = new Ziplines(this);
     this.coop = new Coop(this);
@@ -1000,7 +1008,7 @@ export class Game {
     meta.lifetime.bosses += run.stats.bosses;
     meta.lifetime.challenges += run.stats.challenges ?? 0;
     if (outcome === 'extraction') meta.lifetime.extractions++;
-    const achieved = checkAchievements(meta, { zone: run.zone, floor: run.floor, outcome, stats: run.stats, pacts: run.pacts?.length ?? 0 });
+    const achieved = checkAchievements(meta, { zone: run.zone, floor: run.floor, outcome, stats: run.stats, pacts: run.pacts?.length ?? 0, classId: run.classId });
     const achXp = achieved.reduce((a, b) => a + b.xp, 0);
     const levels2 = achXp ? grantXp(meta, run.classId, achXp) : 0;
     // classement local
@@ -1132,8 +1140,10 @@ export class Game {
     }
     // v3.1 : Pell change de tenue (armure Titan, retrait progressif) : quelques répliques au réveil
     const tenue = pellOutfitLines(this.meta);
-    if (tenue.length) saveMeta(this.meta);
-    const lines = [...tenue, ...hubLines(a, this.meta, report, contaminationStage(this.meta))];
+    // v3.1, étape 6 : Pell commente les pièces de l'antenne pirate montées depuis la dernière fois
+    const ant = antennaLines(this.meta);
+    if (tenue.length || ant.length) saveMeta(this.meta);
+    const lines = [...tenue, ...ant, ...hubLines(a, this.meta, report, contaminationStage(this.meta))];
     const say = lines.map(l => ({ t: 'say' as const, who: l[0], text: l[1] }));
     if (a === 'extraction') {
       // la capsule se pose : vue depuis l'arche, vers la table tactique
@@ -1177,7 +1187,9 @@ export class Game {
     // v3.0 : la nouvelle mission (l'« actif ») suit la finale de la Cité
     if (feature('v3') && (seen('finale') || out.includes('finale')) && !seen('v3:mission')) out.push('v3:mission');
     // v3.0 : la fin choisie au fond du puits se termine au Berceau
-    for (const e of ['consigne', 'bien'] as const) if (feature('v3') && st.flags[endingFlag(e)] && !seen(`fin:${e}`)) out.push(`fin:${e}`);
+    for (const e of ['consigne', 'bien', 'secrete'] as const) if (feature('v3') && st.flags[endingFlag(e)] && !seen(`fin:${e}`)) out.push(`fin:${e}`);
+    // v3.1 : la puce de Pell, une fois la séance 3 du laboratoire vue (la Réplique sait tout)
+    if (feature('v3') && seen('labo:seance3') && !seen('antenne:puce') && !st.flags['antenne:quete']) out.push('antenne:puce');
     return out;
   }
 
@@ -1215,7 +1227,7 @@ export class Game {
   }
 
   /** Ouvre le panneau d'un poste du Berceau. */
-  openHub(station: HubSpace) {
+  openHub(station: HubStationId) {
     if (!this.events.onHub) return;
     const f = this.meta.story.flags;
     if (f['tuto:actif'] && !f['tuto:fini'] && WELCOME.some(([id]) => id === station) && !f[`tuto:${station}`]) {
@@ -1861,6 +1873,7 @@ export class Game {
       if (this.transitionT <= 0) this.floorComplete();
     } else if (this.state === 'dead') {
       this.deadT -= dt;
+      music.stinger('death');
       this.camera.position.y = Math.max(0.3, this.camera.position.y - dt * 2);
       this.camera.rotation.z = Math.min(0.6, this.camera.rotation.z + dt);
       if (this.deadT <= 0) this.endRun('mort');
@@ -1878,9 +1891,26 @@ export class Game {
     }
 
     // intensité musicale : boss > combat récent > exploration
-    if (this.enemies.some(e => e.active && !e.dead && e.hasLos && e.pos.distanceTo(eye) < 26)) this.combatT = 4;
+    // la musique reçoit un résumé de la menace (ennemis vus / en alerte / proches, élites, PV, boss + phase)
+    // et choisit elle-même son niveau : calme, tension, combat, intense, boss (voir core/music.ts)
+    let mSeen = 0, mAlert = 0, mNear = 0, mElite = 0;
+    for (const e of this.enemies) {
+      if (!e.active && !e.dead && e.pos.distanceToSquared(eye) < 256) mNear++;
+      if (!e.active || e.dead) continue;
+      const d2 = e.pos.distanceToSquared(eye);
+      if (d2 < 2025) mAlert++;
+      if (d2 < 676 && e.hasLos) {
+        mSeen++;
+        if (e.elite || e.kind === 'heavy') mElite++;
+      }
+    }
+    if (mSeen > 0) this.combatT = 4;
     else this.combatT = Math.max(0, this.combatT - dt);
-    music.setIntensity(this.bossAlive && this.boss?.active ? 2 : this.combatT > 0 ? 1 : 0);
+    const mBoss = this.bossAlive && !!this.boss?.active;
+    music.feed({ seen: mSeen, alert: mAlert, near: mNear, elites: mElite, hp: Math.max(0, p.hp / s.maxHp), boss: mBoss, bossPhase: mBoss ? this.boss!.phase : 0, dt });
+    const mWave = this.ev.challenge && !this.ev.challenge.done ? this.ev.challenge.wave : 0;
+    if (mWave > this.musicWave && this.musicWave > 0) music.stinger('wave');
+    this.musicWave = mWave;
 
     // auditeur audio = caméra
     const fwd = this.tmpFwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -1890,15 +1920,17 @@ export class Game {
     this.hud.update(dt, {
       hp: p.hp, maxHp: s.maxHp, shield: p.shield, shieldMax: s.shieldMax,
       ammo: p.ammo, mag: p.mag, reloading: p.reloadT,
-      ammoLabel: this.arsenal.rotorT > 0 ? `${this.arsenal.rotorT.toFixed(1)} s` : this.arsenal.weapon.kind === 'melee' ? '∞' : undefined,
+      ammoLabel: this.arsenal.rotorT > 0 ? `${this.arsenal.rotorT.toFixed(1)} s` : p.abilityActiveT > 0 && this.cls.ability.id === 'frenzy' ? `∞ ${p.abilityActiveT.toFixed(1)} s` : this.arsenal.weapon.kind === 'melee' ? '∞' : undefined,
       weapon: `${this.arsenal.weapon.name}${this.arsenal.level > 1 ? ` niv. ${this.arsenal.level}` : ''}`,
       reserve: this.arsenal.reserve,
       other: this.arsenal.secondary ? (this.arsenal.active === 0 ? this.arsenal.secondary.def.name : this.cls.weapon.name) : null,
       grenades: this.arsenal.grenades,
       grenadeMax: this.arsenal.maxGrenades,
-      abilityReady: 1 - p.abilityT / p.abilityMax, abilityActive: p.abilityActiveT > 0,
+      abilityReady: 1 - p.abilityT / p.abilityMax, abilityActive: p.abilityActiveT > 0, abilityLeft: p.abilityT,
+      akimbo: !!(this.arsenal.weapon as { akimbo?: boolean }).akimbo,
       cores: run.stats.cores, time: run.stats.time, lowHp: p.hp / s.maxHp < 0.3,
     });
+    this.hudMarks.update(dt);
     this.hud.spread(p.spreadBloom * 200 + (Math.hypot(p.vel.x, p.vel.z) > 1 ? 4 : 0));
     this.mapT -= dt;
     if (this.mapT <= 0) {

@@ -45,6 +45,14 @@ export interface Stats {
   /** Réactivité des déplacements (accélération au sol, m/s²) : plus bas = plus d'inertie. */
   accel: number;
   knockImmune: number; // > 0 : ignore les projections
+  // Mobilité et akimbo (Commando)
+  moveDamage: number; // bonus de dégâts (additif) en glissade ou en l'air
+  slideSpeed: number; // multiplicateur de la vitesse de glissade
+  jumpMul: number; // multiplicateur de la hauteur de saut
+  runGun: number; // 0..1 : part de la dispersion due au déplacement qui est annulée
+  bloom: number; // multiplicateur de la montée de dispersion en tir prolongé (plus bas = mieux)
+  freeShot: number; // chance qu'un tir ne consomme pas de munition
+  frenzyKill: number; // secondes de Surrégime gagnées par élimination
 }
 
 /** Vitesse de déplacement : bonus global appliqué après la base de la classe (exploration et
@@ -94,6 +102,13 @@ export function baseStats(): Stats {
     meleeRange: 1,
     accel: 14,
     knockImmune: 0,
+    moveDamage: 0,
+    slideSpeed: 1,
+    jumpMul: 1,
+    runGun: 0,
+    bloom: 1,
+    freeShot: 0,
+    frenzyKill: 0,
   };
 }
 
@@ -104,6 +119,9 @@ export function finalizeStats(s: Stats): Stats {
   s.abilityCd = Math.max(0.3, s.abilityCd);
   s.reloadTime = Math.max(0.3, s.reloadTime);
   s.lifesteal = Math.min(0.25, s.lifesteal);
+  s.runGun = Math.min(1, s.runGun);
+  s.bloom = Math.max(0.3, s.bloom);
+  s.freeShot = Math.min(0.6, s.freeShot);
   s.explosiveChance = Math.min(1, s.explosiveChance);
   s.chainChance = Math.min(1, s.chainChance);
   s.maxHp = Math.round(s.maxHp);

@@ -12,6 +12,7 @@ import { EYE } from './constants';
 import { keyName } from '../ui/keys';
 import { buildAvatar, type AvatarModel } from './avatar';
 import type { Outfit } from '../data/outfits';
+import { parseEnding } from './finale';
 
 // Coopération jusqu'à 4 joueurs, hébergée par un joueur.
 // - L'hôte simule le monde (ennemis, renforts, boss) et diffuse des instantanés.
@@ -57,6 +58,9 @@ export interface NetPlayer {
   avatar: Avatar | null;
   /** Tir récent (s) : l'avatar épaule son arme. */
   shotT?: number;
+  /** Gestes reçus (v3.1) : arme tenue, akimbo, compteurs de tir / mêlée / capacité, rechargement (s). Absents chez un pair plus ancien. */
+  /** `n*` : derniers compteurs reçus ; les autres : déjà rejoués par l'avatar. */
+  fx?: { wk: string; akimbo: boolean; dirty: boolean; fire: number; fire2: number; melee: number; cast: number; reload: number; nFire: number; nFire2: number; nMelee: number; nCast: number; nReload: number };
   flow: Int16Array | null;
   flowCell: number;
   flowT: number;
@@ -77,6 +81,8 @@ type EnemyTuple = [number, EnemyKind, boolean, number, number, number, number, A
 const classColor = (c: ClassId) => CLASSES.find(x => x.id === c)?.color ?? '#ffffff';
 const className = (c: ClassId) => CLASSES.find(x => x.id === c)?.name ?? c;
 const r2 = (v: number) => Math.round(v * 100) / 100;
+/** Ordre figé : le code d'arme envoyé sur le réseau est l'indice dans cette liste. */
+const WEAPON_KINDS = ['rifle', 'shotgun', 'rail', 'arc', 'plasma', 'launcher', 'minigun', 'melee', 'smg'];
 
 export class Coop {
   role: Role = 'off';
@@ -575,6 +581,7 @@ export class Coop {
         p.downed = !!a[6];
         p.out = !!a[7];
         p.floor = a[8];
+        if (a.length > 14) this.applyGestures(p, a);
         break;
       }
       case 'hit': {
@@ -631,9 +638,11 @@ export class Coop {
         audio.play('rifle', 0.25, from);
         // le tireur épaule et encaisse le recul
         for (const o of this.players.values()) {
-          if (o.pos.distanceToSquared(from) > 6) continue;
+          // le tireur est connu par `src` (paquet relayé) ; à défaut, le plus proche de l'origine du tir
+          if (this.players.has(src) ? o.id !== src : o.pos.distanceToSquared(from) > 6) continue;
           o.shotT = 0.8;
-          o.avatar?.model.recoil();
+          // un pair récent envoie ses compteurs de tir : le recul vient de là
+          if (!o.fx) o.avatar?.model.recoil();
         }
         break;
       }
@@ -666,13 +675,13 @@ export class Coop {
         break;
       // finale du Puits : votes (invité → hôte), décompte (hôte → tous), décision (hôte → tous)
       case 'vote':
-        if (this.isHost) g.finale.onVote(src, m.e === 'bien' ? 'bien' : 'consigne');
+        if (this.isHost) g.finale.onVote(src, parseEnding(m.e));
         break;
       case 'votes':
-        g.finale.onTally(m.c as number, m.b as number, m.n as number, m.tot as number);
+        g.finale.onTally(m.c as number, m.b as number, m.n as number, m.tot as number, (m.s as number) ?? 0);
         break;
       case 'fin':
-        g.finale.resolve(m.e === 'bien' ? 'bien' : 'consigne');
+        g.finale.resolve(parseEnding(m.e));
         break;
       case 'hack':
         g.finale.hack(null, m.d as number);
@@ -772,6 +781,16 @@ export class Coop {
     }
   }
 
+  /** Gestes de l'arme à envoyer : [arme (+16 akimbo), durée de rechargement, tirs, tirs main gauche, coups de mêlée, capacités]. */
+  private gestures(): number[] {
+    const g = this.g;
+    const vm = g.viewModel;
+    const w = g.arsenal?.weapon;
+    const kind = Math.max(0, WEAPON_KINDS.indexOf(w?.kind as string));
+    const ak = (w as { akimbo?: boolean } | undefined)?.akimbo ? 16 : 0;
+    return [kind + ak, vm && vm.reloading ? r2(vm.reloadDuration) : 0, vm?.fireCount ?? 0, vm?.fireCount2 ?? 0, vm?.meleeCount ?? 0, vm?.castCount ?? 0];
+  }
+
   // ------------------------------------------------------------------ boucle
   update(dt: number) {
     if (!this.active || !this.g.run || !this.g.level) return;
@@ -781,7 +800,7 @@ export class Coop {
     this.sendT -= dt;
     if (this.sendT <= 0) {
       this.sendT = 0.05;
-      this.sendAll({ t: 'me', p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), r2(p.hp / g.stats.maxHp), this.downed ? 1 : 0, this.out ? 1 : 0, g.run!.floor] });
+      this.sendAll({ t: 'me', p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), r2(p.hp / g.stats.maxHp), this.downed ? 1 : 0, this.out ? 1 : 0, g.run!.floor, ...this.gestures()] });
     }
     // hôte : instantané du monde
     if (this.isHost) {
@@ -799,6 +818,24 @@ export class Coop {
     if (this.isGuest) for (const e of g.enemies) e.netUpdate(dt);
     this.updateRevive(dt);
     this.renderTeam();
+  }
+
+  /** Gestes d'un allié : mémorise l'arme et les compteurs ; updateAvatar rejoue ce qui a changé. */
+  private applyGestures(p: NetPlayer, a: number[]) {
+    const wk = WEAPON_KINDS[a[9] & 15] ?? 'rifle';
+    const ak = !!(a[9] & 16);
+    let f = p.fx;
+    if (!f) f = p.fx = { wk, akimbo: ak, dirty: true, fire: a[11], fire2: a[12], melee: a[13], cast: a[14], reload: 0, nFire: a[11], nFire2: a[12], nMelee: a[13], nCast: a[14], nReload: 0 };
+    if (f.wk !== wk || f.akimbo !== ak) {
+      f.wk = wk;
+      f.akimbo = ak;
+      f.dirty = true;
+    }
+    f.nReload = a[10];
+    f.nFire = a[11];
+    f.nFire2 = a[12];
+    f.nMelee = a[13];
+    f.nCast = a[14];
   }
 
   private sendSnap() {
@@ -933,11 +970,40 @@ export class Coop {
     const here = o.floor === g.run!.floor;
     if (!o.avatar) {
       o.avatar = this.makeAvatar(o);
+      if (o.fx) o.fx.dirty = true;
       o.pos.copy(o.net);
     }
     const a = o.avatar;
     a.root.visible = here && !o.out;
     if (!here) return;
+    const f = o.fx;
+    if (f) {
+      const m = a.model;
+      if (f.dirty) {
+        f.dirty = false;
+        m.setWeapon(f.wk, f.akimbo);
+      }
+      if (f.nFire !== f.fire) {
+        f.fire = f.nFire;
+        o.shotT = 0.8;
+        m.recoil(0);
+      }
+      if (f.nFire2 !== f.fire2) {
+        f.fire2 = f.nFire2;
+        o.shotT = 0.8;
+        m.recoil(1);
+      }
+      if (f.nMelee !== f.melee) {
+        f.melee = f.nMelee;
+        m.melee();
+      }
+      if (f.nCast !== f.cast) {
+        f.cast = f.nCast;
+        m.cast();
+      }
+      if (f.nReload > 0 && f.reload === 0) m.reload(f.nReload);
+      f.reload = f.nReload;
+    }
     const k = Math.min(1, dt * 14);
     const prev = o.pos.clone();
     if (o.pos.distanceToSquared(o.net) > 100) o.pos.copy(o.net);

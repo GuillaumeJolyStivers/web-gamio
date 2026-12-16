@@ -37,6 +37,10 @@ export interface InscriptionDef {
   /** Étages où l'inscription peut apparaître (bornes incluses). */
   floors?: [number, number];
   color: string;
+  /** v3.1 : n'apparaît qu'une fois la quête de l'antenne lancée (puce de Pell). */
+  quete?: boolean;
+  /** v3.1 : fragment de la fréquence (1 à 4) ; relevé en le regardant, tant qu'il n'est pas trouvé. */
+  fragment?: 1 | 3;
 }
 
 const CORP = '#d8dcd0';
@@ -55,6 +59,9 @@ export const INSCRIPTIONS: Record<ZoneId, InscriptionDef[]> = {
     { kind: 'graffiti', text: 'ON A VOTÉ NON', color: RED },
     { kind: 'graffiti', text: 'NE PAS OUVRIR TH4-0', color: '#ffcc33' },
     { kind: 'glyphe', sentence: 0, color: '#9aa4b0' },
+    // v3.1 : fragment de la fréquence du Conseil de la Charte (quête de l'antenne)
+    { kind: 'corpo', text: 'CHARTE — ALERTE : 3 1 · · ·', color: '#7df9ff', floors: [2, 25], quete: true, fragment: 1 },
+    { kind: 'corpo', text: 'CHARTE — ALERTE : 3 1 · · ·', color: '#7df9ff', floors: [2, 25], quete: true, fragment: 1 },
   ],
   colonie: [
     { kind: 'corpo', text: 'AUBE-GRISE — CONCESSION 12', color: CORP },
@@ -90,6 +97,9 @@ export const INSCRIPTIONS: Record<ZoneId, InscriptionDef[]> = {
     { kind: 'glyphe', sentence: 3, color: '#f0d9a0' },
     { kind: 'glyphe', sentence: 4, color: '#f0d9a0' },
     { kind: 'glyphe', sentence: 5, color: '#f0d9a0' },
+    // v3.1 : fragment de la fréquence (quête de l'antenne)
+    { kind: 'graffiti', text: 'POUR APPELER DEHORS : LE SIX D\'ABORD', color: '#7df9ff', floors: [2, 25], quete: true, fragment: 3 },
+    { kind: 'graffiti', text: 'POUR APPELER DEHORS : LE SIX D\'ABORD', color: '#7df9ff', floors: [2, 25], quete: true, fragment: 3 },
   ],
   // v3.0 : graffitis d'opérateurs passés avant, consignes de la Corporation, glyphes bâtisseurs rejoués
   puits: [

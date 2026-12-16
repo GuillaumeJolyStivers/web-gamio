@@ -308,7 +308,7 @@ function tex(style: Style, part: 'body' | 'dark' | 'trim'): THREE.Texture {
 // ---------------------------------------------------------------- Puits (v3.0) : les Lus
 
 /** Zone d'origine de chaque Lu (souvenir recopié) ; les quatre « Répliques lues » prennent une classe. */
-const LU_SOURCE: Record<Exclude<EnemyKind, 'boss'>, ZoneId | ClassId> = {
+const LU_SOURCE: Record<Exclude<EnemyKind, 'boss'>, ZoneId | Exclude<ClassId, 'commando'>> = {
   rusher: 'colonie', flyer: 'station', shielder: 'station', charger: 'colonie', swarm: 'colonie',
   kamikaze: 'ruche', leaper: 'ruche', healer: 'ruche', mortar: 'cite', cloaker: 'cite', splitter: 'cite',
   gunner: 'sentinelle', sniper: 'spectre', summoner: 'ingenieur', heavy: 'juggernaut',

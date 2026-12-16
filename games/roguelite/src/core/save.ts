@@ -56,6 +56,8 @@ export interface Settings {
   invertY: boolean;
   shake: number; // 0..1
   reduceFlashes: boolean;
+  /** Parasites de l'interface liés à la contamination (absent = activés). */
+  hudGlitch?: boolean;
   visibleShots: boolean;
   aimAssist: number; // 0..1, tactile
   threats: boolean;
@@ -207,7 +209,7 @@ function defaultMeta(): MetaSave {
   const cls = (): ClassProgress => ({ level: 1, xp: 0, ranks: {}, spec: -1 });
   return {
     v: 1,
-    classes: { sentinelle: cls(), spectre: cls(), ingenieur: cls(), juggernaut: cls() },
+    classes: { sentinelle: cls(), spectre: cls(), ingenieur: cls(), juggernaut: cls(), commando: cls() },
     artifacts: {},
     cores: 0,
     unlocked: ['station'],

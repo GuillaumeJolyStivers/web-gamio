@@ -11,9 +11,13 @@
     <canvas id="game"></canvas>
 
     <div id="hud" class="hidden">
+      <div id="visor" aria-hidden="true"><i class="vc tl"></i><i class="vc tr"></i><i class="vc bl"></i><i class="vc br"></i><b class="vscan"></b></div>
       <div id="vignette"></div>
-      <div id="hurtdir"></div>
-      <div id="crosshair"><i></i><i></i><i></i><i></i><b id="hitmarker"></b></div>
+      <div id="lowvig"></div>
+      <div id="hurtring"></div>
+      <div id="marks"></div>
+      <div id="compass" aria-hidden="true"><div id="cmpstrip"></div><i id="cmpmid"></i><b id="cmphead">000</b></div>
+      <div id="crosshair"><i></i><i></i><i></i><i></i><b id="hitmarker"><u></u></b></div>
       <div id="scope-ov" aria-hidden="true"><span class="sc-h"></span><span class="sc-v"></span><span class="sc-dot"></span></div>
       <div id="dmgnums"></div>
       <div id="topleft">
@@ -31,18 +35,25 @@
         <div id="hudtime">00:00</div>
       </div>
       <div id="bottomleft">
-        <div class="hbar shield"><div id="shieldfill"></div><span id="shieldtext"></span></div>
-        <div class="hbar hp"><div id="hpghost"></div><div id="hpfill"></div><span id="hptext"></span></div>
+        <div class="hbar shield"><div id="shieldghost"></div><div id="shieldfill"></div><em class="lbl">BCL</em><span id="shieldtext"></span></div>
+        <div class="hbar hp"><div id="hpghost"></div><div id="hpfill"></div><em class="lbl">PV</em><span id="hptext"></span></div>
         <div id="implantbar"></div>
       </div>
       <div id="bottomright">
-        <div id="ability"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="bg"/><circle id="abilityring" cx="20" cy="20" r="17" class="fg"/></svg><span id="abilitykey">E</span><small id="abilityname"></small></div>
-        <div id="ammo"><b id="ammocount">0</b><span id="ammomax">/0</span><small id="weaponname"></small><small id="otherweapon"></small><small id="grenades" title="Grenades"></small></div>
+        <div id="ability"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="bg"/><circle id="abilityring" cx="20" cy="20" r="17" class="fg"/></svg><span id="abilitykey">E</span><em id="abilitycd"></em><small id="abilityname"></small></div>
+        <div id="ammo">
+          <div id="ammomain"><b id="ammocount">0</b><span id="ammomax">/0</span></div>
+          <div id="reloadbar"><i></i></div>
+          <div id="akimbo" class="hidden"><div class="ak l"><em>G</em><div><i></i></div><b></b></div><div class="ak r"><em>D</em><div><i></i></div><b></b></div></div>
+          <small id="ammohint"></small>
+          <small id="weaponname"></small><small id="otherweapon"></small><small id="grenades" title="Grenades"></small>
+        </div>
       </div>
       <div id="notify"></div>
       <div id="prompt"></div>
       <div id="waypoint"><i></i><span></span></div>
       <div id="banner"></div>
+      <div id="hudglitch" aria-hidden="true"><i></i><i></i><i></i></div>
       <div id="bigmapwrap" class="hidden">
         <div id="bigmaphead"><b>CARTE</b><span id="bigmapzone"></span><button id="b-mapclose" type="button">✕</button></div>
         <canvas id="bigmap" width="720" height="720"></canvas>

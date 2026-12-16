@@ -1,6 +1,6 @@
 // v3.1 étape 2 — Armurerie : accessoires des armes de classe.
 //
-// Chaque arme de classe (arme de départ et arme alternative des quatre classes) a des emplacements :
+// Chaque arme de classe (arme de départ et arme alternative des cinq classes ; Commando : montage identique sur ses deux armes, sans viseur) a des emplacements :
 // - armes à feu : viseur, canon, poignée, crosse, chargeur ;
 // - armes de mêlée (Juggernaut) : tête, manche, vérins.
 // Chaque emplacement reçoit une pièce : « d'origine » (aucun effet, le modèle d'origine de l'arme) ou un
@@ -104,7 +104,11 @@ export interface ArmorySave {
 export const emptyArmory = (): ArmorySave => ({ owned: [], fit: {} });
 
 export const familyOf = (w: WeaponDef): ModFamily => (w.kind === 'melee' ? 'melee' : 'gun');
-export const slotsFor = (w: WeaponDef): ModSlot[] => (familyOf(w) === 'melee' ? MELEE_SLOTS : GUN_SLOTS);
+/**
+ * Emplacements d'une arme. Akimbo (Commando) : pas de viseur (pas de visée à la mire, le clic droit est le
+ * tir croisé) ; les autres pièces se montent sur les deux armes, identiques.
+ */
+export const slotsFor = (w: WeaponDef): ModSlot[] => (familyOf(w) === 'melee' ? MELEE_SLOTS : w.akimbo ? GUN_SLOTS.filter(s => s !== 'viseur') : GUN_SLOTS);
 export const partsFor = (slot: ModSlot) => MOD_PARTS.filter(p => p.slot === slot);
 
 /** L'arme d'origine a-t-elle une lunette ? (Aiguille du Spectre) */

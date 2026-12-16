@@ -1,8 +1,15 @@
 import { CELL, Cell, type Level } from '../world/levelgen';
 import { formatTime } from '../core/progression';
 import { implantById, RARITY_COLORS } from '../data/implants';
+import { HudFx } from './hudfx';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/** Réglages lus par le HUD (sous-ensemble de Settings, tous optionnels). */
+export interface HudSettings { reduceFlashes?: boolean; hudGlitch?: boolean }
+
+const GREN_PIPS = 6;
+const HURT_POOL = 6;
 
 export class Hud {
   root = $('hud');
@@ -10,15 +17,26 @@ export class Hud {
   private hpGhost = $('hpghost');
   private hpText = $('hptext');
   private shieldFill = $('shieldfill');
+  private shieldGhost = $('shieldghost');
   private shieldText = $('shieldtext');
   private shieldBar = this.shieldFill.parentElement!;
+  private bottomLeft = $('bottomleft');
   private ammoCount = $('ammocount');
   private ammoMax = $('ammomax');
+  private ammoBox = $('ammo');
+  private ammoHint = $('ammohint');
+  private reloadBar = $('reloadbar');
+  private reloadFill = this.reloadBar.firstElementChild as HTMLElement;
+  private akBox = $('akimbo');
+  private akFill = [...this.akBox.querySelectorAll<HTMLElement>('.ak > div > i')];
+  private akNum = [...this.akBox.querySelectorAll<HTMLElement>('.ak > b')];
   private weaponName = $('weaponname');
   private otherWeapon = $('otherweapon');
   private grenadeEl = $('grenades');
+  private grenPips: HTMLElement[] = [];
   private abilityRing = $('abilityring') as unknown as SVGCircleElement;
   private abilityName = $('abilityname');
+  private abilityCd = $('abilitycd');
   private ability = $('ability');
   private tAbility = $('t-ability');
   private zoneLabel = $('zonelabel');
@@ -26,8 +44,13 @@ export class Hud {
   private coreCount = $('corecount');
   private time = $('hudtime');
   private vignette = $('vignette');
-  private hurtdir = $('hurtdir');
+  private lowVig = $('lowvig');
+  private hurtRing = $('hurtring');
+  private hurtEls: HTMLElement[] = [];
+  private hurtAng: number[] = [];
+  private hurtEnd: number[] = [];
   private hitmarker = $('hitmarker');
+  private hitRing = this.hitmarker.firstElementChild as HTMLElement;
   private crosshair = $('crosshair');
   private bossbar = $('bossbar');
   private bossname = $('bossname');
@@ -41,19 +64,78 @@ export class Hud {
   bigmapWrap = $('bigmapwrap');
   private bm = this.bigmap.getContext('2d')!;
   private ghostHp = 1;
+  private ghostHold = 0;
+  private ghostSh = 1;
+  private shHold = 0;
+  private lastShield = 0;
+  private lastHpR = 1;
   private hurtA = 0;
-  private hitT = 0;
+  private lastVig = -1;
   private bannerT = 0;
+  private rlMax = 0;
   private lastText: Record<string, string> = {};
+  private lastNum: Record<string, number> = {};
+  private lowState = 0;
+  private abilityWasReady = true;
+  /** Réglages du joueur (branchés par le jeu) : coupe les effets de glitch / limite les flashs. */
+  settings: HudSettings = {};
+  fx: HudFx;
+
+  constructor() {
+    for (let k = 0; k < GREN_PIPS; k++) {
+      const p = document.createElement('i');
+      p.className = 'gp';
+      this.grenadeEl.appendChild(p);
+      this.grenPips.push(p);
+    }
+    for (let k = 0; k < HURT_POOL; k++) {
+      const h = document.createElement('div');
+      h.className = 'hd';
+      h.appendChild(document.createElement('i'));
+      this.hurtRing.appendChild(h);
+      this.hurtEls.push(h);
+      this.hurtAng.push(0);
+      this.hurtEnd.push(0);
+    }
+    const sizeRing = () => this.hurtRing.style.setProperty('--hr', `${Math.round(Math.max(90, Math.min(190, Math.min(innerWidth, innerHeight) * 0.24)))}px`);
+    sizeRing();
+    addEventListener('resize', sizeRing);
+    this.fx = new HudFx(this.root, () => this.settings);
+  }
 
   show(v: boolean) {
     this.root.classList.toggle('hidden', !v);
+    if (v) {
+      // animation d'apparition de la visière (coins, barres)
+      this.root.classList.remove('boot');
+      void this.root.offsetWidth;
+      this.root.classList.add('boot');
+      this.ghostHp = this.ghostSh = 1;
+    }
   }
 
   private text(el: HTMLElement, key: string, v: string) {
     if (this.lastText[key] !== v) {
       this.lastText[key] = v;
       el.textContent = v;
+    }
+  }
+
+  /** Écrit un style seulement si la valeur (arrondie) a changé : pas de réécriture de style inutile par image. */
+  private scale(el: HTMLElement, key: string, r: number) {
+    const q = Math.round(Math.max(0, Math.min(1, r)) * 1000) / 1000;
+    if (this.lastNum[key] !== q) {
+      this.lastNum[key] = q;
+      el.style.transform = `scaleX(${q})`;
+    }
+  }
+
+  private flag(el: HTMLElement, key: string, cls: string, on: boolean) {
+    const k = `${key}:${cls}`;
+    const v = on ? 1 : 0;
+    if (this.lastNum[k] !== v) {
+      this.lastNum[k] = v;
+      el.classList.toggle(cls, on);
     }
   }
 
@@ -65,7 +147,16 @@ export class Hud {
   }
 
   setGrenades(n: number, max = 3) {
-    this.text(this.grenadeEl, 'gren', '●'.repeat(n) + '○'.repeat(Math.max(0, max - n)));
+    const m = Math.min(GREN_PIPS, max);
+    const key = `${n}/${m}`;
+    if (this.lastText.gren === key) return;
+    this.lastText.gren = key;
+    this.grenadeEl.title = `Grenades : ${n}/${max}`;
+    for (let k = 0; k < GREN_PIPS; k++) {
+      const p = this.grenPips[k];
+      p.style.display = k < m ? '' : 'none';
+      p.classList.toggle('on', k < n);
+    }
   }
 
   setObjective(t: string) {
@@ -86,75 +177,189 @@ export class Hud {
     }
   }
 
+  /** Niveau de contamination 0..1 (glitchs de l'interface) ; null = valeur de la partie. */
+  setContamination(v: number) {
+    this.fx.setLevel(v);
+  }
+
   update(dt: number, s: {
     hp: number; maxHp: number; shield: number; shieldMax: number;
     ammo: number; mag: number; reloading: number; ammoLabel?: string;
     weapon: string; reserve: number | null; other: string | null; grenades: number; grenadeMax: number;
     abilityReady: number; abilityActive: boolean;
     cores: number; time: number; lowHp: boolean;
+    /** Arme akimbo (Commando) : `mag` = total des deux chargeurs, deux jauges gauche / droite. */
+    akimbo?: boolean;
+    /** Secondes avant que la capacité soit prête. */
+    abilityLeft?: number;
   }) {
-    const hpR = Math.max(0, s.hp / s.maxHp);
-    this.hpFill.style.width = `${hpR * 100}%`;
-    this.ghostHp = Math.max(hpR, this.ghostHp - dt * 0.4);
-    this.hpGhost.style.width = `${this.ghostHp * 100}%`;
+    const reduce = !!this.settings.reduceFlashes;
+    // --- PV : barre + traînée de perte récente (maintenue 0,45 s puis résorbée)
+    const hpR = Math.max(0, Math.min(1, s.hp / s.maxHp));
+    if (hpR < this.lastHpR - 0.0005) this.ghostHold = 0.45;
+    this.lastHpR = hpR;
+    if (this.ghostHold > 0) this.ghostHold -= dt;
+    else this.ghostHp = Math.max(hpR, this.ghostHp - dt * 0.35);
+    if (hpR > this.ghostHp) this.ghostHp = hpR;
+    this.scale(this.hpFill, 'hp', hpR);
+    this.scale(this.hpGhost, 'hpg', this.ghostHp);
     this.text(this.hpText, 'hp', `${Math.ceil(s.hp)} / ${s.maxHp}`);
-    this.shieldBar.style.display = s.shieldMax > 0 ? '' : 'none';
-    if (s.shieldMax > 0) {
-      this.shieldFill.style.width = `${(s.shield / s.shieldMax) * 100}%`;
+    // --- bouclier
+    const hasShield = s.shieldMax > 0;
+    this.flag(this.shieldBar, 'sh', 'off', !hasShield);
+    if (hasShield) {
+      const shR = Math.max(0, Math.min(1, s.shield / s.shieldMax));
+      if (shR < this.lastNum.shR - 0.0005) this.shHold = 0.4;
+      this.lastNum.shR = shR;
+      if (this.shHold > 0) this.shHold -= dt;
+      else this.ghostSh = Math.max(shR, this.ghostSh - dt * 0.5);
+      if (shR > this.ghostSh) this.ghostSh = shR;
+      this.scale(this.shieldFill, 'shf', shR);
+      this.scale(this.shieldGhost, 'shg', this.ghostSh);
       this.text(this.shieldText, 'sh', `${Math.ceil(s.shield)}`);
+      if (this.lastShield > 0 && s.shield <= 0 && !reduce) this.shieldBar.animate([{ background: 'rgba(255,255,255,0.7)' }, { background: 'rgba(0,0,0,0.55)' }], { duration: 380 });
+      this.flag(this.shieldBar, 'shz', 'zero', s.shield <= 0);
+      this.lastShield = s.shield;
     }
-    // mêlée : pas de munitions ; rotor : secondes restantes
-    this.text(this.ammoCount, 'ammo', s.ammoLabel ?? (s.reloading > 0 ? '…' : String(s.ammo)));
-    this.text(this.ammoMax, 'mag', s.ammoLabel ? '' : s.reserve === null ? `/${s.mag}` : `/${s.reserve}`);
+    // PV bas : barre et visière clignotent (CSS), plus vite en dessous de 15 %
+    const lowState = hpR <= 0 ? 0 : hpR < 0.15 ? 2 : s.lowHp ? 1 : 0;
+    if (lowState !== this.lowState) {
+      this.lowState = lowState;
+      this.bottomLeft.classList.toggle('lowhp', lowState > 0);
+      this.bottomLeft.classList.toggle('crit', lowState > 1);
+      this.lowVig.classList.toggle('on', lowState > 0);
+      this.lowVig.classList.toggle('crit', lowState > 1);
+    }
+    // --- munitions
+    const melee = s.ammoLabel !== undefined;
+    const rel = s.reloading > 0;
+    if (rel && s.reloading > this.rlMax) this.rlMax = s.reloading;
+    if (!rel) this.rlMax = 0;
+    this.text(this.ammoCount, 'ammo', s.ammoLabel ?? (rel ? '…' : String(s.ammo)));
+    this.text(this.ammoMax, 'mag', melee ? '' : s.reserve === null ? `/${s.mag}` : `/${s.reserve}`);
     this.text(this.weaponName, 'weapon', s.weapon);
     this.text(this.otherWeapon, 'other', s.other ? `⇄ ${s.other}` : '');
     this.setGrenades(s.grenades, s.grenadeMax);
-    this.ammoCount.classList.toggle('low', !s.ammoLabel && s.ammo <= Math.ceil(s.mag * 0.25));
+    const low = !melee && s.ammo <= Math.ceil(s.mag * 0.25);
+    const empty = !melee && s.ammo <= 0;
+    this.flag(this.ammoCount, 'am', 'low', low);
+    this.flag(this.ammoCount, 'am', 'empty', empty);
+    this.flag(this.ammoBox, 'am', 'reloading', rel);
+    const noReserve = s.reserve !== null && s.reserve <= 0;
+    this.text(this.ammoHint, 'hint', rel ? 'RECHARGEMENT' : melee ? '' : low && noReserve ? (empty ? 'PLUS DE MUNITIONS' : 'RÉSERVE VIDE') : low ? (empty ? 'RECHARGER !' : 'CHARGEUR BAS') : '');
+    if (rel) this.scale(this.reloadFill, 'rl', 1 - s.reloading / Math.max(0.05, this.rlMax));
+    else this.scale(this.reloadFill, 'rl', 0);
+    // akimbo : deux jauges, `ammo` / `mag` sont les totaux des deux armes
+    const ak = !!s.akimbo && !melee;
+    this.flag(this.akBox, 'ak', 'hidden', !ak);
+    if (ak) {
+      const half = Math.max(1, s.mag / 2);
+      const l = Math.floor(s.ammo / 2);
+      const r = s.ammo - l;
+      this.scale(this.akFill[0], 'akl', l / half);
+      this.scale(this.akFill[1], 'akr', r / half);
+      this.text(this.akNum[0], 'akln', String(l));
+      this.text(this.akNum[1], 'akrn', String(r));
+    }
+    // --- capacité : anneau de recharge, secondes restantes, éclat quand elle redevient prête
     const C = 2 * Math.PI * 17;
-    this.abilityRing.style.strokeDasharray = `${C}`;
-    this.abilityRing.style.strokeDashoffset = `${C * (1 - s.abilityReady)}`;
-    this.ability.classList.toggle('ready', s.abilityReady >= 1);
-    this.ability.classList.toggle('active', s.abilityActive);
-    this.tAbility.style.setProperty('--cd', String(s.abilityReady));
-    this.tAbility.classList.toggle('ready', s.abilityReady >= 1);
+    if (this.lastNum.C !== C) {
+      this.lastNum.C = C;
+      this.abilityRing.style.strokeDasharray = `${C}`;
+    }
+    const ar = Math.round(Math.max(0, Math.min(1, s.abilityReady)) * 200) / 200;
+    if (this.lastNum.ab !== ar) {
+      this.lastNum.ab = ar;
+      this.abilityRing.style.strokeDashoffset = `${C * (1 - ar)}`;
+      this.tAbility.style.setProperty('--cd', String(ar));
+    }
+    const ready = s.abilityReady >= 1;
+    this.flag(this.ability, 'ab', 'ready', ready);
+    this.flag(this.ability, 'ab', 'active', s.abilityActive);
+    this.flag(this.tAbility, 'tab', 'ready', ready);
+    this.text(this.abilityCd, 'abcd', !ready && s.abilityLeft !== undefined && s.abilityLeft > 0 ? (s.abilityLeft >= 10 ? String(Math.ceil(s.abilityLeft)) : s.abilityLeft.toFixed(1)) : '');
+    if (ready && !this.abilityWasReady && !reduce) this.ability.animate([{ transform: 'scale(1.25)', filter: 'brightness(2)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 420, easing: 'ease-out' });
+    this.abilityWasReady = ready;
     this.text(this.coreCount, 'cores', String(s.cores));
     this.text(this.time, 'time', formatTime(s.time));
-    // vignette de dégâts
+    // --- vignette de dégâts (le clignotement PV bas est en CSS : #lowvig)
     this.hurtA = Math.max(0, this.hurtA - dt * 1.8);
-    const low = s.lowHp ? 0.35 + Math.sin(performance.now() / 200) * 0.1 : 0;
-    this.vignette.style.opacity = String(Math.min(1, this.hurtA + low));
-    this.hurtdir.style.opacity = String(Math.min(1, this.hurtA * 1.5));
-    if (this.hitT > 0) {
-      this.hitT -= dt;
-      if (this.hitT <= 0) this.hitmarker.className = '';
+    const vq = Math.round(Math.min(1, this.hurtA) * (reduce ? 0.5 : 1) * 50) / 50;
+    if (vq !== this.lastVig) {
+      this.lastVig = vq;
+      this.vignette.style.opacity = String(vq);
     }
     if (this.bannerT > 0) {
       this.bannerT -= dt;
       if (this.bannerT <= 0) this.bannerEl.classList.remove('show');
     }
+    this.fx.update(dt);
   }
 
+  /** Dégâts reçus : vignette + arc directionnel autour du réticule (angle relatif, 0 = devant, > 0 = à droite). */
   hurt(amount: number, angle: number | null) {
     this.hurtA = Math.min(1, this.hurtA + 0.25 + amount * 0.02);
-    if (angle !== null) this.hurtdir.style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
+    if (angle === null) return;
+    const now = performance.now();
+    // un arc déjà actif dans la même direction est relancé plutôt que dupliqué
+    let k = -1;
+    for (let i = 0; i < HURT_POOL; i++) {
+      if (this.hurtEnd[i] > now) {
+        const d = Math.abs(Math.atan2(Math.sin(angle - this.hurtAng[i]), Math.cos(angle - this.hurtAng[i])));
+        if (d < 0.35) { k = i; break; }
+      }
+    }
+    if (k < 0) {
+      k = 0;
+      let best = Infinity;
+      for (let i = 0; i < HURT_POOL; i++) {
+        if (this.hurtEnd[i] < best) { best = this.hurtEnd[i]; k = i; }
+      }
+    }
+    const el = this.hurtEls[k];
+    const big = Math.min(1, amount / 25);
+    el.style.transform = `rotate(${angle}rad) translateY(calc(var(--hr) * -1))`;
+    (el.firstElementChild as HTMLElement).style.setProperty('--w', `${Math.round(70 + big * 70)}px`);
+    const dur = 700 + big * 700;
+    this.hurtAng[k] = angle;
+    this.hurtEnd[k] = now + dur;
+    el.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.35 }, { opacity: 0 }], { duration: dur, easing: 'ease-out' });
   }
 
   hit(kind: 'hit' | 'crit' | 'kill') {
-    this.hitmarker.className = '';
-    void this.hitmarker.offsetWidth;
+    const reduce = !!this.settings.reduceFlashes;
     this.hitmarker.className = kind;
-    this.hitT = kind === 'kill' ? 0.25 : 0.12;
+    const d = kind === 'kill' ? 320 : kind === 'crit' ? 220 : 140;
+    this.hitmarker.getAnimations().forEach(a => a.cancel());
+    this.hitmarker.animate(
+      kind === 'kill' && !reduce
+        ? [{ opacity: 1, transform: 'scale(1.5) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.1) rotate(8deg)', offset: 0.4 }, { opacity: 0, transform: 'scale(0.9) rotate(15deg)' }]
+        : [{ opacity: 1, transform: `scale(${reduce ? 1 : 0.7})` }, { opacity: 0, transform: `scale(${reduce ? 1 : 1.15})` }],
+      { duration: d, easing: 'ease-out' },
+    );
+    if (kind !== 'hit' && !reduce) {
+      this.hitRing.getAnimations().forEach(a => a.cancel());
+      this.hitRing.animate([{ opacity: 0.9, transform: 'scale(0.4)' }, { opacity: 0, transform: `scale(${kind === 'kill' ? 2.4 : 1.7})` }], { duration: d + 80, easing: 'ease-out' });
+    }
   }
 
   spread(v: number) {
-    this.crosshair.style.setProperty('--spread', `${6 + v}px`);
+    const q = Math.round(6 + v);
+    if (this.lastNum.spread !== q) {
+      this.lastNum.spread = q;
+      this.crosshair.style.setProperty('--spread', `${q}px`);
+    }
   }
 
   boss(name: string | null, ratio = 1) {
     this.bossbar.classList.toggle('hidden', name === null);
     if (name !== null) {
       this.text(this.bossname, 'boss', name);
-      this.bossfill.style.width = `${Math.max(0, ratio) * 100}%`;
+      const q = Math.round(Math.max(0, ratio) * 1000) / 1000;
+      if (this.lastNum.boss !== q) {
+        this.lastNum.boss = q;
+        this.bossfill.style.transform = `scaleX(${q})`;
+      }
     }
   }
 

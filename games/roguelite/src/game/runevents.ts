@@ -14,6 +14,8 @@ import { keyName } from '../ui/keys';
 import { TITAN_LORE, titanKey } from '../data/titan';
 import { DEFAULT_OUTFIT } from '../data/outfits';
 import { buildAvatar } from './avatar';
+import { PIECES, buildPieceModel, pieceForZone, type PieceId } from './antenne';
+import { feature } from '../core/features';
 
 // Contenu de la run sans fin : salles spéciales, événements d'étage, objectifs secondaires,
 // paliers, téléporteurs et balise de l'ascenseur.
@@ -48,7 +50,9 @@ export function planFloor(seed: number, floor: number, zone: ZoneId): FloorPlan 
 }
 
 interface Interactable {
-  kind: SpecialKind | 'teleport' | 'wreck';
+  kind: SpecialKind | 'teleport' | 'wreck' | 'piece';
+  /** v3.1 : pièce de l'antenne pirate (kind « piece »). */
+  piece?: PieceId;
   x: number;
   z: number;
   group: THREE.Group;
@@ -62,7 +66,8 @@ const LABELS: Record<SpecialKind, string> = {
   altar: 'Approcher de l\'autel',
   terminal: 'Lire le terminal',
 };
-const COLORS: Record<SpecialKind | 'teleport' | 'wreck', number> = {
+const COLORS: Record<SpecialKind | 'teleport' | 'wreck' | 'piece', number> = {
+  piece: 0x7dffd0,
   wreck: 0xff6b3d,
   shop: 0xffd166,
   challenge: 0xff3355,
@@ -77,6 +82,7 @@ export class RunEvents {
   offers: ShopOffer[] = [];
   private near: Interactable | null = null;
   private tpCooldown = 0;
+  private pieceHint = false;
   private toxicT = 0;
   beacon = false;
   dataFound = 0;
@@ -104,6 +110,7 @@ export class RunEvents {
     this.items = [];
     this.offers = [];
     this.near = null;
+    this.pieceHint = false;
     this.beacon = false;
     this.dataFound = 0;
     this.dataTotal = 0;
@@ -129,6 +136,15 @@ export class RunEvents {
       if (rng.chance(0.4)) {
         const spot = this.wreckSpot(rng);
         if (spot) this.items.push(this.buildWreck(spot.x, spot.z, spot.ry));
+      }
+    }
+    // v3.1, étape 6 : pièce de l'antenne pirate de Pell (quête lancée), même tirage pour toute l'équipe
+    const piece = feature('v3') && f >= 3 && f % BOSS_EVERY !== 0 ? pieceForZone(g.meta, run.zone) : null;
+    if (piece) {
+      const rng = new Rng(hashSeed(run.seed, f, 'antenne', piece.id));
+      if (rng.chance(0.4)) {
+        const spot = this.farSpot(rng);
+        if (spot) this.items.push(this.buildPiece(piece.id, spot.x, spot.z, spot.ry));
       }
     }
     // modificateurs d'étage appliqués aux ennemis
@@ -276,6 +292,39 @@ export class RunEvents {
     return spots.length ? rng.pick(spots) : null;
   }
 
+  /** Emplacement d'une pièce d'antenne : contre un mur d'une des trois salles les plus reculées (hors départ, sortie, salles spéciales). */
+  private farSpot(rng: Rng): { x: number; z: number; ry: number } | null {
+    const lvl = this.g.level!;
+    const far = (r: { x: number; y: number; w: number; h: number }) => Math.hypot((r.x + r.w / 2) * CELL - lvl.start.x, (r.y + r.h / 2) * CELL - lvl.start.z);
+    const rooms = lvl.rooms
+      .filter(r => (r.type === 'combat' || r.type === 'loot') && r.w >= 3 && r.h >= 3)
+      .filter(r => !lvl.specials.some(sp => Math.hypot(sp.x - (r.x + r.w / 2) * CELL, sp.z - (r.y + r.h / 2) * CELL) < 6))
+      .sort((a, b) => far(b) - far(a))
+      .slice(0, 3);
+    if (!rooms.length) return null;
+    const r = rng.pick(rooms);
+    const spots: { x: number; z: number; ry: number }[] = [];
+    for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) {
+      if (cellAt(lvl, i, j) !== Cell.Floor) continue;
+      const walls: [number, number, number][] = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];
+      for (const [di, dj, ry] of walls) {
+        if (cellAt(lvl, i + di, j + dj) === Cell.Wall) spots.push({ x: (i + 0.5 + di * 0.3) * CELL, z: (j + 0.5 + dj * 0.3) * CELL, ry });
+      }
+    }
+    return spots.length ? rng.pick(spots) : null;
+  }
+
+  /** Pièce de l'antenne pirate : posée contre un mur, brille faiblement (net seulement de près). */
+  private buildPiece(piece: PieceId, x: number, z: number, ry: number): Interactable {
+    const g = new THREE.Group();
+    const m = buildPieceModel(piece, COLORS.piece);
+    g.add(m.group);
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    this.g.scene.add(g);
+    return { kind: 'piece', piece, x, z, group: g, used: false, glow: m.glow };
+  }
+
   /** Armure Titan vide, agenouillée, couverte de tissu séché. */
   private buildWreck(x: number, z: number, ry: number): Interactable {
     const g = new THREE.Group();
@@ -420,6 +469,8 @@ export class RunEvents {
       const isNew = g.unlockTitan('epave');
       g.openOverlay();
       g.events.onTerminal(t.title, t.text, isNew, () => g.closeOverlay(), 'PROGRAMME TITAN // diagnostic de bord · ajouté au codex');
+    } else if (it.kind === 'piece' && it.piece) {
+      this.takePiece(it);
     } else if (it.kind === 'terminal') {
       it.used = true;
       it.glow.color.setHex(0x0a3040);
@@ -457,6 +508,38 @@ export class RunEvents {
       g.hud.banner('DÉFI', 'Survivez à trois vagues', 2);
       audio.play('boss', 0.5);
       this.nextWave();
+    }
+  }
+
+  /** Ramasse une pièce d'antenne : enregistrée tout de suite (pas besoin d'extraction). La bobine de la Ruche réveille sa garde. */
+  private takePiece(it: Interactable) {
+    const g = this.g;
+    const run = g.run!;
+    const def = PIECES.find(p => p.id === it.piece)!;
+    it.used = true;
+    g.scene.remove(it.group);
+    g.meta.story.flags[`antenne:p${def.id}`] = Date.now();
+    saveMeta(g.meta);
+    audio.play('artifact', 0.8);
+    g.hud.banner('PIÈCE D\'ANTENNE', def.name, 2.4);
+    g.hud.transmit('Pell', def.id === 2
+      ? 'C\'est elle ! Prends-la et pars : ce qui dormait avec va se réveiller.'
+      : def.id === 1 ? 'Ça, c\'est une vraie parabole. Garde-la en vie jusqu\'au Berceau, je m\'occupe du reste.' : 'Un cristal bâtisseur. Il tiendra la voix à travers la roche. Rapporte-le-moi.', '#ffc27a', 6);
+    if (def.id === 2 && !g.coop.isGuest) {
+      // mini-rencontre : la garde du cocon surgit autour de la bobine
+      const rng = new Rng(hashSeed(run.seed, run.floor, 'antenne-garde'));
+      const kinds: EnemyKind[] = ['rusher', 'gunner', 'flyer', 'heavy'];
+      const n = 4 + Math.floor(run.floor / 6);
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + rng.range(0, 0.6);
+        const d = rng.range(5, 9);
+        const x = it.x + Math.cos(a) * d;
+        const z = it.z + Math.sin(a) * d;
+        const c = worldToCell(x, z);
+        if (cellAt(g.level!, c.i, c.j) !== Cell.Floor) continue;
+        g.spawnEnemy(kinds[k % (run.floor >= 8 ? 4 : 3)], x, z, k === 0);
+      }
+      g.hud.notify('<b>Le cocon se déchire</b> : sa garde se réveille', '#ff3355', 4);
     }
   }
 
@@ -523,6 +606,17 @@ export class RunEvents {
       const mk = this.marked.model.root.getObjectByName('mark');
       if (mk) mk.rotation.y += dt * 3;
     }
+    // pièce d'antenne : un signal faible de loin, net de près
+    for (const it of this.items) {
+      if (it.kind !== 'piece' || it.used) continue;
+      const d = Math.hypot(p.pos.x - it.x, p.pos.z - it.z);
+      const k = Math.max(0.12, Math.min(1, 1.15 - d / 16));
+      it.glow.color.setHex(COLORS.piece).multiplyScalar(k);
+      if (d < 26 && !this.pieceHint && it.piece) {
+        this.pieceHint = true;
+        g.hud.notify('<b>Signal faible</b> : quelque chose émet, au loin', '#7dffd0', 4);
+      }
+    }
     // proximité / invite d'interaction
     this.near = null;
     for (const it of this.items) {
@@ -534,7 +628,7 @@ export class RunEvents {
     if (mis) this.near = null;
     const zip = !this.near && !hub && !mis && !g.zip.ride ? g.zip.padNear(p.pos.x, p.pos.z) : null;
     const wpk = !this.near && !hub && !zip && g.arsenal.secondary ? g.loot.nearWeapon() : null;
-    const label = hub ? hub.label : mis ? mis.label : this.near ? (this.near.kind === 'wreck' ? 'Examiner l\'armure Titan' : LABELS[this.near.kind as SpecialKind]) : zip ? 'S\'accrocher à la tyrolienne' : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
+    const label = hub ? hub.label : mis ? mis.label : this.near ? (this.near.kind === 'wreck' ? 'Examiner l\'armure Titan' : this.near.kind === 'piece' ? `Prendre : ${PIECES.find(x => x.id === this.near!.piece)?.name ?? 'la pièce'}` : LABELS[this.near.kind as SpecialKind]) : zip ? 'S\'accrocher à la tyrolienne' : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
     if (label) {
       const key = g.input.touchMode ? '' : `<kbd>${keyName(g.meta.settings.keys.interact)}</kbd> `;
       this.promptEl.innerHTML = `${key}${label}`;

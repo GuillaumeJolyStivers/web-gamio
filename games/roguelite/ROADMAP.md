@@ -824,12 +824,20 @@ Version courte de corrections, après des parties sur la 3.0.
    seuil au stade brut 2, retour à l'origine à Confinement total ; répliques de changement (Pell, Varn,
    Intendance) au réveil suivant. Vérifié : chaque état en plans large et serré, réveil et prologue avec
    l'armure, aucune erreur console. À relire avec la révision du lore (point B1 : les pilotes Titan).
-6. [ ] **Fin secrète : sauver Pell** : une troisième fin, cachée, qui permet de sauver Pell. Elle s'obtient en
+6. [x] **Fin secrète : sauver Pell** : une troisième fin, cachée, qui permet de sauver Pell. Elle s'obtient en
    mettant en place une antenne pirate pour contacter les autorités qui régulent la Corporation, et leur
    révéler ses agissements avec la Dérive. Piste de départ retenue par l'utilisateur : la puce de Pell
    « sauvegarde — au cas où » (vue dans son tiroir à la fin « Le bien commun »). Détails et conditions
    d'accès à définir avec l'utilisateur au lancement de l'étape (cohérence à vérifier avec la révision du
    lore de l'étape 4).
+   *Fait* (voir DESIGN.md, « La fin secrète ») : la puce de Pell se joue après la séance 3 du laboratoire ; trois
+   pièces d'antenne en run (parabole en Colonie, bobine en Ruche avec embuscade, cristal en Cité), quatre
+   fragments de la fréquence dans des inscriptions et des échos (Station, Colonie, Cité, Puits), mât monté au
+   fil des pièces dans la coursive du Berceau, console à cinq cadrans (clavier, tactile, manette), troisième
+   option à la finale (hôte ou vote en coopération), fin « La Charte » avec son prix (Sand reste sous garde,
+   le Conseil « conserve »), entrées de chronique, deux succès, raccourcis de l'atelier de test. Testé
+   (Playwright) : quête complète, fins existantes inchangées, finale en coopération (choix de l'hôte et vote à
+   trois), ancienne sauvegarde, 0 erreur.
 7. [ ] **Doublage intégral** : toutes les répliques doublées (scènes, dialogues du Berceau, transmissions,
    hôtes, Sand et le Cortex, Intendance, échos, retours de mort…), une voix par personnage. À trancher au
    lancement : la source des voix (voix de synthèse générées à l'avance et livrées en fichiers audio, voix du
@@ -854,11 +862,15 @@ Version courte de corrections, après des parties sur la 3.0.
     Mesures (Spectre, graine fixe) : slide-jump 14,7 → 10,1 avant, 15,5 constant après ; caisses franchies
     32/39 → 39/39 ; aucune chute sous le sol ; bot sans régression. Pas de pente dans le jeu : « la glissade
     se prolonge en pente » est remplacé par l'élan conservé à la réception.
-11. [ ] **Nouvelle classe : le Commando** : cinquième classe, armée de deux pistolets-mitrailleurs tenus en akimbo
+11. [x] **Nouvelle classe : le Commando** : cinquième classe, armée de deux pistolets-mitrailleurs tenus en akimbo
     (une arme dans chaque main). À définir au lancement : capacité, arbre de compétences et spécialisations,
     arme alternative, tenue et carrure au vestiaire, place dans le lore (origine, codex), équilibrage par
     palier (bot), synchronisation en coopération. Liens : accessoires des deux armes (étape 2), maniement à
     deux mains visible en vue subjective et sur l'avatar (étape 3), HUD des deux chargeurs (étape 9).
+    *Fait (logique ; le rendu des deux armes est fait par l'agent viewmodel/avatar)* : voir DESIGN.md, section
+    Classes. Jumeaux Rafale-2 (smg, akimbo, tir alterné), clic droit = tir croisé (pas de visée), capacité
+    Surrégime, spés Acrobate / Tempête (36 nœuds), armurerie sans viseur, tenue, succès. Bot station:10 :
+    boss en 84 s (Sentinelle 168 s), colonie:10 : 104-111 s (Sentinelle 87 s, Spectre 82 s).
 12. [ ] **Musique bien plus dynamique** : des musiques qui réagissent davantage à l'action. Pistes à valider au
     lancement : couches qui entrent et sortent selon l'intensité du combat (nombre d'ennemis, PV, élites),
     montées et transitions calées sur la mesure, thèmes propres aux boss et à leurs phases, accents sur

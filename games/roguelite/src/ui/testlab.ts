@@ -19,8 +19,10 @@ import { SCENES } from '../data/scenes';
 import { IMPLANTS } from '../data/implants';
 import { MOD_PARTS, emptyArmory } from '../data/weaponMods';
 import { audio } from '../core/audio';
+import { music } from '../core/music';
 import { buyNode } from '../core/progression';
 import { worldToCell } from '../world/levelgen';
+import { buildAvatar, type AvatarModel } from '../game/avatar';
 import PALIERS from '../data/paliers.json';
 
 type Palier = { level: number; artifacts: number; cores: number };
@@ -136,7 +138,38 @@ const PRESETS: Preset[] = [
   })),
   { id: 'fin:consigne', label: 'Fin « La consigne » choisie (scène au prochain réveil)', apply: m => endPreset(m, 'consigne') },
   { id: 'fin:bien', label: 'Fin « Le bien commun » choisie (scène au prochain réveil)', apply: m => endPreset(m, 'bien') },
+  // v3.1, étape 6 : la fin secrète « sauver Pell »
+  { id: 'antenne:puce', label: 'Antenne : séance 3 vue, la puce de Pell se joue au prochain réveil', apply: m => antennePreset(m, 'puce') },
+  { id: 'antenne:quete', label: 'Antenne : quête lancée, aucune pièce, aucun fragment', apply: m => antennePreset(m, 'quete') },
+  { id: 'antenne:montee', label: 'Antenne : 3 pièces montées, fréquence à trouver (fragments relevés)', apply: m => antennePreset(m, 'montee') },
+  { id: 'fin:secrete', label: 'Fin secrète : tout prêt (antenne montée, fréquence réglée) — puis « Aller à la finale »', apply: m => antennePreset(m, 'prete') },
 ];
+
+/** Fin secrète : états de la quête de l'antenne pirate (labo complet, séance 3 vue). */
+function antennePreset(m: MetaSave, etat: 'puce' | 'quete' | 'montee' | 'prete') {
+  unlockTo(m, 'puits');
+  for (const r of RESEARCH) m.story.flags[laboFlag(r.id)] = m.story.flags[laboFlag(r.id)] || 1;
+  for (const s of ['labo:seance1', 'labo:seance2', 'labo:seance3']) if (!m.story.scenes.includes(s)) m.story.scenes.push(s);
+  const f = m.story.flags;
+  for (const k of Object.keys(f)) if (k.startsWith('antenne:') || k.startsWith('freq:')) delete f[k];
+  m.story.echoes = m.story.echoes.filter(e => e !== 'colonie:appel' && e !== 'puits:r0001');
+  m.story.scenes = m.story.scenes.filter(s => s !== 'antenne:puce' && s !== 'fin:secrete');
+  delete f['fin:secrete'];
+  if (etat === 'puce') return;
+  f['antenne:quete'] = Date.now();
+  m.story.scenes.push('antenne:puce');
+  if (etat === 'quete') return;
+  revealFragments(m);
+  for (const n of [1, 2, 3]) f[`antenne:p${n}`] = Date.now();
+  if (etat === 'prete') f['antenne:freq'] = Date.now();
+}
+
+/** Les quatre fragments de la fréquence (inscriptions et échos) comme relevés. */
+function revealFragments(m: MetaSave) {
+  m.story.flags['freq:1'] = Date.now();
+  m.story.flags['freq:3'] = Date.now();
+  for (const e of ['colonie:appel', 'puits:r0001']) if (!m.story.echoes.includes(e)) m.story.echoes.push(e);
+}
 
 function endPreset(m: MetaSave, e: 'consigne' | 'bien') {
   unlockTo(m, 'puits');
@@ -283,6 +316,21 @@ export function initTestLab(g: Game, menus: Menus) {
   const kill = (e: (typeof g.enemies)[number]) => g.combat.applyDamage(e, e.hp * 1000 + 1e6, false, false, e.pos.clone(), null, 0);
   const sand = () => (g.boss?.bossDef?.id === 'sand' ? g.boss : null);
 
+  const FAKE_KINDS = ['rifle', 'shotgun', 'rail', 'plasma', 'launcher', 'minigun', 'smg', 'smg+', 'melee'];
+  let fakeAlly: { model: AvatarModel; t: number; kind: number; raf: number; last: number; paused?: boolean } | null = null;
+  const setFakeWeapon = () => {
+    if (!fakeAlly) return;
+    const k = FAKE_KINDS[fakeAlly.kind];
+    fakeAlly.model.setWeapon(k.replace('+', ''), k.endsWith('+'));
+    toast(`allié factice : ${k === 'smg+' ? 'smg akimbo' : k}`);
+  };
+  const stopFakeAlly = (gg: Game) => {
+    if (!fakeAlly) return;
+    cancelAnimationFrame(fakeAlly.raf);
+    gg.scene.remove(fakeAlly.model.root);
+    fakeAlly.model.dispose();
+    fakeAlly = null;
+  };
   const actions: Record<string, () => void> = {
     launch,
     god: () => {
@@ -295,6 +343,46 @@ export function initTestLab(g: Game, menus: Menus) {
     'speed:1': () => (testCheats.speed = 1),
     'speed:2': () => (testCheats.speed = 2),
     'speed:4': () => (testCheats.speed = 4),
+    // --- HUD (v3.1, étape 9)
+    'glitch:0': () => hudGlitch(0),
+    'glitch:50': () => hudGlitch(0.5),
+    'glitch:100': () => hudGlitch(1),
+    'glitch:auto': () => {
+      g.hud.fx.force(null);
+      toast('parasites : niveau de la partie');
+    },
+    hurtdir: () => {
+      // quatre directions autour du réticule (devant, droite, derrière, gauche), puis une en diagonale
+      [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.7].forEach((a, k) => setTimeout(() => g.hud.hurt(8 + k * 4, a), k * 160));
+      toast('dégâts directionnels simulés');
+    },
+    lowhp: () => {
+      g.p.hp = Math.max(1, g.stats.maxHp * 0.22);
+      g.p.shield = 0;
+      toast('PV bas (22 %, bouclier à 0)');
+    },
+    critlow: () => {
+      g.p.hp = Math.max(1, g.stats.maxHp * 0.08);
+      toast('PV critiques (8 %)');
+    },
+    hitkinds: () => {
+      (['hit', 'crit', 'kill'] as const).forEach((k, i) => setTimeout(() => g.hud.hit(k), i * 450));
+    },
+    mate: () => {
+      if (g.hudMarks.fake.length) {
+        g.hudMarks.fake = [];
+        g.hud.root.querySelector('#team')?.classList.add('hidden');
+        return toast('coéquipiers factices retirés');
+      }
+      const fx = -Math.sin(g.p.yaw);
+      const fz = -Math.cos(g.p.yaw);
+      const at = (d: number, side: number) => ({ x: g.p.pos.x + fx * d - fz * side, z: g.p.pos.z + fz * d + fx * side, y: g.p.pos.y });
+      g.hudMarks.fake = [
+        { name: 'Vesper', color: '#7dffc4', ...at(14, 4), hp: 0.8, downed: false },
+        { name: 'Korr', color: '#ffb703', ...at(-9, -3), hp: 0.15, downed: true },
+      ];
+      toast('2 coéquipiers factices (un vivant, un à terre)');
+    },
     heal: () => {
       g.p.hp = g.stats.maxHp;
       g.p.shield = g.stats.shieldMax;
@@ -378,6 +466,41 @@ export function initTestLab(g: Game, menus: Menus) {
       if (g.run) g.loadFloor();
       toast(`${classById(sel.cls).name} niv. ${row.level}, ${row.artifacts} artefacts`);
     },
+    // v3.1, étape 6 : fin secrète
+    'ant:quete': () => {
+      g.meta.story.flags['antenne:quete'] = g.meta.story.flags['antenne:quete'] || Date.now();
+      save();
+      toast('quête de l\'antenne lancée (les pièces et les fragments apparaissent en run)');
+    },
+    'ant:p1': () => givePiece(1),
+    'ant:p2': () => givePiece(2),
+    'ant:p3': () => givePiece(3),
+    'ant:frag': () => {
+      g.meta.story.flags['antenne:quete'] = g.meta.story.flags['antenne:quete'] || Date.now();
+      revealFragments(g.meta);
+      save();
+      toast('fragments relevés : 3 · 1 · 7 · 6 · 4 (à saisir à la console de l\'antenne)');
+    },
+    'ant:freq': () => {
+      g.meta.story.flags['antenne:quete'] = g.meta.story.flags['antenne:quete'] || Date.now();
+      g.meta.story.flags['antenne:freq'] = Date.now();
+      revealFragments(g.meta);
+      save();
+      toast('fréquence réglée (l\'option « Conseil de la Charte » existe à la finale)');
+    },
+    ant0: () => {
+      antennePreset(g.meta, 'puce');
+      save();
+      toast('quête de l\'antenne remise à zéro');
+    },
+    finSecrete: () => {
+      antennePreset(g.meta, 'prete');
+      sel.zone = 'puits';
+      sel.floor = '25';
+      sel.unlock = true;
+      launch();
+      toast('finale de Sand, antenne prête : abattez Sand (bouton « Sand à terre »)');
+    },
     cores: () => {
       g.meta.cores += 100000;
       save();
@@ -405,6 +528,52 @@ export function initTestLab(g: Game, menus: Menus) {
       const s = audio.snapshot();
       toast(`son ${s.state} · ${s.voices} voix · ${s.sources} sources (max ${s.maxSrc}) · refusés ${s.droppedCap} · relances ${s.resumes + s.ctxResets + s.compResets + s.busResets}`);
     },
+    // maniement visible des armes (v3.1) : inspecter l'arme, et un allié factice qui tire / recharge / frappe / lance
+    inspect: () => g.viewModel?.inspect(),
+    fakeAlly: () => {
+      if (fakeAlly) return stopFakeAlly(g);
+      if (!g.run) return toast('Lance d\'abord une partie');
+      const model = buildAvatar(undefined, '#59d7ff', 'sentinelle', { serial: 'R-0042' });
+      const yaw = g.p.yaw;
+      model.root.position.set(g.p.pos.x - Math.sin(yaw) * 3.2, g.p.pos.y, g.p.pos.z - Math.cos(yaw) * 3.2);
+      model.root.rotation.y = yaw;
+      g.scene.add(model.root);
+      fakeAlly = { model, t: 0, kind: 0, raf: 0, last: performance.now() };
+      (window as unknown as { __fakeAlly?: unknown }).__fakeAlly = fakeAlly;
+      setFakeWeapon();
+      const loop = () => {
+        const f = fakeAlly;
+        if (!f) return;
+        f.raf = requestAnimationFrame(loop);
+        if (f.paused) return; // pilotée à la main (captures de test)
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - f.last) / 1000);
+        f.last = now;
+        const before = f.t;
+        f.t += dt;
+        const cyc = f.t % 6;
+        const was = before % 6;
+        const hit = (a: number) => was < a && cyc >= a;
+        if (hit(0.2) || hit(0.5) || hit(0.8) || hit(1.1)) f.model.recoil(hit(0.5) || hit(1.1) ? 1 : 0);
+        if (hit(2)) f.model.reload(2);
+        if (hit(4.6)) f.model.melee();
+        if (hit(5.2)) f.model.cast();
+        f.model.animate(dt, { speed: 0, aim: cyc < 1.6 ? 1 : 0, pitch: 0 });
+      };
+      fakeAlly.raf = requestAnimationFrame(loop);
+    },
+    fakeAllyNext: () => {
+      if (!fakeAlly) return;
+      fakeAlly.kind = (fakeAlly.kind + 1) % FAKE_KINDS.length;
+      setFakeWeapon();
+    },
+    stBoss: () => music.stinger('boss'),
+    stWave: () => music.stinger('wave'),
+    musAuto: () => {
+      music.force(null);
+      toast('musique : automatique');
+    },
+    musState: () => toast(music.describe()),
     soundCut: () => {
       // simule une coupure : le contexte audio est suspendu ; la surveillance doit le relancer seule
       void audio.ctx?.suspend();
@@ -425,6 +594,18 @@ export function initTestLab(g: Game, menus: Menus) {
       location.href = u.toString();
     },
   };
+
+  function hudGlitch(v: number) {
+    g.hud.fx.force(v);
+    toast(`contamination de l'interface forcée à ${Math.round(v * 100)} %`);
+  }
+
+  function givePiece(n: 1 | 2 | 3) {
+    g.meta.story.flags['antenne:quete'] = g.meta.story.flags['antenne:quete'] || Date.now();
+    g.meta.story.flags[`antenne:p${n}`] = Date.now();
+    save();
+    toast(`pièce d'antenne ${n} donnée (montée au prochain réveil au Berceau)`);
+  }
 
   function bossTo(r: number) {
     const b = g.boss;
@@ -528,13 +709,40 @@ export function initTestLab(g: Game, menus: Menus) {
         <button data-a="sandDown"${dis}>Sand à terre → le choix</button>
       </div>
 
+      <h3>HUD</h3>
+      <div class="tl-row">Contamination
+        <button class="${on(g.hud.fx.forced === 0)}" data-a="glitch:0">0 %</button><button class="${on(g.hud.fx.forced === 0.5)}" data-a="glitch:50">50 %</button><button class="${on(g.hud.fx.forced === 1)}" data-a="glitch:100">100 %</button><button class="${on(g.hud.fx.forced === null)}" data-a="glitch:auto">Auto</button>
+      </div>
+      <div class="tl-row">
+        <button data-a="hurtdir"${dis}>Dégâts directionnels</button>
+        <button data-a="lowhp"${dis}>PV bas</button>
+        <button data-a="critlow"${dis}>PV critiques</button>
+        <button data-a="hitkinds"${dis}>Touche / crit / kill</button>
+        <button class="${on(g.hudMarks.fake.length > 0)}" data-a="mate"${dis}>Coéquipiers factices</button>
+      </div>
+
       <h3>Histoire et ressources</h3>
       <div class="tl-row"><select data-k="preset">${PRESETS.map(p => opt(p.id, p.label, sel.preset)).join('')}</select><button data-a="preset">Appliquer</button></div>
       <div class="tl-row"><button data-a="cores">+100 000 noyaux</button><button data-a="samples">+200 échantillons</button><button data-a="parts">Toutes les pièces d'armes</button></div>
+      <div class="tl-row">Fin secrète
+        <button data-a="ant:quete">Lancer la quête</button><button data-a="ant:p1">Pièce 1</button><button data-a="ant:p2">Pièce 2</button><button data-a="ant:p3">Pièce 3</button>
+        <button data-a="ant:frag">Révéler la fréquence</button><button data-a="ant:freq">Fréquence réglée</button><button data-a="ant0">Remise à zéro</button>
+        <button class="go" data-a="finSecrete">▶ Aller à la finale (tout prêt)</button>
+      </div>
       <p class="tl-note">L'avancement s'applique à la sauvegarde de test ; les scènes en attente se jouent au prochain réveil au Berceau.</p>
 
       <h3>Son</h3>
       <div class="tl-row"><button data-a="sound">État du son</button><button data-a="soundCut">Simuler une coupure</button></div>
+      <div class="tl-row">Musique
+        <button data-m="0">Calme</button><button data-m="1">Tension</button><button data-m="2">Combat</button><button data-m="3">Intense</button>
+        <button data-m="4:0">Boss</button><button data-m="4:1">Boss phase 2</button><button data-m="4:2">Boss phase 3</button>
+        <button data-a="musAuto">Auto</button><button data-a="musState">État</button>
+      </div>
+      <p class="tl-note">${music.describe() || 'musique arrêtée'}</p>
+      <div class="tl-row"><button data-a="stBoss">Stinger : mort de boss</button><button data-a="stWave">Stinger : fin de vague</button></div>
+
+      <h3>Maniement</h3>
+      <div class="tl-row"><button data-a="inspect"${dis}>Inspecter l'arme</button><button data-a="fakeAlly"${dis}>Allié factice ${fakeAlly ? 'ON' : 'OFF'}</button><button data-a="fakeAllyNext"${fakeAlly ? '' : ' disabled'}>Arme suivante</button></div>
 
       <h3>Scènes</h3>
       <div class="tl-row"><select data-k="scene">${SCENES.map(s => opt(s.id, `${s.title} (${s.id})`, sel.scene)).join('')}</select><button data-a="scene">Jouer</button><button data-a="skip"${g.cine.playing ? '' : ' disabled'}>Passer la scène en cours</button></div>
@@ -545,6 +753,12 @@ export function initTestLab(g: Game, menus: Menus) {
       const a = el.dataset.a!;
       if (a === 'close') return close();
       actions[a]?.();
+      if (!panel.classList.contains('hidden')) render();
+    }));
+    panel.querySelectorAll<HTMLElement>('[data-m]').forEach(el => el.addEventListener('click', () => {
+      const [l, ph] = el.dataset.m!.split(':').map(Number);
+      music.force(l, ph || 0);
+      toast(`musique forcée : ${['calme', 'tension', 'combat', 'intense', 'boss'][l]}${l === 4 ? ` (phase ${(ph || 0) + 1})` : ''} — appliquée à la prochaine mesure`);
       if (!panel.classList.contains('hidden')) render();
     }));
     panel.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-k]').forEach(el => el.addEventListener('change', () => {
