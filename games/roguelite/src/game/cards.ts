@@ -1,4 +1,5 @@
 // Finale v3.0 : « cartons » illustrés des deux fins, peints au canevas (480 × 270, agrandis en gros
+import { tr } from '../core/i18n';
 // pixels). Chaque carton est une composition procédurale : flottes, salle du conseil, corps arrêtés,
 // coursives envahies, insectes sur une coque de Kessler-9, agents qui emmènent Pell, tiroir de Pell ; fin secrète : antenne, scellés du Conseil.
 
@@ -104,7 +105,7 @@ export function paintCard(c: HTMLCanvasElement, id: CardId, text?: string) {
         g.fillRect(x0 + 12, 60, 116, 60);
         g.fillStyle = '#b8a0ff';
         g.font = 'bold 10px monospace';
-        g.fillText('> EXÉCUTER', x0 + 22, 95);
+        g.fillText(tr('> EXÉCUTER'), x0 + 22, 95);
         g.fillStyle = '#2a2a36';
         g.fillRect(x0 + 20, 160, 100, 40);
         g.fillStyle = '#ff7ab8';
@@ -253,8 +254,8 @@ export function paintCard(c: HTMLCanvasElement, id: CardId, text?: string) {
       g.fillRect(268, 198, 110, 30);
       g.fillStyle = '#3a2a18';
       g.font = '9px monospace';
-      g.fillText('sauvegarde —', 274, 210);
-      g.fillText('au cas où', 274, 222);
+      g.fillText(tr('sauvegarde —'), 274, 210);
+      g.fillText(tr('au cas où'), 274, 222);
       break;
     }
     case 'antenne': {

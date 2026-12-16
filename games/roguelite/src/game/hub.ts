@@ -1,5 +1,6 @@
 import { CELL, Cell, type Level, type Room } from '../world/levelgen';
 import { zoneById, type ZoneDef } from '../data/zones';
+import { tr } from '../core/i18n';
 
 // Le Berceau (v2.0, étape 3) : le vaisseau de réimpression de la Corporation, en orbite haute de
 // Thessa-IV. Un « étage » fait main, sans ennemis, chargé par le même pipeline que les runs
@@ -57,8 +58,8 @@ export const HUB_CAPSULE = { x: 22 * CELL, z: 7 * CELL };
 export function hubZone(): ZoneDef {
   return {
     ...zoneById('station'),
-    name: 'Le Berceau',
-    subtitle: 'Vaisseau de réimpression · orbite haute de Thessa-IV',
+    name: tr('Le Berceau'),
+    subtitle: tr('Vaisseau de réimpression · orbite haute de Thessa-IV'),
     fog: '#070a0e',
     fogDensity: 0.022,
     floor: '#1d232b',

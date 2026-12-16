@@ -13,6 +13,7 @@ import { SECONDARY_WEAPONS } from './data/weapons';
 import { buildAvatar } from './game/avatar';
 import { DEFAULT_OUTFIT } from './data/outfits';
 import { initTestLab } from './ui/testlab';
+import { tr } from './core/i18n';
 
 const meta = loadMeta();
 // nouveaux prix de l'arbre : les classes trop dépensières sont rachetées au mieux, le reste remboursé
@@ -43,12 +44,12 @@ menus.title();
 initTestLab(game, menus);
 if (refunds.length || relocked.length) {
   // avis visible dès l'écran titre (le HUD de jeu y est masqué) ; un clic le ferme
-  const lines = refunds.map(r => `${CLASSES.find(c => c.id === r.id)?.name ?? r.id} : ${r.kept} rangs conservés, ${r.refunded} remboursés`);
+  const lines = refunds.map(r => tr('{name} : {kept} rangs conservés, {refunded} remboursés', { name: CLASSES.find(c => c.id === r.id)?.name ?? r.id, kept: r.kept, refunded: r.refunded }));
   const el = document.createElement('div');
   el.className = 'boot-note';
   el.innerHTML = [
-    refunds.length ? `<b>Arbre de compétences : nouveaux prix (2.0)</b><br>${lines.join('<br>')}<br>Les points remboursés sont à redépenser.` : '',
-    relocked.length ? `<b>Zones : nouvelle règle</b><br>Chaque zone s'ouvre en terminant les 25 étages de la précédente. Refermée${relocked.length > 1 ? 's' : ''} : ${relocked.map(z => zoneById(z).name).join(', ')}.` : '',
+    refunds.length ? `<b>${tr('Arbre de compétences : nouveaux prix (2.0)')}</b><br>${lines.join('<br>')}<br>${tr('Les points remboursés sont à redépenser.')}` : '',
+    relocked.length ? `<b>${tr('Zones : nouvelle règle')}</b><br>${tr("Chaque zone s'ouvre en terminant les 25 étages de la précédente.")} ${relocked.length > 1 ? tr('Refermées : {list}.', { list: relocked.map(z => zoneById(z).name).join(', ') }) : tr('Refermée : {list}.', { list: relocked.map(z => zoneById(z).name).join(', ') })}` : '',
   ].filter(Boolean).join('<br><br>');
   el.addEventListener('click', () => el.remove());
   document.body.appendChild(el);

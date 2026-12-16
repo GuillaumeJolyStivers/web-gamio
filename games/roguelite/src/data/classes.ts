@@ -1,3 +1,4 @@
+import { pctText, decimal } from '../core/fmt';
 import { applyFit, type ArmorySave, type Fit } from './weaponMods';
 import type { Stats, StatFn } from '../core/stats';
 
@@ -82,7 +83,7 @@ export interface ClassDef {
   tree: SkillNode[];
 }
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
+const pct = (v: number) => pctText(Math.round(v * 100));
 
 // Tronc commun : même structure pour chaque classe, la capacité signature varie.
 function trunk(prefix: string, sigName: string): SkillNode[] {
@@ -111,7 +112,7 @@ function trunk(prefix: string, sigName: string): SkillNode[] {
     {
       id: `${prefix}-regen`, name: 'Microsutures', desc: '+{v} PV/s',
       maxRank: 3, cost: 1, requires: [`${prefix}-hp`], x: 1, y: 1,
-      value: r => (0.6 * r).toFixed(1), apply: (s, r) => { s.regen += 0.6 * r; },
+      value: r => decimal((0.6 * r).toFixed(1)), apply: (s, r) => { s.regen += 0.6 * r; },
     },
     {
       id: `${prefix}-sig`, name: sigName, desc: '-{v} recharge de capacité, +puissance',
@@ -228,7 +229,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'se-b3', name: 'Inertie', desc: '+{v} PV max supplémentaires', maxRank: 3, cost: 1, requires: ['se-b1'], spec: 0, x: 0, y: 4,
         value: r => `${15 * r}`, apply: (s, r) => { s.maxHp += 15 * r; } },
       { id: 'se-b4', name: 'Forteresse', desc: 'Tant que le bouclier tient : +{v} dégâts', maxRank: 1, cost: 3, requires: ['se-b2', 'se-b3'], spec: 0, x: 0.5, y: 5, keystone: true,
-        value: () => '30 %', apply: s => { s.shieldDamage += 0.3; } },
+        value: () => pctText(30), apply: s => { s.shieldDamage += 0.3; } },
       { id: 'se-d1', name: 'Munitions instables', desc: '+{v} chance d\'explosion à l\'impact', maxRank: 5, cost: 1, requires: ['se-crit'], spec: 1, x: 4, y: 3,
         value: r => pct(0.06 * r), apply: (s, r) => { s.explosiveChance += 0.06 * r; } },
       { id: 'se-d2', name: 'Charge creuse', desc: '+{v} dégâts d\'explosion', maxRank: 3, cost: 1, requires: ['se-d1'], spec: 1, x: 3, y: 4,
@@ -236,7 +237,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'se-d3', name: 'Cadence de siège', desc: '+{v} cadence de tir', maxRank: 3, cost: 1, requires: ['se-d1'], spec: 1, x: 4, y: 4,
         value: r => pct(0.06 * r), apply: (s, r) => { s.fireRate *= 1 + 0.06 * r; } },
       { id: 'se-d4', name: 'Chaîne de détonation', desc: 'Les ennemis éliminés explosent ({v} de leurs PV max)', maxRank: 1, cost: 3, requires: ['se-d2', 'se-d3'], spec: 1, x: 3.5, y: 5, keystone: true,
-        value: () => '35 %', apply: s => { s.killExplode += 0.35; } },
+        value: () => pctText(35), apply: s => { s.killExplode += 0.35; } },
       { id: 'se-b5', name: 'Égide', desc: '+{v} régénération du bouclier', maxRank: 3, cost: 1, requires: ['se-b4'], spec: 0, x: 0, y: 6.2, minLevel: 20,
         value: r => `${6 * r}/s`, apply: (s, r) => { s.shieldRegen += 6 * r; } },
       { id: 'se-b6', name: 'Contre-attaque', desc: '+{v} dégâts', maxRank: 3, cost: 1, requires: ['se-b4'], spec: 0, x: 1, y: 6.2, minLevel: 30,
@@ -292,7 +293,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'sp-l3', name: 'Évanescence', desc: '+{v} esquive', maxRank: 3, cost: 1, requires: ['sp-l1'], spec: 0, x: 0, y: 4,
         value: r => pct(0.05 * r), apply: (s, r) => { s.dodge += 0.05 * r; } },
       { id: 'sp-l4', name: 'Moisson', desc: 'Chaque élimination rend {v} de la recharge du saut', maxRank: 1, cost: 3, requires: ['sp-l2', 'sp-l3'], spec: 0, x: 0.5, y: 5, keystone: true,
-        value: () => '50 %', apply: s => { s.killResetCd += 0.5; } },
+        value: () => pctText(50), apply: s => { s.killResetCd += 0.5; } },
       { id: 'sp-t1', name: 'Canon allongé', desc: '+{v} dégâts des tirs à la tête', maxRank: 5, cost: 1, requires: ['sp-crit'], spec: 1, x: 4, y: 3,
         value: r => pct(0.2 * r), apply: (s, r) => { s.headshotMult += 0.2 * r; } },
       { id: 'sp-t2', name: 'Bobines rapides', desc: '+{v} cadence de tir', maxRank: 3, cost: 1, requires: ['sp-t1'], spec: 1, x: 3, y: 4,
@@ -423,7 +424,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'ju-b3', name: 'Soif de métal', desc: '+{v} vol de vie au corps à corps', maxRank: 3, cost: 1, requires: ['ju-b1'], spec: 0, x: 0, y: 4,
         value: r => pct(0.04 * r), apply: (s, r) => { s.meleeLifesteal += 0.04 * r; } },
       { id: 'ju-b4', name: 'Broyeur', desc: '+{v} cadence de frappe, coups critiques +40 %', maxRank: 1, cost: 3, requires: ['ju-b2', 'ju-b3'], spec: 0, x: 0.5, y: 5, keystone: true,
-        value: () => '20 %', apply: s => { s.fireRate *= 1.2; s.critMult += 0.4; } },
+        value: () => pctText(20), apply: s => { s.fireRate *= 1.2; s.critMult += 0.4; } },
       { id: 'ju-f1', name: 'Plaques composites', desc: '+{v} armure', maxRank: 5, cost: 1, requires: ['ju-crit'], spec: 1, x: 4, y: 3,
         value: r => pct(0.03 * r), apply: (s, r) => { s.armor += 0.03 * r; } },
       { id: 'ju-f2', name: 'Recycleur sanguin', desc: '+{v} PV/s', maxRank: 3, cost: 1, requires: ['ju-f1'], spec: 1, x: 3, y: 4,
@@ -498,7 +499,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'co-d3', name: 'Canons rayés', desc: '-{v} de dispersion en tir prolongé', maxRank: 3, cost: 1, requires: ['co-d1'], spec: 1, x: 4, y: 4,
         value: r => pct(0.12 * r), apply: (s, r) => { s.bloom *= 1 - 0.12 * r; } },
       { id: 'co-d4', name: 'Fusillade', desc: '{v} des tirs ne consomment pas de munition, +10 % cadence', maxRank: 1, cost: 3, requires: ['co-d2', 'co-d3'], spec: 1, x: 3.5, y: 5, keystone: true,
-        value: () => '20 %', apply: s => { s.freeShot += 0.2; s.fireRate *= 1.1; } },
+        value: () => pctText(20), apply: s => { s.freeShot += 0.2; s.fireRate *= 1.1; } },
       { id: 'co-b5', name: 'Esquive de combat', desc: '+{v} esquive', maxRank: 3, cost: 1, requires: ['co-b4'], spec: 0, x: 0, y: 6.2, minLevel: 20,
         value: r => pct(0.03 * r), apply: (s, r) => { s.dodge += 0.03 * r; } },
       { id: 'co-b6', name: 'Élan', desc: '+{v} vitesse', maxRank: 3, cost: 1, requires: ['co-b4'], spec: 0, x: 1, y: 6.2, minLevel: 30,

@@ -9,6 +9,7 @@ import { saveMeta } from '../core/save';
 import { laboOpen } from '../data/labo';
 import { lineOfSight, raycastWorld, raySphere } from '../world/physics';
 import type { WeaponDef } from '../data/classes';
+import { tr } from '../core/i18n';
 
 // Combat : tir du joueur, dégâts infligés et reçus, éliminations, explosions.
 export class Combat {
@@ -376,7 +377,7 @@ export class Combat {
         g.particles.emit(point.x, point.y, point.z, 4, new THREE.Color(0x9be7ff), 3, 0.25, 0.1, 6);
         audio.play('hit', 0.4);
         if (h.e.hitShield(dmg)) {
-          g.hud.notify('Bouclier brisé !', '#9be7ff', 1.2);
+          g.hud.notify(tr('Bouclier brisé !'), '#9be7ff', 1.2);
           g.particles.emit(point.x, point.y, point.z, 30, new THREE.Color(0x9be7ff), 7, 0.5, 0.2, 6);
           audio.play('shieldBreak');
         }
@@ -570,7 +571,7 @@ export class Combat {
     const n = e.kind === 'boss' ? (run.floor % 10 === 0 ? 10 : 6) : e.elite && Math.random() < 0.25 ? 1 : 0;
     if (!n) return;
     run.stats.samples = (run.stats.samples ?? 0) + n;
-    g.hud.notify(`+${n} échantillon${n > 1 ? 's' : ''} de Dérive <small>(${run.stats.samples} cette run)</small>`, '#b8a0ff', 2);
+    g.hud.notify((n > 1 ? tr('+{n} échantillons de Dérive <small>({total} cette run)</small>', { n, total: run.stats.samples }) : tr('+{n} échantillon de Dérive <small>({total} cette run)</small>', { n, total: run.stats.samples })), '#b8a0ff', 2);
   }
 
   /** Marque les objets apparus depuis `from` comme butin de l'ennemi (salle de sa mort). */
@@ -594,8 +595,8 @@ export class Combat {
     for (const o of this.g.enemies) if (!o.dead && o !== e) o.takeHit(o.hp + 1);
     // artefact garanti (une seule fois par étage)
     if (!run.looted?.includes(run.floor)) this.g.loot.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
-    this.g.hud.setObjective(`Rejoindre ${this.g.exitNoun()}`);
-    this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé — extraction possible à ${this.g.exitNoun()}`, 3.5);
+    this.g.hud.setObjective(this.g.exitPick(tr('Rejoindre la porte'), tr('Rejoindre l\'ascenseur')));
+    this.g.hud.banner(tr('MENACE NEUTRALISÉE'), this.g.exitPick(tr('{name} est tombé — extraction possible à la porte', { name: e.name }), tr('{name} est tombé — extraction possible à l\'ascenseur', { name: e.name })), 3.5);
     // archive d'hôte : un fragment du récit de la Dérive, conservé au codex
     const bd = e.bossDef;
     if (bd) {
@@ -610,13 +611,13 @@ export class Combat {
           const g = this.g;
           // Sand : pas de terminal par-dessus la scène du choix ; l'archive va au codex
           if (g.state !== 'playing' || bd.id === 'sand') {
-            g.hud.notify(`<b>Archive récupérée :</b> ${bd.archive.title} (codex)`, g.zone.neon2, 5);
+            g.hud.notify(tr('<b>Archive récupérée :</b> {title} (codex)', { title: bd.archive.title }), g.zone.neon2, 5);
             return;
           }
           g.openOverlay();
-          g.events.onTerminal(bd.archive.title, bd.archive.text, true, () => g.closeOverlay(), `ARCHIVE D'HÔTE // ${bd.name} — ${bd.title} · ajoutée au codex`);
+          g.events.onTerminal(bd.archive.title, bd.archive.text, true, () => g.closeOverlay(), tr('ARCHIVE D\'HÔTE // {name} — {title} · ajoutée au codex', { name: bd.name, title: bd.title }));
         }, 2600);
-      } else this.g.hud.notify(`Archive de ${bd.name} déjà au codex`, this.g.zone.neon2, 3);
+      } else this.g.hud.notify(tr('Archive de {name} déjà au codex', { name: bd.name }), this.g.zone.neon2, 3);
     }
     // déblocage de zone
     if (run.floor === 5 && !feature('monde')) {
@@ -625,7 +626,7 @@ export class Combat {
       if (next && zoneVisible(next.id) && !this.g.meta.unlocked.includes(next.id)) {
         this.g.meta.unlocked.push(next.id);
         saveMeta(this.g.meta);
-        setTimeout(() => this.g.hud.notify(`<b>Nouvelle zone débloquée :</b><br>${next.name}`, next.neon, 6), 1500);
+        setTimeout(() => this.g.hud.notify(tr('<b>Nouvelle zone débloquée :</b><br>{name}', { name: next.name }), next.neon, 6), 1500);
       }
     }
   }
@@ -661,7 +662,7 @@ export class Combat {
     }
   }
 
-  damagePlayer(amount: number, from: THREE.Vector3 | null, source = 'Inconnu') {
+  damagePlayer(amount: number, from: THREE.Vector3 | null, source = tr('Inconnu')) {
     const coop = this.g.coop;
     if (this.g.state !== 'playing' && !(this.g.state === 'paused' && coop.active)) return;
     if (coop.downed) return;
@@ -701,7 +702,7 @@ export class Combat {
       this.g.secondWindLeft--;
       p.hp = this.g.stats.maxHp * 0.3;
       p.invulnT = 1.5;
-      this.g.hud.banner('SECONDE VIE', 'Les nanites vous ont relevé', 1.8);
+      this.g.hud.banner(tr('SECONDE VIE'), tr('Les nanites vous ont relevé'), 1.8);
       audio.play('levelup');
     }
     if (p.hp <= 0 && coop.active) {
@@ -712,7 +713,7 @@ export class Combat {
       p.hp = 0;
       this.g.state = 'dead';
       this.g.deadT = 1.8;
-      this.g.hud.banner('SIGNAL PERDU', 'Réimpression de l\'opérateur…', 2);
+      this.g.hud.banner(tr('SIGNAL PERDU'), tr('Réimpression de l\'opérateur…'), 2);
       this.g.input.releaseLock();
       this.g.fadeEl.classList.add('on');
     }

@@ -1,3 +1,4 @@
+import { pctText, decimal } from '../core/fmt';
 import type { Stats } from '../core/stats';
 
 export interface ArtifactDef {
@@ -9,7 +10,7 @@ export interface ArtifactDef {
   apply: (s: Stats, lvl: number) => void;
 }
 
-const pct = (v: number) => `${Math.round(v * 1000) / 10} %`;
+const pct = (v: number) => pctText(decimal(Math.round(v * 1000) / 10));
 
 export const ARTIFACT_MAX_LEVEL = 5;
 
@@ -25,7 +26,7 @@ export const ARTIFACTS: ArtifactDef[] = [
   { id: 'gyro', name: 'Gyroscope noir', desc: '+{v} vitesse', color: '#a0a0b8',
     value: l => pct(0.03 * l), apply: (s, l) => { s.moveSpeed *= 1 + 0.03 * l; } },
   { id: 'graine', name: 'Graine de nanites', desc: '+{v} PV/s', color: '#5cffa0',
-    value: l => (0.4 * l).toFixed(1), apply: (s, l) => { s.regen += 0.4 * l; } },
+    value: l => decimal((0.4 * l).toFixed(1)), apply: (s, l) => { s.regen += 0.4 * l; } },
   { id: 'boucle', name: 'Chargeur en boucle', desc: '+{v} munitions, recharge plus rapide', color: '#ffd166',
     value: l => pct(0.06 * l), apply: (s, l) => { s.magSize *= 1 + 0.06 * l; s.reloadTime *= 1 - 0.04 * l; } },
   { id: 'eclat', name: 'Éclat ardent', desc: '+{v} chance d\'explosion', color: '#ff8a3d',
@@ -63,7 +64,7 @@ export const ARTIFACTS: ArtifactDef[] = [
   { id: 'pile', name: 'Pile à fusion', desc: '+{v} cadence et recharge plus rapide', color: '#7df9ff',
     value: l => pct(0.03 * l), apply: (s, l) => { s.fireRate *= 1 + 0.03 * l; s.reloadTime *= 1 - 0.03 * l; } },
   { id: 'larme', name: 'Larme de la Matrone', desc: 'Chaque élimination rend {v} PV', color: '#b44dff',
-    value: l => `${1.5 * l}`, apply: (s, l) => { s.killHeal += 1.5 * l; } },
+    value: l => decimal(1.5 * l), apply: (s, l) => { s.killHeal += 1.5 * l; } },
 ];
 
 // Bonus d'ensemble : posséder toutes les pièces d'un ensemble (n'importe quel niveau).

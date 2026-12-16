@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { audio } from './audio';
 
 // Musique procédurale adaptative (v3.1). Deux pistes jouent en permanence, calées sur leur propre
@@ -52,7 +53,7 @@ const HARM = [0, 2, 3, 5, 7, 8, 11];
 
 export const TRACKS: Record<string, Track> = {
   kessler: {
-    id: 'kessler', name: 'Nuit de Kessler', genre: 'darksynth', bpm: 112, root: 45, scale: MINOR, prog: [0, 5, 3, 6],
+    id: 'kessler', name: tr('Nuit de Kessler'), genre: 'darksynth', bpm: 112, root: 45, scale: MINOR, prog: [0, 5, 3, 6],
     bass: [0, 0, 7, 0, 0, 0, 7, 0, 0, 0, 7, 0, 0, 7, 0, 7], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.55,
     kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
     hat: [1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 1],
@@ -61,7 +62,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 1400, pump: 0.75, delay: 0.25, reverb: 0.35,
   },
   neon: {
-    id: 'neon', name: 'Néon liquide', genre: 'cyberwave', bpm: 102, root: 50, scale: DORIAN, prog: [0, 3, 5, 4],
+    id: 'neon', name: tr('Néon liquide'), genre: 'cyberwave', bpm: 102, root: 50, scale: DORIAN, prog: [0, 3, 5, 4],
     bass: [0, _, _, 0, _, _, 4, _, 0, _, _, 0, _, 5, _, 4], bassOct: -1, bassWave: 'square', bassDrive: 0.2,
     kick: [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], clap: true,
     hat: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1],
@@ -70,7 +71,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 2200, pump: 0.5, delay: 0.45, reverb: 0.5,
   },
   hotes: {
-    id: 'hotes', name: 'Les hôtes', genre: 'darkwave', bpm: 92, root: 40, scale: PHRYG, prog: [0, 1, 0, 6],
+    id: 'hotes', name: tr('Les hôtes'), genre: 'darkwave', bpm: 92, root: 40, scale: PHRYG, prog: [0, 1, 0, 6],
     bass: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.35,
     kick: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
     hat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0], half: true,
@@ -79,7 +80,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 800, pump: 0.3, delay: 0.35, reverb: 0.7,
   },
   orbite: {
-    id: 'orbite', name: 'Orbite basse', genre: 'synthwave noire', bpm: 84, root: 47, scale: MINOR, prog: [0, 5, 2, 6],
+    id: 'orbite', name: tr('Orbite basse'), genre: tr('synthwave noire'), bpm: 84, root: 47, scale: MINOR, prog: [0, 5, 2, 6],
     bass: [0, _, _, _, 0, _, 0, _, 0, _, _, _, 0, _, 4, _], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.15,
     kick: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
     hat: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], half: true,
@@ -88,7 +89,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 1800, pump: 0.45, delay: 0.5, reverb: 0.65,
   },
   derive: {
-    id: 'derive', name: 'Dérive', genre: 'darksynth industriel', bpm: 122, root: 38, scale: PHRYG, prog: [0, 0, 1, 6],
+    id: 'derive', name: tr('Dérive'), genre: tr('darksynth industriel'), bpm: 122, root: 38, scale: PHRYG, prog: [0, 0, 1, 6],
     bass: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 1, 0], bassOct: 0, bassWave: 'sawtooth', bassDrive: 0.9,
     kick: [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
     hat: [1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1],
@@ -97,7 +98,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'square', padBright: 900, pump: 0.8, delay: 0.2, reverb: 0.3,
   },
   course: {
-    id: 'course', name: 'Course contre l\'hôte', genre: 'cyberpunk', bpm: 132, root: 45, scale: HARM, prog: [0, 5, 3, 4],
+    id: 'course', name: tr('Course contre l\'hôte'), genre: 'cyberpunk', bpm: 132, root: 45, scale: HARM, prog: [0, 5, 3, 4],
     bass: [0, 7, 0, 7, 0, 7, 0, 7, 0, 7, 0, 7, 0, 7, 4, 7], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.7,
     kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1],
     hat: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2],
@@ -106,7 +107,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 2600, pump: 0.85, delay: 0.3, reverb: 0.4,
   },
   veille: {
-    id: 'veille', name: 'Veille', genre: 'ambient', bpm: 76, root: 45, scale: DORIAN, prog: [0, 3, 0, 5],
+    id: 'veille', name: tr('Veille'), genre: 'ambient', bpm: 76, root: 45, scale: DORIAN, prog: [0, 3, 0, 5],
     bass: [0, _, _, _, _, _, _, _, 4, _, _, _, _, _, _, _], bassOct: -1, bassWave: 'triangle', bassDrive: 0,
     kick: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     hat: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], half: true,
@@ -115,7 +116,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 1300, pump: 0, delay: 0.55, reverb: 0.8,
   },
   brume: {
-    id: 'brume', name: 'Brume de rouille', genre: 'cyberwave lente', bpm: 92, root: 43, scale: DORIAN, prog: [0, 4, 3, 1],
+    id: 'brume', name: tr('Brume de rouille'), genre: tr('cyberwave lente'), bpm: 92, root: 43, scale: DORIAN, prog: [0, 4, 3, 1],
     bass: [0, _, _, _, _, _, 0, _, _, _, 4, _, _, _, _, _], bassOct: -1, bassWave: 'square', bassDrive: 0.1,
     kick: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     hat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0], half: true,
@@ -124,7 +125,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 1600, pump: 0.25, delay: 0.5, reverb: 0.6,
   },
   impulsion: {
-    id: 'impulsion', name: 'Impulsion', genre: 'techno', bpm: 128, root: 45, scale: MINOR, prog: [0, 0, 5, 6],
+    id: 'impulsion', name: tr('Impulsion'), genre: 'techno', bpm: 128, root: 45, scale: MINOR, prog: [0, 0, 5, 6],
     bass: [_, _, 0, _, _, _, 0, _, _, _, 0, _, _, _, 0, 7], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.6,
     kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], clap: true,
     hat: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1],
@@ -133,7 +134,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 1500, pump: 0.85, delay: 0.25, reverb: 0.3,
   },
   surcharge: {
-    id: 'surcharge', name: 'Surcharge', genre: 'EBM techno', bpm: 124, root: 40, scale: PHRYG, prog: [0, 1, 0, 3],
+    id: 'surcharge', name: tr('Surcharge'), genre: 'EBM techno', bpm: 124, root: 40, scale: PHRYG, prog: [0, 1, 0, 3],
     bass: [0, 0, 7, 0, 0, 0, 1, 0, 0, 0, 7, 0, 0, 3, 1, 0], bassOct: 0, bassWave: 'sawtooth', bassDrive: 0.85,
     kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
     hat: [1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 2],
@@ -142,7 +143,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'square', padBright: 1000, pump: 0.8, delay: 0.2, reverb: 0.3,
   },
   reverberes: {
-    id: 'reverberes', name: 'Réverbères pour personne', genre: 'ambient sacré', bpm: 64, root: 47, scale: PHRYG, prog: [0, 1, 0, 6],
+    id: 'reverberes', name: tr('Réverbères pour personne'), genre: tr('ambient sacré'), bpm: 64, root: 47, scale: PHRYG, prog: [0, 1, 0, 6],
     bass: [0, _, _, _, _, _, _, _, 4, _, _, _, _, _, _, _], bassOct: -2, bassWave: 'sine', bassDrive: 0.05,
     kick: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     hat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], half: true,
@@ -151,7 +152,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'triangle', padBright: 900, pump: 0, delay: 0.55, reverb: 0.9,
   },
   soixantequatre: {
-    id: 'soixantequatre', name: 'Soixante-quatre impulsions', genre: 'darksynth rituel', bpm: 118, root: 47, scale: HARM, prog: [0, 5, 1, 4],
+    id: 'soixantequatre', name: tr('Soixante-quatre impulsions'), genre: tr('darksynth rituel'), bpm: 118, root: 47, scale: HARM, prog: [0, 5, 1, 4],
     bass: [0, _, 0, 0, _, 0, 0, _, 0, _, 0, 0, _, 1, 0, _], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.6,
     kick: [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1],
     hat: [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2],
@@ -160,7 +161,7 @@ export const TRACKS: Record<string, Track> = {
     padWave: 'sawtooth', padBright: 1600, pump: 0.6, delay: 0.3, reverb: 0.5,
   },
   menu: {
-    id: 'menu', name: 'Réimpression', genre: 'ambient darksynth', bpm: 70, root: 50, scale: MINOR, prog: [0, 5, 3, 4],
+    id: 'menu', name: tr('Réimpression'), genre: 'ambient darksynth', bpm: 70, root: 50, scale: MINOR, prog: [0, 5, 3, 4],
     bass: [0, _, _, _, _, _, _, _, 0, _, _, _, _, _, _, _], bassOct: -1, bassWave: 'sawtooth', bassDrive: 0.1,
     kick: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     hat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -1027,7 +1028,7 @@ export class Music {
       this.level = 0;
       this.calm?.apply(0, 0, ctx.currentTime);
     }
-    this.current = [this.calm ? `Exploration : ${trackLabel(this.calmId)}` : '', this.fight ? `Combat : ${trackLabel(this.combatId)}` : ''].filter(Boolean).join(' · ');
+    this.current = [this.calm ? tr('Exploration : {piste}', { piste: trackLabel(this.calmId) }) : '', this.fight ? tr('Combat : {piste}', { piste: trackLabel(this.combatId) }) : ''].filter(Boolean).join(' · ');
   }
 
   /** Démarre la musique en attente une fois l'audio débloqué. */

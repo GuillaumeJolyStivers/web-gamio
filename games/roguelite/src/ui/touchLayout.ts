@@ -1,4 +1,5 @@
 import type { Settings } from '../core/save';
+import { tr } from '../core/i18n';
 
 // Disposition personnalisée des boutons tactiles : position (fraction de l'écran, centre
 // du bouton) et taille. Éditeur plein écran : glisser pour déplacer, − / + pour la taille.
@@ -7,8 +8,8 @@ type Layout = Settings['touchLayout'];
 
 const IDS = ['t-fire', 't-aim', 't-ability', 't-reload', 't-jump', 't-swap', 't-grenade', 't-slide', 't-use', 't-pause', 't-map', 't-light'];
 const NAMES: Record<string, string> = {
-  't-fire': 'Tir', 't-aim': 'Visée', 't-ability': 'Capacité', 't-reload': 'Recharge', 't-jump': 'Saut', 't-swap': 'Arme',
-  't-grenade': 'Grenade', 't-slide': 'Glissade', 't-use': 'Utiliser', 't-pause': 'Pause', 't-map': 'Carte', 't-light': 'Lampe',
+  't-fire': tr('Tir'), 't-aim': tr('Visée'), 't-ability': tr('Capacité'), 't-reload': tr('Recharge'), 't-jump': tr('Saut'), 't-swap': tr('Arme'),
+  't-grenade': tr('Grenade'), 't-slide': tr('Glissade'), 't-use': tr('Utiliser'), 't-pause': tr('Pause'), 't-map': tr('Carte'), 't-light': tr('Lampe'),
 };
 
 export function applyTouchLayout(layout: Layout) {
@@ -42,9 +43,9 @@ export function editTouchLayout(settings: Settings, done: () => void) {
 
   const bar = document.createElement('div');
   bar.id = 'touch-editor';
-  bar.innerHTML = `<p>Glissez les boutons pour les placer. Sélection : <b id="te-sel">—</b></p>
-    <div class="row"><button class="btn small" id="te-minus">Taille −</button><button class="btn small" id="te-plus">Taille +</button>
-    <button class="btn small" id="te-reset">Réinitialiser</button><button class="btn small primary" id="te-done">Terminer</button></div>`;
+  bar.innerHTML = `<p>${tr('Glissez les boutons pour les placer.')} ${tr('Sélection :')} <b id="te-sel">—</b></p>
+    <div class="row"><button class="btn small" id="te-minus">${tr('Taille −')}</button><button class="btn small" id="te-plus">${tr('Taille +')}</button>
+    <button class="btn small" id="te-reset">${tr('Réinitialiser')}</button><button class="btn small primary" id="te-done">${tr('Terminer')}</button></div>`;
   document.body.appendChild(bar);
 
   let sel: HTMLElement | null = null;

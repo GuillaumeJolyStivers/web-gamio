@@ -13,6 +13,7 @@ import { keyName } from '../ui/keys';
 import { buildAvatar, type AvatarModel } from './avatar';
 import type { Outfit } from '../data/outfits';
 import { parseEnding } from './finale';
+import { tr } from '../core/i18n';
 
 // Coopération jusqu'à 4 joueurs, hébergée par un joueur.
 // - L'hôte simule le monde (ennemis, renforts, boss) et diffuse des instantanés.
@@ -151,7 +152,7 @@ export class Coop {
   }
 
   nameOf(id: number, cls: ClassId) {
-    return `J${id + 1} · ${className(cls)}`;
+    return tr('J{n} · {cls}', { n: id + 1, cls: className(cls) });
   }
 
   // ------------------------------------------------------------------ salon
@@ -164,7 +165,7 @@ export class Coop {
 
   /** Hôte : nouvelle invitation. Renvoie le code et la fonction qui applique la réponse. */
   async invite(): Promise<{ code: string; accept: (answer: string) => Promise<void> }> {
-    if (this.players.size + this.pending.length >= MAX_PLAYERS - 1) throw new Error('Salon complet (4 joueurs)');
+    if (this.players.size + this.pending.length >= MAX_PLAYERS - 1) throw new Error(tr('Salon complet (4 joueurs)'));
     const { link, code } = await PeerLink.offer();
     this.hostSide(link, this.freeId());
     return { code, accept: (answer: string) => link.accept(answer) };
@@ -215,7 +216,7 @@ export class Coop {
   /** Connexion au serveur de mise en relation (réutilisée tant qu'elle tient). */
   async server(): Promise<MatchServer> {
     const url = coopServerUrl();
-    if (!url) throw new Error('Serveur de coopération désactivé');
+    if (!url) throw Object.assign(new Error(tr('Serveur de coopération désactivé')), { code: 'disabled' });
     if (this.srv?.connected) return this.srv;
     this.srv?.close();
     const srv = new MatchServer(url);
@@ -286,7 +287,7 @@ export class Coop {
   private becomeGuest(m: SrvMsg) {
     this.hostPeer = String(m.host);
     this.online = { code: String(m.code), public: !!m.public };
-    this.linkStatus = 'Connexion à l\'hôte…';
+    this.linkStatus = tr('Connexion à l\'hôte…');
     this.onLobby();
   }
 
@@ -321,7 +322,7 @@ export class Coop {
           const { link, code } = await PeerLink.answer(d.offer);
           this.guestSide(link);
           srv.send({ t: 'signal', to: this.hostPeer, data: { answer: code } });
-          this.linkStatus = 'Établissement de la liaison directe…';
+          this.linkStatus = tr('Établissement de la liaison directe…');
           this.onLobby();
         } else if (d?.fb) {
           // l'hôte n'a pas pu nous joindre en direct : on passe par le relais du serveur
@@ -339,7 +340,7 @@ export class Coop {
       } else if (m.t === 'closed') {
         if (this.active) this.hostLost();
         else {
-          this.linkStatus = 'L\'hôte a fermé la partie.';
+          this.linkStatus = tr('L\'hôte a fermé la partie.');
           this.role = 'off';
           this.online = null;
           this.onLobby();
@@ -454,7 +455,7 @@ export class Coop {
     this.removeAvatar(p);
     this.players.delete(id);
     for (const e of this.g.enemies) if (e.netTarget === id) e.netTarget = 0;
-    if (this.g.run) this.g.hud.notify(`<b>${p.name}</b> a quitté la partie`, '#ff7b2e', 3);
+    if (this.g.run) this.g.hud.notify(tr('<b>{name}</b> a quitté la partie', { name: p.name }), '#ff7b2e', 3);
     this.broadcastLobby();
     this.onLobby();
     this.renderTeam();
@@ -474,7 +475,7 @@ export class Coop {
     }
     this.renderTeam();
     // équipe perdue : l'hôte part au Berceau en même temps que nous, pas de bandeau
-    if (this.g.run && this.g.state !== 'dead' && !this.g.finale.ending) this.g.hud.banner('LIAISON PERDUE', 'L\'hôte s\'est déconnecté — vous continuez seul', 3);
+    if (this.g.run && this.g.state !== 'dead' && !this.g.finale.ending) this.g.hud.banner(tr('LIAISON PERDUE'), tr('L\'hôte s\'est déconnecté — vous continuez seul'), 3);
     this.onLobby();
   }
 
@@ -655,7 +656,7 @@ export class Coop {
         break;
       }
       case 'phase':
-        g.hud.banner(String(m.n ?? '').toUpperCase(), m.p === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
+        g.hud.banner((g.boss?.name ?? String(m.n ?? '')).toUpperCase(), m.p === 1 ? tr('Phase 2 — renforts en approche') : tr('Phase finale — surcharge critique'), 2.2);
         g.finale.onPhase(null, m.p as number);
         break;
       case 'artifact':
@@ -668,7 +669,7 @@ export class Coop {
         this.startElevator();
         break;
       case 'revive':
-        if (m.target === this.myId) this.revived(this.players.get(src)?.name ?? 'un allié');
+        if (m.target === this.myId) this.revived(this.players.get(src)?.name ?? tr('un allié'));
         break;
       case 'wipe':
         if (g.run) this.wipe();
@@ -730,7 +731,7 @@ export class Coop {
   }
 
   private tuple(e: Enemy): EnemyTuple {
-    return [e.id, e.kind, e.elite, r2(e.pos.x), r2(e.pos.z), Math.round(e.hp), Math.round(e.maxHp), e.affix ?? null, e.scale, e.name];
+    return [e.id, e.kind, e.elite, r2(e.pos.x), r2(e.pos.z), Math.round(e.hp), Math.round(e.maxHp), e.affix ?? null, e.scale, e.guardian ? '#guard' : ''];
   }
 
   /** Hôte : un ennemi apparaît en cours d'étage (renforts, vagues de défi). */
@@ -742,7 +743,7 @@ export class Coop {
     const g = this.g;
     const m = this.floorMsgs.get(g.run!.floor);
     if (!m) {
-      g.hud.setObjective('Synchronisation avec l\'hôte…');
+      g.hud.setObjective(tr('Synchronisation avec l\'hôte…'));
       return;
     }
     this.floorMsgs.delete(g.run!.floor);
@@ -751,7 +752,7 @@ export class Coop {
     g.boss = null;
     g.bossAlive = false;
     for (const t of m.enemies as EnemyTuple[]) this.makeEnemy(t, false);
-    g.hud.setObjective(g.bossAlive ? 'Éliminer le boss' : `Trouver ${g.exitNoun()}`);
+    g.hud.setObjective(g.bossAlive ? tr('Éliminer le boss') : g.exitPick(tr('Trouver la porte'), tr('Trouver l\'ascenseur')));
   }
 
   private makeEnemy(t: EnemyTuple, spawned: boolean) {
@@ -765,7 +766,7 @@ export class Coop {
     e.hp = hp;
     e.scale = scale;
     e.model.root.scale.setScalar(scale);
-    e.name = name;
+    if (name === '#guard') e.name = tr('Gardien — {name}', { name: e.name });
     e.remote = true;
     e.netPos.copy(e.pos);
     e.netYaw = e.yaw;
@@ -924,7 +925,7 @@ export class Coop {
     tag.position.y = 2.25;
     tag.renderOrder = 10;
     root.add(tag);
-    const downMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.label('✚ À TERRE', '#ff3355'), depthTest: false, transparent: true }));
+    const downMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.label(tr('✚ À TERRE'), '#ff3355'), depthTest: false, transparent: true }));
     downMark.scale.set(1.8, 0.45, 1);
     downMark.position.y = 1.2;
     downMark.renderOrder = 10;
@@ -1096,7 +1097,7 @@ export class Coop {
       if (pk.kind === 'artifact' && Math.hypot(pk.x - x, pk.z - z) < 2.5) {
         g.scene.remove(pk.mesh);
         g.pickups.splice(k, 1);
-        g.hud.notify('Un allié a récupéré l\'artefact', '#ffd166', 2.5);
+        g.hud.notify(tr('Un allié a récupéré l\'artefact'), '#ffd166', 2.5);
       }
     }
   }
@@ -1121,7 +1122,7 @@ export class Coop {
   private startElevator() {
     const g = this.g;
     if (!g.run || g.state === 'transition' || g.state === 'choice') return;
-    g.hud.notify(g.level?.exitDoor ? 'Le groupe passe la porte' : 'Le groupe prend l\'ascenseur', '#3dff8b', 2);
+    g.hud.notify(g.level?.exitDoor ? tr('Le groupe passe la porte') : tr('Le groupe prend l\'ascenseur'), '#3dff8b', 2);
     g.beginElevator();
   }
 
@@ -1133,7 +1134,7 @@ export class Coop {
     this.bleedT = BLEED_TIME;
     g.p.hp = 0;
     g.input.mouseDown = false;
-    g.hud.banner('À TERRE', 'Un allié peut vous relever', 2.5);
+    g.hud.banner(tr('À TERRE'), tr('Un allié peut vous relever'), 2.5);
     audio.play('shieldBreak');
     this.sendT = 0;
   }
@@ -1144,7 +1145,7 @@ export class Coop {
     this.downed = this.out = false;
     g.p.hp = g.stats.maxHp * 0.35;
     g.p.invulnT = 2;
-    g.hud.banner('RELEVÉ', `${by} vous a remis sur pied`, 2);
+    g.hud.banner(tr('RELEVÉ'), tr('{by} vous a remis sur pied', { by }), 2);
     audio.play('levelup', 0.7);
     this.sendT = 0;
   }
@@ -1157,7 +1158,7 @@ export class Coop {
       this.bleedT -= dt;
       if (this.bleedT <= 0) {
         this.out = true;
-        g.hud.banner('HORS SERVICE', 'Vous reviendrez à l\'étage suivant', 3);
+        g.hud.banner(tr('HORS SERVICE'), tr('Vous reviendrez à l\'étage suivant'), 3);
       }
     }
     const look = g.input.consumeLook();
@@ -1175,7 +1176,7 @@ export class Coop {
       this.reviveTarget = null;
       this.reviveT = 0;
       if (this.downed) {
-        prompt.innerHTML = this.out ? 'Hors service — retour à l\'étage suivant' : `À terre — ${Math.ceil(this.bleedT)} s pour être relevé`;
+        prompt.innerHTML = this.out ? tr('Hors service — retour à l\'étage suivant') : tr('À terre — {s} s pour être relevé', { s: Math.ceil(this.bleedT) });
         prompt.classList.add('show');
       }
       return;
@@ -1198,18 +1199,18 @@ export class Coop {
     if (holding) this.reviveT += dt;
     const pct = Math.min(100, Math.round((this.reviveT / REVIVE_TIME) * 100));
     const key = g.input.touchMode ? '' : `<kbd>${keyName(K.interact)}</kbd> `;
-    prompt.innerHTML = this.reviveT > 0 ? `Réanimation de ${near.name}… ${pct} %` : `${key}Relever ${near.name}`;
+    prompt.innerHTML = this.reviveT > 0 ? tr('Réanimation de {name}… {pct} %', { name: near.name, pct }) : key + tr('Relever {name}', { name: near.name });
     prompt.classList.add('show');
     const use = document.getElementById('t-use')!;
     use.classList.toggle('hidden', !g.input.touchMode);
-    use.textContent = 'Relever';
+    use.textContent = tr('Relever');
     if (this.reviveT >= REVIVE_TIME) {
       this.send(near.id, { t: 'revive', target: near.id });
       near.downed = false;
       this.reviveT = 0;
       this.reviveTarget = null;
       prompt.classList.remove('show');
-      g.hud.notify(`Vous avez relevé <b>${near.name}</b>`, '#3dff8b', 2);
+      g.hud.notify(tr('Vous avez relevé <b>{name}</b>', { name: near.name }), '#3dff8b', 2);
       audio.play('pickup');
     }
   }
@@ -1231,7 +1232,7 @@ export class Coop {
     g.p.hp = 0;
     g.state = 'dead';
     g.deadT = 1.8;
-    g.hud.banner('ÉQUIPE PERDUE', 'Tous les opérateurs sont à terre', 2);
+    g.hud.banner(tr('ÉQUIPE PERDUE'), tr('Tous les opérateurs sont à terre'), 2);
     g.input.releaseLock();
     g.fadeEl.classList.add('on');
   }
@@ -1247,7 +1248,7 @@ export class Coop {
     }
     el.classList.remove('hidden');
     const rows = [...this.players.values()].map(o => {
-      const st = o.out ? 'hors service' : o.downed ? 'à terre' : o.floor !== this.g.run!.floor ? 'en transit' : '';
+      const st = o.out ? tr('hors service') : o.downed ? tr('à terre') : o.floor !== this.g.run!.floor ? tr('en transit') : '';
       return `<div class="mate${o.downed || o.out ? ' down' : ''}" style="--c:${o.color}"><b>${o.name}</b><i style="width:${Math.round(Math.max(0, Math.min(1, o.hp)) * 100)}%"></i>${st ? `<small>${st}</small>` : ''}</div>`;
     });
     const html = rows.join('');

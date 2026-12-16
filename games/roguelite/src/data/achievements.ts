@@ -1,3 +1,4 @@
+import { tr } from '../core/i18n';
 import type { MetaSave, RunStats } from '../core/save';
 import type { ZoneId } from './zones';
 import { ARTIFACTS, activeSets } from './artifacts';
@@ -38,7 +39,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'pactes', name: 'Âme vendue', desc: 'Sceller 3 pactes en une run', xp: 700, cosmetic: 'sang', check: (_, r) => r.pacts >= 3 },
   { id: 'defis', name: 'Gladiateur', desc: 'Réussir 5 défis (cumulés)', xp: 600, check: m => (m.lifetime?.challenges ?? 0) >= 5 },
   { id: 'collection', name: 'Collectionneur', desc: 'Posséder 10 artefacts', xp: 800, check: m => Object.keys(m.artifacts).length >= 10 },
-  { id: 'collection2', name: 'Conservateur', desc: `Posséder les ${ARTIFACTS.length} artefacts`, xp: 3000, cosmetic: 'prisme', check: m => Object.keys(m.artifacts).length >= ARTIFACTS.length },
+  { id: 'collection2', name: 'Conservateur', desc: tr('Posséder les {n} artefacts', { n: ARTIFACTS.length }), xp: 3000, cosmetic: 'prisme', check: m => Object.keys(m.artifacts).length >= ARTIFACTS.length },
   { id: 'ensemble', name: 'Panoplie', desc: 'Activer un ensemble d\'artefacts', xp: 500, check: m => activeSets(m.artifacts).length > 0 },
   { id: 'niveau20', name: 'Vétéran', desc: 'Une classe au niveau 20', xp: 1000, check: m => Object.values(m.classes).some(c => c.level >= 20) },
   { id: 'polyvalent', name: 'Polyvalent', desc: 'Sentinelle, Spectre et Ingénieur au niveau 10', xp: 1500, cosmetic: 'glace', check: m => (['sentinelle', 'spectre', 'ingenieur'] as const).every(c => (m.classes[c]?.level ?? 1) >= 10) },

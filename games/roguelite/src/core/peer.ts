@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 // Liaison pair-à-pair (WebRTC) sans serveur de mise en relation : l'hôte génère un code
 // d'invitation, l'invité le colle et renvoie un code de réponse. Les codes contiennent la
 // description de session complète (candidats ICE inclus), compressée puis encodée en base64.
@@ -37,7 +38,7 @@ export async function decodeCode<T>(code: string): Promise<T> {
   let raw: Uint8Array;
   if (c.startsWith(PREFIX_Z)) raw = await pipe(fromB64(c.slice(PREFIX_Z.length)), new DecompressionStream('deflate-raw'));
   else if (c.startsWith(PREFIX_P)) raw = fromB64(c.slice(PREFIX_P.length));
-  else throw new Error('Code invalide');
+  else throw new Error(tr('Code invalide'));
   return JSON.parse(new TextDecoder().decode(raw)) as T;
 }
 
@@ -103,14 +104,14 @@ export class PeerLink {
   /** Hôte : applique le code de réponse de l'invité. */
   async accept(code: string) {
     const d = await decodeCode<Sdp>(code);
-    if (d.t !== 'answer') throw new Error('Ce code n\'est pas une réponse');
+    if (d.t !== 'answer') throw new Error(tr('Ce code n\'est pas une réponse'));
     await this.pc.setRemoteDescription({ type: 'answer', sdp: d.s });
   }
 
   /** Invité : lit l'invitation et produit le code de réponse. */
   static async answer(code: string): Promise<{ link: PeerLink; code: string }> {
     const d = await decodeCode<Sdp>(code);
-    if (d.t !== 'offer') throw new Error('Ce code n\'est pas une invitation');
+    if (d.t !== 'offer') throw new Error(tr('Ce code n\'est pas une invitation'));
     const link = new PeerLink();
     link.pc.ondatachannel = ev => link.bind(ev.channel);
     await link.pc.setRemoteDescription({ type: 'offer', sdp: d.s });

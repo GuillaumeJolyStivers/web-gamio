@@ -9,6 +9,7 @@ import type { Enemy } from './enemies';
 import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
 import type { Game } from './game';
 import { antennaReady } from './antenne';
+import { localizeDeep, tr } from '../core/i18n';
 
 // Finale de la v3.0 (bible, « La fin » et « Textes v3.0 ») : au fond du Puits, étage 25, le Dr Aurèle
 // Sand. Trois phases (les câbles ; le contre-piratage ; la part de l'Auditeur que Sand retenait tire sur ses liens), puis Sand immobilisé
@@ -29,9 +30,14 @@ export type Ending = 'consigne' | 'bien' | 'secrete';
 export const endingFlag = (e: Ending) => `fin:${e}`;
 /** Fin reçue d'un autre joueur (réseau) : toute valeur inconnue vaut « la consigne ». */
 export const parseEnding = (e: unknown): Ending => (e === 'bien' || e === 'secrete' ? e : 'consigne');
-const ENDING_VERB: Record<Ending, string> = { consigne: 'prélever', bien: 'détruire', secrete: 'appeler le Conseil' };
+const ENDING_VERB: Record<Ending, string> = { consigne: tr('prélever'), bien: tr('détruire'), secrete: tr('appeler le Conseil') };
 
 const say = (who: string, text: string): Step => ({ t: 'say', who, text });
+/** Les répliques sont écrites en français dans les étapes : traduites au moment de jouer la scène. */
+const loc = (steps: Step[]): Step[] => {
+  localizeDeep(steps);
+  return steps;
+};
 const cam = (pos: Vec3, look: Vec3, fov = 52): CamPose => ({ pos, look, fov });
 
 export class Finale {
@@ -106,16 +112,16 @@ export class Finale {
     for (const s of this.spots()) {
       if (Math.hypot(p.x - s.x, p.z - s.z) > 2.6) continue;
       // équipe, choix de l'hôte : les invités regardent
-      if (coop.active && !coop.vote && coop.isGuest) return { label: 'Le choix revient à l\'hôte de la partie', use: () => this.g.hud.notify('L\'hôte décide', '#b8a0ff', 2) };
+      if (coop.active && !coop.vote && coop.isGuest) return { label: tr('Le choix revient à l\'hôte de la partie'), use: () => this.g.hud.notify(tr('L\'hôte décide'), '#b8a0ff', 2) };
       if (coop.active && coop.vote) {
         const mine = this.myVote === s.kind ? ' ✓' : '';
-        return { label: `Voter : ${s.kind === 'secrete' ? 'appeler le Conseil de la Charte' : `${ENDING_VERB[s.kind]} le corps`}${mine}`, use: () => this.choose(s.kind) };
+        return { label: (s.kind === 'secrete' ? tr('Voter : appeler le Conseil de la Charte') : tr('Voter : {action} le corps', { action: ENDING_VERB[s.kind] })) + mine, use: () => this.choose(s.kind) };
       }
       return s.kind === 'consigne'
-        ? { label: 'Prélever le corps de Sand (ordre de Varn)', use: () => this.choose('consigne') }
+        ? { label: tr('Prélever le corps de Sand (ordre de Varn)'), use: () => this.choose('consigne') }
         : s.kind === 'bien'
-          ? { label: 'Poser la charge de Pell et détruire le corps', use: () => this.choose('bien') }
-          : { label: 'Brancher l\'antenne pirate et appeler le Conseil de la Charte', use: () => this.choose('secrete') };
+          ? { label: tr('Poser la charge de Pell et détruire le corps'), use: () => this.choose('bien') }
+          : { label: tr('Brancher l\'antenne pirate et appeler le Conseil de la Charte'), use: () => this.choose('secrete') };
     }
     void b;
     return null;
@@ -124,8 +130,8 @@ export class Finale {
   /** Sortie verrouillée tant que la finale n'est pas jouée. */
   exitLock(): string | null {
     if (!this.active) return null;
-    if (this.choice !== 'done' && !this.sand?.dead) return 'Le fond du puits ne se quitte pas avant la fin';
-    if (this.choice !== 'done') return 'Sand attend. Choisissez, devant le corps';
+    if (this.choice !== 'done' && !this.sand?.dead) return tr('Le fond du puits ne se quitte pas avant la fin');
+    if (this.choice !== 'done') return tr('Sand attend. Choisissez, devant le corps');
     return null;
   }
 
@@ -134,7 +140,7 @@ export class Finale {
     if (!this.active) return;
     const g = this.g;
     if (this.noteT > 0 && (this.noteT -= dt) <= 0)
-      g.hud.transmit('Paquetage', 'Une charge de démolition que vous n\'avez pas équipée. Un écriteau : « au cas où — P. »', '#7df9ff', 8);
+      g.hud.transmit(tr('Paquetage'), tr('Une charge de démolition que vous n\'avez pas équipée. Un écriteau : « au cas où — P. »'), '#7df9ff', 8);
     const s = this.sand;
     // avant le combat : Sand parle quand la Réplique arrive au bord de l'îlot
     if (s && !s.dead && !this.introDone && g.state === 'playing' && Math.hypot(g.p.pos.x - s.pos.x, g.p.pos.z - s.pos.z) < 34) {
@@ -181,7 +187,7 @@ export class Finale {
       // la part de l'Auditeur que Sand retenait tire sur ses liens : ses câbles remontent du vide autour de l'arène
       g.signal.speed = 1.9;
       if (!g.coop.isGuest) this.spawnAnchors();
-      setTimeout(() => g.hud.transmit('Pell', 'Les câbles ! Coupe ce qui le relie à la bête, sinon tu ne l\'entameras pas !', '#ffc27a', 7), 2500);
+      setTimeout(() => g.hud.transmit(tr('Pell'), tr('Les câbles ! Coupe ce qui le relie à la bête, sinon tu ne l\'entameras pas !'), '#ffc27a', 7), 2500);
     }
   }
 
@@ -192,12 +198,12 @@ export class Finale {
     // en équipe : chacun subit le piratage sur son propre équipement (et son propre Accord le protège)
     if (e && g.coop.active && g.coop.isHost) g.coop.sendAll({ t: 'hack', d: dur });
     if (hasResearch(g.meta, 'accord')) {
-      g.hud.notify('<b>Accord</b> : le piratage glisse sur votre équipement', '#b8a0ff', 2.5);
+      g.hud.notify(tr('<b>Accord</b> : le piratage glisse sur votre équipement'), '#b8a0ff', 2.5);
       return;
     }
     if (!this.hackSeen) {
       this.hackSeen = true;
-      g.hud.transmit('Intendance', 'Intrusion détectée dans l\'équipement de l\'opérateur.', '#7dffc4', 5);
+      g.hud.transmit(tr('Intendance'), tr('Intrusion détectée dans l\'équipement de l\'opérateur.'), '#7dffc4', 5);
     }
     this.hackT = dur;
     document.getElementById('hud')?.classList.add('hacked');
@@ -217,7 +223,7 @@ export class Finale {
     const g = this.g;
     for (const a of this.anchors) if (!a.dead) a.takeHit(a.hp + 1);
     this.body = this.buildBody(e.pos.x, e.pos.z);
-    g.hud.setObjective('Sand est immobilisé');
+    g.hud.setObjective(tr('Sand est immobilisé'));
     this.sceneT = 2.4;
   }
 
@@ -231,10 +237,10 @@ export class Finale {
         if (this.choice === 'done') return;
         this.choice = 'pending';
         const c = g.coop;
-        const third = antennaReady(g.meta) ? ', ou appeler le Conseil de la Charte' : '';
-        g.hud.setObjective(!c.active ? `Choisir : prélever le corps, le détruire${third}`
-          : c.vote ? `Voter : prélever le corps, le détruire${third} (majorité ; égalité : l\'hôte)`
-            : c.isHost ? 'Vous êtes l\'hôte : à vous de choisir' : 'L\'hôte de la partie choisit');
+        const third = antennaReady(g.meta);
+        g.hud.setObjective(!c.active ? (third ? tr('Choisir : prélever le corps, le détruire, ou appeler le Conseil de la Charte') : tr('Choisir : prélever le corps, le détruire'))
+          : c.vote ? (third ? tr('Voter : prélever le corps, le détruire, ou appeler le Conseil de la Charte (majorité ; égalité : l\'hôte)') : tr('Voter : prélever le corps, le détruire (majorité ; égalité : l\'hôte)'))
+            : c.isHost ? tr('Vous êtes l\'hôte : à vous de choisir') : tr('L\'hôte de la partie choisit'));
       });
     }
   }
@@ -256,8 +262,8 @@ export class Finale {
       { t: 'par', steps: [{ t: 'cam', to: cam([c.x + Math.cos(a - 0.4) * 5, 4.8, c.z + Math.sin(a - 0.4) * 5], [c.x, 4.4, c.z], 36), dur: 5.5, ease: 'doux' }, say('sand', 'Lui n\'est pas un monstre. Il a façonné la Dérive pour voir et se copier, partout où il y a de la vie. Elle ne mord que si on veut le tuer.')] },
       { t: 'bars', on: false },
     ];
-    g.cine.play({ id: 'finale:avant', title: 'Le fond du puits', steps: () => steps }, () => {
-      g.hud.transmit('Dr Aurèle Sand', '« Ces câbles étaient à lui. Maintenant ce sont mes bras. »', '#b8a0ff', 7);
+    g.cine.play({ id: 'finale:avant', title: tr('Le fond du puits'), steps: () => loc(steps) }, () => {
+      g.hud.transmit(tr('Dr Aurèle Sand'), tr('« Ces câbles étaient à lui. Maintenant ce sont mes bras. »'), '#b8a0ff', 7);
     });
   }
 
@@ -280,7 +286,7 @@ export class Finale {
     const steps: Step[] = [{ t: 'bars', on: true }, { t: 'cam', to: orbit(0.4, 13, 3), dur: 0.01 }];
     lines.forEach(([who, text], k) => steps.push({ t: 'par', steps: [{ t: 'cam', to: orbit(0.4 + (k + 1) * 0.5, 12 - k, 3 + k * 0.4, 46 - k * 2), dur: 4.6, ease: 'lin' }, say(who, text)] }));
     steps.push({ t: 'bars', on: false });
-    return { id: 'finale:choix', title: 'Le choix', steps: () => steps };
+    return { id: 'finale:choix', title: tr('Le choix'), steps: () => loc(steps) };
   }
 
   /** Geste devant le corps : décision (seul, ou hôte), ou vote (équipe en mode démocratique). */
@@ -296,7 +302,7 @@ export class Finale {
     }
     this.myVote = kind;
     audio.play('ui', 0.6);
-    g.hud.notify(`Vote enregistré : ${ENDING_VERB[kind]}`, '#b8a0ff', 2);
+    g.hud.notify(tr('Vote enregistré : {action}', { action: ENDING_VERB[kind] }), '#b8a0ff', 2);
     if (c.isHost) this.onVote(0, kind);
     else c.send(0, { t: 'vote', e: kind });
   }
@@ -326,14 +332,14 @@ export class Finale {
     const leaders = ([['consigne', nc], ['bien', nb], ['secrete', ns]] as [Ending, number][]).filter(([, n]) => n === top).map(([k]) => k);
     const kind: Ending = leaders.length === 1 ? leaders[0] : (leaders.includes(this.votes.get(0)!) ? this.votes.get(0)! : leaders[0]);
     c.sendAll({ t: 'fin', e: kind });
-    g.hud.notify(`Décision de l'équipe : ${ENDING_VERB[kind]}${leaders.length > 1 ? ' (égalité : vote de l\'hôte)' : ''}`, '#b8a0ff', 4);
+    g.hud.notify(leaders.length > 1 ? tr('Décision de l\'équipe : {action} (égalité : vote de l\'hôte)', { action: ENDING_VERB[kind] }) : tr('Décision de l\'équipe : {action}', { action: ENDING_VERB[kind] }), '#b8a0ff', 4);
     this.resolve(kind);
   }
 
   /** Décompte des votes, affiché à toute l'équipe. */
   onTally(nc: number, nb: number, n: number, tot: number, ns = 0) {
     if (this.choice === 'done') return;
-    this.g.hud.setObjective(`Votes : prélever ${nc} · détruire ${nb}${ns || antennaReady(this.g.meta) ? ` · Conseil ${ns}` : ''} (${n}/${tot})`);
+    this.g.hud.setObjective(ns || antennaReady(this.g.meta) ? tr('Votes : prélever {nc} · détruire {nb} · Conseil {ns} ({n}/{tot})', { nc, nb, ns, n, tot }) : tr('Votes : prélever {nc} · détruire {nb} ({n}/{tot})', { nc, nb, n, tot }));
   }
 
   /** La décision est prise : scène de fin au fond du puits, puis retour au Berceau. */
@@ -392,7 +398,7 @@ export class Finale {
         { t: 'fade', to: 1, dur: 1.8 },
       );
     }
-    g.cine.play({ id: `fin:${kind}:puits`, title: kind === 'consigne' ? 'Prélèvement' : kind === 'secrete' ? 'L\'antenne' : 'La charge', steps: () => steps }, () => this.finish(kind));
+    g.cine.play({ id: `fin:${kind}:puits`, title: kind === 'consigne' ? tr('Prélèvement') : kind === 'secrete' ? tr('L\'antenne') : tr('La charge'), steps: () => loc(steps) }, () => this.finish(kind));
   }
 
   private explode() {
@@ -470,7 +476,7 @@ export class Finale {
     g.scene.add(e.model.root);
     e.anchor = true;
     e.speed = 0;
-    e.name = 'Câble de l\'Auditeur';
+    e.name = tr('Câble de l\'Auditeur');
     e.def = { ...e.def, bodyY: 2.4, bodyR: 0.9, headY: 3.6, headR: 0.7, headF: 0.1, radius: 0.9 };
     e.shotColor.set('#ff7ab8');
     e.model.root.position.set(e.pos.x, 0, e.pos.z);
@@ -494,6 +500,6 @@ export class Finale {
       // les invités transforment leur copie (créée par le message « spawn » juste avant)
       if (g.coop.active) g.coop.sendAll({ t: 'anchor', id: e.id, hp: Math.round(e.hp) });
     }
-    g.hud.notify(`<b>Câbles de l'Auditeur</b> : ${n} faisceaux le relient à Sand. Tant qu'ils tiennent, Sand encaisse à peine.`, '#ff7ab8', 6);
+    g.hud.notify(tr('<b>Câbles de l\'Auditeur</b> : {n} faisceaux le relient à Sand. Tant qu\'ils tiennent, Sand encaisse à peine.', { n }), '#ff7ab8', 6);
   }
 }

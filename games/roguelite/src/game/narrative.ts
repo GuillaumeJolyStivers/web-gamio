@@ -9,6 +9,7 @@ import { GLYPH_SENTENCES, INSCRIPTIONS, type InscriptionDef } from '../data/insc
 import { wallFaces } from '../world/decor';
 import { CELL, Cell, cellAt, type Level } from '../world/levelgen';
 import { buildVignette, VIGNETTES } from '../world/vignettes';
+import { tr } from '../core/i18n';
 
 // Narration environnementale (v2.0, drapeau « story ») : à chaque étage, un écho de la Dérive,
 // une ou deux vignettes et quelques inscriptions murales, posés selon le thème des salles, à
@@ -147,7 +148,7 @@ export class Narrative {
         if (!flags[`freq:${gl.fragment}`]) {
           flags[`freq:${gl.fragment}`] = Date.now();
           saveMeta(g.meta);
-          g.hud.notify('<b>Fragment de fréquence relevé</b><br>Noté dans le carnet de la console de l\'antenne (coursive).', '#7df9ff', 5);
+          g.hud.notify(tr('<b>Fragment de fréquence relevé</b><br>Noté dans le carnet de la console de l\'antenne (coursive).'), '#7df9ff', 5);
           audio.play('ui', 0.6);
         }
         continue;
@@ -159,8 +160,8 @@ export class Narrative {
       if (first) flags[key] = Date.now();
       saveMeta(g.meta);
       const unlocked = GLYPH_SENTENCES.filter(s => before < s.reveal && flags.glyphes >= s.reveal && flags[`glyphe:${s.id}`]);
-      if (unlocked.length) g.hud.notify(`<b>Glyphe déchiffré</b><br>${unlocked[0].meaning}`, '#f0d9a0', 5);
-      else if (first) g.hud.notify('<b>Glyphe relevé</b> (codex)', '#f0d9a0', 2.5);
+      if (unlocked.length) g.hud.notify(tr('<b>Glyphe déchiffré</b><br>{meaning}', { meaning: unlocked[0].meaning }), '#f0d9a0', 5);
+      else if (first) g.hud.notify(tr('<b>Glyphe relevé</b> (codex)'), '#f0d9a0', 2.5);
     }
   }
 

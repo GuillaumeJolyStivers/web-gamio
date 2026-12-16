@@ -3,6 +3,7 @@ import { feature } from '../core/features';
 import type { MetaSave } from '../core/save';
 import type { ZoneId } from '../data/zones';
 import { hubRect } from './hub';
+import { tr } from '../core/i18n';
 
 /** Mât de l'antenne, dans la coursive d'observation (extrémité est, contre les baies). */
 export const ANTENNE_X = 84;
@@ -103,8 +104,8 @@ export function antennaLines(m: MetaSave): [string, string][] {
   }
   if (out.length && antennaMounted(m) && !f[antFlag('vu:tout')]) {
     f[antFlag('vu:tout')] = Date.now();
-    out.push(['intendance', 'Structure non conforme détectée dans la coursive d\'observation.']);
-    out.push(['pell', freqFound(m) ? 'Elle est déclarée comme une rampe de maintenance. Elle écoute le bon canal. Il ne reste qu\'à la faire parler.' : 'Elle est déclarée comme une rampe de maintenance. Il lui manque la fréquence : va voir la console, et ouvre l\'œil, là-bas.']);
+    out.push(['intendance', tr('Structure non conforme détectée dans la coursive d\'observation.')]);
+    out.push(['pell', freqFound(m) ? tr('Elle est déclarée comme une rampe de maintenance. Elle écoute le bon canal. Il ne reste qu\'à la faire parler.') : tr('Elle est déclarée comme une rampe de maintenance. Il lui manque la fréquence : va voir la console, et ouvre l\'œil, là-bas.')]);
   }
   return out;
 }

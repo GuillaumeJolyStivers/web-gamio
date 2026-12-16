@@ -6,6 +6,7 @@ import { doorTexture } from '../world/textures';
 import { audio } from '../core/audio';
 import { PLAYER_R } from './constants';
 import type { Game } from './game';
+import { tr } from '../core/i18n';
 
 // Sas : portes blindées aux entrées des salles verrouillables. Elles se ferment pendant
 // une embuscade, un défi ou le combat contre le boss, et empêchent de fuir pour se
@@ -163,11 +164,11 @@ export class Doors {
     for (const e of g.enemies) if (!e.dead && this.inRoom(r, e.pos.x, e.pos.z)) e.alert();
     const center = new THREE.Vector3((r.x + r.w / 2) * CELL, 1.5, (r.y + r.h / 2) * CELL);
     audio.play('doorLock', 1, center);
-    if (reason === 'ambush') g.hud.banner('EMBUSCADE', 'Sas verrouillés — éliminez les hostiles', 2.2);
-    else if (reason === 'boss') g.hud.notify('<b>Arène scellée</b>', '#ff3355', 2.5);
+    if (reason === 'ambush') g.hud.banner(tr('EMBUSCADE'), tr('Sas verrouillés — éliminez les hostiles'), 2.2);
+    else if (reason === 'boss') g.hud.notify(tr('<b>Arène scellée</b>'), '#ff3355', 2.5);
     if (!this.told) {
       this.told = true;
-      g.hud.notify('Les <b>sas</b> restent fermés tant que la salle n\'est pas nettoyée.', '#ff3355', 4);
+      g.hud.notify(tr('Les <b>sas</b> restent fermés tant que la salle n\'est pas nettoyée.'), '#ff3355', 4);
     }
   }
 
@@ -184,7 +185,7 @@ export class Doors {
       const cores = 4 * f;
       g.run.stats.cores += cores;
       g.run.stats.bonusXp = (g.run.stats.bonusXp ?? 0) + 8 * f;
-      g.hud.notify(`<b>Salle nettoyée</b> · sas ouverts<br>+${cores} noyaux`, '#3dff8b', 3);
+      g.hud.notify(tr('<b>Salle nettoyée</b> · sas ouverts<br>+{cores} noyaux', { cores }), '#3dff8b', 3);
     }
   }
 

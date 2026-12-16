@@ -6,6 +6,7 @@ import { audio } from '../core/audio';
 import { saveMeta } from '../core/save';
 import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
 import { CELL, Cell, cellAt, type EnemyKind } from '../world/levelgen';
+import { tr } from '../core/i18n';
 
 // Missions de la Cité Close (ordres de la Corporation, analysés par Pell au Berceau) :
 // 1. étages 1 à 4 : prélever un Cortex rampant (il lâche un noyau d'échantillon à sa mort) ;
@@ -70,10 +71,10 @@ export class CiteMission {
   }
 
   objectiveText(): string | null {
-    if (this.mode === 'sample') return this.secured ? 'Ordre : échantillon de Cortex prélevé ✓' : this.item ? 'Ordre : ramasser l\'échantillon de Cortex' : 'Ordre : prélever un Cortex rampant (éliminez-en un)';
+    if (this.mode === 'sample') return this.secured ? tr('Ordre : échantillon de Cortex prélevé ✓') : this.item ? tr('Ordre : ramasser l\'échantillon de Cortex') : tr('Ordre : prélever un Cortex rampant (éliminez-en un)');
     if (this.mode === 'archiviste' && !this.g.bossAlive)
-      return this.carrying ? 'Ordre : escorter l\'Archiviste jusqu\'à la porte' : this.item ? 'Ordre : prélever l\'Archiviste neutralisé' : null;
-    if (this.mode === 'archiviste') return 'Ordre : neutraliser l\'Archiviste sans le détruire';
+      return this.carrying ? tr('Ordre : escorter l\'Archiviste jusqu\'à la porte') : this.item ? tr('Ordre : prélever l\'Archiviste neutralisé') : null;
+    if (this.mode === 'archiviste') return tr('Ordre : neutraliser l\'Archiviste sans le détruire');
     return null;
   }
 
@@ -84,7 +85,7 @@ export class CiteMission {
   onEnemyKilled(e: Enemy) {
     if (this.mode !== 'sample' || this.item || this.secured || e.kind !== 'summoner') return;
     this.item = this.buildSample(e.pos.x, e.pos.z);
-    this.g.hud.notify('<b>Noyau de Cortex</b> à terre : prélevez-le', '#8fc6ff', 3);
+    this.g.hud.notify(tr('<b>Noyau de Cortex</b> à terre : prélevez-le'), '#8fc6ff', 3);
     this.refresh();
   }
 
@@ -98,7 +99,7 @@ export class CiteMission {
       return;
     }
     this.item = this.buildCargo(e.pos.x, e.pos.z);
-    setTimeout(() => g.hud.transmit('Varn', 'Il est neutralisé, pas mort. Prélevez-le et sortez-le par la porte. Les Simulacres vont essayer de le reprendre.', '#f0d9a0', 7), 3200);
+    setTimeout(() => g.hud.transmit('Varn', tr('Il est neutralisé, pas mort. Prélevez-le et sortez-le par la porte. Les Simulacres vont essayer de le reprendre.'), '#f0d9a0', 7), 3200);
     this.refresh();
   }
 
@@ -108,13 +109,13 @@ export class CiteMission {
     if (!it || this.carrying || this.g.state !== 'playing') return null;
     const p = this.g.p.pos;
     if (Math.hypot(p.x - it.x, p.z - it.z) > 2.4) return null;
-    if (this.mode === 'sample') return { label: 'Prélever le noyau de Cortex', use: () => this.takeSample() };
-    return { label: 'Prélever l\'Archiviste (traîneau gravitationnel)', use: () => this.takeCargo() };
+    if (this.mode === 'sample') return { label: tr('Prélever le noyau de Cortex'), use: () => this.takeSample() };
+    return { label: tr('Prélever l\'Archiviste (traîneau gravitationnel)'), use: () => this.takeCargo() };
   }
 
   /** Raison de verrouillage de la sortie, sinon null. */
   exitLock(): string | null {
-    if (this.mode === 'archiviste' && this.item && !this.carrying) return 'Porte verrouillée par la Corporation : prélevez l\'Archiviste';
+    if (this.mode === 'archiviste' && this.item && !this.carrying) return tr('Porte verrouillée par la Corporation : prélevez l\'Archiviste');
     return null;
   }
 
@@ -159,7 +160,7 @@ export class CiteMission {
             const kind = WAVE_KINDS[(this.waves * 3 + k2) % WAVE_KINDS.length];
             g.spawnEnemy(kind, spot.x + Math.cos(k2 * 2.4) * 1.5, spot.z + Math.sin(k2 * 2.4) * 1.5, k2 === 0 && this.waves >= 4);
           }
-        if (this.waves === 1) g.hud.notify('Des Simulacres convergent vers l\'Archiviste', '#ff3355', 3);
+        if (this.waves === 1) g.hud.notify(tr('Des Simulacres convergent vers l\'Archiviste'), '#ff3355', 3);
       }
     }
     it.group.position.set(it.x, 0.35 + Math.sin(t * 1.7) * 0.08, it.z);
@@ -176,13 +177,13 @@ export class CiteMission {
     this.secured = true;
     run.citeSample = true;
     audio.play('artifact');
-    g.hud.notify('<b>Échantillon de Cortex prélevé</b><br>Pell l\'analysera au Berceau', '#8fc6ff', 4);
+    g.hud.notify(tr('<b>Échantillon de Cortex prélevé</b><br>Pell l\'analysera au Berceau'), '#8fc6ff', 4);
     run.stats.bonusXp = (run.stats.bonusXp ?? 0) + 40 * run.floor;
     run.stats.cores += 15 * run.floor;
     // l'échantillon est consigné dès le prélèvement : la Corporation le récupère même sur une copie morte
     g.meta.story.flags[FLAG_SAMPLE] = g.meta.story.flags[FLAG_SAMPLE] ?? Date.now();
     saveMeta(g.meta);
-    setTimeout(() => g.hud.transmit('Pell', 'Je reçois la télémétrie de l\'échantillon. Ça calcule, là-dedans. Ramenez-moi la suite, Réplique.', '#7df9ff', 6), 1500);
+    setTimeout(() => g.hud.transmit('Pell', tr('Je reçois la télémétrie de l\'échantillon. Ça calcule, là-dedans. Ramenez-moi la suite, Réplique.'), '#7df9ff', 6), 1500);
     this.refresh();
   }
 
@@ -192,7 +193,7 @@ export class CiteMission {
     this.waveT = 2.5;
     audio.play('servo', 0.6);
     g.recomputeStats();
-    g.hud.notify('<b>Archiviste prélevé</b><br>Vous êtes ralenti : rejoignez la porte', '#f0d9a0', 4);
+    g.hud.notify(tr('<b>Archiviste prélevé</b><br>Vous êtes ralenti : rejoignez la porte'), '#f0d9a0', 4);
     g.exitSeen = true;
     this.refresh();
   }
@@ -208,7 +209,7 @@ export class CiteMission {
     // v3.0 : le spécimen lui-même fournit les premiers échantillons du laboratoire
     if (first && feature('v3')) run.stats.samples = (run.stats.samples ?? 0) + 20;
     saveMeta(g.meta);
-    g.hud.notify(`<b>Archiviste extrait vivant</b><br>+${150 * run.floor} XP bonus · +${40 * run.floor} noyaux${first ? '<br>Le labo du Berceau l\'attend' : ''}`, '#ffd400', 5);
+    g.hud.notify(tr('<b>Archiviste extrait vivant</b><br>+{xp} XP bonus · +{cores} noyaux', { xp: 150 * run.floor, cores: 40 * run.floor }) + (first ? tr('<br>Le labo du Berceau l\'attend') : ''), '#ffd400', 5);
   }
 
   // ---------- modèles

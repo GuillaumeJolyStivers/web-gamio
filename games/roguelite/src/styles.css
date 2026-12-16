@@ -723,3 +723,17 @@ body.cine-on #hud, body.cine-on #touch, body.cine-on #crosshair, body.cine-on #p
 @media (max-width: 720px) and (min-height: 501px) {
   body.touch #bottomleft { bottom: 132px; width: 130px; }
 }
+
+/* Localisation : sélecteur de langue et textes plus longs (allemand) dans les menus */
+.lang-corner { position: fixed; right: 14px; top: 12px; z-index: 3; opacity: 0.55; transition: opacity 0.15s; }
+.lang-corner:hover, .lang-corner:focus-within { opacity: 1; }
+.langsel { background: rgba(14, 20, 34, 0.9); color: var(--text); border: 1px solid var(--line); font: 12px var(--font); padding: 4px 6px; max-width: 140px; }
+.extract .btn { white-space: normal; }
+.points { white-space: normal; }
+.tab, .btn, .spec b, .loadout b, .node b { overflow-wrap: anywhere; hyphens: auto; }
+.tabs { flex-wrap: wrap; }
+.keybind span { min-width: 0; overflow-wrap: anywhere; margin-right: 6px; }
+.keybind kbd { flex: none; }
+.opt { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 60px; }
+.board th, .board td { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .opt { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 52px; gap: 8px; } }

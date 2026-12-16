@@ -2,6 +2,8 @@ import { CELL, Cell, type Level } from '../world/levelgen';
 import { formatTime } from '../core/progression';
 import { implantById, RARITY_COLORS } from '../data/implants';
 import { HudFx } from './hudfx';
+import { tr } from '../core/i18n';
+import { decimal } from '../core/fmt';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -101,6 +103,37 @@ export class Hud {
     sizeRing();
     addEventListener('resize', sizeRing);
     this.fx = new HudFx(this.root, () => this.settings);
+    this.translateStatic();
+  }
+
+  /** Textes fixes de index.html (écrits en français dans la page) : traduits au démarrage. */
+  private translateStatic() {
+    const put = (sel: string, text: string, keepTail = '') => {
+      const el = document.querySelector<HTMLElement>(sel);
+      if (!el) return;
+      const n = [...el.childNodes].find(c => c.nodeType === 3 && (c.textContent ?? '').trim() !== '');
+      if (n) n.textContent = text + keepTail;
+      else if (!el.children.length) el.textContent = text;
+    };
+    put('#bottomleft .shield .lbl', tr('BCL'));
+    put('#bottomleft .hp .lbl', tr('PV'));
+    put('#akimbo .ak.l em', tr('G'));
+    put('#akimbo .ak.r em', tr('D'));
+    put('#b-map', tr('▦ Carte'), ' ');
+    put('#bigmaphead b', tr('CARTE'));
+    const legend = [tr('Vous'), tr('Ascenseur'), tr('Boutique'), tr('Défi'), tr('Autel'), tr('Terminal'), tr('Téléporteur'), tr('Tyrolienne'), tr('Ennemi')];
+    document.querySelectorAll<HTMLElement>('#maplegend > span').forEach((sp, k) => {
+      const n = [...sp.childNodes].find(c => c.nodeType === 3);
+      if (n && legend[k]) n.textContent = legend[k];
+    });
+    put('#t-fire', tr('TIR'));
+    put('#t-ability', tr('CAP'));
+    put('#t-map', tr('▦ Carte'));
+    put('#t-use', tr('UTILISER'));
+    put('#t-grenade', tr('GRN'));
+    $('minimap').title = tr('Agrandir la carte');
+    $('t-light')?.setAttribute('aria-label', tr('Lampe'));
+    $('mute')?.setAttribute('title', tr('Son (M)'));
   }
 
   show(v: boolean) {
@@ -151,7 +184,7 @@ export class Hud {
     const key = `${n}/${m}`;
     if (this.lastText.gren === key) return;
     this.lastText.gren = key;
-    this.grenadeEl.title = `Grenades : ${n}/${max}`;
+    this.grenadeEl.title = tr('Grenades : {n}/{max}', { n, max });
     for (let k = 0; k < GREN_PIPS; k++) {
       const p = this.grenPips[k];
       p.style.display = k < m ? '' : 'none';
@@ -171,7 +204,7 @@ export class Hud {
       const el = document.createElement('span');
       el.className = 'imp';
       el.style.borderColor = RARITY_COLORS[d.rarity];
-      el.title = `${d.name} ×${n} — ${d.desc}`;
+      el.title = tr('{nom} ×{n} — {desc}', { nom: d.name, n, desc: d.desc });
       el.textContent = d.name + (n > 1 ? ` ×${n}` : '');
       this.implantBar.appendChild(el);
     }
@@ -246,7 +279,7 @@ export class Hud {
     this.flag(this.ammoCount, 'am', 'empty', empty);
     this.flag(this.ammoBox, 'am', 'reloading', rel);
     const noReserve = s.reserve !== null && s.reserve <= 0;
-    this.text(this.ammoHint, 'hint', rel ? 'RECHARGEMENT' : melee ? '' : low && noReserve ? (empty ? 'PLUS DE MUNITIONS' : 'RÉSERVE VIDE') : low ? (empty ? 'RECHARGER !' : 'CHARGEUR BAS') : '');
+    this.text(this.ammoHint, 'hint', rel ? tr('RECHARGEMENT') : melee ? '' : low && noReserve ? (empty ? tr('PLUS DE MUNITIONS') : tr('RÉSERVE VIDE')) : low ? (empty ? tr('RECHARGER !') : tr('CHARGEUR BAS')) : '');
     if (rel) this.scale(this.reloadFill, 'rl', 1 - s.reloading / Math.max(0.05, this.rlMax));
     else this.scale(this.reloadFill, 'rl', 0);
     // akimbo : deux jauges, `ammo` / `mag` sont les totaux des deux armes
@@ -277,7 +310,7 @@ export class Hud {
     this.flag(this.ability, 'ab', 'ready', ready);
     this.flag(this.ability, 'ab', 'active', s.abilityActive);
     this.flag(this.tAbility, 'tab', 'ready', ready);
-    this.text(this.abilityCd, 'abcd', !ready && s.abilityLeft !== undefined && s.abilityLeft > 0 ? (s.abilityLeft >= 10 ? String(Math.ceil(s.abilityLeft)) : s.abilityLeft.toFixed(1)) : '');
+    this.text(this.abilityCd, 'abcd', !ready && s.abilityLeft !== undefined && s.abilityLeft > 0 ? (s.abilityLeft >= 10 ? String(Math.ceil(s.abilityLeft)) : decimal(s.abilityLeft.toFixed(1))) : '');
     if (ready && !this.abilityWasReady && !reduce) this.ability.animate([{ transform: 'scale(1.25)', filter: 'brightness(2)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 420, easing: 'ease-out' });
     this.abilityWasReady = ready;
     this.text(this.coreCount, 'cores', String(s.cores));

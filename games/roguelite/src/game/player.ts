@@ -7,6 +7,7 @@ import { collideCircle, groundHeight, lineOfSight } from '../world/physics';
 import { EYE, GRAVITY, PLAYER_R } from './constants';
 import { CELL, CRATE_HEIGHT, Cell, cellAt } from '../world/levelgen';
 import { GRENADE, grenadeDamage } from '../data/weapons';
+import { tr } from '../core/i18n';
 
 // Joueur : déplacements, caméra, arme, capacité, tourelles.
 
@@ -406,7 +407,7 @@ export class PlayerCtl {
         if (!p.triggerHeld) audio.play('empty');
         if (ars.canReload()) this.reload();
         else if (!p.triggerHeld) {
-          this.g.hud.notify('Plus de munitions : retour à l\'arme principale', '#ff8a3d', 2);
+          this.g.hud.notify(tr('Plus de munitions : retour à l\'arme principale'), '#ff8a3d', 2);
           ars.swap(0);
         }
       }

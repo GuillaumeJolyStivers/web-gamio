@@ -1,6 +1,7 @@
 import type { MetaSave } from '../core/save';
 import { saveMeta } from '../core/save';
 import { audio } from '../core/audio';
+import { tr } from '../core/i18n';
 
 // Tutoriel contextuel : chaque conseil n'apparaît qu'une fois (mémorisé dans la sauvegarde).
 
@@ -32,7 +33,7 @@ export class Tutorial {
     }
     const next = this.queue.shift();
     if (!next) return;
-    this.el.innerHTML = `<span class="ht">Conseil</span>${next}`;
+    this.el.innerHTML = `<span class="ht">${tr('Conseil')}</span>${next}`;
     this.el.classList.add('show');
     this.t = 6.5;
     audio.play('hint');

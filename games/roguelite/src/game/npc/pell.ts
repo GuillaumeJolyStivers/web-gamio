@@ -4,6 +4,7 @@ import type { NpcModel } from './types';
 import type { MetaSave } from '../../core/save';
 import { feature } from '../../core/features';
 import { hasResearch } from '../../data/labo';
+import { tr } from '../../core/i18n';
 
 // Pell, technicien de cuve du Berceau (v2.0, étape 3 bis) : vieux mécanicien voûté qui imprime les
 // Répliques et s'y attache. Assis sur un tabouret (assise à 0,55 m), face à son pupitre (non inclus :
@@ -48,28 +49,28 @@ export function pellOutfitLines(meta: MetaSave): [string, string][] {
   switch (o) {
     case 1:
       return [
-        ['pell', 'Ne fais pas cette tête. Armure Titan, soute 4. Elle protège de l\'infection, pas d\'une attaque. Et à mon âge, mes chances de survie en cas d\'attaque tiennent sur un post-it. Je l\'ai perdu.'],
-        ['pell', 'Les pilotes d\'origine, la Dérive les a immobilisés dedans. Ils se sont défaits comme toute copie laissée dehors. Moi, je ne me défais pas : je rouille.'],
-        ['varn', 'Pell, cet équipement relève du programme Titan. Retirez-le.'],
-        ['pell', 'Vous avez un formulaire pour ce qui pousse dans les grilles, Superviseure ? Non ? Alors je garde la ferraille.'],
+        ['pell', tr('Ne fais pas cette tête. Armure Titan, soute 4. Elle protège de l\'infection, pas d\'une attaque. Et à mon âge, mes chances de survie en cas d\'attaque tiennent sur un post-it. Je l\'ai perdu.')],
+        ['pell', tr('Les pilotes d\'origine, la Dérive les a immobilisés dedans. Ils se sont défaits comme toute copie laissée dehors. Moi, je ne me défais pas : je rouille.')],
+        ['varn', tr('Pell, cet équipement relève du programme Titan. Retirez-le.')],
+        ['pell', tr('Vous avez un formulaire pour ce qui pousse dans les grilles, Superviseure ? Non ? Alors je garde la ferraille.')],
       ];
     case 2:
       return [
-        ['pell', 'Les grilles ont cessé de suinter. J\'ai posé les jambières, les épaulières et le sac. Le dos dit merci, les genoux aussi.'],
-        ['pell', 'Le reste, je le garde. Les vieux gardent toujours le reste.'],
+        ['pell', tr('Les grilles ont cessé de suinter. J\'ai posé les jambières, les épaulières et le sac. Le dos dit merci, les genoux aussi.')],
+        ['pell', tr('Le reste, je le garde. Les vieux gardent toujours le reste.')],
       ];
     case 3:
       return [
-        ['pell', 'Plus d\'échos dans la coursive. J\'ai ôté le casque. C\'est bizarre, d\'entendre sa propre voix sans que ça résonne.'],
-        ['intendance', 'Visage de technicien détecté. Identification réussie. Tenue non conforme.'],
-        ['pell', 'Elle a raison, pour une fois. Plastron et gants, je garde. Par superstition.'],
+        ['pell', tr('Plus d\'échos dans la coursive. J\'ai ôté le casque. C\'est bizarre, d\'entendre sa propre voix sans que ça résonne.')],
+        ['intendance', tr('Visage de technicien détecté. Identification réussie. Tenue non conforme.')],
+        ['pell', tr('Elle a raison, pour une fois. Plastron et gants, je garde. Par superstition.')],
       ];
     default:
       return last > 0
         ? [
-          ['pell', 'Confinement total. Tout est rangé à la soute, j\'ai remis ma combinaison. Elle sent la graisse, mais elle sent chez moi.'],
-          ['varn', 'Pell, vous êtes de nouveau réglementaire.'],
-          ['pell', 'Ça m\'inquiète un peu aussi, Superviseure.'],
+          ['pell', tr('Confinement total. Tout est rangé à la soute, j\'ai remis ma combinaison. Elle sent la graisse, mais elle sent chez moi.')],
+          ['varn', tr('Pell, vous êtes de nouveau réglementaire.')],
+          ['pell', tr('Ça m\'inquiète un peu aussi, Superviseure.')],
         ]
         : [];
   }

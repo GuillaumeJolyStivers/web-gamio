@@ -53,7 +53,7 @@ export const PASSAGES: Passage[] = [
 ];
 
 /** v3.0 : la fin de la Cité n'est plus une fin provisoire, la Réplique descend au Puits. */
-const PASSAGE_PUITS: Passage = {
+export const PASSAGE_PUITS: Passage = {
   from: 'cite', to: 'puits', title: 'La descente',
   lines: [
     ['varn', 'Le signal a repris. Une salve complète, puis une seconde. Il ne répond plus : il appelle.'],

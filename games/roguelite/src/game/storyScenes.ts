@@ -1,4 +1,5 @@
 import type { Game } from './game';
+import { localizeDeep, tr } from '../core/i18n';
 import { saveMeta } from '../core/save';
 import type { CamPose, SceneDef, Step, Vec3 } from './cinematic';
 import { HUB_WAKE, hubRect } from './hub';
@@ -168,7 +169,7 @@ const finale: SceneDef = {
 };
 
 const hostScenes: SceneDef[] = Object.entries(HOST_LINES).map(([id, lines]) => ({
-  id: `hote:${id}`, title: `Hôte vaincu — ${bossById(id)?.name ?? id}`, replayable: true,
+  id: `hote:${id}`, get title() { return tr('Hôte vaincu — {boss}', { boss: bossById(id)?.name ?? id }); }, replayable: true,
   steps: () => inBerceau(lines),
 }));
 
@@ -338,3 +339,14 @@ const finSecrete: SceneDef = {
 };
 
 export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, mission, ...laboScenes, finConsigne, finBien, punch, finSecrete];
+
+// Les étapes sont construites au lancement avec des répliques en littéral : on les traduit à ce moment
+// (les répliques des tableaux exportés — HOST_LINES, passages — le sont déjà, la seconde passe est sans effet).
+for (const sc of STORY_SCENES) {
+  const build = sc.steps;
+  sc.steps = g => {
+    const steps = build(g);
+    localizeDeep(steps);
+    return steps;
+  };
+}

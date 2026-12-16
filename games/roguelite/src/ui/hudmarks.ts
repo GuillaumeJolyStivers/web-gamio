@@ -5,6 +5,7 @@
 //    butin proche, coéquipiers (nom, PV, « à terre »).
 // La sélection des cibles se fait ~4 fois par seconde ; chaque image ne fait que des `transform`.
 import * as THREE from 'three';
+import { tr } from '../core/i18n';
 import type { Game } from '../game/game';
 import { CELL } from '../world/levelgen';
 import { contaminationStage } from '../game/contamination';
@@ -44,8 +45,8 @@ const KIND_GLYPH: Record<string, [string, string]> = {
   teleport: ['P', '#7df9ff'], wreck: ['É', '#ff6b3d'],
 };
 const LOOT: Record<string, [string, string, string]> = {
-  weapon: ['◆', '#ffd166', 'Arme'], artifact: ['✦', '#c77dff', 'Artefact'], data: ['▣', '#25d8ff', 'Données'],
-  core: ['●', '#ffb703', 'Noyau'], health: ['✚', '#3dff8b', 'Soin'],
+  weapon: ['◆', '#ffd166', tr('Arme')], artifact: ['✦', '#c77dff', tr('Artefact')], data: ['▣', '#25d8ff', tr('Données')],
+  core: ['●', '#ffb703', tr('Noyau')], health: ['✚', '#3dff8b', tr('Soin')],
 };
 
 export class HudMarks {
@@ -140,7 +141,7 @@ export class HudMarks {
     const b = g.boss;
     if (b && !b.dead && g.bossAlive) this.add(b.pos.x, b.pos.z, 2.4, '✖', '#ff2e88', b.name, 9, 'elite', true);
     const marked = g.ev.marked;
-    if (marked && !marked.dead) this.add(marked.pos.x, marked.pos.z, 2.2, '◎', '#ffd400', 'Cible marquée', 7, 'elite', true);
+    if (marked && !marked.dead) this.add(marked.pos.x, marked.pos.z, 2.2, '◎', '#ffd400', tr('Cible marquée'), 7, 'elite', true);
     for (const it of g.ev.items) {
       if (it.used || !seenAt(it.x, it.z)) continue;
       const k = KIND_GLYPH[it.kind];
@@ -150,14 +151,14 @@ export class HudMarks {
     for (const e of g.enemies) {
       if (e.dead || !e.active) continue;
       if (e.anchor) {
-        this.add(e.pos.x, e.pos.z, 2, '◈', '#25d8ff', 'Câble', 8, 'elite', true);
+        this.add(e.pos.x, e.pos.z, 2, '◈', '#25d8ff', tr('Câble'), 8, 'elite', true);
         continue;
       }
       if (!e.elite || e === b || e === marked || nElite >= 3) continue;
       const d = Math.hypot(e.pos.x - g.p.pos.x, e.pos.z - g.p.pos.z);
       if (d < 38 && (e.hasLos || d < 14)) {
         nElite++;
-        this.add(e.pos.x, e.pos.z, 2.3, '▲', '#ff8a3d', 'Élite', 6, 'elite');
+        this.add(e.pos.x, e.pos.z, 2.3, '▲', '#ff8a3d', tr('Élite'), 6, 'elite');
       }
     }
     // butin proche (rayon 13 m), les 4 plus proches
@@ -197,7 +198,7 @@ export class HudMarks {
     if (sig === this.fakeSig) return;
     this.fakeSig = sig;
     this.team.classList.toggle('hidden', this.fake.length === 0);
-    this.team.innerHTML = this.fake.map(o => `<div class="mate${o.downed ? ' down' : ''}" style="--c:${o.color}"><b>${o.name}</b><i style="width:${Math.round(Math.max(0, Math.min(1, o.hp)) * 100)}%"></i>${o.downed ? '<small>à terre</small>' : ''}</div>`).join('');
+    this.team.innerHTML = this.fake.map(o => `<div class="mate${o.downed ? ' down' : ''}" style="--c:${o.color}"><b>${o.name}</b><i style="width:${Math.round(Math.max(0, Math.min(1, o.hp)) * 100)}%"></i>${o.downed ? `<small>${tr('à terre')}</small>` : ''}</div>`).join('');
   }
 
   update(dt: number) {
@@ -330,7 +331,7 @@ export class HudMarks {
         me.el.className = `mk ${t.world}${off ? ' edge' : ''}${t.down ? ' down' : ''}`;
       }
       const dm = Math.round(t.dist);
-      const txt = t.world === 'mate' ? (t.down ? `${t.label} · À TERRE · ${dm} m` : `${t.label} · ${dm} m`) : t.world === 'loot' ? `${t.label} ${dm} m` : `${t.label} ${dm} m`;
+      const txt = t.world === 'mate' ? (t.down ? tr('{nom} · À TERRE · {d} m', { nom: t.label, d: dm }) : `${t.label} · ${dm} m`) : t.world === 'loot' ? `${t.label} ${dm} m` : `${t.label} ${dm} m`;
       if (me.txt !== txt) {
         me.txt = txt;
         me.label.textContent = txt;

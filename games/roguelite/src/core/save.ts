@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { DEFAULT_OUTFIT, LEGACY_OUTFIT, pieceById, type Outfit, type Slot } from '../data/outfits';
 import type { ClassId } from '../data/classes';
 import type { ZoneId } from '../data/zones';
@@ -18,8 +19,8 @@ export interface ClassProgress {
 export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'light' | 'pause';
 
 export const ACTION_LABELS: Record<Action, string> = {
-  forward: 'Avancer', back: 'Reculer', left: 'Gauche', right: 'Droite', jump: 'Sauter',
-  sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger', ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', light: 'Lampe', pause: 'Pause',
+  forward: tr('Avancer'), back: tr('Reculer'), left: tr('Gauche'), right: tr('Droite'), jump: tr('Sauter'),
+  sprint: tr('Sprint'), crouch: tr('Glissade'), reload: tr('Recharger'), ability: tr('Capacité'), grenade: tr('Grenade'), swap: tr('Changer d\'arme'), interact: tr('Interagir'), map: tr('Carte'), light: tr('Lampe'), pause: tr('Pause'),
 };
 
 export const DEFAULT_KEYS: Record<Action, string> = {
@@ -31,8 +32,8 @@ export const DEFAULT_KEYS: Record<Action, string> = {
 export type PadAction = 'fire' | 'aim' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'light' | 'pause';
 
 export const PAD_LABELS: Record<PadAction, string> = {
-  fire: 'Tirer', aim: 'Viser à la mire', jump: 'Sauter', sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger',
-  ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', light: 'Lampe', pause: 'Pause',
+  fire: tr('Tirer'), aim: tr('Viser à la mire'), jump: tr('Sauter'), sprint: tr('Sprint'), crouch: tr('Glissade'), reload: tr('Recharger'),
+  ability: tr('Capacité'), grenade: tr('Grenade'), swap: tr('Changer d\'arme'), interact: tr('Interagir'), map: tr('Carte'), light: tr('Lampe'), pause: tr('Pause'),
 };
 
 /** Disposition « standard » (Xbox / PlayStation) : index des boutons de la Gamepad API. */

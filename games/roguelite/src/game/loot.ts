@@ -7,6 +7,7 @@ import { ARTIFACTS, ARTIFACT_MAX_LEVEL } from '../data/artifacts';
 import { collideCircle } from '../world/physics';
 import { SECONDARY_WEAPONS, weaponById } from '../data/weapons';
 import { ViewModel } from './viewmodel';
+import { tr } from '../core/i18n';
 
 // Objets : soins, noyaux, artefacts.
 export class Loot {
@@ -93,7 +94,7 @@ export class Loot {
     this.g.scene.remove(pk.mesh);
     this.g.pickups.splice(this.g.pickups.indexOf(pk), 1);
     if (old) this.spawnPickup('weapon', pk.x, pk.z, 0, { wid: old.def.id, level: old.level });
-    this.g.hud.notify(`<b>${def.name}</b> niv. ${pk.level ?? 1}<br>${def.desc ?? ''}`, def.color ?? '#ffffff', 3.5);
+    this.g.hud.notify(tr('<b>{name}</b> niv. {lvl}<br>{desc}', { name: def.name, lvl: pk.level ?? 1, desc: def.desc ?? '' }), def.color ?? '#ffffff', 3.5);
   }
 
   /** Arme au sol à portée (pour l'invite d'échange). */
@@ -125,17 +126,17 @@ export class Loot {
       const a = rng.pick(missing);
       this.g.meta.artifacts[a.id] = 1;
       run.stats.artifactsFound.push(a.id);
-      msg = `<b>Artefact découvert : ${a.name}</b><br>${a.desc.replace('{v}', a.value(1))}`;
+      msg = tr('<b>Artefact découvert : {name}</b><br>{desc}', { name: a.name, desc: a.desc.replace('{v}', String(a.value(1))) });
       color = a.color;
     } else if (upgradable.length) {
       const a = rng.pick(upgradable);
       this.g.meta.artifacts[a.id]++;
       run.stats.artifactsFound.push(a.id);
-      msg = `<b>${a.name} renforcé → niv. ${this.g.meta.artifacts[a.id]}</b>`;
+      msg = tr('<b>{name} renforcé → niv. {lvl}</b>', { name: a.name, lvl: this.g.meta.artifacts[a.id] });
       color = a.color;
     } else {
       run.stats.cores += 150;
-      msg = '<b>Artefact recyclé : +150 noyaux</b>';
+      msg = tr('<b>Artefact recyclé : +150 noyaux</b>');
     }
     saveMeta(this.g.meta);
     run.looted = [...(run.looted ?? []), run.floor];
@@ -261,7 +262,7 @@ export class Loot {
         } else if (pk.kind === 'ammo') {
           if (!this.g.arsenal.addAmmo(1)) continue;
           audio.play('reload');
-          this.g.hud.notify('+1 chargeur de réserve', '#ffd400', 1.5);
+          this.g.hud.notify(tr('+1 chargeur de réserve'), '#ffd400', 1.5);
         } else if (pk.kind === 'grenade') {
           if (this.g.arsenal.grenades >= this.g.arsenal.maxGrenades) continue;
           this.g.arsenal.grenades++;

@@ -1,3 +1,4 @@
+import { tr } from '../core/i18n';
 // v3.1 étape 2 — Armurerie : accessoires des armes de classe.
 //
 // Chaque arme de classe (arme de départ et arme alternative des cinq classes ; Commando : montage identique sur ses deux armes, sans viseur) a des emplacements :
@@ -112,7 +113,8 @@ export const slotsFor = (w: WeaponDef): ModSlot[] => (familyOf(w) === 'melee' ? 
 export const partsFor = (slot: ModSlot) => MOD_PARTS.filter(p => p.slot === slot);
 
 /** L'arme d'origine a-t-elle une lunette ? (Aiguille du Spectre) */
-export const nativeScope = (w: WeaponDef) => w.kind === 'rail' && !/Écho/.test(w.name);
+/** (comparaison sur le nom source ET sur sa traduction : le nom affiché change avec la langue) */
+export const nativeScope = (w: WeaponDef) => w.kind === 'rail' && w.name !== 'Fusil à fléchettes Écho' && w.name !== tr('Fusil à fléchettes Écho');
 
 /** Effets cumulés d'un montage. */
 export function fitFx(fit: Fit | undefined): ModFx {

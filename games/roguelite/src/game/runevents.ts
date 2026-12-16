@@ -16,6 +16,7 @@ import { DEFAULT_OUTFIT } from '../data/outfits';
 import { buildAvatar } from './avatar';
 import { PIECES, buildPieceModel, pieceForZone, type PieceId } from './antenne';
 import { feature } from '../core/features';
+import { tr } from '../core/i18n';
 
 // Contenu de la run sans fin : salles spéciales, événements d'étage, objectifs secondaires,
 // paliers, téléporteurs et balise de l'ascenseur.
@@ -61,10 +62,10 @@ interface Interactable {
 }
 
 const LABELS: Record<SpecialKind, string> = {
-  shop: 'Ouvrir la boutique',
-  challenge: 'Lancer le défi',
-  altar: 'Approcher de l\'autel',
-  terminal: 'Lire le terminal',
+  shop: tr('Ouvrir la boutique'),
+  challenge: tr('Lancer le défi'),
+  altar: tr('Approcher de l\'autel'),
+  terminal: tr('Lire le terminal'),
 };
 const COLORS: Record<SpecialKind | 'teleport' | 'wreck' | 'piece', number> = {
   piece: 0x7dffd0,
@@ -156,7 +157,8 @@ export class RunEvents {
       b.maxHp = b.hp = b.maxHp * 1.5;
       b.scale = 1.3;
       b.model.root.scale.setScalar(1.3);
-      b.name = `Gardien — ${b.name}`;
+      b.guardian = true;
+      b.name = tr('Gardien — {name}', { name: b.name });
     }
     // objectif secondaire
     if (this.plan.objective === 'marked') {
@@ -188,9 +190,9 @@ export class RunEvents {
     const parts: string[] = [];
     const order = this.g.mission?.objectiveText();
     if (order) parts.push(order);
-    if (this.challenge && !this.challenge.done) parts.push(`Défi : vague ${this.challenge.wave}/${this.challenge.waves}`);
-    if (this.plan.objective === 'marked' && this.marked) parts.push(this.objectiveDone ? 'Bonus : cible marquée éliminée ✓' : `Bonus : éliminer la cible marquée (${this.marked.name.replace(' (élite)', '')})`);
-    if (this.plan.objective === 'data') parts.push(this.objectiveDone ? 'Bonus : données récupérées ✓' : `Bonus : fragments de données ${this.dataFound}/${this.dataTotal}`);
+    if (this.challenge && !this.challenge.done) parts.push(tr('Défi : vague {w}/{n}', { w: this.challenge.wave, n: this.challenge.waves }));
+    if (this.plan.objective === 'marked' && this.marked) parts.push(this.objectiveDone ? tr('Bonus : cible marquée éliminée ✓') : tr('Bonus : éliminer la cible marquée ({name})', { name: this.marked.name.replace(tr(' (élite)'), '') }));
+    if (this.plan.objective === 'data') parts.push(this.objectiveDone ? tr('Bonus : données récupérées ✓') : tr('Bonus : fragments de données {a}/{b}', { a: this.dataFound, b: this.dataTotal }));
     if (this.plan.modifier) parts.push(`⚠ ${this.plan.modifier.name}`);
     return parts.join('\n');
   }
@@ -205,7 +207,7 @@ export class RunEvents {
     const run = this.g.run!;
     run.stats.bonusXp = (run.stats.bonusXp ?? 0) + xp;
     run.stats.cores += cores;
-    this.g.hud.notify(`<b>${label}</b><br>+${xp} XP bonus · +${cores} noyaux`, '#ffd400', 4);
+    this.g.hud.notify(tr('<b>{label}</b><br>+{xp} XP bonus · +{cores} noyaux', { label, xp, cores }), '#ffd400', 4);
     audio.play('artifact');
   }
 
@@ -213,7 +215,7 @@ export class RunEvents {
     const run = this.g.run!;
     if (e === this.marked && !this.objectiveDone) {
       this.objectiveDone = true;
-      this.bonus('Cible marquée éliminée', 30 * run.floor, 8 * run.floor);
+      this.bonus(tr('Cible marquée éliminée'), 30 * run.floor, 8 * run.floor);
     }
     if (this.plan.modifier?.id === 'elites' && e.elite) run.stats.cores += Math.round(e.cores * 0.5);
     if (this.challenge && this.challenge.ids.delete(e.id) && this.challenge.ids.size === 0) this.nextWave();
@@ -226,8 +228,8 @@ export class RunEvents {
     audio.play('pickup');
     if (this.dataFound >= this.dataTotal && !this.objectiveDone) {
       this.objectiveDone = true;
-      this.bonus('Données récupérées', 30 * run.floor, 8 * run.floor);
-    } else this.g.hud.notify(`Fragment de données ${this.dataFound}/${this.dataTotal}`, '#7df9ff', 2);
+      this.bonus(tr('Données récupérées'), 30 * run.floor, 8 * run.floor);
+    } else this.g.hud.notify(tr('Fragment de données {a}/{b}', { a: this.dataFound, b: this.dataTotal }), '#7df9ff', 2);
     this.refreshObjective();
   }
 
@@ -387,10 +389,10 @@ export class RunEvents {
     }
     if (rng.chance(0.6)) {
       const wdef = rng.pick(SECONDARY_WEAPONS);
-      out.push({ kind: 'weapon', id: wdef.id, name: `${wdef.name} niv. ${f + 1}`, desc: wdef.desc ?? '', price: Math.round(70 * scale) });
+      out.push({ kind: 'weapon', id: wdef.id, name: tr('{name} niv. {lvl}', { name: wdef.name, lvl: f + 1 }), desc: wdef.desc ?? '', price: Math.round(70 * scale) });
     }
-    out.push({ kind: 'heal', name: 'Kit de réparation', desc: 'Restaure tous les PV et le bouclier.', price: Math.round(25 * scale) });
-    out.push({ kind: 'map', name: 'Plan de l\'étage', desc: 'Révèle la carte et active la balise de l\'ascenseur.', price: Math.round(15 * scale) });
+    out.push({ kind: 'heal', name: tr('Kit de réparation'), desc: tr('Restaure tous les PV et le bouclier.'), price: Math.round(25 * scale) });
+    out.push({ kind: 'map', name: tr('Plan de l\'étage'), desc: tr('Révèle la carte et active la balise de l\'ascenseur.'), price: Math.round(15 * scale) });
     return out;
   }
 
@@ -431,7 +433,7 @@ export class RunEvents {
     if (this.beacon) return;
     this.beacon = true;
     this.g.exitSeen = true;
-    this.g.hud.notify('Balise de l\'ascenseur activée', '#3dff8b', 3);
+    this.g.hud.notify(tr('Balise de l\'ascenseur activée'), '#3dff8b', 3);
   }
 
   // ---------- Interaction
@@ -456,7 +458,7 @@ export class RunEvents {
           it.glow.color.setHex(0x333333);
           g.recomputeStats();
           g.p.hp = Math.min(g.p.hp, g.stats.maxHp);
-          g.hud.notify(`<b>Pacte scellé :</b> ${pactById(id)!.name}`, '#b44dff', 4);
+          g.hud.notify(tr('<b>Pacte scellé :</b> {name}', { name: pactById(id)!.name }), '#b44dff', 4);
           audio.play('boss', 0.5);
         }
         g.closeOverlay();
@@ -468,7 +470,7 @@ export class RunEvents {
       const t = TITAN_LORE.find(x => x.id === 'epave')!;
       const isNew = g.unlockTitan('epave');
       g.openOverlay();
-      g.events.onTerminal(t.title, t.text, isNew, () => g.closeOverlay(), 'PROGRAMME TITAN // diagnostic de bord · ajouté au codex');
+      g.events.onTerminal(t.title, t.text, isNew, () => g.closeOverlay(), tr('PROGRAMME TITAN // diagnostic de bord · ajouté au codex'));
     } else if (it.kind === 'piece' && it.piece) {
       this.takePiece(it);
     } else if (it.kind === 'terminal') {
@@ -484,7 +486,7 @@ export class RunEvents {
         const t = TITAN_LORE.find(x => x.id === 'journal')!;
         g.unlockTitan('journal');
         g.openOverlay();
-        g.events.onTerminal(t.title, t.text, true, () => g.closeOverlay(), 'PROGRAMME TITAN // journal récupéré · ajouté au codex');
+        g.events.onTerminal(t.title, t.text, true, () => g.closeOverlay(), tr('PROGRAMME TITAN // journal récupéré · ajouté au codex'));
         return;
       }
       const idx = logs.findIndex((_, k) => !meta.logs.includes(`${g.zone.id}:${k}`));
@@ -497,7 +499,7 @@ export class RunEvents {
       g.events.onTerminal(log.title, log.text, idx >= 0, () => g.closeOverlay());
     } else if (it.kind === 'challenge') {
       if (g.coop.isGuest && g.coop.active) {
-        g.hud.notify('En coopération, seul l\'hôte peut lancer un défi', '#ff3355', 2.5);
+        g.hud.notify(tr('En coopération, seul l\'hôte peut lancer un défi'), '#ff3355', 2.5);
         return;
       }
       it.used = true;
@@ -505,7 +507,7 @@ export class RunEvents {
       const room = g.level!.roomOf[worldToCell(it.x, it.z).j * g.level!.w + worldToCell(it.x, it.z).i];
       this.challenge = { wave: 0, waves: 3, ids: new Set(), room, done: false };
       g.doors.lockRoom(room, 'challenge');
-      g.hud.banner('DÉFI', 'Survivez à trois vagues', 2);
+      g.hud.banner(tr('DÉFI'), tr('Survivez à trois vagues'), 2);
       audio.play('boss', 0.5);
       this.nextWave();
     }
@@ -521,10 +523,10 @@ export class RunEvents {
     g.meta.story.flags[`antenne:p${def.id}`] = Date.now();
     saveMeta(g.meta);
     audio.play('artifact', 0.8);
-    g.hud.banner('PIÈCE D\'ANTENNE', def.name, 2.4);
+    g.hud.banner(tr('PIÈCE D\'ANTENNE'), def.name, 2.4);
     g.hud.transmit('Pell', def.id === 2
-      ? 'C\'est elle ! Prends-la et pars : ce qui dormait avec va se réveiller.'
-      : def.id === 1 ? 'Ça, c\'est une vraie parabole. Garde-la en vie jusqu\'au Berceau, je m\'occupe du reste.' : 'Un cristal bâtisseur. Il tiendra la voix à travers la roche. Rapporte-le-moi.', '#ffc27a', 6);
+      ? tr('C\'est elle ! Prends-la et pars : ce qui dormait avec va se réveiller.')
+      : def.id === 1 ? tr('Ça, c\'est une vraie parabole. Garde-la en vie jusqu\'au Berceau, je m\'occupe du reste.') : tr('Un cristal bâtisseur. Il tiendra la voix à travers la roche. Rapporte-le-moi.'), '#ffc27a', 6);
     if (def.id === 2 && !g.coop.isGuest) {
       // mini-rencontre : la garde du cocon surgit autour de la bobine
       const rng = new Rng(hashSeed(run.seed, run.floor, 'antenne-garde'));
@@ -539,7 +541,7 @@ export class RunEvents {
         if (cellAt(g.level!, c.i, c.j) !== Cell.Floor) continue;
         g.spawnEnemy(kinds[k % (run.floor >= 8 ? 4 : 3)], x, z, k === 0);
       }
-      g.hud.notify('<b>Le cocon se déchire</b> : sa garde se réveille', '#ff3355', 4);
+      g.hud.notify(tr('<b>Le cocon se déchire</b> : sa garde se réveille'), '#ff3355', 4);
     }
   }
 
@@ -554,7 +556,7 @@ export class RunEvents {
       const cores = 12 * run.floor;
       run.stats.cores += cores;
       run.stats.bonusXp = (run.stats.bonusXp ?? 0) + 20 * run.floor;
-      g.hud.notify(`<b>Défi réussi !</b><br>+${cores} noyaux · implant offert`, '#ff3355', 4);
+      g.hud.notify(tr('<b>Défi réussi !</b><br>+{cores} noyaux · implant offert', { cores }), '#ff3355', 4);
       audio.play('artifact');
       g.openOverlay();
       g.events.onReward(g.implantOptions(), id => {
@@ -614,7 +616,7 @@ export class RunEvents {
       it.glow.color.setHex(COLORS.piece).multiplyScalar(k);
       if (d < 26 && !this.pieceHint && it.piece) {
         this.pieceHint = true;
-        g.hud.notify('<b>Signal faible</b> : quelque chose émet, au loin', '#7dffd0', 4);
+        g.hud.notify(tr('<b>Signal faible</b> : quelque chose émet, au loin'), '#7dffd0', 4);
       }
     }
     // proximité / invite d'interaction
@@ -628,7 +630,7 @@ export class RunEvents {
     if (mis) this.near = null;
     const zip = !this.near && !hub && !mis && !g.zip.ride ? g.zip.padNear(p.pos.x, p.pos.z) : null;
     const wpk = !this.near && !hub && !zip && g.arsenal.secondary ? g.loot.nearWeapon() : null;
-    const label = hub ? hub.label : mis ? mis.label : this.near ? (this.near.kind === 'wreck' ? 'Examiner l\'armure Titan' : this.near.kind === 'piece' ? `Prendre : ${PIECES.find(x => x.id === this.near!.piece)?.name ?? 'la pièce'}` : LABELS[this.near.kind as SpecialKind]) : zip ? 'S\'accrocher à la tyrolienne' : wpk ? `Échanger contre ${weaponById(wpk.wid ?? '')?.name ?? 'l\'arme'} niv. ${wpk.level ?? 1}` : null;
+    const label = hub ? hub.label : mis ? mis.label : this.near ? (this.near.kind === 'wreck' ? tr('Examiner l\'armure Titan') : this.near.kind === 'piece' ? tr('Prendre : {name}', { name: PIECES.find(x => x.id === this.near!.piece)?.name ?? tr('la pièce') }) : LABELS[this.near.kind as SpecialKind]) : zip ? tr('S\'accrocher à la tyrolienne') : wpk ? tr('Échanger contre {name} niv. {lvl}', { name: weaponById(wpk.wid ?? '')?.name ?? tr('l\'arme'), lvl: wpk.level ?? 1 }) : null;
     if (label) {
       const key = g.input.touchMode ? '' : `<kbd>${keyName(g.meta.settings.keys.interact)}</kbd> `;
       this.promptEl.innerHTML = `${key}${label}`;
@@ -671,7 +673,7 @@ export class RunEvents {
         this.toxicT += dt;
         if (this.toxicT >= 0.5) {
           this.toxicT = 0;
-          g.combat.damagePlayer(1.5, null, 'Gaz toxique');
+          g.combat.damagePlayer(1.5, null, tr('Gaz toxique'));
         }
       }
     }

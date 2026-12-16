@@ -1,4 +1,5 @@
 import type { EnemyKind } from '../world/levelgen';
+import { tr } from '../core/i18n';
 import { feature } from '../core/features';
 import type { DayLook } from './daytime';
 
@@ -133,7 +134,7 @@ export const visibleZones = () => ZONES.filter(z => zoneVisible(z.id));
 export function unlockText(z: ZoneDef): string {
   if (!feature('monde')) return z.unlock;
   const k = ZONES.indexOf(z);
-  return k > 0 ? `Terminer les 25 étages de la zone ${ZONES[k - 1].name}` : z.unlock;
+  return k > 0 ? tr('Terminer les 25 étages de la zone {zone}', { zone: ZONES[k - 1].name }) : z.unlock;
 }
 
 /** Zones à ciel ouvert : sortie par des portes murales, cycle jour/nuit (colonie : v2.0, « ?dev=monde »). */

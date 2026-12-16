@@ -1,4 +1,5 @@
 import { BASE_SPEED_MULT, baseStats, finalizeStats, type Stats } from './stats';
+import { tr } from './i18n';
 import { classById, xpForLevel, MAX_CLASS_LEVEL, POINTS_PER_LEVEL, SPEC_LEVEL, type ClassId, type SkillNode } from '../data/classes';
 import { ARTIFACTS, activeSets } from '../data/artifacts';
 import { implantById } from '../data/implants';
@@ -134,15 +135,15 @@ export function computeRunXp(stats: RunStats, zone: ZoneId, xpGain: number, outc
   const z = zoneById(zone);
   const acc = stats.shots > 0 ? stats.hits / stats.shots : 0;
   const lines = [
-    { label: `Éliminations (${stats.kills})`, value: stats.kills * 5 },
-    { label: `Élites (${stats.elites})`, value: stats.elites * 20 },
-    { label: `Boss (${stats.bosses})`, value: stats.bosses * 220 },
-    { label: `Étages franchis (${stats.floorsCleared})`, value: stats.floorsCleared * 60 },
-    { label: `Dégâts infligés (${Math.round(stats.damageDealt)})`, value: Math.round(stats.damageDealt / 80) },
-    { label: `Tirs à la tête (${stats.headshots})`, value: stats.headshots * 2 },
-    { label: `Précision (${Math.round(acc * 100)} %)`, value: Math.round(acc * 100) },
-    { label: `Temps de survie (${formatTime(stats.time)})`, value: Math.round(stats.time / 10) },
-    { label: 'Objectifs, défis et événements', value: Math.round(stats.bonusXp ?? 0) },
+    { label: tr('Éliminations ({n})', { n: stats.kills }), value: stats.kills * 5 },
+    { label: tr('Élites ({n})', { n: stats.elites }), value: stats.elites * 20 },
+    { label: tr('Boss ({n})', { n: stats.bosses }), value: stats.bosses * 220 },
+    { label: tr('Étages franchis ({n})', { n: stats.floorsCleared }), value: stats.floorsCleared * 60 },
+    { label: tr('Dégâts infligés ({n})', { n: Math.round(stats.damageDealt) }), value: Math.round(stats.damageDealt / 80) },
+    { label: tr('Tirs à la tête ({n})', { n: stats.headshots }), value: stats.headshots * 2 },
+    { label: tr('Précision ({n} %)', { n: Math.round(acc * 100) }), value: Math.round(acc * 100) },
+    { label: tr('Temps de survie ({t})', { t: formatTime(stats.time) }), value: Math.round(stats.time / 10) },
+    { label: tr('Objectifs, défis et événements'), value: Math.round(stats.bonusXp ?? 0) },
   ];
   const base = lines.reduce((a, l) => a + l.value, 0);
   // bonus de profondeur : plus on descend, plus chaque action rapporte
