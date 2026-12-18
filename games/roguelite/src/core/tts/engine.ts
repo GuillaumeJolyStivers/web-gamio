@@ -88,6 +88,14 @@ async function decodeWav(ctx: AudioContext, wav: ArrayBuffer) {
   return ctx.decodeAudioData(wav);
 }
 function pcmBuffer(ctx: AudioContext, pcm: Float32Array, rate: number) {
+  // les voix neuronales dépassent parfois 1 (saturation) : on ramène la crête à 0,95
+  let peak = 0;
+  for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+  if (peak > 0.95) {
+    pcm = Float32Array.from(pcm);
+    const g = 0.95 / peak;
+    for (let i = 0; i < pcm.length; i++) pcm[i] *= g;
+  }
   const b = ctx.createBuffer(1, pcm.length, rate);
   b.copyToChannel(pcm as Float32Array<ArrayBuffer>, 0);
   return b;
@@ -141,8 +149,14 @@ export function play(spec: VoiceSpec, buf: AudioBuffer, volume: number): Playing
 
 // --- installation des voix HD
 
-/** Taille approximative des téléchargements (Mo), pour l'affichage. */
-export const HD_SIZE = { kokoro: 92, piper: 75 };
+/**
+ * Taille des téléchargements (Mo, mesurée), pour l'affichage. Chaque total compte le phonétiseur
+ * multilingue (19 Mo), commun à toutes les voix HD et téléchargé une seule fois.
+ */
+export const HD_SIZE = {
+  kokoro: 111,
+  piper: { fr: 95, de: 96, es: 95, it: 82, pt: 82, en: 97 } as Record<string, number>,
+};
 
 export async function installKokoro(progress?: Progress) {
   const { kokoroLoad } = await import('./kokoro');
@@ -168,4 +182,5 @@ export async function uninstallHd() {
 }
 
 // atelier / tests automatisés
-Object.assign(window as object, { __tts: { synth, resolveSpec, castEntry, hdInstalled, installKokoro, installPiper } });
+const phonemize = async (text: string, espeakVoice: string) => (await import('./phonemes')).phonemizeFull(text, espeakVoice);
+Object.assign(window as object, { __tts: { synth, resolveSpec, castEntry, hdInstalled, installKokoro, installPiper, phonemize } });

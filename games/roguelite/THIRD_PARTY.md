@@ -4,7 +4,8 @@
 |---|---|---|
 | three.js | rendu 3D | MIT |
 | meSpeak / eSpeak (`mespeak`) | voix de base du doublage (`src/core/tts/espeak.worker.ts`) | GPL-3.0 ou ultérieure |
-| phonemizer (eSpeak-ng en WebAssembly) | transcription phonétique des voix HD | GPL-3.0 (eSpeak-ng) |
+| phonemizer (eSpeak-ng en WebAssembly) | transcription phonétique de l'anglais (Kokoro) | Apache-2.0 (paquet) ; GPL-3.0 (eSpeak-ng) |
+| piper_phonemize (`@diffusionstudio/piper-wasm` 1.0.0, chargé depuis jsDelivr ; colle ES reprise de `@mintplex-labs/piper-tts-web`, `src/core/tts/vendor/`) | transcription phonétique des voix HD, toutes langues | MIT (piper-phonemize, piper-tts-web) ; GPL-3.0 (eSpeak-ng) |
 | kokoro-js, @huggingface/transformers | voix HD Kokoro (téléchargées à la demande) | Apache-2.0 |
 | Kokoro-82M (modèle) | voix HD | Apache-2.0 |
 | onnxruntime-web | inférence des voix HD (chargé depuis jsDelivr) | MIT |
