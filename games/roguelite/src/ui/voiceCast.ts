@@ -264,7 +264,7 @@ export function renderCast(root: HTMLElement, h: CastHooks) {
     const eff = resolveSpec(key, lang);
     const detail = eff.engine === 'espeak' ? eff.voice : eff.engine === 'piper' ? `#${eff.speaker ?? 0}` : eff.voice;
     const custom = !!castOverrides()[key];
-    return `<b>${esc(tr(DEFAULT_CAST[key].label))}</b><span class="cast-eng ${eff.engine !== 'espeak' ? 'hd' : ''}">${eng(eff.engine)} · ${esc(detail)}${custom ? ' ✎' : ''}</span>`;
+    return `<b>${esc(DEFAULT_CAST[key].label)}</b><span class="cast-eng ${eff.engine !== 'espeak' ? 'hd' : ''}">${eng(eff.engine)} · ${esc(detail)}${custom ? ' ✎' : ''}</span>`;
   };
 
   const draw = () => {
