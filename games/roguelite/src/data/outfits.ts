@@ -39,6 +39,7 @@ export const OUTFIT_PIECES: OutfitPiece[] = [
   { id: 'h-sen-guard', slot: 'head', name: 'Casque de garde', shape: 'sentry', cls: 'sentinelle', desc: 'Coque fermée, fente de visée.' },
   { id: 'h-spe-phase', slot: 'head', name: 'Masque de phase', shape: 'phase', cls: 'spectre', desc: 'Œil unique, coque lisse.' },
   { id: 'h-ing-tech', slot: 'head', name: 'Casque de maintenance', shape: 'tech', cls: 'ingenieur', desc: 'Lampe latérale, antenne, visière de soudeur.' },
+  { id: 'h-com-crest', slot: 'head', name: 'Casque de brèche', shape: 'crest', cls: 'commando', desc: 'Crête de ralliement, coque ouverte sur les côtés pour entendre venir.' },
   { id: 'h-cap', slot: 'head', name: 'Casque à calot de quart', shape: 'cap', cost: 120 },
   { id: 'h-helmet', slot: 'head', name: 'Casque de sécurité', shape: 'safety', cost: 250, desc: 'Bande de sécurité et lampe frontale.' },
   { id: 'h-hood', slot: 'head', name: 'Casque à capuche anti-rouille', shape: 'hood', cost: 300 },
@@ -76,6 +77,10 @@ export const OUTFIT_PIECES: OutfitPiece[] = [
   { id: 'a-sen-rig', slot: 'armor', name: 'Gilet de garde', shape: 'guardrig', cls: 'sentinelle', desc: 'Plastron léger et grosse épaulière.' },
   { id: 'a-spe-coils', slot: 'armor', name: 'Bobines de phase', shape: 'coils', cls: 'spectre', desc: 'Sangles croisées et bobines dorsales.' },
   { id: 'a-ing-belt', slot: 'armor', name: 'Ceinture d\'outils', shape: 'toolbelt', cls: 'ingenieur', desc: 'Sacoches, clé et sac à dos radio.' },
+  { id: 'a-com-rig', slot: 'armor', name: 'Harnais de brèche', shape: 'harness', cls: 'commando', desc: 'Sangles croisées et chargeurs de rechange à la poitrine.' },
+  { id: 'a-com-flak', slot: 'armor', name: 'Gilet de brèche', shape: 'flak', cls: 'commando', floor: 5 },
+  { id: 'a-com-plate', slot: 'armor', name: 'Plastron d\'assaut', shape: 'plate', cls: 'commando', floor: 10 },
+  { id: 'a-com-pauldrons', slot: 'armor', name: 'Épaulières de ruée', shape: 'pauldrons', cls: 'commando', floor: 20 },
   { id: 'a-sen-plate', slot: 'armor', name: 'Plastron de sentinelle', shape: 'plate', cls: 'sentinelle', floor: 5 },
   { id: 'a-sen-pauldrons', slot: 'armor', name: 'Épaulières de rempart', shape: 'pauldrons', cls: 'sentinelle', floor: 10 },
   { id: 'a-sen-bastion', slot: 'armor', name: 'Exo-armure Bastion', shape: 'bastion', cls: 'sentinelle', floor: 20 },
@@ -126,6 +131,11 @@ const CLASS_OUTFITS: Record<ClassId, Outfit> = {
   juggernaut: {
     pieces: { head: 'h-jug-helm', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-jug-titan' },
     colors: { head: '#6a7385', face: '#101216', body: '#3a4458', legs: '#3a4458', feet: '#101216', armor: '#c0702e' },
+  },
+  // assaut mobile : combinaison sombre, casque et sangles rose vif
+  commando: {
+    pieces: { head: 'h-com-crest', face: 'f-visor', body: 'b-suit', legs: 'l-suit', feet: 'p-boots', armor: 'a-com-rig' },
+    colors: { head: '#8a2430', face: '#101216', body: '#1e2a22', legs: '#101216', feet: '#101216', armor: '#d8466f' },
   },
 };
 

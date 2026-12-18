@@ -56,7 +56,7 @@ export const ROOM_THEMES: Record<'station' | 'colonie' | 'ruche' | 'cite' | 'pui
   ],
   // Cité Close : thèmes regroupés par quartier (voir data/cite.ts), proportions bâtisseuses
   cite: [
-    // Le Rempart (1–5) : la brèche et le chantier du forage 7 dans la maçonnerie millénaire
+    // Le Rempart (1–5) : la brèche et le chantier du forage 7 dans la maçonnerie vieille de siècles
     { id: 'breche', name: 'La brèche', layout: 'clusters', pillar: 'colonnade', crate: 'drillrig', props: ['minerlamps', 'cables'], floor: 'sand', center: 'none', light: '#ffd9a0', tint: '#f0e4cc', accent: '#ffae35', weight: 3 },
     { id: 'chantier', name: 'Chantier abandonné', layout: 'rows', pillar: 'stack', crate: 'blocks', props: ['minerlamps'], floor: 'paving', center: 'none', light: '#ffe8c0', tint: '#e8dcc8', accent: '#ffcf5a', weight: 2, gore: true },
     { id: 'rempart', name: 'Chemin de ronde', layout: 'terraces', pillar: 'colonnade', crate: 'terrace', props: ['frieze'], floor: 'paving', center: 'none', light: '#dfe8ff', tint: '#ffffff', accent: '#8fc6ff', weight: 2 },

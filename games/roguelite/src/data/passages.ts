@@ -19,7 +19,7 @@ export const PASSAGES: Passage[] = [
     lines: [
       ['varn', 'ARCHIVE est tombé. Kessler-9 ne répondra plus à personne.'],
       ['pell', 'Son dernier fichier est daté d\'avant l\'arrivée des colons sur Thessa-IV. La Dérive n\'est pas venue de la station : elle y est montée.'],
-      ['pell', 'Les échantillons TH4-0 venaient de la colonie Aube-Grise. Elle n\'émet plus depuis trois cycles.'],
+      ['pell', 'Les échantillons TH4-0 venaient de la colonie Aube-Grise. Elle n\'émet plus depuis des mois.'],
       ['varn', 'Alors la prochaine copie descend à la surface. Préparez une capsule pour la tempête.'],
     ],
   },
@@ -29,14 +29,14 @@ export const PASSAGES: Passage[] = [
       ['varn', 'Le Relais Phare est éteint. Trois canaux : la station, le siège, et un troisième.'],
       ['pell', 'Le canal 3 n\'a pas d\'adresse. Il est pointé vers le sol, sous la colonie. Chaque paquet commence par le même en-tête : soixante-quatre impulsions.'],
       ['pell', 'Les relevés sismiques battent toujours sous Aube-Grise. Quarante et un par minute.'],
-      ['varn', 'Le puits 7 descend sous la croûte. Vous suivrez le câble.'],
+      ['varn', 'Le forage 7 descend sous la croûte. Vous suivrez le câble.'],
     ],
   },
   {
     from: 'ruche', to: 'cite', title: 'Le mur du forage 7',
     lines: [
       ['varn', 'L\'Œil ne regardait pas nos opérateurs. Il fixait le puits, plus bas.'],
-      ['pell', 'Les colonies prélevées sont identiques au micron près. Ces organismes ont été fabriqués. Et le forage 7 n\'a pas fini sa course dans la roche.'],
+      ['pell', 'Les colonies prélevées sont identiques au micron près. La sonde confirme ce que Varga avait deviné : ces organismes ont été fabriqués. Et le forage 7 n\'a pas fini sa course dans la roche.'],
       ['pell', 'Journal de l\'équipe de forage : « le mur sonnait creux ». Il y a des rues derrière. Des réverbères allumés.'],
       ['varn', 'Une ville, sous la Ruche. La Corporation veut un de ces Cortex vivant. La prochaine Réplique passera le mur.'],
     ],
@@ -45,15 +45,15 @@ export const PASSAGES: Passage[] = [
     from: 'cite', to: null, title: 'La réponse',
     lines: [
       ['varn', 'L\'Écoute ne relaie plus rien. Le signal s\'est interrompu au milieu d\'une salve.'],
-      ['pell', 'Ce qui montait du puits n\'était pas un ordre. C\'était une réponse à tout ce que la Dérive envoyait en bas, depuis des siècles.'],
-      ['pell', 'Les Bâtisseurs ne se cachaient pas de la Dérive. Ils se cachaient de ce qui l\'écoute.'],
+      ['pell', 'Ce qui montait du puits n\'était pas un ordre. C\'était une réponse à tout ce que la Dérive envoyait en bas : d\'abord les souvenirs des Bâtisseurs, depuis des siècles, puis les nôtres.'],
+      ['pell', 'Les Bâtisseurs ne murent pas la Dérive dehors : ils la murent dedans, pour que ce qui écoute n\'entende rien de plus.'],
       ['varn', 'Archivez tout. Personne ne descend plus bas tant que la Corporation n\'a pas statué.'],
     ],
   },
 ];
 
 /** v3.0 : la fin de la Cité n'est plus une fin provisoire, la Réplique descend au Puits. */
-const PASSAGE_PUITS: Passage = {
+export const PASSAGE_PUITS: Passage = {
   from: 'cite', to: 'puits', title: 'La descente',
   lines: [
     ['varn', 'Le signal a repris. Une salve complète, puis une seconde. Il ne répond plus : il appelle.'],

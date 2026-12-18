@@ -56,8 +56,16 @@ export interface AvatarModel {
   animate(dt: number, a?: AvatarAnim): void;
   /** Pose figée (mannequin, échos, épave). */
   pose(p: AvatarPose): void;
-  /** Recul d'un tir. */
-  recoil(): void;
+  /** Recul d'un tir (`side` 1 : arme de la main gauche, en akimbo). */
+  recoil(side?: 0 | 1): void;
+  /** Arme tenue : type (`rifle`, `shotgun`, `rail`, `arc`, `plasma`, `launcher`, `minigun`, `smg`, `melee`) et akimbo. */
+  setWeapon(kind: string, akimbo?: boolean): void;
+  /** Rechargement de `duration` secondes (la main gauche change le chargeur, la pompe…). */
+  reload(duration: number): void;
+  /** Coup de mêlée (crosse, poing, marteau). */
+  melee(): void;
+  /** Geste de capacité (main gauche tendue). */
+  cast(): void;
   dispose(): void;
 }
 
@@ -414,13 +422,86 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
   // ================================================================ arme tenue
   // l'arme est portée par le buste ; les mains la rejoignent par cinématique inverse
   let gun: THREE.Group | null = null;
+  let gun2: THREE.Group | null = null;
+  /** Un modèle par type d'arme (un seul visible) ; `gun` est le porteur animé. */
+  const variants: Record<string, THREE.Group> = {};
+  /** Distance de la main gauche sur l'arme (z) selon le type. */
+  const GRIPZ: Record<string, number> = { rifle: 0.3, shotgun: 0.38, rail: 0.38, launcher: 0.3, heavy: 0.26, minigun: 0.2, smg: 0.22, melee: 0.1 };
+  const buildGun = (kind: string, g: THREE.Group, sx = 1) => {
+    const X = (x: number) => x * sx;
+    switch (kind) {
+      case 'shotgun':
+        P(g, dark, B(0.06, 0.1, 0.34, { c: 0.015 }), 0, 0, 0.08);
+        P(g, dark, B(0.04, 0.12, 0.05, { c: 0.01 }), 0, -0.1, 0.02, 0.2);
+        P(g, metal, B(0.035, 0.04, 0.5, { c: 0.01 }), 0, 0.03, 0.5);
+        P(g, metal, B(0.03, 0.03, 0.42, { c: 0.01 }), 0, -0.012, 0.46);
+        P(g, dark, B(0.07, 0.065, 0.16, { c: 0.015 }), 0, -0.02, 0.38);
+        P(g, dark, B(0.05, 0.08, 0.16, { c: 0.015 }), 0, -0.02, -0.15);
+        P(g, glow, B(0.012, 0.012, 0.2), X(0.032), 0.03, 0.12, 0, 0, 0, 0);
+        break;
+      case 'rail':
+        P(g, dark, B(0.05, 0.09, 0.5, { c: 0.012 }), 0, 0, 0.15);
+        P(g, dark, B(0.04, 0.12, 0.05, { c: 0.01 }), 0, -0.1, 0.02, 0.2);
+        P(g, metal, B(0.028, 0.03, 0.66, { c: 0.008 }), 0, 0.025, 0.7);
+        P(g, metal, B(0.028, 0.03, 0.66, { c: 0.008 }), 0, -0.015, 0.7);
+        P(g, glow, B(0.04, 0.012, 0.3), 0, 0.005, 0.7, 0, 0, 0, 0);
+        P(g, dark, B(0.05, 0.07, 0.22, { c: 0.012 }), 0, -0.01, -0.2);
+        P(g, metal, B(0.04, 0.05, 0.2), 0, 0.075, 0.2);
+        break;
+      case 'launcher':
+        P(g, dark, B(0.1, 0.1, 0.52, { c: 0.02 }), 0, 0.01, 0.28);
+        P(g, metal, B(0.12, 0.12, 0.08, { c: 0.02 }), 0, 0.01, 0.58);
+        P(g, glow, B(0.05, 0.05, 0.02), 0, 0.01, 0.63, 0, 0, 0, 0);
+        P(g, dark, B(0.04, 0.12, 0.05, { c: 0.01 }), 0, -0.11, 0.02, 0.2);
+        P(g, dark, B(0.04, 0.1, 0.05, { c: 0.01 }), 0, -0.09, 0.32);
+        P(g, metal, B(0.13, 0.13, 0.13, { c: 0.02 }), 0, 0.01, 0.06);
+        break;
+      case 'heavy':
+        P(g, dark, B(0.09, 0.11, 0.36, { c: 0.02 }), 0, 0, 0.12);
+        P(g, dark, B(0.04, 0.12, 0.05, { c: 0.01 }), 0, -0.1, 0.02, 0.2);
+        P(g, metal, B(0.06, 0.06, 0.2, { c: 0.015 }), 0, 0.01, 0.4);
+        P(g, glow, B(0.07, 0.07, 0.03), 0, 0.01, 0.52, 0, 0, 0, 0);
+        P(g, glow, B(0.014, 0.014, 0.26), X(0.048), 0.03, 0.14, 0, 0, 0, 0);
+        break;
+      case 'minigun':
+        P(g, dark, B(0.12, 0.12, 0.3, { c: 0.02 }), 0, 0, 0.1);
+        P(g, metal, B(0.09, 0.09, 0.5, { c: 0.02 }), 0, 0, 0.52);
+        P(g, metal, B(0.12, 0.12, 0.03), 0, 0, 0.78);
+        P(g, dark, B(0.04, 0.12, 0.05, { c: 0.01 }), 0, -0.12, 0.02, 0.2);
+        P(g, dark, B(0.1, 0.12, 0.16, { c: 0.02 }), X(-0.1), -0.09, 0.1);
+        P(g, glow, B(0.012, 0.012, 0.3), X(0.062), 0.03, 0.14, 0, 0, 0, 0);
+        break;
+      case 'smg':
+        P(g, dark, B(0.052, 0.09, 0.3, { c: 0.012 }), 0, 0, 0.06);
+        P(g, dark, B(0.04, 0.11, 0.05, { c: 0.01 }), 0, -0.1, 0.0, 0.2);
+        P(g, metal, B(0.036, 0.04, 0.16, { c: 0.01 }), 0, 0.012, 0.3);
+        P(g, dark, B(0.034, 0.12, 0.05, { c: 0.01 }), 0, -0.1, 0.12, -0.1);
+        P(g, glow, B(0.01, 0.01, 0.2), X(0.028), 0.025, 0.08, 0, 0, 0, 0);
+        break;
+      case 'melee':
+        P(g, dark, B(0.045, 0.045, 0.7, { c: 0.01 }), 0, 0, 0.3);
+        P(g, metal, B(0.2, 0.16, 0.22, { c: 0.03 }), 0, 0, 0.7);
+        P(g, glow, B(0.21, 0.04, 0.05), 0, 0, 0.82, 0, 0, 0, 0);
+        break;
+      default:
+        P(g, dark, B(0.06, 0.1, 0.42, { c: 0.015 }), 0, 0, 0.12);
+        P(g, dark, B(0.04, 0.12, 0.05, { c: 0.01 }), 0, -0.1, 0.02, 0.2);
+        P(g, metal, B(0.04, 0.05, 0.24, { c: 0.01 }), 0, 0.02, 0.42);
+        P(g, dark, B(0.05, 0.08, 0.14, { c: 0.015 }), 0, -0.02, -0.15);
+        P(g, glow, B(0.012, 0.012, 0.3), X(0.032), 0.025, 0.14, 0, 0, 0, 0);
+    }
+  };
   if (!power) {
     gun = G(chest, 0.1, 0.1, 0.28);
-    P(gun, dark, B(0.06, 0.1, 0.42, { c: 0.015 }), 0, 0, 0.12);
-    P(gun, dark, B(0.04, 0.12, 0.05, { c: 0.01 }), 0, -0.1, 0.02, 0.2);
-    P(gun, metal, B(0.04, 0.05, 0.24, { c: 0.01 }), 0, 0.02, 0.42);
-    P(gun, dark, B(0.05, 0.08, 0.14, { c: 0.015 }), 0, -0.02, -0.15);
-    P(gun, glow, B(0.012, 0.012, 0.3), 0.032, 0.025, 0.14, 0, 0, 0, 0);
+    for (const k of ['rifle', 'shotgun', 'rail', 'launcher', 'heavy', 'minigun', 'smg', 'melee']) {
+      variants[k] = G(gun, 0, 0, 0);
+      buildGun(k, variants[k]);
+      variants[k].visible = k === 'rifle';
+    }
+    // seconde arme (akimbo), tenue de la main gauche
+    gun2 = G(chest, -0.1, 0.1, 0.28);
+    buildGun('smg', gun2, -1);
+    gun2.visible = false;
   }
 
   // ================================================================ matricule et marquage de classe
@@ -448,12 +529,12 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
   kit.build();
 
   // carrures : la Sentinelle est large, le Spectre fin et élancé, l'Ingénieur trapu
-  const build: Partial<Record<ClassId, [number, number]>> = { sentinelle: [1.1, 1.02], spectre: [0.9, 1.05], ingenieur: [1.05, 0.95], juggernaut: [1.05, 1.04] };
+  const build: Partial<Record<ClassId, [number, number]>> = { sentinelle: [1.1, 1.02], spectre: [0.9, 1.05], ingenieur: [1.05, 0.95], juggernaut: [1.05, 1.04], commando: [0.95, 1.0] };
   const [bw, bh] = (cls && build[cls]) ?? [1, 1];
   body.scale.set(bw, bh, bw);
 
   // ================================================================ animation
-  const st = { phase: 0, t: 0, recoil: 0, aim: 0, air: 0, frozen: false };
+  const st = { phase: 0, t: 0, recoil: 0, recoil2: 0, aim: 0, air: 0, frozen: false, reloadT: 0, reloadMax: 1, meleeT: 0, meleeSide: 0, castT: 0, akimbo: false, kind: 'rifle', gripZ: 0.3 };
   const set = (g: THREE.Object3D, x: number, y = 0, z = 0) => g.rotation.set(x, y, z);
   const reset = () => {
     for (const g of [hips, spine, chest, neck, head, ...shoulders, ...elbows, ...wrists, ...thighs, ...knees, ...ankles]) g.rotation.set(0, 0, 0);
@@ -490,28 +571,83 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
   const gripL = new THREE.Vector3();
   const poleR = new THREE.Vector3(0.6, -1, -0.5).normalize();
   const poleL = new THREE.Vector3(-0.7, -1, -0.2).normalize();
+  const gunMat = new THREE.Matrix4();
+  const tgt = new THREE.Vector3();
+  const sm = (x: number) => x * x * (3 - 2 * x);
+  const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+  /** Instant ph de la séquence [a, b] borné à [0, 1]. */
+  const seg = (ph: number, a: number, b: number) => clamp01((ph - a) / (b - a));
   /** Bras : arme basse (k = 0) ou épaulée (k = 1), visée inclinée de `pitch`. */
   const holdArms = (k: number, pitch: number) => {
+    const rl = st.reloadT > 0 ? 1 - st.reloadT / st.reloadMax : -1;
+    const mel = st.meleeT > 0 ? Math.sin((1 - st.meleeT / 0.32) * Math.PI) : 0;
+    const cst = st.castT > 0 ? Math.sin((1 - st.castT / 0.5) * Math.PI) : 0;
     if (power || !gun) {
-      // gantelets : garde haute, poings serrés
-      set(shoulders[0], -0.35 - 0.25 * k, 0, -0.12);
-      set(elbows[0], -1.25 - 0.2 * k);
-      set(shoulders[1], -0.35 - 0.25 * k, 0, 0.12);
-      set(elbows[1], -1.25 - 0.2 * k);
+      // gantelets : garde haute, poings serrés ; coup de poing d'un bras, lancer de l'autre
+      const arm = st.meleeSide;
+      for (const i of [0, 1]) {
+        const punch = i === arm ? mel : 0;
+        const throwing = i === 0 ? cst : 0;
+        set(shoulders[i], -0.35 - 0.25 * k - punch * 1.0 - throwing * 0.9, (i ? -1 : 1) * punch * 0.3, (i ? 1 : -1) * 0.12);
+        set(elbows[i], -1.25 - 0.2 * k + punch * 1.1 + throwing * 0.9);
+      }
+      chest.rotation.y += (arm ? -1 : 1) * mel * 0.35;
       return;
     }
     const lr = (a: number, b: number) => a + (b - a) * k;
-    // arme : basse en travers du buste, ou épaulée à hauteur des yeux
-    gun.position.set(lr(0.06, 0.11), lr(0.08, 0.3), lr(0.24, 0.3) - st.recoil * 0.05);
-    gun.rotation.set(lr(0.45, -pitch) - st.recoil * 0.15, lr(-0.85, -0.04), lr(0.3, 0));
+    const rc = st.recoil;
+    // rechargement : l'arme se baisse et s'incline pour exposer le chargeur
+    const tilt = rl >= 0 ? sm(seg(rl, 0, 0.14)) * (1 - sm(seg(rl, 0.88, 1))) : 0;
+    const kk = k * (1 - 0.7 * tilt);
+    const lk = (a: number, b: number) => a + (b - a) * kk;
+    const lowK = (cst > 0 ? cst * 0.5 : 0) + tilt * 0.2;
+    if (st.akimbo && gun2) {
+      // deux armes : une par main, chacune plus basse et plus écartée
+      for (const [g, side, rec] of [[gun, 1, st.recoil], [gun2, -1, st.recoil2]] as const) {
+        g.position.set(side * lr(0.14, 0.18), lr(0.02, 0.29) - lowK * 0.1, lr(0.25, 0.3) - rec * 0.09 - mel * 0.2);
+        g.rotation.set(lk(0.35, -pitch) - rec * 0.3 + (rl >= 0 ? tilt * 0.5 : 0), side * lr(-0.3, -0.04), side * lr(0.25, 0) + (rl >= 0 ? side * tilt * 0.4 : 0));
+        g.updateMatrix();
+      }
+      gripR.set(0, -0.06, 0.0).applyMatrix4(gun.matrix);
+      gripL.set(0, -0.06, 0.0).applyMatrix4(gun2.matrix);
+      reach(1, gripR, poleR);
+      reach(0, gripL, poleL);
+      set(wrists[1], -0.2 + rc * 0.3, 0, 0);
+      set(wrists[0], -0.2 + st.recoil2 * 0.3, 0, 0);
+      return;
+    }
+    gun.position.set(lr(0.06, 0.11), lr(0.08, 0.3) - lowK * 0.12, lr(0.24, 0.3) - rc * 0.1 - mel * 0.3);
+    gun.rotation.set(lk(0.45, -pitch) - rc * 0.28 - mel * 0.3, lr(-0.85, -0.04) + mel * 0.5, lr(0.3, 0) + tilt * 0.55);
     gun.updateMatrix();
     // poignée (main droite) et garde-main (main gauche), dans le repère du buste
     gripR.set(0, -0.06, 0.0).applyMatrix4(gun.matrix);
-    gripL.set(0, -0.05, 0.3).applyMatrix4(gun.matrix);
+    const gz = st.gripZ;
+    gripL.set(0, -0.05, gz).applyMatrix4(gun.matrix);
+    if (rl >= 0) {
+      // main gauche : va au chargeur, le retire, le remet, puis arme (ou pompe) avant de revenir
+      const drop = sm(seg(rl, 0.14, 0.34)) * (1 - sm(seg(rl, 0.34, 0.5)));
+      const toMag = sm(seg(rl, 0.1, 0.22)) * (1 - sm(seg(rl, 0.72, 0.86)));
+      const shell = st.kind === 'shotgun' || st.kind === 'launcher';
+      // point d'appui : sous l'arme, au niveau du chargeur
+      tgt.set(0, -0.16 - drop * 0.34, 0.1 + (shell ? 0.2 : 0)).applyMatrix4(gun.matrix);
+      if (shell) tgt.y += Math.sin(rl * 28) * 0.03 * (1 - drop);
+      const cock = sm(seg(rl, 0.78, 0.86)) * (1 - sm(seg(rl, 0.9, 1)));
+      gripL.lerp(tgt, toMag);
+      if (cock > 0) {
+        gunMat.copy(gun.matrix);
+        tgt.set(0.05, 0.05, 0.05 + 0.05 * cock).applyMatrix4(gunMat);
+        gripL.lerp(tgt, cock);
+      }
+    }
+    if (cst > 0) {
+      // lancer : la main gauche quitte l'arme et se tend vers l'avant, paume ouverte
+      tgt.set(-0.12 + 0.02 * cst, 0.32 + 0.05 * cst, 0.5 + 0.2 * cst);
+      gripL.lerp(tgt, sm(Math.min(1, cst * 1.6)));
+    }
     reach(1, gripR, poleR);
     reach(0, gripL, poleL);
-    set(wrists[1], -0.2, 0, 0);
-    set(wrists[0], 0.1, 0, 0.4);
+    set(wrists[1], -0.2 + rc * 0.35, 0, 0);
+    set(wrists[0], 0.1 - (cst > 0 ? cst * 0.5 : 0), 0, 0.4 * (1 - cst));
   };
   const animate = (dt: number, a: AvatarAnim = {}) => {
     if (st.frozen) return;
@@ -532,7 +668,11 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
     st.phase += dt * speed * 4.4;
     st.air += ((a.air ? 1 : 0) - st.air) * Math.min(1, dt * 10);
     st.aim += ((a.aim ?? 0) - st.aim) * Math.min(1, dt * 12);
-    st.recoil = Math.max(0, st.recoil - dt * 6);
+    st.recoil = Math.max(0, st.recoil - dt * 5);
+    st.recoil2 = Math.max(0, st.recoil2 - dt * 5);
+    st.reloadT = Math.max(0, st.reloadT - dt);
+    st.meleeT = Math.max(0, st.meleeT - dt);
+    st.castT = Math.max(0, st.castT - dt);
     const ph = st.phase;
     // jambes : foulée, genou qui plie en arrière, pied gardé à plat
     for (const k of [0, 1]) {
@@ -551,7 +691,7 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
     spine.rotation.y = -Math.sin(ph) * 0.1 * amp;
     // respiration au repos
     const breathe = Math.sin(st.t * 1.7) * 0.02 * (1 - amp);
-    chest.rotation.x = -breathe - st.recoil * 0.12;
+    chest.rotation.x = -breathe - Math.max(st.recoil, st.recoil2) * 0.14;
     neck.rotation.x = breathe * 0.5 - spine.rotation.x * 0.6;
     head.rotation.y = Math.sin(st.t * 0.37) * 0.12 * (1 - amp) * (1 - st.aim);
     // bras : arme tenue (avec balancement léger), ou bras qui balancent pour l'armure Titan
@@ -632,8 +772,30 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
     gun,
     animate,
     pose,
-    recoil() {
-      st.recoil = 1;
+    recoil(side: 0 | 1 = 0) {
+      if (side === 1) st.recoil2 = 1;
+      else st.recoil = 1;
+    },
+    setWeapon(kind: string, akimbo = false) {
+      if (!gun) return;
+      const k = variants[kind] ? kind : kind === 'plasma' || kind === 'arc' ? 'heavy' : 'rifle';
+      st.kind = kind;
+      st.akimbo = akimbo && !!gun2;
+      for (const n in variants) variants[n].visible = n === k;
+      if (gun2) gun2.visible = st.akimbo;
+      if (st.akimbo) for (const n in variants) variants[n].visible = n === 'smg';
+      st.gripZ = GRIPZ[k] ?? 0.3;
+    },
+    reload(duration: number) {
+      st.reloadMax = Math.max(0.3, duration);
+      st.reloadT = st.reloadMax;
+    },
+    melee() {
+      st.meleeT = 0.32;
+      st.meleeSide ^= 1;
+    },
+    cast() {
+      st.castT = 0.5;
     },
     dispose() {
       for (const g of kit.geos) g.dispose();

@@ -109,7 +109,7 @@ export const BESTIARY: Record<ZoneId, Partial<Record<EnemyKind, BeastEntry>>> = 
       tip: 'Son bouclier encaisse de face : contournez-le, ou visez la tête au-dessus de la plaque.',
     },
     summoner: {
-      lore: 'Le contremaître de la mine, infecté le premier. Les colons contaminés obéissent encore à sa voix.',
+      lore: 'Le contremaître de la mine, infecté parmi les premiers. Les colons contaminés obéissent encore à sa voix.',
       tip: 'Il appelle des colons en renfort : éliminez-le vite, il reste en arrière.',
     },
     charger: {
@@ -247,7 +247,7 @@ export const BESTIARY: Record<ZoneId, Partial<Record<EnemyKind, BeastEntry>>> = 
 };
 
 export const ARTIFACT_LORE: Record<string, string> = {
-  coeur: 'Un organe synthétique qui bat encore, prélevé sur un hôte de la Dérive.',
+  coeur: 'Un organe vivant qui bat encore, prélevé sur un hôte de la Dérive.',
   lentille: 'Optique fendue d\'un télescope orbital. Elle montre les points faibles un instant avant qu\'ils n\'existent.',
   oracle: 'Puce de prédiction comportementale. Elle apprend de chaque mort de son porteur.',
   batterie: 'Cellule cryogénique dont le froid accélère les circuits plutôt que de les ralentir.',
@@ -279,7 +279,7 @@ export const ARTIFACT_LORE: Record<string, string> = {
  * œuvre : chaque entrée est un souvenir qu'il glisse dans la matrice des Répliques (drapeau « v3 »).
  */
 export const PELL_NOTES: Record<string, string> = {
-  'boss:docker': 'Les gravures de TH4-0 ne sont pas décoratives. Ce sont des instructions. Je n\'ai pas réussi à les lire. Elles, si. — P.',
+  'boss:docker': 'TH4-0 est un caisson bâtisseur repeint. Les gravures dessous ne sont pas décoratives. Ce sont des instructions. Je n\'ai pas réussi à les lire. Elles, si. — P.',
   'boss:matrone': 'La Matrone pondait plus vite que nos cuves n\'impriment. J\'ai vérifié. Deux fois. Ne le répète pas à la Superviseure. — P.',
   'colonie:rusher': 'Ils se battaient entre eux, pas contre nous. Retiens ça, ça servira plus bas. — P.',
   'cite:healer': 'Il chante faux. Un temps de retard. Comme quelqu\'un qui chanterait contre. — P.',

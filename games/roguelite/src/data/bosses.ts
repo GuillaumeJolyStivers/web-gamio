@@ -8,7 +8,10 @@ import type { ZoneId } from './zones';
 // signaux électriques : branchées sur un système nerveux, elles interceptent les influx,
 // lisent la mémoire et contrôlent les pensées ; branchées sur un circuit, elles piratent
 // directement les machines. Elles agissent de concert, comme un seul réseau. L'analyse
-// révèle qu'elles ont été fabriquées. Par qui, et dans quel but : inconnu.
+// révèle qu'elles ont été fabriquées. Par qui, et dans quel but : inconnu, jusqu'au Puits :
+// l'Auditeur les a façonnées pour explorer, se répliquer et lire la vie qu'il rencontre. Il est
+// curieux, pas belliqueux : la Dérive ne devient hostile que lorsque ses hôtes comprennent
+// ce qui leur arrive et tentent de la détruire.
 
 export type BossPattern =
   | 'ring' | 'burst' | 'charge' | 'homing' | 'fan' | 'laser' | 'drones' | 'mortar'
@@ -48,7 +51,7 @@ export interface BossDef {
 export const BOSSES: BossDef[] = [
   // ------------------------------------------------------------ Station Kessler-9
   {
-    id: 'iris', zone: 'station', name: 'Superviseur IRIS', title: 'L\'intelligence détournée', model: 'iris',
+    id: 'iris', zone: 'station', name: 'Superviseure IRIS', title: 'L\'intelligence détournée', model: 'iris',
     patterns: ['ring', 'laser', 'burst', 'drones', 'homing', 'laser', 'fan', 'snipe', 'spiral', 'strike'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
     intro: 'Accès administrateur accordé. Correction de l\'anomalie en cours.',
     lore: 'IRIS administrait Kessler-9. Aucun pirate ne l\'a jamais forcée : quelqu\'un lui a donné les bons codes.',
@@ -56,7 +59,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« Vos identifiants sont valides, opérateur. Les leurs l\'étaient aussi. »', '« Je ne suis pas corrompue. Je suis… habitée. »'],
     archive: {
       title: 'Journal système IRIS — accès racine',
-      text: 'Ordre de quarantaine signé par l\'équipe médicale, empreintes et codes valides. Les ordres suivants sont signés par les mêmes personnes, à des heures où leurs constantes vitales étaient nulles. Dans les câbles du bloc médical, des micro-courants parasites, réguliers comme une langue. IRIS n\'a pas été forcée par le réseau : la Dérive lui a parlé directement, en impulsions électriques, avec les codes lus dans la mémoire de ses hôtes.',
+      text: 'Ordre de quarantaine signé par l\'équipe médicale, après le vote négatif du pont C, empreintes et codes valides. Les ordres suivants sont signés par les mêmes personnes, à des heures où leurs constantes vitales étaient nulles. Dans les câbles du bloc médical, des micro-courants parasites, réguliers comme une langue. IRIS n\'a pas été forcée par le réseau : la Dérive lui a parlé directement, en impulsions électriques, avec les codes lus dans la mémoire de ses hôtes.',
     },
   },
   {
@@ -86,13 +89,13 @@ export const BOSSES: BossDef[] = [
   {
     id: 'docker', zone: 'station', name: 'Contremaître Okafor', title: 'Le chargeur de la soute 4', model: 'loader',
     patterns: ['charge', 'rain', 'blades', 'burst', 'charge', 'mortar', 'dash', 'quake', 'strike'], hp: 1.15, speed: 1.1, minions: ['rusher', 'heavy'], color: '#ffae35',
-    intro: 'La soute 4 n\'a jamais été ouverte. Son contremaître non plus n\'en est jamais sorti.',
+    intro: 'La soute 4 a été scellée après l\'ouverture du conteneur. Son contremaître n\'en est jamais sorti.',
     lore: 'Pilote de l\'exosquelette de chargement. C\'est lui qui a réceptionné le conteneur venu de la colonie Aube-Grise.',
     tip: 'Charges dévastatrices et pluie de caisses sur toute l\'arène : restez en mouvement, jamais en ligne droite face à lui.',
-    phases: ['« Manifeste TH4-0. Contenu : échantillons géologiques. Signé : Gouverneur Sato. »', '« La soute 4 était en quarantaine. Pas la cargaison. »'],
+    phases: ['« Manifeste TH4-0. Contenu : échantillons géologiques. Signé : Gouverneur Sato. »', '« La quarantaine visait l\'équipage. Pas la cargaison. »'],
     archive: {
       title: 'Manifeste de fret — navette Aube-Grise',
-      text: 'Conteneur TH4-0, scellé à la surface de Thessa-IV, livré à Kessler-9. Le signataire, le Gouverneur Sato, était déjà infecté. La Dérive n\'a pas voyagé par le réseau : elle a pris la navette, puis appris le réseau grâce à ceux qu\'elle touchait.',
+      text: 'Conteneur TH4-0, un caisson bâtisseur repeint aux couleurs de la Corporation, scellé à la surface de Thessa-IV, livré à Kessler-9. Le signataire, le Gouverneur Sato, était déjà infecté. La Dérive n\'a pas voyagé par le réseau : elle a pris la navette, puis appris le réseau grâce à ceux qu\'elle touchait.',
     },
   },
   {
@@ -112,7 +115,7 @@ export const BOSSES: BossDef[] = [
     id: 'moissonneuse', zone: 'colonie', name: 'La Moissonneuse', title: 'La récolte inversée', model: 'harvester',
     patterns: ['charge', 'mortar', 'fan', 'blades', 'charge', 'mortar', 'burst', 'dash', 'quake'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
     intro: 'La machine agricole ne récolte plus. Elle creuse.',
-    lore: 'Moissonneuse automatisée de la colonie. Son programme a été réécrit directement dans ses circuits, avec le savoir de l\'agronome qui la pilotait.',
+    lore: 'Moissonneuse de la colonie. Son programme a été réécrit directement dans ses circuits, avec le savoir de l\'agronome qui la pilotait.',
     tip: 'Charges annoncées au sol, mortiers autour de vous, lames tournoyantes au corps à corps : gardez vos distances.',
     phases: ['« Les plants poussent vers le sol. Ils cherchent quelque chose en dessous. »', '« Mon pilote connaissait chaque parcelle. Moi aussi, maintenant. »'],
     archive: {
@@ -126,10 +129,10 @@ export const BOSSES: BossDef[] = [
     intro: 'L\'administrateur de la colonie, dans son blindé de parade.',
     lore: 'Il a lancé un appel de détresse, puis l\'a annulé une heure plus tard. Depuis, ses rapports à la Corporation disent que tout va bien.',
     tip: 'Appelle sa milice, déploie des drones et pilonne la zone. Éliminez les renforts pendant qu\'il recharge.',
-    phases: ['« Ici le Gouverneur Sato. Situation normale. Aucune intervention requise. »', '« La Corporation croit encore parler à un homme. »'],
+    phases: ['« Ici le Gouverneur Sato. Situation normale. Aucune intervention requise. »', '« La Corporation a longtemps cru parler à un homme. »'],
     archive: {
       title: 'Transmissions sortantes — bureau du gouverneur',
-      text: 'Appel de détresse émis à 04:12, annulé à 05:20 avec le code personnel du gouverneur. Rapports hebdomadaires envoyés depuis, tous rassurants, tous rédigés dans son style. Sa voix, ses tournures et ses codes ont été lus dans sa mémoire : la Dérive a utilisé son autorité pour faire taire la colonie.',
+      text: 'Appel de détresse émis à 04:12, annulé à 05:20 avec le code personnel du gouverneur. Rapports hebdomadaires envoyés depuis, tous rassurants, tous rédigés dans son style. Sa voix, ses tournures et ses codes ont été lus dans sa mémoire : quelqu\'un s\'est servi de son autorité pour faire taire la colonie.',
     },
   },
   {
@@ -148,11 +151,11 @@ export const BOSSES: BossDef[] = [
     id: 'foreuse', zone: 'colonie', name: 'La Foreuse-Mère', title: 'Le forage 7', model: 'driller',
     patterns: ['burrow', 'charge', 'rain', 'blades', 'burrow', 'mortar', 'quake', 'dash'], hp: 0.85, speed: 1, minions: ['heavy', 'rusher'], color: '#ff7b2e',
     intro: 'La machine qui a percé la croûte et réveillé ce qui dormait dessous.',
-    lore: 'La foreuse géante du forage 7. À 2 300 mètres, elle a percé une cavité chaude et humide. C\'est là qu\'a eu lieu le premier contact.',
+    lore: 'La foreuse de surface du forage 7. À 2 300 mètres, elle a percé une cavité chaude et humide. C\'est là qu\'a eu lieu le premier contact.',
     tip: 'S\'enfonce dans le sol et ressurgit sous vos pieds, pilonne l\'arène et charge. Surveillez les cercles au sol.',
     phases: ['« Profondeur 2 300 mètres. Température anormale. La roche respire. »', '« Nous n\'avons rien découvert. Elle nous a trouvés. »'],
     archive: {
-      title: 'Journal de forage — puits 7',
+      title: 'Journal de forage — forage 7',
       text: 'À 2 300 m, la tête de forage débouche sur une cavité tapissée d\'un film vivant. Le foreur Ilya Moretti remonte l\'échantillon à mains nues. Trois jours plus tard, la foreuse reprend le travail seule. Premier contact confirmé. Aucun signe d\'intention, aucun message : seulement une croissance.',
     },
   },
@@ -162,17 +165,17 @@ export const BOSSES: BossDef[] = [
     intro: 'L\'antenne émet encore. Vers la station. Vers ailleurs.',
     lore: 'Le relais orbital qui reliait Aube-Grise à Kessler-9 et à la Corporation. La Dérive y a traduit ses impulsions dans la langue des machines.',
     tip: 'Immobile : balaie l\'arène d\'un laser, tire des orbes guidés et appelle des sondes. Coupez la ligne de vue.',
-    phases: ['« Émission en cours. Destinataires : Kessler-9, Corporation, et un troisième canal. »', '« Le troisième canal ne répond pas. Il écoute. »'],
+    phases: ['« Émission en cours. Destinataires : Kessler-9, Corporation, et un troisième canal. »', '« Le troisième canal ne répond pas à nos mots. Il accuse réception. »'],
     archive: {
       title: 'Journal du relais — canaux actifs',
-      text: 'Canal 1 : Kessler-9. Canal 2 : siège de la Corporation. Canal 3 : aucune adresse, aucun protocole connu, ouvert par la Dérive elle-même et pointé vers le sol. Les paquets envoyés contiennent des séquences biologiques traduites en binaire, toutes précédées du même en-tête de 64 impulsions. Ce n\'est pas une langue apprise : c\'est un protocole.',
+      text: 'Canal 1 : Kessler-9. Canal 2 : siège de la Corporation. Canal 3 : aucune adresse, aucun protocole connu, ouvert par la Dérive elle-même et pointé vers le sol. Les paquets envoyés contiennent des séquences biologiques traduites en binaire, toutes précédées du même en-tête de 64 impulsions. Ce n\'est pas une langue apprise : c\'est un protocole. Le rythme n\'est pas appris : il est copié sur quelque chose qui bat.',
     },
   },
   // ------------------------------------------------------------ Ruche Sous-Crustale
   {
     id: 'matrone', zone: 'ruche', name: 'La Matrone', title: 'Le cœur de la Ruche', model: 'matrone',
     patterns: ['acid', 'larvae', 'burrow', 'ring', 'acid', 'burst', 'burrow', 'quake', 'spiral'], hp: 1, speed: 1, minions: ['rusher', 'gunner'],
-    intro: 'Elle n\'a pas été construite. Elle a poussé.',
+    intro: 'Elle n\'a pas été construite. Elle a poussé, selon un plan.',
     lore: 'Le premier grand organisme de la Ruche. Chaque œuf de la galerie porte un fragment des esprits qu\'elle a absorbés.',
     tip: 'S\'enfouit puis surgit sous vos pieds (cercle au sol), répand des flaques d\'acide et pond des larves.',
     phases: ['« Chaque réimpression m\'apprend quelque chose de nouveau, opérateur. »', '« Je ne te hais pas. Je te lis. »'],
@@ -185,12 +188,12 @@ export const BOSSES: BossDef[] = [
     id: 'moretti', zone: 'ruche', name: 'Ilya Moretti', title: 'Le patient zéro', model: 'firsthost',
     patterns: ['acid', 'fan', 'burrow', 'larvae', 'nova', 'acid', 'dash', 'wall', 'quake'], hp: 1.05, speed: 0.85, minions: ['rusher', 'kamikaze'],
     intro: 'Le premier humain touché. Sa lampe frontale brille encore.',
-    lore: 'Le foreur qui a remonté l\'échantillon du puits 7. La Ruche a poussé autour de lui ; il en est la racine.',
+    lore: 'Le foreur qui a remonté l\'échantillon du forage 7. La Ruche a poussé autour de lui ; il en est la racine.',
     tip: 'Fusionné à la paroi : flaques d\'acide, éventails et larves. Son onde en anneaux punit ceux qui restent immobiles.',
     phases: ['« Je l\'ai touché. Je n\'ai rien compris. Lui, il a tout compris de moi. »', '« Je ne suis pas mort. Je suis… conservé. »'],
     archive: {
       title: 'Souvenir extrait — Ilya Moretti',
-      text: 'Une main gantée dans une cavité tiède. Un picotement électrique sous le crâne, puis la sensation d\'être feuilleté comme un livre. Puis le savoir de foreur, de pilote, de mari, recopié en quelques heures. Rien dans ce souvenir ne dit ce que veut la Dérive. Seulement qu\'elle voulait savoir.',
+      text: 'Une main nue dans une cavité tiède. Un picotement électrique sous le crâne, puis la sensation d\'être feuilleté comme un livre. Puis le savoir de foreur, de pilote, de mari, recopié en quelques heures. Rien dans ce souvenir ne dit ce que veut la Dérive. Seulement qu\'elle voulait savoir.',
     },
   },
   {
@@ -234,19 +237,19 @@ export const BOSSES: BossDef[] = [
     id: 'breche', zone: 'cite', name: 'Le Contremaître de la Brèche', title: 'Celui qui a donné l\'ordre de percer', model: 'breach',
     patterns: ['charge', 'rain', 'fan', 'burst', 'charge', 'mortar', 'dash', 'quake', 'strike'], hp: 1, speed: 0.9, minions: ['rusher', 'gunner'], color: '#ffae35',
     intro: 'La foreuse tourne encore. Le chef d\'équipe est toujours aux commandes.',
-    lore: 'Le chef d\'équipe du forage 7. Il a fait percer le mur du fond du puits ; la Dérive l\'a fondu à sa machine, dans la maçonnerie qu\'il venait d\'ouvrir.',
+    lore: 'Le chef d\'équipe du forage 7. Il a fait percer le mur du fond du puits ; la Dérive l\'a fondu à sa tête de forage, au fond, pas au rig de surface, dans la maçonnerie qu\'il venait d\'ouvrir.',
     tip: 'Charge en ligne droite avec la foreuse, fait pleuvoir des gravats et arrose en éventail. Restez de biais, jamais dans l\'axe du foret.',
-    phases: ['« On a entendu un écho. Un écho, dans du granit plein. »', '« Perce, j\'ai dit. Perce ! Il y a de la lumière de l\'autre côté ! »'],
+    phases: ['« On a entendu un écho. Un écho, dans du granit. »', '« Perce, j\'ai dit. Perce ! Il y a de la lumière de l\'autre côté ! »'],
     archive: {
-      title: 'Journal de forage — puits 7, passe 212',
-      text: 'Profondeur 2 304 m. Le trépan a traversé 40 cm de granit et débouché dans le vide. Le mur sonnait creux. Derrière, il y avait des rues. Pavées. Éclairées. Mes gars voulaient remonter. J\'ai fait élargir. C\'est moi qui ai dit qu\'une ville, c\'était une prime.',
+      title: 'Journal de forage — forage 7, passe 212',
+      text: 'Profondeur 2 304 m. Le trépan a traversé un film tiède, puis 40 cm de granit et débouché dans le vide. Le mur sonnait creux. Derrière, il y avait des rues. Pavées. Éclairées. Mes gars voulaient remonter. J\'ai fait élargir. C\'est moi qui ai dit qu\'une ville, c\'était une prime.',
     },
   },
   {
     id: 'veilleuse', zone: 'cite', name: 'La Veilleuse', title: 'Elle rallume les réverbères pour des morts', model: 'veilleuse',
     patterns: ['ring', 'homing', 'nova', 'laser', 'ring', 'burst', 'spiral', 'snipe', 'wall'], hp: 1.05, speed: 0.7, minions: ['flyer', 'healer'], color: '#dfe8ff',
     intro: 'Une silhouette immense passe de réverbère en réverbère. Elle ne vous regarde pas.',
-    lore: 'Une Bâtisseuse préservée. Chaque soir, depuis la chute, elle allume les réverbères des Avenues Mortes pour une ville qui ne rentrera pas.',
+    lore: 'Une Bâtisseuse préservée. Chaque soir, depuis la chute, elle allume les réverbères des Avenues Mortes pour une ville qui ne rentrera pas. La Dérive ne laisse pas mourir ceux qu\'elle a lus.',
     tip: 'Ses lanternes en orbite deviennent des orbes guidés ; anneaux lents et onde en couronne. Les Lanternes errantes la soutiennent : abattez-les d\'abord.',
     phases: ['« … » (elle rallume une lanterne que vous avez éteinte)', '(elle se retourne vers vous pour la première fois)'],
     archive: {
@@ -287,7 +290,7 @@ export const BOSSES: BossDef[] = [
     phases: ['« Ce qui monte du puits n\'est pas un ordre. »', '« … c\'est une réponse. » (le signal s\'interrompt)'],
     archive: {
       title: 'Transcription du signal — puits central',
-      text: 'Pell a aligné les 64 impulsions sur l\'en-tête des paquets que la Dérive envoyait depuis Kessler-9. Identiques. Ce qui monte du puits n\'est pas un ordre adressé aux Cortex. C\'est une réponse. Quelqu\'un, en bas, répond à tout ce que la Dérive lui envoie depuis des siècles : nos souvenirs, ceux des colons, ceux des Bâtisseurs. Ce qui est en bas sait tout ce que nous savons. Et cela fait des siècles qu\'il écoute.',
+      text: 'Pell a aligné les 64 impulsions sur l\'en-tête des paquets que la Dérive envoyait depuis Kessler-9. Identiques. Ce qui monte du puits n\'est pas un ordre adressé aux Cortex. C\'est une réponse. Quelqu\'un, en bas, répond à tout ce que la Dérive lui envoie : d\'abord les souvenirs des Bâtisseurs, depuis des siècles, puis les nôtres, ceux des colons, de l\'équipage, des opérateurs. Ce qui est en bas sait tout ce que nous savons. Et cela fait des siècles qu\'il écoute.',
     },
   },
   // ------------------------------------------------------------ Le Puits (v3.0, drapeau « v3 »)
@@ -308,12 +311,12 @@ export const BOSSES: BossDef[] = [
     id: 'ilunga', zone: 'puits', name: 'Mara Ilunga', title: 'L\'agronome qui a vu le conflit commencer', model: 'ilunga',
     patterns: ['roots', 'acid', 'roots', 'rain', 'ring', 'larvae', 'nova', 'roots', 'spiral'], hp: 1.05, speed: 0.8, minions: ['rusher', 'healer'], color: '#ffa8d0',
     intro: 'Une forêt de mémoire pousse autour d\'une femme en combinaison agricole.',
-    lore: 'L\'agronome d\'Aube-Grise. Elle a vu les colons se battre entre eux sans arme, deux volontés se disputant leurs corps. Une forêt de mémoire pousse autour d\'elle.',
+    lore: 'L\'agronome d\'Aube-Grise, ou plutôt ce que l\'Auditeur a gardé d\'elle. Elle a vu les colons se battre entre eux sans arme, deux volontés se disputant leurs corps. Une forêt de mémoire pousse autour d\'elle.',
     tip: 'Des racines jaillissent en ligne vers vous (pas de côté), pluies de spores, colons lus en renfort. Gardez le mouvement et coupez les renforts.',
     phases: ['« J\'ai vu Aurèle se battre de l\'intérieur. Les colons tombaient comme des pions. »', '« Il a gagné. Nous, on a juste servi de terrain. »'],
     archive: {
       title: 'Carnet de l\'agronome — dernière page',
-      text: '« Les contaminés se battent entre eux sans arme, debout, les yeux ouverts. Deux volontés se disputent nos corps. L\'une est vieille, immense. L\'autre, je la reconnais : c\'est Aurèle. »',
+      text: '« Les contaminés se battent entre eux sans arme, debout, les yeux ouverts. Deux volontés se disputent nos corps. L\'une est vieille, immense. L\'autre, je la reconnais : c\'est Aurèle. Tant que nous ne comprenions pas, la vieille ne faisait que lire. Le jour où nous avons compris et voulu l\'arracher, elle s\'est défendue. »',
     },
   },
   {
@@ -322,10 +325,10 @@ export const BOSSES: BossDef[] = [
     intro: 'Un Bâtisseur aux bras levés, qui chante en 64 temps.',
     lore: 'Le dernier Bâtisseur qui chantait le signal pour apaiser l\'Auditeur. Il dirige les ondes au lieu de les subir.',
     tip: 'Ses attaques tombent sur les impulsions du signal : comptez, et esquivez sur le temps. Il lance lui-même des ondes, qui coupent votre bouclier.',
-    phases: ['« Nous chantions pour qu\'il dorme. Le petit humain l\'a réveillé en se défendant. »', '« Maintenant ils sont deux à écouter. Et l\'un des deux a votre visage. »'],
+    phases: ['« Nous chantions pour qu\'il dorme. Le petit humain l\'a réveillé en se défendant. »', '« Maintenant ils sont deux à écouter. Et l\'un des deux est de votre espèce. »'],
     archive: {
       title: 'Partition du Chantre — traduction de Pell',
-      text: 'Les 64 impulsions sont une berceuse. Les Bâtisseurs la chantaient pour garder l\'Auditeur endormi. Depuis Aube-Grise, quelqu\'un d\'autre la chante, en décalage d\'un temps : Sand, qui la retourne contre lui.',
+      text: 'Les 64 impulsions sont le battement de l\'Auditeur endormi. Les Bâtisseurs l\'ont copié en berceuse pour le garder ainsi. Depuis Aube-Grise, quelqu\'un d\'autre la chante, en décalage d\'un temps : Sand, qui la retourne contre lui.',
     },
   },
   {
@@ -337,7 +340,7 @@ export const BOSSES: BossDef[] = [
     phases: ['(des impulsions affolées, sous-titrées par l\'Intendance) « Signal non traduisible. Intensité : douleur. »', '(la voix de Sand, très loin) « Ne la libérez pas. Elle ne sait que lire. »'],
     archive: {
       title: 'Ce qu\'il voulait',
-      text: 'L\'Auditeur n\'a jamais voulu de mal. Il lisait parce qu\'il ne savait faire que ça. Ce qui reste de lui se débat contre Sand depuis des années, et chaque secousse se propage dans la Dérive jusqu\'au Berceau.',
+      text: 'L\'Auditeur n\'a jamais voulu de mal. Il lisait parce qu\'il ne savait faire que ça. L\'Auditeur a façonné la Dérive pour lire les mondes qu\'il ne pouvait pas visiter. Il ne devient violent que lorsque ceux qu\'il lit comprennent et tentent de le tuer. Ce qui reste de lui se débat contre Sand depuis des années, et chaque secousse se propage dans la Dérive jusqu\'au Berceau.',
     },
   },
   {
@@ -346,11 +349,11 @@ export const BOSSES: BossDef[] = [
     patterns: ['whip', 'impale', 'grab', 'roots', 'whip', 'burst'], hp: 0.65, speed: 0, minions: ['gunner', 'healer'], color: '#b8a0ff',
     intro: 'Au fond du puits, un torse encore humain au centre d\'une masse de tissu et de cristal.',
     lore: 'Le super-Cortex : l\'homme fondu dans la Dérive, qui se bat avec les câbles organiques comme avec des membres. Il ne défend pas l\'Auditeur : il se défend, lui, contre tous ceux qui veulent son corps.',
-    tip: 'Fouets, empalements et saisies de câbles ; puis il pirate votre équipement (l\'Accord du laboratoire l\'en empêche) ; enfin l\'Auditeur se réveille : coupez les câbles qui le relient à Sand.',
+    tip: 'Fouets, empalements et saisies de câbles ; puis il pirate votre équipement (l\'Accord du laboratoire l\'en empêche) ; enfin la part de l\'Auditeur que Sand retenait tire sur ses liens : coupez les câbles qui la relient à Sand.',
     phases: ['« Ton arme a une interface. Toutes les interfaces me parlent. »', '« Non. Pas maintenant. Reste en bas ! »'],
     archive: {
       title: 'Journal NX-7 — dernière entrée',
-      text: 'Interface NX, version sept. Elle lit mes neurones, j\'écris dans les siens. Il a voulu lire la colonie entière d\'un coup. Je l\'ai retenu. Je le retiens encore. Si vous lisez ceci, c\'est que la Corporation vous a envoyée. Alors vous savez ce qu\'ils veulent faire de moi.',
+      text: 'Interface NX, version sept. Elle lit mes neurones, j\'écris dans les siens. Il a voulu lire la colonie entière d\'un coup. Je l\'ai retenu. Je le retiens encore. J\'ai fait taire l\'appel. S\'ils venaient, ils me prendraient. J\'ai descendu le câble par le forage 7 ; Mara l\'a coupé. Si vous lisez ceci, c\'est que la Corporation vous a envoyée. Alors vous savez ce qu\'ils veulent faire de moi.',
     },
   },
 ];

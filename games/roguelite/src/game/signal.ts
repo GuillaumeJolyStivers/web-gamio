@@ -3,6 +3,7 @@ import { audio } from '../core/audio';
 import { hasResearch } from '../data/labo';
 import { CELL, Cell } from '../world/levelgen';
 import type { Game } from './game';
+import { tr } from '../core/i18n';
 
 // Puits (v3.0) : le signal. Soixante-quatre impulsions (une toutes les 0,625 s : « soixante-quatre
 // impulsions toutes les quarante secondes »), puis une onde part du vide central et parcourt
@@ -129,7 +130,7 @@ export class PuitsSignal {
     if (!this.seen && !g.meta.story.flags['puits:onde']) {
       this.seen = true;
       g.meta.story.flags['puits:onde'] = Date.now();
-      g.hud.notify('<b>L\'onde du signal</b> : boucliers et camouflages tombent, les Lus s\'emballent. À couvert !', '#b8a0ff', 6);
+      g.hud.notify(tr('<b>L\'onde du signal</b> : boucliers et camouflages tombent, les Lus s\'emballent. À couvert !'), '#b8a0ff', 6);
     }
   }
 
@@ -160,7 +161,7 @@ export class PuitsSignal {
       if (!keep) p.shieldDelay = Math.max(p.shieldDelay, 2.5);
       g.trauma = Math.min(1, g.trauma + 0.3);
       g.flashes.flash(new THREE.Vector3(p.pos.x, 1.2, p.pos.z), VIOLET, 18, 10, 0.35);
-      g.hud.notify(keep ? 'Onde du signal — écran de phase tenu' : 'Onde du signal — bouclier coupé', '#b8a0ff', 2);
+      g.hud.notify(keep ? tr('Onde du signal — écran de phase tenu') : tr('Onde du signal — bouclier coupé'), '#b8a0ff', 2);
     }
     // les ennemis (l'hôte de la partie applique, l'invité reçoit l'état)
     if (!g.coop.isGuest)
@@ -180,7 +181,7 @@ export class PuitsSignal {
       g.particles.emit(x, 2, z, 40, VIOLET, 6, 0.8, 0.3, 2);
       if (Math.hypot(p.pos.x - x, p.pos.z - z) < 30) {
         audio.play('doorOpen', 0.6, { x, y: 1.5, z });
-        g.hud.notify('Une membrane s\'ouvre dans la paroi…', '#ffa8d0', 3);
+        g.hud.notify(tr('Une membrane s\'ouvre dans la paroi…'), '#ffa8d0', 3);
       }
     });
   }
@@ -194,14 +195,14 @@ export class PuitsSignal {
     if (!this.el) {
       this.el = document.createElement('div');
       this.el.className = 'signal-meter';
-      this.el.innerHTML = '<span class="sm-label">SIGNAL</span><span class="sm-bar"><i></i></span><b></b>';
+      this.el.innerHTML = `<span class="sm-label">${tr('SIGNAL')}</span><span class="sm-bar"><i></i></span><b></b>`;
       document.getElementById('hud')?.appendChild(this.el);
     }
     this.el.style.display = '';
     const salve = SALVE * BEAT;
     const k = this.t < salve ? Math.max(0, this.count) : SALVE;
     (this.el.querySelector('i') as HTMLElement).style.width = `${(k / SALVE) * 100}%`;
-    (this.el.querySelector('b') as HTMLElement).textContent = this.t < salve ? `${k}/64` : 'ONDE';
+    (this.el.querySelector('b') as HTMLElement).textContent = this.t < salve ? `${k}/64` : tr('ONDE');
     this.el.classList.toggle('warn', this.t < salve && k >= SALVE - 8);
     this.el.classList.toggle('wave', this.t >= salve && this.t < salve + WAVE_T);
     this.el.classList.toggle('beat', this.beat > 0.5);

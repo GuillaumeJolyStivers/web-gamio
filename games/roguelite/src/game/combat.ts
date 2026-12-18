@@ -9,6 +9,7 @@ import { saveMeta } from '../core/save';
 import { laboOpen } from '../data/labo';
 import { lineOfSight, raycastWorld, raySphere } from '../world/physics';
 import type { WeaponDef } from '../data/classes';
+import { tr } from '../core/i18n';
 
 // Combat : tir du joueur, dégâts infligés et reçus, éliminations, explosions.
 export class Combat {
@@ -53,14 +54,20 @@ export class Combat {
     const w = g.arsenal.weapon;
     const run = g.run!;
     const rateMult = w.kind === 'minigun' ? Math.max(0.2, g.arsenal.spin) : 1;
-    p.fireT = 60 / (w.rpm * s.fireRate * rateMult);
+    // Surrégime (Commando) : cadence +40 %
+    const frenzy = p.abilityActiveT > 0 && g.cls.ability.id === 'frenzy' ? 1.4 : 1;
+    p.fireT = 60 / (w.rpm * s.fireRate * rateMult * frenzy);
     if (w.kind === 'melee') {
       this.melee(w);
       return;
     }
+    if (w.akimbo) {
+      this.fireAkimbo(w, frenzy > 1);
+      return;
+    }
     p.ammo--;
     run.stats.shots++;
-    const moving = Math.hypot(p.vel.x, p.vel.z) > 1 ? 1.6 : 1;
+    const moving = Math.hypot(p.vel.x, p.vel.z) > 1 ? 1 + 0.6 * (1 - s.runGun) : 1;
     // à la mire : dispersion et recul de visée nettement réduits
     const ads = 1 - 0.65 * g.player.aimK;
     const spread = (w.spread * moving + p.spreadBloom) * ads;
@@ -129,6 +136,81 @@ export class Combat {
     } else if (firstHit && s.chainChance > 0 && Math.random() < s.chainChance / pellets) {
       this.chainFrom(firstHit, dmg * 0.6, 1);
     }
+  }
+
+  /** Côté du prochain tir en akimbo : 0 = main droite, 1 = main gauche (alternés). */
+  private akSide: 0 | 1 = 0;
+
+  /**
+   * Tir akimbo (Commando) : une balle par main, alternées. Tir croisé (clic droit) : les deux mains tirent
+   * ensemble, plus groupé, pour deux balles et deux fois l'intervalle (même cadence cumulée).
+   */
+  private fireAkimbo(w: WeaponDef, frenzy: boolean) {
+    const g = this.g;
+    const p = g.p;
+    const s = g.stats;
+    const run = g.run!;
+    const cross = g.player.crossfire;
+    const bullets = Math.min(cross ? 2 : 1, p.ammo);
+    if (cross) p.fireT *= bullets;
+    p.fireT = Math.max(0.004, p.fireT + g.player.fireCarry);
+    // munitions : le Surrégime et « Fusillade » rendent des tirs gratuits
+    if (!frenzy) for (let k = 0; k < bullets; k++) if (!(s.freeShot > 0 && Math.random() < s.freeShot)) p.ammo--;
+    run.stats.shots += bullets;
+    const airborne = !p.onGround || g.player.slideT > 0;
+    const moving = Math.hypot(p.vel.x, p.vel.z) > 1 ? 1 + 0.6 * (1 - s.runGun) : 1;
+    const tight = cross ? 0.55 : 1;
+    // la dispersion monte en tir prolongé (plafond proportionnel à celle de l'arme) puis retombe vite
+    const cap = w.spread * 2.2;
+    const spread = (w.spread * moving + p.spreadBloom) * tight;
+    p.spreadBloom = Math.min(cap, p.spreadBloom + w.spread * 0.05 * s.bloom * bullets * (cross ? 0.6 : 1));
+    const origin = g.camera.position.clone();
+    g.camera.updateMatrixWorld();
+    const vm = g.viewModel as unknown as { muzzle: THREE.Object3D; muzzleLeft?: THREE.Object3D | null; fire(strength: number, side?: number): void };
+    const bonus = p.bonusShotT > 0 ? 2 : 1;
+    p.bonusShotT = 0;
+    const dmg = w.damage * s.damage * bonus * g.arsenal.dmgMult * (1 + (airborne ? s.moveDamage : 0));
+    const color = g.weaponGlow(w);
+    const muzzle = new THREE.Vector3();
+    let anyHit = false;
+    let firstHit: Enemy | null = null;
+    for (let k = 0; k < bullets; k++) {
+      const side = cross ? (k as 0 | 1) : this.akSide;
+      if (!cross) this.akSide = side === 0 ? 1 : 0;
+      // bouche de la main concernée (à défaut de bouche gauche propre, symétrique de la droite)
+      const node = side === 1 && vm.muzzleLeft ? vm.muzzleLeft : vm.muzzle;
+      node.getWorldPosition(muzzle);
+      g.camera.localToWorld(muzzle);
+      if (side === 1 && !vm.muzzleLeft) {
+        const loc = g.camera.worldToLocal(muzzle.clone());
+        loc.x = -loc.x;
+        muzzle.copy(g.camera.localToWorld(loc));
+      }
+      vm.fire(0.5, side);
+      const dir = this.aimDir(spread);
+      const r = this.hitscan(origin, dir, w.range, 1 + s.pierce, dmg, false);
+      if (r.first) {
+        anyHit = true;
+        firstHit = firstHit ?? r.first;
+      }
+      if (k === 0) g.coop.onLocalShot(muzzle, r.end, typeof color === 'string' ? color : new THREE.Color(color).getStyle());
+      if (Math.random() < 0.75) g.beams.line(muzzle, r.end, 0xffd9a0, 0.01, 0.05);
+      if (r.wall) {
+        g.particles.emit(r.end.x, r.end.y, r.end.z, 3, new THREE.Color(color), 4, 0.25, 0.1, 8, 0.6, r.normal);
+        if (Math.random() < 0.5) g.decals.add(r.end, r.normal, 0.8);
+      }
+      audio.play('smg', cross ? 0.9 : 1);
+    }
+    g.muzzleLight.intensity = 22 * (g.meta.settings.reduceFlashes ? 0.3 : 1);
+    // recul léger mais continu
+    p.kick += w.recoil * bullets * (0.9 + Math.random() * 0.5);
+    p.pitch += w.recoil * 0.24 * bullets;
+    p.yaw += (Math.random() - 0.5) * w.recoil * 0.8 * bullets;
+    g.trauma = Math.min(1, g.trauma + 0.02 * bullets);
+    g.input.pad.rumble(0.1, 40);
+    this.alertNearby(origin, 18);
+    if (anyHit) run.stats.hits++;
+    if (firstHit && s.chainChance > 0 && Math.random() < s.chainChance / 2) this.chainFrom(firstHit, dmg * 0.6, 1);
   }
 
   /**
@@ -295,7 +377,7 @@ export class Combat {
         g.particles.emit(point.x, point.y, point.z, 4, new THREE.Color(0x9be7ff), 3, 0.25, 0.1, 6);
         audio.play('hit', 0.4);
         if (h.e.hitShield(dmg)) {
-          g.hud.notify('Bouclier brisé !', '#9be7ff', 1.2);
+          g.hud.notify(tr('Bouclier brisé !'), '#9be7ff', 1.2);
           g.particles.emit(point.x, point.y, point.z, 30, new THREE.Color(0x9be7ff), 7, 0.5, 0.2, 6);
           audio.play('shieldBreak');
         }
@@ -464,6 +546,8 @@ export class Combat {
     // un kamikaze abattu explose quand même (et blesse ses alliés)
     if (e.kind === 'kamikaze' && e.windup <= 0) this.g.hazards.blast(e.pos.x, e.pos.z, 3.0, 0.2, e.dmg * 0.6, e.shotColor, e.name, true);
     if (s.killHeal > 0) this.heal(s.killHeal, true);
+    // Surrégime : chaque élimination prolonge la fièvre (plafonnée à 12 s)
+    if (p.abilityActiveT > 0 && this.g.cls.ability.id === 'frenzy') p.abilityActiveT = Math.min(12, p.abilityActiveT + s.frenzyKill);
     if (s.killResetCd > 0) p.abilityT = Math.max(0, p.abilityT - p.abilityMax * s.killResetCd);
     if (s.killExplode > 0 && e.kind !== 'boss') this.explosion(c, 3.5, e.maxHp * s.killExplode, new THREE.Color('#ff8a3d'), true);
     if (e.elite) this.g.hitstop = 0.08;
@@ -487,7 +571,7 @@ export class Combat {
     const n = e.kind === 'boss' ? (run.floor % 10 === 0 ? 10 : 6) : e.elite && Math.random() < 0.25 ? 1 : 0;
     if (!n) return;
     run.stats.samples = (run.stats.samples ?? 0) + n;
-    g.hud.notify(`+${n} échantillon${n > 1 ? 's' : ''} de Dérive <small>(${run.stats.samples} cette run)</small>`, '#b8a0ff', 2);
+    g.hud.notify((n > 1 ? tr('+{n} échantillons de Dérive <small>({total} cette run)</small>', { n, total: run.stats.samples }) : tr('+{n} échantillon de Dérive <small>({total} cette run)</small>', { n, total: run.stats.samples })), '#b8a0ff', 2);
   }
 
   /** Marque les objets apparus depuis `from` comme butin de l'ennemi (salle de sa mort). */
@@ -511,8 +595,8 @@ export class Combat {
     for (const o of this.g.enemies) if (!o.dead && o !== e) o.takeHit(o.hp + 1);
     // artefact garanti (une seule fois par étage)
     if (!run.looted?.includes(run.floor)) this.g.loot.spawnPickup('artifact', e.pos.x, e.pos.z, 0);
-    this.g.hud.setObjective(`Rejoindre ${this.g.exitNoun()}`);
-    this.g.hud.banner('MENACE NEUTRALISÉE', `${e.name} est tombé — extraction possible à ${this.g.exitNoun()}`, 3.5);
+    this.g.hud.setObjective(this.g.exitPick(tr('Rejoindre la porte'), tr('Rejoindre l\'ascenseur')));
+    this.g.hud.banner(tr('MENACE NEUTRALISÉE'), this.g.exitPick(tr('{name} est tombé — extraction possible à la porte', { name: e.name }), tr('{name} est tombé — extraction possible à l\'ascenseur', { name: e.name })), 3.5);
     // archive d'hôte : un fragment du récit de la Dérive, conservé au codex
     const bd = e.bossDef;
     if (bd) {
@@ -527,13 +611,13 @@ export class Combat {
           const g = this.g;
           // Sand : pas de terminal par-dessus la scène du choix ; l'archive va au codex
           if (g.state !== 'playing' || bd.id === 'sand') {
-            g.hud.notify(`<b>Archive récupérée :</b> ${bd.archive.title} (codex)`, g.zone.neon2, 5);
+            g.hud.notify(tr('<b>Archive récupérée :</b> {title} (codex)', { title: bd.archive.title }), g.zone.neon2, 5);
             return;
           }
           g.openOverlay();
-          g.events.onTerminal(bd.archive.title, bd.archive.text, true, () => g.closeOverlay(), `ARCHIVE D'HÔTE // ${bd.name} — ${bd.title} · ajoutée au codex`);
+          g.events.onTerminal(bd.archive.title, bd.archive.text, true, () => g.closeOverlay(), tr('ARCHIVE D\'HÔTE // {name} — {title} · ajoutée au codex', { name: bd.name, title: bd.title }));
         }, 2600);
-      } else this.g.hud.notify(`Archive de ${bd.name} déjà au codex`, this.g.zone.neon2, 3);
+      } else this.g.hud.notify(tr('Archive de {name} déjà au codex', { name: bd.name }), this.g.zone.neon2, 3);
     }
     // déblocage de zone
     if (run.floor === 5 && !feature('monde')) {
@@ -542,7 +626,7 @@ export class Combat {
       if (next && zoneVisible(next.id) && !this.g.meta.unlocked.includes(next.id)) {
         this.g.meta.unlocked.push(next.id);
         saveMeta(this.g.meta);
-        setTimeout(() => this.g.hud.notify(`<b>Nouvelle zone débloquée :</b><br>${next.name}`, next.neon, 6), 1500);
+        setTimeout(() => this.g.hud.notify(tr('<b>Nouvelle zone débloquée :</b><br>{name}', { name: next.name }), next.neon, 6), 1500);
       }
     }
   }
@@ -578,7 +662,7 @@ export class Combat {
     }
   }
 
-  damagePlayer(amount: number, from: THREE.Vector3 | null, source = 'Inconnu') {
+  damagePlayer(amount: number, from: THREE.Vector3 | null, source = tr('Inconnu')) {
     const coop = this.g.coop;
     if (this.g.state !== 'playing' && !(this.g.state === 'paused' && coop.active)) return;
     if (coop.downed) return;
@@ -618,7 +702,7 @@ export class Combat {
       this.g.secondWindLeft--;
       p.hp = this.g.stats.maxHp * 0.3;
       p.invulnT = 1.5;
-      this.g.hud.banner('SECONDE VIE', 'Les nanites vous ont relevé', 1.8);
+      this.g.hud.banner(tr('SECONDE VIE'), tr('Les nanites vous ont relevé'), 1.8);
       audio.play('levelup');
     }
     if (p.hp <= 0 && coop.active) {
@@ -629,7 +713,7 @@ export class Combat {
       p.hp = 0;
       this.g.state = 'dead';
       this.g.deadT = 1.8;
-      this.g.hud.banner('SIGNAL PERDU', 'Réimpression de l\'opérateur…', 2);
+      this.g.hud.banner(tr('SIGNAL PERDU'), tr('Réimpression de l\'opérateur…'), 2);
       this.g.input.releaseLock();
       this.g.fadeEl.classList.add('on');
     }

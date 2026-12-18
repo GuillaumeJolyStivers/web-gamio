@@ -1,0 +1,30 @@
+# Glosario ES (español de España, neutro)
+- Réplique → Réplica (R-0001, la Primera)
+- le Berceau → la Cuna
+- la Dérive → la Deriva
+- l'Intendance → la Intendencia
+- le Cortex → el Córtex
+- les Hôtes → los Huéspedes
+- l'Auditeur → el Oyente
+- le Chantre → el Cantor
+- le Conseil de la Charte → el Consejo de la Carta
+- la Corporation → la Corporación
+- les Bâtisseurs → los Constructores
+- Station / Colonie / Ruche / Cité / Puits → Estación / Colonia / Colmena / Ciudad / Pozo
+- noyaux → núcleos
+- échantillons de Dérive → muestras de Deriva
+- artefacts → artefactos; implants → implantes; pactes → pactos
+- Titan → Titán
+- Directive d'action pour le bien commun → Directiva de acción por el bien común
+- Superviseure → Supervisora
+- PV → PV (puntos de vida)
+- classe → clase; Sentinelle → Centinela; Spectre → Espectro; Ingénieur → Ingeniero; Juggernaut → Juggernaut; Commando → Comando
+- forage → perforación; quarantaine → cuarentena
+- labo → laboratorio; atelier → taller
+- capacité → habilidad; clé de voûte → piedra angular
+- élite → élite; boss → jefe
+- Maj → Mayús
+- Échap → Esc
+- Rejouer → Reintentar
+- Meilleur score → Mejor puntuación
+- Guillemets « » → « » (se mantienen)

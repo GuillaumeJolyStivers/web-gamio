@@ -1,4 +1,5 @@
 import type { EnemyKind } from '../world/levelgen';
+import { tr } from '../core/i18n';
 import { feature } from '../core/features';
 import type { DayLook } from './daytime';
 
@@ -50,11 +51,11 @@ export const ZONES: ZoneDef[] = [
       swarm: 'Essaim de nettoyeurs', cloaker: 'Ombre de la passerelle', splitter: 'Amas de nanites',
     },
     extra: ['swarm', 'sniper', 'shielder', 'charger', 'healer', 'leaper', 'kamikaze', 'mortar', 'cloaker', 'summoner', 'splitter'],
-    boss: 'Superviseur IRIS', style: 'station',
+    boss: 'Superviseure IRIS', style: 'station',
   },
   {
     id: 'colonie', name: 'Colonie Aube-Grise', subtitle: 'Surface de Thessa-IV — tempête de rouille',
-    lore: 'Les colons ont cessé d\'émettre il y a trois cycles. Quelque chose porte encore leurs combinaisons.',
+    lore: 'Les colons ont cessé d\'émettre il y a des mois. Quelque chose porte encore leurs combinaisons.',
     difficulty: 1.7, xpMult: 1.6, unlock: 'Vaincre le boss de l\'étage 5 de la Station Kessler-9',
     ceiling: false, wallHeight: 5,
     fog: '#1a0d08', fogDensity: 0.04, sky: '#2a120a',
@@ -71,7 +72,7 @@ export const ZONES: ZoneDef[] = [
   },
   {
     id: 'ruche', name: 'Ruche Sous-Crustale', subtitle: 'Galeries extraterrestres — profondeur inconnue',
-    lore: 'Sous la colonie, une structure vivante respire. Elle n\'a pas été construite. Elle a poussé.',
+    lore: 'Sous la colonie, une structure vivante respire. Elle n\'a pas été construite. Elle a poussé, selon un plan.',
     difficulty: 2.6, xpMult: 2.4, unlock: 'Vaincre le boss de l\'étage 5 de la Colonie Aube-Grise',
     ceiling: true, wallHeight: 3.8,
     fog: '#03080a', fogDensity: 0.055, sky: '#010304',
@@ -133,7 +134,7 @@ export const visibleZones = () => ZONES.filter(z => zoneVisible(z.id));
 export function unlockText(z: ZoneDef): string {
   if (!feature('monde')) return z.unlock;
   const k = ZONES.indexOf(z);
-  return k > 0 ? `Terminer les 25 étages de la zone ${ZONES[k - 1].name}` : z.unlock;
+  return k > 0 ? tr('Terminer les 25 étages de la zone {zone}', { zone: ZONES[k - 1].name }) : z.unlock;
 }
 
 /** Zones à ciel ouvert : sortie par des portes murales, cycle jour/nuit (colonie : v2.0, « ?dev=monde »). */

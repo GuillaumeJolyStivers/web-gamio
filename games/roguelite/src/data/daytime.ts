@@ -31,7 +31,7 @@ export interface DayLook {
   ambient: string;
 }
 
-const COLONIE: DayLook[] = [
+export const COLONIE: DayLook[] = [
   { id: 'matin', name: 'Matin', sunU: 0.28, sunElev: 12, sunColor: '#ffb27a', sunInt: 1.3, sunGlow: 0.8, stars: 0.15, hemiMul: 0.85, lamps: 0.5, sky: '#3a2c3e', horizon: '#c0663a', fog: '#3a1e14', ambient: '#4a3030' },
   { id: 'midi', name: 'Midi', sunU: 0.4, sunElev: 62, sunColor: '#ffe4c0', sunInt: 2.2, sunGlow: 1, stars: 0, hemiMul: 1.15, lamps: 0.15, sky: '#6a3a24', horizon: '#d08a52', fog: '#4a2a1a', ambient: '#5a3a26' },
   { id: 'apresmidi', name: 'Après-midi', sunU: 0.56, sunElev: 34, sunColor: '#ffc480', sunInt: 1.8, sunGlow: 0.95, stars: 0, hemiMul: 1.05, lamps: 0.25, sky: '#5a2a1a', horizon: '#d8733a', fog: '#42200f', ambient: '#523220' },
@@ -39,7 +39,7 @@ const COLONIE: DayLook[] = [
   { id: 'nuit', name: 'Nuit', sunU: 0.9, sunElev: 40, sunColor: '#7e8cc0', sunInt: 0.35, sunGlow: 0, stars: 1, hemiMul: 0.55, lamps: 1, sky: '#05040a', horizon: '#1c0e12', fog: '#0c0608', ambient: '#1c1424' },
 ];
 
-const CITE: DayLook[] = [
+export const CITE: DayLook[] = [
   { id: 'matin', name: 'Matin', sunU: 0.3, sunElev: 52, sunColor: '#bfe0ff', sunInt: 0.9, sunGlow: 0.55, stars: 0.4, hemiMul: 0.95, lamps: 0.7, sky: '#141a26', horizon: '#2a3448', fog: '#0c1220', ambient: '#202c44' },
   { id: 'midi', name: 'Midi', sunU: 0.3, sunElev: 52, sunColor: '#eaf6ff', sunInt: 1.6, sunGlow: 1, stars: 0.15, hemiMul: 1.15, lamps: 0.35, sky: '#1e2636', horizon: '#3a4a64', fog: '#121a2a', ambient: '#28364e' },
   { id: 'apresmidi', name: 'Après-midi', sunU: 0.3, sunElev: 52, sunColor: '#ffe6bc', sunInt: 1.2, sunGlow: 0.8, stars: 0.25, hemiMul: 1.05, lamps: 0.5, sky: '#1e1c22', horizon: '#4a3e34', fog: '#141210', ambient: '#2e2a26' },

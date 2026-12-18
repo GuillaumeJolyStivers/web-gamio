@@ -817,7 +817,7 @@ const COLONIE: VignetteDef[] = [
       { k: 'outil', x: 0, z: 1.3, type: 'foreuse', ry: 0.7 },
       { k: 'sang', x: -0.6, z: 1.3, r: 0.4 },
       { k: 'texte', x: 0, y: 2.8, text: 'ÉQUIPE DÉMO : 6 DESCENDUS', c: CORPO, taille: 0.22 },
-      { k: 'texte', x: 0, y: 2.5, text: 'RÉSERVE — 6 AU FORAGE 7', c: CRAIE, taille: 0.22 },
+      { k: 'texte', x: 0, y: 2.5, text: 'RÉSERVE : 1 EN SOUTE 4', c: CRAIE, taille: 0.22 },
     ],
   },
   {

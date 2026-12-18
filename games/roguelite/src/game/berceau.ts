@@ -7,6 +7,7 @@ import { raySphere } from '../world/physics';
 import { holoMaterial } from './echoes';
 import { buildAvatar, replicaSerial, type AvatarModel } from './avatar';
 import { DEFAULT_OUTFIT } from '../data/outfits';
+import { ANTENNE_X, antennaMounted, freqFound, hasPiece, questOn, type PieceId } from './antenne';
 import { CLASSES, classById } from '../data/classes';
 import { ARTIFACTS } from '../data/artifacts';
 import { ZONES, visibleZones } from '../data/zones';
@@ -16,19 +17,23 @@ import { audio } from '../core/audio';
 import type { NpcModel } from './npc/types';
 import { buildDrone } from './npc/drone';
 import { buildVatReplica, type ReplicaStage } from './npc/replica';
-import { buildPell } from './npc/pell';
+import { buildPell, pellOutfit } from './npc/pell';
 import { buildVarn } from './npc/varn';
 import { buildEnemyModel, disposeEnemyModel, type EnemyModel } from './enemyModels';
 import { zoneById } from '../data/zones';
 import { laboOpen } from '../data/labo';
 import { consoleProps, dataStack, examTable, implantRack, lockerBank, wallSign, type Prop } from '../world/berceauProps';
+import { tr } from '../core/i18n';
 
 // Le Berceau (v2.0, étape 3) : décor, personnages (provisoires, refondus à l'étape 3 bis), postes
 // interactifs et stand de tir. Le décor statique est fusionné par matériau pour tenir le budget
 // d'appels de dessin ; seules les pièces animées restent des objets séparés.
 
+/** Postes du Berceau : les salles, plus la console de l'antenne pirate (v3.1, étape 6). */
+export type HubStationId = HubSpace | 'antenne';
+
 export interface HubStation {
-  id: HubSpace;
+  id: HubStationId;
   label: string;
   x: number;
   z: number;
@@ -171,7 +176,7 @@ export class Berceau {
     };
     const obstacles: Obstacle[] = [];
     const block = (x0: number, z0: number, x1: number, z1: number, h: number) => obstacles.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h });
-    const station = (id: HubSpace, label: string, x: number, z: number, r = 2.2) => this.stations.push({ id, label, x, z, r });
+    const station = (id: HubStationId, label: string, x: number, z: number, r = 2.2) => this.stations.push({ id, label, x, z, r });
     /** Pose un accessoire (centre x, z ; rotation ry) et reporte son emprise au sol en collision. */
     const place = (pr: Prop, x: number, z: number, ry = 0, y = 0) => {
       pr.group.position.set(x, y, z);
@@ -246,23 +251,24 @@ export class Berceau {
       const dz = R.z1 - 2.2;
       // pupitre face au sud : Pell y travaille, dos au mur, face à la salle
       place(consoleProps('cuve'), dx, dz, 0);
-      const pell = buildPell();
+      // v3.1 : armure Titan selon la contamination et les contre-mesures du laboratoire (voir pellOutfit)
+      const pell = buildPell(pellOutfit(meta));
       pell.root.position.set(dx, 0, dz + 0.88);
       pell.root.rotation.y = Math.PI;
       this.group.add(pell.root);
       this.npcs.pell = pell;
       block(dx - 0.35, dz + 0.55, dx + 0.35, dz + 1.25, 1.2);
-      station('cuve', 'Console de la cuve', dx, dz - 1.2);
+      station('cuve', tr('Console de la cuve'), dx, dz - 1.2);
       // écran mural : numéro de la Réplique en service
-      const n = meta.runs + 1;
+      const n = meta.runs + 348; // les copies du joueur suivent la lignée du programme (R-0001 à R-0347)
       const scr = textCanvas(1024, 256, c => {
         panelBg(c, 1024, 256, '#7df9ff');
         c.fillStyle = '#7df9ff';
         c.font = 'bold 54px monospace';
-        c.fillText(`RÉPLIQUE N° ${String(n).padStart(4, '0')}`, 48, 110);
+        c.fillText(tr('RÉPLIQUE N° {n}', { n: String(n).padStart(4, '0') }), 48, 110);
         c.font = '34px monospace';
         c.fillStyle = '#9fb4c8';
-        c.fillText(`${classById(run.classId).name.toUpperCase()} · CONSTANTES NOMINALES`, 48, 180);
+        c.fillText(tr('{cls} · CONSTANTES NOMINALES', { cls: classById(run.classId).name.toUpperCase() }), 48, 180);
       });
       T(scr.tex);
       kit.add(basic(0xffffff, { map: scr.tex }), new THREE.PlaneGeometry(5, 1.25), R.x0 + 12, 2.6, R.z0 + 0.06);
@@ -284,7 +290,50 @@ export class Berceau {
       kit.add(M.metal, new THREE.CylinderGeometry(0.12, 0.2, 1.3, 10), tx, 1.45, tz - 0.25, 0, -1.1);
       kit.add(M.cyan, new THREE.CircleGeometry(0.11, 10), tx, 1.73, tz - 0.83, 0, -1.1 - Math.PI / 2);
       block(tx - 0.4, tz - 0.6, tx + 0.4, tz + 0.4, 1.6);
-      station('coursive', 'Longue-vue', tx, tz + 1.2);
+      station('coursive', tr('Longue-vue'), tx, tz + 1.2);
+      // v3.1, étape 6 : l'antenne pirate de Pell, montée pièce par pièce contre les baies (extrémité est)
+      if (questOn(meta)) {
+        const ax = ANTENNE_X;
+        const az = R.z0 + 1.8;
+        kit.box(M.dark, 3.6, 0.16, 2.6, ax, 0, az);
+        for (const s of [-1, 1]) {
+          kit.box(M.white, 0.2, 4.7, 0.2, ax + s * 1.15, 0.16, az - 0.2);
+          kit.box(M.amber, 0.05, 4.6, 0.05, ax + s * 1.15, 0.2, az - 0.04);
+        }
+        for (const y of [0.9, 2.2, 3.5]) kit.box(M.white, 2.3, 0.1, 0.1, ax, y, az - 0.2);
+        kit.box(M.white, 0.1, 4.4, 0.1, ax, 0.16, az - 0.2);
+        // diodes de veille sur le châssis (vertes une fois la fréquence réglée)
+        for (const y of [1.2, 2.5, 3.8]) kit.box(freqFound(meta) ? M.green : M.red, 0.1, 0.1, 0.05, ax + 1.15, y, az - 0.04);
+        const hasP = (n: PieceId) => hasPiece(meta, n);
+        if (hasP(1)) {
+          // parabole, tournée vers les baies et le ciel
+          kit.add(M.white, new THREE.SphereGeometry(1.25, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), ax, 4.15, az - 0.1, 0, Math.PI / 2 + 0.5);
+          kit.cyl(M.metal, 0.04, 0.04, 1.0, ax, 4.1, az - 0.7, 6);
+          kit.box(M.amber, 0.16, 0.16, 0.16, ax, 4.55, az - 1.15);
+        }
+        if (hasP(2)) {
+          // bobine d'émission enroulée sur le mât
+          for (let k = 0; k < 7; k++) kit.add(M.amber, new THREE.TorusGeometry(0.46, 0.045, 5, 18), ax, 1.05 + k * 0.17, az - 0.2, 0, Math.PI / 2);
+        }
+        if (hasP(3)) {
+          // amplificateur à cristal, au pied du mât, relié par un câble au pupitre
+          kit.box(M.metal, 1.1, 0.9, 0.7, ax + 2.35, 0, az + 0.4);
+          kit.box(M.dark, 0.9, 0.5, 0.05, ax + 2.35, 0.2, az + 0.78);
+          kit.add(M.cyan, new THREE.OctahedronGeometry(0.3), ax + 2.35, 1.3, az + 0.4);
+          kit.box(M.green, 0.1, 0.06, 0.04, ax + 2.0, 0.72, az + 0.78);
+          kit.box(M.dark, 2.4, 0.04, 0.05, ax + 1.2, 0.03, az + 0.2);
+          block(ax + 1.8, az, ax + 2.9, az + 0.8, 0.9);
+        } else {
+          // emplacement vide : le caisson de l'amplificateur attend son cristal
+          kit.box(M.dark, 1.1, 0.9, 0.7, ax + 2.35, 0, az + 0.4);
+          block(ax + 1.8, az, ax + 2.9, az + 0.8, 0.9);
+        }
+        // fréquence réglée : halo d'émission autour de la parabole
+        if (freqFound(meta) && hasP(1)) kit.add(M.cyan, new THREE.TorusGeometry(1.5, 0.03, 4, 32), ax, 4.4, az - 0.9, 0, Math.PI + 0.5);
+        block(ax - 1.8, az - 1.2, ax + 1.8, az + 1.2, 4.5);
+        onWall(consoleProps('labo'), 'n', R.z0, ax - 4);
+        station('antenne', antennaMounted(meta) ? tr('Console de l\'antenne pirate') : tr('Console de l\'antenne (pièces manquantes)'), ax - 4, R.z0 + 3.2, 2.6);
+      }
     }
 
     // ---------- Vestiaire : casiers, miroir, mannequin dans la tenue de l'opérateur
@@ -304,7 +353,7 @@ export class Berceau {
       block(px - 0.85, pz - 0.85, px + 0.85, pz + 0.85, 0.3);
       this.mannequinAt = { x: px, z: pz };
       this.refreshMannequin();
-      station('vestiaire', 'Vestiaire', px, pz + 1.4);
+      station('vestiaire', tr('Vestiaire'), px, pz + 1.4);
       const drone = buildDrone();
       this.npcs.intendance = drone;
       this.drone = drone.root;
@@ -330,7 +379,7 @@ export class Berceau {
       panel.rotation.x = -0.3;
       this.group.add(panel);
       block(bx - 1.6, bz - 0.7, bx + 1.6, bz + 0.7, 1.0);
-      station('hangar', 'Hangar d\'implants', bx, bz + 1.5);
+      station('hangar', tr('Hangar d\'implants'), bx, bz + 1.5);
       // vitrine : un piédestal par artefact (allumé s'il a été trouvé)
       const owned = meta.artifacts ?? {};
       ARTIFACTS.slice(0, 8).forEach((a, k) => {
@@ -374,7 +423,7 @@ export class Berceau {
       });
       this.group.add(planet);
       this.spin.push({ o: planet, speed: 0.25 });
-      station('tactique', 'Table tactique — déploiement', tx, tz + 2.9);
+      station('tactique', tr('Table tactique — déploiement'), tx, tz + 2.9);
       // pupitre d'orbite contre le mur ouest
       onWall(consoleProps('tactique'), 'o', R.x0, R.cz + 3.5);
       // Superviseure Varn : transmission holographique derrière la table
@@ -404,7 +453,7 @@ export class Berceau {
         c.fillStyle = '#ffb347';
         c.font = 'bold 40px monospace';
         c.textAlign = 'center';
-        c.fillText('CAPSULE DE LARGAGE', 256, 80);
+        c.fillText(tr('CAPSULE DE LARGAGE'), 256, 80);
       });
       T(sign.tex);
       const signMat = basic(0xffffff, { map: sign.tex, side: THREE.DoubleSide });
@@ -428,37 +477,37 @@ export class Berceau {
       this.group.add(orb);
       this.spin.push({ o: orb, speed: 0.7 });
       block(ax - 0.75, az - 0.75, ax + 0.75, az + 0.75, 1.0);
-      station('archives', 'Archives — codex et journaux', ax, az - 1.5);
+      station('archives', tr('Archives — codex et journaux'), ax, az - 1.5);
     }
 
     // ---------- Mur des pertes : chaque Réplique perdue y laisse une ligne
     {
       const R = hubRect('pertes');
-      const lost = meta.runs;
+      const lost = (meta.board ?? []).filter(b => !b.extracted).length;
       const board = (meta.board ?? []).slice(0, 7);
       const wall = textCanvas(2048, 512, c => {
         panelBg(c, 2048, 512, '#ffb347');
         c.fillStyle = '#ffb347';
         c.font = 'bold 72px monospace';
-        c.fillText('MUR DES PERTES', 70, 110);
+        c.fillText(tr('MUR DES PERTES'), 70, 110);
         c.font = '40px monospace';
         c.fillStyle = '#cfd8e3';
-        c.fillText(`Répliques déployées : ${lost} · Meilleur score : ${meta.bestScore}`, 70, 175);
+        c.fillText(tr('Répliques perdues : {lost} · Meilleur score : {best}', { lost, best: meta.bestScore }), 70, 175);
         c.font = '34px monospace';
         c.fillStyle = '#8fa0b4';
         board.forEach((b, k) => {
           const cl = CLASSES.find(x => x.id === b.classId);
           const z = ZONES.find(x => x.id === b.zone);
-          c.fillText(`${String(k + 1).padStart(2, ' ')}. ${(cl?.name ?? '').padEnd(12, ' ')} ${(z?.name ?? '').padEnd(24, ' ')} étage ${String(b.floor).padStart(3, ' ')}${b.extracted ? '  ⇪' : '  †'}`, 70, 240 + k * 38);
+          c.fillText(`${String(k + 1).padStart(2, ' ')}. ${(cl?.name ?? '').padEnd(12, ' ')} ${(z?.name ?? '').padEnd(24, ' ')} ${tr('étage')} ${String(b.floor).padStart(3, ' ')}${b.extracted ? '  ⇪' : '  †'}`, 70, 240 + k * 38);
         });
-        if (!board.length) c.fillText('Aucune perte enregistrée. Pour l\'instant.', 70, 250);
+        if (!board.length) c.fillText(tr('Aucune perte enregistrée. Pour l\'instant.'), 70, 250);
       });
       T(wall.tex);
       kit.add(basic(0xffffff, { map: wall.tex }), new THREE.PlaneGeometry(13, 3.25), R.cx, 2.0, R.z1 - 0.06, Math.PI);
       kit.box(M.dark, 14, 0.35, 0.6, R.cx, 0, R.z1 - 0.3);
       for (let x = R.x0 + 2; x < R.x1 - 1.5; x += 0.9) kit.box(M.amber, 0.08, 0.14, 0.08, x, 0.35, R.z1 - 0.3);
       block(R.x0 + 1, R.z1 - 0.6, R.x1 - 1, R.z1, 0.4);
-      station('pertes', 'Mur des pertes — classement et succès', R.cx, R.z1 - 2.2);
+      station('pertes', tr('Mur des pertes — classement et succès'), R.cx, R.z1 - 2.2);
     }
 
     // ---------- Stand de tir : comptoir, cibles articulées, tableau des dégâts
@@ -469,7 +518,7 @@ export class Berceau {
       kit.box(M.amber, 0.62, 0.04, 8.6, cx, 1.05, R.cz);
       block(cx - 0.3, R.cz - 4.3, cx + 0.3, R.cz + 4.3, 1.1);
       for (const x of [R.x0 + 10, R.x0 + 16, R.x0 + 22]) kit.box(M.amber, 0.1, 0.02, R.z1 - R.z0 - 0.4, x, 0.01, R.cz);
-      station('stand', 'Stand de tir — changer d\'opérateur', cx - 1.0, R.cz);
+      station('stand', tr('Stand de tir — changer d\'opérateur'), cx - 1.0, R.cz);
       const sign = textCanvas(512, 160, () => {});
       this.scoreSign = sign;
       T(sign.tex);
@@ -514,7 +563,7 @@ export class Berceau {
       block(lx - 1.6, lz - 1.6, lx + 1.6, lz + 1.6, 3.5);
       onWall(examTable(), 'o', R.x0, R.z0 + 4);
       onWall(consoleProps('labo'), 'e', R.x1, R.z0 + 4.2);
-      station('labo', 'Laboratoire de rétro-ingénierie', lx, lz - 2.6);
+      station('labo', tr('Laboratoire de rétro-ingénierie'), lx, lz - 2.6);
       // v3.0 : l'Archiviste ramené de la Cité flotte dans la cuve et pulse au rythme du signal
       if (feature('v3') && laboOpen(meta)) this.buildSpecimen(lx, lz);
     }
@@ -525,8 +574,8 @@ export class Berceau {
       pr.group.scale.setScalar(1.7);
       return pr;
     };
-    for (const [text, x] of [['CUVE', 17.6], ['VESTIAIRE', 41.6], ['HANGAR', 61.6], ['SALLE TACTIQUE', 85.6]] as const) onWall(sign(text), 's', 3 * CELL, x, 1.3);
-    for (const [text, x] of [['ARCHIVES', 17.6], ['MUR DES PERTES', 41.6], ['STAND DE TIR', 61.6], ['LABO', 82.4]] as const) onWall(sign(text), 's', 9 * CELL, x, 1.3);
+    for (const [text, x] of [[tr('CUVE'), 17.6], [tr('VESTIAIRE'), 41.6], [tr('HANGAR'), 61.6], [tr('SALLE TACTIQUE'), 85.6]] as const) onWall(sign(text), 's', 3 * CELL, x, 1.3);
+    for (const [text, x] of [[tr('ARCHIVES'), 17.6], [tr('MUR DES PERTES'), 41.6], [tr('STAND DE TIR'), 61.6], [tr('LABO'), 82.4]] as const) onWall(sign(text), 's', 9 * CELL, x, 1.3);
 
     // ---------- Contamination (v2.0) : la Dérive est montée à bord
     this.stage = feature('story') ? contaminationStage(meta) : 0;
@@ -616,9 +665,9 @@ export class Berceau {
     s2.fillStyle = '#ff3355';
     s2.font = 'bold 46px monospace';
     s2.textAlign = 'center';
-    s2.fillText('CUVE 1 — CONDAMNÉE', 256, 64);
+    s2.fillText(tr('CUVE 1 — CONDAMNÉE'), 256, 64);
     s2.font = '26px monospace';
-    s2.fillText('ne pas ouvrir · Pell', 256, 104);
+    s2.fillText(tr('ne pas ouvrir · Pell'), 256, 104);
     const st = T(new THREE.CanvasTexture(sc));
     st.colorSpace = THREE.SRGBColorSpace;
     const sign = new THREE.Mesh(T(new THREE.PlaneGeometry(1.9, 0.48)), T(new THREE.MeshBasicMaterial({ map: st })));
@@ -704,10 +753,10 @@ export class Berceau {
     panelBg(c, 512, 160, '#ffb347');
     c.fillStyle = '#ffb347';
     c.font = 'bold 30px monospace';
-    c.fillText(`DÉGÂTS/S  ${Math.round(dps)}`, 36, 70);
+    c.fillText(tr('DÉGÂTS/S  {n}', { n: Math.round(dps) }), 36, 70);
     c.fillStyle = '#cfd8e3';
     c.font = '26px monospace';
-    c.fillText(`TOTAL     ${Math.round(this.dmgTotal)}`, 36, 118);
+    c.fillText(tr('TOTAL     {n}', { n: Math.round(this.dmgTotal) }), 36, 118);
     s.tex.needsUpdate = true;
   }
 

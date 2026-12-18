@@ -9,6 +9,7 @@ import { spaceDome } from '../world/space';
 import { buildExterior, type Exterior } from '../world/exterior';
 import { disposeEnemyModel } from './enemyModels';
 import { EYE } from './constants';
+import { tr } from '../core/i18n';
 
 // Tyroliennes extérieures (station) : certains couloirs sont remplacés par un câble tendu
 // au-dessus de la coque. On s'accroche au pad, on monte par une trappe, on traverse en
@@ -284,7 +285,7 @@ export class Ziplines {
     audio.play('doorOpen');
     // dôme et soleil existent depuis le chargement de l'étage (voir prewarm)
     if (this.dome) this.dome.visible = false;
-    this.g.tutorial.hint('zip', 'Tyrolienne : vous traversez l\'extérieur de la station en apesanteur. Regardez autour de vous, vous êtes intouchable pendant le trajet.');
+    this.g.tutorial.hint('zip', tr('Tyrolienne : vous traversez l\'extérieur de la station en apesanteur. Regardez autour de vous, vous êtes intouchable pendant le trajet.'));
   }
 
   /** Déplace le joueur le long du câble (remplace la physique pendant la traversée). */

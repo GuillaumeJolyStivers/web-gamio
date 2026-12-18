@@ -3,11 +3,13 @@ import type { Game } from './game';
 import { feature } from '../core/features';
 import { Rng, hashSeed } from '../core/rng';
 import { saveMeta } from '../core/save';
+import { audio } from '../core/audio';
 import { echoesOf } from '../data/echoes';
 import { GLYPH_SENTENCES, INSCRIPTIONS, type InscriptionDef } from '../data/inscriptions';
 import { wallFaces } from '../world/decor';
 import { CELL, Cell, cellAt, type Level } from '../world/levelgen';
 import { buildVignette, VIGNETTES } from '../world/vignettes';
+import { tr } from '../core/i18n';
 
 // Narration environnementale (v2.0, drapeau « story ») : à chaque étage, un écho de la Dérive,
 // une ou deux vignettes et quelques inscriptions murales, posés selon le thème des salles, à
@@ -27,6 +29,8 @@ interface Glyph {
   z: number;
   sentence: number;
   seen: boolean;
+  /** v3.1 : fragment de la fréquence du Conseil (quête de l'antenne), relevé en le regardant. */
+  fragment?: number;
 }
 
 const tmp = new THREE.Vector3();
@@ -95,7 +99,10 @@ export class Narrative {
     }
 
     // 2) inscriptions murales (2 à 4)
-    const ins = (INSCRIPTIONS[zone] ?? []).filter(d => !d.floors || (run.floor >= d.floors[0] && run.floor <= d.floors[1]));
+    const flagsM = g.meta.story.flags;
+    const ins = (INSCRIPTIONS[zone] ?? []).filter(d => (!d.floors || (run.floor >= d.floors[0] && run.floor <= d.floors[1]))
+      && (!d.quete || (feature('v3') && !!flagsM['antenne:quete']))
+      && (!d.fragment || !flagsM[`freq:${d.fragment}`]));
     const nIns = 2 + rng.int(0, 2);
     let placed = 0;
     for (const s of spots) {
@@ -104,6 +111,7 @@ export class Narrative {
       const def = ins[rng.int(0, ins.length - 1)];
       this.group.add(this.inscription(def, s, rng));
       if (def.kind === 'glyphe' && def.sentence !== undefined) this.glyphs.push({ x: s.x, z: s.z, sentence: def.sentence, seen: false });
+      else if (def.fragment) this.glyphs.push({ x: s.x, z: s.z, sentence: -1, seen: false, fragment: def.fragment });
       used.push(s);
       placed++;
       this.count++;
@@ -111,7 +119,8 @@ export class Narrative {
 
     // 3) écho de la Dérive : d'abord ceux que le joueur n'a pas encore recueillis
     if (!level.isBoss) {
-      const all = echoesOf(zone).filter(e => !e.floors || (run.floor >= e.floors[0] && run.floor <= e.floors[1]));
+      const all = echoesOf(zone).filter(e => (!e.floors || (run.floor >= e.floors[0] && run.floor <= e.floors[1]))
+        && (!e.quete || (feature('v3') && !!flagsM['antenne:quete'])));
       const got = g.meta.story.echoes;
       const fresh = all.filter(e => !got.includes(e.id));
       const def = fresh.length ? fresh[rng.int(0, fresh.length - 1)] : rng.chance(0.3) && all.length ? all[rng.int(0, all.length - 1)] : null;
@@ -134,6 +143,16 @@ export class Narrative {
       if (tmp.x * fx + tmp.z * fz < 0.5) continue;
       gl.seen = true;
       const flags = g.meta.story.flags;
+      if (gl.fragment) {
+        // fragment de la fréquence du Conseil : noté dans le carnet de la console de l'antenne
+        if (!flags[`freq:${gl.fragment}`]) {
+          flags[`freq:${gl.fragment}`] = Date.now();
+          saveMeta(g.meta);
+          g.hud.notify(tr('<b>Fragment de fréquence relevé</b><br>Noté dans le carnet de la console de l\'antenne (coursive).'), '#7df9ff', 5);
+          audio.play('ui', 0.6);
+        }
+        continue;
+      }
       const before = flags.glyphes ?? 0;
       flags.glyphes = before + 1;
       const key = `glyphe:${gl.sentence}`;
@@ -141,8 +160,8 @@ export class Narrative {
       if (first) flags[key] = Date.now();
       saveMeta(g.meta);
       const unlocked = GLYPH_SENTENCES.filter(s => before < s.reveal && flags.glyphes >= s.reveal && flags[`glyphe:${s.id}`]);
-      if (unlocked.length) g.hud.notify(`<b>Glyphe déchiffré</b><br>${unlocked[0].meaning}`, '#f0d9a0', 5);
-      else if (first) g.hud.notify('<b>Glyphe relevé</b> (codex)', '#f0d9a0', 2.5);
+      if (unlocked.length) g.hud.notify(tr('<b>Glyphe déchiffré</b><br>{meaning}', { meaning: unlocked[0].meaning }), '#f0d9a0', 5);
+      else if (first) g.hud.notify(tr('<b>Glyphe relevé</b> (codex)'), '#f0d9a0', 2.5);
     }
   }
 

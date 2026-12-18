@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../core/i18n';
 import { PartKit, block, prism, charMaterial, type CharMat } from '../game/lowpoly';
 import { ps1 } from '../core/retro';
 
@@ -198,7 +199,7 @@ function ecg(u: number) {
 
 function drawCuveMain(g: CanvasRenderingContext2D, t: number) {
   rect(g, 0, 0, 128, 64, BG);
-  text(g, 'CUVE 02 / IMPRESSION', 3, 2, AMBER);
+  text(g, tr('CUVE 02 / IMPRESSION'), 3, 2, AMBER);
   rect(g, 0, 9, 128, 1, DIM);
   // électrocardiogramme défilant
   rect(g, 3, 12, 68, 27, '#07151b');
@@ -218,14 +219,14 @@ function drawCuveMain(g: CanvasRenderingContext2D, t: number) {
   // constantes
   const bpm = 72 + Math.round(Math.sin(t * 1.3) * 3);
   const sp = 98 - (Math.sin(t * 0.7) > 0.8 ? 1 : 0);
-  const rows: [string, string][] = [['FC', String(bpm).padStart(3, '0')], ['SPO2', `${sp}%`], ['TEMP', `${(36.6 + Math.sin(t * 0.4) * 0.2).toFixed(1)}`], ['TA', '12/8']];
+  const rows: [string, string][] = [[tr('FC'), String(bpm).padStart(3, '0')], ['SPO2', `${sp}%`], ['TEMP', `${(36.6 + Math.sin(t * 0.4) * 0.2).toFixed(1)}`], [tr('TA'), '12/8']];
   rows.forEach(([k, v], i) => {
     text(g, k, 76, 13 + i * 7, '#5fa4b4');
     text(g, v, 100, 13 + i * 7, GREEN);
   });
   // barre d'impression
   const p = (t / 24) % 1;
-  text(g, `IMPRESSION ${String(Math.floor(p * 100)).padStart(3, '0')}%`, 3, 42, CYAN);
+  text(g, tr('IMPRESSION {n}%', { n: String(Math.floor(p * 100)).padStart(3, '0') }), 3, 42, CYAN);
   rect(g, 3, 49, 122, 9, DIM);
   rect(g, 4, 50, 120, 7, BG);
   const n = 30;
@@ -234,7 +235,7 @@ function drawCuveMain(g: CanvasRenderingContext2D, t: number) {
     if (i < f) rect(g, 5 + i * 4, 51, 3, 5, AMBER);
     else if (i === f && Math.floor(t * 4) % 2 === 0) rect(g, 5 + i * 4, 51, 3, 5, '#ffffff');
   }
-  text(g, `REPLIQUE R-0412  PHASE ${1 + Math.floor(p * 5)}/5`, 3, 59, '#6a8294');
+  text(g, tr('REPLIQUE R-0412  PHASE {n}/5', { n: 1 + Math.floor(p * 5) }), 3, 59, '#6a8294');
 }
 
 function drawCuveSide(g: CanvasRenderingContext2D, t: number) {
@@ -281,7 +282,7 @@ function planet() {
 function drawTactMain(g: CanvasRenderingContext2D, t: number) {
   rect(g, 0, 0, 128, 64, BG);
   text(g, 'THESSA-IV', 3, 2, AMBER);
-  text(g, 'ORBITE 07H', 3, 58, '#6a8294');
+  text(g, tr('ORBITE 07H'), 3, 58, '#6a8294');
   rect(g, 80, 0, 1, 64, DIM);
   const cx = 40;
   const cy = 34;
@@ -310,14 +311,14 @@ function drawTactMain(g: CanvasRenderingContext2D, t: number) {
     rect(g, cx + Math.cos(a) * 36 - s / 2, cy + Math.sin(a) * 9 - s / 2, s, s, k === 0 ? '#ffffff' : AMBER);
   }
   // liste des secteurs
-  text(g, 'SECTEURS', 84, 3, CYAN);
+  text(g, tr('SECTEURS'), 84, 3, CYAN);
   const zones: [string, string][] = [['STATION', GREEN], ['COLONIE', GREEN], ['RUCHE', AMBER], ['SURFACE', RED], ['NOYAU', '#445766']];
   zones.forEach(([n, c], i) => {
     const blink = c === RED && Math.floor(t * 3) % 2 === 0;
     text(g, n, 84, 14 + i * 8, '#9fb4c8');
     rect(g, 119, 14 + i * 8, 4, 4, blink ? BG : c);
   });
-  text(g, 'LIEN OK', 84, 58, GREEN);
+  text(g, tr('LIEN OK'), 84, 58, GREEN);
 }
 
 function drawTactSide(g: CanvasRenderingContext2D, t: number) {
@@ -342,7 +343,7 @@ function drawTactSide(g: CanvasRenderingContext2D, t: number) {
     rect(g, cx + Math.cos(a) * r - 1, cy + Math.sin(a) * r - 1, 3, 3, k === 2 ? RED : AMBER);
     g.globalAlpha = 1;
   }
-  text(g, 'CONTACTS 004', 3, 43, '#6a8294');
+  text(g, tr('CONTACTS 004'), 3, 43, '#6a8294');
 }
 
 function blobR(a: number) {
@@ -351,7 +352,7 @@ function blobR(a: number) {
 
 function drawLaboMain(g: CanvasRenderingContext2D, t: number) {
   rect(g, 0, 0, 128, 64, BG);
-  text(g, 'SPECIMEN 07', 3, 2, AMBER);
+  text(g, tr('SPECIMEN 07'), 3, 2, AMBER);
   rect(g, 0, 9, 128, 1, DIM);
   const cx = 36;
   const cy = 36;
@@ -392,22 +393,22 @@ function drawLaboMain(g: CanvasRenderingContext2D, t: number) {
   // coins de cadrage
   for (const [x, y] of [[6, 13], [63, 13], [6, 56], [63, 56]]) rect(g, x, y, 4, 1, AMBER), rect(g, x, y, 1, 4, AMBER);
   const prog = Math.floor(((ys - 14) / 44) * 100);
-  text(g, 'MASSE 41.2', 72, 13, '#9fb4c8');
-  text(g, 'DENS 0.88', 72, 20, '#9fb4c8');
-  text(g, 'ANOM', 72, 27, '#9fb4c8');
-  if (Math.floor(t * 2) % 2 === 0) text(g, 'ALERTE', 92, 27, RED);
+  text(g, tr('MASSE 41.2'), 72, 13, '#9fb4c8');
+  text(g, tr('DENS 0.88'), 72, 20, '#9fb4c8');
+  text(g, tr('ANOM'), 72, 27, '#9fb4c8');
+  if (Math.floor(t * 2) % 2 === 0) text(g, tr('ALERTE'), 92, 27, RED);
   const s = Math.floor(t * 4);
   for (let r = 0; r < 3; r++) {
     let line = '';
     for (let k = 0; k < 4; k++) line += Math.floor(hash(s * 0.37 + r * 7 + k) * 255).toString(16).padStart(2, '0') + ' ';
     text(g, line, 72, 36 + r * 7, '#3fa0a8');
   }
-  text(g, `SCAN ${String(prog).padStart(3, '0')}%`, 72, 58, MAGENTA);
+  text(g, tr('SCAN {n}%', { n: String(prog).padStart(3, '0') }), 72, 58, MAGENTA);
 }
 
 function drawLaboSide(g: CanvasRenderingContext2D, t: number) {
   rect(g, 0, 0, 64, 48, BG);
-  text(g, 'SPECTRE', 3, 2, MAGENTA);
+  text(g, tr('SPECTRE'), 3, 2, MAGENTA);
   rect(g, 0, 9, 64, 1, DIM);
   for (let i = 0; i < 14; i++) {
     const v = 0.5 + 0.5 * Math.sin(t * 2 + i * 0.7) * Math.cos(t * 0.7 + i);
@@ -415,7 +416,7 @@ function drawLaboSide(g: CanvasRenderingContext2D, t: number) {
     rect(g, 4 + i * 4, 40 - h, 3, h, i < 7 ? CYAN : MAGENTA);
   }
   rect(g, 3, 41, 58, 1, DIM);
-  text(g, 'PIC 0.62 THZ', 3, 43, '#6a8294');
+  text(g, tr('PIC 0.62 THZ'), 3, 43, '#6a8294');
 }
 
 /** Pupitre de travail (~1,6 × 0,95 × 0,8 m) à écrans animés. */
@@ -620,7 +621,7 @@ export function implantRack(): Prop {
   const { g: g2, tex: tex2 } = c.canvas(32, 16);
   rect(g2, 0, 0, 32, 16, '#d8dbd2');
   rect(g2, 0, 0, 32, 3, '#ff4fd8');
-  text(g2, 'IMPLANTS', 2, 5, '#1b2028');
+  text(g2, tr('IMPLANTS'), 2, 5, '#1b2028');
   text(g2, 'NEANT CORP', 0, 11, '#7a3a60');
   for (let k = 0; k < 14; k++) px(g2, hash(k) * 32, hash(k + 9) * 16, '#8a919a');
   tex2.needsUpdate = true;
@@ -731,7 +732,7 @@ export function dataStack(): Prop {
   // afficheur du haut (64 × 16)
   const disp = c.screen(64, 16, 0.44, 0.11, (g, t) => {
     rect(g, 0, 0, 64, 16, BG);
-    text(g, 'ARCHIVES', 2, 1, AMBER);
+    text(g, tr('ARCHIVES'), 2, 1, AMBER);
     text(g, `${String(4096 - Math.floor(t * 0.7) % 90).padStart(4, '0')}TO`, 36, 1, '#5fa4b4');
     rect(g, 2, 8, 60, 6, DIM);
     rect(g, 3, 9, 58, 4, BG);
@@ -831,7 +832,7 @@ export function examTable(): Prop {
 // ---------------------------------------------------------------- signalétique
 
 /** Plaque de signalétique de la Corporation (1,24 × 0,34 m), pochoir usé ; bas de la plaque à y = 0, dos à z = 0. */
-export function wallSign(label = 'SECTEUR B', accent = AMBER): Prop {
+export function wallSign(label = tr('SECTEUR B'), accent = AMBER): Prop {
   const c = new Ctx();
   const frame = c.mat('plate', '#7f8b9b');
   const dark = c.mat('flat', '#171c23');

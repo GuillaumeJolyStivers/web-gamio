@@ -11,7 +11,10 @@ import { ContactShadows } from './blobs';
 import { Cinematics } from './cinematic';
 import { Echoes } from './echoes';
 import { buildHubLevel, hubZone, type HubSpace } from './hub';
+import { antennaLines } from './antenne';
+import type { HubStationId } from './berceau';
 import { Berceau, cuveEye, type HubArrival } from './berceau';
+import { pellOutfitLines } from './npc/pell';
 import type { CamPose, Step, Vec3 } from './cinematic';
 import { buildVignette, VIGNETTES } from '../world/vignettes';
 import { feature, testCheats } from '../core/features';
@@ -72,7 +75,7 @@ export interface GameEvents {
   onTerminal(title: string, text: string, isNew: boolean, close: () => void, header?: string): void;
   onReward(options: ImplantDef[], pick: (id: string | null) => void): void;
   /** Berceau (v2.0) : ouvre le panneau d'un poste ; `close` rend la main au joueur. */
-  onHub?(station: HubSpace, close: () => void): void;
+  onHub?(station: HubStationId, close: () => void): void;
   /** Berceau : rapport de la run qui vient de finir, montré au réveil. */
   onHubReport?(report: EndReport, close: () => void): void;
   /** Berceau : retour au menu principal. */
@@ -111,6 +114,7 @@ import { Combat } from './combat';
 import { PlayerCtl } from './player';
 import { Loot } from './loot';
 import { Threats } from './threats';
+import { HudMarks } from '../ui/hudmarks';
 import { Arsenal } from './arsenal';
 import { Grenades } from './grenades';
 import { Hazards } from './hazards';
@@ -137,6 +141,8 @@ import { Tutorial } from '../ui/tutorial';
 import { keyName } from '../ui/keys';
 import { padButtonName } from '../core/gamepad';
 import { applyTouchLayout } from '../ui/touchLayout';
+import { tr, currentLang } from '../core/i18n';
+import { voice } from '../core/voice';
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -207,6 +213,8 @@ export class Game {
   dmgNums: DamageNumbers;
   viewModel: ViewModel | null = null;
   threats: Threats;
+  /** Boussole et marqueurs du HUD (lecture seule sur le jeu). */
+  hudMarks: HudMarks;
   ev = new RunEvents(this);
   mission = new CiteMission(this);
   narrative = new Narrative(this);
@@ -221,6 +229,7 @@ export class Game {
   floorT = 0;
   shooter = '';
   combatT = 0;
+  private musicWave = 0;
   secondWindLeft = 0;
   seen: Uint8Array = new Uint8Array(0);
   exitSeen = false;
@@ -347,6 +356,8 @@ export class Game {
     this.decals = new Decals(this.scene);
     this.dmgNums = new DamageNumbers(document.getElementById('dmgnums')!);
     this.threats = new Threats(this.scene, this.hud.root);
+    this.hud.settings = meta.settings;
+    this.hudMarks = new HudMarks(this);
     this.tutorial = new Tutorial(meta, this.hud.root);
     this.zip = new Ziplines(this);
     this.coop = new Coop(this);
@@ -459,6 +470,7 @@ export class Game {
     this.flashes.scale = s.reduceFlashes ? 0.35 : 1;
     audio.volume = s.volume;
     music.setVolume(s.musicVolume);
+    voice.configure(s.voiceOn !== false, s.voiceVolume ?? 0.9);
     music.choose(typeof s.musicCalm === 'string' ? s.musicCalm : 'auto', typeof s.musicCombat === 'string' ? s.musicCombat : 'auto');
     audio.setMuted(s.muted);
     this.resize();
@@ -545,7 +557,7 @@ export class Game {
     meta.logs.push(key);
     saveMeta(meta);
     const t = TITAN_LORE.find(x => x.id === id)!;
-    this.hud.notify(`<b>Codex :</b> ${t.title}`, '#ff6b3d', 4);
+    this.hud.notify(tr('<b>Codex :</b> {title}', { title: t.title }), '#ff6b3d', 4);
     return true;
   }
 
@@ -606,7 +618,7 @@ export class Game {
     const run = this.run!;
     this.clearFloor();
     const prog = this.meta.classes[run.classId];
-    this.cls = classWithLoadout(run.classId, prog.level, prog.loadout);
+    this.cls = classWithLoadout(run.classId, prog.level, prog.loadout, this.meta.armory);
     // plan de l'étage : événement, objectif, palier ; palette du palier
     const plan = run.hub ? { modifier: null, objective: null, guardian: false, tier: 0, specials: {} } : planFloor(run.seed, run.floor, run.zone);
     this.ev.plan = plan;
@@ -774,21 +786,21 @@ export class Game {
     this.vmMuzzleLight.color.set(this.cls.color);
 
     document.getElementById('mapkey')!.textContent = keyName(this.meta.settings.keys.map);
-    document.getElementById('bigmapzone')!.textContent = `${z.name}${quartier ? ` · ${quartier.name}` : ''} — étage ${f}`;
-    this.hud.setStatic(`${z.name} — étage ${f}${(this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? ' · record !' : ''}`, this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
+    document.getElementById('bigmapzone')!.textContent = (quartier ? tr('{zone} · {quartier} — étage {f}', { zone: z.name, quartier: quartier.name, f }) : tr('{zone} — étage {f}', { zone: z.name, f }));
+    this.hud.setStatic(((this.meta.best[z.id] ?? 0) > 0 && f > this.meta.best[z.id] ? tr('{zone} — étage {f} · record !', { zone: z.name, f }) : tr('{zone} — étage {f}', { zone: z.name, f })), this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
     this.hud.setImplants(run.implants);
     const bdef = isBoss ? bossFor(run.zone, f) : null;
     this.bossIntro = false;
-    this.hud.setObjective(bdef ? `Éliminer ${bdef.name}` : `Trouver ${this.exitNoun()}`);
+    this.hud.setObjective(bdef ? tr('Éliminer {name}', { name: bdef.name }) : this.exitPick(tr('Trouver la porte'), tr('Trouver l\'ascenseur')));
     this.hud.show(true);
     document.getElementById('touch')!.classList.toggle('hidden', !this.input.touchMode);
     const pm = plan.modifier;
     const newTier = f > 1 && (f - 1) % 10 === 0;
     const dayTag = z.day ? ` · ${z.day.name.toUpperCase()}` : '';
-    const title0 = plan.guardian && bdef ? `GARDIEN — ${bdef.name.toUpperCase()}` : bdef ? `ÉTAGE ${f} — ${bdef.name.toUpperCase()}` : newTier ? `PALIER ${plan.tier + 1} · ÉTAGE ${f}` : `ÉTAGE ${f}`;
+    const title0 = plan.guardian && bdef ? tr('GARDIEN — {name}', { name: bdef.name.toUpperCase() }) : bdef ? tr('ÉTAGE {f} — {name}', { f, name: bdef.name.toUpperCase() }) : newTier ? tr('PALIER {tier} · ÉTAGE {f}', { tier: plan.tier + 1, f }) : tr('ÉTAGE {f}', { f });
     // Cité : chaque nouveau quartier est annoncé à son premier étage
     const newQuartier = quartier && (f - 1) % 5 === 0 && !bdef ? quartier : null;
-    const sub = plan.guardian && bdef ? `${bdef.title} · gardien du palier` : bdef ? bdef.title : newQuartier ? `${newQuartier.name} — ${newQuartier.desc}` : pm ? `${pm.name} — ${pm.desc}` : newTier ? 'La zone change. Les ennemis aussi.' : quartier ? quartier.name : z.subtitle;
+    const sub = plan.guardian && bdef ? tr('{title} · gardien du palier', { title: bdef.title }) : bdef ? bdef.title : newQuartier ? tr('{name} — {desc}', { name: newQuartier.name, desc: newQuartier.desc }) : pm ? tr('{name} — {desc}', { name: pm.name, desc: pm.desc }) : newTier ? tr('La zone change. Les ennemis aussi.') : quartier ? quartier.name : z.subtitle;
     const title = title0 + (bdef ? '' : dayTag);
     if (!run.hub) this.hud.banner(title, sub, 3.6);
     if (newTier && plan.tier > (run.tierClaimed ?? 0)) {
@@ -796,7 +808,7 @@ export class Game {
       // bonus de palier : noyaux proportionnels au palier atteint
       const bonusCores = 100 * plan.tier;
       run.stats.cores += bonusCores;
-      setTimeout(() => this.hud.notify(`<b>Palier ${plan.tier + 1} atteint</b><br>+${bonusCores} noyaux`, z.neon, 4), 1200);
+      setTimeout(() => this.hud.notify(tr('<b>Palier {tier} atteint</b><br>+{n} noyaux', { tier: plan.tier + 1, n: bonusCores }), z.neon, 4), 1200);
     }
 
     // sauvegarde de début d'étage (jamais pour le Berceau)
@@ -804,10 +816,10 @@ export class Game {
     this.arsenal.save();
     if (!run.hub) saveRun(run);
     if (run.hub) {
-      this.hud.setStatic('Le Berceau', this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
-      document.getElementById('bigmapzone')!.textContent = 'Le Berceau';
+      this.hud.setStatic(tr('Le Berceau'), this.cls.weapon.name, this.cls.ability.name, this.abilityLabel());
+      document.getElementById('bigmapzone')!.textContent = tr('Le Berceau');
       this.hubObjective();
-      if (this.hubArrival !== 'switch') this.hud.banner('LE BERCEAU', 'Vaisseau de réimpression · orbite haute de Thessa-IV', 3.2);
+      if (this.hubArrival !== 'switch') this.hud.banner(tr('LE BERCEAU'), tr('Vaisseau de réimpression · orbite haute de Thessa-IV'), 3.2);
     }
 
     audio.startAmbient(z.style);
@@ -820,9 +832,9 @@ export class Game {
     this.floorT = 0;
     this.tutorial.touch = this.input.touchMode;
     this.tutorial.hint('move',
-      `Déplacement <kbd>${['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' ')}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer, <kbd>clic droit</kbd> pour viser à la mire. <kbd>${keyName(this.meta.settings.keys.sprint)}</kbd> sprint, <kbd>${keyName(this.meta.settings.keys.jump)}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.`,
-      'Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer, <b>◎</b> pour viser à la mire. La visée est légèrement assistée.');
-    if (isBoss) this.tutorial.hint('boss', `Étage de boss : ${this.exitNoun()} reste verrouillé${this.level?.exitDoor ? 'e' : ''}`+ ' tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.');
+      tr('Déplacement <kbd>{move}</kbd>, viser à la souris, <kbd>clic</kbd> pour tirer, <kbd>clic droit</kbd> pour viser à la mire. <kbd>{sprint}</kbd> sprint, <kbd>{jump}</kbd> saut (on peut monter sur les caisses). Touches modifiables dans les options.', { move: ['forward', 'left', 'back', 'right'].map(a => keyName(this.meta.settings.keys[a as 'forward'])).join(' '), sprint: keyName(this.meta.settings.keys.sprint), jump: keyName(this.meta.settings.keys.jump) }),
+      tr('Joystick à gauche pour bouger, glisse à droite pour viser, bouton <b>TIR</b> pour tirer, <b>◎</b> pour viser à la mire. La visée est légèrement assistée.'));
+    if (isBoss) this.tutorial.hint('boss', this.exitPick(tr('Étage de boss : la porte reste verrouillée tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.'), tr('Étage de boss : l\'ascenseur reste verrouillé tant que le boss est en vie. Il appelle des renforts à 66 % et 33 % de PV.')));
     // première descente dans la Cité : mise en scène derrière le Rempart
     if (!run.hub && run.zone === 'cite' && feature('story') && !this.coop.active && !this.meta.story.scenes.includes('cite:arrivee')) {
       this.pendingScene = 'cite:arrivee';
@@ -868,10 +880,10 @@ export class Game {
     const next = p?.to && zoneVisible(p.to) ? p.to : null;
     if (next && !this.meta.unlocked.includes(next)) this.meta.unlocked.push(next);
     saveMeta(this.meta);
-    if (next) setTimeout(() => this.hud.notify(`<b>Nouvelle zone débloquée :</b><br>${zoneById(next).name}`, zoneById(next).neon, 6), 1500);
+    if (next) setTimeout(() => this.hud.notify(tr('<b>Nouvelle zone débloquée :</b><br>{name}', { name: zoneById(next).name }), zoneById(next).neon, 6), 1500);
     if (this.coop.active || !p) return;
     this.passage = { def: p, t: 4.2, at: e.pos.clone(), unlocked: next };
-    this.hud.setObjective('Zone terminée — extraction automatique');
+    this.hud.setObjective(tr('Zone terminée — extraction automatique'));
   }
 
   /** Scène de passage puis extraction automatique (fin de zone). */
@@ -897,7 +909,7 @@ export class Game {
     const steps: Step[] = [
       { t: 'bars', on: true },
       { t: 'cam', to: { pos: v(pp.x, 1.7, pp.z), look, fov: 60 }, dur: 0.01 },
-      { t: 'par', steps: [{ t: 'cam', to: orbit(0.4), dur: 3, ease: 'doux' }, { t: 'say', who: 'intendance', text: `Zone terminée : ${this.zone.name}. Extraction automatique engagée.`, dur: 3 }] },
+      { t: 'par', steps: [{ t: 'cam', to: orbit(0.4), dur: 3, ease: 'doux' }, { t: 'say', who: 'intendance', text: tr('Zone terminée : {zone}. Extraction automatique engagée.', { zone: this.zone.name }), dur: 3 }] },
     ];
     ps.def.lines.forEach(([who, text], k) => steps.push({ t: 'par', steps: [{ t: 'cam', to: orbit(0.4 + (k + 1) * 0.45, 10 + k, 4.5 + k * 0.8), dur: 4.5, ease: 'lin' }, { t: 'say', who, text }] }));
     steps.push({ t: 'fade', to: 1, dur: 1.2 }, { t: 'bars', on: false });
@@ -976,7 +988,7 @@ export class Game {
     if (floor <= before) return;
     cf[run.classId] = floor;
     const fresh = OUTFIT_PIECES.filter(p => p.floor !== undefined && (!p.cls || p.cls === run.classId) && p.floor > before && p.floor <= floor);
-    for (const p of fresh) this.hud.notify(`<b>Vestiaire :</b> ${p.name} débloqué`, '#ffd166', 4);
+    for (const p of fresh) this.hud.notify(tr('<b>Vestiaire :</b> {name} débloqué', { name: p.name }), '#ffd166', 4);
   }
 
   endRun(outcome: EndReport['outcome'], unlocked: ZoneId | null = null) {
@@ -999,7 +1011,7 @@ export class Game {
     meta.lifetime.bosses += run.stats.bosses;
     meta.lifetime.challenges += run.stats.challenges ?? 0;
     if (outcome === 'extraction') meta.lifetime.extractions++;
-    const achieved = checkAchievements(meta, { zone: run.zone, floor: run.floor, outcome, stats: run.stats, pacts: run.pacts?.length ?? 0 });
+    const achieved = checkAchievements(meta, { zone: run.zone, floor: run.floor, outcome, stats: run.stats, pacts: run.pacts?.length ?? 0, classId: run.classId });
     const achXp = achieved.reduce((a, b) => a + b.xp, 0);
     const levels2 = achXp ? grantXp(meta, run.classId, achXp) : 0;
     // classement local
@@ -1090,15 +1102,15 @@ export class Game {
     if (f['tuto:actif'] && !f['tuto:fini']) {
       const k = WELCOME.findIndex(([id]) => !f[`tuto:${id}`]);
       if (k >= 0) {
-        this.hud.setObjective(`Procédure d'accueil (${k + 1}/${WELCOME.length}) — ${WELCOME[k][1]}`);
+        this.hud.setObjective(tr('Procédure d\'accueil ({k}/{n}) — {step}', { k: k + 1, n: WELCOME.length, step: WELCOME[k][1] }));
         const el2 = document.getElementById('objective2');
-        if (el2) el2.textContent = 'Approchez du poste et interagissez (F)';
+        if (el2) el2.textContent = tr('Approchez du poste et interagissez (F)');
         return;
       }
     }
-    this.hud.setObjective(`Capsule de largage → ${zoneById(run.zone).name}`);
+    this.hud.setObjective(tr('Capsule de largage → {zone}', { zone: zoneById(run.zone).name }));
     const el = document.getElementById('objective2');
-    if (el) el.textContent = 'Table tactique : opérateur, arme et zone';
+    if (el) el.textContent = tr('Table tactique : opérateur, arme et zone');
   }
 
   /** Mise en scène d'arrivée : réveil dans la cuve, retour d'extraction, première visite. */
@@ -1129,7 +1141,12 @@ export class Game {
         return;
       }
     }
-    const lines = hubLines(a, this.meta, report, contaminationStage(this.meta));
+    // v3.1 : Pell change de tenue (armure Titan, retrait progressif) : quelques répliques au réveil
+    const tenue = pellOutfitLines(this.meta);
+    // v3.1, étape 6 : Pell commente les pièces de l'antenne pirate montées depuis la dernière fois
+    const ant = antennaLines(this.meta);
+    if (tenue.length || ant.length) saveMeta(this.meta);
+    const lines = [...tenue, ...ant, ...hubLines(a, this.meta, report, contaminationStage(this.meta))];
     const say = lines.map(l => ({ t: 'say' as const, who: l[0], text: l[1] }));
     if (a === 'extraction') {
       // la capsule se pose : vue depuis l'arche, vers la table tactique
@@ -1141,7 +1158,7 @@ export class Game {
         { t: 'fade', to: 0, dur: 1.2 },
         ...say,
       ];
-      this.cine.play({ id: 'berceau:retour', title: 'Retour d\'extraction', steps: () => ret }, after);
+      this.cine.play({ id: 'berceau:retour', title: tr('Retour d\'extraction'), steps: () => ret }, after);
       return;
     }
     // réveil : vue depuis la cuve, la vitre descend, une voix accueille la copie
@@ -1156,7 +1173,7 @@ export class Game {
       ...say,
     ];
     this.meta.story.flags['berceau:visite'] = this.meta.story.flags['berceau:visite'] ?? Date.now();
-    this.cine.play({ id: 'berceau:reveil', title: 'Réveil en cuve', steps: () => steps }, after);
+    this.cine.play({ id: 'berceau:reveil', title: tr('Réveil en cuve'), steps: () => steps }, after);
   }
 
   /** Jalons narratifs en attente au Berceau (fiche Titan, hôtes vaincus, finale), dans l'ordre. */
@@ -1173,7 +1190,9 @@ export class Game {
     // v3.0 : la nouvelle mission (l'« actif ») suit la finale de la Cité
     if (feature('v3') && (seen('finale') || out.includes('finale')) && !seen('v3:mission')) out.push('v3:mission');
     // v3.0 : la fin choisie au fond du puits se termine au Berceau
-    for (const e of ['consigne', 'bien'] as const) if (feature('v3') && st.flags[endingFlag(e)] && !seen(`fin:${e}`)) out.push(`fin:${e}`);
+    for (const e of ['consigne', 'bien', 'secrete'] as const) if (feature('v3') && st.flags[endingFlag(e)] && !seen(`fin:${e}`)) out.push(`fin:${e}`);
+    // v3.1 : la puce de Pell, une fois la séance 3 du laboratoire vue (la Réplique sait tout)
+    if (feature('v3') && seen('labo:seance3') && !seen('antenne:puce') && !st.flags['antenne:quete']) out.push('antenne:puce');
     return out;
   }
 
@@ -1199,7 +1218,7 @@ export class Game {
     if (classId === run.classId) {
       // l'arme de départ a pu changer : on recharge aussi
       const prog = this.meta.classes[classId];
-      if (classWithLoadout(classId, prog.level, prog.loadout).weapon.id === this.cls.weapon.id) {
+      if (classWithLoadout(classId, prog.level, prog.loadout, this.meta.armory).weapon === this.cls.weapon) {
         this.hubObjective();
         return;
       }
@@ -1211,7 +1230,7 @@ export class Game {
   }
 
   /** Ouvre le panneau d'un poste du Berceau. */
-  openHub(station: HubSpace) {
+  openHub(station: HubStationId) {
     if (!this.events.onHub) return;
     const f = this.meta.story.flags;
     if (f['tuto:actif'] && !f['tuto:fini'] && WELCOME.some(([id]) => id === station) && !f[`tuto:${station}`]) {
@@ -1220,7 +1239,7 @@ export class Game {
       if (!left.length) f['tuto:fini'] = Date.now();
       saveMeta(this.meta);
       const line = WELCOME.find(([id]) => id === station)![2];
-      setTimeout(() => this.hud.transmit('Intendance', left.length ? line : `${line} Procédure d'accueil terminée. Bon déploiement, Réplique.`, '#7dffc4', 6), 400);
+      setTimeout(() => this.hud.transmit(tr('Intendance'), left.length ? line : tr('{line} Procédure d\'accueil terminée. Bon déploiement, Réplique.', { line }), '#7dffc4', 6), 400);
     }
     this.openOverlay();
     this.events.onHub(station, () => {
@@ -1246,7 +1265,7 @@ export class Game {
     this.input.releaseLock();
     this.fadeEl.classList.add('on');
     audio.play('elevator');
-    this.hud.banner('LARGAGE', zoneById(run.zone).name, 1.2);
+    this.hud.banner(tr('LARGAGE'), zoneById(run.zone).name, 1.2);
     window.setTimeout(() => {
       this.hubLaunching = false;
       if (this.run !== run) return;
@@ -1329,7 +1348,7 @@ export class Game {
       const now = performance.now();
       this.fpsN++;
       if (now - this.fpsT > 500) {
-        this.fpsEl.textContent = `${Math.round((this.fpsN * 1000) / (now - this.fpsT))} i/s`;
+        this.fpsEl.textContent = tr('{n} i/s', { n: Math.round((this.fpsN * 1000) / (now - this.fpsT)) });
         this.fpsT = now;
         this.fpsN = 0;
       }
@@ -1357,6 +1376,11 @@ export class Game {
       this.berceau?.update(dt);
     } else if (this.state === 'menu') {
       this.updateMenuCamera(dt);
+    }
+    // lunette (v3.1) : hors du jeu (scène, menu, mort…), on sort de la vue dans l'optique
+    if (this.state !== 'playing' && this.state !== 'paused' && document.body.classList.contains('scoped')) {
+      document.body.classList.remove('scoped');
+      if (this.viewModel) this.viewModel.root.visible = true;
     }
     this.input.endFrame();
     if (this.composer && this.state !== 'menu') this.composer.render();
@@ -1497,29 +1521,34 @@ export class Game {
     if (this.run?.hub) return;
     const t = this.tutorial;
     const run = this.run!;
-    if (this.floorT > 8) t.hint('ability', `<kbd>${keyName(this.meta.settings.keys.ability)}</kbd> : ${this.cls.ability.name}. ${this.cls.ability.desc}`, `Bouton <b>CAP</b> : ${this.cls.ability.name}. ${this.cls.ability.desc}`);
-    if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', 'Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.');
-    if (run.stats.cores > 0) t.hint('cores', 'Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.');
-    if (this.exitSeen && this.level?.exitDoor) t.hint('exit', 'Porte de sortie repérée (point vert sur la carte). Passez-la pour rejoindre l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
-    if (this.exitSeen && !this.level?.exitDoor) t.hint('exit', 'Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.');
-    if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', 'PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.');
-    if (this.floorT > 30) t.hint('map', `<kbd>${keyName(this.meta.settings.keys.map)}</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.`, 'Bouton <b>▦</b> : carte complète de l\'étage.');
-    if (run.stats.artifactsFound.length) t.hint('artifact', 'Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.');
-    if (this.ev.items.some(i => i.kind !== 'teleport' && i.kind !== 'wreck' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 8)) t.hint('special', 'Salle spéciale ! Boutique (payée en noyaux de run), défi (vagues contre un implant), autel (pacte risqué) ou terminal (carte + journal). Approchez et interagissez.');
-    if (this.zip.lines.some(z => Math.hypot(z.a.x - this.p.pos.x, z.a.z - this.p.pos.z) < 6 || Math.hypot(z.b.x - this.p.pos.x, z.b.z - this.p.pos.z) < 6)) t.hint('zipline', 'Tyrolienne extérieure : ce passage n\'a pas de couloir. Interagissez avec le pad jaune pour traverser par l\'extérieur de la station.');
-    if (this.ev.items.some(i => i.kind === 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 6)) t.hint('teleport', 'Téléporteur : il relie deux salles éloignées de l\'étage. Marchez dessus.');
-    if (this.ev.plan.modifier) t.hint('modifier', 'Événement d\'étage actif (en jaune sous l\'objectif) : il change les règles mais rapporte plus d\'XP.');
-    if (this.ev.plan.objective) t.hint('bonusobj', 'Objectif bonus (en jaune) : réussissez-le pour gagner de l\'XP et des noyaux supplémentaires.');
-    if (this.arsenal.secondary) t.hint('weapon2', `Arme secondaire équipée : <kbd>${keyName(this.meta.settings.keys.swap)}</kbd>, la molette ou <kbd>1</kbd>/<kbd>2</kbd> pour changer. Ses munitions sont limitées : les ennemis lâchent des chargeurs jaunes.`, 'Arme secondaire équipée : bouton <b>⇄</b> pour changer. Munitions limitées : ramassez les chargeurs jaunes.');
-    if (this.floorT > 20) t.hint('grenade', `<kbd>${keyName(this.meta.settings.keys.grenade)}</kbd> : lancer une grenade (3 max, orange sur le sol). Elle rebondit et explose au contact d'un ennemi.`, 'Bouton <b>GRN</b> : lancer une grenade (3 max).');
-    if (this.floorT > 45) t.hint('slide', `En sprint, <kbd>${keyName(this.meta.settings.keys.crouch)}</kbd> : glissade rapide. Sautez contre une caisse pour l'escalader.`, 'En sprint, bouton <b>⤓</b> : glissade. Sautez contre une caisse pour l\'escalader.');
-    if (this.enemies.some(e => e.active && e.affix && e.hasLos)) t.hint('affix', 'Élite à variante (halo coloré) : Blindé, Rapide, Volatile, Régénérant ou Miroir. Son nom indique sa particularité.');
-    if (run.floor >= 2) t.hint('death', 'À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.');
+    if (this.floorT > 8) t.hint('ability', tr('<kbd>{k0}</kbd> : {name}. {desc}', { k0: keyName(this.meta.settings.keys.ability), name: this.cls.ability.name, desc: this.cls.ability.desc }), tr('Bouton <b>CAP</b> : {name}. {desc}', { name: this.cls.ability.name, desc: this.cls.ability.desc }));
+    if (this.enemies.some(e => e.active && e.hasLos && !e.dead)) t.hint('enemy', tr('Ennemi repéré ! Un <b>laser</b> annonce un tir imminent et des <b>flèches</b> autour du viseur montrent les menaces hors écran. Tirez à la tête pour des dégâts critiques.'));
+    if (run.stats.cores > 0) t.hint('cores', tr('Les <b>noyaux</b> (cristaux orange) sont conservés après la run : ils servent à améliorer les artefacts au hangar.'));
+    if (this.exitSeen && this.level?.exitDoor) t.hint('exit', tr('Porte de sortie repérée (point vert sur la carte). Passez-la pour rejoindre l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.'));
+    if (this.exitSeen && !this.level?.exitDoor) t.hint('exit', tr('Ascenseur repéré (point vert sur la carte). Montez dessus pour descendre à l\'étage suivant — le combat n\'est pas obligatoire, mais l\'XP vient des éliminations.'));
+    if (this.p.hp < this.stats.maxHp * 0.4) t.hint('lowhp', tr('PV bas : cherchez une <b>croix verte</b> (soin). Les élites en lâchent souvent.'));
+    if (this.floorT > 30) t.hint('map', tr('<kbd>{k}</kbd> : carte complète de l\'étage. Les salles visitées se dévoilent.', { k: keyName(this.meta.settings.keys.map) }), tr('Bouton <b>▦</b> : carte complète de l\'étage.'));
+    if (run.stats.artifactsFound.length) t.hint('artifact', tr('Artefact obtenu : il est <b>permanent</b>, actif pour toutes les classes, et s\'améliore au hangar avec des noyaux.'));
+    if (this.ev.items.some(i => i.kind !== 'teleport' && i.kind !== 'wreck' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 8)) t.hint('special', tr('Salle spéciale ! Boutique (payée en noyaux de run), défi (vagues contre un implant), autel (pacte risqué) ou terminal (carte + journal). Approchez et interagissez.'));
+    if (this.zip.lines.some(z => Math.hypot(z.a.x - this.p.pos.x, z.a.z - this.p.pos.z) < 6 || Math.hypot(z.b.x - this.p.pos.x, z.b.z - this.p.pos.z) < 6)) t.hint('zipline', tr('Tyrolienne extérieure : ce passage n\'a pas de couloir. Interagissez avec le pad jaune pour traverser par l\'extérieur de la station.'));
+    if (this.ev.items.some(i => i.kind === 'teleport' && Math.hypot(i.x - this.p.pos.x, i.z - this.p.pos.z) < 6)) t.hint('teleport', tr('Téléporteur : il relie deux salles éloignées de l\'étage. Marchez dessus.'));
+    if (this.ev.plan.modifier) t.hint('modifier', tr('Événement d\'étage actif (en jaune sous l\'objectif) : il change les règles mais rapporte plus d\'XP.'));
+    if (this.ev.plan.objective) t.hint('bonusobj', tr('Objectif bonus (en jaune) : réussissez-le pour gagner de l\'XP et des noyaux supplémentaires.'));
+    if (this.arsenal.secondary) t.hint('weapon2', tr('Arme secondaire équipée : <kbd>{k}</kbd>, la molette ou <kbd>1</kbd>/<kbd>2</kbd> pour changer. Ses munitions sont limitées : les ennemis lâchent des chargeurs jaunes.', { k: keyName(this.meta.settings.keys.swap) }), tr('Arme secondaire équipée : bouton <b>⇄</b> pour changer. Munitions limitées : ramassez les chargeurs jaunes.'));
+    if (this.floorT > 20) t.hint('grenade', tr('<kbd>{k}</kbd> : lancer une grenade (3 max, orange sur le sol). Elle rebondit et explose au contact d\'un ennemi.', { k: keyName(this.meta.settings.keys.grenade) }), tr('Bouton <b>GRN</b> : lancer une grenade (3 max).'));
+    if (this.floorT > 45) t.hint('slide', tr('En sprint, <kbd>{k}</kbd> : glissade rapide. Sautez contre une caisse pour l\'escalader.', { k: keyName(this.meta.settings.keys.crouch) }), tr('En sprint, bouton <b>⤓</b> : glissade. Sautez contre une caisse pour l\'escalader.'));
+    if (this.enemies.some(e => e.active && e.affix && e.hasLos)) t.hint('affix', tr('Élite à variante (halo coloré) : Blindé, Rapide, Volatile, Régénérant ou Miroir. Son nom indique sa particularité.'));
+    if (run.floor >= 2) t.hint('death', tr('À la mort, l\'XP de la run devient des <b>points de compétence</b> pour la classe jouée. Plus vous descendez, plus chaque élimination rapporte.'));
   }
 
   /** Nom de la sortie de l'étage, selon la zone (porte murale ou ascenseur). */
   exitNoun() {
-    return this.level?.exitDoor ? 'la porte' : 'l\'ascenseur';
+    return this.level?.exitDoor ? tr('la porte') : tr('l\'ascenseur');
+  }
+
+  /** Choisit entre deux phrases complètes (porte / ascenseur) : pas d'assemblage de texte, pour la traduction. */
+  exitPick(door: string, lift: string) {
+    return this.level?.exitDoor ? door : lift;
   }
 
   /** Départ de l'ascenseur, ou passage de la porte (fin d'étage). */
@@ -1644,7 +1673,7 @@ export class Game {
     }
     this.applyFlashlight();
     audio.play('torch');
-    this.hud.notify(on ? 'Lampe allumée' : 'Lampe éteinte', '#dde8ff', 1.2);
+    this.hud.notify(on ? tr('Lampe allumée') : tr('Lampe éteinte'), '#dde8ff', 1.2);
   }
 
   update(dt: number) {
@@ -1838,7 +1867,7 @@ export class Game {
       if (dx * dx + dz * dz < 1.6 * 1.6 && p.pos.y < 0.5 && !this.coop.downed) {
         const lock = this.finale.exitLock() ?? this.mission.exitLock();
         if (this.bossAlive) {
-          if (this.time % 2 < dt) this.hud.notify(`${this.level?.exitDoor ? 'Porte verrouillée' : 'Ascenseur verrouillé'} : éliminez le boss`, '#ff3355', 1.5);
+          if (this.time % 2 < dt) this.hud.notify(this.level?.exitDoor ? tr('Porte verrouillée : éliminez le boss') : tr('Ascenseur verrouillé : éliminez le boss'), '#ff3355', 1.5);
         } else if (lock) {
           if (this.time % 2 < dt) this.hud.notify(lock, '#f0d9a0', 1.5);
         } else if (run.hub) {
@@ -1852,6 +1881,7 @@ export class Game {
       if (this.transitionT <= 0) this.floorComplete();
     } else if (this.state === 'dead') {
       this.deadT -= dt;
+      music.stinger('death');
       this.camera.position.y = Math.max(0.3, this.camera.position.y - dt * 2);
       this.camera.rotation.z = Math.min(0.6, this.camera.rotation.z + dt);
       if (this.deadT <= 0) this.endRun('mort');
@@ -1864,14 +1894,31 @@ export class Game {
       const ck = e.bossDef ? `boss:${e.bossDef.id}` : `${this.zone.id}:${e.kind}`;
       if (this.meta.codex[ck] === undefined) {
         this.meta.codex[ck] = 0;
-        this.hud.notify(`<b>Codex :</b> ${e.bossDef ? e.bossDef.name : this.zone.enemies[e.kind]} ajouté ${e.bossDef ? 'aux hôtes de la Dérive' : 'au bestiaire'}`, this.zone.neon, 2.5);
+        this.hud.notify((e.bossDef ? tr('<b>Codex :</b> {name} ajouté aux hôtes de la Dérive', { name: e.bossDef.name }) : tr('<b>Codex :</b> {name} ajouté au bestiaire', { name: this.zone.enemies[e.kind] })), this.zone.neon, 2.5);
       }
     }
 
     // intensité musicale : boss > combat récent > exploration
-    if (this.enemies.some(e => e.active && !e.dead && e.hasLos && e.pos.distanceTo(eye) < 26)) this.combatT = 4;
+    // la musique reçoit un résumé de la menace (ennemis vus / en alerte / proches, élites, PV, boss + phase)
+    // et choisit elle-même son niveau : calme, tension, combat, intense, boss (voir core/music.ts)
+    let mSeen = 0, mAlert = 0, mNear = 0, mElite = 0;
+    for (const e of this.enemies) {
+      if (!e.active && !e.dead && e.pos.distanceToSquared(eye) < 256) mNear++;
+      if (!e.active || e.dead) continue;
+      const d2 = e.pos.distanceToSquared(eye);
+      if (d2 < 2025) mAlert++;
+      if (d2 < 676 && e.hasLos) {
+        mSeen++;
+        if (e.elite || e.kind === 'heavy') mElite++;
+      }
+    }
+    if (mSeen > 0) this.combatT = 4;
     else this.combatT = Math.max(0, this.combatT - dt);
-    music.setIntensity(this.bossAlive && this.boss?.active ? 2 : this.combatT > 0 ? 1 : 0);
+    const mBoss = this.bossAlive && !!this.boss?.active;
+    music.feed({ seen: mSeen, alert: mAlert, near: mNear, elites: mElite, hp: Math.max(0, p.hp / s.maxHp), boss: mBoss, bossPhase: mBoss ? this.boss!.phase : 0, dt });
+    const mWave = this.ev.challenge && !this.ev.challenge.done ? this.ev.challenge.wave : 0;
+    if (mWave > this.musicWave && this.musicWave > 0) music.stinger('wave');
+    this.musicWave = mWave;
 
     // auditeur audio = caméra
     const fwd = this.tmpFwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -1881,15 +1928,17 @@ export class Game {
     this.hud.update(dt, {
       hp: p.hp, maxHp: s.maxHp, shield: p.shield, shieldMax: s.shieldMax,
       ammo: p.ammo, mag: p.mag, reloading: p.reloadT,
-      ammoLabel: this.arsenal.rotorT > 0 ? `${this.arsenal.rotorT.toFixed(1)} s` : this.arsenal.weapon.kind === 'melee' ? '∞' : undefined,
+      ammoLabel: this.arsenal.rotorT > 0 ? `${this.arsenal.rotorT.toFixed(1)} s` : p.abilityActiveT > 0 && this.cls.ability.id === 'frenzy' ? `∞ ${p.abilityActiveT.toFixed(1)} s` : this.arsenal.weapon.kind === 'melee' ? '∞' : undefined,
       weapon: `${this.arsenal.weapon.name}${this.arsenal.level > 1 ? ` niv. ${this.arsenal.level}` : ''}`,
       reserve: this.arsenal.reserve,
       other: this.arsenal.secondary ? (this.arsenal.active === 0 ? this.arsenal.secondary.def.name : this.cls.weapon.name) : null,
       grenades: this.arsenal.grenades,
       grenadeMax: this.arsenal.maxGrenades,
-      abilityReady: 1 - p.abilityT / p.abilityMax, abilityActive: p.abilityActiveT > 0,
+      abilityReady: 1 - p.abilityT / p.abilityMax, abilityActive: p.abilityActiveT > 0, abilityLeft: p.abilityT,
+      akimbo: !!(this.arsenal.weapon as { akimbo?: boolean }).akimbo,
       cores: run.stats.cores, time: run.stats.time, lowHp: p.hp / s.maxHp < 0.3,
     });
+    this.hudMarks.update(dt);
     this.hud.spread(p.spreadBloom * 200 + (Math.hypot(p.vel.x, p.vel.z) > 1 ? 4 : 0));
     this.mapT -= dt;
     if (this.mapT <= 0) {
@@ -2048,9 +2097,9 @@ export class Game {
       onBossPhase(e, phase) {
         coop.onBossPhase(e.name, phase);
         game.finale.onPhase(e, phase);
-        game.hud.banner(`${e.name.toUpperCase()}`, phase === 1 ? 'Phase 2 — renforts en approche' : 'Phase finale — surcharge critique', 2.2);
+        game.hud.banner(e.name.toUpperCase(), phase === 1 ? tr('Phase 2 — renforts en approche') : tr('Phase finale — surcharge critique'), 2.2);
         const line = e.bossDef?.phases[phase - 1];
-        if (line) game.hud.transmit(`Transmission — ${e.bossDef!.name}`, line, game.zone.neon2, 8);
+        if (line) game.hud.transmit(tr('Transmission — {name}', { name: e.bossDef!.name }), line, game.zone.neon2, 8);
         game.trauma = Math.min(1, game.trauma + 0.6);
         audio.play('boss', 0.7);
       },
@@ -2121,7 +2170,7 @@ export class Game {
 }
 
 /** Procédure d'accueil du prologue : poste, intitulé, remarque de l'Intendance. */
-const WELCOME: [HubSpace, string, string][] = [
+export const WELCOME: [HubSpace, string, string][] = [
   ['vestiaire', 'Vestiaire : la tenue de l\'opérateur', 'Tenue enregistrée. Toute dégradation sera facturée à la lignée.'],
   ['hangar', 'Hangar d\'implants : compétences et artefacts', 'Les compétences suivent la lignée, d\'une copie à l\'autre. Les implants, non.'],
   ['tactique', 'Salle tactique : choisir la zone et partir', 'Capsule de largage armée. Destination validée par la Superviseure.'],
@@ -2132,7 +2181,7 @@ const HUB_RETURN = { x: 88, z: 30.2, yaw: Math.PI / 2 };
 
 /** Répliques d'accueil au Berceau (quelques variantes ; les retours de mort complets arrivent à l'étape 6). */
 function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0): [string, string][] {
-  const n = String(meta.runs + 1).padStart(4, '0');
+  const n = String(meta.runs + 348).padStart(4, '0'); // numérotation de la lignée : la première copie du joueur est la 0348
   const pick = (xs: [string, string][]) => xs[Math.floor(Math.random() * xs.length)];
   // la contamination ronge les transmissions de la Superviseure (messages altérés)
   // v3.0 : les filtres de grille du laboratoire rendent les transmissions intactes
@@ -2141,17 +2190,17 @@ function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0)
   const cost = (meta.runs + 1) * 1240;
   // Pell remarque ce qui change à bord, selon l'avancée de la contamination
   const ship: [string, string][] = stage >= 3
-    ? [['pell', 'J\'ai vu une copie dans la coursive, cette nuit. Une des tiennes. Elle n\'était pas imprimée.'], ['pell', 'Les échos sont montés à bord. Si tu croises une ancienne toi, ne lui réponds pas.']]
+    ? [['pell', tr('J\'ai vu une copie dans la coursive, cette nuit. Une des tiennes. Elle n\'était pas imprimée.')], ['pell', tr('Les échos sont montés à bord. Si tu croises une ancienne toi, ne lui réponds pas.')]]
     : stage >= 2
-      ? [['pell', 'J\'ai condamné la cuve 1. Ce qui poussait dedans, c\'était pas une Réplique.'], ['pell', 'Du givre dans les grilles. Sauf que le givre, ça respire pas.']]
+      ? [['pell', tr('J\'ai condamné la cuve 1. Ce qui poussait dedans, c\'était pas une Réplique.')], ['pell', tr('Du givre dans les grilles. Sauf que le givre, ça respire pas.')]]
       : stage >= 1
-        ? [['pell', 'Les néons grésillent depuis ton dernier retour. Coïncidence, sûrement.'], ['pell', 'La Superviseure a des parasites dans la voix. Ou alors c\'est moi.']]
+        ? [['pell', tr('Les néons grésillent depuis ton dernier retour. Coïncidence, sûrement.')], ['pell', tr('La Superviseure a des parasites dans la voix. Ou alors c\'est moi.')]]
         : [];
   if (a === 'menu') {
     return [pick([
-      ['pell', 'Impression terminée. Même tête que la dernière fois, ça fait moins de paperasse.'],
-      ['pell', 'Allez, debout. La cuve, c\'est pas un dortoir.'],
-      v(`Réplique ${n} en service. Rejoignez la salle tactique.`),
+      ['pell', tr('Impression terminée. Même tête que la dernière fois, ça fait moins de paperasse.')],
+      ['pell', tr('Allez, debout. La cuve, c\'est pas un dortoir.')],
+      v(tr('Réplique {n} en service. Rejoignez la salle tactique.', { n })),
       ...ship,
     ])];
   }
@@ -2161,49 +2210,49 @@ function hubLines(a: HubArrival, meta: MetaSave, r: EndReport | null, stage = 0)
     const zone = r ? zoneById(r.zone).name : '';
     // état de la copie : petits défauts d'impression, plus nombreux à mesure que les copies s'enchaînent
     const copy: [string, string][] = [
-      ['pell', 'Petit défaut sur l\'oreille gauche. Rien qui t\'empêche de tirer.'],
-      ['pell', 'Les empreintes digitales ne correspondent plus au dossier. Je corrige le dossier.'],
-      ['pell', `Copie n° ${n}. La matrice commence à fatiguer. Toi, non. Tant mieux.`],
-      ['pell', 'Tu as gardé une cicatrice de la précédente. Je sais pas comment. Je l\'ai pas imprimée.'],
+      ['pell', tr('Petit défaut sur l\'oreille gauche. Rien qui t\'empêche de tirer.')],
+      ['pell', tr('Les empreintes digitales ne correspondent plus au dossier. Je corrige le dossier.')],
+      ['pell', tr('Copie n° {n}. La matrice commence à fatiguer. Toi, non. Tant mieux.', { n })],
+      ['pell', tr('Tu as gardé une cicatrice de la précédente. Je sais pas comment. Je l\'ai pas imprimée. Normalement ça ne doit pas arriver. Ça arrive de plus en plus.')],
     ];
     const cause: [string, string][] = by
-      ? [['pell', `${by}, hein ? La prochaine fois, tu lui rends la politesse.`], ['pell', `D'après les capteurs, c'est ${by}. Je l'ai noté sur le mur des pertes, à côté des autres.`]]
-      : [['pell', 'Doucement, les jambes sont encore tièdes.']];
+      ? [['pell', tr('{by}, hein ? La prochaine fois, tu lui rends la politesse.', { by })], ['pell', tr('D\'après les capteurs, c\'est {by}. Je l\'ai noté sur le mur des pertes, à côté des autres.', { by })]]
+      : [['pell', tr('Doucement, les jambes sont encore tièdes.')]];
     const depth: [string, string][] = floor >= 15
-      ? [['pell', `Étage ${floor}. Personne n'était descendu aussi bas avec ce châssis.`]]
+      ? [['pell', tr('Étage {floor}. Personne n\'était descendu aussi bas avec ce châssis.', { floor })]]
       : floor <= 2
-        ? [['pell', `Étage ${floor}. On va dire que c'était un échauffement.`]]
-        : [['pell', `Étage ${floor}, ${zone}. T'aurais dû prendre l'escalier.`]];
+        ? [['pell', tr('Étage {floor}. On va dire que c\'était un échauffement.', { floor })]]
+        : [['pell', tr('Étage {floor}, {zone}. T\'aurais dû prendre l\'escalier.', { floor, zone })]];
     // v3.0 : mort dans le Puits. L'Intendance « corrige une anomalie », Pell commente (indice)
     if (r?.zone === 'puits') {
       const pairs: [string, string][][] = [
-        [['pell', 'Bon retour. Tu as encore vu des choses que je n\'ai pas imprimées, hein ?']],
-        [v('Perte enregistrée. Le quota de la zone n\'est pas atteint.'), ['pell', 'Le quota. Tu l\'as entendue ? Elle compte. Moi aussi, je compte. Pas la même chose.']],
-        [v('Pell, vos journaux de cuve affichent encore des écritures hors protocole.'), ['pell', 'C\'est la machine, Superviseure. Elle radote. Comme moi.']],
+        [['pell', tr('Bon retour. Tu as encore vu des choses que je n\'ai pas imprimées, hein ?')]],
+        [v(tr('Perte enregistrée. Le quota de la zone n\'est pas atteint.')), ['pell', tr('Le quota. Tu l\'as entendue ? Elle compte. Moi aussi, je compte. Pas la même chose.')]],
+        [v(tr('Pell, vos journaux de cuve affichent encore des écritures hors protocole.')), ['pell', tr('C\'est la machine, Superviseure. Elle radote. Comme moi.')]],
       ];
       const [first, ...reply] = pairs[Math.floor(Math.random() * pairs.length)];
-      return [first, ...reply, ['intendance', 'Matrice transférée. Anomalie mineure détectée. Anomalie corrigée.'], ['pell', '(chuchoté) Corrigée. Si on veut.']];
+      return [first, ...reply, ['intendance', tr('Matrice transférée. Anomalie mineure détectée. Anomalie corrigée.')], ['pell', tr('(chuchoté) Corrigée. Si on veut.')]];
     }
     return [pick([...copy, ...cause, ...depth, ...ship]), pick([
-      v(`Réplique ${n} opérationnelle. La précédente a coûté plus qu'elle n'a rapporté.`),
-      v('Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.'),
-      v('Perte enregistrée. Votre consigne reste inchangée.'),
-      v(`Coût cumulé de votre lignée : ${cost.toLocaleString('fr-FR')} crédits. Rentabilisez.`),
-      v(`${zone || 'Zone'} : étage ${floor}. Insuffisant.`),
-      v('Le siège ne demande pas si vous avez souffert. Il demande ce que vous avez rapporté.'),
+      v(tr('Réplique {n} opérationnelle. La précédente a coûté plus qu\'elle n\'a rapporté.', { n })),
+      v(tr('Les données de la copie perdue ont été transférées. Reprenez où elle a échoué.')),
+      v(tr('Perte enregistrée. Votre consigne reste inchangée.')),
+      v(tr('Coût cumulé de votre lignée : {cost} crédits. Rentabilisez.', { cost: cost.toLocaleString(currentLang() === 'fr' ? 'fr-FR' : currentLang()) })),
+      v(tr('{zone} : étage {floor}. Insuffisant.', { zone: zone || tr('Zone'), floor })),
+      v(tr('Le siège ne demande pas si vous avez souffert. Il demande ce que vous avez rapporté.')),
     ])];
   }
   if (a === 'abandon') {
     return [pick([
-      v('Mission interrompue. Le coût est imputé à votre lignée.'),
-      v(`Rappel exécuté. Réplique ${n}, ne m'obligez pas à recommencer.`),
-      v('Un repli n\'est pas un échec. C\'est une dépense.'),
+      v(tr('Mission interrompue. Le coût est imputé à votre lignée.')),
+      v(tr('Rappel exécuté. Réplique {n}, ne m\'obligez pas à recommencer.', { n })),
+      v(tr('Un repli n\'est pas un échec. C\'est une dépense.')),
     ])];
   }
   return [pick([
-    v('Extraction validée. Les données partent au tri. Repos : non autorisé.'),
-    ['pell', 'Te voilà en un seul morceau. Ça, c\'est rare.'],
-    ['pell', 'Rentrée par la capsule, et toutes tes pièces d\'origine. Je vais l\'encadrer.'],
+    v(tr('Extraction validée. Les données partent au tri. Repos : non autorisé.')),
+    ['pell', tr('Te voilà en un seul morceau. Ça, c\'est rare.')],
+    ['pell', tr('Rentrée par la capsule, et toutes tes pièces d\'origine. Je vais l\'encadrer.')],
     ...ship,
   ])];
 }

@@ -7,8 +7,34 @@ import { collideCircle, groundHeight, lineOfSight } from '../world/physics';
 import { EYE, GRAVITY, PLAYER_R } from './constants';
 import { CELL, CRATE_HEIGHT, Cell, cellAt } from '../world/levelgen';
 import { GRENADE, grenadeDamage } from '../data/weapons';
+import { tr } from '../core/i18n';
 
 // Joueur : déplacements, caméra, arme, capacité, tourelles.
+
+// Réglages du mouvement (la vitesse de base, elle, vient de stats.moveSpeed et ne change pas).
+/** Au sol : facteurs de stats.accel pour démarrer, s'arrêter, faire demi-tour (plus grand = plus sec). */
+const GROUND_ACCEL = 0.62;
+const GROUND_DECEL = 0.62;
+const GROUND_TURN = 0.9;
+/** Planchers (1/s) pour que les classes lourdes à faible accel ne deviennent pas plus lentes qu'avant. */
+const GROUND_ACCEL_MIN = 5.5;
+const GROUND_DECEL_MIN = 6;
+/** En l'air : accélération de braquage (m/s²) et frein sans commande (1/s). */
+const AIR_ACCEL = 40;
+const AIR_DRAG = 0.15;
+/** Glissade : départ (× vitesse de base), plafond, frottement (m/s²), braquage (rad/s). */
+const SLIDE_BOOST = 1.9;
+const SLIDE_MAX = 2.1;
+const SLIDE_FRICTION = 4.2;
+const SLIDE_STEER = 1.5;
+/** Tolérances de saut (s) : après avoir quitté un rebord / avant l'atterrissage. */
+const COYOTE = 0.1;
+const JUMP_BUFFER = 0.12;
+/** Caméra : roulis maximal en marche latérale / en glissade (rad). */
+const LEAN_MAX = 0.03;
+const LEAN_SLIDE = 0.055;
+/** Durée d'un franchissement de rebord (s). */
+const MANTLE_TIME = 0.3;
 export class PlayerCtl {
   sprinting = false;
   slideT = 0;
@@ -18,7 +44,26 @@ export class PlayerCtl {
   /** Visée à la mire : 0 = hanche, 1 = mire. */
   aimK = 0;
   aiming = false;
+  /** Akimbo (Commando) : clic droit = tir croisé (les deux armes ensemble, plus groupé, déplacement ralenti). */
+  crossfire = false;
+  fireCarry = 0;
   private aimLatch = false;
+  /** Vitesse de glissade courante (m/s) : décroît par frottement. */
+  private slideV = 0;
+  /** Glissade demandée en l'air : se déclenche à l'atterrissage si elle est encore « fraîche ». */
+  private crouchBuf = 0;
+  /** Saut demandé juste avant l'atterrissage / tolérance après avoir quitté un rebord. */
+  private jumpBuf = 0;
+  private coyote = 0;
+  /** Franchissement de rebord en cours (durée restante) et son trajet. */
+  private mantleT = 0;
+  private mantleFrom = new THREE.Vector3();
+  private mantleTo = new THREE.Vector3();
+  private mantleDir = new THREE.Vector3();
+  private mantleSpeed = 0;
+  /** Caméra : inclinaison latérale lissée (rad) et amplitude de la marche. */
+  private lean = 0;
+  private swayK = 0;
 
   constructor(private g: Game) {}
 
@@ -36,6 +81,7 @@ export class PlayerCtl {
     p.vy = Math.max(p.vy, 4.5);
     p.onGround = false;
     this.slideT = 0;
+    this.mantleT = 0;
     p.dashT = 0;
     this.g.trauma = Math.min(1, this.g.trauma + 0.45);
     this.g.input.pad.rumble(0.8, 250);
@@ -85,12 +131,21 @@ export class PlayerCtl {
     if (sprintKey && this.aimLatch && mz > 0.3) this.aimLatch = false;
     const sprint = (sprintKey || (input.touchMode && ml > 0.95 && !wantAim)) && mz > 0.3 && !firing;
     const curWk = this.g.arsenal.weapon;
-    this.aiming = wantAim && curWk.kind !== 'melee' && !sprint && p.reloadT <= 0 && this.slideT <= 0 && p.dashT <= 0;
+    this.aiming = wantAim && curWk.kind !== 'melee' && !curWk.akimbo && !sprint && p.reloadT <= 0 && this.slideT <= 0 && p.dashT <= 0;
+    this.crossfire = wantAim && !!curWk.akimbo && !sprint && p.reloadT <= 0;
     const prevAim = this.aimK;
-    this.aimK += ((this.aiming ? 1 : 0) - this.aimK) * Math.min(1, dt * 14);
+    // armurerie : la vitesse de mise en visée dépend des pièces montées
+    this.aimK += ((this.aiming ? 1 : 0) - this.aimK) * Math.min(1, dt * 14 * (curWk.adsSpeed ?? 1));
     if (prevAim < 0.5 && this.aimK >= 0.5) audio.play('aim', 0.6);
     document.body.classList.toggle('ads', this.aimK > 0.6);
-    const zoom = curWk.kind === 'rail' ? 0.45 : curWk.kind === 'minigun' ? 0.12 : curWk.kind === 'shotgun' ? 0.15 : 0.28;
+    // lunette : en fin de visée, on regarde « dans » l'optique (calque plein écran, arme masquée) et le
+    // grossissement monte à ~×3,5 ; les viseurs holographiques gardent la vue de l'arme
+    const scoped = curWk.scope ?? !!this.g.viewModel?.hasScope;
+    const inScope = scoped && this.aimK > 0.82;
+    document.body.classList.toggle('scoped', inScope);
+    if (this.g.viewModel) this.g.viewModel.root.visible = !inScope;
+    const zoom0 = scoped ? 0.72 : curWk.kind === 'rail' ? 0.45 : curWk.kind === 'minigun' ? 0.12 : curWk.kind === 'shotgun' ? 0.15 : 0.28;
+    const zoom = Math.min(0.8, zoom0 * (curWk.adsZoom ?? 1));
     const fov = this.g.baseFov * (1 - zoom * this.aimK);
     if (Math.abs(fov - this.g.camera.fov) > 0.01) {
       this.g.camera.fov = fov;
@@ -99,19 +154,37 @@ export class PlayerCtl {
     this.sprinting = sprint && p.onGround;
     const curW = this.g.arsenal.weapon;
     const slowFire = firing && curW.kind === 'minigun' ? 1 - (curW.moveSlow ?? 0) : 1;
-    const speed = s.moveSpeed * (sprint ? 1.45 : 1) * slowFire * (1 - 0.35 * this.aimK);
-    // glissade : en sprint, touche accroupi → élan bas et rapide
+    // Surrégime (Commando) : +25 % de vitesse ; tir croisé : -20 %
+    const frenzyMove = p.abilityActiveT > 0 && this.g.cls.ability.id === 'frenzy' ? 1.25 : 1;
+    const speed = s.moveSpeed * (sprint ? 1.45 : 1) * slowFire * frenzyMove * (this.crossfire && firing ? 0.8 : 1) * (1 - Math.min(0.8, 0.35 * (2 - (curW.adsMove ?? 1))) * this.aimK);
+    // glissade : en sprint, touche accroupi → élan bas qui conserve la vitesse acquise.
+    // Demandée en l'air juste avant de toucher le sol (0,3 s), elle part à l'atterrissage.
     this.slideCd = Math.max(0, this.slideCd - dt);
-    if (input.wasPressed(K.crouch, 'act:crouch') && this.sprinting && this.slideT <= 0 && this.slideCd <= 0) {
-      this.slideT = 0.75;
-      this.slideCd = 1.1;
+    this.crouchBuf = Math.max(0, this.crouchBuf - dt);
+    const baseSpeed = s.moveSpeed;
+    const hs0 = Math.hypot(p.vel.x, p.vel.z);
+    if (input.wasPressed(K.crouch, 'act:crouch')) this.crouchBuf = 0.3;
+    if (
+      this.crouchBuf > 0 && p.onGround && this.slideT <= 0 && this.slideCd <= 0 && p.knockT <= 0 && p.dashT <= 0 && this.mantleT <= 0 &&
+      (this.sprinting || (hs0 > baseSpeed * 1.3 && ml > 0.3))
+    ) {
+      this.slideT = 1.1;
+      this.slideCd = 0.9;
+      this.crouchBuf = 0;
+      this.slideV = Math.min(baseSpeed * SLIDE_MAX * s.slideSpeed, Math.max(hs0 * 1.12, baseSpeed * SLIDE_BOOST * s.slideSpeed));
       this.slideDir.set(p.vel.x, 0, p.vel.z).normalize();
       audio.play('slide');
     }
     const wantX = (fx * mz + rx * mx) * speed;
     const wantZ = (fz * mz + rz * mx) * speed;
-    const accel = p.onGround ? s.accel : Math.min(4, s.accel);
-    if (p.knockT > 0) {
+    // en l'air, la glissade s'interrompt mais l'élan reste (vitesse conservée)
+    if (this.slideT > 0 && !p.onGround) this.slideT = 0;
+    const hasInput = ml > 0.05;
+    const airborne = !p.onGround;
+    if (this.mantleT > 0 && (p.knockT > 0 || p.dashT > 0)) this.mantleT = 0;
+    if (this.mantleT > 0) {
+      // franchissement de rebord : la vitesse est pilotée par updateMantle
+    } else if (p.knockT > 0) {
       // projeté : la vitesse imposée l'emporte sur les commandes
       p.knockT = Math.max(0, p.knockT - dt);
       const k = p.knockT / 0.45;
@@ -119,18 +192,51 @@ export class PlayerCtl {
       p.vel.z = p.knockV.z * k;
     } else if (this.slideT > 0) {
       this.slideT -= dt;
-      const k = Math.max(0, this.slideT / 0.75);
-      const v = s.moveSpeed * (1.1 + 1.0 * k);
-      p.vel.x = this.slideDir.x * v + rx * mx * 2;
-      p.vel.z = this.slideDir.z * v + rz * mx * 2;
+      // frottement faible : on glisse loin ; en deçà de la marche, la glissade s'achève
+      this.slideV = Math.max(0, this.slideV - SLIDE_FRICTION * dt);
+      if (this.slideV < baseSpeed * 0.9 && this.slideT < 0.8) this.slideT = 0;
+      // on infléchit légèrement la direction avec gauche/droite
+      this.slideDir.x += rx * mx * SLIDE_STEER * dt;
+      this.slideDir.z += rz * mx * SLIDE_STEER * dt;
+      this.slideDir.normalize();
+      p.vel.x = this.slideDir.x * this.slideV;
+      p.vel.z = this.slideDir.z * this.slideV;
+    } else if (!airborne) {
+      // au sol : démarrage et arrêt progressifs (sans devenir glissant)
+      const reversing = hasInput && p.vel.x * wantX + p.vel.z * wantZ < 0;
+      const k = hasInput ? Math.max(GROUND_ACCEL_MIN, s.accel * (reversing ? GROUND_TURN : GROUND_ACCEL)) : Math.max(GROUND_DECEL_MIN, s.accel * GROUND_DECEL);
+      const a = Math.min(1, k * dt);
+      p.vel.x += (wantX - p.vel.x) * a;
+      p.vel.z += (wantZ - p.vel.z) * a;
     } else {
-      p.vel.x += (wantX - p.vel.x) * Math.min(1, accel * dt);
-      p.vel.z += (wantZ - p.vel.z) * Math.min(1, accel * dt);
+      // en l'air : on infléchit sa trajectoire sans perdre l'élan (la vitesse acquise n'est jamais freinée)
+      const w = Math.hypot(wantX, wantZ);
+      if (hasInput && w > 0.01) {
+        const ux = wantX / w;
+        const uz = wantZ / w;
+        const cur = p.vel.x * ux + p.vel.z * uz;
+        const add = Math.min(Math.max(0, w - cur), AIR_ACCEL * Math.min(1, ml) * dt);
+        const before = Math.hypot(p.vel.x, p.vel.z);
+        p.vel.x += ux * add;
+        p.vel.z += uz * add;
+        const lim = Math.max(before, w);
+        const now = Math.hypot(p.vel.x, p.vel.z);
+        if (now > lim) {
+          p.vel.x *= lim / now;
+          p.vel.z *= lim / now;
+        }
+      } else {
+        const d = Math.max(0, 1 - AIR_DRAG * dt);
+        p.vel.x *= d;
+        p.vel.z *= d;
+      }
     }
     this.crouchK += ((this.slideT > 0 ? 1 : 0) - this.crouchK) * Math.min(1, dt * 12);
 
     if (p.dashT > 0) {
       p.dashT -= dt;
+      this.slideT = 0;
+      this.mantleT = 0;
       p.vel.copy(p.dashDir).multiplyScalar(50);
       // dégâts de traversée
       if (s.dashDamage > 0)
@@ -147,55 +253,85 @@ export class PlayerCtl {
     // déplacement en sous-pas (le saut phasique va très vite) + garde-fou anti-mur
     const prevX = p.pos.x;
     const prevZ = p.pos.z;
-    const travel = Math.hypot(p.vel.x, p.vel.z) * dt;
-    const steps = Math.max(1, Math.ceil(travel / 0.2));
-    const c = { x: p.pos.x, z: p.pos.z };
-    for (let k = 0; k < steps; k++) {
-      c.x += (p.vel.x * dt) / steps;
-      c.z += (p.vel.z * dt) / steps;
-      collideCircle(level, c, PLAYER_R, p.pos.y);
-    }
-    const ci = Math.floor(c.x / CELL);
-    const cj = Math.floor(c.z / CELL);
-    const cellHere = cellAt(level, ci, cj);
-    if (cellHere !== Cell.Floor && !(cellHere === Cell.Crate && p.pos.y >= CRATE_HEIGHT - 0.05)) {
-      c.x = prevX;
-      c.z = prevZ;
-      p.dashT = 0;
-    }
-    p.pos.x = c.x;
-    p.pos.z = c.z;
-
-    // saut et gravité (les caisses servent de plateformes)
-    const gh = groundHeight(level, p.pos.x, p.pos.z, PLAYER_R);
-    if (input.wasPressed(K.jump, 'act:jump') && p.onGround) {
-      p.vy = 7;
-      p.onGround = false;
-    }
-    p.vy -= GRAVITY * this.g.gravityMul * dt;
-    p.pos.y += p.vy * dt;
-    // escalade : en l'air face à une caisse, on se hisse dessus
-    if (!p.onGround && p.pos.y > 0.3 && p.pos.y < CRATE_HEIGHT && mz > 0.2) {
-      const ax = p.pos.x + fx * (PLAYER_R + 0.35);
-      const az = p.pos.z + fz * (PLAYER_R + 0.35);
-      if (cellAt(level, Math.floor(ax / CELL), Math.floor(az / CELL)) === Cell.Crate) {
-        p.pos.y = CRATE_HEIGHT + 0.02;
-        p.vy = 1.5;
-        p.pos.x += fx * 0.25;
-        p.pos.z += fz * 0.25;
-        p.landDip = 0.12;
-        audio.play('land', 0.4);
+    if (this.mantleT > 0) {
+      this.updateMantle(dt);
+    } else {
+      const travel = Math.hypot(p.vel.x, p.vel.z) * dt;
+      const steps = Math.max(1, Math.ceil(travel / 0.2));
+      const c = { x: p.pos.x, z: p.pos.z };
+      for (let k = 0; k < steps; k++) {
+        c.x += (p.vel.x * dt) / steps;
+        c.z += (p.vel.z * dt) / steps;
+        collideCircle(level, c, PLAYER_R, p.pos.y);
+      }
+      const ci = Math.floor(c.x / CELL);
+      const cj = Math.floor(c.z / CELL);
+      const cellHere = cellAt(level, ci, cj);
+      if (cellHere !== Cell.Floor && !(cellHere === Cell.Crate && p.pos.y >= CRATE_HEIGHT - 0.05)) {
+        c.x = prevX;
+        c.z = prevZ;
+        p.dashT = 0;
+      }
+      p.pos.x = c.x;
+      p.pos.z = c.z;
+      // contre un mur : la vitesse suit le mouvement réel (on glisse le long, sans « pousser » dans le vide)
+      if (p.dashT <= 0 && p.knockT <= 0 && travel > 0.005) {
+        const mvx = (p.pos.x - prevX) / dt;
+        const mvz = (p.pos.z - prevZ) / dt;
+        const moved = Math.hypot(mvx, mvz);
+        const want = travel / dt;
+        if (moved < want * 0.6) {
+          p.vel.x = mvx;
+          p.vel.z = mvz;
+          if (this.slideT > 0 && moved < want * 0.3) this.slideT = 0;
+        }
       }
     }
-    if (p.pos.y <= gh) {
+
+    // saut et gravité (les caisses servent de plateformes)
+    const gh = this.mantleT > 0 ? p.pos.y : groundHeight(level, p.pos.x, p.pos.z, PLAYER_R);
+    this.coyote = p.onGround ? COYOTE : Math.max(0, this.coyote - dt);
+    this.jumpBuf = Math.max(0, this.jumpBuf - dt);
+    if (input.wasPressed(K.jump, 'act:jump')) this.jumpBuf = JUMP_BUFFER;
+    if (this.jumpBuf > 0 && (p.onGround || (this.coyote > 0 && p.vy <= 0)) && this.mantleT <= 0) {
+      p.vy = 7 * s.jumpMul;
+      p.onGround = false;
+      this.coyote = 0;
+      this.jumpBuf = 0;
+      // saut en glissade : on garde toute la vitesse (la glissade s'arrête, l'élan continue)
+      if (this.slideT > 0) {
+        this.slideT = 0;
+        this.slideCd = Math.min(this.slideCd, 0.5);
+        this.g.trauma = Math.min(1, this.g.trauma + 0.05);
+      }
+    }
+    if (this.mantleT <= 0) {
+      p.vy -= GRAVITY * this.g.gravityMul * dt;
+      p.pos.y += p.vy * dt;
+      // franchissement : en l'air face à une caisse (dans le sens où l'on pousse), on se hisse dessus
+      if (!p.onGround && p.pos.y > 0.25 && p.pos.y < CRATE_HEIGHT && hasInput && p.knockT <= 0 && p.dashT <= 0) {
+        const wl = Math.hypot(wantX, wantZ);
+        const dx = wl > 0.01 ? wantX / wl : fx;
+        const dz = wl > 0.01 ? wantZ / wl : fz;
+        const reach = PLAYER_R + 0.35 + Math.min(0.35, Math.hypot(p.vel.x, p.vel.z) * 0.03);
+        const ax = p.pos.x + dx * reach;
+        const az = p.pos.z + dz * reach;
+        if (cellAt(level, Math.floor(ax / CELL), Math.floor(az / CELL)) === Cell.Crate) this.startMantle(dx, dz, reach);
+      }
+    }
+    if (this.mantleT <= 0 && p.pos.y <= gh) {
       if (!p.onGround && p.vy < -6) {
         p.landDip = Math.min(0.25, -p.vy * 0.02);
         audio.play('land', 0.7);
+      } else if (!p.onGround && p.vy < -3) {
+        // petit tassement à la réception d'un saut ordinaire
+        p.landDip = Math.max(p.landDip, Math.min(0.1, -p.vy * 0.012) * Math.min(1, this.g.meta.settings.shake * 2));
+        audio.play('land', 0.35);
       }
       p.pos.y = gh;
       p.vy = 0;
       p.onGround = true;
-    } else if (p.pos.y > gh + 0.05) p.onGround = false;
+    } else if (this.mantleT <= 0 && p.pos.y > gh + 0.05) p.onGround = false;
 
     // pas
     const hs = Math.hypot(p.vel.x, p.vel.z);
@@ -215,13 +351,24 @@ export class PlayerCtl {
     const shake = this.g.trauma * this.g.trauma * this.g.meta.settings.shake;
     const tt = this.g.time * 30;
     const bob = p.onGround ? Math.sin(p.stepT * Math.PI * 2) * 0.045 * Math.min(1, hs / 6) : 0;
+    // accompagnement discret (désactivé avec « Secousses d'écran » à 0) : roulis en courbe et en glissade,
+    // balancement de marche. Réduit à la mire pour ne pas gêner le tir.
+    const fxK = Math.min(1, this.g.meta.settings.shake) * (1 - this.aimK * 0.8);
+    const latV = p.vel.x * rx + p.vel.z * rz; // vitesse vers la droite
+    let leanT = (-latV / 8) * LEAN_MAX;
+    if (this.slideT > 0) leanT += -(mx * 0.5 + 0.35 * Math.sign(mx)) * LEAN_SLIDE;
+    leanT = clamp(leanT, -LEAN_SLIDE * 1.4, LEAN_SLIDE * 1.4);
+    this.lean += (leanT - this.lean) * Math.min(1, dt * 7);
+    this.swayK += ((p.onGround && hs > 1 && this.slideT <= 0 ? Math.min(1, hs / 7) : 0) - this.swayK) * Math.min(1, dt * 8);
+    const sway = Math.sin(p.stepT * Math.PI * 2 + Math.PI / 2) * this.swayK * fxK;
+    const rollFx = fxK * this.lean + sway * 0.006;
     this.g.camera.position.set(
-      p.pos.x + Math.sin(tt * 1.1) * shake * 0.08,
+      p.pos.x + Math.sin(tt * 1.1) * shake * 0.08 + rx * sway * 0.012,
       p.pos.y + EYE + bob - p.landDip - this.crouchK * 0.6 + Math.sin(tt * 1.7 + 3) * shake * 0.08,
-      p.pos.z,
+      p.pos.z + rz * sway * 0.012,
     );
     p.kick = Math.max(0, p.kick - dt * (2 + p.kick * 12));
-    this.g.camera.rotation.set(clamp(p.pitch + p.kick, -1.5, 1.5) + Math.sin(tt * 1.3 + 1) * shake * 0.04, p.yaw + Math.sin(tt * 0.9 + 2) * shake * 0.04, Math.sin(tt * 0.7) * shake * 0.05);
+    this.g.camera.rotation.set(clamp(p.pitch + p.kick, -1.5, 1.5) + Math.sin(tt * 1.3 + 1) * shake * 0.04, p.yaw + Math.sin(tt * 0.9 + 2) * shake * 0.04, Math.sin(tt * 0.7) * shake * 0.05 + rollFx);
 
     // timers
     p.invulnT = Math.max(0, p.invulnT - dt);
@@ -242,6 +389,8 @@ export class PlayerCtl {
     if (input.wasPressed('Digit2')) ars.swap(1);
     ars.updateRotor(dt);
     const w = ars.weapon;
+    // reliquat de l'intervalle écoulé (tir akimbo à cadence très élevée : on ne perd pas le dépassement)
+    this.fireCarry = Math.max(-0.034, Math.min(0, p.fireT - dt));
     p.fireT = Math.max(0, p.fireT - dt);
     if (p.reloadT > 0) {
       p.reloadT -= dt;
@@ -258,7 +407,7 @@ export class PlayerCtl {
         if (!p.triggerHeld) audio.play('empty');
         if (ars.canReload()) this.reload();
         else if (!p.triggerHeld) {
-          this.g.hud.notify('Plus de munitions : retour à l\'arme principale', '#ff8a3d', 2);
+          this.g.hud.notify(tr('Plus de munitions : retour à l\'arme principale'), '#ff8a3d', 2);
           ars.swap(0);
         }
       }
@@ -273,6 +422,56 @@ export class PlayerCtl {
 
     const ready = 1 - p.fireT / (60 / (w.rpm * s.fireRate));
     this.g.viewModel?.update(dt, hs, look, ready, this.sprinting, this.aimK);
+  }
+
+  /** Début d'un franchissement de rebord : on se hisse sur la caisse en ~0,3 s en gardant son élan. */
+  private startMantle(dx: number, dz: number, reach: number) {
+    const p = this.g.p;
+    const level = this.g.level!;
+    // trouve le bord de la caisse le long de la direction, puis vise un point franchement dessus
+    let edge = reach;
+    for (let d = 0.05; d <= reach; d += 0.05) {
+      if (cellAt(level, Math.floor((p.pos.x + dx * d) / CELL), Math.floor((p.pos.z + dz * d) / CELL)) === Cell.Crate) {
+        edge = d;
+        break;
+      }
+    }
+    let inward = edge + PLAYER_R + 0.12;
+    // reste sur la caisse même si elle est étroite à cet endroit
+    while (inward > edge + 0.2 && cellAt(level, Math.floor((p.pos.x + dx * inward) / CELL), Math.floor((p.pos.z + dz * inward) / CELL)) !== Cell.Crate) inward -= 0.1;
+    this.mantleFrom.copy(p.pos);
+    this.mantleTo.set(p.pos.x + dx * inward, CRATE_HEIGHT + 0.02, p.pos.z + dz * inward);
+    this.mantleDir.set(dx, 0, dz);
+    this.mantleSpeed = Math.max(Math.hypot(p.vel.x, p.vel.z), 4);
+    this.mantleT = MANTLE_TIME;
+    this.jumpBuf = 0;
+    this.slideT = 0;
+    p.vy = 0;
+    p.onGround = false;
+  }
+
+  private updateMantle(dt: number) {
+    const p = this.g.p;
+    this.mantleT = Math.max(0, this.mantleT - dt);
+    const u = 1 - this.mantleT / MANTLE_TIME;
+    // d'abord on monte, ensuite on avance : le mouvement d'un hissage
+    const up = Math.min(1, u / 0.6);
+    const fw = Math.max(0, (u - 0.35) / 0.65);
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    p.pos.y = this.mantleFrom.y + (this.mantleTo.y - this.mantleFrom.y) * ease(up);
+    p.pos.x = this.mantleFrom.x + (this.mantleTo.x - this.mantleFrom.x) * ease(fw);
+    p.pos.z = this.mantleFrom.z + (this.mantleTo.z - this.mantleFrom.z) * ease(fw);
+    p.vy = 0;
+    p.vel.set(this.mantleDir.x * 3, 0, this.mantleDir.z * 3);
+    if (this.mantleT <= 0) {
+      // arrivée : on repart avec une bonne partie de l'élan
+      const v = Math.min(this.mantleSpeed * 0.8, this.g.stats.moveSpeed * 1.2);
+      p.vel.set(this.mantleDir.x * v, 0, this.mantleDir.z * v);
+      p.pos.y = this.mantleTo.y;
+      p.onGround = true;
+      p.landDip = Math.max(p.landDip, 0.1 * Math.min(1, this.g.meta.settings.shake * 2));
+      audio.play('land', 0.4);
+    }
   }
 
   throwGrenade() {
@@ -316,6 +515,17 @@ export class PlayerCtl {
         }
       }
       this.g.trauma = Math.min(1, this.g.trauma + 0.4);
+    } else if (ab.id === 'frenzy') {
+      // Surrégime : chargeurs pleins, cadence et vitesse en hausse, aucune munition consommée
+      p.abilityActiveT = 6 * s.abilityPower;
+      p.reloadT = 0;
+      p.ammo = p.mag;
+      p.fireT = 0;
+      audio.play('ability');
+      this.g.trauma = Math.min(1, this.g.trauma + 0.2);
+      const c = p.pos.clone().setY(1);
+      this.g.particles.emit(c.x, c.y, c.z, 40, new THREE.Color(this.g.cls.color), 8, 0.5, 0.25, 2);
+      this.g.flashes.flash(c, this.g.cls.color, 24, 10, 0.3);
     } else if (ab.id === 'rotor') {
       p.abilityActiveT = 3 * s.abilityPower;
       this.g.arsenal.startRotor(p.abilityActiveT);

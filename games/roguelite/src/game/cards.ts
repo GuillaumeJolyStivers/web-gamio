@@ -1,8 +1,9 @@
 // Finale v3.0 : « cartons » illustrés des deux fins, peints au canevas (480 × 270, agrandis en gros
+import { tr } from '../core/i18n';
 // pixels). Chaque carton est une composition procédurale : flottes, salle du conseil, corps arrêtés,
-// coursives envahies, insectes sur une coque de Kessler-9, agents qui emmènent Pell, tiroir de Pell.
+// coursives envahies, insectes sur une coque de Kessler-9, agents qui emmènent Pell, tiroir de Pell ; fin secrète : antenne, scellés du Conseil.
 
-export type CardId = 'flotte' | 'commande' | 'conseil' | 'arret' | 'jungle' | 'insectes' | 'agents' | 'tiroir' | 'titre';
+export type CardId = 'flotte' | 'commande' | 'conseil' | 'arret' | 'jungle' | 'insectes' | 'agents' | 'tiroir' | 'antenne' | 'charte' | 'titre';
 
 export const CARD_W = 480;
 export const CARD_H = 270;
@@ -104,7 +105,7 @@ export function paintCard(c: HTMLCanvasElement, id: CardId, text?: string) {
         g.fillRect(x0 + 12, 60, 116, 60);
         g.fillStyle = '#b8a0ff';
         g.font = 'bold 10px monospace';
-        g.fillText('> EXÉCUTER', x0 + 22, 95);
+        g.fillText(tr('> EXÉCUTER'), x0 + 22, 95);
         g.fillStyle = '#2a2a36';
         g.fillRect(x0 + 20, 160, 100, 40);
         g.fillStyle = '#ff7ab8';
@@ -253,8 +254,72 @@ export function paintCard(c: HTMLCanvasElement, id: CardId, text?: string) {
       g.fillRect(268, 198, 110, 30);
       g.fillStyle = '#3a2a18';
       g.font = '9px monospace';
-      g.fillText('sauvegarde —', 274, 210);
-      g.fillText('au cas où', 274, 222);
+      g.fillText(tr('sauvegarde —'), 274, 210);
+      g.fillText(tr('au cas où'), 274, 222);
+      break;
+    }
+    case 'antenne': {
+      // v3.1, fin secrète : la parabole de la coursive, tournée vers un ciel de nuages rouille, anneaux d'émission
+      grad(g, '#07090f', '#1a1218');
+      stars(g, r, 120, 150);
+      g.fillStyle = '#1a1620';
+      g.fillRect(0, 205, CARD_W, 65);
+      g.fillStyle = '#0a0c12';
+      g.fillRect(228, 150, 24, 60);
+      g.fillRect(170, 205, 140, 8);
+      g.save();
+      g.translate(240, 140);
+      g.rotate(-0.45);
+      g.fillStyle = '#9aa4b0';
+      g.beginPath();
+      g.ellipse(0, 0, 64, 20, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#4a5260';
+      g.beginPath();
+      g.ellipse(0, 3, 56, 14, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#9aa4b0';
+      g.fillRect(-1, -46, 2, 44);
+      g.restore();
+      for (let k = 1; k <= 5; k++) {
+        g.strokeStyle = '#7dffd0';
+        g.globalAlpha = 0.7 - k * 0.12;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(262, 98, 16 + k * 20, -Math.PI * 0.95, -Math.PI * 0.2);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      break;
+    }
+    case 'charte': {
+      // v3.1, fin secrète : Thessa-IV sous scellés, vaisseaux du Conseil en orbite, l'anneau de quarantaine
+      grad(g, '#05070d', '#0c0a14');
+      stars(g, r, 160);
+      g.fillStyle = '#2a1812';
+      g.beginPath();
+      g.arc(240, 420, 250, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#6a3a24';
+      g.beginPath();
+      g.arc(240, 424, 250, Math.PI * 1.17, Math.PI * 1.83);
+      g.lineWidth = 3;
+      g.strokeStyle = '#6a3a24';
+      g.stroke();
+      g.strokeStyle = '#7dffd0';
+      g.globalAlpha = 0.5;
+      g.lineWidth = 1;
+      g.setLineDash([5, 4]);
+      g.beginPath();
+      g.ellipse(240, 190, 190, 22, 0, Math.PI, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      g.globalAlpha = 1;
+      for (const [x, y, s] of [[120, 168, 2.2], [240, 150, 2.8], [360, 168, 2.2]] as const) {
+        ship(g, x, y, s, false);
+        g.fillStyle = '#7dffd0';
+        g.fillRect(x - 1, y - 2 * s, 2, 2);
+      }
       break;
     }
     case 'titre': {

@@ -1,8 +1,10 @@
+import { pctText, decimal } from '../core/fmt';
+import { applyFit, type ArmorySave, type Fit } from './weaponMods';
 import type { Stats, StatFn } from '../core/stats';
 
-export type ClassId = 'sentinelle' | 'spectre' | 'ingenieur' | 'juggernaut';
-export type WeaponKind = 'rifle' | 'rail' | 'arc' | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'melee';
-export type AbilityId = 'shield' | 'dash' | 'turret' | 'rotor';
+export type ClassId = 'sentinelle' | 'spectre' | 'ingenieur' | 'juggernaut' | 'commando';
+export type WeaponKind = 'rifle' | 'rail' | 'arc' | 'shotgun' | 'launcher' | 'plasma' | 'minigun' | 'melee' | 'smg';
+export type AbilityId = 'shield' | 'dash' | 'turret' | 'rotor' | 'frenzy';
 
 export interface WeaponDef {
   name: string;
@@ -26,6 +28,23 @@ export interface WeaponDef {
   moveSlow?: number; // ralentissement pendant le tir
   color?: string;
   desc?: string;
+  /**
+   * v3.1 (Commando) : deux armes identiques, une par main, tir alterné droite / gauche.
+   * `mag` = total des deux chargeurs, `rpm` = cadence cumulée des deux armes. Pas de visée à la mire :
+   * le clic droit passe en « tir croisé » (les deux armes tirent ensemble, plus groupé, déplacement ralenti).
+   */
+  akimbo?: boolean;
+  // --- v3.1 : armurerie (data/weaponMods.ts), renseignés par applyFit
+  /** Multiplicateur du grossissement en visée. */
+  adsZoom?: number;
+  /** Multiplicateur de la vitesse de mise en visée. */
+  adsSpeed?: number;
+  /** Multiplicateur de la vitesse de déplacement en visée. */
+  adsMove?: number;
+  /** Le viseur monté est une lunette (vue dans l'optique en visée). */
+  scope?: boolean;
+  /** Pièces montées, par emplacement (modèle 3D de l'arme). */
+  mods?: Fit;
 }
 
 export interface SkillNode {
@@ -64,7 +83,7 @@ export interface ClassDef {
   tree: SkillNode[];
 }
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
+const pct = (v: number) => pctText(Math.round(v * 100));
 
 // Tronc commun : même structure pour chaque classe, la capacité signature varie.
 function trunk(prefix: string, sigName: string): SkillNode[] {
@@ -93,7 +112,7 @@ function trunk(prefix: string, sigName: string): SkillNode[] {
     {
       id: `${prefix}-regen`, name: 'Microsutures', desc: '+{v} PV/s',
       maxRank: 3, cost: 1, requires: [`${prefix}-hp`], x: 1, y: 1,
-      value: r => (0.6 * r).toFixed(1), apply: (s, r) => { s.regen += 0.6 * r; },
+      value: r => decimal((0.6 * r).toFixed(1)), apply: (s, r) => { s.regen += 0.6 * r; },
     },
     {
       id: `${prefix}-sig`, name: sigName, desc: '-{v} recharge de capacité, +puissance',
@@ -210,7 +229,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'se-b3', name: 'Inertie', desc: '+{v} PV max supplémentaires', maxRank: 3, cost: 1, requires: ['se-b1'], spec: 0, x: 0, y: 4,
         value: r => `${15 * r}`, apply: (s, r) => { s.maxHp += 15 * r; } },
       { id: 'se-b4', name: 'Forteresse', desc: 'Tant que le bouclier tient : +{v} dégâts', maxRank: 1, cost: 3, requires: ['se-b2', 'se-b3'], spec: 0, x: 0.5, y: 5, keystone: true,
-        value: () => '30 %', apply: s => { s.shieldDamage += 0.3; } },
+        value: () => pctText(30), apply: s => { s.shieldDamage += 0.3; } },
       { id: 'se-d1', name: 'Munitions instables', desc: '+{v} chance d\'explosion à l\'impact', maxRank: 5, cost: 1, requires: ['se-crit'], spec: 1, x: 4, y: 3,
         value: r => pct(0.06 * r), apply: (s, r) => { s.explosiveChance += 0.06 * r; } },
       { id: 'se-d2', name: 'Charge creuse', desc: '+{v} dégâts d\'explosion', maxRank: 3, cost: 1, requires: ['se-d1'], spec: 1, x: 3, y: 4,
@@ -218,7 +237,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'se-d3', name: 'Cadence de siège', desc: '+{v} cadence de tir', maxRank: 3, cost: 1, requires: ['se-d1'], spec: 1, x: 4, y: 4,
         value: r => pct(0.06 * r), apply: (s, r) => { s.fireRate *= 1 + 0.06 * r; } },
       { id: 'se-d4', name: 'Chaîne de détonation', desc: 'Les ennemis éliminés explosent ({v} de leurs PV max)', maxRank: 1, cost: 3, requires: ['se-d2', 'se-d3'], spec: 1, x: 3.5, y: 5, keystone: true,
-        value: () => '35 %', apply: s => { s.killExplode += 0.35; } },
+        value: () => pctText(35), apply: s => { s.killExplode += 0.35; } },
       { id: 'se-b5', name: 'Égide', desc: '+{v} régénération du bouclier', maxRank: 3, cost: 1, requires: ['se-b4'], spec: 0, x: 0, y: 6.2, minLevel: 20,
         value: r => `${6 * r}/s`, apply: (s, r) => { s.shieldRegen += 6 * r; } },
       { id: 'se-b6', name: 'Contre-attaque', desc: '+{v} dégâts', maxRank: 3, cost: 1, requires: ['se-b4'], spec: 0, x: 1, y: 6.2, minLevel: 30,
@@ -274,7 +293,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'sp-l3', name: 'Évanescence', desc: '+{v} esquive', maxRank: 3, cost: 1, requires: ['sp-l1'], spec: 0, x: 0, y: 4,
         value: r => pct(0.05 * r), apply: (s, r) => { s.dodge += 0.05 * r; } },
       { id: 'sp-l4', name: 'Moisson', desc: 'Chaque élimination rend {v} de la recharge du saut', maxRank: 1, cost: 3, requires: ['sp-l2', 'sp-l3'], spec: 0, x: 0.5, y: 5, keystone: true,
-        value: () => '50 %', apply: s => { s.killResetCd += 0.5; } },
+        value: () => pctText(50), apply: s => { s.killResetCd += 0.5; } },
       { id: 'sp-t1', name: 'Canon allongé', desc: '+{v} dégâts des tirs à la tête', maxRank: 5, cost: 1, requires: ['sp-crit'], spec: 1, x: 4, y: 3,
         value: r => pct(0.2 * r), apply: (s, r) => { s.headshotMult += 0.2 * r; } },
       { id: 'sp-t2', name: 'Bobines rapides', desc: '+{v} cadence de tir', maxRank: 3, cost: 1, requires: ['sp-t1'], spec: 1, x: 3, y: 4,
@@ -405,7 +424,7 @@ export const CLASSES: ClassDef[] = [
       { id: 'ju-b3', name: 'Soif de métal', desc: '+{v} vol de vie au corps à corps', maxRank: 3, cost: 1, requires: ['ju-b1'], spec: 0, x: 0, y: 4,
         value: r => pct(0.04 * r), apply: (s, r) => { s.meleeLifesteal += 0.04 * r; } },
       { id: 'ju-b4', name: 'Broyeur', desc: '+{v} cadence de frappe, coups critiques +40 %', maxRank: 1, cost: 3, requires: ['ju-b2', 'ju-b3'], spec: 0, x: 0.5, y: 5, keystone: true,
-        value: () => '20 %', apply: s => { s.fireRate *= 1.2; s.critMult += 0.4; } },
+        value: () => pctText(20), apply: s => { s.fireRate *= 1.2; s.critMult += 0.4; } },
       { id: 'ju-f1', name: 'Plaques composites', desc: '+{v} armure', maxRank: 5, cost: 1, requires: ['ju-crit'], spec: 1, x: 4, y: 3,
         value: r => pct(0.03 * r), apply: (s, r) => { s.armor += 0.03 * r; } },
       { id: 'ju-f2', name: 'Recycleur sanguin', desc: '+{v} PV/s', maxRank: 3, cost: 1, requires: ['ju-f1'], spec: 1, x: 3, y: 4,
@@ -437,6 +456,73 @@ export const CLASSES: ClassDef[] = [
       ...trunkLate('ju'),
     ],
   },
+  {
+    id: 'commando',
+    name: 'Commando',
+    role: 'Assaut mobile en akimbo',
+    lore: 'Réplique imprimée « en urgence » pour les sas de la station : deux pistolets-mitrailleurs, aucune patience. Sa fiche de lignée tient en un mot : « Vite ».',
+    color: '#ff4d8d',
+    weapon: {
+      name: 'Jumeaux Rafale-2', kind: 'smg', akimbo: true, damage: 5.5, rpm: 1500, mag: 60, reload: 1.5,
+      spread: 0.03, range: 45, auto: true, recoil: 0.006, chain: 0, moveSlow: 0,
+      desc: 'Deux pistolets-mitrailleurs, un par main. Dispersion qui monte en tir prolongé ; clic droit : tir croisé.',
+    },
+    alt: { level: 12, weapon: {
+      name: 'Jumeaux Grondin-4', kind: 'smg', akimbo: true, damage: 9.5, rpm: 900, mag: 40, reload: 1.7,
+      spread: 0.022, range: 55, auto: true, recoil: 0.01, chain: 0, moveSlow: 0,
+      desc: 'Calibre plus lourd : cadence moindre, balles plus franches, dispersion plus sage.',
+    } },
+    ability: {
+      id: 'frenzy', name: 'Surrégime', cooldown: 14,
+      desc: 'Pendant 6 s : +40 % de cadence, +25 % de vitesse, aucune munition consommée (chargeurs pleins). Chaque élimination prolonge la fièvre.',
+    },
+    // mobile et fragile : tire en courant, glisse loin, saute haut
+    base: s => { s.maxHp = 110; s.armor = 0.04; s.regen = 0.4; s.moveSpeed = 7; s.critChance = 0.08; s.slideSpeed = 1.2; s.jumpMul = 1.1; s.runGun = 0.6; s.moveDamage = 0.1; s.frenzyKill = 0.3; },
+    specs: [
+      { name: 'Acrobate', desc: 'Glissades, sauts et tir en mouvement : plus on bouge, plus on frappe.', color: '#ff4d8d' },
+      { name: 'Tempête', desc: 'Cadence, chargeurs et Surrégime prolongé : un mur de plomb.', color: '#ffd24d' },
+    ],
+    tree: [
+      ...trunk('co', 'Culasses jumelées'),
+      { id: 'co-b1', name: 'Pieds légers', desc: '+{v} dégâts en glissade ou en l\'air', maxRank: 5, cost: 1, requires: ['co-crit'], spec: 0, x: 0, y: 3,
+        value: r => pct(0.05 * r), apply: (s, r) => { s.moveDamage += 0.05 * r; } },
+      { id: 'co-b2', name: 'Patin magnétique', desc: '+{v} vitesse de glissade', maxRank: 3, cost: 1, requires: ['co-b1'], spec: 0, x: 1, y: 4,
+        value: r => pct(0.07 * r), apply: (s, r) => { s.slideSpeed += 0.07 * r; } },
+      { id: 'co-b3', name: 'Ressorts', desc: '+{v} hauteur de saut', maxRank: 3, cost: 1, requires: ['co-b1'], spec: 0, x: 0, y: 4,
+        value: r => pct(0.05 * r), apply: (s, r) => { s.jumpMul += 0.05 * r; } },
+      { id: 'co-b4', name: 'Tourbillon', desc: 'Plus aucune dispersion due au déplacement, +20 % dégâts en glissade ou en l\'air', maxRank: 1, cost: 3, requires: ['co-b2', 'co-b3'], spec: 0, x: 0.5, y: 5, keystone: true,
+        value: () => '', apply: s => { s.runGun += 1; s.moveDamage += 0.2; } },
+      { id: 'co-d1', name: 'Culasses allégées', desc: '+{v} cadence de tir', maxRank: 5, cost: 1, requires: ['co-crit'], spec: 1, x: 4, y: 3,
+        value: r => pct(0.05 * r), apply: (s, r) => { s.fireRate *= 1 + 0.05 * r; } },
+      { id: 'co-d2', name: 'Chargeurs jumelés', desc: '+{v} munitions', maxRank: 3, cost: 1, requires: ['co-d1'], spec: 1, x: 3, y: 4,
+        value: r => pct(0.15 * r), apply: (s, r) => { s.magSize *= 1 + 0.15 * r; } },
+      { id: 'co-d3', name: 'Canons rayés', desc: '-{v} de dispersion en tir prolongé', maxRank: 3, cost: 1, requires: ['co-d1'], spec: 1, x: 4, y: 4,
+        value: r => pct(0.12 * r), apply: (s, r) => { s.bloom *= 1 - 0.12 * r; } },
+      { id: 'co-d4', name: 'Fusillade', desc: '{v} des tirs ne consomment pas de munition, +10 % cadence', maxRank: 1, cost: 3, requires: ['co-d2', 'co-d3'], spec: 1, x: 3.5, y: 5, keystone: true,
+        value: () => pctText(20), apply: s => { s.freeShot += 0.2; s.fireRate *= 1.1; } },
+      { id: 'co-b5', name: 'Esquive de combat', desc: '+{v} esquive', maxRank: 3, cost: 1, requires: ['co-b4'], spec: 0, x: 0, y: 6.2, minLevel: 20,
+        value: r => pct(0.03 * r), apply: (s, r) => { s.dodge += 0.03 * r; } },
+      { id: 'co-b6', name: 'Élan', desc: '+{v} vitesse', maxRank: 3, cost: 1, requires: ['co-b4'], spec: 0, x: 1, y: 6.2, minLevel: 30,
+        value: r => pct(0.04 * r), apply: (s, r) => { s.moveSpeed *= 1 + 0.04 * r; } },
+      { id: 'co-b7', name: 'Funambule', desc: '+25 % dégâts en glissade ou en l\'air, +8 % esquive', maxRank: 1, cost: 3, requires: ['co-b5', 'co-b6'], spec: 0, x: 0.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.moveDamage += 0.25; s.dodge += 0.08; } },
+      { id: 'co-d5', name: 'Rappel de gâchette', desc: '+{v} s de Surrégime par élimination', maxRank: 3, cost: 1, requires: ['co-d4'], spec: 1, x: 3, y: 6.2, minLevel: 20,
+        value: r => (0.15 * r).toFixed(2), apply: (s, r) => { s.frenzyKill += 0.15 * r; } },
+      { id: 'co-d6', name: 'Fièvre du plomb', desc: '+{v} PV par élimination', maxRank: 3, cost: 1, requires: ['co-d4'], spec: 1, x: 4, y: 6.2, minLevel: 30,
+        value: r => `${r}`, apply: (s, r) => { s.killHeal += r; } },
+      { id: 'co-d7', name: 'Pluie de plomb', desc: '+25 % cadence, +30 % munitions', maxRank: 1, cost: 3, requires: ['co-d5', 'co-d6'], spec: 1, x: 3.5, y: 7.4, minLevel: 40, keystone: true,
+        value: () => '', apply: s => { s.fireRate *= 1.25; s.magSize *= 1.3; } },
+      ...specLate('co', 0, 'co-b7',
+        { id: 'b8', name: 'Semelles aimantées', desc: '+{v} vitesse de glissade', value: r => pct(0.04 * r), apply: (s, r) => { s.slideSpeed += 0.04 * r; } },
+        { id: 'b9', name: 'Réflexes câblés', desc: '+{v} esquive', value: r => pct(0.02 * r), apply: (s, r) => { s.dodge += 0.02 * r; } },
+        { id: 'b10', name: 'Acrobate parfait', desc: '+30 % dégâts en glissade ou en l\'air, +10 % vitesse', apply: s => { s.moveDamage += 0.3; s.moveSpeed *= 1.1; } }),
+      ...specLate('co', 1, 'co-d7',
+        { id: 'd8', name: 'Gâchettes huilées', desc: '+{v} cadence de tir', value: r => pct(0.03 * r), apply: (s, r) => { s.fireRate *= 1 + 0.03 * r; } },
+        { id: 'd9', name: 'Bandoulières', desc: '+{v} munitions', value: r => pct(0.08 * r), apply: (s, r) => { s.magSize *= 1 + 0.08 * r; } },
+        { id: 'd10', name: 'Tempête parfaite', desc: '+10 % de tirs gratuits, +15 % puissance du Surrégime, +0,2 s par élimination', apply: s => { s.freeShot += 0.1; s.abilityPower *= 1.15; s.frenzyKill += 0.2; } }),
+      ...trunkLate('co'),
+    ],
+  },
 ];
 
 // Économie de points ×4 (4 points par niveau) puis prix +25 % : exactement 5 points par rang
@@ -454,9 +540,13 @@ export const ROTOR_GUN: WeaponDef = {
 export const classById = (id: ClassId) => CLASSES.find(c => c.id === id)!;
 
 /** Classe avec l'arme de départ choisie au hangar (si débloquée). */
-export function classWithLoadout(id: ClassId, level: number, loadout: 'base' | 'alt' | undefined): ClassDef {
+export function classWithLoadout(id: ClassId, level: number, loadout: 'base' | 'alt' | undefined, armory?: ArmorySave): ClassDef {
   const c = classById(id);
-  return loadout === 'alt' && level >= c.alt.level ? { ...c, weapon: c.alt.weapon } : c;
+  const alt = loadout === 'alt' && level >= c.alt.level;
+  const w = alt ? c.alt.weapon : c.weapon;
+  // v3.1 : pièces de l'armurerie montées sur cette arme
+  const fitted = applyFit(w, armory?.fit[`${id}:${alt ? 'alt' : 'base'}`]);
+  return fitted === c.weapon ? c : { ...c, weapon: fitted };
 }
 
 export const SPEC_LEVEL = 3;

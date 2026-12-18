@@ -1,6 +1,8 @@
+import { tr } from './i18n';
 import { DEFAULT_OUTFIT, LEGACY_OUTFIT, pieceById, type Outfit, type Slot } from '../data/outfits';
 import type { ClassId } from '../data/classes';
 import type { ZoneId } from '../data/zones';
+import type { ArmorySave } from '../data/weaponMods';
 import { TEST_MODE } from './features';
 
 // mode test (« ?test ») : sauvegarde à part, la vraie partie n'est jamais lue ni écrite
@@ -17,8 +19,8 @@ export interface ClassProgress {
 export type Action = 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'light' | 'pause';
 
 export const ACTION_LABELS: Record<Action, string> = {
-  forward: 'Avancer', back: 'Reculer', left: 'Gauche', right: 'Droite', jump: 'Sauter',
-  sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger', ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', light: 'Lampe', pause: 'Pause',
+  forward: tr('Avancer'), back: tr('Reculer'), left: tr('Gauche'), right: tr('Droite'), jump: tr('Sauter'),
+  sprint: tr('Sprint'), crouch: tr('Glissade'), reload: tr('Recharger'), ability: tr('Capacité'), grenade: tr('Grenade'), swap: tr('Changer d\'arme'), interact: tr('Interagir'), map: tr('Carte'), light: tr('Lampe'), pause: tr('Pause'),
 };
 
 export const DEFAULT_KEYS: Record<Action, string> = {
@@ -30,8 +32,8 @@ export const DEFAULT_KEYS: Record<Action, string> = {
 export type PadAction = 'fire' | 'aim' | 'jump' | 'sprint' | 'crouch' | 'reload' | 'ability' | 'grenade' | 'swap' | 'interact' | 'map' | 'light' | 'pause';
 
 export const PAD_LABELS: Record<PadAction, string> = {
-  fire: 'Tirer', aim: 'Viser à la mire', jump: 'Sauter', sprint: 'Sprint', crouch: 'Glissade', reload: 'Recharger',
-  ability: 'Capacité', grenade: 'Grenade', swap: 'Changer d\'arme', interact: 'Interagir', map: 'Carte', light: 'Lampe', pause: 'Pause',
+  fire: tr('Tirer'), aim: tr('Viser à la mire'), jump: tr('Sauter'), sprint: tr('Sprint'), crouch: tr('Glissade'), reload: tr('Recharger'),
+  ability: tr('Capacité'), grenade: tr('Grenade'), swap: tr('Changer d\'arme'), interact: tr('Interagir'), map: tr('Carte'), light: tr('Lampe'), pause: tr('Pause'),
 };
 
 /** Disposition « standard » (Xbox / PlayStation) : index des boutons de la Gamepad API. */
@@ -55,6 +57,8 @@ export interface Settings {
   invertY: boolean;
   shake: number; // 0..1
   reduceFlashes: boolean;
+  /** Parasites de l'interface liés à la contamination (absent = activés). */
+  hudGlitch?: boolean;
   visibleShots: boolean;
   aimAssist: number; // 0..1, tactile
   threats: boolean;
@@ -70,6 +74,9 @@ export interface Settings {
   autoFire: boolean; // tactile : tir automatique quand un ennemi est sous le réticule
   touchSens: number; // tactile : sensibilité du glisser
   musicVolume: number;
+  /** v3.1, étape 7 : doublage par les voix du navigateur. */
+  voiceOn?: boolean;
+  voiceVolume?: number;
   cosmetic: { weapon: string; hud: string };
 }
 
@@ -129,6 +136,8 @@ export interface MetaSave {
   story: StoryState;
   /** v3.0 : échantillons de Dérive pour le laboratoire (recherches dans story.flags « labo:<id> »). */
   samples?: number;
+  /** v3.1 : armurerie (pièces achetées, montage de chaque arme de classe). */
+  armory?: ArmorySave;
 }
 
 /** Avancement narratif. Les jalons de progression (hôtes vaincus, zones) se lisent ailleurs. */
@@ -204,7 +213,7 @@ function defaultMeta(): MetaSave {
   const cls = (): ClassProgress => ({ level: 1, xp: 0, ranks: {}, spec: -1 });
   return {
     v: 1,
-    classes: { sentinelle: cls(), spectre: cls(), ingenieur: cls(), juggernaut: cls() },
+    classes: { sentinelle: cls(), spectre: cls(), ingenieur: cls(), juggernaut: cls(), commando: cls() },
     artifacts: {},
     cores: 0,
     unlocked: ['station'],

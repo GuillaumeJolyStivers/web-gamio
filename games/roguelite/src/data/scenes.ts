@@ -20,7 +20,7 @@ export const SCENES: SceneDef[] = [
           t: 'par',
           steps: [
             { t: 'cam', to: { pos: at(-5, 2.2, 5), look: at(0, 1.4, 0), fov: 50 }, dur: 6, ease: 'lin' },
-            { t: 'say', who: 'varn', text: 'Réplique 47, vos constantes sont dans la norme. Les précédentes aussi l\'étaient.' },
+            { t: 'say', who: 'varn', text: 'Vos constantes sont dans la norme, Réplique. Celles des précédentes l\'étaient aussi.' },
           ],
         },
         { t: 'say', who: 'pell', text: 'Elle veut dire : bienvenue à bord. Enfin, à peu près.' },

@@ -12,6 +12,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 /** Intensité des néons ennemis hors attaque (1 = plein éclat, qui « bave » avec le bloom). */
 const GLOW_IDLE = 0.4;
 import type { ZoneDef } from '../data/zones';
+import { tr } from '../core/i18n';
 
 interface KindDef {
   hp: number;
@@ -106,7 +107,7 @@ export const AFFIXES: Record<Affix, { name: string; color: number; desc: string 
 
 
 /** R-0001, la Première : les quatre classes qu'elle rejoue tour à tour, et leurs schémas. */
-const ARSENAL: { name: string; color: string; patterns: BossPattern[] }[] = [
+export const ARSENAL: { name: string; color: string; patterns: BossPattern[] }[] = [
   { name: 'Sentinelle', color: '#7df9ff', patterns: ['burst', 'fan', 'burst', 'wall'] },
   { name: 'Spectre', color: '#ff2e88', patterns: ['snipe', 'dash', 'snipe', 'fan'] },
   { name: 'Ingénieur', color: '#ffae35', patterns: ['drones', 'homing', 'strike', 'homing'] },
@@ -115,7 +116,7 @@ const ARSENAL: { name: string; color: string; patterns: BossPattern[] }[] = [
 
 /**
  * Le Dr Sand (finale du Puits) : schémas par phase. 1 — les câbles (fouets, empalements, saisies, et
- * des attaques d'hôtes lues dans la Dérive) ; 2 — le contre-piratage ; 3 — l'Auditeur se réveille.
+ * des attaques d'hôtes lues dans la Dérive) ; 2 — le contre-piratage ; 3 — la part de l'Auditeur que Sand retenait tire sur ses liens.
  */
 const SAND_PATTERNS: BossPattern[][] = [
   ['whip', 'impale', 'grab', 'roots', 'whip', 'burst', 'impale'],
@@ -266,6 +267,8 @@ export class Enemy {
   hasLos = false;
   animT = Math.random() * 10;
   name: string;
+  /** Gardien de palier (renommé : le réseau transmet ce drapeau, pas le texte traduit). */
+  guardian = false;
   // boss
   phase = 0;
   pattern = 0;
@@ -354,7 +357,7 @@ export class Enemy {
     this.yaw = Math.random() * Math.PI * 2;
     this.attackT = kind === 'boss' ? 9 : 0.5 + Math.random() * this.def.cd;
     this.name = kind === 'boss' ? bossDef?.name ?? zone.boss : zone.enemies[kind] ?? kind;
-    if (elite && kind !== 'boss') this.name += ' (élite)';
+    if (elite && kind !== 'boss') this.name += tr(' (élite)');
     this.shotColor = new THREE.Color(kind === 'boss' ? bossDef?.color ?? zone.neon2 : zone.style === 'ruche' ? '#9dff3a' : zone.style === 'colonie' ? '#ff7b2e' : zone.style === 'cite' ? '#9fd4ff' : '#ff2e6a');
     if (bossDef?.id === 'premiere') this.shotColor.set(ARSENAL[0].color);
   }
@@ -1109,7 +1112,7 @@ export class Enemy {
         this.armT = 9 - this.phase * 2;
         this.model.variant?.(this.armK);
         this.shotColor.set(ARSENAL[this.armK].color);
-        ctx.announce?.(`R-0001 rejoue : ${ARSENAL[this.armK].name}`, ARSENAL[this.armK].color);
+        ctx.announce?.(tr('R-0001 rejoue : {name}', { name: ARSENAL[this.armK].name }), ARSENAL[this.armK].color);
       }
     }
     if (this.patternT > 0 || this.chargeT > 0) return;
@@ -1506,7 +1509,7 @@ export class Enemy {
   setAffix(a: Affix) {
     this.affix = a;
     const def = AFFIXES[a];
-    this.name = this.name.replace(' (élite)', '') + ` (élite · ${def.name})`;
+    this.name = this.name.replace(tr(' (élite)'), '') + tr(' (élite · {affix})', { affix: def.name });
     if (a === 'rapide') this.speed *= 1.4;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.04, 4, 24), new THREE.MeshBasicMaterial({ color: def.color }));
     ring.rotation.x = Math.PI / 2;

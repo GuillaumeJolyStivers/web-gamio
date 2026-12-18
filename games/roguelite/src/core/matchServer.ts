@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 // Client du serveur de mise en relation (games/roguelite/server) : salons à code court,
 // partie rapide, transport des codes WebRTC et relais de secours.
 // Le jeu reste en pair-à-pair : le serveur ne sert qu'à se trouver et à établir la liaison.
@@ -58,7 +59,7 @@ export class MatchServer {
       this.ws = ws;
       const t = window.setTimeout(() => {
         ws.close();
-        reject(new Error('Serveur injoignable'));
+        reject(new Error(tr('Serveur injoignable')));
       }, timeout);
       ws.onmessage = ev => {
         let m: SrvMsg;
@@ -77,7 +78,7 @@ export class MatchServer {
       };
       ws.onerror = () => {
         window.clearTimeout(t);
-        reject(new Error('Serveur injoignable'));
+        reject(new Error(tr('Serveur injoignable')));
       };
       ws.onclose = () => {
         window.clearTimeout(t);
@@ -106,12 +107,12 @@ export class MatchServer {
           resolve(m);
         } else if (m.t === 'error') {
           done();
-          reject(new Error(String(m.msg ?? 'Erreur du serveur')));
+          reject(new Error(String(m.msg ?? tr('Erreur du serveur'))));
         }
       });
       const t = window.setTimeout(() => {
         done();
-        reject(new Error('Pas de réponse du serveur'));
+        reject(new Error(tr('Pas de réponse du serveur')));
       }, timeout);
       const done = () => {
         off();

@@ -741,14 +741,184 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
 - [x] **Mise en ligne de la 3.0** : drapeau `v3` activé par défaut (`?off=v3` le coupe), version 3.0 sur
   l'écran titre. Vérifié sans paramètre : une sauvegarde 2.x qui a fini la Cité ouvre le Puits, sans erreur.
 
-### v3.1 — Retours de la 3.0 · *en attente des retours de jeu*
-Version courte de corrections, après des parties sur la 3.0. Points déjà relevés :
+### v3.1 — Retours de la 3.0 · *en cours (étape 1 faite)*
+Version courte de corrections, après des parties sur la 3.0.
+
+**Étapes (retours de l'utilisateur)**
+1. [x] **Lunettes et visée de précision** : la visée (clic droit ou bouton de visée) ne fonctionne pas avec le fusil
+   à rail du Spectre (Aiguille). Retour préliminaire, à reproduire puis corriger ; vérifier **toutes** les
+   lunettes et visées : armes de départ et alternatives des quatre classes, armes secondaires, souris,
+   tactile et manette.
+   *Fait* : cause trouvée : la lunette de l'Aiguille restait un petit disque noir à 22 cm de l'œil, le corps
+   du fusil masquait le bas de l'écran et on ne voyait jamais à travers. En visée, la vue passe désormais
+   dans l'optique (cercle plein écran, fils, point rouge, arme masquée, grossissement ×3,5, HUD visible).
+   Vérifié (Playwright, captures en visée) : les 12 armes (base et alternative des quatre classes, quatre
+   secondaires) ont leur réticule au centre ; les mires holographiques fonctionnent ; le Juggernaut (mêlée)
+   ne vise pas, comme prévu. Lunette testée à la souris et au bouton tactile ◎ (mobile), sortie au
+   rechargement, au changement d'arme et à la mort ; 0 erreur. La manette passe par la même commande.
+2. [x] **Personnalisation poussée des armes de classe** : des accessoires à monter sur chaque arme de classe
+   (viseur, canon, poignée, crosse, chargeur…), chacun avec ses avantages et ses défauts (ex. un canon plus
+   long inflige plus de dégâts mais ralentit la cadence). Chaque pièce change aussi l'arme visuellement
+   (vue subjective, vestiaire, avatar vu par les autres). **Modèles visuels des pièces délégués à des agents
+   Sonnet.**
+   *Fait* : onglet « Armurerie » du hangar (Berceau ou menu), 21 pièces (`data/weaponMods.ts`) : viseur,
+   canon, poignée, crosse, chargeur pour les armes à feu ; tête, manche, vérins pour la mêlée ; chacune avec
+   avantages et défauts (dégâts, cadence, chargeur, rechargement, dispersion, recul, portée, grossissement,
+   mise en visée, déplacement en visée). Achat en noyaux (450 à 1 600), une pièce sert à toute sa famille,
+   montage par arme ; fiche comparée à l'arme d'origine et aperçu 3D pivotant. Modèles 3D (agent Sonnet,
+   `game/weaponParts.ts`) sur les 8 armes de classe : canon long/court qui déplace la bouche, lunette qui
+   donne la vue dans l'optique, chargeurs animés au rechargement, manche qui change l'allonge en mêlée.
+   Deux défauts d'origine corrigés au passage : chargeur du Marteau-K qui flottait à côté de la carcasse,
+   hampe du marteau Ruine qui ne rejoignait pas la tête. Vérifié : 114 captures en visée (mire à moins de
+   2 px du centre pour chaque pièce et combinaisons), rechargements, armes sans pièce identiques à avant,
+   achat et montage dans l'interface, effets appliqués en partie, mobile. Les avatars vus en coopération
+   portent encore une arme générique : leurs vraies armes, pièces comprises, viennent avec l'étape 3.
+3. [x] **Animation poussée du maniement des armes et des personnages** : voir les personnages manier leurs armes.
+   En vue subjective, les mains de la Réplique sont visibles et manient l'arme (tir, recharge, changement
+   d'arme…), et le recul se ressent davantage. Ces mouvements se voient aussi sur les avatars en coopération.
+   *Fait* : mains et avant-bras sur chaque arme (pompe, poignée avant, poignée d'armurerie), recul à ressort
+   plus marqué, rechargement main gauche, mêlée, lancer de capacité, inspection ; akimbo (deux armes miroir).
+   Coop : gestes ajoutés au paquet d'état (`p[9..14]`, compatible avec un pair plus ancien), avatars qui
+   tirent, rechargent, frappent et lancent. Atelier : section « Maniement » (inspecter, allié factice).
+4. [x] **Révision du lore** : relire tout le lore (bible, codex, archives d'hôtes, échos, journaux, inscriptions,
+   scènes, dialogues, cartons) pour ne laisser aucune incohérence. Rapporter chaque point suspect à
+   l'utilisateur avec une proposition : le garder (une explication plausible existe, à rendre visible ou non)
+   ou le corriger. Aucune correction sans son accord.
+   *Rapport fait* (53 points : 15 incohérences franches, 17 points douteux, 9 questions ouvertes, 12 détails ;
+   aucune coquille de nom propre). 14 corrections de texte proposées, 16 points à garder en rendant
+   l'explication visible, 6 décisions structurantes (qui a fabriqué la Dérive, origine du signal, échelle
+   de temps et matricules, déblocage des notes de Pell, pilotes Titan, continuité après les fins).
+   **Corrections appliquées** (trois agents Sonnet, un par groupe de fichiers, puis relecture croisée) dans
+   les archives d'hôtes, le codex, les inscriptions, le programme Titan, le labo, les vignettes, les échos, les
+   journaux, les passages, les zones, la chronologie (entrées « L'organe », « La Corporation savait », « Le bien
+   commun », personnages Sand, Mara Ilunga, le Chantre, l'Auditeur, jalon du Puits), les scènes, la finale,
+   les répliques du Berceau et de Pell ; numéros des copies à partir de 0348, notes « — P. » après la séance
+   3, mur des pertes (« Répliques perdues »), lore de DESIGN.md réécrit.
+   **Décisions de l'utilisateur** :
+   - A1 : l'Auditeur a bien façonné la Dérive ; il s'en sert pour explorer et se répliquer à travers la galaxie et la vie qu'il rencontre. Il n'est pas spécialement belliqueux mais curieux. Il ne devient agressif (via la Dérive) que quand il sait que les sujets infectés comprennent ce qui leur arrive et essaient de le tuer.
+   - A9 : chaîne unique (battement de l'Auditeur → en-tête de la Dérive → berceuse copiée par les Bâtisseurs → chant décalé de Sand) ; deux phrases ajoutées.
+   - A12 : décaler les numéros (copies du joueur à partir de 0348) ; garder « six ans » ; remplacer seulement « trois cycles ».
+   - A13 : notes « — P. » visibles seulement après la séance 3 du labo.
+   - A2 : les deux — la Dérive devient hostile quand les colons comprennent et tentent de la détruire (règle A1), et Sand fait taire l'appel de détresse pour lui-même (« S'ils venaient, ils me prendraient »).
+   - A8 : changer les mots (Varn « maîtrisée » ; phase 3 « la part de l'Auditeur que Sand retenait tire sur ses liens »), mécanique inchangée.
+   - B1 : les pilotes Titan ont été immobilisés par la Dérive et se sont entièrement désagrégés : les Répliques imprimées sont prévues pour se désagréger dans la nature (pas de recyclage). → à vérifier avec la réplique de Pell « la Dérive n'y entend rien ».
+   - B10 : hors récit, assumé (le jeu continue comme avant la fin pour rejouer ; une phrase le dit à la fin) ; décision définitive à l'étape 6.
+   - A3, A4, A6, A7, A10, A14, D12 (Réplique 47) : les 7 corrections de texte appliquées telles que proposées.
+   - A5 : la colonie « n'émet plus depuis des mois » ; « La Corporation a longtemps cru parler à un homme ».
+   - A11 : adopter (les Bâtisseurs murent la Dérive dedans pour que ce qui écoute n'entende rien de plus).
+   - A15 : adopter (réplique de Pell « Normalement ça ne doit pas arriver. Ça arrive de plus en plus. »).
+   - B2–B9, B13–B17 : toutes les précisions adoptées telles que proposées.
+   - B11 : adopter (Mara du Puits = ce que l'Auditeur a gardé d'elle ; ligne de vie = câble descendu par le forage 7, coupé par Mara ; « automatisée » corrigé).
+   - B12 : « l'un des deux est de votre espèce ».
+   - Pell en armure (lien B1) : l'armure protège de l'infection mais pas d'une attaque ; à son âge, ses chances de survie en cas d'attaque seraient faibles. Réécrire sa réplique en ce sens (remplace « la Dérive n'y entend rien »).
+   - C1, C3, C5, C6 : adoptés (cuves du Berceau issues de fouilles bâtisseuses étudiées par la Corporation ; la Corporation savait et a envoyé Sand comme sonde, NX-7 financé d'avance ; « le contrat » lie la Corporation aux gouvernements, loi sur les entités imprimées ; TH4-0 = caisson bâtisseur repeint).
+   - C2 : un cycle = un jour standard (cohérent avec « six ans » gardé et « Cycle 4 120 » ≈ 11 ans de service).
+   - C4 : l'Auditeur meurt avec Sand dans « Le bien commun » (trop liés).
+   - C9 : l'autorité qui impose la Directive = le Conseil de la Charte (Charte des entités imprimées signée par les gouvernements) ; c'est lui que la fin secrète contactera.
+   - D1–D4, D6, D8, D9, D11 : adoptés ; D5, D7, D10 : rien à faire ; C7, C8 : couverts.
+5. [x] **Pell et l'armure Titan** : dès que la contamination du Berceau devient visible au-delà d'un certain stade
+   (seuil à fixer, proposition : stade 2, quand le givre organique gagne les grilles), Pell revêt d'un coup
+   une armure Titan complète (programme du Juggernaut) par-dessus une combinaison isolante. Quand les
+   contre-mesures du laboratoire (branche Quarantaine) sont assez avancées, il retire peu à peu le blindage
+   mais garde la couche isolante (proposition : une partie à Purge des conduits, une autre à Silence). Une
+   fois toutes les contre-mesures achetées (Confinement total), il retire tout et reprend sa tenue
+   d'origine. Répliques à écrire, relues avec la révision du lore de l'étape 4.
+   *Fait* (`game/npc/pell.ts`, deux lignes dans `berceau.ts` et `game.ts`) : quatre états de tenue (origine,
+   armure complète, sans jambières/épaulières/dos après Purge, sans casque/brassards/bottes après Silence),
+   seuil au stade brut 2, retour à l'origine à Confinement total ; répliques de changement (Pell, Varn,
+   Intendance) au réveil suivant. Vérifié : chaque état en plans large et serré, réveil et prologue avec
+   l'armure, aucune erreur console. À relire avec la révision du lore (point B1 : les pilotes Titan).
+6. [x] **Fin secrète : sauver Pell** : une troisième fin, cachée, qui permet de sauver Pell. Elle s'obtient en
+   mettant en place une antenne pirate pour contacter les autorités qui régulent la Corporation, et leur
+   révéler ses agissements avec la Dérive. Piste de départ retenue par l'utilisateur : la puce de Pell
+   « sauvegarde — au cas où » (vue dans son tiroir à la fin « Le bien commun »). Détails et conditions
+   d'accès à définir avec l'utilisateur au lancement de l'étape (cohérence à vérifier avec la révision du
+   lore de l'étape 4).
+   *Fait* (voir DESIGN.md, « La fin secrète ») : la puce de Pell se joue après la séance 3 du laboratoire ; trois
+   pièces d'antenne en run (parabole en Colonie, bobine en Ruche avec embuscade, cristal en Cité), quatre
+   fragments de la fréquence dans des inscriptions et des échos (Station, Colonie, Cité, Puits), mât monté au
+   fil des pièces dans la coursive du Berceau, console à cinq cadrans (clavier, tactile, manette), troisième
+   option à la finale (hôte ou vote en coopération), fin « La Charte » avec son prix (Sand reste sous garde,
+   le Conseil « conserve »), entrées de chronique, deux succès, raccourcis de l'atelier de test. Testé
+   (Playwright) : quête complète, fins existantes inchangées, finale en coopération (choix de l'hôte et vote à
+   trois), ancienne sauvegarde, 0 erreur.
+7. [x] **Doublage intégral** : toutes les répliques doublées (scènes, dialogues du Berceau, transmissions,
+   hôtes, Sand et le Cortex, Intendance, échos, retours de mort…), une voix par personnage. À trancher au
+   lancement : la source des voix (voix de synthèse générées à l'avance et livrées en fichiers audio, voix du
+   navigateur, ou enregistrements), le volume du doublage (aucune clé d'API dans le code ; viser moins de
+   20 Mo pour le jeu entier, soit des fichiers compressés et chargés à la demande), et les réglages (volume
+   des voix, sous-titres conservés).
+   *Décision* : voix de synthèse du navigateur, filtrée par personnage, dans la langue choisie (après l'étape 8).
+   *Fait* (`core/voice.ts`) : profil de voix par personnage, scènes, transmissions et échos doublés, musique
+   atténuée, options (activer, volume). Pas d'effet radio possible (la synthèse ne passe pas par Web Audio) ;
+   qualité selon l'appareil. À écouter en jeu (atelier : « Essayer les voix »).
+8. [x] **Localisation des textes** : rendre tous les textes traduisibles (interface, menus, HUD, codex, journaux,
+   échos, inscriptions, scènes, cartons…) et choisir la langue dans les options. À trancher au lancement :
+   les langues visées (proposition : anglais en premier), et le lien avec le doublage de l'étape 7 (voix en
+   français seulement avec sous-titres traduits, ou doublage par langue).
+   *Décision* : anglais, espagnol, allemand, italien et portugais, en plus du français.
+   *Fait* : 2 811 textes par langue (en, es, de, it, pt-BR), glossaires dans `src/i18n/glossary/`, sélecteur
+   dans les options et sur l'écran titre, langue du navigateur par défaut. Vérifié en jeu (titre, options,
+   run, finale) dans chaque langue. L'atelier de test reste en français (outil de développement).
+9. [x] **Amélioration du HUD** : contenu à préciser avec l'utilisateur au lancement (lisibilité, placement,
+   informations affichées, adaptation mobile, cohérence avec les accessoires d'armes de l'étape 2).
+   *Fait* (priorités : lisibilité, style, infos manquantes) : barres à traînée, alertes munitions, arcs de
+   dégâts, marqueurs touche/crit/élimination ; visière et parasites liés à la contamination (option pour
+   les couper) ; boussole d'objectifs, marqueurs d'élites, de butin et de coéquipiers ; deux jauges akimbo.
+10. [x] **Mouvement plus fluide** : le déplacement paraît encore un peu rigide ; viser un mouvement plus coulé, dans
+    l'esprit des FPS nerveux récents cités par l'utilisateur, **sans changer la vitesse de base** (jugée bonne).
+    Pistes à valider au lancement : inertie et accélération plus douces, glissade qui conserve l'élan et
+    s'enchaîne avec un saut, contrôle en l'air, escalade et franchissement des rebords (mantle), caméra qui
+    accompagne (inclinaison, oscillation). À vérifier : équilibrage (bot), tyroliennes, tactile et manette,
+    synchronisation en coopération.
+    *Fait* (`game/player.ts`) : démarrage et arrêt progressifs, élan conservé et contrôle en l'air, glissade à
+    frottement enchaînable avec un saut qui garde la vitesse, tolérances de saut, franchissement de rebord
+    animé (0,3 s), roulis/balancement/tassement de caméra liés aux secousses ; vitesses de base inchangées.
+    Mesures (Spectre, graine fixe) : slide-jump 14,7 → 10,1 avant, 15,5 constant après ; caisses franchies
+    32/39 → 39/39 ; aucune chute sous le sol ; bot sans régression. Pas de pente dans le jeu : « la glissade
+    se prolonge en pente » est remplacé par l'élan conservé à la réception.
+11. [x] **Nouvelle classe : le Commando** : cinquième classe, armée de deux pistolets-mitrailleurs tenus en akimbo
+    (une arme dans chaque main). À définir au lancement : capacité, arbre de compétences et spécialisations,
+    arme alternative, tenue et carrure au vestiaire, place dans le lore (origine, codex), équilibrage par
+    palier (bot), synchronisation en coopération. Liens : accessoires des deux armes (étape 2), maniement à
+    deux mains visible en vue subjective et sur l'avatar (étape 3), HUD des deux chargeurs (étape 9).
+    *Fait (logique ; le rendu des deux armes est fait par l'agent viewmodel/avatar)* : voir DESIGN.md, section
+    Classes. Jumeaux Rafale-2 (smg, akimbo, tir alterné), clic droit = tir croisé (pas de visée), capacité
+    Surrégime, spés Acrobate / Tempête (36 nœuds), armurerie sans viseur, tenue, succès. Bot station:10 :
+    boss en 84 s (Sentinelle 168 s), colonie:10 : 104-111 s (Sentinelle 87 s, Spectre 82 s).
+12. [x] **Musique bien plus dynamique** : des musiques qui réagissent davantage à l'action. Pistes à valider au
+    lancement : couches qui entrent et sortent selon l'intensité du combat (nombre d'ennemis, PV, élites),
+    montées et transitions calées sur la mesure, thèmes propres aux boss et à leurs phases, accents sur
+    l'onde du signal au Puits, tempo plus soutenu en combat, tout en gardant le choix des pistes en pause.
+    *Fait* : 5 niveaux (calme, tension, combat, intense, boss ×3 phases) en couches, changements sur la mesure,
+    risers, stingers (mort de boss, fin de vague, mort), filtre et battement de cœur à PV bas, variations
+    toutes les 4/8 mesures, caractère par zone. Atelier : forcer un niveau, état musical. À juger à l'oreille.
+13. [x] **Moteur de son : plus de coupures** : l'utilisateur a constaté des **pertes totales du son** pendant
+    certains affrontements. État actuel : tous les sons sont synthétisés à la volée (Web Audio), chaque tir
+    crée ses propres nœuds, puis tout (bruitages et musique) passe par un seul gain maître et un compresseur ;
+    seule une limite de répétition par type de son existe, sans plafond global. Pistes à vérifier en premier :
+    une valeur invalide (NaN) transmise à un son spatialisé, qui rend muette toute la chaîne de sortie jusqu'au
+    rechargement ; la saturation du moteur audio quand des dizaines de sons partent en même temps ; un
+    contexte audio suspendu. Correctifs envisagés : **canaux séparés** (armes, ennemis, impacts, voix,
+    musique, interface) avec chacun son volume, son plafond de voix simultanées et une priorité (les sons
+    lointains ou répétés cèdent la place), garde-fous sur les positions, et surveillance qui relance le son
+    s'il se coupe. Constaté par l'utilisateur **pendant le combat contre Sand** (finale du Puits : câbles,
+    piratage, signal accéléré, câbles de l'Auditeur) : reproduire d'abord là avec l'atelier de test (Puits,
+    étage 25, phases 1 à 3), puis sur d'autres combats chargés.
+    *Fait* : bus par catégorie, plafonds de voix et priorités, garde-fous contre les valeurs non finies,
+    surveillance et relance de la sortie, musique sans rattrapage après un blocage. Mesures : contre Sand,
+    300 → 73 à 89 sources audio actives au plus ; blocage de 10 s : 144 → 21 ; 1 200 sons en rafale tenus à
+    40 voix ; contexte suspendu, fermé ou NaN injecté : le son revient en moins de 2 s. Cause la plus
+    probable : saturation du moteur audio par des salves de sons et de notes de musique (l'hypothèse du NaN
+    qui verrouille le compresseur n'a pas pu être reproduite dans Chromium). Coupure réelle non reproduite :
+    à confirmer en jeu par l'utilisateur.
+
+**Points relevés pendant l'étape 6**
 - [ ] Sand : 223 s de combat pour la Sentinelle (cible 70–230 s pour la finale, 45–150 s ailleurs) : à revoir
   selon le ressenti en jeu.
 - [ ] Étage 4 du Puits : le Spectre encaisse ~1,6× sa réserve (PV + bouclier) ; il passe, mais de justesse.
 - [ ] Mesurer l'Auditeur avec la Sentinelle (non mesuré à l'étape 6).
 - [ ] Fluidité du Puits sur mobile (si besoin, reprendre E3 : pools d'ennemis et d'objets).
-- [ ] Retours de jeu de l'utilisateur (à compléter).
 - [x] **Atelier de test** (`?test`) : sauvegarde séparée, panneau F9 / 🧪 pour lancer n'importe quelle zone et
   n'importe quel étage équipé comme au palier, avancer l'histoire, jouer une scène, et en partie :
   invincible, dégâts ×10/×100, vitesse ×2/×4, téléportations, PV du boss, onde du signal, Sand à terre.

@@ -3,6 +3,8 @@ import type { Game } from './game';
 import { audio } from '../core/audio';
 import { saveMeta } from '../core/save';
 import { paintCard, type CardId } from './cards';
+import { tr } from '../core/i18n';
+import { voice } from '../core/voice';
 
 // Moteur de mise en scène (v2.0) : séquences scriptées jouées dans le moteur, caméra libre,
 // bandes noires, sous-titres des personnages non joueurs (les Répliques restent muettes).
@@ -45,12 +47,13 @@ export interface SceneDef {
 
 /** Couleur de nom par personnage. */
 const SPEAKERS: Record<string, { name: string; color: string }> = {
-  varn: { name: 'Superviseure Varn', color: '#9fb4d8' },
+  varn: { name: tr('Superviseure Varn'), color: '#9fb4d8' },
   pell: { name: 'Pell', color: '#ffc27a' },
-  intendance: { name: 'Intendance', color: '#7dffc4' },
+  intendance: { name: tr('Intendance'), color: '#7dffc4' },
   voix: { name: '???', color: '#b44dff' },
-  cortex: { name: 'Cortex (voix de Sand)', color: '#b8a0ff' },
-  sand: { name: 'Dr Aurèle Sand', color: '#b8a0ff' },
+  cortex: { name: tr('Cortex (voix de Sand)'), color: '#b8a0ff' },
+  sand: { name: tr('Dr Aurèle Sand'), color: '#b8a0ff' },
+  conseil: { name: tr('Conseil de la Charte'), color: '#7dffd0' },
 };
 
 interface Running {
@@ -83,7 +86,7 @@ export class Cinematics {
     this.root.id = 'cine';
     this.root.innerHTML = `<div class="bar top"></div><div class="bar bottom"></div><div class="cine-sub"></div>
       <div class="cine-card"><canvas></canvas><p></p></div>
-      <button class="cine-skip" type="button">Passer ›</button><div class="cine-fade"></div>`;
+      <button class="cine-skip" type="button">${tr('Passer ›')}</button><div class="cine-fade"></div>`;
     document.body.appendChild(this.root);
     this.sub = this.root.querySelector('.cine-sub')!;
     this.fadeEl = this.root.querySelector('.cine-fade')!;
@@ -128,6 +131,7 @@ export class Cinematics {
     const r = this.run;
     if (!r) return;
     for (let k = Math.max(0, r.index); k < r.steps.length; k++) this.runKept(r.steps[k], k === r.index);
+    voice.stop();
     this.finish(false);
   }
 
@@ -188,6 +192,7 @@ export class Cinematics {
         ctx.dur = s.dur ?? Math.min(7, 1.6 + s.text.length * 0.045);
         this.onSpeak?.(s.who);
         audio.play('ui', 0.25);
+        voice.say(s.who, s.text, 'scene');
         break;
       }
       case 'sfx':
@@ -242,7 +247,8 @@ export class Cinematics {
         return t >= s.dur;
       }
       case 'say':
-        if (t >= (ctx.dur as number)) {
+        // la voix a le dernier mot : on attend la fin de la réplique (sans dépasser 3× la durée prévue)
+        if (t >= (ctx.dur as number) && !(voice.busy() && t < (ctx.dur as number) * 3)) {
           this.sub.classList.remove('on');
           this.onSpeak?.(null);
           return true;

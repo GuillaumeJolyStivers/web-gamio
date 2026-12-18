@@ -1,8 +1,11 @@
 import type { Game } from './game';
+import { localizeDeep, tr } from '../core/i18n';
+import { saveMeta } from '../core/save';
 import type { CamPose, SceneDef, Step, Vec3 } from './cinematic';
 import { HUB_WAKE, hubRect } from './hub';
 import { PASSAGES, passageFrom } from '../data/passages';
 import { bossById } from '../data/bosses';
+import { ANTENNE_X, antenneZ } from './antenne';
 
 // Mises en scène narratives (v2.0, étape 6). Toutes les scènes sont passables (Échap) et
 // rejouables depuis les archives du Berceau. Les opérateurs ne parlent jamais : seuls Varn,
@@ -69,7 +72,7 @@ export const HOST_LINES: Record<string, [string, string][]> = {
   matrone: [['pell', 'Elle contenait de l\'ADN d\'opérateurs. Des copies d\'avant toi, Réplique.'], ['varn', 'Les pertes restent dans les marges prévues. Poursuivez.']],
   moretti: [['pell', 'Ilya Moretti. Il a touché le mur à mains nues, et la Dérive l\'a feuilleté comme un livre.'], ['varn', 'Son souvenir est archivé. Inutile de le relire.']],
   architecte: [['pell', 'Une bibliothèque vivante. Un glyphe par hôte. On est rangés quelque part, nous aussi.'], ['varn', 'Concentrez-vous sur l\'objectif.']],
-  voix: [['pell', 'Elle t\'a appelé par ton matricule. Ça m\'a glacé.'], ['varn', 'Elle imite ce qu\'elle a lu. Rien de plus.']],
+  voix: [['pell', 'Elle t\'a appelée par ton matricule. Ça m\'a glacé.'], ['varn', 'Elle imite ce qu\'elle a lu. Rien de plus.']],
   oeil: [['pell', 'Le puits descend plus loin que la croûte. Et l\'Œil ne nous regardait pas : il regardait vers le bas.'], ['varn', 'Notez-le. Et passez à la suite.']],
   breche: [['pell', '« Le mur sonnait creux. Derrière, il y avait des rues. » Une ville entière, sous nos pieds.'], ['varn', 'Toute découverte archéologique est la propriété du siège. Comme vous.']],
   veilleuse: [['pell', 'Elle rallumait des lampes pour personne. Je connais ça, moi : j\'imprime des gens pour personne.'], ['varn', 'Pell.']],
@@ -79,7 +82,7 @@ export const HOST_LINES: Record<string, [string, string][]> = {
   premiere: [['pell', 'La Première. Je l\'ai imprimée de mes mains. Elle n\'avait rien à quoi se raccrocher.'], ['varn', 'R-0001 est sortie du registre il y a six ans. Poursuivez.']],
   ilunga: [['pell', 'Le massacre n\'était pas une infection. C\'était une guerre, et les colons étaient le champ de bataille.'], ['varn', 'Ce carnet est classé. Il ne quitte pas le Berceau.']],
   chantre: [['pell', 'Une berceuse. Toute cette horreur pour une berceuse chantée à l\'envers.'], ['varn', 'Notez le décalage. La Corporation voudra le reproduire.']],
-  auditeur: [['pell', 'Il avait mal. Je ne sais pas quoi faire de ça.'], ['varn', 'La créature est neutralisée. L\'actif est à portée.']],
+  auditeur: [['pell', 'Il avait mal. Je ne sais pas quoi faire de ça.'], ['varn', 'La créature est maîtrisée. L\'actif est à portée.']],
 };
 
 // ---------------------------------------------------------------- scènes
@@ -166,7 +169,7 @@ const finale: SceneDef = {
 };
 
 const hostScenes: SceneDef[] = Object.entries(HOST_LINES).map(([id, lines]) => ({
-  id: `hote:${id}`, title: `Hôte vaincu — ${bossById(id)?.name ?? id}`, replayable: true,
+  id: `hote:${id}`, get title() { return tr('Hôte vaincu — {boss}', { boss: bossById(id)?.name ?? id }); }, replayable: true,
   steps: () => inBerceau(lines),
 }));
 
@@ -254,6 +257,8 @@ const finConsigne: SceneDef = {
     { t: 'card', id: 'titre', text: 'L\'ère des insectes', dur: 5 },
     { t: 'bars', on: false },
     { t: 'fade', to: 0, dur: 1.2 },
+    // hors récit : le Berceau reprend comme avant, pour rejouer
+    say('intendance', 'Cuve réinitialisée. Réplique suivante en cours d\'impression.'),
   ],
 };
 
@@ -265,7 +270,8 @@ const finBien: SceneDef = {
     { t: 'cam', to: tactSide, dur: 0.01 },
     { t: 'fade', to: 0, dur: 0.9 },
     // le givre a reculé des grilles, les néons sont stables (la contamination est levée)
-    { t: 'par', steps: [{ t: 'cam', to: tactWide, dur: 4.5, ease: 'doux' }, say('varn', 'Programme suspendu. Toutes les matrices seront effacées.')] },
+    { t: 'par', steps: [{ t: 'cam', to: tactWide, dur: 4.5, ease: 'doux' }, say('varn', 'Je vous ai laissé faire tant que j\'avais besoin de vous.')] },
+    { t: 'par', steps: [{ t: 'cam', to: tactSide, dur: 4.2, ease: 'doux' }, say('varn', 'Programme suspendu. Toutes les matrices seront effacées.')] },
     { t: 'par', steps: [{ t: 'cam', to: tactVarn, dur: 4.2, ease: 'doux' }, say('varn', 'Pell. 412 anomalies de matrice. Toutes à votre nom.')] },
     { t: 'par', steps: [{ t: 'cam', to: pellClose, dur: 4, ease: 'doux' }, say('pell', 'J\'ai toujours eu une belle écriture.')] },
     { t: 'fade', to: 1, dur: 1 },
@@ -274,7 +280,73 @@ const finBien: SceneDef = {
     card('tiroir', 'Le pupitre de Pell, éteint. Dans un tiroir, une puce étiquetée « sauvegarde — au cas où ».', 8),
     { t: 'bars', on: false },
     { t: 'fade', to: 0, dur: 1.2 },
+    // hors récit : le Berceau reprend comme avant, pour rejouer
+    say('intendance', 'Cuve réinitialisée. Réplique suivante en cours d\'impression.'),
   ],
 };
 
-export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, mission, ...laboScenes, finConsigne, finBien];
+// ---------------------------------------------------------------- v3.1, étape 6 : l'antenne pirate et la fin secrète
+
+const pellSide = cam([PELL[0] + 2.4, 1.9, PELL[2] - 3.1], [PELL[0], 1.3, PELL[2]], 40);
+const drawer = cam([PELL[0] - 2.1, 1.55, PELL[2] - 2.3], [PELL[0] - 0.1, 1.0, PELL[2] - 0.8], 38);
+const mast = cam([ANTENNE_X - 6, 2.6, antenneZ() + 7], [ANTENNE_X, 3, antenneZ()], 50);
+const mastHigh = cam([ANTENNE_X - 2, 1.9, antenneZ() + 4.4], [ANTENNE_X, 3.8, antenneZ()], 52);
+
+const punch: SceneDef = {
+  id: 'antenne:puce', title: 'La puce de Pell', replayable: true,
+  steps: () => [
+    { t: 'call', fn: g => {
+      g.meta.story.flags['antenne:quete'] = g.meta.story.flags['antenne:quete'] || Date.now();
+      saveMeta(g.meta);
+    }, keep: true },
+    ...inBerceau([
+      ['pell', 'Je t\'ai dit que j\'allais faire une bêtise. La voici.'],
+      ['pell', 'Tiroir du bas. « Sauvegarde — au cas où ». Tout ce que tu as lu en bas, plus des années d\'ordres du siège que Varn croit effacés.'],
+      ['pell', 'La Directive, tu te souviens ? Elle vient du Conseil de la Charte. Il reçoit les alertes sur un canal réservé. Le siège le brouille depuis le Berceau.'],
+      ['intendance', 'Rappel : toute émission non déclarée est interdite à bord.'],
+      ['pell', 'On ne déclare pas une antenne qu\'on construit avec des cailloux. Trois pièces : une parabole à Aube-Grise, une bobine dans la Ruche, un cristal de la Cité.'],
+      ['pell', 'Et le canal. Ceux qui ont essayé avant toi ont laissé des chiffres sur les murs et dans les échos. Note tout : la console de la coursive te servira de carnet.'],
+      ['pell', 'Je ne te demande pas de me sauver. Je te demande de ne pas être la seule à choisir, là-bas.'],
+    ], [pellClose, drawer, pellSide]),
+  ],
+};
+
+const finSecrete: SceneDef = {
+  id: 'fin:secrete', title: 'Fin — La Charte', replayable: true,
+  steps: () => [
+    { t: 'bars', on: true },
+    { t: 'fade', to: 1, dur: 0.3 },
+    { t: 'cam', to: tactWide, dur: 0.01 },
+    { t: 'fade', to: 0, dur: 0.9 },
+    { t: 'par', steps: [{ t: 'cam', to: tactVarn, dur: 4.6, ease: 'doux' }, say('varn', 'Le Conseil de la Charte a saisi le Berceau. Mes accès sont suspendus.')] },
+    { t: 'par', steps: [{ t: 'cam', to: tactSide, dur: 4.4, ease: 'doux' }, say('varn', 'Vous avez livré trente ans de travail à des juristes.')] },
+    { t: 'par', steps: [{ t: 'cam', to: pellClose, dur: 4, ease: 'doux' }, say('pell', 'Elle dit ça comme si c\'était une insulte.')] },
+    { t: 'par', steps: [{ t: 'cam', to: tactWide, dur: 4.4, ease: 'doux' }, say('intendance', 'Autorité extérieure reconnue. Programme Réplique suspendu, pour recensement.')] },
+    { t: 'fade', to: 1, dur: 1 },
+    card('agents', 'Des agents du Conseil de la Charte montent à bord. Ceux de la Corporation posent leurs armes.', 5.5),
+    { t: 'par', steps: [card('antenne', 'Sur la coursive, l\'antenne que personne n\'avait déclarée. Elle émet encore.', 7), say('pell', 'Les 412 anomalies de matrice sont des pièces à conviction, maintenant. Toutes à mon nom. J\'ai toujours eu une belle écriture.')] },
+    { t: 'par', steps: [card('charte', 'Thessa-IV est placée sous scellés. Au fond du puits, Sand reste sous garde, et chante.', 8), say('pell', 'Ils ont dit « protéger ». J\'ai relu la Charte. Le mot est « conserver ». Ça ne veut pas dire la même chose.')] },
+    { t: 'fade', to: 1, dur: 0.01 },
+    { t: 'cam', to: mast, dur: 0.01 },
+    { t: 'fade', to: 0, dur: 1.2 },
+    { t: 'par', steps: [{ t: 'cam', to: mastHigh, dur: 5, ease: 'doux' }, say('pell', 'Tu m\'as sorti d\'un tiroir, Réplique. Je ne sais pas encore ce qu\'on a gagné.')] },
+    { t: 'par', steps: [{ t: 'cam', to: pellClose, dur: 4.4, ease: 'doux' }, say('pell', 'La Dérive est toujours là. Le chant aussi. Mais quelqu\'un d\'autre écoute, maintenant. Et ce n\'est pas le siège.')] },
+    { t: 'bars', on: false },
+    { t: 'fade', to: 0, dur: 0.8 },
+    // hors récit : le Berceau reprend comme avant, pour rejouer
+    say('intendance', 'Cuve réinitialisée. Réplique suivante en cours d\'impression.'),
+  ],
+};
+
+export const STORY_SCENES: SceneDef[] = [prologue, titan, citeArrivee, ...hostScenes, ...passageScenes, finale, mission, ...laboScenes, finConsigne, finBien, punch, finSecrete];
+
+// Les étapes sont construites au lancement avec des répliques en littéral : on les traduit à ce moment
+// (les répliques des tableaux exportés — HOST_LINES, passages — le sont déjà, la seconde passe est sans effet).
+for (const sc of STORY_SCENES) {
+  const build = sc.steps;
+  sc.steps = g => {
+    const steps = build(g);
+    localizeDeep(steps);
+    return steps;
+  };
+}

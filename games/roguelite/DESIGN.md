@@ -1,20 +1,43 @@
 # NÉANT//PROTOCOLE — design
 
-**Pitch** : FPS roguelite incrémental en 3D low-poly néon. Un opérateur cybernétique
-est réimprimé à chaque mort pour nettoyer trois sites corrompus par la Dérive.
+**Pitch** : FPS roguelite incrémental en 3D low-poly néon. Une Réplique, copie imprimée d'un opérateur,
+est réimprimée à chaque mort pour descendre, zone après zone, jusqu'au fond du Puits de Thessa-IV.
 
 ## Lore
-La **Dérive** est une infection micro-organique. Ses colonies communiquent par **signaux
-électriques** : branchées sur un système nerveux, elles interceptent les influx, lisent la
-mémoire (souvenirs, compétences, codes d'accès) et contrôlent les pensées ; branchées sur un
-circuit, elles pilotent directement les machines. Elles agissent de concert, comme un seul
-réseau. C'est le premier contact de l'humanité avec cet organisme, et l'analyse révèle qu'il
-a été **fabriqué** : par qui, et dans quel but, reste inconnu.
-Chronologie découverte à rebours : forage 7 sur Thessa-IV (premier contact, Ilya
-Moretti) → colonie Aube-Grise (gouverneur Sato fait taire la colonie) → conteneur TH4-0
-envoyé à Kessler-9 → infection de l'équipage, puis d'IRIS, pilotée directement par
-impulsions avec les codes lus dans leur mémoire. Chaque opérateur tué transmet aussi son
-savoir : la réimpression nourrit la Dérive. Au fond du puits : la preuve d'une fabrication.
+(Canon validé avec l'utilisateur à la révision du lore de la v3.1 ; la bible fait foi pour le détail.)
+- **La Dérive** est une infection micro-organique dont les colonies communiquent par **signaux électriques** :
+  branchées sur un système nerveux, elles lisent la mémoire et contrôlent les pensées ; branchées sur un
+  circuit, elles pilotent les machines. Elle a été **fabriquée** : c'est l'organe que **l'Auditeur**, être
+  vivant venu d'ailleurs et enfoui sous Thessa-IV, a façonné pour explorer la galaxie et se répliquer à
+  travers la vie qu'il rencontre. L'Auditeur est curieux, pas belliqueux : il ne devient agressif (par la
+  Dérive) que lorsque ses hôtes comprennent ce qui leur arrive et cherchent à le tuer.
+- **Le signal de 64 impulsions** est le battement de l'Auditeur (64 coups puis un silence, son rythme de
+  sommeil) ; la Dérive s'en sert comme en-tête ; les Bâtisseurs l'ont copié pour l'endormir (la berceuse) ;
+  Sand le chante décalé d'un temps pour le tenir.
+- **Les Bâtisseurs**, il y a des siècles, ont muré leur Cité avec la Dérive dedans, pour que ce qui écoute
+  n'entende rien de plus du monde du dessus. La Corporation a étudié leurs fouilles avant la colonie : les
+  cuves du Berceau en viennent.
+- **La Corporation savait** : elle a financé l'interface neuronale NX-7 « en cas de contact » et envoyé le
+  Dr Aurèle Sand comme sonde. Au forage 7, Ilya Moretti touche la paroi à mains nues (premier contact) ; la
+  Dérive gagne la colonie Aube-Grise ; quand les colons comprennent et résistent, elle devient hostile ;
+  les rapports automatiques du bureau de Sato rassurent longtemps le siège, et Sand fait taire l'appel de détresse pour qu'on ne vienne pas le
+  prendre. La colonie n'émet plus depuis des mois. Le conteneur TH4-0 (un caisson bâtisseur repeint) gagne
+  Kessler-9 et l'infection prend l'équipage, puis IRIS.
+- **Sand**, lu par la Dérive, a lu en retour : avec son implant, il a contre-piraté l'Auditeur et le tient,
+  au prix de son corps devenu un super-Cortex au fond du Puits. La Corporation veut ce corps pour faire de
+  la Dérive une arme. L'Auditeur vaincu à l'étage 20 n'était que la part que Sand ne retenait pas.
+- **Les Répliques** sont imprimées dans les cuves du Berceau, numérotées par lignée (les copies du joueur
+  à partir de 0348 ; R-0001, la Première, est descendue il y a six ans) ; un cycle vaut un jour standard.
+  Imprimées, elles sont prévues pour se désagréger dans la nature : les pilotes Titan, immobilisés par la
+  Dérive dans leurs coques, ont disparu ainsi. Toute Réplique porte la **Directive d'action pour le bien
+  commun**, imposée par le **Conseil de la Charte** (Charte des entités imprimées signée par les
+  gouvernements) : elle ne choisit pas pour la Réplique, elle la force à regarder. **Varn**, cadre de la
+  Corporation, reste évasive pour ne pas l'activer ; **Pell** glisse en secret le codex dans chaque Réplique
+  (ses notes « — P. » apparaissent après la troisième séance du labo).
+- **Les fins** : « La consigne » (livrer le corps ; l'ère des insectes) ou « Le bien commun » (détruire le
+  corps ; l'Auditeur meurt avec Sand, Pell est emmené). Le jeu continue ensuite « comme avant » pour
+  rejouer, hors récit. Une **fin secrète** (« La Charte » : sauver Pell en alertant le Conseil de la
+  Charte par une antenne pirate) s'ajoute depuis l'étape 6 de la v3.1 : voir « La fin secrète » plus bas.
 
 ## Boss (hôtes de la Dérive)
 5 par zone, aux étages 5, 10, 15, 20, 25 puis en cycle. Présentation à l'entrée en
@@ -94,6 +117,25 @@ Les sauvegardes dont l'arbre dépasse le budget sont remboursées au chargement.
   lent, onde de choc au sol (rayon 2,6 m, épargne les volants). Capacité *Rotor de siège* :
   le gantelet se déploie en mitrailleuse rotative pendant 3 s (× puissance de capacité),
   la réponse aux ennemis volants. Clé de voûte *Inarrêtable* : ignore les projections.
+- **Commando** (v3.1 étape 11 ; deux pistolets-mitrailleurs en akimbo, Surrégime) : Acrobate / Tempête.
+  Assaut mobile : 110 PV, 4 % d'armure, 0,4 PV/s, vitesse 7 (avant bonus général), 8 % de critique.
+  Arme de départ *Jumeaux Rafale-2* (`kind: 'smg'`, `akimbo: true`) : 5,5 dégâts, 1 500 coups/min cumulés
+  (une balle par main, tir alterné droite/gauche), 60 munitions au total (deux chargeurs de 30), rechargement
+  1,5 s, dispersion 0,03 qui monte en tir prolongé (jusqu'à ×3,2 du réglage de l'arme, retombe en ~0,5 s).
+  Arme alternative (niv. 12) : *Jumeaux Grondin-4*, 9,5 dégâts, 900 coups/min, 40 munitions, plus sage.
+  **Pas de visée à la mire** : le clic droit (ou le bouton de visée tactile / gâchette de manette) passe en
+  **tir croisé** : les deux armes tirent ensemble, dispersion ×0,55, même cadence cumulée, déplacement
+  −20 % pendant le tir. Mobilité : tir en courant avec seulement 40 % de la pénalité de dispersion de
+  déplacement (`runGun`), glissade plus longue (+20 %), saut plus haut (+10 %), +10 % de dégâts en glissade
+  ou en l'air (`moveDamage`). Capacité *Surrégime* (14 s) : 6 s de cadence +40 %, vitesse +25 %, chargeurs
+  pleins et aucune munition consommée ; chaque élimination ajoute 0,3 s (plafond 12 s). Spé *Acrobate* :
+  dégâts en mouvement, glissade, saut, esquive (clés de voûte Tourbillon, Funambule, Acrobate parfait) ;
+  spé *Tempête* : cadence, chargeurs, dispersion, tirs gratuits, Surrégime prolongé (Fusillade, Pluie de
+  plomb, Tempête parfaite). Armurerie : mêmes pièces que les armes à feu sauf le viseur (pas de visée) ;
+  le montage s'applique aux deux armes. Tenue d'origine : casque de brèche à crête, harnais de brèche
+  rose vif ; équipements débloqués aux étages 5, 10, 20 avec la classe. Succès « Deux mains, zéro pause ».
+  Toujours disponible dès le début (comme les autres classes).
+  Lore : Réplique imprimée en urgence pour les sas de la station, fiche de lignée « Vite ».
 
 ## Opérateurs et personnages (v2.0)
 Modèle d'opérateur articulé (`game/avatar.ts`) : squelette complet, volumes biseautés low-poly, usure
@@ -104,6 +146,45 @@ contrat `game/npc/types.ts` (routine d'ambiance, regard vers l'opérateur, parol
 sous-titres des scènes). Outils partagés : `game/lowpoly.ts`.
 La Superviseure Varn (visage retenu : mèche grise, fines lunettes) apparaît en projection : visage
 plein et lisible de face, arrière de la tête presque transparent, corps en hologramme plus discret.
+
+## Armurerie (v3.1, `data/weaponMods.ts`)
+Onglet « Armurerie » du hangar (poste Hangar du Berceau, ou Hangar du menu) : des accessoires pour les huit
+armes de classe (arme de départ et arme alternative de chaque classe ; pas les armes secondaires).
+- **Emplacements** : armes à feu : viseur, canon, poignée, crosse, chargeur ; mêlée (Juggernaut) : tête de
+  frappe, manche, vérins. Chaque emplacement reçoit la pièce d'origine (aucun effet) ou un accessoire.
+- **Avantages et défauts** (multiplicateurs, cumulés, jamais sous 20 % de l'arme d'origine) :
+
+  | Pièce | Avantages | Défauts |
+  | --- | --- | --- |
+  | Point rouge compact | mise en visée +35 % | grossissement −45 % |
+  | Mire holographique | (remplace une lunette) | — |
+  | Lunette ×3,5 | vue dans la lunette, dispersion −15 % | mise en visée −35 %, déplacement en visée −20 % |
+  | Canon long | dégâts +15 %, portée +25 % | cadence −12 %, mise en visée −10 % |
+  | Canon court | cadence +12 %, mise en visée +15 % | dégâts −8 %, dispersion +20 %, portée −15 % |
+  | Frein de bouche | recul −35 %, dispersion −10 % | dégâts −5 % |
+  | Poignée verticale | recul −25 % | mise en visée −10 % |
+  | Poignée d'angle | mise en visée +25 % | recul +8 % |
+  | Stabilisateur | dispersion −30 % | déplacement en visée −15 % |
+  | Crosse lourde | recul −30 % | mise en visée −12 %, déplacement en visée −8 % |
+  | Crosse squelette | mise en visée +20 %, déplacement en visée +15 % | recul +15 % |
+  | Crosse repliée | mise en visée +30 %, déplacement en visée +20 % | dispersion +25 %, recul +20 % |
+  | Chargeur étendu | chargeur +40 % | rechargement +20 % |
+  | Chargeur à languette | rechargement −30 % | chargeur −15 % |
+  | Chargeur tambour | chargeur +100 % | rechargement +45 %, mise en visée −15 %, déplacement en visée −5 % |
+  | Tête lestée | dégâts +22 % | vitesse de frappe −15 % |
+  | Arêtes tranchantes | vitesse de frappe +15 % | dégâts −10 % |
+  | Manche allongé | allonge +30 % | vitesse de frappe −8 % |
+  | Manche court | vitesse de frappe +12 % | allonge −15 % |
+  | Vérins renforcés | dégâts +12 % | vitesse de frappe −6 % |
+  | Vérins à détente rapide | vitesse de frappe +18 % | dégâts −4 % |
+- **Achat** en noyaux (450 à 1 600) ; une pièce achetée sert à toutes les armes de sa famille (armes à feu ou
+  mêlée), chaque arme garde son montage (`meta.armory` : pièces possédées, montage par arme).
+- **Fiche** : valeurs de l'arme montée et écart avec l'arme d'origine (vert : mieux, rouge : moins bien),
+  pastilles d'effets sur chaque pièce, aperçu 3D de l'arme montée qu'on fait pivoter.
+- **À l'écran** : chaque pièce change le modèle de l'arme en vue subjective (`game/weaponParts.ts`) ; la mire
+  suit le viseur monté (une lunette donne la vue dans l'optique). Les avatars vus par les autres joueurs
+  portent encore une arme générique : leurs armes réelles, pièces comprises, arrivent avec l'étape 3.
+- Atelier de test : « Toutes les pièces d'armes ».
 
 ## Vestiaire
 Écran dédié (titre → Vestiaire) avec aperçu 3D pivotant. Tenue propre à chaque classe,
@@ -149,6 +230,31 @@ enregistrée ne contient jamais de pièce non possédée.
   taille des boutons modifiables (Options → Commandes tactiles).
 - Manette (API Gamepad, disposition standard) : sticks, gâchettes tir/visée, actions
   remappables, navigation des menus au pad, vibrations.
+- **Mouvement (v3.1)** : coulé, vitesses inchangées (marche, sprint ×1,45). Au sol, démarrage et arrêt
+  progressifs (≈ 0,1 s), demi-tour plus vif, on longe les murs. En l'air, l'élan est conservé et la
+  trajectoire s'infléchit (40 m/s²) ; sans commande, la vitesse ne baisse que de 15 %/s. Glissade (sprint +
+  C) à 1,9× la vitesse de base (plafond 2,1×), qui conserve l'élan, s'infléchit à gauche/droite et dure
+  jusqu'à 1,1 s ; recul 0,9 s. Sauter en glissade garde toute la vitesse (slide-jump) ; une glissade
+  demandée juste avant l'atterrissage part à la réception. Saut tolérant (0,1 s après un rebord, 0,12 s
+  avant l'atterrissage). Rebords : en sautant contre une caisse, on se hisse dessus en 0,3 s et on repart
+  avec 80 % de l'élan, dans la direction où l'on pousse. Caméra : roulis (1,7° en marche, 3° en
+  glissade), balancement de marche, tassement à la réception, liés à l'option « Secousses » (0 = aucun)
+  et atténués à la mire. Réglages en tête de `game/player.ts`.
+
+## Interface / HUD (v3.1, étape 9 ; `ui/hud.ts`, `ui/hudfx.ts`, `ui/hudmarks.ts`)
+
+DOM + CSS uniquement ; le HUD n'écrit dans le DOM que lorsqu'une valeur change (barres en `scaleX`, animations en `transform` / `opacity`, flashs en Web Animations), donc aucune réécriture de mise en page par image.
+
+- **Habillage « visière de la réplique »** : coins de visière aux couleurs d'accent, lignes de balayage très légères, bande de balayage lente, animation d'apparition au lancement d'une partie (`#hud.boot`).
+- **Lisibilité en combat** :
+  - PV : segments de 10 %, traînée claire de perte récente (maintenue 0,45 s puis résorbée), barre et vignette qui clignotent sous 30 % (plus vite sous 15 %) ; bouclier avec traînée, éclat quand il casse et valeur chiffrée ;
+  - munitions : chargeur / réserve, rouge sous 25 %, clignotement à vide, messages « CHARGEUR BAS », « RECHARGER ! », « RÉSERVE VIDE », barre de rechargement qui se remplit, grenades en anneaux ; capacité : anneau de recharge, secondes restantes, éclat quand elle est prête ;
+  - **akimbo (Commando)** : `WeaponDef.akimbo` → deux jauges G / D (chaque main = la moitié du total, la main droite prend l'éventuel tir impair) ; le grand nombre reste le total des deux chargeurs ;
+  - dégâts : jusqu'à 6 arcs directionnels autour du réticule (taille et durée selon les dégâts, un arc existant dans la même direction est relancé) ; marqueurs de touche (blanc), critique (jaune, plus long, anneau) et élimination (rouge, croix épaisse, anneau qui s'étend).
+- **Boussole** (haut, centre ; sur mobile, pleine largeur à gauche de la mini-carte) : cap en degrés, N/E/S/O, repères pour la sortie (grisée tant que le boss vit), l'hôte, la cible marquée, les câbles de Sand, boutique / défi / autel / terminal / téléporteur découverts, coéquipiers ; hors champ le repère reste collé au bord, estompé.
+- **Marqueurs dans le monde** (`HudMarks`, lecture seule sur le jeu) : élites et boss (flèche sur un ovale autour du réticule quand ils sont hors écran), butin proche (13 m : arme, artefact, données, noyau, soin si PV < 60 %), coéquipiers (nom, distance, PV, « À TERRE » clignotant). L'ovale évite les coins (boutons tactiles, mini-carte). Sélection 4 fois par seconde, positions à chaque image.
+- **Contamination** : les paliers du Berceau (`contaminationStage`) règlent le niveau de parasites de l'interface (0 / 0,22 / 0,5 / 0,85) : à bas niveau un tremblement rare de quelques blocs, à haut niveau bandes de parasites, décalage chromatique du texte, texte altéré un instant, coins qui scintillent. Coupé par l'option « Parasites de l'interface (contamination) » (`settings.hudGlitch`), par « Réduire les flashs » ou par `prefers-reduced-motion` (le clignotement PV bas devient statique dans ces cas).
+- **Atelier de test** (section « HUD ») : contamination forcée 0 / 50 / 100 % ou automatique, dégâts directionnels, PV bas / critiques, marqueurs de touche, coéquipiers factices (`HudMarks.fake`).
 
 ## Coopération
 - 2 à 4 joueurs, hébergée par un joueur, en WebRTC pair-à-pair. Menu Coopération (v2.1) :
@@ -171,8 +277,12 @@ enregistrée ne contient jamais de pièce non possédée.
   la cuve de son Berceau (comme en solo).
 - Un joueur sur l'ascenseur fait descendre tout le groupe. Hôte perdu → l'invité continue seul.
 - **Visée à la mire** : chaque arme porte une mire holographique. À la mire : zoom (×1,5 ;
-  ×2 au fusil à rail, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,
+  ×2 à l'Écho, faible au pompe et à la mitrailleuse), dispersion −65 %, recul −40 %,
   déplacement −35 %, sensibilité réduite d'autant que le zoom ; incompatible avec le sprint.
+- **Lunette** (v3.1, fusil à rail Aiguille du Spectre, `hasScope` du modèle d'arme) : en fin de visée,
+  la vue passe dans l'optique : cercle plein écran, fils fins et point rouge au centre, arme masquée,
+  grossissement ×3,5 (sensibilité réduite d'autant) ; le HUD reste visible. On en sort au rechargement,
+  au changement d'arme, en pause de scène et à la mort. Souris, tactile (◎) et manette.
 
 ## Direction artistique
 Low-poly sombre + néons, façon PS1 « léger » : textures en gros pixels nets (canvas
@@ -250,9 +360,9 @@ sauf les **réfectoires, cantines et salles de contrôle**, lieux du massacre.
 Tier 3, Three.js + Vite. Niveau en grille (collisions cercle/grille, raycast DDA pour le
 tir), murs en InstancedMesh, pool de lumières ponctuelles, bloom optionnel (qualité).
 SFX synthétisés en WebAudio. Tout est procédural, aucun asset externe.
-Musique dynamique : une piste calme (exploration) et une piste énergique (techno,
-darksynth) jouent en continu ; le jeu passe de l'une à l'autre en temps réel (fondu de volume
-et de filtre, piste de combat transposée dans la tonalité de la piste calme). Le menu pause
+Musique adaptative (voir « Musique adaptative ») : une piste calme et une piste énergique (techno,
+darksynth) jouent en continu ; cinq niveaux d'intensité, transitions sur la mesure, couches et
+variations, stingers (piste de combat transposée dans la tonalité de la piste calme). Le menu pause
 permet de choisir chacune des deux (ou la rotation automatique par zone). 10 pistes : Orbite
 basse, Les hôtes, Néon liquide, Veille, Brume de rouille / Nuit de Kessler, Impulsion,
 Surcharge, Dérive, Course contre l'hôte (boss). Sauvegardes versionnées (schéma, migrations, copie de secours).
@@ -321,6 +431,87 @@ accepté par les tests. Version affichée sur l'écran titre (`GAME_VERSION`).
   automatique et scène de passage (`data/passages.ts`), drapeaux `zone:<id>:fin`. Règle appliquée à
   toutes les zones sauf la Station, y compris aux anciennes sauvegardes (refermées au chargement si la
   zone précédente n'a pas été terminée ; avis sur l'écran titre).
+
+## Pell et l'armure Titan (v3.1, `game/npc/pell.ts`)
+La tenue de Pell suit la contamination du Berceau (`pellOutfit`, états 0 à 3, testés à chaque réveil) :
+- dès que le stade brut atteint 2 (après la Ruche, avant tout recul du labo), il revêt d'un coup une armure
+  Titan récupérée à la soute 4 (coque pleine, aucun réseau embarqué : « la Dérive n'y entend rien »), rouille
+  écaillée, pochoir « T-07 », casque à visière ambrée, par-dessus une combinaison isolante gris-vert ;
+- la branche Quarantaine du labo la lui fait retirer par morceaux : « Purge des conduits » (jambières,
+  épaulières, bloc dorsal), puis « Silence » (casque, brassards, bottes) ; plastron et gantelets restent sur
+  la combinaison isolante ;
+- « Confinement total » (toutes les contre-mesures) : il reprend sa tenue d'origine ; « Le bien commun » aussi.
+Chaque changement est annoncé une fois au réveil suivant par quelques répliques (Pell, Varn, Intendance ;
+drapeau `pell:tenue`). Atelier de test : quatre préréglages « Pell : … ».
+
+## Moteur de son (v3.1, `core/audio.ts`, `core/music.ts`)
+- Chaîne : voix → bus de catégorie (armes, ennemis, impacts, interface, monde, voix, musique) → gain maître →
+  compresseur → analyseur → sortie. Chaque son est une voix qu'on peut couper. Plafonds : 40 voix au total
+  (12 impacts, 10 armes, 10 ennemis, 8 interface, 8 monde, 4 voix) et 6 par type de son par défaut.
+- Saturation : on abandonne d'abord les sons peu prioritaires (priorité du son moins la distance / 20) ; les
+  sons du joueur (blessure, armes, interface) passent avant ceux des ennemis ; rien au-delà de 90 m.
+- Garde-fous : aucune valeur non finie (volume, position, auditeur) n'entre dans le graphe ; `play()` ne
+  lance jamais d'exception vers le jeu.
+- Surveillance toutes les 250 ms : contexte suspendu repris, compresseur ou bus remplacé en cas de NaN ou
+  de sortie muette, contexte reconstruit s'il est fermé ou figé, musique relancée si elle disparaît. La
+  musique saute les pas manqués après un blocage au lieu de les rattraper (onglet caché : 1,3 s d'avance).
+- Le bus « voix » est prêt pour le doublage (étape 7). Diagnostic : `__audio.snapshot()` ; atelier de test :
+  « État du son », « Simuler une coupure ».
+
+### Musique adaptative (v3.1, étape 12, `core/music.ts`)
+- **Cinq niveaux** : 0 calme · 1 tension · 2 combat · 3 intense · 4 boss (phase 1, 2 à 65 %, 3 à 32 %).
+  Chaque niveau règle cinq couches (nappe, basse, batterie, arpège, lead) et la densité des motifs. Deux pistes
+  tournent en permanence (calme : niveaux 0-1 ; combat : niveaux 2-4), la seconde transposée dans la tonalité de la première.
+- **Déclencheurs** (`music.feed()`, appelé à chaque image par `game.ts`) : tension = ennemi éveillé à moins de 45 m
+  ou ennemi endormi à moins de 16 m ; combat = au moins un ennemi éveillé en vue à moins de 26 m (ou 3 en alerte) ;
+  intense = 5 ennemis en vue, ou 3 avec PV < 40 %, ou 2 élites/lourds + 2 en vue, ou 9 en alerte ; boss = boss éveillé.
+  Un niveau est maintenu après la menace (tension 3,5 s, combat 4,5 s, intense 7 s) pour éviter les va-et-vient.
+- **Transitions quantifiées** : le changement est appliqué à la prochaine mesure de la piste concernée (au prochain
+  temps pour les montées urgentes : boss, saut calme → intense, changement de phase), jamais au-delà de 3,2 s.
+  Une montée est annoncée par un riser (bruit filtré + glissando, roulement de caisse claire vers l'intense) et marquée
+  par une cymbale et un impact grave ; les phases du boss accélèrent le tempo (+3,5 %, +7 %) et ajoutent hats, galop de caisse claire, lead doublé.
+- **Variations** (déterministes par piste et graine) : ghost notes et grosse caisse supplémentaires, ghost hats en
+  doubles-croches, petit fill toutes les 4 mesures, grand break (roulement, silence, retour cymbale) toutes les 8,
+  basse mobile (pulsation en croches, notes de passage, sauts d'octave), arpège qui monte à la seconde moitié, se lit à
+  l'envers avant le break et se remplit en intense, lead de 2 mesures qui se transforme toutes les 4 mesures, filtre qui
+  s'ouvre sur 6 mesures puis se ferme sur 2, pompage de la grosse caisse (nappe, basse, un peu l'arpège et le lead).
+- **Zones** : station = nette, techno ; colonie = swing, basse très mobile ; ruche = roulements de charleston, tempo +2 % ;
+  cité = rituel, arpèges aux cloches (octave haute), peu de fills ; puits = lourd, swing léger, tempo +3 %.
+- **Coupures** : mort d'un boss = silence (≈1,7 s), impact, retour au calme et accord de soulagement ; fin de vague de défi
+  ou fin d'un combat de plus de 5 s = cymbale + petite phrase ascendante ; mort du joueur = le son s'étouffe ;
+  PV < 30 % = filtre global qui se ferme et battement de cœur sous la musique.
+- **Légèreté** : environ 8 sources audio en exploration, 25 à 30 en boss, hors effets ; elles sont créées à la note,
+  pas de fichier audio ; mode allégé sur écran tactile (une seule oscillation de nappe, pas de vibrato, pas de ghost hats).
+  Les effets de jeu n'en sont pas affectés (plafonds du bus de la musique inchangés, aucune voix refusée en combat de boss).
+- Atelier de test (section Son) : forcer calme / tension / combat / intense / boss (3 phases), retour en automatique,
+  état musical courant, stingers de boss et de vague. `__music.describe()`, `__music.renderOffline({...})` (rendu hors ligne).
+
+## Langues et doublage (v3.1, étapes 8 et 7)
+
+**Localisation** (`core/i18n.ts`, `boot.ts`, `i18n/`) : français (langue source, écrit dans le code), anglais,
+espagnol, allemand, italien, portugais (Brésil).
+- Un dictionnaire par langue `i18n/<langue>.json` : « texte français exact → traduction ». `boot.ts` le charge
+  avant d'évaluer le jeu ; changer de langue (options ou coin de l'écran titre) enregistre
+  `web-gamio:roguelite:lang` et recharge la page. `?lang=xx` force une langue. Par défaut : la langue du navigateur.
+- Données exportées (classes, boss, codex, échos…) : traduites sur place au démarrage (`localizeDeep`, liste des
+  modules dans `i18n/targets.ts`, champs techniques sautés, énumérations ignorées). Page : `localizeDom`.
+  Interface et textes composés : `tr('Étage {n}', { n })`, toujours avec un littéral. Scènes : étapes traduites
+  au moment de jouer.
+- Nombres : `core/fmt.ts` (`pctText`, `decimal`) selon la langue.
+- Coop : aucun texte traduit sur le réseau (ids seulement), chaque joueur voit sa langue.
+- Outils : `node tools/i18n-extract.mjs` (serveur local requis) écrit `i18n/source.json` et
+  `i18n/todo/<langue>.json` (textes manquants) ; `--merge` fusionne ; `node tools/i18n-check.mjs i18n/<l>.json`
+  vérifie variables `{x}` et balises. Glossaires dans `i18n/glossary/`. Un texte sans traduction s'affiche en français.
+
+**Doublage** (`core/voice.ts`) : voix de synthèse du navigateur (Web Speech API), dans la langue choisie, sans
+fichier ni clé. Profil par personnage (genre préféré, hauteur, débit) : Pell grave et lent, Varn sèche,
+l'Intendance et IRIS synthétiques, Sand et le Cortex très graves, le Conseil posé, la « voix » et l'Auditeur
+presque inhumains ; les autres (échos, journaux) reçoivent un profil stable tiré de leur nom. Voix « Natural » /
+« Online » préférées quand l'appareil en a. Priorités : scène > écho > radio (une radio en attente au plus).
+Les cinématiques attendent la fin de la réplique (au plus 3× la durée prévue). La musique est atténuée pendant
+une voix. Limite : la synthèse du navigateur ne passe pas par Web Audio (pas d'effet radio), et la qualité
+dépend du système ; sans voix installée, seuls les sous-titres restent. Options : voix activées, volume.
+Atelier : « Voix : distribution », « Essayer les voix ».
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
@@ -462,6 +653,39 @@ en ligne) :
       bloque pas le vote. L'hôte crée les câbles de l'Auditeur et les drones du piratage ; chaque joueur
       subit le brouillage sur son propre équipement (et son propre Accord l'en protège). Tous jouent la fin
       décidée et se réveillent dans leur Berceau.
+  - **La fin secrète** (v3.1, étape 6 ; `game/antenne.ts`, `ui/frequence.ts`) — sauver Pell :
+    - *Départ* : après la séance 3 du laboratoire (« Lecture complète »), un jalon au réveil joue « La puce
+      de Pell » (`antenne:puce`) : la puce « sauvegarde — au cas où » (preuves et protocole du Conseil de la
+      Charte, que le siège brouille depuis le Berceau). Drapeau `antenne:quete`.
+    - *Trois pièces* (drapeaux `antenne:p1..p3`, objets de run, 40 % par étage hors hôtes à partir de
+      l'étage 3, même tirage pour toute l'équipe, dans l'une des trois salles les plus reculées, contre un
+      mur ; « signal faible » à 26 m, la lueur ne devient nette que de près) : *parabole de relais* (Colonie),
+      *bobine d'émission* (Ruche, enfouie dans un cocon : la prendre réveille une embuscade), *amplificateur
+      à cristal* (Cité). Enregistrées dès le ramassage. Indices : scène de la puce et chronique.
+    - *Fréquence* (drapeau `antenne:freq`) : cinq chiffres, **3 1 7 6 4**, en quatre fragments qui n'existent
+      qu'une fois la quête lancée : pochoir « CHARTE — ALERTE : 3 1 » (Station), écho « L'appel qu'on a fait
+      taire » (Colonie : « canal trente et un, fenêtre sept »), graffiti « LE SIX D'ABORD » (Cité), écho
+      « R-0001, la Première » (Puits : « un six, puis un quatre »). Un inscription se relève en la regardant
+      (`freq:1`, `freq:3`) ; un écho entre dans `story.echoes`. Chaque fragment a son entrée de chronique.
+    - *Montage* : un mât dans la coursive d'observation (extrémité est) se dresse avec la quête, la parabole,
+      la bobine et l'amplificateur s'y ajoutent au fil des pièces (diodes rouges, puis vertes une fois la
+      fréquence réglée, halo autour de la parabole) ; Pell commente chaque pièce au réveil suivant.
+      Pell garde sa tenue (`pellOutfit` n'est pas modifié).
+    - *Console* (poste « antenne », `ui/frequence.ts`) : carnet des pièces et des fragments (avec « où
+      chercher » pour les manquants) et cinq cadrans ▲ ▼ : clavier (← →, ↑ ↓ ou chiffres, Entrée), tactile
+      (grands boutons) et manette (navigation au focus). Aucun retour partiel : seule la bonne fréquence répond.
+    - *À la finale* : antenne montée et fréquence réglée → un troisième repère (turquoise, au nord du corps),
+      « Brancher l'antenne pirate et appeler le Conseil de la Charte », et deux répliques de Pell et de Sand
+      dans la scène du choix. En coopération, la troisième option passe par le même mécanisme (choix de l'hôte,
+      ou vote : majorité relative, égalité tranchée par le vote de l'hôte) ; elle existe pour qui a l'antenne
+      prête (l'hôte ou un votant). Drapeau `fin:secrete` (scène `fin:secrete` au Berceau, succès « Radio
+      pirate » et « Le Conseil entend », couleur « Fréquence de la Charte »).
+    - *Déroulé et prix* : Pell ouvre la ligne ; Varn ordonne de couper, l'Intendance coupe la liaison du
+      Berceau ; Sand prête sa voix (elle traverse la roche) mais le chant glisse d'un temps et l'Auditeur
+      s'agite ; le Conseil répond. Au Berceau : le Conseil saisit le vaisseau, la Corporation est dessaisie,
+      les 412 anomalies deviennent des pièces à conviction, Pell est témoin protégé. Mais Sand reste au fond
+      sous garde, la Dérive n'est pas finie, Thessa-IV est mise sous scellés et le Conseil « conserve » plus
+      qu'il ne sauve. Cartons « antenne » et « charte » (`game/cards.ts`).
   - **Indices de Pell** : notes « — P. » dans cinq fiches du codex (les gravures de TH4-0, la Matrone…),
     journal d'entretien de la cuve au laboratoire après la première séance (écritures hors protocole entre
     3 h et 4 h, sous l'identifiant P.), la charge dans le paquetage, l'écho R-0112 et le graffiti des
