@@ -852,11 +852,14 @@ Version courte de corrections, après des parties sur la 3.0.
    *Fait* (`core/voice.ts`) : profil de voix par personnage, scènes, transmissions et échos doublés, musique
    atténuée, options (activer, volume). Pas d'effet radio possible (la synthèse ne passe pas par Web Audio) ;
    qualité selon l'appareil. À écouter en jeu (atelier : « Essayer les voix »).
-8. [ ] **Localisation des textes** : rendre tous les textes traduisibles (interface, menus, HUD, codex, journaux,
+8. [x] **Localisation des textes** : rendre tous les textes traduisibles (interface, menus, HUD, codex, journaux,
    échos, inscriptions, scènes, cartons…) et choisir la langue dans les options. À trancher au lancement :
    les langues visées (proposition : anglais en premier), et le lien avec le doublage de l'étape 7 (voix en
    français seulement avec sous-titres traduits, ou doublage par langue).
    *Décision* : anglais, espagnol, allemand, italien et portugais, en plus du français.
+   *Fait* : 2 811 textes par langue (en, es, de, it, pt-BR), glossaires dans `src/i18n/glossary/`, sélecteur
+   dans les options et sur l'écran titre, langue du navigateur par défaut. Vérifié en jeu (titre, options,
+   run, finale) dans chaque langue. L'atelier de test reste en français (outil de développement).
 9. [x] **Amélioration du HUD** : contenu à préciser avec l'utilisateur au lancement (lisibilité, placement,
    informations affichées, adaptation mobile, cohérence avec les accessoires d'armes de l'étape 2).
    *Fait* (priorités : lisibilité, style, infos manquantes) : barres à traînée, alertes munitions, arcs de

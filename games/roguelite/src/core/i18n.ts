@@ -79,7 +79,7 @@ export function setLang(l: Lang) {
 
 function fill(s: string, vars?: Record<string, unknown>) {
   if (!vars) return s;
-  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+  return s.replace(/\{([\p{L}\w]+)\}/gu, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
 /** Traduit un texte de l'interface (clé = texte français, variables entre accolades). */

@@ -5,7 +5,7 @@ const [file] = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const src = JSON.parse(fs.readFileSync(new URL('../src/i18n/source.json', import.meta.url), 'utf8'));
 const dict = JSON.parse(fs.readFileSync(file, 'utf8'));
 const set = new Set(src);
-const vars = s => (s.match(/\{\w+\}/g) ?? []).sort().join(' ');
+const vars = s => (s.match(/\{[\p{L}\w]+\}/gu) ?? []).sort().join(' ');
 const tags = s => (s.match(/<\/?[a-z]+[^>]*>/gi) ?? []).map(t => t.replace(/\s.*>/, '>').toLowerCase()).sort().join('');
 const errs = [];
 for (const [k, v] of Object.entries(dict)) {

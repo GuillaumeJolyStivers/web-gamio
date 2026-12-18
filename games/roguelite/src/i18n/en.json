@@ -2806,5 +2806,8 @@
  "Zone terminée. Extraction automatique engagée.": "Zone complete. Automatic extraction engaged.",
  "Zones : nouvelle règle": "Zones: new rule",
  "ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · F : interagir · Échap : pause": "WASD · Mouse · Click: fire · Right-click: aim · R: reload · E: ability · Shift: sprint · Space: jump · F: interact · Esc: pause",
- "ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · Tab : carte · L : lampe · Échap : pause": "WASD · Mouse · Click: fire · Right-click: aim · R: reload · E: ability · Shift: sprint · Space: jump · Tab: map · L: lamp · Esc: pause"
+ "ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · Tab : carte · L : lampe · Échap : pause": "WASD · Mouse · Click: fire · Right-click: aim · R: reload · E: ability · Shift: sprint · Space: jump · Tab: map · L: lamp · Esc: pause",
+ "Aucune voix de synthèse n'est installée pour cette langue sur cet appareil : les sous-titres restent affichés.": "No speech synthesis voice is installed for this language on this device: subtitles stay on screen.",
+ "Voix (doublage)": "Voices (dubbing)",
+ "Volume des voix": "Voice volume"
 }

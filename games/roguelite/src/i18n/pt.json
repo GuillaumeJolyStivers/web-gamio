@@ -2806,5 +2806,8 @@
  "Zone terminée. Extraction automatique engagée.": "Zona concluída. Extração automática iniciada.",
  "Zones : nouvelle règle": "Zonas: nova regra",
  "ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · F : interagir · Échap : pause": "WASD · Mouse · Clique: tiro · Clique direito: mira · R: recarregar · E: habilidade · Shift: correr · Espaço: pular · F: interagir · Esc: pausa",
- "ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · Tab : carte · L : lampe · Échap : pause": "WASD · Mouse · Clique: tiro · Clique direito: mira · R: recarregar · E: habilidade · Shift: correr · Espaço: pular · Tab: mapa · L: lanterna · Esc: pausa"
+ "ZQSD/WASD · Souris · Clic : tir · Clic droit : visée · R : recharger · E : capacité · Maj : sprint · Espace : saut · Tab : carte · L : lampe · Échap : pause": "WASD · Mouse · Clique: tiro · Clique direito: mira · R: recarregar · E: habilidade · Shift: correr · Espaço: pular · Tab: mapa · L: lanterna · Esc: pausa",
+ "Aucune voix de synthèse n'est installée pour cette langue sur cet appareil : les sous-titres restent affichés.": "Nenhuma voz de síntese está instalada para este idioma neste dispositivo: as legendas continuam visíveis.",
+ "Voix (doublage)": "Vozes (dublagem)",
+ "Volume des voix": "Volume das vozes"
 }
