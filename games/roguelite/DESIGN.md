@@ -514,8 +514,8 @@ espagnol, allemand, italien, portugais (Brésil).
     sur WebAssembly (WebGPU exigerait le modèle fp32 de 326 Mo et échoue quand `navigator.gpu` n'a pas d'adaptateur).
     Anglais (27 voix) et fr/es/it/pt (voix ff_siwis, ef_dora, em_alex, em_santa, if_sara, im_nicola, pf_dora,
     pm_alex, pm_santa) ; mélanges « a:0.6+b:0.4 » (moyenne pondérée des vecteurs de style `.bin`, 510 Ko par voix).
-  - **Piper** (MIT, `tts/piper.ts`, onnxruntime-web 1.31) : un modèle par langue — `fr_FR-mls-medium`
-    (125 locuteurs), `de_DE-mls-medium` (236), `es_ES-sharvard-medium` (2), `it_IT-paola-medium`,
+  - **Piper** (MIT, `tts/piper.ts`, onnxruntime-web 1.31) : un modèle par langue — `fr_FR-upmc-medium`
+    (2 locuteurs : Jessica, Pierre), `de_DE-mls-medium` (236), `es_ES-sharvard-medium` (2), `it_IT-paola-medium`,
     `pt_BR-faber-medium`, `en_US-libritts_r-medium` (904). Le texte est synthétisé d'un seul tenant (phrase par
     phrase, les voix MLS ralentissent et deviennent peu intelligibles).
   - **Transcription phonétique** (`tts/phonemes.ts`) : piper_phonemize (eSpeak-ng + règles de Piper en WebAssembly,
@@ -524,7 +524,7 @@ espagnol, allemand, italien, portugais (Brésil).
     (anglais seulement) sert encore à l'anglais de Kokoro. piper_phonemize perd de la mémoire à chaque appel
     (plantage après ~100 répliques) : le module est recréé tous les 40 appels.
   - **Téléchargements mesurés** : phonétiseur 18,7 Mo (commun, une fois) ; Kokoro 92,4 Mo (+ 0,5 Mo par voix) ;
-    Piper fr 76,7 Mo, de 77,0 Mo, es 76,8 Mo, en 78,6 Mo, it 63,2 Mo, pt 63,2 Mo (+ fichier .json). L'écran
+    Piper fr 76,8 Mo, de 77,0 Mo, es 76,8 Mo, en 78,6 Mo, it 63,2 Mo, pt 63,2 Mo (+ fichier .json). L'écran
     affiche le total avec le phonétiseur (Kokoro ≈ 111 Mo, Piper fr ≈ 95 Mo).
   - **Hôtes externes** : huggingface.co (modèles, voix), qui redirige vers us.aws.cdn.hf.co / cas-bridge.xethub.hf.co ;
     cdn.jsdelivr.net (runtimes ONNX `onnxruntime-web@1.31.1` et `@huggingface/transformers@3.8.1`, piper_phonemize),
@@ -532,9 +532,10 @@ espagnol, allemand, italien, portugais (Brésil).
   - **Temps de synthèse mesurés** (Chromium, Xeon 4 cœurs, sans GPU) : Piper ≈ 1,2 s médiane pour une réplique de
     6 s (≈ 0,2 × temps réel ; première réplique après chargement 1,5–5 s) ; Kokoro 8–15 s pour 3,5–6 s de voix
     (≈ 2,3 × temps réel) : sur une machine lente, les répliques Kokoro peuvent arriver en retard.
-  - **Distribution** : locuteurs Piper choisis d'après un balayage de tous les locuteurs fr et de (F0 médiane,
-    débit, bruit de fond, intelligibilité vérifiée par whisper) : `tools/voix-scan.md`. de_DE-mls est net ;
-    fr_FR-mls l'est moins (livres audio) : expressivité 0,6 par défaut, et Kokoro ff_siwis reste la voix fr la plus claire. Kokoro est la voix HD par défaut en
+  - **Distribution** : locuteurs de_DE-mls choisis d'après un balayage des 236 locuteurs (F0 médiane, débit, bruit
+    de fond, intelligibilité vérifiée par whisper) : `tools/voix-scan.md`. En français, fr_FR-mls (125 locuteurs)
+    a été balayé aussi mais écarté : livres audio peu intelligibles (WER 0,3–0,5 pour les meilleurs sur une phrase
+    courante) ; fr_FR-upmc est net, ses deux voix sont déclinées par hauteur, débit et effets. Kokoro est la voix HD par défaut en
     anglais, espagnol, italien, portugais et pour Intendance/Conseil/IRIS en français ; Piper ailleurs.
 - Choix d'une voix : casting du joueur (`web-gamio:roguelite:cast`) › distribution par défaut (`tts/cast.ts`) ;
   la voix HD de la langue si son moteur est installé, sinon la voix eSpeak ; en dernier recours la voix du

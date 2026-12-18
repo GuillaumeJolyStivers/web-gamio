@@ -10,6 +10,7 @@
 | Kokoro-82M (modèle) | voix HD | Apache-2.0 |
 | onnxruntime-web | inférence des voix HD (chargé depuis jsDelivr) | MIT |
 | Piper (modèles rhasspy/piper-voices) | voix HD Piper (téléchargées à la demande) | MIT (moteur) ; chaque voix a sa propre licence, voir sa fiche (MODEL_CARD) |
+| fr_FR-upmc-medium (voix Piper française) | données UPMC Jessica et Pierre (MaryTTS, github.com/marytts/upmc-jessica-data, upmc-pierre-data) | CC BY-SA 4.0 (données d'entraînement) |
 
 eSpeak étant sous GPL, le code de ce jeu (dossier `games/roguelite/`) qui l'embarque est distribué sous une
 licence compatible GPL-3.0 ou ultérieure.

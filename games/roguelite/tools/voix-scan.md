@@ -2,6 +2,11 @@
 
 Produit par la session « voix HD » (décembre 2026) pour choisir la distribution de `src/core/tts/cast.ts`.
 
+> **Décision finale :** l'allemand utilise les choix de_DE-mls ci-dessous. Le français est passé sur
+> **fr_FR-upmc-medium** (Jessica = 0, Pierre = 1), bien plus net (transcription quasi parfaite sur la phrase
+> difficile, contre WER 0,3–0,5 pour les meilleurs locuteurs MLS) ; le balayage fr_FR-mls reste ici pour mémoire
+> (les « Choix » fr ne sont plus utilisés).
+
 **Méthode.** Le jeu compilé (`vite build`) tourne dans Chromium (Playwright) ; chaque locuteur dit la même phrase
 via `window.__tts.synth` (débit 1, expressivité 1, sans effet). Sur le WAV obtenu (22 050 Hz) :
 

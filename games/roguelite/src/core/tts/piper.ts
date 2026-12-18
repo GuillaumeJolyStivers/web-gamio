@@ -1,5 +1,5 @@
 // Piper (VITS, licence MIT ; voix sous leurs licences respectives) : voix neuronales par langue,
-// dont des modèles multi-voix (fr_FR-mls : 125 locuteurs). Inférence ONNX dans le navigateur.
+// dont des modèles multi-voix (de_DE-mls : 236 locuteurs). Inférence ONNX dans le navigateur.
 import { fetchCached, cached, type Progress } from './store';
 import { phonemizeFull, phonemizerLoad } from './phonemes';
 
