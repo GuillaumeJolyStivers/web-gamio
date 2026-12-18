@@ -4,7 +4,7 @@ import { tr, currentLang, LANGS } from '../core/i18n';
 import { audio } from '../core/audio';
 import { voice } from '../core/voice';
 import { saveMeta, type MetaSave } from '../core/save';
-import { DEFAULT_CAST, ESPEAK_VARIANTS, KOKORO_VOICES, PIPER_MODEL } from '../core/tts/cast';
+import { DEFAULT_CAST, ESPEAK_VARIANTS, KOKORO_VOICES, PIPER_MODEL, PIPER_SPEAKERS } from '../core/tts/cast';
 import { HD_SIZE, castEntry, castOverrides, hdInstalled, installKokoro, installPiper, play, resolveSpec, saveCastOverrides, synth, uninstallHd } from '../core/tts/engine';
 import type { Playing } from '../core/tts/fx';
 import type { EngineId, VoiceFx, VoiceSpec } from '../core/tts/types';
@@ -38,7 +38,7 @@ export function renderDubbing(root: HTMLElement, meta: MetaSave, h: DubHooks) {
 
   const block = (id: 'kokoro' | 'piper') => {
     const ok = id === 'kokoro' ? kokoroOk() : piperOk();
-    const title = id === 'kokoro' ? tr('Kokoro (≈{n} Mo)', { n: HD_SIZE.kokoro }) : tr('Piper — {lang} (≈{n} Mo)', { lang: langName(), n: HD_SIZE.piper });
+    const title = id === 'kokoro' ? tr('Kokoro (≈{n} Mo)', { n: HD_SIZE.kokoro }) : tr('Piper — {lang} (≈{n} Mo)', { lang: langName(), n: HD_SIZE.piper[lang] ?? 95 });
     const note = id === 'kokoro' ? tr('Voix très naturelles (anglais, français, espagnol, italien, portugais).') : tr('Voix multi-locuteurs : un seul téléchargement pour toute la distribution de la langue.');
     const unavailable = id === 'kokoro' && (KOKORO_VOICES[lang]?.length ?? 0) === 0 ? tr("Kokoro n'a pas de voix allemande : Piper est la voix HD de l'allemand.") : '';
     return `<div class="dub-block" data-hd="${id}">
@@ -232,7 +232,7 @@ export function renderCast(root: HTMLElement, h: CastHooks) {
 
   const cardBody = (key: string) => {
     const spec = editedSpec(key, lang);
-    const nSpk = speakerCount.get(PIPER_MODEL[lang]) ?? 125;
+    const nSpk = speakerCount.get(PIPER_MODEL[lang]) ?? PIPER_SPEAKERS[lang] ?? 1;
     const engines: EngineId[] = ['espeak'];
     if (kokoroOk(lang) || spec.engine === 'kokoro') engines.push('kokoro');
     if (PIPER_MODEL[lang] && (piperOk(lang) || spec.engine === 'piper')) engines.push('piper');
