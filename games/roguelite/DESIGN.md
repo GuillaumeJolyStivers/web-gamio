@@ -503,15 +503,27 @@ espagnol, allemand, italien, portugais (Brésil).
   `i18n/todo/<langue>.json` (textes manquants) ; `--merge` fusionne ; `node tools/i18n-check.mjs i18n/<l>.json`
   vérifie variables `{x}` et balises. Glossaires dans `i18n/glossary/`. Un texte sans traduction s'affiche en français.
 
-**Doublage** (`core/voice.ts`) : voix de synthèse du navigateur (Web Speech API), dans la langue choisie, sans
-fichier ni clé. Profil par personnage (genre préféré, hauteur, débit) : Pell grave et lent, Varn sèche,
-l'Intendance et IRIS synthétiques, Sand et le Cortex très graves, le Conseil posé, la « voix » et l'Auditeur
-presque inhumains ; les autres (échos, journaux) reçoivent un profil stable tiré de leur nom. Voix « Natural » /
-« Online » préférées quand l'appareil en a. Priorités : scène > écho > radio (une radio en attente au plus).
-Les cinématiques attendent la fin de la réplique (au plus 3× la durée prévue). La musique est atténuée pendant
-une voix. Limite : la synthèse du navigateur ne passe pas par Web Audio (pas d'effet radio), et la qualité
-dépend du système ; sans voix installée, seuls les sous-titres restent. Options : voix activées, volume.
-Atelier : « Voix : distribution », « Essayer les voix ».
+**Doublage** (`core/voice.ts` + `core/tts/`) : trois moteurs, choisis par personnage et par langue.
+- **eSpeak** (meSpeak, GPL, dans un worker, `tts/espeak*.ts`) : inclus dans le jeu (~1,8 Mo), hors ligne, toutes
+  les langues ; c'est la voix de base de chaque personnage (variantes m1…m7, f1…f5, croak, whisper, klatt…,
+  hauteur, débit). Une réplique se calcule en 0,2–0,8 s.
+- **Voix HD**, téléchargées à la demande (options › Doublage), gardées dans le cache du navigateur :
+  **Kokoro** (Apache 2.0, ~92 Mo, `tts/kokoro.ts` : anglais surtout, aussi fr/es/it/pt par notre propre
+  transcription ; mélanges de voix « a:0.6+b:0.4 ») et **Piper** (`tts/piper.ts`, ~75 Mo par langue :
+  `fr_FR-mls` et `de_DE-mls` multi-voix, un locuteur par personnage). Transcription phonétique commune
+  (`tts/phonemes.ts`, paquet phonemizer). Hôtes externes : huggingface.co (modèles), cdn.jsdelivr.net
+  (runtimes ONNX, non recopiés dans le site : voir vite.config.ts).
+- Choix d'une voix : casting du joueur (`web-gamio:roguelite:cast`) › distribution par défaut (`tts/cast.ts`) ;
+  la voix HD de la langue si son moteur est installé, sinon la voix eSpeak ; en dernier recours la voix du
+  navigateur (mode « Voix du navigateur » au choix). Effets par personnage sur le bus « voix » (`tts/fx.ts` :
+  radio, métal, robot, écho, réverbération, grave). Les scènes calculent les deux répliques suivantes à l'avance.
+- Priorités : scène > écho > radio (une radio en attente au plus) ; les cinématiques attendent la fin de la
+  réplique (au plus 3× la durée prévue) ; la musique est atténuée pendant une voix.
+- Options › Doublage : voix activées, volume, moteur, voix HD (téléchargement avec progression, effacer) ;
+  Casting : voix, hauteur, débit, expressivité (Piper), effets, écoute, export/import JSON du casting.
+  Atelier : « Voix : distribution », « Casting… », « Essayer les voix ».
+- Licences : eSpeak/meSpeak sous GPL (voir `THIRD_PARTY.md`), Kokoro Apache 2.0, Piper MIT (voix sous leurs
+  licences propres).
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des

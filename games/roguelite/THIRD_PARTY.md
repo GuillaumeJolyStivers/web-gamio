@@ -1,0 +1,14 @@
+# Composants tiers
+
+| Composant | Usage | Licence |
+|---|---|---|
+| three.js | rendu 3D | MIT |
+| meSpeak / eSpeak (`mespeak`) | voix de base du doublage (`src/core/tts/espeak.worker.ts`) | GPL-3.0 ou ultérieure |
+| phonemizer (eSpeak-ng en WebAssembly) | transcription phonétique des voix HD | GPL-3.0 (eSpeak-ng) |
+| kokoro-js, @huggingface/transformers | voix HD Kokoro (téléchargées à la demande) | Apache-2.0 |
+| Kokoro-82M (modèle) | voix HD | Apache-2.0 |
+| onnxruntime-web | inférence des voix HD (chargé depuis jsDelivr) | MIT |
+| Piper (modèles rhasspy/piper-voices) | voix HD Piper (téléchargées à la demande) | MIT (moteur) ; chaque voix a sa propre licence, voir sa fiche (MODEL_CARD) |
+
+eSpeak étant sous GPL, le code de ce jeu (dossier `games/roguelite/`) qui l'embarque est distribué sous une
+licence compatible GPL-3.0 ou ultérieure.
