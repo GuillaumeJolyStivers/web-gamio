@@ -74,6 +74,9 @@ export interface Settings {
   autoFire: boolean; // tactile : tir automatique quand un ennemi est sous le réticule
   touchSens: number; // tactile : sensibilité du glisser
   musicVolume: number;
+  /** v3.1, étape 7 : doublage par les voix du navigateur. */
+  voiceOn?: boolean;
+  voiceVolume?: number;
   cosmetic: { weapon: string; hud: string };
 }
 

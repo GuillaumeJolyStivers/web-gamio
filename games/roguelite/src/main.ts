@@ -13,6 +13,9 @@ import { SECONDARY_WEAPONS } from './data/weapons';
 import { buildAvatar } from './game/avatar';
 import { DEFAULT_OUTFIT } from './data/outfits';
 import { initTestLab } from './ui/testlab';
+import { voice } from './core/voice';
+
+voice.onDuck(on => music.voiceDuck(on));
 import { tr } from './core/i18n';
 
 const meta = loadMeta();

@@ -20,6 +20,8 @@ import { IMPLANTS } from '../data/implants';
 import { MOD_PARTS, emptyArmory } from '../data/weaponMods';
 import { audio } from '../core/audio';
 import { music } from '../core/music';
+import { voice } from '../core/voice';
+import { tr } from '../core/i18n';
 import { buyNode } from '../core/progression';
 import { worldToCell } from '../world/levelgen';
 import { buildAvatar, type AvatarModel } from '../game/avatar';
@@ -524,6 +526,29 @@ export function initTestLab(g: Game, menus: Menus) {
       g.recomputeStats();
       toast('tous les implants au maximum');
     },
+    // doublage (v3.1, étape 7) : distribution des voix et essai de chaque personnage
+    voices: () => {
+      const d = voice.describe();
+      toast(`voix ${d.lang} : ${d.voices} installées<br>${d.cast.join('<br>')}`);
+    },
+    voiceTest: () => {
+      const lines: [string, string][] = [
+        ['intendance', tr('Cuve réinitialisée. Réplique suivante en cours d\'impression.')],
+        ['pell', tr('Les câbles ! Coupe ce qui le relie à la bête, sinon tu ne l\'entameras pas !')],
+        ['sand', tr('« Ces câbles étaient à lui. Maintenant ce sont mes bras. »')],
+        ['varn', tr('Intrusion détectée dans l\'équipement de l\'opérateur.')],
+      ];
+      let k = 0;
+      const next = () => {
+        if (k >= lines.length) return;
+        const [who, text] = lines[k++];
+        toast(`${who} : ${text}`);
+        voice.say(who, text, 'scene');
+        const wait = () => (voice.busy() ? setTimeout(wait, 200) : setTimeout(next, 400));
+        setTimeout(wait, 300);
+      };
+      next();
+    },
     sound: () => {
       const s = audio.snapshot();
       toast(`son ${s.state} · ${s.voices} voix · ${s.sources} sources (max ${s.maxSrc}) · refusés ${s.droppedCap} · relances ${s.resumes + s.ctxResets + s.compResets + s.busResets}`);
@@ -733,6 +758,7 @@ export function initTestLab(g: Game, menus: Menus) {
 
       <h3>Son</h3>
       <div class="tl-row"><button data-a="sound">État du son</button><button data-a="soundCut">Simuler une coupure</button></div>
+      <div class="tl-row"><button data-a="voices">Voix : distribution</button><button data-a="voiceTest">Essayer les voix</button></div>
       <div class="tl-row">Musique
         <button data-m="0">Calme</button><button data-m="1">Tension</button><button data-m="2">Combat</button><button data-m="3">Intense</button>
         <button data-m="4:0">Boss</button><button data-m="4:1">Boss phase 2</button><button data-m="4:2">Boss phase 3</button>

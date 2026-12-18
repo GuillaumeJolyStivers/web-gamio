@@ -142,6 +142,7 @@ import { keyName } from '../ui/keys';
 import { padButtonName } from '../core/gamepad';
 import { applyTouchLayout } from '../ui/touchLayout';
 import { tr, currentLang } from '../core/i18n';
+import { voice } from '../core/voice';
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -469,6 +470,7 @@ export class Game {
     this.flashes.scale = s.reduceFlashes ? 0.35 : 1;
     audio.volume = s.volume;
     music.setVolume(s.musicVolume);
+    voice.configure(s.voiceOn !== false, s.voiceVolume ?? 0.9);
     music.choose(typeof s.musicCalm === 'string' ? s.musicCalm : 'auto', typeof s.musicCombat === 'string' ? s.musicCombat : 'auto');
     audio.setMuted(s.muted);
     this.resize();

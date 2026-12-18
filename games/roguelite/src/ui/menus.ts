@@ -32,6 +32,7 @@ import { MOD_PARTS, SLOT_NAMES, STD, applyFit, emptyArmory, nativeScope, partByI
 import type { WeaponDef } from '../data/classes';
 import { ArmoryPreview } from './armoryPreview';
 import { tr, LANGS, currentLang, setLang, type Lang } from '../core/i18n';
+import { voice } from '../core/voice';
 
 const screen = document.getElementById('screen')!;
 
@@ -1309,6 +1310,9 @@ export class Menus {
         <label class="opt">${tr('Champ de vision')} <input type="range" id="o-fov" min="60" max="105" step="1" value="${s.fov}"><output>${s.fov}°</output></label>
         <label class="opt">${tr('Volume général')} <input type="range" id="o-vol" min="0" max="1" step="0.05" value="${s.volume}"><output>${Math.round(s.volume * 100)} %</output></label>
         <label class="opt">${tr('Musique')} <input type="range" id="o-music" min="0" max="1" step="0.05" value="${s.musicVolume}"><output>${Math.round(s.musicVolume * 100)} %</output></label>
+        <label class="opt">${tr('Voix (doublage)')} <input type="checkbox" id="o-voice" ${s.voiceOn !== false ? 'checked' : ''}></label>
+        <label class="opt">${tr('Volume des voix')} <input type="range" id="o-voicevol" min="0" max="1" step="0.05" value="${s.voiceVolume ?? 0.9}"><output>${Math.round((s.voiceVolume ?? 0.9) * 100)} %</output></label>
+        ${voice.available() ? '' : `<div class="row"><span class="hint">${tr("Aucune voix de synthèse n'est installée pour cette langue sur cet appareil : les sous-titres restent affichés.")}</span></div>`}
         <div class="row"><button class="btn" id="b-gfx">${tr('Graphismes…')}</button><span class="hint">${tr("Qualité, synchro verticale, limiteur d'images, effets")}</span></div>
         <label class="opt">${tr("Inverser l'axe vertical")} <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
         <label class="opt">${tr('Visée à la mire (clic droit) : basculer au lieu de maintenir')} <input type="checkbox" id="o-aimtoggle" ${s.aimToggle ? 'checked' : ''}></label>
@@ -1350,6 +1354,9 @@ export class Menus {
       s.volume = Number((document.getElementById('o-vol') as HTMLInputElement).value);
       s.musicVolume = Number((document.getElementById('o-music') as HTMLInputElement).value);
       music.setVolume(s.musicVolume);
+      s.voiceOn = (document.getElementById('o-voice') as HTMLInputElement).checked;
+      s.voiceVolume = Number((document.getElementById('o-voicevol') as HTMLInputElement).value);
+      voice.configure(s.voiceOn, s.voiceVolume);
       audio.volume = s.volume;
       audio.applyVolume();
       s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;

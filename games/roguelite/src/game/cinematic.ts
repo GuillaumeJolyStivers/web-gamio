@@ -4,6 +4,7 @@ import { audio } from '../core/audio';
 import { saveMeta } from '../core/save';
 import { paintCard, type CardId } from './cards';
 import { tr } from '../core/i18n';
+import { voice } from '../core/voice';
 
 // Moteur de mise en scène (v2.0) : séquences scriptées jouées dans le moteur, caméra libre,
 // bandes noires, sous-titres des personnages non joueurs (les Répliques restent muettes).
@@ -130,6 +131,7 @@ export class Cinematics {
     const r = this.run;
     if (!r) return;
     for (let k = Math.max(0, r.index); k < r.steps.length; k++) this.runKept(r.steps[k], k === r.index);
+    voice.stop();
     this.finish(false);
   }
 
@@ -190,6 +192,7 @@ export class Cinematics {
         ctx.dur = s.dur ?? Math.min(7, 1.6 + s.text.length * 0.045);
         this.onSpeak?.(s.who);
         audio.play('ui', 0.25);
+        voice.say(s.who, s.text, 'scene');
         break;
       }
       case 'sfx':
@@ -244,7 +247,8 @@ export class Cinematics {
         return t >= s.dur;
       }
       case 'say':
-        if (t >= (ctx.dur as number)) {
+        // la voix a le dernier mot : on attend la fin de la réplique (sans dépasser 3× la durée prévue)
+        if (t >= (ctx.dur as number) && !(voice.busy() && t < (ctx.dur as number) * 3)) {
           this.sub.classList.remove('on');
           this.onSpeak?.(null);
           return true;

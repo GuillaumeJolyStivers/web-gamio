@@ -708,7 +708,14 @@ export class Music {
 
   setVolume(v: number) {
     this.volume = v;
-    if (this.bus && this.ctx && !this.offline) this.bus.gain.setTargetAtTime(v * 0.55, this.ctx.currentTime, 0.1);
+    if (this.bus && this.ctx && !this.offline) this.bus.gain.setTargetAtTime(v * 0.55 * this.voiceDuckK, this.ctx.currentTime, 0.1);
+  }
+
+  /** Atténuation pendant qu'une voix parle (core/voice.ts). */
+  private voiceDuckK = 1;
+  voiceDuck(on: boolean) {
+    this.voiceDuckK = on ? 0.45 : 1;
+    if (this.bus && this.ctx && !this.offline) this.bus.gain.setTargetAtTime(this.volume * 0.55 * this.voiceDuckK, this.ctx.currentTime, on ? 0.15 : 0.6);
   }
 
   private now() {

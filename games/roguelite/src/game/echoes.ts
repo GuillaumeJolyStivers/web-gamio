@@ -6,6 +6,7 @@ import { ECHOES, type EchoDef } from '../data/echoes';
 import { audio } from '../core/audio';
 import { saveMeta } from '../core/save';
 import { tr } from '../core/i18n';
+import { voice } from '../core/voice';
 
 // Échos de la Dérive (v2.0) : la Dérive rejoue en hologrammes électriques les derniers instants
 // qu'elle a lus dans ses hôtes. Au repos, un écho grésille à peine ; quand on s'approche, les
@@ -248,6 +249,7 @@ export class Echoes {
             const l = lines[idx];
             this.sub.innerHTML = `<b>${l.who}</b><span>${l.text}</span>`;
             this.sub.classList.add('on');
+            voice.say(l.who, l.text, 'echo');
           } else {
             this.sub.classList.remove('on');
             e.state = 'fading';
