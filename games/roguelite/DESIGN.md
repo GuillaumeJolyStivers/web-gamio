@@ -486,6 +486,33 @@ drapeau `pell:tenue`). Atelier de test : quatre préréglages « Pell : … ».
 - Atelier de test (section Son) : forcer calme / tension / combat / intense / boss (3 phases), retour en automatique,
   état musical courant, stingers de boss et de vague. `__music.describe()`, `__music.renderOffline({...})` (rendu hors ligne).
 
+## Langues et doublage (v3.1, étapes 8 et 7)
+
+**Localisation** (`core/i18n.ts`, `boot.ts`, `i18n/`) : français (langue source, écrit dans le code), anglais,
+espagnol, allemand, italien, portugais (Brésil).
+- Un dictionnaire par langue `i18n/<langue>.json` : « texte français exact → traduction ». `boot.ts` le charge
+  avant d'évaluer le jeu ; changer de langue (options ou coin de l'écran titre) enregistre
+  `web-gamio:roguelite:lang` et recharge la page. `?lang=xx` force une langue. Par défaut : la langue du navigateur.
+- Données exportées (classes, boss, codex, échos…) : traduites sur place au démarrage (`localizeDeep`, liste des
+  modules dans `i18n/targets.ts`, champs techniques sautés, énumérations ignorées). Page : `localizeDom`.
+  Interface et textes composés : `tr('Étage {n}', { n })`, toujours avec un littéral. Scènes : étapes traduites
+  au moment de jouer.
+- Nombres : `core/fmt.ts` (`pctText`, `decimal`) selon la langue.
+- Coop : aucun texte traduit sur le réseau (ids seulement), chaque joueur voit sa langue.
+- Outils : `node tools/i18n-extract.mjs` (serveur local requis) écrit `i18n/source.json` et
+  `i18n/todo/<langue>.json` (textes manquants) ; `--merge` fusionne ; `node tools/i18n-check.mjs i18n/<l>.json`
+  vérifie variables `{x}` et balises. Glossaires dans `i18n/glossary/`. Un texte sans traduction s'affiche en français.
+
+**Doublage** (`core/voice.ts`) : voix de synthèse du navigateur (Web Speech API), dans la langue choisie, sans
+fichier ni clé. Profil par personnage (genre préféré, hauteur, débit) : Pell grave et lent, Varn sèche,
+l'Intendance et IRIS synthétiques, Sand et le Cortex très graves, le Conseil posé, la « voix » et l'Auditeur
+presque inhumains ; les autres (échos, journaux) reçoivent un profil stable tiré de leur nom. Voix « Natural » /
+« Online » préférées quand l'appareil en a. Priorités : scène > écho > radio (une radio en attente au plus).
+Les cinématiques attendent la fin de la réplique (au plus 3× la durée prévue). La musique est atténuée pendant
+une voix. Limite : la synthèse du navigateur ne passe pas par Web Audio (pas d'effet radio), et la qualité
+dépend du système ; sans voix installée, seuls les sous-titres restent. Options : voix activées, volume.
+Atelier : « Voix : distribution », « Essayer les voix ».
+
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des
 ennemis touchés, hitmarker, vignette de dégâts, hit-stop sur élimination d'élite/boss.

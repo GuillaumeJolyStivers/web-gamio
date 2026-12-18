@@ -842,13 +842,16 @@ Version courte de corrections, après des parties sur la 3.0.
    le Conseil « conserve »), entrées de chronique, deux succès, raccourcis de l'atelier de test. Testé
    (Playwright) : quête complète, fins existantes inchangées, finale en coopération (choix de l'hôte et vote à
    trois), ancienne sauvegarde, 0 erreur.
-7. [ ] **Doublage intégral** : toutes les répliques doublées (scènes, dialogues du Berceau, transmissions,
+7. [x] **Doublage intégral** : toutes les répliques doublées (scènes, dialogues du Berceau, transmissions,
    hôtes, Sand et le Cortex, Intendance, échos, retours de mort…), une voix par personnage. À trancher au
    lancement : la source des voix (voix de synthèse générées à l'avance et livrées en fichiers audio, voix du
    navigateur, ou enregistrements), le volume du doublage (aucune clé d'API dans le code ; viser moins de
    20 Mo pour le jeu entier, soit des fichiers compressés et chargés à la demande), et les réglages (volume
    des voix, sous-titres conservés).
    *Décision* : voix de synthèse du navigateur, filtrée par personnage, dans la langue choisie (après l'étape 8).
+   *Fait* (`core/voice.ts`) : profil de voix par personnage, scènes, transmissions et échos doublés, musique
+   atténuée, options (activer, volume). Pas d'effet radio possible (la synthèse ne passe pas par Web Audio) ;
+   qualité selon l'appareil. À écouter en jeu (atelier : « Essayer les voix »).
 8. [ ] **Localisation des textes** : rendre tous les textes traduisibles (interface, menus, HUD, codex, journaux,
    échos, inscriptions, scènes, cartons…) et choisir la langue dans les options. À trancher au lancement :
    les langues visées (proposition : anglais en premier), et le lien avec le doublage de l'étape 7 (voix en
