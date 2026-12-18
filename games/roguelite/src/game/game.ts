@@ -470,7 +470,7 @@ export class Game {
     this.flashes.scale = s.reduceFlashes ? 0.35 : 1;
     audio.volume = s.volume;
     music.setVolume(s.musicVolume);
-    voice.configure(s.voiceOn !== false, s.voiceVolume ?? 0.9);
+    voice.configure(s.voiceOn !== false, s.voiceVolume ?? 0.9, s.voiceMode ?? 'integre', s.voiceHd !== false);
     music.choose(typeof s.musicCalm === 'string' ? s.musicCalm : 'auto', typeof s.musicCombat === 'string' ? s.musicCombat : 'auto');
     audio.setMuted(s.muted);
     this.resize();

@@ -126,6 +126,21 @@ export class Cinematics {
     this.advance();
   }
 
+  /** Prépare la voix des `n` prochaines répliques de la scène en cours. */
+  private prefetchAfter(n: number) {
+    const r = this.run;
+    if (!r) return;
+    let left = n;
+    const visit = (st: Step) => {
+      if (left <= 0) return;
+      if (st.t === 'say') {
+        voice.prefetch(st.who, st.text);
+        left--;
+      } else if (st.t === 'par') st.steps.forEach(visit);
+    };
+    for (let k = r.index + 1; k < r.steps.length && left > 0; k++) visit(r.steps[k]);
+  }
+
   /** Passe la scène : saute à la fin en exécutant les étapes `keep`. */
   skip() {
     const r = this.run;
@@ -193,6 +208,8 @@ export class Cinematics {
         this.onSpeak?.(s.who);
         audio.play('ui', 0.25);
         voice.say(s.who, s.text, 'scene');
+        // les deux répliques suivantes sont calculées pendant que celle-ci est dite
+        this.prefetchAfter(2);
         break;
       }
       case 'sfx':

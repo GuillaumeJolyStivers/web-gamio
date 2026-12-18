@@ -77,6 +77,10 @@ export interface Settings {
   /** v3.1, étape 7 : doublage par les voix du navigateur. */
   voiceOn?: boolean;
   voiceVolume?: number;
+  /** Moteur : synthèse intégrée (eSpeak + HD) ou voix du navigateur. */
+  voiceMode?: 'integre' | 'navigateur';
+  /** Utiliser les voix HD téléchargées. */
+  voiceHd?: boolean;
   cosmetic: { weapon: string; hud: string };
 }
 

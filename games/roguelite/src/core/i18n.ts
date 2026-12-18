@@ -44,7 +44,7 @@ function pick(): Lang {
   return ok(nav) ? nav : 'fr';
 }
 
-const loaders = import.meta.glob<{ default: Record<string, string> }>('../i18n/*.json');
+const loaders = import.meta.glob<{ default: Record<string, string> }>(['../i18n/*.json', '!../i18n/source.json']);
 
 /** Choisit la langue et charge son dictionnaire (avant d'importer le jeu). */
 export async function initLang() {

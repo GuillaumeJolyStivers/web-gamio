@@ -33,6 +33,7 @@ import type { WeaponDef } from '../data/classes';
 import { ArmoryPreview } from './armoryPreview';
 import { tr, LANGS, currentLang, setLang, type Lang } from '../core/i18n';
 import { voice } from '../core/voice';
+import { renderCast, renderDubbing } from './voiceCast';
 
 const screen = document.getElementById('screen')!;
 
@@ -1300,6 +1301,24 @@ export class Menus {
     };
   }
 
+  /** Sous-menu « Doublage » : moteur de voix, voix HD, accès au casting. */
+  dubbing(back: () => void) {
+    this.show('<div class="panel" id="dub-root"></div>');
+    renderDubbing(document.getElementById('dub-root')!, this.game.meta, { back, openCast: () => this.casting(() => this.dubbing(back)) });
+    this.onKey = e => {
+      if (e.code === 'Escape') back();
+    };
+  }
+
+  /** Écran « Casting » (aussi ouvert depuis l'atelier de test). */
+  casting(back: () => void) {
+    this.show('<div class="panel" id="cast-root"></div>');
+    renderCast(document.getElementById('cast-root')!, { back, volume: () => this.game.meta.settings.voiceVolume ?? 0.9 });
+    this.onKey = e => {
+      if (e.code === 'Escape' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) back();
+    };
+  }
+
   options(back: () => void) {
     const s = this.game.meta.settings;
     this.show(`
@@ -1312,6 +1331,7 @@ export class Menus {
         <label class="opt">${tr('Musique')} <input type="range" id="o-music" min="0" max="1" step="0.05" value="${s.musicVolume}"><output>${Math.round(s.musicVolume * 100)} %</output></label>
         <label class="opt">${tr('Voix (doublage)')} <input type="checkbox" id="o-voice" ${s.voiceOn !== false ? 'checked' : ''}></label>
         <label class="opt">${tr('Volume des voix')} <input type="range" id="o-voicevol" min="0" max="1" step="0.05" value="${s.voiceVolume ?? 0.9}"><output>${Math.round((s.voiceVolume ?? 0.9) * 100)} %</output></label>
+        <div class="row"><button class="btn" id="b-dub">${tr('Doublage…')}</button><span class="hint">${tr('Moteur de voix, voix HD, casting des personnages')}</span></div>
         ${voice.available() ? '' : `<div class="row"><span class="hint">${tr("Aucune voix de synthèse n'est installée pour cette langue sur cet appareil : les sous-titres restent affichés.")}</span></div>`}
         <div class="row"><button class="btn" id="b-gfx">${tr('Graphismes…')}</button><span class="hint">${tr("Qualité, synchro verticale, limiteur d'images, effets")}</span></div>
         <label class="opt">${tr("Inverser l'axe vertical")} <input type="checkbox" id="o-inv" ${s.invertY ? 'checked' : ''}></label>
@@ -1356,7 +1376,7 @@ export class Menus {
       music.setVolume(s.musicVolume);
       s.voiceOn = (document.getElementById('o-voice') as HTMLInputElement).checked;
       s.voiceVolume = Number((document.getElementById('o-voicevol') as HTMLInputElement).value);
-      voice.configure(s.voiceOn, s.voiceVolume);
+      voice.configure(s.voiceOn, s.voiceVolume, s.voiceMode ?? 'integre', s.voiceHd !== false);
       audio.volume = s.volume;
       audio.applyVolume();
       s.invertY = (document.getElementById('o-inv') as HTMLInputElement).checked;
@@ -1388,6 +1408,7 @@ export class Menus {
       back();
     });
     this.bind('#b-gfx', () => this.graphics(() => this.options(back)));
+    this.bind('#b-dub', () => this.dubbing(() => this.options(back)));
     const msg = (t: string) => {
       const el = document.getElementById('o-save-msg');
       if (el) el.textContent = t;
