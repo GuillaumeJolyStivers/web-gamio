@@ -8,7 +8,8 @@ import { holoMaterial } from './echoes';
 import { buildAvatar, replicaSerial, type AvatarModel } from './avatar';
 import { DEFAULT_OUTFIT } from '../data/outfits';
 import { ANTENNE_X, antennaMounted, freqFound, hasPiece, questOn, type PieceId } from './antenne';
-import { CLASSES, classById } from '../data/classes';
+import { CLASSES, classById, classWithLoadout } from '../data/classes';
+import { ViewModel } from './viewmodel';
 import { ARTIFACTS } from '../data/artifacts';
 import { ZONES, visibleZones } from '../data/zones';
 import { feature } from '../core/features';
@@ -545,6 +546,41 @@ export class Berceau {
         this.group.add(root);
         this.targets.push({ root, plate, mat, x, z, swing: 0, vel: 0, flash: 0 });
       }
+    }
+
+    // ---------- Armurerie (v3.1) : établi des pièces d'armes, râtelier avec l'arme de chaque classe
+    // telle qu'elle est montée (les pièces achetées se voient sur les armes)
+    {
+      const R = hubRect('armurerie');
+      place(examTable(), R.cx - 3.2, R.cz + 0.4, Math.PI / 2);
+      station('armurerie', tr('Armurerie — pièces d\'armes'), R.cx - 3.2, R.cz - 1.6);
+      onWall(wallSign(tr('ARMURERIE')), 'n', R.z0, R.x0 + 3.2);
+      // râtelier contre le mur sud
+      const rackZ = R.z1 - 0.3;
+      const span = R.x1 - R.x0 - 3;
+      kit.box(M.dark, span, 2.7, 0.24, R.cx, 0.2, rackZ);
+      kit.box(M.amber, span, 0.05, 0.3, R.cx, 2.9, rackZ);
+      kit.box(M.white, span, 0.2, 0.5, R.cx, 0, rackZ - 0.1);
+      block(R.cx - span / 2, rackZ - 0.4, R.cx + span / 2, R.z1, 2.9);
+      CLASSES.forEach((c, k) => {
+        const x = R.x0 + 1.5 + (span / CLASSES.length) * (k + 0.5);
+        const st = meta.classes[c.id];
+        const def = classWithLoadout(c.id, st?.level ?? 1, st?.loadout, meta.armory);
+        const vm = new ViewModel(def.weapon, c.color);
+        this.disposables.push(vm);
+        const gun = vm.asPickup(2.6);
+        gun.position.set(x, 1.5, rackZ - 0.32);
+        // panneau rétroéclairé derrière chaque arme
+        kit.box(basic(0x2a4f6e), 1.25, 0.95, 0.02, x, 1.05, rackZ - 0.13);
+        gun.rotation.y = Math.PI / 2;
+        this.group.add(gun);
+        // crochets et plaque à la couleur de la classe
+        kit.box(M.amber, 0.06, 0.18, 0.25, x - 0.35, 1.25, rackZ - 0.2);
+        kit.box(M.amber, 0.06, 0.18, 0.25, x + 0.35, 1.25, rackZ - 0.2);
+        kit.box(basic(new THREE.Color(c.color).getHex()), 0.6, 0.08, 0.03, x, 0.7, rackZ - 0.14);
+      });
+      // casiers de pièces détachées côté est
+      onWall(lockerBank(3, '#8a96a6'), 'e', R.x1, R.cz);
     }
 
     // ---------- Laboratoire : cuve de confinement vide, table d'examen

@@ -1833,6 +1833,9 @@ export class Menus {
       case 'hangar':
         this.hangarTab = 'arbre';
         return this.hangar(done, ['arbre', 'armurerie', 'artefacts']);
+      case 'armurerie':
+        this.hangarTab = 'armurerie';
+        return this.hangar(done, ['armurerie']);
       case 'archives':
         this.hangarTab = 'codex';
         return this.hangar(done, ['codex']);

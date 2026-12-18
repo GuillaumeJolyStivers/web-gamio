@@ -383,9 +383,11 @@ accepté par les tests. Version affichée sur l'écran titre (`GAME_VERSION`).
 - **Vignettes** (`world/vignettes.ts`) : petites scènes figées posées contre un mur (caisses, fûts, corps,
   sang, inscriptions peintes, lueurs).
 - **Berceau** (`game/hub.ts`, `game/berceau.ts`, drapeau `hub`) : le vaisseau de réimpression, étage 0 fait
-  main, sans ennemis ni sauvegarde de run. Neuf espaces : cuve de réimpression (réveil après chaque mort),
+  main, sans ennemis ni sauvegarde de run. Dix espaces : cuve de réimpression (réveil après chaque mort),
   coursive d'observation, vestiaire, hangar d'implants, salle tactique (table holographique, projection de
-  Varn, capsule de largage), archives, mur des pertes, stand de tir, laboratoire de rétro-ingénierie.
+  Varn, capsule de largage), archives, mur des pertes, stand de tir, laboratoire de rétro-ingénierie et (v3.1) armurerie, sous le
+  stand de tir : établi des pièces d'armes (ouvre l'armurerie) et râtelier où l'arme de chaque classe est exposée
+  telle qu'elle est montée.
   On marche jusqu'aux postes et on interagit (F, bouton tactile, manette) : les écrans de méta s'ouvrent en
   surimpression. Le menu principal ne garde que la reprise de run, l'entrée au Berceau (choix de
   l'opérateur), la coopération et les options. Mort ou abandon : réveil en cuve puis rapport ; extraction :
