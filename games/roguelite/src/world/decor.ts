@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CELL, Cell, cellAt, type Level } from './levelgen';
 import type { ZoneDef } from '../data/zones';
 import type { Rng } from '../core/rng';
-import { PORTAL_ORDER, portalMaskMaterial, spaceMaterial, updateSpace } from './space';
+import { PORTAL_ORDER, portalMaskMaterial, portalSealMaterial, spaceMaterial, updateSpace } from './space';
 
 // Décors d'identité par zone : hublots et balises (station), tempête et mâts (colonie),
 // œufs, vrilles et flaques bioluminescentes (ruche). Rien ici n'a de collision.
@@ -98,11 +98,17 @@ export function buildDecor(
     // --- Baies vitrées : uniquement sur la coque, c'est-à-dire un mur derrière lequel il n'y a
     // plus que du mur plein jusqu'au bord de la carte. Par elles on voit Thessa-IV et le reste
     // de la station (modules, couloirs vitrés, ailes solaires, ponts inférieurs).
+    // On exige une bande pleine de trois cases de large jusqu'au bord : un passage percé dans une rangée
+    // de murs qui file jusqu'au bord (portes du Berceau) n'est pas la coque, il a des salles de part et d'autre.
+    const solid = (i: number, j: number) => i < 0 || j < 0 || i >= level.w || j >= level.h || cellAt(level, i, j) === Cell.Wall;
     const outside = (f: Face) => {
       let ci = Math.floor(f.x / CELL - f.nx * 0.5);
       let cj = Math.floor(f.z / CELL - f.nz * 0.5);
+      // côtés de la bande : perpendiculaires à la normale
+      const sx = f.nz;
+      const sz = f.nx;
       while (ci >= 0 && cj >= 0 && ci < level.w && cj < level.h) {
-        if (cellAt(level, ci, cj) !== Cell.Wall) return false;
+        if (!solid(ci, cj) || !solid(ci + sx, cj + sz) || !solid(ci - sx, cj - sz)) return false;
         ci -= f.nx;
         cj -= f.nz;
       }
@@ -128,6 +134,13 @@ export function buildDecor(
     maskC.instanceMatrix = winsC.instanceMatrix;
     maskR.renderOrder = maskC.renderOrder = PORTAL_ORDER.mask;
     winsR.renderOrder = winsC.renderOrder = PORTAL_ORDER.fill;
+    // puis un sceau de profondeur au plan de la vitre (voir portalSealMaterial)
+    const sealMat = track(portalSealMaterial());
+    const sealR = instanced(winGeo, sealMat, roomWin.length);
+    const sealC = instanced(corrGeo, sealMat, corrWin.length);
+    sealR.instanceMatrix = winsR.instanceMatrix;
+    sealC.instanceMatrix = winsC.instanceMatrix;
+    sealR.renderOrder = sealC.renderOrder = PORTAL_ORDER.seal;
     // cadres : linteau, allège et montants
     const barGeo = track(new THREE.BoxGeometry(1, 1, 1));
     const bars = instanced(barGeo, frameMat, all.length * 4);
@@ -156,7 +169,7 @@ export function buildDecor(
         place(bars, k * 4 + 2 + q, f.x + f.nx * 0.08 + tx * o, yc, f.z + f.nz * 0.08 + tz * o, 0, sx(0.14, 0.16), hgt, sz(0.14, 0.16));
       }
     });
-    for (const m of [winsR, winsC, maskR, maskC]) m.computeBoundingSphere();
+    for (const m of [winsR, winsC, maskR, maskC, sealR, sealC]) m.computeBoundingSphere();
     updaters.push(t => updateSpace(t));
     // --- Conduites au plafond des couloirs
     const pipes: { x: number; z: number; rot: number }[] = [];

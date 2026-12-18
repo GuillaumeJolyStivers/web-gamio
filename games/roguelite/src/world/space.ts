@@ -166,7 +166,7 @@ export function spaceMaterial(glass = 1, side: THREE.Side = THREE.FrontSide, ori
 /** Valeur du stencil posée par les vitres de la station. */
 export const PORTAL_REF = 1;
 /** Ordres de rendu : masque des vitres, fond spatial, puis extérieur de la station. */
-export const PORTAL_ORDER = { mask: 900, fill: 901, exterior: 902 };
+export const PORTAL_ORDER = { mask: 900, fill: 901, exterior: 902, seal: 903 };
 
 /** Premier passage d'une vitre : marque ses pixels visibles dans le stencil, sans couleur. */
 export function portalMaskMaterial() {
@@ -177,6 +177,24 @@ export function portalMaskMaterial() {
     stencilRef: PORTAL_REF,
     stencilFunc: THREE.AlwaysStencilFunc,
     stencilZPass: THREE.ReplaceStencilOp,
+  });
+}
+
+/**
+ * Dernier passage d'une vitre : réécrit la profondeur du plan de la vitre là où elle est visible. Le fond
+ * spatial est posé « à l'infini » (gl_FragDepth = 1) pour laisser passer l'extérieur de la station ; sans ce
+ * sceau, les objets transparents situés derrière la vitre (vitres des cuves, ombres de contact, givre…)
+ * se dessinaient par-dessus l'espace, comme des murs fantômes.
+ */
+export function portalSealMaterial() {
+  return new THREE.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: true,
+    depthFunc: THREE.AlwaysDepth,
+    stencilWrite: true,
+    stencilRef: PORTAL_REF,
+    stencilFunc: THREE.EqualStencilFunc,
+    stencilWriteMask: 0,
   });
 }
 

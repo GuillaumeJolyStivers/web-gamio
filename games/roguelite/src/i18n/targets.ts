@@ -1,7 +1,7 @@
 // Modules dont les objets exportés sont traduits sur place au démarrage (voir core/i18n.ts).
 import { localizeDeep } from '../core/i18n';
 
-const MODULES = import.meta.glob(['../data/*.ts', '../game/**/*.ts', '../world/*.ts', '../ui/*.ts'], { eager: true });
+const MODULES = import.meta.glob(['../data/*.ts', '../game/**/*.ts', '../world/*.ts', '../ui/*.ts', '../core/tts/cast.ts'], { eager: true });
 
 export function localizeTargets() {
   for (const ns of Object.values(MODULES)) {

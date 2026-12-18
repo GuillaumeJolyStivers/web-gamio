@@ -21,6 +21,7 @@ import { MOD_PARTS, emptyArmory } from '../data/weaponMods';
 import { audio } from '../core/audio';
 import { music } from '../core/music';
 import { voice } from '../core/voice';
+import { resolveSpec, hdInstalled } from '../core/tts/engine';
 import { tr } from '../core/i18n';
 import { buyNode } from '../core/progression';
 import { worldToCell } from '../world/levelgen';
@@ -528,8 +529,15 @@ export function initTestLab(g: Game, menus: Menus) {
     },
     // doublage (v3.1, étape 7) : distribution des voix et essai de chaque personnage
     voices: () => {
-      const d = voice.describe();
-      toast(`voix ${d.lang} : ${d.voices} installées<br>${d.cast.join('<br>')}`);
+      const names = ['pell', 'varn', 'intendance', 'sand', 'cortex', 'voix', 'conseil', 'iris', 'mara', 'chantre', 'auditeur', 'Moretti'];
+      const lines = names.map(n => {
+        const sp = resolveSpec(n);
+        return `${n} → ${sp.engine} ${sp.voice}${sp.engine === 'piper' ? ' #' + (sp.speaker ?? 0) : ''}`;
+      });
+      toast(`voix ${voice.mode()} · HD : ${Object.keys(hdInstalled()).join(', ') || 'aucune'}<br>${lines.join('<br>')}`);
+    },
+    casting: () => {
+      menus.casting(() => menus.hide());
     },
     voiceTest: () => {
       const lines: [string, string][] = [
@@ -758,7 +766,7 @@ export function initTestLab(g: Game, menus: Menus) {
 
       <h3>Son</h3>
       <div class="tl-row"><button data-a="sound">État du son</button><button data-a="soundCut">Simuler une coupure</button></div>
-      <div class="tl-row"><button data-a="voices">Voix : distribution</button><button data-a="voiceTest">Essayer les voix</button></div>
+      <div class="tl-row"><button data-a="voices">Voix : distribution</button><button data-a="casting">Casting…</button><button data-a="voiceTest">Essayer les voix</button></div>
       <div class="tl-row">Musique
         <button data-m="0">Calme</button><button data-m="1">Tension</button><button data-m="2">Combat</button><button data-m="3">Intense</button>
         <button data-m="4:0">Boss</button><button data-m="4:1">Boss phase 2</button><button data-m="4:2">Boss phase 3</button>

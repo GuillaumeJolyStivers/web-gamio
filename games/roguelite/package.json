@@ -10,6 +10,9 @@
     "test:bot": "node tests/bot.mjs"
   },
   "dependencies": {
+    "@mintplex-labs/piper-tts-web": "1.0.5",
+    "kokoro-js": "1.2.1",
+    "mespeak": "2.0.2",
     "three": "0.187.0"
   },
   "devDependencies": {

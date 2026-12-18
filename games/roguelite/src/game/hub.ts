@@ -7,7 +7,7 @@ import { tr } from '../core/i18n';
 // (déplacements, collisions, rendu). Neuf espaces : la cuve (réveil après chaque mort), la coursive
 // d'observation (baies vitrées sur toute la coque nord), le vestiaire, le hangar d'implants, la salle
 // tactique (table holographique et capsule de largage), les archives, le mur des pertes, le stand de
-// tir et le laboratoire de rétro-ingénierie.
+// tir, le laboratoire de rétro-ingénierie et (v3.1) l'armurerie, sous le stand de tir.
 //
 //   y  0 ########################
 //      1 #CCCCCCCCCCCCCCCCCCCCCC#   C coursive d'observation (coque nord, vitrée)
@@ -22,13 +22,17 @@ import { tr } from '../core/i18n';
 //     10 #AAAAA#PPPP#SSSSSSS#LLL#   A archives · P mur des pertes · S stand de tir · L laboratoire
 //     11 #AAAAA#PPPP#SSSSSSS#LLL#
 //     12 #AAAAA#PPPP#SSSSSSS#LLL#
-//     13 #AAAAA##############LLL#
-//     14 ########################
+//     13 #AAAAA#######.######LLL#
+//     14 ###########YYYYYYY######   Y armurerie (v3.1 : pièces d'armes, râteliers des classes)
+//     15 ###########YYYYYYY######
+//     16 ###########YYYYYYY######
+//     17 ###########YYYYYYY######
+//     18 ########################
 
 export const HUB_W = 24;
-export const HUB_H = 15;
+export const HUB_H = 19;
 
-export type HubSpace = 'cuve' | 'coursive' | 'vestiaire' | 'hangar' | 'tactique' | 'archives' | 'pertes' | 'stand' | 'labo';
+export type HubSpace = 'cuve' | 'coursive' | 'vestiaire' | 'hangar' | 'tactique' | 'archives' | 'pertes' | 'stand' | 'labo' | 'armurerie';
 
 /** Ordre de création des salles (indice = identifiant de salle). */
 export const HUB_ROOMS: { id: HubSpace; name: string; x: number; y: number; w: number; h: number; type: Room['type'] }[] = [
@@ -41,6 +45,7 @@ export const HUB_ROOMS: { id: HubSpace; name: string; x: number; y: number; w: n
   { id: 'pertes', name: 'Mur des pertes', x: 7, y: 10, w: 4, h: 3, type: 'combat' },
   { id: 'stand', name: 'Stand de tir', x: 12, y: 10, w: 7, h: 3, type: 'combat' },
   { id: 'labo', name: 'Laboratoire de rétro-ingénierie', x: 20, y: 10, w: 3, h: 4, type: 'combat' },
+  { id: 'armurerie', name: 'Armurerie', x: 12, y: 14, w: 7, h: 4, type: 'combat' },
 ];
 
 /** Rectangle d'une salle en mètres. */
@@ -104,6 +109,8 @@ export function buildHubLevel(): Level {
   corridor(9, 9, 9, 9);
   corridor(14, 9, 14, 9);
   corridor(21, 9, 21, 9);
+  // armurerie : passage depuis le stand de tir
+  corridor(15, 13, 15, 13);
   const link = (a: number, b: number) => {
     rooms[a].links.push(b);
     rooms[b].links.push(a);
@@ -133,9 +140,9 @@ export function buildHubLevel(): Level {
     doors: [],
     ziplines: [],
     windowChance: 0.85,
-    // baies : coursive, salle tactique, stand de tir et labo (pas derrière les cuves, les baies de
-    // données ni le mur des pertes)
-    windowRooms: [1, 4, 7, 8],
+    // baies : coursive, salle tactique, labo et armurerie (pas derrière les cuves, les baies de
+    // données ni le mur des pertes ; le stand de tir donne désormais sur l'armurerie)
+    windowRooms: [1, 4, 8, 9],
     exitColor: 0xffb347,
     clean: true,
     // le Berceau est un vaisseau en orbite haute : par les baies, seulement l'espace et Thessa-IV

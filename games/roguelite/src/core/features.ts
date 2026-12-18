@@ -3,7 +3,7 @@
 // fonction pour comparer avec l'ancien comportement.
 
 /** Version affichée sur l'écran titre. */
-export const GAME_VERSION = '3.1';
+export const GAME_VERSION = '3.2';
 
 /** v3 : contenu de la v3.0 (laboratoire, Puits, finale) ; « ?off=v3 » le coupe. */
 export type Feature = 'hub' | 'story' | 'cite' | 'monde' | 'v3';

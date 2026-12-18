@@ -741,7 +741,7 @@ Bible, section « Univers v3.0 (validé) », écrite avec l'utilisateur :
 - [x] **Mise en ligne de la 3.0** : drapeau `v3` activé par défaut (`?off=v3` le coupe), version 3.0 sur
   l'écran titre. Vérifié sans paramètre : une sauvegarde 2.x qui a fini la Cité ouvre le Puits, sans erreur.
 
-### v3.1 — Retours de la 3.0 · *en cours (étape 1 faite)*
+### v3.1 — Retours de la 3.0 · *en ligne*
 Version courte de corrections, après des parties sur la 3.0.
 
 **Étapes (retours de l'utilisateur)**
@@ -924,6 +924,18 @@ Version courte de corrections, après des parties sur la 3.0.
   invincible, dégâts ×10/×100, vitesse ×2/×4, téléportations, PV du boss, onde du signal, Sand à terre.
   Testé (Playwright) : Puits 25 équipé (niv. 180, 25 artefacts, 24 implants), Sand en phase 3 puis à terre,
   Cité 12 en Juggernaut, scène « Le bien commun », vraie sauvegarde intacte, panneau sur mobile, 0 erreur.
+
+### v3.2 — Voix intégrées et Berceau · *en ligne*
+- [x] **Doublage intégré** (Options › Doublage, mode « intégré » par défaut, « navigateur » en secours) :
+  eSpeak (meSpeak dans un worker) pour toutes les répliques, sans téléchargement ; voix HD facultatives à
+  télécharger par langue : Piper (fr_FR-upmc, de/es/it/pt/en) et Kokoro (en, fr ff_siwis), mises en cache
+  dans le navigateur. Écran Casting : moteur, voix, locuteur, hauteur, débit, effets (radio, métal, robot,
+  écho, réverbération, graves) par personnage, mélange de voix Kokoro, export/import.
+  Voix HD vérifiées par la session dédiée (transcription Whisper) ; ici, eSpeak et Casting testés, 0 erreur.
+- [x] **Armurerie du Berceau** : nouvelle salle (accès depuis la coursive) avec le râtelier des armes de
+  classe telles qu'équipées ; le poste ouvre l'onglet Armurerie du hangar.
+- [x] **Vitres du Berceau** : plus de murs « transparents » vus à travers les vitres (vitres posées seulement
+  sur un mur extérieur plein, passe de scellement de la profondeur).
 
 ---
 
