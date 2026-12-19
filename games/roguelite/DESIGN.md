@@ -514,7 +514,10 @@ espagnol, allemand, italien, portugais (Brésil).
   n'est pas isolé cross-origin). Depuis la v3.2.1, Piper, Kokoro et le phonétiseur tournent dans un worker
   (`tts/hd.worker.ts`, client `tts/hd.ts`) : avant, l'inférence (≈ 1 s) bloquait le fil principal et le jeu gelait
   avant chaque voix HD. Une inférence à la fois, par file à priorités : réplique à dire tout de suite > scène en
-  cours > préparation de l'étage ; une réplique préparée qui doit être dite passe devant (`hdBump`) :
+  cours > préparation de l'étage ; une réplique préparée qui doit être dite passe devant (`hdBump`).
+  Mesuré (écart maximal entre deux images, `requestAnimationFrame`, Chromium logiciel à ~30 images/s, 50 ms au
+  repos) pendant la synthèse de 3 répliques : v3.2 sur le fil principal, image figée 1,4 s (Piper) et 13,7 s
+  (Kokoro) ; v3.2.1 avec le worker, 50 ms (Piper) et 67 ms (Kokoro, cœurs du processeur partagés) :
   - **Kokoro** (Apache 2.0, `tts/kokoro.ts`) : modèle `onnx-community/Kokoro-82M-v1.0-ONNX` quantifié q8, toujours
     sur WebAssembly (WebGPU exigerait le modèle fp32 de 326 Mo et échoue quand `navigator.gpu` n'a pas d'adaptateur).
     Anglais (27 voix) et fr/es/it/pt (voix ff_siwis, ef_dora, em_alex, em_santa, if_sara, im_nicola, pf_dora,
@@ -536,8 +539,10 @@ espagnol, allemand, italien, portugais (Brésil).
     cdn.jsdelivr.net (runtimes ONNX `onnxruntime-web@1.31.1` et `@huggingface/transformers@3.8.1`, piper_phonemize),
     non recopiés dans le site (voir vite.config.ts).
   - **Temps de synthèse mesurés** (Chromium, Xeon 4 cœurs, sans GPU) : Piper ≈ 1,2 s médiane pour une réplique de
-    6 s (≈ 0,2 × temps réel ; première réplique après chargement 1,5–5 s) ; Kokoro 8–15 s pour 3,5–6 s de voix
-    (≈ 2,3 × temps réel) : sur une machine lente, les répliques Kokoro peuvent arriver en retard.
+    6 s (≈ 0,2 × temps réel ; première réplique après chargement 1,5–5 s ; 0,8–1,3 s pour une réplique de 3
+    phrases découpée) ; Kokoro 8–15 s pour 3,5–6 s de voix (≈ 2,3 × temps réel), 12–17 s découpée en 3 phrases
+    (contre 7–13 s d'un tenant) : la préparation à l'avance compte, les répliques Kokoro peuvent arriver en retard
+    sur une machine lente.
   - **Distribution** : locuteurs de_DE-mls choisis d'après un balayage des 236 locuteurs (F0 médiane, débit, bruit
     de fond, intelligibilité vérifiée par whisper) : `tools/voix-scan.md`. En français, fr_FR-mls (125 locuteurs)
     a été balayé aussi mais écarté : livres audio peu intelligibles (WER 0,3–0,5 pour les meilleurs sur une phrase
@@ -548,11 +553,19 @@ espagnol, allemand, italien, portugais (Brésil).
   navigateur (mode « Voix du navigateur » au choix). Effets par personnage sur le bus « voix » (`tts/fx.ts` :
   radio, métal, robot, écho, réverbération, grave).
 - **Jeu d'acteur** (`tts/acting.ts`, v3.2.1) : une réplique d'un tenant sonnait linéaire. Elle est découpée en
-  phrases (6 au plus), chacune avec sa direction : « ! » plus haut (+0,9 demi-ton), plus vite, plus fort, plus
+  phrases (6 au plus), chacune avec sa direction : « ! » plus haut (+1,5 demi-ton), plus vite, plus fort, plus
   varié ; « ? » plus haut ; « … » plus lent, plus bas, plus doux ; première phrase avec l'élan, les suivantes
   qui retombent (déclinaison) ; radio plus pressée, échos plus lents ; petite variation stable tirée du texte ;
-  silences entre phrases (0,2–0,5 s) et fondus de 8 ms. Hauteur par phrase : rééchantillonnage, débit compensé
-  à la synthèse. Intensité par personnage (`ACTING` dans `tts/cast.ts`, curseur « Jeu d'acteur » du casting,
+  silences entre phrases (0,2–0,5 s) et fondus de 8 ms ; les bords silencieux de chaque phrase synthétisée sont
+  rognés (40 ms gardés avant la voix, 80 ms après), sinon Piper et Kokoro ajoutaient 0,2–0,4 s de chaque côté et
+  les pauses atteignaient 0,9–1,3 s. Hauteur par phrase : rééchantillonnage, débit compensé à la synthèse,
+  plafonnés à ±2,5 demi-tons et ×0,75–1,3.
+  Mesures (session voix HD, whisper-small, F0 par phrase) sur 3 répliques de 3 phrases (« ! », « ? », « … ») :
+  le découpage ne dégrade ni fr_FR-upmc ni Kokoro (transcriptions aussi bonnes ou meilleures qu'en un tenant,
+  frontières de phrases plus nettes), d'où split=false pour les seules voix MLS. Les modèles varient d'eux-mêmes
+  de 2–3 demi-tons d'une phrase à l'autre : les premiers réglages (±1 demi-ton, ±7 % de débit, écart-type 0,95
+  demi-ton entre phrases) se perdaient dans ce bruit ; ils ont été portés à ~1,6× (écart-type 1,7 demi-ton,
+  corrélation prévu/mesuré 0,75), sans clic aux raccords ni perte d'intelligibilité. Intensité par personnage (`ACTING` dans `tts/cast.ts`, curseur « Jeu d'acteur » du casting,
   0 à 2) : Intendance 0,25, IRIS 0,35, Auditeur 0,3, Cortex 0,6, Conseil 0,7, Varn 0,85, Pell 1,15, Sand 1,3,
   Chantre 1,5. Vaut pour eSpeak (hauteur et débit passés au moteur) comme pour les voix HD.
 - **Préparation à l'avance** (v3.2.1) : toute la scène est calculée dès son lancement (les deux répliques

@@ -8,6 +8,9 @@
 //   - selon le contexte : la radio en combat presse le débit, les échos (souvenirs) le ralentissent ;
 //   - une petite variation stable (tirée du texte) pour que deux répliques voisines ne se ressemblent pas ;
 //   - des silences entre les phrases, plus ou moins longs selon la ponctuation.
+// Réglages mesurés (v3.2.1, session voix HD) : les modèles varient déjà d'eux-mêmes de 2–3 demi-tons d'une
+// phrase à l'autre ; des écarts de ±1 demi-ton et ±7 % de débit se perdaient dans ce bruit. On vise ±1,5–2,5
+// demi-tons et ±10–15 % de débit, plafonnés pour rester naturels.
 // L'intensité de tout cela dépend du personnage (`acting`, 0 = monocorde … 2 = théâtral) : l'Intendance
 // et IRIS restent presque plates, le Chantre et Sand en font beaucoup.
 
@@ -74,31 +77,34 @@ export function direct(text: string, kind: LineKind, acting = 1, split = true): 
     let gain = 1;
     let pause = 0.26;
     if (excl) {
-      rate *= 1 + 0.07 * a;
-      semis += 0.9 * a;
+      rate *= 1 + 0.1 * a;
+      semis += 1.5 * a;
       expr *= 1 + 0.3 * a;
       gain *= 1 + 0.12 * a;
       pause = 0.2;
     } else if (quest) {
-      semis += 0.6 * a;
+      semis += 1 * a;
       expr *= 1 + 0.2 * a;
       pause = 0.32;
     } else if (trail) {
-      rate *= 1 - 0.08 * a;
-      semis -= 0.4 * a;
+      rate *= 1 - 0.12 * a;
+      semis -= 0.9 * a;
       expr *= 1 + 0.15 * a;
       gain *= 1 - 0.1 * a;
       pause = 0.5;
     }
     // phrase brève et sèche (« Feu. », « Maintenant. ») : posée, un peu plus lente
-    if (short && !excl && !quest) rate *= 1 - 0.04 * a;
+    if (short && !excl && !quest) rate *= 1 - 0.06 * a;
     // déclinaison : l'élan au début, la retombée ensuite
-    if (i === 0 && list.length > 1) semis += 0.3 * a;
-    semis -= Math.min(0.6, 0.2 * i) * a;
+    if (i === 0 && list.length > 1) semis += 0.5 * a;
+    semis -= Math.min(0.8, 0.3 * i) * a;
     // variation stable propre à la phrase
     const seed = `${s}|${i}`;
-    semis += (rnd(seed + 'p') - 0.5) * 0.8 * a;
-    rate *= 1 + (rnd(seed + 'r') - 0.5) * 0.08 * a;
+    semis += (rnd(seed + 'p') - 0.5) * 1.2 * a;
+    rate *= 1 + (rnd(seed + 'r') - 0.5) * 0.1 * a;
+    // au-delà de ±2,5 demi-tons, le rééchantillonnage déplace trop les formants (voix « accélérée »)
+    semis = Math.max(-2.5, Math.min(2.5, semis));
+    rate = Math.max(0.75, Math.min(1.3, rate));
     expr *= 1 + (rnd(seed + 'e') - 0.5) * 0.2 * a;
     // les silences s'allongent un peu chez les personnages lents ou théâtraux
     pause *= 0.7 + 0.3 * a;
@@ -123,20 +129,45 @@ export function resample(pcm: Float32Array, factor: number): Float32Array {
   return out;
 }
 
-/** Recolle les phrases (gain, silences, fondus de 8 ms pour éviter les clics). */
+/**
+ * Bornes utiles d'une phrase synthétisée : Piper et Kokoro entourent chaque sortie de 0,2–0,4 s de silence,
+ * qui s'ajoutaient aux pauses voulues (0,9–1,3 s entre deux phrases au lieu de 0,3–0,5 s). On garde 40 ms
+ * avant la voix et 80 ms après (fin des consonnes et du souffle).
+ */
+export function trimSilence(pcm: Float32Array, rate: number): [number, number] {
+  const win = Math.max(1, Math.round(rate * 0.01));
+  let peak = 0;
+  for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+  if (peak === 0) return [0, pcm.length];
+  const thr = peak * 0.03;
+  const loud = (i: number) => {
+    let m = 0;
+    for (let k = i; k < Math.min(pcm.length, i + win); k++) m = Math.max(m, Math.abs(pcm[k]));
+    return m > thr;
+  };
+  let a = 0;
+  while (a < pcm.length && !loud(a)) a += win;
+  let b = pcm.length;
+  while (b > a && !loud(b - win)) b -= win;
+  return [Math.max(0, a - Math.round(rate * 0.04)), Math.min(pcm.length, b + Math.round(rate * 0.08))];
+}
+
+/** Recolle les phrases (bords silencieux rognés, gain, silences, fondus de 8 ms pour éviter les clics). */
 export function stitch(parts: { pcm: Float32Array; gain: number; pause: number }[], rate: number): Float32Array {
   const fade = Math.round(rate * 0.008);
+  const cut = parts.map(p => (parts.length > 1 ? trimSilence(p.pcm, rate) : ([0, p.pcm.length] as [number, number])));
   let total = 0;
-  for (const p of parts) total += p.pcm.length + Math.round(p.pause * rate);
+  parts.forEach((p, k) => (total += cut[k][1] - cut[k][0] + Math.round(p.pause * rate)));
   const out = new Float32Array(total);
   let o = 0;
-  for (const p of parts) {
-    const n = p.pcm.length;
+  parts.forEach((p, k) => {
+    const [a, b] = cut[k];
+    const n = b - a;
     for (let i = 0; i < n; i++) {
       const env = Math.min(1, i / fade, (n - 1 - i) / fade);
-      out[o + i] = p.pcm[i] * p.gain * Math.max(0, env);
+      out[o + i] = p.pcm[a + i] * p.gain * Math.max(0, env);
     }
     o += n + Math.round(p.pause * rate);
-  }
+  });
   return out;
 }
