@@ -50,3 +50,27 @@ police et poursuites, carrière, puis multijoueur.
 
 Aucune reprise de jeux existants : ni noms, ni voitures sous licence, ni villes, ni
 interfaces, ni musiques reconnaissables. Coreground s'inspire d'une **époque**, pas d'un jeu.
+
+## Avancement de la version 1
+
+Choix validés le 19/12/2026 : premier quartier = **centre-ville néon, de nuit permanente**,
+avec un **trafic civil léger** (piétons et police plus tard). Pendant le développement,
+`index.html` reste la page d'attente et le prototype est sur `play.html`.
+
+1. [x] **Socle technique** : Vite + TypeScript, simulation à pas fixe (60 Hz) séparée du
+   rendu, entrées clavier / manette / tactile, caméra de poursuite, compteur. Parking d'essai.
+2. [ ] Conduite arcade (réglage de la glisse, nitro, fumée, son moteur).
+3. [ ] Le quartier (graphe routier généré par graine, bâtiments, néons, mini-carte).
+4. [ ] 4 voitures fictives et rendu « remaster » (bloom, réglages de qualité).
+5. [ ] Épreuves : circuit, sprint, drift, pilotes IA.
+6. [ ] Garage, économie, sauvegarde.
+7. [ ] Musique générée, menus, finitions ; `index.html` devient le jeu.
+
+## Architecture
+
+- `src/sim/` : simulation pure (ni Three.js ni DOM). Entrées quantifiées par tick
+  (`InputFrame`, 4 octets), état sérialisable (`Simulation.snapshot()/restore()`),
+  trigonométrie maison (`dmath.ts`) pour un résultat identique sur tous les navigateurs.
+- `src/render/` : Three.js, lit l'état et interpole entre deux ticks.
+- `src/input/`, `src/ui/` : clavier, manette, tactile, écrans.
+- `src/net/` : interface `Transport` (vide en solo, WebRTC plus tard).

@@ -49,6 +49,12 @@ h1 span { color: var(--hot); }
 .features b { display: block; margin-bottom: .2rem; }
 .features span { color: var(--muted); font-size: .9rem; line-height: 1.4; }
 .next { margin-top: 2rem; color: var(--muted); font-size: .95rem; }
+.proto {
+  display: inline-block; margin-top: .2rem; padding: .7rem 1.1rem; border-radius: 10px;
+  background: var(--hot); color: #fff; font-weight: 800; text-decoration: none; text-shadow: none;
+  box-shadow: 0 0 24px rgba(255, 61, 127, .45);
+}
+.proto:hover, .proto:focus-visible { background: #ff5b93; outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   #scene { opacity: .6; }

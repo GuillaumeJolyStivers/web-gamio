@@ -3,6 +3,6 @@
   "description": "Street-racing en monde ouvert, voitures entièrement customisables, style des consoles PS2, Xbox, Dreamcast et GameCube revisité. En développement.",
   "tags": ["3d", "course", "monde ouvert", "en développement"],
   "tier": 3,
-  "build": "none",
+  "build": "vite",
   "thumbnail": "thumb.png"
 }

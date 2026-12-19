@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#06060f">
+  <title>Coreground — prototype</title>
+  <link rel="stylesheet" href="./src/play/play.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Coreground, vue de la course"></canvas>
+
+  <a class="back" href="../../">← Jeux</a>
+  <button id="pauseBtn" class="pause-btn" type="button" aria-label="Pause" hidden>
+    <span></span><span></span>
+  </button>
+
+  <div id="hud" class="hud" hidden>
+    <div class="dial">
+      <div class="rpm"><i id="rpmBar"></i></div>
+      <div class="dial-row">
+        <div class="speed"><b id="speed">0</b><span>km/h</span></div>
+        <div class="gear"><span>RAPPORT</span><b id="gear">1</b></div>
+      </div>
+    </div>
+    <div id="driftTag" class="drift-tag" hidden>GLISSE</div>
+  </div>
+
+  <section id="title" class="overlay">
+    <div class="panel">
+      <p class="kicker">Prototype · étape 1</p>
+      <h1>CORE<span>GROUND</span></h1>
+      <p class="sub">Parking d'essai : prends la voiture en main.</p>
+      <button id="startBtn" class="btn primary" type="button">Rouler</button>
+      <div class="controls">
+        <div data-device="keyboard">
+          <h2>Clavier</h2>
+          <p><kbd>↑</kbd> <kbd>W</kbd>/<kbd>Z</kbd> accélérer · <kbd>↓</kbd> <kbd>S</kbd> freiner / reculer</p>
+          <p><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd>/<kbd>Q</kbd> <kbd>D</kbd> tourner · <kbd>Espace</kbd> frein à main</p>
+          <p><kbd>R</kbd> remettre en piste · <kbd>Échap</kbd>/<kbd>P</kbd> pause</p>
+        </div>
+        <div data-device="gamepad">
+          <h2>Manette</h2>
+          <p>Gâchette droite : accélérer · gauche : freiner · stick : tourner</p>
+          <p>A : frein à main · Y : remettre en piste · Start : pause</p>
+        </div>
+        <div data-device="touch">
+          <h2>Tactile</h2>
+          <p>Glisse le pouce à gauche pour tourner · boutons à droite pour accélérer, freiner et glisser</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause" class="overlay" hidden>
+    <div class="panel small">
+      <h2 class="ptitle">Pause</h2>
+      <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
+      <button id="resetBtn" class="btn" type="button">Remettre en piste</button>
+      <a class="btn ghost" href="../../">Quitter vers les jeux</a>
+    </div>
+  </section>
+
+  <div id="touch" class="touch" hidden>
+    <div id="steerZone" class="steer-zone">
+      <div id="steerBase" class="steer-base"><div id="steerKnob" class="steer-knob"></div></div>
+      <p class="steer-hint">◀ tourner ▶</p>
+    </div>
+    <div class="pedals">
+      <button id="tHand" class="tbtn hand" type="button">FREIN<br>À MAIN</button>
+      <button id="tBrake" class="tbtn brake" type="button">FREIN</button>
+      <button id="tGas" class="tbtn gas" type="button">GAZ</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/play/main.ts"></script>
+</body>
+</html>
