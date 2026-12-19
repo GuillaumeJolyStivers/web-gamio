@@ -1,3 +1,5 @@
+import type { CollisionGrid } from './collisionGrid';
+
 // Types partagés par la simulation. Tout ici est fait de nombres simples :
 // l'état se copie, se sérialise en JSON et s'enverra tel quel sur le réseau.
 
@@ -126,4 +128,6 @@ export interface Circle {
 export interface WorldCollision {
   segments: Segment[];
   circles: Circle[];
+  /** Grille d'accélération (facultative) : ne teste que les obstacles proches. */
+  grid?: CollisionGrid;
 }

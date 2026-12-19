@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import type { Simulation } from '../sim/simulation';
 import type { CarState } from '../sim/types';
-import { buildArena, buildNightEnvironment } from './arena';
+import { buildCity, type CityVisual } from './city';
+import { buildNightEnvironment } from './environment';
 import { PostFX } from './post';
 import { WetRoad } from './wetRoad';
 import { ChaseCamera } from './chaseCamera';
@@ -61,6 +62,7 @@ export class GameView {
   private readonly skids = new SkidMarks();
   private time = 0;
   private readonly wet: WetRoad | null;
+  private readonly city: CityVisual;
   /** Vrai sur l'écran titre : la caméra tourne autour de la voiture. */
   showcase = true;
   private showcaseAngle = 0.6;
@@ -83,7 +85,7 @@ export class GameView {
 
     const fogColor = new THREE.Color('#191630');
     this.scene.background = fogColor;
-    this.scene.fog = new THREE.FogExp2(fogColor, 0.0058);
+    this.scene.fog = new THREE.FogExp2(fogColor, 0.0035);
     this.scene.environment = buildNightEnvironment(this.renderer);
     this.scene.environmentIntensity = 0.55;
 
@@ -100,9 +102,9 @@ export class GameView {
     this.moon.shadow.normalBias = 0.03;
     this.scene.add(this.moon, this.moon.target);
 
-    const arena = buildArena(sim.arena);
-    this.scene.add(arena.group);
-    this.wet = quality.reflections ? new WetRoad(arena.asphaltRoughness) : null;
+    this.city = buildCity(sim.city);
+    this.scene.add(this.city.group);
+    this.wet = quality.reflections ? new WetRoad(this.city.asphaltRoughness, this.city.groundSize, this.city.groundRepeat) : null;
     if (this.wet) this.scene.add(this.wet.mesh);
     this.post = quality.bloom ? new PostFX(this.renderer, this.scene, this.camera, quality.maxPixelRatio, 0.5) : null;
 
@@ -173,6 +175,7 @@ export class GameView {
 
     this.time += dt;
     this.updateEffects(dt);
+    this.city.update(this.time);
 
     const player = this.cars[0].root;
     const ps = this.sim.cars[0].state;

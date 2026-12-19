@@ -9,6 +9,7 @@ import { GameView, defaultQuality } from '../render/view';
 import { chainMultiplier, forwardSpeed } from '../sim/car';
 import { Simulation } from '../sim/simulation';
 import { BTN_HANDBRAKE, BTN_RESET, DT, NEUTRAL_INPUT, type InputFrame } from '../sim/types';
+import { Minimap } from '../ui/minimap';
 import { releaseTouch, setupTouchControls } from '../ui/touch';
 
 type Mode = 'title' | 'play' | 'pause';
@@ -58,6 +59,7 @@ const ui = {
   mute: $('muteBtn'),
 };
 ui.bestChain.textContent = bestChain.toLocaleString('fr-FR');
+const minimap = new Minimap($<HTMLCanvasElement>('minimap'), sim.city);
 
 let mode: Mode = 'title';
 let touchUsed = matchMedia('(pointer: coarse)').matches;
@@ -78,6 +80,7 @@ function setMode(next: Mode): void {
   audio.setPaused(mode !== 'play');
   if (mode !== 'play') releaseTouch(input.touch);
   showTouch();
+  if (mode !== 'title') minimap.resize();
   if (mode === 'pause') $('resumeBtn').focus();
 }
 
@@ -140,7 +143,10 @@ addEventListener('touchstart', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'play') setMode('pause');
 });
-addEventListener('resize', () => view.resize());
+addEventListener('resize', () => {
+  view.resize();
+  minimap.resize();
+});
 
 // Bouton A de la manette sur l'écran titre.
 let padAWas = false;
@@ -185,7 +191,10 @@ function frame(now: number): void {
   const braking = mode === 'play' && ((lastInput.brake > 0 && vf > 0.5) || (lastInput.buttons & BTN_HANDBRAKE) !== 0) ? 1 : 0;
   view.render(mode === 'play' ? accumulator / DT : 1, dt, braking);
 
-  if (mode !== 'title') updateHud(vf);
+  if (mode !== 'title') {
+    updateHud(vf);
+    minimap.draw(car.x, car.z, car.heading);
+  }
   if (mode === 'play') audio.update(car, lastInput.throttle / 255);
   requestAnimationFrame(frame);
 }
@@ -256,6 +265,8 @@ requestAnimationFrame(frame);
   car: () => ({ ...sim.cars[0].state }),
   snapshot: () => sim.snapshot(),
   view,
+  /** Carrefours du quartier (tests automatisés). */
+  nodes: () => sim.city.nodes.map((n) => ({ x: n.x, z: n.z })),
   /** Place la voiture (tests automatisés uniquement). */
   place: (x: number, z: number, heading: number) => {
     Object.assign(sim.cars[0].state, { x, z, heading, vx: 0, vz: 0, yawRate: 0 });

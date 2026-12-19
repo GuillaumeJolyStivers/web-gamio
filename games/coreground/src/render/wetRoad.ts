@@ -6,9 +6,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
-const SIZE = 700;
-const REPEAT = 24;
-
 const WetShader = {
   name: 'WetRoadShader',
   uniforms: {
@@ -17,17 +14,21 @@ const WetShader = {
     textureMatrix: { value: null },
     tRough: { value: null as THREE.Texture | null },
     strength: { value: 1.0 },
-    fogDensity: { value: 0.0058 },
+    fogDensity: { value: 0.0035 },
     texel: { value: new THREE.Vector2(1 / 512, 1 / 512) },
+    groundSize: { value: 700 },
+    groundRepeat: { value: 24 },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
+    uniform float groundSize;
+    uniform float groundRepeat;
     varying vec4 vUv;
     varying vec2 vGroundUv;
     varying float vDepth;
     void main() {
       vUv = textureMatrix * vec4(position, 1.0);
-      vGroundUv = (position.xy + ${SIZE / 2}.0) / ${SIZE}.0 * ${REPEAT}.0;
+      vGroundUv = (position.xy / groundSize + 0.5) * groundRepeat;
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
       vDepth = -mv.z;
       gl_Position = projectionMatrix * mv;
@@ -64,12 +65,12 @@ export class WetRoad {
   readonly mesh: Reflector;
   private readonly scale: number;
 
-  constructor(roughness: THREE.Texture, scale = 0.5) {
+  constructor(roughness: THREE.Texture, size: number, repeat: number, scale = 0.5) {
     this.scale = scale;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const w = Math.max(256, Math.floor(innerWidth * dpr * scale));
     const h = Math.max(256, Math.floor(innerHeight * dpr * scale));
-    this.mesh = new Reflector(new THREE.PlaneGeometry(SIZE, SIZE), {
+    this.mesh = new Reflector(new THREE.PlaneGeometry(size, size), {
       textureWidth: w,
       textureHeight: h,
       clipBias: 0.003,
@@ -78,6 +79,8 @@ export class WetRoad {
     });
     const mat = this.mesh.material as THREE.ShaderMaterial;
     mat.uniforms.tRough.value = roughness;
+    mat.uniforms.groundSize.value = size;
+    mat.uniforms.groundRepeat.value = repeat;
     mat.uniforms.texel.value.set(1 / w, 1 / h);
     mat.transparent = true;
     mat.blending = THREE.AdditiveBlending;

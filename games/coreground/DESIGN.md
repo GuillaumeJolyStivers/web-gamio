@@ -75,7 +75,12 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
    virage, contre-braquage pour sortir), nitro rechargée en glissant, chaînes de glisse
    avec multiplicateur (record local), fumée, traces de gomme, étincelles, flammes,
    flou de vitesse, sons synthétisés (moteur, pneus, vent, nitro, chocs), bouton son.
-3. [ ] Le quartier (graphe routier généré par graine, bâtiments, néons, mini-carte).
+3. [x] **Le quartier** : centre-ville généré par graine (`CITY_SEED`) : grille de 6 x 6 îlots,
+   avenues et rues, ~350 immeubles (plus hauts au centre), devantures, enseignes au néon et
+   panneaux aux noms fictifs, feux tricolores animés, lampadaires, arbres, place à fontaine,
+   parking d'entraînement à la glisse, graphe routier (IA et courses à venir), bordures de
+   trottoir infranchissables, remise en piste sur la route la plus proche, mini-carte.
+   Le trafic civil léger arrivera avec les pilotes IA (étape 5).
 4. [ ] 4 voitures fictives et rendu « remaster » (bloom, réglages de qualité).
 5. [ ] Épreuves : circuit, sprint, drift, pilotes IA.
 6. [ ] Garage, économie, sauvegarde.
