@@ -10,6 +10,16 @@ import { PostFX } from './post';
 import { WetRoad } from './wetRoad';
 import { ChaseCamera } from './chaseCamera';
 import { createCarVisual, type CarVisual } from './carMesh';
+import { ParticleSystem, SkidMarks, createNitroFlames } from './effects';
+
+/** État des effets d'une voiture d'une image à l'autre. */
+interface CarFx {
+  lastWheels: { x: number; z: number }[] | null;
+  lastImpact: number;
+  smokeDebt: number;
+  flames: ReturnType<typeof createNitroFlames>;
+  flamePower: number;
+}
 
 export interface QualitySettings {
   maxPixelRatio: number;
@@ -45,6 +55,11 @@ export class GameView {
   private readonly prev: CarState[] = [];
   private readonly brakeLevel: number[] = [];
   private readonly post: PostFX | null;
+  private readonly fx: CarFx[] = [];
+  private readonly smoke = new ParticleSystem(420, new THREE.Color(0.62, 0.64, 0.72), false, 0.15, 1.6, -0.25);
+  private readonly sparks = new ParticleSystem(160, new THREE.Color(3.2, 1.6, 0.5), true, 0.0, 1.2, 9);
+  private readonly skids = new SkidMarks();
+  private time = 0;
   private readonly wet: WetRoad | null;
   /** Vrai sur l'écran titre : la caméra tourne autour de la voiture. */
   showcase = true;
@@ -97,8 +112,12 @@ export class GameView {
       this.cars.push(vis);
       this.prev.push({ ...car.state });
       this.brakeLevel.push(0);
+      const flames = createNitroFlames(vis.exhausts);
+      vis.body.add(flames.group);
+      this.fx.push({ lastWheels: null, lastImpact: 0, smokeDebt: 0, flames, flamePower: 0 });
     }
 
+    this.scene.add(this.smoke.points, this.sparks.points, this.skids.mesh);
     this.chase = new ChaseCamera(this.camera);
     this.resize();
   }
@@ -117,6 +136,8 @@ export class GameView {
     this.camera.updateProjectionMatrix();
     this.post?.resize();
     this.wet?.resize();
+    this.smoke.setViewportHeight(h * Math.min(devicePixelRatio || 1, 2));
+    this.sparks.setViewportHeight(h * Math.min(devicePixelRatio || 1, 2));
   }
 
   /**
@@ -150,6 +171,9 @@ export class GameView {
       vis.brakeLights.emissiveIntensity = 1.4 + this.brakeLevel[i] * 5;
     });
 
+    this.time += dt;
+    this.updateEffects(dt);
+
     const player = this.cars[0].root;
     const ps = this.sim.cars[0].state;
     if (this.showcase) {
@@ -171,7 +195,57 @@ export class GameView {
     this.moon.position.set(player.position.x + 30, 60, player.position.z - 20);
     this.moon.target.position.copy(player.position);
 
-    if (this.post) this.post.render();
-    else this.renderer.render(this.scene, this.camera);
+    if (this.post) {
+      // Flou radial de vitesse : au-delà de 130 km/h et sous nitro.
+      const kmh = Math.hypot(ps.vx, ps.vz) * 3.6;
+      const target = this.showcase ? 0 : Math.min(1, Math.max(0, (kmh - 130) / 120)) * 0.55 + ps.boost * 0.45 * Math.min(1, kmh / 80);
+      this.post.speedBlur += (target - this.post.speedBlur) * Math.min(1, dt * 4);
+      this.post.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  /** Fumée, traces de gomme, étincelles et flammes, d'après l'état de chaque voiture. */
+  private updateEffects(dt: number): void {
+    this.sim.cars.forEach((car, i) => {
+      const s = car.state, vis = this.cars[i], fx = this.fx[i];
+      const h = vis.root.rotation.y, cx = vis.root.position.x, cz = vis.root.position.z;
+      const ch = Math.cos(h), sh = Math.sin(h);
+      const wheels = vis.rearWheels.map((w) => ({ x: cx + w.x * ch + w.z * sh, z: cz - w.x * sh + w.z * ch }));
+      const speed = Math.hypot(s.vx, s.vz);
+      const sliding = s.slip > 0.32 && speed > 2.5;
+      if (sliding && fx.lastWheels) {
+        wheels.forEach((w, k) => this.skids.add(fx.lastWheels![k].x, fx.lastWheels![k].z, w.x, w.z, 0.24));
+        fx.smokeDebt += dt * 40 * s.slip;
+        while (fx.smokeDebt >= 1) {
+          fx.smokeDebt -= 1;
+          const w = wheels[(Math.random() * 2) | 0];
+          this.smoke.emit(
+            w.x + (Math.random() - 0.5) * 0.4, 0.25, w.z + (Math.random() - 0.5) * 0.4,
+            s.vx * 0.12 + (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 0.8, s.vz * 0.12 + (Math.random() - 0.5) * 1.5,
+            0.6 + Math.random() * 0.4, 1.7, 1.1 + Math.random() * 0.7,
+          );
+        }
+      }
+      fx.lastWheels = wheels;
+
+      // Choc : gerbe d'étincelles à l'avant de la voiture.
+      if (s.impact > fx.lastImpact + 0.12) {
+        const n = Math.round(10 + s.impact * 30);
+        for (let k = 0; k < n; k++) {
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const px = cx + side * 0.8 * ch + 2.1 * sh, pz = cz - side * 0.8 * sh + 2.1 * ch;
+          const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 7;
+          this.sparks.emit(px, 0.4, pz, Math.cos(a) * v, 1 + Math.random() * 4, Math.sin(a) * v, 0.09, -0.08, 0.35 + Math.random() * 0.4);
+        }
+      }
+      fx.lastImpact = s.impact;
+
+      fx.flamePower += ((s.boost ? 1 : 0) - fx.flamePower) * Math.min(1, dt * 10);
+      fx.flames.set(fx.flamePower, this.time);
+    });
+    this.smoke.update(dt, 0.2);
+    this.sparks.update(dt, 1);
   }
 }

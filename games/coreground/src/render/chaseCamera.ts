@@ -71,7 +71,7 @@ export class ChaseCamera {
     this.camera.lookAt(this.look);
 
     const baseFov = this.portrait ? 74 : 60;
-    this.fov = damp(this.fov, baseFov + Math.min(kmh, 240) * 0.075, 3, dt);
+    this.fov = damp(this.fov, baseFov + Math.min(kmh, 240) * 0.075 + s.boost * 9, s.boost ? 5 : 3, dt);
     this.camera.fov = this.fov;
     this.camera.updateProjectionMatrix();
   }

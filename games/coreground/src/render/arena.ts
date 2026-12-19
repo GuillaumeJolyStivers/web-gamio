@@ -234,7 +234,7 @@ export function buildArena(layout: ArenaLayout): ArenaVisual {
     board.position.z = -0.2;
     const mat = new THREE.MeshBasicMaterial({
       map: neonSignTexture(text, color), transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, color: new THREE.Color(2.6, 2.6, 2.6),
+      blending: THREE.AdditiveBlending, color: new THREE.Color(1.5, 1.5, 1.5),
     });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), mat);
     sign.position.z = 0.02;

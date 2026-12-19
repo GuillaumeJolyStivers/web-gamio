@@ -17,6 +17,10 @@ export interface CarVisual {
   wheelSpins: THREE.Group[];
   brakeLights: THREE.MeshStandardMaterial;
   headlight: THREE.SpotLight;
+  /** Sorties d'échappement (repère de la caisse), pour les flammes de nitro. */
+  exhausts: THREE.Vector3[];
+  /** Position des roues arrière (repère de la voiture) : traces et fumée. */
+  rearWheels: THREE.Vector3[];
 }
 
 function plateTexture(text: string): THREE.CanvasTexture {
@@ -176,7 +180,9 @@ export function createCarVisual(paint: THREE.ColorRepresentation, design: CarDes
   const pipeGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.14, 18, 1, true);
   pipeGeo.rotateX(Math.PI / 2);
   const pipeInner = new THREE.CircleGeometry(0.04, 16);
+  const exhausts: THREE.Vector3[] = [];
   for (const x of [-0.52, -0.4]) {
+    exhausts.push(new THREE.Vector3(x, 0.36, zR - 0.04));
     const pipe = new THREE.Mesh(pipeGeo, chrome);
     pipe.position.set(x, 0.36, zR + 0.03);
     body.add(pipe);
@@ -237,5 +243,6 @@ export function createCarVisual(paint: THREE.ColorRepresentation, design: CarDes
 
   // Repère pour les tests : nombre de triangles du modèle.
   root.userData.bodyTriangles = geo.geometry.index!.count / 3;
-  return { root, body, frontWheels, wheelSpins, brakeLights, headlight };
+  const rearWheels = [-1, 1].map((side) => new THREE.Vector3(side * d.track, 0, d.rearAxle));
+  return { root, body, frontWheels, wheelSpins, brakeLights, headlight, exhausts, rearWheels };
 }

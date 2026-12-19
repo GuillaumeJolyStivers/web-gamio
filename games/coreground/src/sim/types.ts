@@ -40,10 +40,17 @@ export interface CarSpec {
   maxSteer: number;
   /** Adhérence latérale (plus grand = moins de glisse). */
   grip: number;
-  /** Adhérence latérale résiduelle pendant une glisse (0..1 de grip). */
-  driftGrip: number;
   /** Rapports de boîte : vitesse (m/s) à laquelle chaque rapport atteint la zone rouge. */
   gears: number[];
+  /** Glisse : vitesse de rotation de la trajectoire (rad/s, à 25 m/s). */
+  driftTurn: number;
+  /** Glisse : angle de caisse de base et angle maximal (radians). */
+  driftAngle: number;
+  driftMaxAngle: number;
+  /** Nitro : accélération ajoutée (m/s²), gain de vitesse maxi (ratio), durée d'une réserve pleine (s). */
+  nitroAccel: number;
+  nitroTopBoost: number;
+  nitroDuration: number;
   /** Demi-longueur et demi-largeur de la caisse, mètres. */
   halfLength: number;
   halfWidth: number;
@@ -68,8 +75,24 @@ export interface CarState {
   shiftCooldown: number;
   /** Intensité de glisse 0..1 (fumée, crissements, score de drift plus tard). */
   slip: number;
-  /** 1 pendant une glisse contrôlée (drift), 0 sinon. */
+  /** Glisse contrôlée : 0 = non, -1 / +1 = côté (+1 = virage à droite). */
   drift: number;
+  /** Angle de caisse par rapport à la trajectoire (radians, signé). */
+  driftAngle: number;
+  /** Réserve de nitro 0..1 et 1 si la nitro est active. */
+  nitro: number;
+  boost: number;
+  /** Chaîne de glisse en cours : points, durée (ticks), ticks depuis la dernière glisse. */
+  chainPoints: number;
+  chainTicks: number;
+  chainIdle: number;
+  /** Points de glisse encaissés (chaînes terminées sans choc). */
+  driftScore: number;
+  /** Dernière chaîne encaissée (points) et tick où elle l'a été (pour l'affichage). */
+  lastChain: number;
+  lastChainTick: number;
+  /** Compteur de ticks propre à la voiture. */
+  ticks: number;
   /** Rotation cumulée des roues, radians (visuel). */
   wheelSpin: number;
   /** Intensité du dernier choc 0..1, décroît (secousse caméra, son). */

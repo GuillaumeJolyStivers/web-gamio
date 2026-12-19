@@ -33,6 +33,15 @@ html, body {
   cursor: pointer; backdrop-filter: blur(6px);
 }
 .pause-btn span { width: 5px; height: 18px; background: var(--ink); border-radius: 2px; }
+.mute-btn {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(64px, calc(env(safe-area-inset-right) + 52px)); z-index: 20;
+  width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); color: var(--ink);
+  background: rgba(10, 10, 25, .7); display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(6px);
+}
+.mute-btn .cross { display: none; }
+.mute-btn[aria-pressed="true"] .cross { display: inline; }
+.mute-btn[aria-pressed="true"] .waves { display: none; }
+.mute-btn:focus-visible { outline: 2px solid var(--cyan); }
 .pause-btn:focus-visible { outline: 2px solid var(--cyan); }
 
 /* ---- HUD ---- */
@@ -56,11 +65,31 @@ html, body {
 .gear { text-align: right; color: var(--muted); font-size: .6rem; font-weight: 800; letter-spacing: .1em; padding-bottom: 4px; }
 .gear b { display: block; color: var(--gold); font-size: 1.7rem; font-style: italic; line-height: 1; }
 .coarse [data-device="keyboard"] { display: none; }
-.drift-tag {
-  position: absolute; left: 50%; top: 18%; transform: translateX(-50%) skewX(-10deg);
-  color: var(--hot); font-weight: 900; font-style: italic; font-size: 1.6rem; letter-spacing: .12em;
-  text-shadow: 0 0 18px rgba(255, 61, 127, .8);
+.nitro { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.nitro span { font-size: .6rem; font-weight: 800; letter-spacing: .12em; color: #7fb6ff; }
+.nitro-bar { flex: 1; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.nitro-bar i { display: block; height: 100%; width: 50%; background: linear-gradient(90deg, #2f6bff, #8fd8ff); border-radius: 4px; }
+.nitro-bar i.on { background: linear-gradient(90deg, #8fd8ff, #fff); box-shadow: 0 0 12px #8fd8ff; }
+.scores {
+  position: absolute; left: max(14px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  display: grid; gap: 2px; font-size: .75rem; color: var(--muted); text-shadow: 0 1px 6px #000;
 }
+.scores div { display: flex; gap: 8px; align-items: baseline; }
+.scores b { color: var(--ink); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.chain {
+  position: absolute; left: 50%; top: 16%; transform: translateX(-50%) skewX(-10deg); text-align: center;
+  font-style: italic; text-shadow: 0 0 18px rgba(255, 61, 127, .7);
+}
+.chain .mult { display: inline-block; padding: 0 .4em; margin-right: .3em; border-radius: 6px; background: var(--hot); color: #fff; font-weight: 900; font-size: 1.2rem; vertical-align: middle; }
+.chain b { font-size: 2.2rem; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.chain small { display: block; color: var(--hot); font-weight: 900; letter-spacing: .3em; font-size: .8rem; }
+.chain-pop {
+  position: absolute; left: 50%; top: 26%; transform: translateX(-50%); font-weight: 900; font-style: italic;
+  font-size: 1.5rem; opacity: 0; transition: opacity .25s, transform .6s; white-space: nowrap;
+}
+.chain-pop.show { opacity: 1; transform: translateX(-50%) translateY(-14px); }
+.chain-pop.good { color: var(--gold); text-shadow: 0 0 16px rgba(255, 204, 51, .7); }
+.chain-pop.bad { color: #ff6b6b; text-shadow: 0 0 12px rgba(255, 80, 80, .6); }
 
 /* ---- Écrans ---- */
 .overlay {
@@ -111,7 +140,7 @@ kbd {
 .steer-hint { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: max(6px, env(safe-area-inset-bottom)); width: 150px; margin: 0; text-align: center; font-size: .7rem; color: var(--muted); font-weight: 700; }
 .pedals {
   position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(150px, calc(env(safe-area-inset-bottom) + 132px));
-  display: grid; grid-template-columns: auto auto; grid-template-areas: "hand hand" "brake gas"; gap: 12px; pointer-events: auto;
+  display: grid; grid-template-columns: auto auto; grid-template-areas: "nitro hand" "brake gas"; gap: 12px; pointer-events: auto;
 }
 .tbtn {
   font: 900 .8rem system-ui, sans-serif; color: var(--ink); letter-spacing: .05em; touch-action: none;
@@ -123,6 +152,8 @@ kbd {
 .tbtn.hand { grid-area: hand; justify-self: end; width: 84px; height: 56px; border-color: rgba(255, 61, 127, .6); }
 .tbtn.on { background: rgba(56, 232, 255, .45); }
 .tbtn.hand.on { background: rgba(255, 61, 127, .5); }
+.tbtn.nitro-t { grid-area: nitro; justify-self: end; width: 84px; height: 56px; border-color: rgba(127, 182, 255, .7); }
+.tbtn.nitro-t.on { background: rgba(127, 182, 255, .5); }
 
 @media (max-width: 600px) {
   .dial { min-width: 0; padding: 8px 14px 10px; }
@@ -132,7 +163,8 @@ kbd {
 
 /* Écrans tactiles : le compteur passe en haut pour laisser le bas aux pouces. */
 .coarse .dial {
-  bottom: auto; top: max(12px, env(safe-area-inset-top)); right: 50%;
+  bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 54px); right: 50%;
   transform: translateX(50%) skewX(-8deg);
 }
-.coarse .drift-tag { top: 22%; }
+.coarse .chain { top: 24%; }
+.coarse .scores { top: auto; bottom: calc(max(34px, env(safe-area-inset-bottom)) + 96px); }

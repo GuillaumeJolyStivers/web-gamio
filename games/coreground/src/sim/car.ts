@@ -1,12 +1,18 @@
-// Modèle de conduite arcade : une voiture vue de dessus (plan x, z).
-// La vitesse est gardée en repère monde ; à chaque tick on la décompose selon
-// l'axe de la voiture (avant / côté). L'adhérence ramène la vitesse latérale
-// vers zéro : forte en conduite normale, faible pendant une glisse, ce qui
-// donne le drift. Aucun appel à Math.sin/cos : voir dmath.ts.
+// Modèle de conduite arcade, vu de dessus (plan x, z).
+//
+// Deux régimes :
+// - Adhérence : la vitesse latérale est ramenée vers zéro, la voiture suit ses roues.
+// - Glisse (drift) : déclenchée au frein à main ou par un coup de frein en virage.
+//   La trajectoire tourne à une vitesse réglée par le braquage, et la caisse
+//   tient un angle cible par rapport à cette trajectoire : braquer dans le virage
+//   ouvre l'angle, contre-braquer le referme et fait sortir de la glisse.
+//   La vitesse est en grande partie conservée : c'est un modèle d'arcade.
+//
+// Aucun appel à Math.sin/cos/atan : voir dmath.ts (résultat identique partout).
 
-import { approach, clamp, dcos, dsin, sign, wrapAngle } from './dmath';
+import { approach, clamp, datan2, dcos, dsin, sign, wrapAngle } from './dmath';
 import {
-  BTN_HANDBRAKE, DT,
+  BTN_HANDBRAKE, BTN_NITRO, DT,
   type CarEntity, type CarSpec, type CarState, type InputFrame, type WorldCollision,
 } from './types';
 
@@ -15,7 +21,10 @@ export function createCarState(x: number, z: number, heading: number): CarState 
     x, z, heading,
     vx: 0, vz: 0, yawRate: 0, steer: 0,
     rpm: 0, gear: 1, shiftCooldown: 0,
-    slip: 0, drift: 0, wheelSpin: 0, impact: 0,
+    slip: 0, drift: 0, driftAngle: 0,
+    nitro: 0.5, boost: 0,
+    chainPoints: 0, chainTicks: 0, chainIdle: 0, driftScore: 0, lastChain: 0, lastChainTick: -9999, ticks: 0,
+    wheelSpin: 0, impact: 0,
   };
 }
 
@@ -24,9 +33,15 @@ export function forwardSpeed(s: CarState): number {
   return s.vx * dsin(s.heading) + s.vz * dcos(s.heading);
 }
 
+/** Multiplicateur de la chaîne de glisse : +1 toutes les 2 s, jusqu'à x5. */
+export function chainMultiplier(s: CarState): number {
+  return 1 + Math.min(4, Math.floor(s.chainTicks / 120));
+}
+
 export function stepCar(car: CarEntity, input: InputFrame, world: WorldCollision): void {
   const s = car.state;
   const spec = car.spec;
+  s.ticks++;
 
   const steerIn = clamp(input.steer / 127, -1, 1);
   const throttle = clamp(input.throttle / 255, 0, 1);
@@ -37,19 +52,62 @@ export function stepCar(car: CarEntity, input: InputFrame, world: WorldCollision
   const steerRate = (steerIn === 0 || sign(steerIn) !== sign(s.steer) ? 7 : 4.5) * DT;
   s.steer = approach(s.steer, steerIn, steerRate);
 
-  // Repère de la voiture. Avant = (sin h, cos h). Droite = (-cos h, sin h).
+  // ---- Nitro ----
+  const wantBoost = (input.buttons & BTN_NITRO) !== 0 && throttle > 0.1 && s.nitro > 0;
+  s.boost = wantBoost ? 1 : 0;
+  if (wantBoost) s.nitro = Math.max(0, s.nitro - DT / spec.nitroDuration);
+  const topSpeed = spec.topSpeed * (1 + (s.boost ? spec.nitroTopBoost : 0));
+  const boostAccel = s.boost ? spec.nitroAccel : 0;
+
   const fx = dsin(s.heading), fz = dcos(s.heading);
   const rx = -fz, rz = fx;
-  let vf = s.vx * fx + s.vz * fz;
-  let vr = s.vx * rx + s.vz * rz;
-  const speed = Math.sqrt(vf * vf + vr * vr);
+  const vf0 = s.vx * fx + s.vz * fz;
+  const vr0 = s.vx * rx + s.vz * rz;
+  const speed = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
 
+  // ---- Entrée en glisse ----
+  if (s.drift === 0 && vf0 > 0) {
+    const flick = brake > 0.3 && Math.abs(s.steer) > 0.65 && speed > 18;
+    if ((handbrake && speed > 8 && Math.abs(s.steer) > 0.2) || flick) {
+      s.drift = s.steer > 0 ? 1 : -1;
+    }
+  }
+
+  if (s.drift !== 0) {
+    stepDrift(s, spec, throttle, brake, handbrake, topSpeed, boostAccel, speed);
+  } else {
+    stepGrip(s, spec, throttle, brake, handbrake, topSpeed, boostAccel, vf0, vr0, fx, fz, rx, rz);
+  }
+
+  s.x += s.vx * DT;
+  s.z += s.vz * DT;
+
+  const vf = forwardSpeed(s);
+  const vr = s.vx * -dcos(s.heading) + s.vz * dsin(s.heading);
+  s.slip = clamp(Math.abs(vr) / 7 + (handbrake && Math.abs(vf) > 3 ? 0.35 : 0) + (s.drift ? 0.25 : 0), 0, 1);
+  s.wheelSpin += (vf / 0.34) * DT;
+  if (s.wheelSpin > 1000 || s.wheelSpin < -1000) s.wheelSpin = wrapAngle(s.wheelSpin);
+  s.impact = Math.max(0, s.impact - 2.5 * DT);
+
+  updateGearbox(s, spec, vf, throttle);
+  collideCar(car, world);
+  updateDriftChain(s, speed);
+
+  // Recharge de nitro : lente en roulant, rapide en glisse.
+  if (!wantBoost) s.nitro = Math.min(1, s.nitro + DT * (0.012 + (s.drift ? 0.06 + Math.abs(s.driftAngle) * 0.2 : 0)));
+}
+
+function stepGrip(
+  s: CarState, spec: CarSpec, throttle: number, brake: number, handbrake: boolean,
+  topSpeed: number, boostAccel: number, vf: number, vr: number,
+  fx: number, fz: number, rx: number, rz: number,
+): void {
   // ---- Longitudinal ----
   let a = 0;
   const shifting = s.shiftCooldown > 0;
   if (throttle > 0 && vf > -0.5) {
-    const ratio = vf / spec.topSpeed;
-    a += spec.accel * throttle * (1 - ratio * ratio) * (shifting ? 0.45 : 1);
+    const ratio = vf / topSpeed;
+    a += (spec.accel * (shifting ? 0.45 : 1) + boostAccel) * throttle * (1 - ratio * ratio);
   }
   if (brake > 0) {
     if (vf > 0.5) a -= spec.brake * brake;
@@ -67,60 +125,103 @@ export function stepCar(car: CarEntity, input: InputFrame, world: WorldCollision
   if (brake > 0 && vfBefore > 0.5 && vf < 0) vf = 0;
   if (throttle === 0 && brake === 0 && Math.abs(vf) < 0.05) vf = 0;
 
-  // ---- Glisse ----
-  const absVf = Math.abs(vf);
-  if (s.drift === 0) {
-    // Entrée en glisse : frein à main en virage, ou braquage sec à haute vitesse.
-    if (handbrake && absVf > 7 && Math.abs(s.steer) > 0.15) s.drift = 1;
-    else if (absVf > 24 && Math.abs(s.steer) > 0.85 && brake > 0.3) s.drift = 1;
-  } else {
-    // Sortie : la voiture s'est réalignée, ou elle est trop lente.
-    const slipRatio = Math.abs(vr) / (absVf + 1);
-    if ((slipRatio < 0.08 && !handbrake) || speed < 4) s.drift = 0;
-  }
-
-  // Adhérence latérale.
-  let grip = spec.grip;
-  if (s.drift) grip *= spec.driftGrip * (throttle > 0.3 ? 1 : 1.7);
-  if (handbrake) grip *= 0.35;
+  // ---- Adhérence latérale (plus faible au frein à main : demi-tours à basse vitesse) ----
+  const grip = spec.grip * (handbrake ? 0.3 : 1);
   vr -= vr * clamp(grip * DT, 0, 1);
 
-  // Angle de glisse plafonné (~45°) : on ne part pas en tête-à-queue par accident.
-  const maxVr = absVf * 1.0 + 1;
-  if (vr > maxVr) vr = maxVr;
-  else if (vr < -maxVr) vr = -maxVr;
-
-  // Pendant une glisse, l'accélérateur entretient la vitesse (sensation arcade).
-  if (s.drift && throttle > 0) vf += Math.abs(vr) * 0.6 * throttle * DT;
-
-  // ---- Lacet (rotation) ----
+  // ---- Lacet ----
+  const absVf = Math.abs(vf);
   const speedFactor = 1 / (1 + absVf / 16);
   const angle = spec.maxSteer * s.steer * speedFactor;
   const tanA = angle + (angle * angle * angle) / 3;
-  // Tourner à droite fait diminuer le cap (voir le repère ci-dessus).
+  // Tourner à droite fait diminuer le cap.
   let yawTarget = -(vf * tanA) / spec.wheelBase;
-  let yawResponse = 10;
-  if (s.drift) {
-    yawTarget *= 1.3;
-    yawResponse = 4.5;
-  }
-  if (handbrake && absVf > 3) yawTarget *= 1.35;
-  s.yawRate += (yawTarget - s.yawRate) * clamp(yawResponse * DT, 0, 1);
+  if (handbrake && absVf > 2) yawTarget *= 1.5;
+  s.yawRate += (yawTarget - s.yawRate) * clamp(10 * DT, 0, 1);
   s.heading = wrapAngle(s.heading + s.yawRate * DT);
 
-  // Recompose la vitesse monde (avec l'ancien repère : la rotation crée la glisse).
+  // Vitesse recomposée dans l'ancien repère : la rotation crée un peu de glisse.
   s.vx = fx * vf + rx * vr;
   s.vz = fz * vf + rz * vr;
-  s.x += s.vx * DT;
-  s.z += s.vz * DT;
+  s.driftAngle = approach(s.driftAngle, 0, 3 * DT);
+}
 
-  s.slip = clamp(Math.abs(vr) / 9 + (handbrake && absVf > 3 ? 0.35 : 0), 0, 1);
-  s.wheelSpin += (vf / 0.34) * DT;
-  if (s.wheelSpin > 1000 || s.wheelSpin < -1000) s.wheelSpin = wrapAngle(s.wheelSpin);
-  s.impact = Math.max(0, s.impact - 2.5 * DT);
+function stepDrift(
+  s: CarState, spec: CarSpec, throttle: number, brake: number, handbrake: boolean,
+  topSpeed: number, boostAccel: number, speed: number,
+): void {
+  const d = s.drift; // +1 = glisse dans un virage à droite
+  const into = s.steer * d; // 1 = braqué dans le virage, -1 = contre-braquage complet
 
-  updateGearbox(s, spec, vf, throttle);
-  collideCar(car, world);
+  // Angle actuel caisse / trajectoire (signé : négatif quand la caisse pointe à droite).
+  const psi = datan2(s.vx, s.vz);
+  const beta = wrapAngle(s.heading - psi);
+
+  // Angle visé : ouvert en braquant, refermé en contre-braquant ou en levant le pied.
+  let target = spec.driftAngle + 0.32 * into + (handbrake ? 0.15 : 0);
+  if (throttle < 0.3) target *= 0.55;
+  target = clamp(target, 0, spec.driftMaxAngle);
+  const betaNew = approach(beta, -d * target, 3.2 * DT);
+
+  // La trajectoire tourne : plus serré en braquant, et à basse vitesse.
+  const turn = spec.driftTurn * clamp(0.45 + 0.55 * into, 0, 1.1) * clamp(25 / Math.max(speed, 6), 0.65, 1.9);
+  const dPsi = -d * turn * DT;
+
+  // Vitesse : l'accélérateur entretient, l'angle frotte.
+  const ratio = speed / topSpeed;
+  let sp = speed;
+  sp += ((spec.accel * 0.42 + boostAccel) * throttle * (1 - ratio * ratio)) * DT;
+  sp -= (0.5 + 2.0 * Math.abs(betaNew) + (handbrake ? 2.5 : 0) + brake * spec.brake * 0.5 + 0.00045 * sp * sp) * DT;
+  if (sp < 0) sp = 0;
+
+  const c = dcos(dPsi), sn = dsin(dPsi);
+  const ux = speed > 1e-6 ? s.vx / speed : dsin(s.heading);
+  const uz = speed > 1e-6 ? s.vz / speed : dcos(s.heading);
+  // Rotation du vecteur vitesse d'un angle dPsi (même convention que le cap).
+  const nux = ux * c + uz * sn;
+  const nuz = -ux * sn + uz * c;
+  s.vx = nux * sp;
+  s.vz = nuz * sp;
+
+  const newHeading = wrapAngle(s.heading + dPsi + (betaNew - beta));
+  s.yawRate = wrapAngle(newHeading - s.heading) / DT;
+  s.heading = newHeading;
+  s.driftAngle = betaNew;
+
+  // Sortie : caisse réalignée en contre-braquant, freinage franc, ou trop lent.
+  if ((Math.abs(betaNew) < 0.1 && into < 0.2) || (brake > 0.5 && throttle === 0) || sp < 6) {
+    s.drift = 0;
+  }
+}
+
+/** Points de glisse : une chaîne continue tant qu'on enchaîne les glisses. */
+function updateDriftChain(s: CarState, speed: number): void {
+  if (s.impact > 0.35 && s.chainPoints > 0) {
+    // Choc : la chaîne est perdue.
+    s.lastChain = -Math.round(s.chainPoints);
+    s.lastChainTick = s.ticks;
+    s.chainPoints = 0;
+    s.chainTicks = 0;
+    s.chainIdle = 0;
+    s.drift = 0;
+    return;
+  }
+  if (s.drift !== 0 && speed > 8) {
+    s.chainPoints += speed * Math.abs(s.driftAngle) * 0.15 * chainMultiplier(s);
+    s.chainTicks++;
+    s.chainIdle = 0;
+  } else if (s.chainPoints > 0) {
+    s.chainIdle++;
+    if (s.chainIdle > 90) {
+      const pts = Math.round(s.chainPoints);
+      s.driftScore += pts;
+      s.lastChain = pts;
+      s.lastChainTick = s.ticks;
+      s.chainPoints = 0;
+      s.chainTicks = 0;
+      s.chainIdle = 0;
+    }
+  }
 }
 
 function updateGearbox(s: CarState, spec: CarSpec, vf: number, throttle: number): void {
@@ -201,6 +302,6 @@ function resolve(s: CarState, cx: number, cz: number, px: number, pz: number, r:
     s.vz *= 0.985;
     s.yawRate *= 0.8;
     s.impact = Math.max(s.impact, clamp(-vn / 18, 0, 1));
-    if (-vn > 6) s.drift = 0;
+    if (-vn > 9) s.drift = 0;
   }
 }

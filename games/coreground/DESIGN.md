@@ -60,6 +60,9 @@ dans les textures comme à l'époque : vitres, joints, calandres, façades), ave
 Les carrosseries sont générées par `src/render/car/` à partir d'un jeu de paramètres
 (`design.ts`) : chaque voiture fictive sera un nouveau jeu de paramètres.
 
+**Validé par l'utilisateur : tout le reste du jeu (quartiers, voitures, garage, interfaces)
+se fait dans ce style.**
+
 ## Avancement de la version 1
 
 Choix validés le 19/12/2026 : premier quartier = **centre-ville néon, de nuit permanente**,
@@ -68,7 +71,10 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
 
 1. [x] **Socle technique** : Vite + TypeScript, simulation à pas fixe (60 Hz) séparée du
    rendu, entrées clavier / manette / tactile, caméra de poursuite, compteur. Parking d'essai.
-2. [ ] Conduite arcade (réglage de la glisse, nitro, fumée, son moteur).
+2. [x] **Conduite arcade** : glisse pilotée par angle (frein à main ou coup de frein en
+   virage, contre-braquage pour sortir), nitro rechargée en glissant, chaînes de glisse
+   avec multiplicateur (record local), fumée, traces de gomme, étincelles, flammes,
+   flou de vitesse, sons synthétisés (moteur, pneus, vent, nitro, chocs), bouton son.
 3. [ ] Le quartier (graphe routier généré par graine, bâtiments, néons, mini-carte).
 4. [ ] 4 voitures fictives et rendu « remaster » (bloom, réglages de qualité).
 5. [ ] Épreuves : circuit, sprint, drift, pilotes IA.

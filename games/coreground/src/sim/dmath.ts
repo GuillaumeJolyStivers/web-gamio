@@ -60,3 +60,31 @@ export function createRng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+const SQRT3 = 1.7320508075688772;
+const TAN_PI_12 = 0.2679491924311227;
+
+/** Arc tangente déterministe (erreur < 1e-7) : réduction d'intervalle + série. */
+export function datan(x: number): number {
+  let sgn = 1;
+  if (x < 0) { x = -x; sgn = -1; }
+  let offset = 0;
+  if (x > 1) { x = 1 / x; offset = HALF_PI; }
+  const inv = offset !== 0;
+  let base = 0;
+  if (x > TAN_PI_12) {
+    x = (x * SQRT3 - 1) / (x + SQRT3);
+    base = PI / 6;
+  }
+  const x2 = x * x;
+  let r = base + x * (1 - x2 * (1 / 3 - x2 * (1 / 5 - x2 * (1 / 7 - x2 * (1 / 9 - x2 / 11)))));
+  if (inv) r = HALF_PI - r;
+  return sgn * r;
+}
+
+/** atan2 déterministe, résultat dans [-PI, PI]. */
+export function datan2(y: number, x: number): number {
+  if (x > 0) return datan(y / x);
+  if (x < 0) return y >= 0 ? datan(y / x) + PI : datan(y / x) - PI;
+  return y > 0 ? HALF_PI : y < 0 ? -HALF_PI : 0;
+}

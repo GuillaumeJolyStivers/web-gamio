@@ -22,9 +22,29 @@ const VignetteShader = {
     }`,
 };
 
+const SpeedBlurShader = {
+  name: 'SpeedBlur',
+  uniforms: { tDiffuse: { value: null }, uStrength: { value: 0 } },
+  vertexShader: /* glsl */ `varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; uniform float uStrength; varying vec2 vUv;
+    void main() {
+      vec2 dir = vUv - vec2(0.5, 0.55);
+      // Le centre reste net, les bords filent vers l'extérieur.
+      float edge = smoothstep(0.12, 0.6, length(dir));
+      vec2 stepv = dir * 0.022 * uStrength * edge;
+      vec4 c = texture2D(tDiffuse, vUv);
+      for (int i = 1; i < 6; i++) c += texture2D(tDiffuse, vUv - stepv * float(i));
+      gl_FragColor = c / 6.0;
+    }`,
+};
+
 export class PostFX {
   readonly composer: EffectComposer;
   readonly bloom: UnrealBloomPass;
+  private readonly blurPass: ShaderPass;
+  /** Intensité du flou de vitesse (0..1). */
+  speedBlur = 0;
 
   constructor(
     renderer: THREE.WebGLRenderer,
@@ -39,6 +59,9 @@ export class PostFX {
     // (résolution, force, rayon, seuil) : seuls les pixels très lumineux brillent.
     this.bloom = new UnrealBloomPass(size, 0.6, 0.5, 0.9);
     this.composer.addPass(this.bloom);
+    this.blurPass = new ShaderPass(SpeedBlurShader);
+    this.blurPass.enabled = false;
+    this.composer.addPass(this.blurPass);
     this.composer.addPass(new ShaderPass(VignetteShader));
     this.composer.addPass(new OutputPass());
     this.resize();
@@ -50,6 +73,8 @@ export class PostFX {
   }
 
   render(): void {
+    this.blurPass.enabled = this.speedBlur > 0.02;
+    this.blurPass.uniforms.uStrength.value = this.speedBlur;
     this.composer.render();
   }
 

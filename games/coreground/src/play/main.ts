@@ -2,10 +2,11 @@
 // Boucle à pas fixe : la simulation avance par ticks de 1/60 s, le rendu
 // interpole entre les deux derniers ticks.
 
+import { GameAudio } from '../audio/audio';
 import { InputManager } from '../input/input';
 import { LocalTransport } from '../net/transport';
 import { GameView, defaultQuality } from '../render/view';
-import { forwardSpeed } from '../sim/car';
+import { chainMultiplier, forwardSpeed } from '../sim/car';
 import { Simulation } from '../sim/simulation';
 import { BTN_HANDBRAKE, BTN_RESET, DT, NEUTRAL_INPUT, type InputFrame } from '../sim/types';
 import { releaseTouch, setupTouchControls } from '../ui/touch';
@@ -18,6 +19,14 @@ const canvas = $<HTMLCanvasElement>('game');
 const sim = new Simulation();
 const input = new InputManager();
 const transport = new LocalTransport();
+const audio = new GameAudio();
+const BEST_KEY = 'web-gamio:coreground:best-chain';
+let bestChain = 0;
+try {
+  bestChain = Number(localStorage.getItem(BEST_KEY)) || 0;
+} catch {
+  /* stockage indisponible */
+}
 
 let view: GameView;
 try {
@@ -39,8 +48,16 @@ const ui = {
   speed: $('speed'),
   gear: $('gear'),
   rpm: $('rpmBar'),
-  drift: $('driftTag'),
+  nitro: $('nitroBar'),
+  chain: $('chain'),
+  chainMult: $('chainMult'),
+  chainPts: $('chainPts'),
+  chainPop: $('chainPop'),
+  driftTotal: $('driftTotal'),
+  bestChain: $('bestChain'),
+  mute: $('muteBtn'),
 };
+ui.bestChain.textContent = bestChain.toLocaleString('fr-FR');
 
 let mode: Mode = 'title';
 let touchUsed = matchMedia('(pointer: coarse)').matches;
@@ -58,6 +75,7 @@ function setMode(next: Mode): void {
   ui.hud.hidden = mode === 'title';
   ui.pauseBtn.hidden = mode !== 'play';
   view.showcase = mode === 'title';
+  audio.setPaused(mode !== 'play');
   if (mode !== 'play') releaseTouch(input.touch);
   showTouch();
   if (mode === 'pause') $('resumeBtn').focus();
@@ -66,6 +84,7 @@ function setMode(next: Mode): void {
 function start(): void {
   if (mode !== 'title') return;
   view.chase.snap();
+  audio.start();
   accumulator = 0;
   setMode('play');
   canvas.focus();
@@ -83,6 +102,20 @@ $('resetBtn').addEventListener('click', () => {
   setMode('play');
 });
 ui.pauseBtn.addEventListener('click', () => setMode('pause'));
+function toggleMute(): void {
+  audio.setMuted(!audio.muted);
+  ui.mute.setAttribute('aria-pressed', String(audio.muted));
+  ui.mute.setAttribute('aria-label', audio.muted ? 'Remettre le son' : 'Couper le son');
+}
+ui.mute.setAttribute('aria-pressed', String(audio.muted));
+ui.mute.addEventListener('click', () => {
+  audio.start();
+  if (mode !== 'play') audio.setPaused(true);
+  toggleMute();
+});
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) toggleMute();
+});
 addEventListener('keydown', (e) => {
   if (mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
     e.preventDefault();
@@ -153,6 +186,7 @@ function frame(now: number): void {
   view.render(mode === 'play' ? accumulator / DT : 1, dt, braking);
 
   if (mode !== 'title') updateHud(vf);
+  if (mode === 'play') audio.update(car, lastInput.throttle / 255);
   requestAnimationFrame(frame);
 }
 
@@ -171,8 +205,46 @@ function updateHud(vf: number): void {
     shownGear = gear;
   }
   ui.rpm.style.width = `${Math.round(car.rpm * 100)}%`;
-  ui.drift.hidden = !(car.drift && Math.abs(vf) > 6);
+  ui.nitro.style.width = `${Math.round(car.nitro * 100)}%`;
+  ui.nitro.classList.toggle('on', car.boost === 1);
+
+  // Chaîne de glisse en cours.
+  const inChain = car.chainPoints > 0;
+  ui.chain.hidden = !inChain;
+  if (inChain) {
+    ui.chainMult.textContent = `x${chainMultiplier(car)}`;
+    ui.chainPts.textContent = Math.round(car.chainPoints).toLocaleString('fr-FR');
+  }
+  if (car.lastChainTick !== shownChainTick) {
+    shownChainTick = car.lastChainTick;
+    if (car.lastChain !== 0) {
+      const good = car.lastChain > 0;
+      ui.chainPop.textContent = good
+        ? `+${car.lastChain.toLocaleString('fr-FR')}`
+        : `Chaîne perdue (${(-car.lastChain).toLocaleString('fr-FR')})`;
+      ui.chainPop.className = `chain-pop show ${good ? 'good' : 'bad'}`;
+      clearTimeout(popTimer);
+      popTimer = window.setTimeout(() => (ui.chainPop.className = 'chain-pop'), 1600);
+      if (good && car.lastChain > bestChain) {
+        bestChain = car.lastChain;
+        ui.bestChain.textContent = bestChain.toLocaleString('fr-FR');
+        ui.chainPop.textContent += ' · record !';
+        try {
+          localStorage.setItem(BEST_KEY, String(bestChain));
+        } catch {
+          /* stockage indisponible */
+        }
+      }
+    }
+  }
+  if (car.driftScore !== shownTotal) {
+    shownTotal = car.driftScore;
+    ui.driftTotal.textContent = shownTotal.toLocaleString('fr-FR');
+  }
 }
+let shownChainTick = -9999;
+let shownTotal = -1;
+let popTimer = 0;
 
 setMode('title');
 requestAnimationFrame(frame);
@@ -184,4 +256,10 @@ requestAnimationFrame(frame);
   car: () => ({ ...sim.cars[0].state }),
   snapshot: () => sim.snapshot(),
   view,
+  /** Place la voiture (tests automatisés uniquement). */
+  place: (x: number, z: number, heading: number) => {
+    Object.assign(sim.cars[0].state, { x, z, heading, vx: 0, vz: 0, yawRate: 0 });
+    view.capturePrevious();
+    view.chase.snap();
+  },
 };

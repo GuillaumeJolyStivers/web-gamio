@@ -76,6 +76,7 @@ export function setupTouchControls(target: AnalogState, onUse: () => void): void
   bind('tGas', (on) => (target.throttle = on ? 1 : 0));
   bind('tBrake', (on) => (target.brake = on ? 1 : 0));
   bind('tHand', (on) => (target.handbrake = on));
+  bind('tNitro', (on) => (target.nitro = on));
 }
 
 /** Remet les commandes tactiles au repos (pause, perte de focus). */
