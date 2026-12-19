@@ -15,7 +15,7 @@ export class Minimap {
 
   constructor(private readonly canvas: HTMLCanvasElement, city: CityLayout) {
     this.ctx = canvas.getContext('2d')!;
-    const margin = 40;
+    const margin = 60;
     const { bounds } = city;
     this.ox = bounds.x0 - margin;
     this.oz = bounds.z1 + margin; // le nord en haut
@@ -27,27 +27,42 @@ export class Minimap {
     const g = this.plan.getContext('2d')!;
     const X = (x: number) => (x - this.ox) * SCALE;
     const Y = (z: number) => (this.oz - z) * SCALE;
-    // Fond : immeubles.
     g.fillStyle = '#1b1d2e';
     g.fillRect(0, 0, w, h);
-    // Chaussées.
-    g.fillStyle = '#5b6079';
-    g.fillRect(X(bounds.x0), Y(bounds.z1), (bounds.x1 - bounds.x0) * SCALE, (bounds.z1 - bounds.z0) * SCALE);
-    for (const b of city.blocks) {
-      g.fillStyle = b.kind === 'parking' ? '#3a3f58' : b.kind === 'plaza' ? '#24402f' : '#1b1d2e';
-      g.fillRect(X(b.x0), Y(b.z1), (b.x1 - b.x0) * SCALE, (b.z1 - b.z0) * SCALE);
-      if (b.kind === 'parking') {
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    // Chaussées : chaque route tracée à sa largeur, les grands axes plus clairs.
+    for (const pass of [0, 1]) {
+      for (const r of city.roads) {
+        const big = r.kind === 'boulevard' || r.kind === 'avenue';
+        if ((pass === 1) !== big) continue;
+        g.strokeStyle = big ? '#7a809c' : '#5b6079';
+        g.lineWidth = r.width * SCALE;
+        g.beginPath();
+        r.points.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.z)) : g.moveTo(X(p.x), Y(p.z))));
+        if (r.closed) g.closePath();
+        g.stroke();
+      }
+    }
+    g.fillStyle = '#6a7090';
+    for (const j of city.junctions) {
+      g.beginPath();
+      g.arc(X(j.x), Y(j.z), j.r * SCALE, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (const p of city.pads) {
+      g.fillStyle = p.kind === 'drift' ? '#3a3f58' : '#24402f';
+      g.beginPath();
+      g.arc(X(p.x), Y(p.z), p.r * SCALE, 0, Math.PI * 2);
+      g.fill();
+      if (p.kind === 'drift') {
         g.fillStyle = '#38e8ff';
         g.font = '900 16px system-ui, sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText('P', X((b.x0 + b.x1) / 2), Y((b.z0 + b.z1) / 2));
+        g.fillText('D', X(p.x), Y(p.z));
       }
     }
-    // Avenues plus claires.
-    g.fillStyle = '#7a809c';
-    for (const l of city.xLines) if (l.avenue) g.fillRect(X(l.pos - l.width / 2), Y(bounds.z1), l.width * SCALE, (bounds.z1 - bounds.z0) * SCALE);
-    for (const l of city.zLines) if (l.avenue) g.fillRect(X(bounds.x0), Y(l.pos + l.width / 2), (bounds.x1 - bounds.x0) * SCALE, l.width * SCALE);
     this.resize();
   }
 

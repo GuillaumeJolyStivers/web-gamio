@@ -109,25 +109,30 @@ export interface CarEntity {
   spawn: { x: number; z: number; heading: number };
 }
 
-/** Mur ou bordure : segment de collision dans le plan (x, z). */
-export interface Segment {
+/** Segment de l'axe d'une route : la chaussée s'étend à hw mètres de part et d'autre. */
+export interface LaneSegment {
   ax: number;
   az: number;
   bx: number;
   bz: number;
+  hw: number;
 }
 
-/** Obstacle circulaire (pilier, plot, lampadaire). */
+/** Cercle (zone roulable ou obstacle). */
 export interface Circle {
   x: number;
   z: number;
   r: number;
 }
 
-/** Géométrie de collision statique d'un lieu. */
+/**
+ * Géométrie de collision du monde. La zone roulable est l'union des rubans de
+ * route (lanes) et des zones circulaires (areas : carrefours, aire de glisse) ;
+ * la voiture est retenue dedans. Les obstacles (plots) se heurtent.
+ */
 export interface WorldCollision {
-  segments: Segment[];
-  circles: Circle[];
-  /** Grille d'accélération (facultative) : ne teste que les obstacles proches. */
-  grid?: CollisionGrid;
+  lanes: LaneSegment[];
+  areas: Circle[];
+  obstacles: Circle[];
+  grid: CollisionGrid;
 }

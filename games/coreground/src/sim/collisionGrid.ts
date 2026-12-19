@@ -1,19 +1,25 @@
-// Grille de collisions : range segments et cercles par cases, pour ne tester
-// que les obstacles proches de la voiture. Construite une fois avec la ville ;
-// l'ordre des résultats est stable (déterministe).
+// Grille d'accélération des collisions : range les éléments par cases pour ne
+// tester que ceux qui sont proches de la voiture. Trois familles :
+// - tronçons roulables (segments de l'axe d'une route + demi-largeur),
+// - zones roulables circulaires (carrefours, aire de glisse),
+// - obstacles circulaires (plots).
+// Construite une fois avec la ville ; l'ordre de parcours est stable (déterministe).
 
-import type { Circle, Segment } from './types';
+import type { Circle, LaneSegment } from './types';
 
 export class CollisionGrid {
-  private readonly segCells: number[][];
-  private readonly circCells: number[][];
-  private readonly segStamp: Int32Array;
-  private readonly circStamp: Int32Array;
+  private readonly laneCells: number[][];
+  private readonly areaCells: number[][];
+  private readonly obstacleCells: number[][];
+  private readonly laneStamp: Int32Array;
+  private readonly areaStamp: Int32Array;
+  private readonly obstacleStamp: Int32Array;
   private query = 0;
 
-  constructor(
-    private readonly segments: Segment[],
-    private readonly circles: Circle[],
+  private constructor(
+    private readonly lanes: LaneSegment[],
+    private readonly areas: Circle[],
+    private readonly obstacles: Circle[],
     private readonly minX: number,
     private readonly minZ: number,
     private readonly cols: number,
@@ -21,68 +27,69 @@ export class CollisionGrid {
     private readonly cell: number,
   ) {
     const n = cols * rows;
-    this.segCells = Array.from({ length: n }, () => []);
-    this.circCells = Array.from({ length: n }, () => []);
-    this.segStamp = new Int32Array(segments.length);
-    this.circStamp = new Int32Array(circles.length);
-    const margin = 1;
-    segments.forEach((s, i) => {
-      this.insert(this.segCells, i,
-        Math.min(s.ax, s.bx) - margin, Math.min(s.az, s.bz) - margin,
-        Math.max(s.ax, s.bx) + margin, Math.max(s.az, s.bz) + margin);
-    });
-    circles.forEach((c, i) => {
-      this.insert(this.circCells, i, c.x - c.r - margin, c.z - c.r - margin, c.x + c.r + margin, c.z + c.r + margin);
-    });
+    this.laneCells = Array.from({ length: n }, () => []);
+    this.areaCells = Array.from({ length: n }, () => []);
+    this.obstacleCells = Array.from({ length: n }, () => []);
+    this.laneStamp = new Int32Array(lanes.length);
+    this.areaStamp = new Int32Array(areas.length);
+    this.obstacleStamp = new Int32Array(obstacles.length);
+    lanes.forEach((s, i) => this.insert(this.laneCells, i,
+      Math.min(s.ax, s.bx) - s.hw, Math.min(s.az, s.bz) - s.hw, Math.max(s.ax, s.bx) + s.hw, Math.max(s.az, s.bz) + s.hw));
+    areas.forEach((c, i) => this.insert(this.areaCells, i, c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r));
+    obstacles.forEach((c, i) => this.insert(this.obstacleCells, i, c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r));
   }
 
-  static build(segments: Segment[], circles: Circle[], cell = 24): CollisionGrid {
+  static build(lanes: LaneSegment[], areas: Circle[], obstacles: Circle[], cell = 24): CollisionGrid {
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-    for (const s of segments) {
-      minX = Math.min(minX, s.ax, s.bx); maxX = Math.max(maxX, s.ax, s.bx);
-      minZ = Math.min(minZ, s.az, s.bz); maxZ = Math.max(maxZ, s.az, s.bz);
-    }
-    for (const c of circles) {
-      minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x);
-      minZ = Math.min(minZ, c.z); maxZ = Math.max(maxZ, c.z);
-    }
+    const grow = (x: number, z: number, r: number) => {
+      if (x - r < minX) minX = x - r;
+      if (x + r > maxX) maxX = x + r;
+      if (z - r < minZ) minZ = z - r;
+      if (z + r > maxZ) maxZ = z + r;
+    };
+    for (const s of lanes) { grow(s.ax, s.az, s.hw); grow(s.bx, s.bz, s.hw); }
+    for (const c of areas) grow(c.x, c.z, c.r);
+    for (const c of obstacles) grow(c.x, c.z, c.r);
     minX -= cell; minZ -= cell; maxX += cell; maxZ += cell;
     const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
     const rows = Math.max(1, Math.ceil((maxZ - minZ) / cell));
-    return new CollisionGrid(segments, circles, minX, minZ, cols, rows, cell);
+    return new CollisionGrid(lanes, areas, obstacles, minX, minZ, cols, rows, cell);
   }
 
   private insert(cells: number[][], index: number, x0: number, z0: number, x1: number, z1: number): void {
-    const c0 = this.clampCol(Math.floor((x0 - this.minX) / this.cell));
-    const c1 = this.clampCol(Math.floor((x1 - this.minX) / this.cell));
-    const r0 = this.clampRow(Math.floor((z0 - this.minZ) / this.cell));
-    const r1 = this.clampRow(Math.floor((z1 - this.minZ) / this.cell));
+    const c0 = this.col(x0), c1 = this.col(x1), r0 = this.row(z0), r1 = this.row(z1);
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r * this.cols + c].push(index);
   }
 
-  private clampCol(c: number): number { return c < 0 ? 0 : c >= this.cols ? this.cols - 1 : c; }
-  private clampRow(r: number): number { return r < 0 ? 0 : r >= this.rows ? this.rows - 1 : r; }
+  private col(x: number): number {
+    const c = Math.floor((x - this.minX) / this.cell);
+    return c < 0 ? 0 : c >= this.cols ? this.cols - 1 : c;
+  }
 
-  /** Appelle onSeg / onCircle pour chaque obstacle proche de (x, z) dans un rayon r. */
-  forEachNear(x: number, z: number, r: number, onSeg: (s: Segment) => void, onCircle: (c: Circle) => void): void {
+  private row(z: number): number {
+    const r = Math.floor((z - this.minZ) / this.cell);
+    return r < 0 ? 0 : r >= this.rows ? this.rows - 1 : r;
+  }
+
+  /** Parcourt les éléments proches de (x, z) dans un rayon r. */
+  forEachNear(
+    x: number, z: number, r: number,
+    onLane: (s: LaneSegment) => void, onArea: (c: Circle) => void, onObstacle: (c: Circle) => void,
+  ): void {
     this.query++;
     const q = this.query;
-    const c0 = this.clampCol(Math.floor((x - r - this.minX) / this.cell));
-    const c1 = this.clampCol(Math.floor((x + r - this.minX) / this.cell));
-    const r0 = this.clampRow(Math.floor((z - r - this.minZ) / this.cell));
-    const r1 = this.clampRow(Math.floor((z + r - this.minZ) / this.cell));
+    const c0 = this.col(x - r), c1 = this.col(x + r), r0 = this.row(z - r), r1 = this.row(z + r);
     for (let row = r0; row <= r1; row++) {
       for (let col = c0; col <= c1; col++) {
         const k = row * this.cols + col;
-        for (const i of this.segCells[k]) {
-          if (this.segStamp[i] === q) continue;
-          this.segStamp[i] = q;
-          onSeg(this.segments[i]);
+        for (const i of this.laneCells[k]) {
+          if (this.laneStamp[i] !== q) { this.laneStamp[i] = q; onLane(this.lanes[i]); }
         }
-        for (const i of this.circCells[k]) {
-          if (this.circStamp[i] === q) continue;
-          this.circStamp[i] = q;
-          onCircle(this.circles[i]);
+        for (const i of this.areaCells[k]) {
+          if (this.areaStamp[i] !== q) { this.areaStamp[i] = q; onArea(this.areas[i]); }
+        }
+        for (const i of this.obstacleCells[k]) {
+          if (this.obstacleStamp[i] !== q) { this.obstacleStamp[i] = q; onObstacle(this.obstacles[i]); }
         }
       }
     }

@@ -1,44 +1,66 @@
 // Génération du quartier « centre-ville néon » à partir d'une graine.
-// Tout est calculé avec le générateur à graine et des opérations simples :
-// la même graine donne exactement la même ville chez tous les joueurs.
 //
-// Repère : x vers l'est, z vers le nord, en mètres. Les « lignes » sont les axes
-// des routes : une ligne X a un x constant (la route va du sud au nord), une
-// ligne Z a un z constant (la route va d'ouest en est).
+// Plan dessiné (pas de quadrillage) : un boulevard en anneau aux courbes amples,
+// un rond-point central d'où partent quatre branches sinueuses (Grande Avenue
+// nord et sud, Rue de la Gare est et ouest), des rues de liaison courbes qui se
+// raccordent en T, et une aire de glisse circulaire. Les angles droits
+// n'existent qu'aux carrefours. La graine fait varier les courbes, les
+// immeubles et le mobilier.
+//
+// Tout est calculé avec le générateur à graine, + - * / et Math.sqrt : la même
+// graine donne exactement la même ville chez tous les joueurs.
+//
+// Repère : x vers l'est, z vers le nord, en mètres.
 
 import { CollisionGrid } from './collisionGrid';
-import { PI, createRng, dcos, dsin } from './dmath';
-import type { Circle, Segment, WorldCollision } from './types';
+import { PI, createRng, datan2, dcos, dsin } from './dmath';
+import type { Circle, LaneSegment, WorldCollision } from './types';
 
-export const SIDEWALK = 4.5;
+/** Largeur du trottoir entre la chaussée et les façades. */
+export const SIDEWALK = 5;
+/** Pas d'échantillonnage des routes (mètres). */
+export const STEP = 3;
 
-export interface RoadLine {
-  pos: number;
+export type RoadKind = 'boulevard' | 'avenue' | 'street' | 'roundabout' | 'access';
+
+export interface Pt { x: number; z: number }
+
+export interface Road {
+  name: string;
+  kind: RoadKind;
   width: number;
-  avenue: boolean;
+  closed: boolean;
+  /** Axe de la route, échantillonné tous les ~3 m. */
+  points: Pt[];
+  /** Tangentes unitaires en chaque point. */
+  tangents: Pt[];
 }
 
-export type BlockKind = 'build' | 'parking' | 'plaza';
-
-export interface Block {
-  /** Bord du trottoir (bordure), côté route. */
-  x0: number; x1: number; z0: number; z1: number;
-  kind: BlockKind;
-  /** Indices de ligne (i = ligne X à l'ouest, j = ligne Z au sud). */
-  i: number; j: number;
+export interface Junction {
+  x: number;
+  z: number;
+  /** Rayon de la zone de carrefour (chaussée élargie, sans marquage). */
+  r: number;
+  /** Routes qui s'y rejoignent, avec l'indice du point le plus proche. */
+  links: { road: number; index: number }[];
+  /** Feux tricolores (carrefours en T, pas le rond-point ni les accès). */
+  signals: boolean;
 }
+
+export type PadKind = 'drift' | 'island';
+
+/** Zone circulaire : aire de glisse (roulable) ou îlot du rond-point (décor). */
+export interface Pad { x: number; z: number; r: number; kind: PadKind }
 
 export interface Lot {
-  x0: number; x1: number; z0: number; z1: number;
+  /** Centre, dimensions (w le long de la rue, d en profondeur), axe u (le long de la rue). */
+  cx: number; cz: number; w: number; d: number; ux: number; uz: number;
   height: number;
   /** 0 bureaux, 1 brique, 2 béton. */
   style: number;
-  /** Côtés donnant sur une rue : ouest, est, sud, nord. */
-  front: [boolean, boolean, boolean, boolean];
-  /** Valeur aléatoire propre à la parcelle (enseignes, vitrines). */
+  /** Côté qui donne sur la rue : -1 (côté -v), +1 (côté +v) ou 0 (aucun). v = (-uz, ux). */
+  front: number;
   seed: number;
-  /** Immeuble de la ceinture extérieure (ferme le quartier). */
-  edge: boolean;
 }
 
 export type PropKind = 'lamp' | 'signal' | 'tree' | 'cone' | 'fountain';
@@ -47,232 +69,443 @@ export interface Prop {
   kind: PropKind;
   x: number;
   z: number;
-  /** Orientation (radians, 0 = vers +z). */
+  /** Orientation : (sin rot, cos rot) = vers la chaussée (lampadaire) ou vers les voitures qui arrivent (feu). */
   rot: number;
+  /** Groupe de phase des feux tricolores (0 ou 1). */
+  group?: number;
 }
 
-export interface RoadNode { x: number; z: number; i: number; j: number }
-export interface RoadEdge { a: number; b: number; width: number; avenue: boolean }
+export interface RoadEdge { road: number; from: number; to: number; a: number; b: number }
 
 export interface CityLayout {
   seed: number;
-  xLines: RoadLine[];
-  zLines: RoadLine[];
-  /** Limites extérieures des routes (bord de la chaussée la plus externe). */
-  bounds: { x0: number; x1: number; z0: number; z1: number };
-  blocks: Block[];
+  roads: Road[];
+  junctions: Junction[];
+  pads: Pad[];
   lots: Lot[];
   props: Prop[];
-  nodes: RoadNode[];
+  /** Graphe routier : nœuds = carrefours, arêtes = portions de route entre deux carrefours. */
   edges: RoadEdge[];
   collision: WorldCollision;
   spawn: { x: number; z: number; heading: number };
+  bounds: { x0: number; x1: number; z0: number; z1: number };
 }
 
-const BLOCKS = 6;
+// ---------------------------------------------------------------------------
+// Courbes
 
-function makeLines(rng: () => number): RoadLine[] {
-  const lines: { width: number; avenue: boolean; block: number }[] = [];
-  for (let i = 0; i <= BLOCKS; i++) {
-    const central = i === BLOCKS / 2;
-    const outer = i === 0 || i === BLOCKS;
-    const width = central ? 26 : outer ? 16 : rng() < 0.3 ? 20 : 15;
-    lines.push({ width, avenue: width >= 20, block: i < BLOCKS ? 64 + Math.floor(rng() * 5) * 9 : 0 });
+function catmull(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): Pt {
+  const t2 = t * t, t3 = t2 * t;
+  const f = (a: number, b: number, c: number, d: number) =>
+    0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+  return { x: f(p0.x, p1.x, p2.x, p3.x), z: f(p0.z, p1.z, p2.z, p3.z) };
+}
+
+/** Courbe lisse passant par les points de contrôle, rééchantillonnée tous les STEP mètres. */
+function spline(ctrl: Pt[], closed: boolean): Pt[] {
+  const n = ctrl.length;
+  const get = (i: number): Pt => {
+    if (closed) return ctrl[((i % n) + n) % n];
+    if (i < 0) return { x: 2 * ctrl[0].x - ctrl[1].x, z: 2 * ctrl[0].z - ctrl[1].z };
+    if (i >= n) return { x: 2 * ctrl[n - 1].x - ctrl[n - 2].x, z: 2 * ctrl[n - 1].z - ctrl[n - 2].z };
+    return ctrl[i];
+  };
+  const dense: Pt[] = [];
+  const spans = closed ? n : n - 1;
+  for (let i = 0; i < spans; i++) {
+    for (let k = 0; k < 24; k++) dense.push(catmull(get(i - 1), get(i), get(i + 1), get(i + 2), k / 24));
   }
-  let cursor = 0;
-  const out: RoadLine[] = [];
-  for (const l of lines) {
-    out.push({ pos: cursor + l.width / 2, width: l.width, avenue: l.avenue });
-    cursor += l.width + l.block;
+  dense.push(closed ? { ...ctrl[0] } : { ...ctrl[n - 1] });
+  // Rééchantillonnage à pas constant.
+  const out: Pt[] = [dense[0]];
+  let carry = 0;
+  for (let i = 1; i < dense.length; i++) {
+    const a = dense[i - 1], b = dense[i];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.sqrt(dx * dx + dz * dz);
+    if (len < 1e-9) continue;
+    let t = STEP - carry;
+    while (t <= len) {
+      out.push({ x: a.x + (dx * t) / len, z: a.z + (dz * t) / len });
+      t += STEP;
+    }
+    carry = len - (t - STEP);
   }
-  const shift = cursor / 2;
-  for (const l of out) l.pos -= shift;
+  const last = dense[dense.length - 1];
+  const tail = out[out.length - 1];
+  if (closed) {
+    const dx = tail.x - out[0].x, dz = tail.z - out[0].z;
+    if (dx * dx + dz * dz < (STEP * 0.5) * (STEP * 0.5)) out.pop();
+  } else if ((tail.x - last.x) * (tail.x - last.x) + (tail.z - last.z) * (tail.z - last.z) > 0.25) {
+    out.push({ ...last });
+  }
   return out;
 }
 
-/** Découpe récursive d'une zone constructible en parcelles. */
-function splitLots(rng: () => number, x0: number, x1: number, z0: number, z1: number, out: [number, number, number, number][]): void {
-  const w = x1 - x0, d = z1 - z0;
-  const min = 20;
-  if (w > 2 * min && (w >= d || d <= 2 * min)) {
-    const cut = x0 + Math.round(w * (0.35 + rng() * 0.3));
-    splitLots(rng, x0, cut, z0, z1, out);
-    splitLots(rng, cut, x1, z0, z1, out);
-  } else if (d > 2 * min) {
-    const cut = z0 + Math.round(d * (0.35 + rng() * 0.3));
-    splitLots(rng, x0, x1, z0, cut, out);
-    splitLots(rng, x0, x1, cut, z1, out);
-  } else {
-    out.push([x0, x1, z0, z1]);
-  }
+function tangentsOf(points: Pt[], closed: boolean): Pt[] {
+  const n = points.length;
+  return points.map((_, i) => {
+    const a = points[closed ? (i - 1 + n) % n : Math.max(0, i - 1)];
+    const b = points[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.sqrt(dx * dx + dz * dz) || 1;
+    return { x: dx / len, z: dz / len };
+  });
 }
 
-function boxSegments(segs: Segment[], x0: number, x1: number, z0: number, z1: number): void {
-  segs.push(
-    { ax: x0, az: z0, bx: x1, bz: z0 },
-    { ax: x1, az: z0, bx: x1, bz: z1 },
-    { ax: x1, az: z1, bx: x0, bz: z1 },
-    { ax: x0, az: z1, bx: x0, bz: z0 },
-  );
+function nearestIndex(points: Pt[], p: Pt): number {
+  let best = Infinity, bi = 0;
+  points.forEach((q, i) => {
+    const d = (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z);
+    if (d < best) { best = d; bi = i; }
+  });
+  return bi;
 }
 
-const PROP_RADIUS: Record<PropKind, number> = { lamp: 0.24, signal: 0.22, tree: 0.38, cone: 0.32, fountain: 5.2 };
+const sq = (v: number) => v * v;
+
+// ---------------------------------------------------------------------------
 
 export function generateCity(seed: number): CityLayout {
   const rng = createRng(seed);
-  const xLines = makeLines(rng);
-  const zLines = makeLines(rng);
-  const half = (l: RoadLine) => l.width / 2;
-  const bounds = {
-    x0: xLines[0].pos - half(xLines[0]), x1: xLines[BLOCKS].pos + half(xLines[BLOCKS]),
-    z0: zLines[0].pos - half(zLines[0]), z1: zLines[BLOCKS].pos + half(zLines[BLOCKS]),
+  const jit = (v: number) => (rng() * 2 - 1) * v;
+  const roads: Road[] = [];
+  const addRoad = (name: string, kind: RoadKind, width: number, ctrl: Pt[], closed = false): number => {
+    const points = spline(ctrl, closed);
+    roads.push({ name, kind, width, closed, points, tangents: tangentsOf(points, closed) });
+    return roads.length - 1;
   };
-  const maxDist = Math.max(bounds.x1, bounds.z1);
+  type Attach = { road: number; index: number; x: number; z: number };
+  const attachTo = (road: number, near: Pt): Attach => {
+    const index = nearestIndex(roads[road].points, near);
+    const p = roads[road].points[index];
+    return { road, index, x: p.x, z: p.z };
+  };
 
-  const blocks: Block[] = [];
+  // ---- Boulevard des Néons : anneau irrégulier ----
+  const ringCtrl: Pt[] = [];
+  for (let k = 0; k < 12; k++) {
+    const a = ((k + 0.5) / 12) * PI * 2;
+    const rr = 1 + jit(0.07);
+    ringCtrl.push({ x: dcos(a) * 440 * rr, z: dsin(a) * 360 * rr });
+  }
+  const ring = addRoad('Boulevard des Néons', 'boulevard', 22, ringCtrl, true);
+
+  // ---- Rond-point central ----
+  const rb = { x: jit(15), z: jit(15) };
+  const RB = 34;
+  const rbCtrl: Pt[] = [];
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * PI * 2;
+    rbCtrl.push({ x: rb.x + dcos(a) * RB, z: rb.z + dsin(a) * RB });
+  }
+  const roundabout = addRoad('Rond-point de la Fontaine', 'roundabout', 13, rbCtrl, true);
+  const rbPoint = (a: number) => ({ x: rb.x + dcos(a) * RB, z: rb.z + dsin(a) * RB });
+
+  // ---- Branches qui partent du rond-point jusqu'au boulevard ----
+  const ringNear = (p: Pt) => attachTo(ring, p);
+  const branch = (name: string, kind: RoadKind, width: number, start: Pt, mids: Pt[], ringGuess: Pt) => {
+    const end = ringNear(ringGuess);
+    const road = addRoad(name, kind, width, [start, ...mids.map((m) => ({ x: m.x + jit(12), z: m.z + jit(12) })), { x: end.x, z: end.z }]);
+    return { road, end };
+  };
+  const south = branch('Grande Avenue Sud', 'avenue', 24, rbPoint(-PI / 2),
+    [{ x: rb.x + 4, z: rb.z - 85 }, { x: rb.x + 70, z: rb.z - 165 }, { x: rb.x + 40, z: rb.z - 255 }], { x: 60, z: -380 });
+  const north = branch('Grande Avenue Nord', 'avenue', 24, rbPoint(PI / 2),
+    [{ x: rb.x - 8, z: rb.z + 90 }, { x: rb.x - 80, z: rb.z + 170 }, { x: rb.x - 50, z: rb.z + 260 }], { x: -40, z: 380 });
+  const west = branch('Rue de la Gare Ouest', 'street', 16, rbPoint(PI),
+    [{ x: rb.x - 90, z: rb.z + 8 }, { x: rb.x - 175, z: rb.z - 40 }, { x: rb.x - 280, z: rb.z - 10 }], { x: -460, z: 15 });
+  const east = branch('Rue de la Gare Est', 'street', 16, rbPoint(0),
+    [{ x: rb.x + 95, z: rb.z - 5 }, { x: rb.x + 180, z: rb.z + 50 }, { x: rb.x + 290, z: rb.z + 30 }], { x: 460, z: 0 });
+
+  // ---- Rues de liaison, raccordées en T ----
+  const connector = (name: string, from: Attach, mids: Pt[], to: Attach) =>
+    addRoad(name, 'street', 15, [{ x: from.x, z: from.z }, ...mids.map((m) => ({ x: m.x + jit(10), z: m.z + jit(10) })), { x: to.x, z: to.z }]);
+  const neFrom = ringNear({ x: 310, z: 260 });
+  const neTo = attachTo(east.road, { x: rb.x + 185, z: rb.z + 50 });
+  const lanternes = connector('Rue des Lanternes', neFrom, [{ x: 255, z: 195 }, { x: 225, z: 125 }], neTo);
+  const swFrom = ringNear({ x: -310, z: -255 });
+  const swTo = attachTo(west.road, { x: rb.x - 175, z: rb.z - 40 });
+  const marche = connector('Rue du Marché', swFrom, [{ x: -255, z: -185 }, { x: -215, z: -115 }], swTo);
+  const nwFrom = ringNear({ x: -310, z: 240 });
+  const nwTo = attachTo(north.road, { x: rb.x - 75, z: rb.z + 165 });
+  const theatres = connector('Rue des Théâtres', nwFrom, [{ x: -240, z: 205 }, { x: -175, z: 160 }], nwTo);
+
+  // ---- Aire de glisse (cercle roulable) et ses deux accès ----
+  const drift: Pad = { x: 225 + jit(10), z: -205 + jit(10), r: 40, kind: 'drift' };
+  const dEdge = (a: number): Pt => ({ x: drift.x + dcos(a) * (drift.r - 4), z: drift.z + dsin(a) * (drift.r - 4) });
+  const accW = attachTo(south.road, { x: rb.x + 70, z: rb.z - 165 });
+  const accessW = addRoad('Accès ouest de l\u2019aire de glisse', 'access', 14,
+    [{ x: accW.x, z: accW.z }, { x: (accW.x + drift.x - drift.r) / 2, z: (accW.z + drift.z) / 2 - 12 }, dEdge(PI)]);
+  const accE = ringNear({ x: 345, z: -235 });
+  const accessE = addRoad('Accès est de l\u2019aire de glisse', 'access', 14,
+    [{ x: accE.x, z: accE.z }, { x: (accE.x + drift.x + drift.r) / 2, z: (accE.z + drift.z) / 2 + 8 }, dEdge(0)]);
+
+  // ---- Carrefours ----
+  const junctions: Junction[] = [];
+  const addJunction = (p: Pt, links: { road: number; index: number }[], signals: boolean) => {
+    const maxHw = Math.max(...links.map((l) => roads[l.road].width / 2));
+    junctions.push({ x: p.x, z: p.z, r: maxHw + 4, links, signals });
+  };
+  const endOf = (road: number) => ({ road, index: roads[road].points.length - 1 });
+  const startOf = (road: number) => ({ road, index: 0 });
+  for (const b of [south, north, west, east]) {
+    const s = roads[b.road].points[0];
+    addJunction(s, [startOf(b.road), { road: roundabout, index: nearestIndex(roads[roundabout].points, s) }], false);
+    const e = roads[b.road].points[roads[b.road].points.length - 1];
+    addJunction(e, [endOf(b.road), { road: ring, index: b.end.index }], true);
+  }
+  for (const [road, from, to] of [[lanternes, neFrom, neTo], [marche, swFrom, swTo], [theatres, nwFrom, nwTo]] as const) {
+    addJunction({ x: from.x, z: from.z }, [startOf(road), { road: from.road, index: from.index }], true);
+    addJunction({ x: to.x, z: to.z }, [endOf(road), { road: to.road, index: to.index }], true);
+  }
+  addJunction({ x: accW.x, z: accW.z }, [startOf(accessW), { road: accW.road, index: accW.index }], false);
+  addJunction({ x: accE.x, z: accE.z }, [startOf(accessE), { road: accE.road, index: accE.index }], false);
+
+  const pads: Pad[] = [drift, { x: rb.x, z: rb.z, r: RB - 13 / 2 - 0.5, kind: 'island' }];
+
+  // ---- Zone roulable ----
+  const lanes: LaneSegment[] = [];
+  roads.forEach((r) => {
+    const n = r.points.length;
+    const segs = r.closed ? n : n - 1;
+    for (let i = 0; i < segs; i++) {
+      const a = r.points[i], b = r.points[(i + 1) % n];
+      lanes.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, hw: r.width / 2 });
+    }
+  });
+  const areas: Circle[] = [
+    ...junctions.map((j) => ({ x: j.x, z: j.z, r: j.r })),
+    { x: drift.x, z: drift.z, r: drift.r },
+  ];
+  /** Distance signée au bord de la chaussée (négative sur la route). */
+  const edgeDist = (x: number, z: number): number => {
+    let best = Infinity;
+    for (const l of lanes) {
+      const dx = l.bx - l.ax, dz = l.bz - l.az;
+      const len2 = dx * dx + dz * dz;
+      let t = len2 > 0 ? ((x - l.ax) * dx + (z - l.az) * dz) / len2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = x - (l.ax + dx * t), pz = z - (l.az + dz * t);
+      const d = Math.sqrt(px * px + pz * pz) - l.hw;
+      if (d < best) best = d;
+    }
+    for (const a of areas) {
+      const d = Math.sqrt(sq(x - a.x) + sq(z - a.z)) - a.r;
+      if (d < best) best = d;
+    }
+    return best;
+  };
+  /** Direction (unitaire) de la route la plus proche : aligne les immeubles d'arrière-plan. */
+  const nearestDir = (x: number, z: number): Pt => {
+    let best = Infinity, ux = 1, uz = 0;
+    for (const l of lanes) {
+      const dx = l.bx - l.ax, dz = l.bz - l.az;
+      const len2 = dx * dx + dz * dz;
+      let t = len2 > 0 ? ((x - l.ax) * dx + (z - l.az) * dz) / len2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = sq(x - (l.ax + dx * t)) + sq(z - (l.az + dz * t));
+      if (d < best && len2 > 0) { best = d; const len = Math.sqrt(len2); ux = dx / len; uz = dz / len; }
+    }
+    return { x: ux, z: uz };
+  };
+  const nearJunction = (x: number, z: number, margin: number) =>
+    junctions.some((j) => sq(x - j.x) + sq(z - j.z) < sq(j.r + margin));
+
+  // ---- Immeubles ----
   const lots: Lot[] = [];
-  const props: Prop[] = [];
-  const segments: Segment[] = [];
+  const maxDist = 470;
+  const corners = (l: Lot): Pt[] => {
+    const vx = -l.uz, vz = l.ux;
+    const hw = l.w / 2, hd = l.d / 2;
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: l.cx + l.ux * hw * a + vx * hd * b, z: l.cz + l.uz * hw * a + vz * hd * b }));
+  };
+  const overlaps = (a: Lot, b: Lot): boolean => {
+    // Axes séparateurs (rectangles orientés).
+    const ca = corners(a), cb = corners(b);
+    for (const [ux, uz] of [[a.ux, a.uz], [-a.uz, a.ux], [b.ux, b.uz], [-b.uz, b.ux]]) {
+      let amin = Infinity, amax = -Infinity, bmin = Infinity, bmax = -Infinity;
+      for (const p of ca) { const v = p.x * ux + p.z * uz; if (v < amin) amin = v; if (v > amax) amax = v; }
+      for (const p of cb) { const v = p.x * ux + p.z * uz; if (v < bmin) bmin = v; if (v > bmax) bmax = v; }
+      if (amax < bmin + 0.3 || bmax < amin + 0.3) return false;
+    }
+    return true;
+  };
+  const cellSize = 40;
+  const lotCells = new Map<string, number[]>();
+  const tryLot = (l: Lot, minEdge: number): boolean => {
+    for (const p of [...corners(l), { x: l.cx, z: l.cz }]) if (edgeDist(p.x, p.z) < minEdge) return false;
+    // Ni sur l'aire de glisse, ni sur l'îlot du rond-point.
+    for (const p of pads) if (Math.sqrt(sq(l.cx - p.x) + sq(l.cz - p.z)) < p.r + 10 + Math.max(l.w, l.d) / 2) return false;
+    const cx = Math.floor(l.cx / cellSize), cz = Math.floor(l.cz / cellSize);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const k of lotCells.get(`${cx + i},${cz + j}`) ?? []) if (overlaps(l, lots[k])) return false;
+    }
+    lots.push(l);
+    const key = `${cx},${cz}`;
+    const list = lotCells.get(key);
+    if (list) list.push(lots.length - 1); else lotCells.set(key, [lots.length - 1]);
+    return true;
+  };
+  const heightAt = (x: number, z: number, scale: number) => {
+    const d = Math.min(1, Math.sqrt(x * x + z * z) / maxDist);
+    const base = 14 + (1 - d) * (1 - d) * 62;
+    return Math.max(3, Math.round((base * (0.6 + rng() * 0.8) * scale) / 3.6)) * 3.6;
+  };
+  const styleAt = (x: number, z: number) => {
+    const d = Math.sqrt(x * x + z * z) / maxDist;
+    return d < 0.35 ? (rng() < 0.65 ? 0 : 2) : Math.floor(rng() * 3);
+  };
 
-  // ---- Îlots ----
-  for (let j = 0; j < BLOCKS; j++) {
-    for (let i = 0; i < BLOCKS; i++) {
-      const kind: BlockKind = i === 4 && j === 1 ? 'parking' : i === 1 && j === 3 ? 'plaza' : 'build';
-      blocks.push({
-        x0: xLines[i].pos + half(xLines[i]), x1: xLines[i + 1].pos - half(xLines[i + 1]),
-        z0: zLines[j].pos + half(zLines[j]), z1: zLines[j + 1].pos - half(zLines[j + 1]),
-        kind, i, j,
-      });
+  // Façades le long des rues, des deux côtés : elles suivent les courbes.
+  roads.forEach((r) => {
+    if (r.kind === 'roundabout') return;
+    const hw = r.width / 2;
+    const n = r.points.length;
+    for (const side of [-1, 1]) {
+      let i = 2;
+      while (i < n - 2) {
+        const w = 14 + Math.floor(rng() * 4) * 4;
+        const span = Math.max(1, Math.round(w / STEP));
+        const mid = Math.min(n - 1, i + Math.floor(span / 2));
+        const p = r.points[mid], t = r.tangents[mid];
+        const vx = -t.z, vz = t.x; // normale (côté +1)
+        const d = 16 + Math.floor(rng() * 4) * 4;
+        const off = hw + SIDEWALK + d / 2;
+        const l: Lot = {
+          cx: p.x + vx * off * side, cz: p.z + vz * off * side, w: w - 0.6, d, ux: t.x, uz: t.z,
+          height: 0, style: 0, front: -side, seed: Math.floor(rng() * 1e9),
+        };
+        l.height = heightAt(l.cx, l.cz, 1);
+        l.style = styleAt(l.cx, l.cz);
+        tryLot(l, SIDEWALK - 0.6);
+        i += span;
+      }
+    }
+  });
+  // Arrière-plan : immeubles plus massifs entre les rues (sans vitrine).
+  for (let x = -560; x <= 560; x += 34) {
+    for (let z = -470; z <= 470; z += 34) {
+      const px = x + jit(6), pz = z + jit(6);
+      const e = edgeDist(px, pz);
+      if (e < 24 || e > 110) continue;
+      const w = 20 + rng() * 12, d = 20 + rng() * 12;
+      const u = nearestDir(px, pz);
+      tryLot({
+        cx: px, cz: pz, w, d, ux: u.x, uz: u.z,
+        height: heightAt(px, pz, 1.3), style: styleAt(px, pz), front: 0, seed: Math.floor(rng() * 1e9),
+      }, SIDEWALK + 6);
     }
   }
 
-  const pushLot = (x0: number, x1: number, z0: number, z1: number, front: Lot['front'], edge: boolean, heightScale: number) => {
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    const d = Math.min(1, Math.sqrt(cx * cx + cz * cz) / maxDist);
-    const base = 16 + (1 - d) * (1 - d) * 70;
-    const floors = Math.max(3, Math.round((base * (0.55 + rng() * 0.9) * heightScale) / 3.6));
-    const style = d < 0.35 ? (rng() < 0.65 ? 0 : 2) : Math.floor(rng() * 3);
-    lots.push({ x0, x1, z0, z1, height: floors * 3.6, style, front, seed: Math.floor(rng() * 1e9), edge });
-  };
-
-  for (const b of blocks) {
-    const ax0 = b.x0 + SIDEWALK, ax1 = b.x1 - SIDEWALK, az0 = b.z0 + SIDEWALK, az1 = b.z1 - SIDEWALK;
-    if (b.kind === 'build') {
-      const parts: [number, number, number, number][] = [];
-      splitLots(rng, ax0, ax1, az0, az1, parts);
-      for (const [x0, x1, z0, z1] of parts) {
-        pushLot(x0, x1, z0, z1, [x0 === ax0, x1 === ax1, z0 === az0, z1 === az1], false, 1);
-      }
-      boxSegments(segments, b.x0, b.x1, b.z0, b.z1); // bordure du trottoir
-    } else if (b.kind === 'parking') {
-      // Bordure avec une entrée de 16 m au milieu de chaque côté.
-      const gap = 8;
-      const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2;
-      segments.push(
-        { ax: b.x0, az: b.z0, bx: mx - gap, bz: b.z0 }, { ax: mx + gap, az: b.z0, bx: b.x1, bz: b.z0 },
-        { ax: b.x0, az: b.z1, bx: mx - gap, bz: b.z1 }, { ax: mx + gap, az: b.z1, bx: b.x1, bz: b.z1 },
-        { ax: b.x0, az: b.z0, bx: b.x0, bz: mz - gap }, { ax: b.x0, az: mz + gap, bx: b.x0, bz: b.z1 },
-        { ax: b.x1, az: b.z0, bx: b.x1, bz: mz - gap }, { ax: b.x1, az: mz + gap, bx: b.x1, bz: b.z1 },
-      );
-      // Slalom de plots dans le parking (terrain d'entraînement à la glisse).
-      const cx = (b.x0 + b.x1) / 2;
-      for (let k = 0; k < 6; k++) {
-        props.push({ kind: 'cone', x: cx - 6 + (k % 2) * 12, z: b.z0 + 14 + k * ((b.z1 - b.z0 - 28) / 5), rot: 0 });
-      }
-    } else {
-      // Place : fontaine au centre, arbres en couronne.
-      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-      props.push({ kind: 'fountain', x: cx, z: cz, rot: 0 });
-      boxSegments(segments, b.x0, b.x1, b.z0, b.z1);
-      for (let k = 0; k < 10; k++) {
-        const a = (k / 10) * PI * 2;
-        const r = Math.min(b.x1 - b.x0, b.z1 - b.z0) * 0.32;
-        props.push({ kind: 'tree', x: cx + dcos(a) * r, z: cz + dsin(a) * r, rot: a });
-      }
-    }
-
-    // Lampadaires le long des bordures (tous les îlots), arbres sur les avenues.
-    // x départ, z départ, x fin, z fin, normale vers l'intérieur (nx, nz),
-    // rotation (face à la route), avenue ?
-    const sides: [number, number, number, number, number, number, number, boolean][] = [
-      [b.x0, b.z0, b.x1, b.z0, 0, 1, PI, zLines[b.j].avenue],
-      [b.x0, b.z1, b.x1, b.z1, 0, -1, 0, zLines[b.j + 1].avenue],
-      [b.x0, b.z0, b.x0, b.z1, 1, 0, -PI / 2, xLines[b.i].avenue],
-      [b.x1, b.z0, b.x1, b.z1, -1, 0, PI / 2, xLines[b.i + 1].avenue],
-    ];
-    for (const [sx, sz, ex, ez, nx, nz, rot, avenue] of sides) {
-      const len = Math.abs(ex - sx) + Math.abs(ez - sz); // côtés alignés sur les axes
-      const ux = (ex - sx) / len, uz = (ez - sz) / len;
-      for (let t = 10; t < len - 8; t += 26) {
-        if (b.kind === 'parking' && Math.abs(t - len / 2) < 10) continue;
-        props.push({ kind: 'lamp', x: sx + ux * t + nx * 0.9, z: sz + uz * t + nz * 0.9, rot });
-        if (avenue && t + 13 < len - 8) {
-          props.push({ kind: 'tree', x: sx + ux * (t + 13) + nx * 2.2, z: sz + uz * (t + 13) + nz * 2.2, rot });
+  // ---- Mobilier : lampadaires et arbres le long des rues ----
+  const props: Prop[] = [];
+  roads.forEach((r) => {
+    const hw = r.width / 2;
+    const n = r.points.length;
+    const every = Math.round(30 / STEP);
+    const tree = r.kind === 'boulevard' || r.kind === 'avenue';
+    for (const side of [-1, 1]) {
+      for (let i = side > 0 ? 4 : 4 + Math.floor(every / 2); i < n - 3; i += every) {
+        const p = r.points[i], t = r.tangents[i];
+        const vx = -t.z * side, vz = t.x * side; // vers l'extérieur de la route
+        const lx = p.x + vx * (hw + 1.0), lz = p.z + vz * (hw + 1.0);
+        if (nearJunction(lx, lz, 6) || edgeDist(lx, lz) < 0.6) continue;
+        props.push({ kind: 'lamp', x: lx, z: lz, rot: datan2(-vx, -vz) });
+        if (tree) {
+          const k = Math.min(n - 1, i + Math.floor(every / 2));
+          const q = r.points[k], u = r.tangents[k];
+          const tx = q.x - u.z * side * (hw + 2.6), tz = q.z + u.x * side * (hw + 2.6);
+          if (!nearJunction(tx, tz, 6) && edgeDist(tx, tz) > 2) props.push({ kind: 'tree', x: tx, z: tz, rot: 0 });
         }
       }
     }
+  });
+  // Îlot du rond-point : fontaine et couronne d'arbres.
+  const island = pads[1];
+  props.push({ kind: 'fountain', x: island.x, z: island.z, rot: 0 });
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * PI * 2;
+    props.push({ kind: 'tree', x: island.x + dcos(a) * (island.r - 4), z: island.z + dsin(a) * (island.r - 4), rot: a });
   }
-
-  // ---- Feux tricolores aux carrefours des avenues ----
-  for (let j = 1; j < BLOCKS; j++) {
-    for (let i = 1; i < BLOCKS; i++) {
-      if (!xLines[i].avenue && !zLines[j].avenue) continue;
-      const x = xLines[i].pos, z = zLines[j].pos;
-      const hx = half(xLines[i]) + 1.2, hz = half(zLines[j]) + 1.2;
-      props.push(
-        { kind: 'signal', x: x - hx, z: z - hz, rot: 0 },
-        { kind: 'signal', x: x + hx, z: z + hz, rot: PI },
-        { kind: 'signal', x: x + hx, z: z - hz, rot: -PI / 2 },
-        { kind: 'signal', x: x - hx, z: z + hz, rot: PI / 2 },
-      );
-    }
+  // Aire de glisse : petit cercle de plots au centre (on glisse autour).
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * PI * 2;
+    props.push({ kind: 'cone', x: drift.x + dcos(a) * 6, z: drift.z + dsin(a) * 6, rot: 0 });
   }
-
-  // ---- Ceinture extérieure : immeubles qui ferment le quartier ----
-  const ox0 = bounds.x0 - SIDEWALK, ox1 = bounds.x1 + SIDEWALK, oz0 = bounds.z0 - SIDEWALK, oz1 = bounds.z1 + SIDEWALK;
-  const depth = 26;
-  const ring = (fixed: number, from: number, to: number, alongX: boolean, inward: number) => {
-    let c = from;
-    while (c < to - 1) {
-      const w = Math.min(to - c, 22 + Math.floor(rng() * 4) * 6);
-      if (alongX) {
-        const z0 = inward > 0 ? fixed - depth : fixed;
-        pushLot(c, c + w, z0, z0 + depth, [false, false, inward < 0, inward > 0], true, 1.1);
-      } else {
-        const x0 = inward > 0 ? fixed - depth : fixed;
-        pushLot(x0, x0 + depth, c, c + w, [inward < 0, inward > 0, false, false], true, 1.1);
+  // Feux tricolores : sur chaque branche d'un carrefour équipé, à droite des voitures qui arrivent.
+  junctions.forEach((j) => {
+    if (!j.signals) return;
+    j.links.forEach((link, li) => {
+      const r = roads[link.road];
+      const n = r.points.length;
+      const hw = r.width / 2;
+      const dirs: number[] = [];
+      if (r.closed || link.index > 0) dirs.push(-1);
+      if (r.closed || link.index < n - 1) dirs.push(1);
+      for (const dir of dirs) {
+        const k = Math.round((j.r + 3) / STEP);
+        const idx = r.closed ? (link.index + dir * k + n * 4) % n : Math.max(0, Math.min(n - 1, link.index + dir * k));
+        const p = r.points[idx], t = r.tangents[idx];
+        // d : direction qui s'éloigne du carrefour ; les voitures arrivent en sens -d.
+        const dx = t.x * dir, dz = t.z * dir;
+        // Droite d'un conducteur roulant vers (-dx, -dz) : (dz, -dx).
+        const rx = dz, rz = -dx;
+        props.push({ kind: 'signal', x: p.x + rx * (hw + 1.3), z: p.z + rz * (hw + 1.3), rot: datan2(dx, dz), group: li % 2 });
       }
-      c += w;
-    }
-  };
-  ring(oz0, ox0 - depth, ox1 + depth, true, 1);   // sud : façade vers le nord (+z)
-  ring(oz1, ox0 - depth, ox1 + depth, true, -1);  // nord : façade vers le sud
-  ring(ox0, oz0, oz1, false, 1);                  // ouest : façade vers l'est
-  ring(ox1, oz0, oz1, false, -1);                 // est : façade vers l'ouest
-  boxSegments(segments, bounds.x0, bounds.x1, bounds.z0, bounds.z1); // bordure extérieure
+    });
+  });
 
-  // ---- Graphe routier ----
-  const nodes: RoadNode[] = [];
-  for (let j = 0; j <= BLOCKS; j++) {
-    for (let i = 0; i <= BLOCKS; i++) nodes.push({ x: xLines[i].pos, z: zLines[j].pos, i, j });
-  }
-  const id = (i: number, j: number) => j * (BLOCKS + 1) + i;
+  // ---- Graphe routier : chaque route est coupée à ses carrefours ----
   const edges: RoadEdge[] = [];
-  for (let j = 0; j <= BLOCKS; j++) {
-    for (let i = 0; i <= BLOCKS; i++) {
-      if (i < BLOCKS) edges.push({ a: id(i, j), b: id(i + 1, j), width: zLines[j].width, avenue: zLines[j].avenue });
-      if (j < BLOCKS) edges.push({ a: id(i, j), b: id(i, j + 1), width: xLines[i].width, avenue: xLines[i].avenue });
+  roads.forEach((r, ri) => {
+    const cuts: { index: number; junction: number }[] = [];
+    junctions.forEach((j, ji) => j.links.forEach((l) => { if (l.road === ri) cuts.push({ index: l.index, junction: ji }); }));
+    cuts.sort((a, b) => a.index - b.index);
+    if (cuts.length < 2 && !r.closed) return;
+    const m = cuts.length;
+    const count = r.closed ? m : m - 1;
+    for (let k = 0; k < count; k++) {
+      const a = cuts[k], b = cuts[(k + 1) % m];
+      edges.push({ road: ri, from: a.index, to: b.index, a: a.junction, b: b.junction });
     }
+  });
+
+  const obstacles: Circle[] = props.filter((p) => p.kind === 'cone').map((p) => ({ x: p.x, z: p.z, r: 0.32 }));
+  const grid = CollisionGrid.build(lanes, areas, obstacles);
+
+  // Départ : Grande Avenue Sud, voie de droite, en direction du rond-point.
+  const sr = roads[south.road];
+  const si = Math.floor(sr.points.length * 0.8);
+  const sp = sr.points[si], st = sr.tangents[si];
+  const hx = -st.x, hz = -st.z; // sens de marche (vers le début de la route)
+  const lane = sr.width * 0.22;
+  // Droite du conducteur roulant vers (hx, hz) : (-hz, hx).
+  const spawn = { x: sp.x - hz * lane, z: sp.z + hx * lane, heading: datan2(hx, hz) };
+
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const r of roads) for (const p of r.points) {
+    if (p.x < x0) x0 = p.x;
+    if (p.x > x1) x1 = p.x;
+    if (p.z < z0) z0 = p.z;
+    if (p.z > z1) z1 = p.z;
   }
 
-  // Seuls les plots sont sur la chaussée (le reste est sur les trottoirs, derrière la bordure).
-  const circles: Circle[] = props.filter((p) => p.kind === 'cone').map((p) => ({ x: p.x, z: p.z, r: PROP_RADIUS[p.kind] }));
-  const collision: WorldCollision = { segments, circles };
-  collision.grid = CollisionGrid.build(segments, circles);
+  return {
+    seed, roads, junctions, pads, lots, props, edges,
+    collision: { lanes, areas, obstacles, grid },
+    spawn, bounds: { x0, x1, z0, z1 },
+  };
+}
 
-  // Départ : sur l'avenue centrale, voie de droite, cap vers le nord.
-  const cx = xLines[BLOCKS / 2];
-  const spawn = { x: cx.pos + cx.width * 0.22, z: (zLines[1].pos + zLines[2].pos) / 2, heading: 0 };
-
-  return { seed, xLines, zLines, bounds, blocks, lots, props, nodes, edges, collision, spawn };
+/** Point de route le plus proche (pour la remise en piste). */
+export function nearestRoadPoint(city: CityLayout, x: number, z: number): { road: number; index: number } {
+  let best = Infinity, road = 0, index = 0;
+  city.roads.forEach((r, ri) => {
+    r.points.forEach((p, i) => {
+      const d = sq(p.x - x) + sq(p.z - z);
+      if (d < best) { best = d; road = ri; index = i; }
+    });
+  });
+  return { road, index };
 }

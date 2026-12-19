@@ -3,9 +3,9 @@
 // avec le même état de départ et les mêmes entrées, elle donne le même résultat.
 // C'est ce qui permettra plus tard de la faire tourner chez plusieurs joueurs.
 
-import { generateCity, type CityLayout } from './city';
+import { generateCity, nearestRoadPoint, type CityLayout } from './city';
 import { createCarState, stepCar } from './car';
-import { PI, dcos, dsin, wrapAngle } from './dmath';
+import { datan2, dcos, dsin } from './dmath';
 import { TEST_COUPE } from './cars';
 import { BTN_RESET, NEUTRAL_INPUT, type CarEntity, type CarState, type InputFrame } from './types';
 
@@ -49,28 +49,22 @@ export class Simulation {
   }
 
   /**
-   * Remise en piste : sur l'axe de route le plus proche, dans le sens de route
-   * le plus proche du cap actuel. Garde le score et la nitro.
+   * Remise en piste : sur le point de route le plus proche, dans le sens de la
+   * route le plus proche du cap actuel, voie de droite. Garde score et nitro.
    */
   resetOnRoad(car: CarEntity): void {
     const s = car.state;
-    let best = Infinity, bx = car.spawn.x, bz = car.spawn.z, alongZ = true;
-    for (const e of this.city.edges) {
-      const a = this.city.nodes[e.a], b = this.city.nodes[e.b];
-      const dx = b.x - a.x, dz = b.z - a.z;
-      const len2 = dx * dx + dz * dz;
-      let t = ((s.x - a.x) * dx + (s.z - a.z) * dz) / len2;
-      t = t < 0.15 ? 0.15 : t > 0.85 ? 0.85 : t; // hors des carrefours
-      const px = a.x + dx * t, pz = a.z + dz * t;
-      const d = (px - s.x) * (px - s.x) + (pz - s.z) * (pz - s.z);
-      if (d < best) { best = d; bx = px; bz = pz; alongZ = dx === 0; }
-    }
-    // Cap aligné sur la route : 0 / PI (axe z) ou ±PI/2 (axe x), le plus proche du cap actuel.
-    const options = alongZ ? [0, PI] : [PI / 2, -PI / 2];
-    let heading = options[0];
-    if (Math.abs(wrapAngle(s.heading - options[1])) < Math.abs(wrapAngle(s.heading - options[0]))) heading = options[1];
-    // Voie de droite : décalage de 2,5 m vers la droite du sens de marche.
-    const fresh = createCarState(bx - dcos(heading) * 2.5, bz + dsin(heading) * 2.5, heading);
+    const { road, index } = nearestRoadPoint(this.city, s.x, s.z);
+    const r = this.city.roads[road];
+    // Évite de réapparaître au milieu d'un carrefour : décale de quelques points.
+    const n = r.points.length;
+    const i = r.closed ? index : Math.max(4, Math.min(n - 5, index));
+    const p = r.points[i], t = r.tangents[i];
+    let fx = t.x, fz = t.z;
+    if (fx * dsin(s.heading) + fz * dcos(s.heading) < 0) { fx = -fx; fz = -fz; }
+    const lane = r.width * 0.22;
+    // Droite du conducteur roulant vers (fx, fz) : (-fz, fx).
+    const fresh = createCarState(p.x - fz * lane, p.z + fx * lane, datan2(fx, fz));
     fresh.nitro = s.nitro;
     fresh.driftScore = s.driftScore;
     fresh.ticks = s.ticks;

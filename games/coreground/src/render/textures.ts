@@ -198,6 +198,11 @@ export function facadeTextures(style: FacadeStyle, seed: number): { map: THREE.T
       }
     }
   }
+  // Coin réservé aux toits (UV 0.01, 0.995) : gris foncé, non lumineux.
+  g.fillStyle = '#17181d';
+  g.fillRect(0, 0, 8, 8);
+  eg.fillStyle = '#000';
+  eg.fillRect(0, 0, 8, 8);
   const map = toTexture(c, true);
   map.repeat.set(1, 1);
   const emissive = toTexture(ec, true);

@@ -13,7 +13,7 @@
 import { approach, clamp, datan2, dcos, dsin, sign, wrapAngle } from './dmath';
 import {
   BTN_HANDBRAKE, BTN_NITRO, DT,
-  type CarEntity, type CarSpec, type CarState, type Circle, type InputFrame, type Segment, type WorldCollision,
+  type CarEntity, type CarSpec, type CarState, type Circle, type InputFrame, type WorldCollision,
 } from './types';
 
 export function createCarState(x: number, z: number, heading: number): CarState {
@@ -251,7 +251,9 @@ function updateGearbox(s: CarState, spec: CarSpec, vf: number, throttle: number)
 }
 
 // ---- Collisions ----
-// La caisse est approchée par trois cercles alignés sur son axe.
+// La caisse est approchée par trois cercles alignés sur son axe. Chaque cercle
+// doit rester dans la zone roulable (union des rubans de route et des zones
+// circulaires) ; les plots sont des obstacles.
 
 const RESTITUTION = 0.25;
 
@@ -264,22 +266,54 @@ function collideCar(car: CarEntity, world: WorldCollision): void {
     for (let k = -1; k <= 1; k++) {
       const cx = s.x + fx * off * k;
       const cz = s.z + fz * off * k;
-      if (world.grid) {
-        world.grid.forEachNear(cx, cz, r + 6, (seg) => hitSegment(s, cx, cz, seg, r), (c) => hitCircle(s, cx, cz, c, r));
-      } else {
-        for (const seg of world.segments) hitSegment(s, cx, cz, seg, r);
-        for (const c of world.circles) hitCircle(s, cx, cz, c, r);
+      // Dépassement minimal hors de la zone roulable (négatif = à l'intérieur).
+      let best = Infinity, gx = 0, gz = 0;
+      world.grid.forEachNear(cx, cz, r + 30,
+        (l) => {
+          const dx = l.bx - l.ax, dz = l.bz - l.az;
+          const len2 = dx * dx + dz * dz;
+          let t = len2 > 0 ? ((cx - l.ax) * dx + (cz - l.az) * dz) / len2 : 0;
+          t = clamp(t, 0, 1);
+          const px = cx - (l.ax + dx * t), pz = cz - (l.az + dz * t);
+          const d = Math.sqrt(px * px + pz * pz);
+          const pen = d - l.hw + r;
+          if (pen < best) {
+            best = pen;
+            if (d > 1e-9) { gx = px / d; gz = pz / d; } else { gx = 0; gz = 0; }
+          }
+        },
+        (c) => {
+          const px = cx - c.x, pz = cz - c.z;
+          const d = Math.sqrt(px * px + pz * pz);
+          const pen = d - c.r + r;
+          if (pen < best) {
+            best = pen;
+            if (d > 1e-9) { gx = px / d; gz = pz / d; } else { gx = 0; gz = 0; }
+          }
+        },
+        (c) => hitCircle(s, cx, cz, c, r),
+      );
+      if (best > 0 && best !== Infinity && (gx !== 0 || gz !== 0)) {
+        pushBack(s, -gx, -gz, Math.min(best, 3));
       }
     }
   }
 }
 
-function hitSegment(s: CarState, cx: number, cz: number, seg: Segment, r: number): void {
-  const dx = seg.bx - seg.ax, dz = seg.bz - seg.az;
-  const len2 = dx * dx + dz * dz;
-  let t = len2 > 0 ? ((cx - seg.ax) * dx + (cz - seg.az) * dz) / len2 : 0;
-  t = clamp(t, 0, 1);
-  resolve(s, cx, cz, seg.ax + dx * t, seg.az + dz * t, r);
+/** Repousse la voiture de `amount` mètres selon la normale (nx, nz), avec rebond. */
+function pushBack(s: CarState, nx: number, nz: number, amount: number): void {
+  s.x += nx * amount;
+  s.z += nz * amount;
+  const vn = s.vx * nx + s.vz * nz;
+  if (vn < 0) {
+    s.vx -= (1 + RESTITUTION) * vn * nx;
+    s.vz -= (1 + RESTITUTION) * vn * nz;
+    s.vx *= 0.985;
+    s.vz *= 0.985;
+    s.yawRate *= 0.8;
+    s.impact = Math.max(s.impact, clamp(-vn / 18, 0, 1));
+    if (-vn > 9) s.drift = 0;
+  }
 }
 
 function hitCircle(s: CarState, cx: number, cz: number, c: Circle, r: number): void {
