@@ -122,19 +122,25 @@ export class Cinematics {
     g.input.releaseLock();
     document.body.classList.add('cine-on');
     this.root.classList.add('on');
+    // toute la scène est préparée dès son lancement, pendant les plans d'ouverture
+    this.prefetchAfter(64);
     if (g.viewModel) g.viewModel.root.visible = false;
     this.advance();
   }
 
-  /** Prépare la voix des `n` prochaines répliques de la scène en cours. */
+  /**
+   * Prépare la voix des `n` prochaines répliques de la scène en cours (dans le worker des voix : le jeu ne
+   * gèle pas). Les deux suivantes passent en priorité, les autres derrière.
+   */
   private prefetchAfter(n: number) {
     const r = this.run;
     if (!r) return;
     let left = n;
+    let k0 = 0;
     const visit = (st: Step) => {
       if (left <= 0) return;
       if (st.t === 'say') {
-        voice.prefetch(st.who, st.text);
+        voice.prefetch(st.who, st.text, 'scene', k0++ < 2);
         left--;
       } else if (st.t === 'par') st.steps.forEach(visit);
     };

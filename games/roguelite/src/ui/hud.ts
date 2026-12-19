@@ -7,6 +7,8 @@ import { voice } from '../core/voice';
 
 /** Couleurs de locuteur (cinematic.ts) → profil de voix. */
 const VOICE_BY_COLOR: Record<string, string> = { '#ffc27a': 'pell', '#7dffc4': 'intendance', '#b8a0ff': 'sand', '#9fb4d8': 'varn', '#7dffd0': 'conseil' };
+/** Personnage qui dit une transmission (même règle que Hud.transmit) : pour préparer sa voix à l'avance. */
+export const transmitVoice = (title: string, color: string) => VOICE_BY_COLOR[color.toLowerCase()] ?? title;
 import { decimal } from '../core/fmt';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -420,7 +422,7 @@ export class Hud {
     t.innerHTML = `<b>${title}</b><span>${text}</span>`;
     el.appendChild(t);
     // voix : le personnage se reconnaît à sa couleur (le titre est traduit), sinon à son nom
-    voice.say(VOICE_BY_COLOR[color.toLowerCase()] ?? title, text, 'radio');
+    voice.say(transmitVoice(title, color), text, 'radio');
     while (el.children.length > 2) el.firstElementChild?.remove();
     setTimeout(() => t.classList.add('out'), dur * 1000);
     setTimeout(() => t.remove(), dur * 1000 + 600);

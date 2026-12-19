@@ -99,6 +99,26 @@ export const DEFAULT_CAST: Record<string, CastEntry> = {
   },
 };
 
+/**
+ * Tempérament de chaque personnage : intensité du jeu d'acteur par défaut (acting.ts), quelle que soit la
+ * voix. Les IA restent presque plates ; le Chantre et Sand jouent large ; Varn, militaire, se contient.
+ */
+export const ACTING: Record<string, number> = {
+  pell: 1.15,
+  varn: 0.85,
+  intendance: 0.25,
+  sand: 1.3,
+  cortex: 0.6,
+  voix: 0.5,
+  conseil: 0.7,
+  iris: 0.35,
+  mara: 1.1,
+  chantre: 1.5,
+  auditeur: 0.3,
+  homme: 1,
+  femme: 1,
+};
+
 /** Voix Kokoro disponibles par langue (le modèle est commun ; une voix = un petit fichier). */
 export const KOKORO_VOICES: Record<string, string[]> = {
   en: ['af_heart', 'af_bella', 'af_nicole', 'af_sarah', 'af_sky', 'af_nova', 'af_kore', 'af_aoede', 'af_alloy', 'af_river', 'af_jessica', 'am_michael', 'am_fenrir', 'am_puck', 'am_onyx', 'am_echo', 'am_eric', 'am_liam', 'am_adam', 'bf_emma', 'bf_isabella', 'bf_alice', 'bf_lily', 'bm_george', 'bm_fable', 'bm_lewis', 'bm_daniel'],

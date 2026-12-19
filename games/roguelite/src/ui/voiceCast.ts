@@ -4,7 +4,7 @@ import { tr, currentLang, LANGS } from '../core/i18n';
 import { audio } from '../core/audio';
 import { voice } from '../core/voice';
 import { saveMeta, type MetaSave } from '../core/save';
-import { DEFAULT_CAST, ESPEAK_VARIANTS, KOKORO_VOICES, PIPER_MODEL, PIPER_SPEAKERS } from '../core/tts/cast';
+import { ACTING, DEFAULT_CAST, ESPEAK_VARIANTS, KOKORO_VOICES, PIPER_MODEL, PIPER_SPEAKERS } from '../core/tts/cast';
 import { HD_SIZE, castEntry, castOverrides, hdInstalled, installKokoro, installPiper, play, resolveSpec, saveCastOverrides, synth, uninstallHd } from '../core/tts/engine';
 import type { Playing } from '../core/tts/fx';
 import type { EngineId, VoiceFx, VoiceSpec } from '../core/tts/types';
@@ -209,7 +209,7 @@ function persist(key: string, spec: VoiceSpec, lang: string) {
 
 /** Convertit une voix vers un autre moteur en gardant débit, hauteur et effets. */
 function convert(key: string, old: VoiceSpec, engine: EngineId, lang: string): VoiceSpec {
-  const keep = { rate: old.rate, pitch: old.pitch, fx: old.fx };
+  const keep = { rate: old.rate, pitch: old.pitch, fx: old.fx, acting: old.acting };
   const def = DEFAULT_CAST[key]?.hd?.[lang];
   if (engine === 'espeak') return { ...castEntry(key).base };
   if (engine === 'kokoro') return { engine, voice: def?.engine === 'kokoro' ? def.voice : (KOKORO_VOICES[lang]?.[0] ?? 'af_heart'), ...keep };
@@ -255,6 +255,7 @@ export function renderCast(root: HTMLElement, h: CastHooks) {
       ${voiceCtl}
       ${rng('rate', tr('Débit'), 0.6, 1.5, 0.01, num(spec.rate, 1), 'x')}
       ${rng('pitch', tr('Hauteur'), -12, 12, 1, num(spec.pitch, 0), 's')}
+      ${rng('acting', tr('Jeu d\'acteur'), 0, 2, 0.05, num(spec.acting, ACTING[key] ?? 1), 'x')}
       ${spec.engine === 'piper' ? rng('expr', tr('Expressivité'), 0, 1.5, 0.05, num(spec.expr, 1), 'x') : ''}
       <div class="cast-fx">${FX_LABELS.map(([k]) => rng('fx-' + k, fxLabel(k), 0, 1, 0.05, num(fx[k], 0), '%')).join('')}</div>
       <div class="row"><button class="btn small" data-act="listen">${tr('▶ Écouter')}</button><button class="btn small" data-act="reset">${tr('Par défaut')}</button><span class="hint cast-msg"></span></div>`;
@@ -299,6 +300,7 @@ export function renderCast(root: HTMLElement, h: CastHooks) {
     }
     spec.rate = Number(f('rate')!.value);
     spec.pitch = Number(f('pitch')!.value);
+    spec.acting = Number(f('acting')?.value ?? 1);
     const fx: VoiceFx = {};
     for (const [k] of FX_LABELS) {
       const v = Number(f('fx-' + k)!.value);
@@ -322,8 +324,8 @@ export function renderCast(root: HTMLElement, h: CastHooks) {
     const id = PIPER_MODEL[lang];
     if (!id || speakerCount.has(id) || !piperOk(lang) || editedSpec(key, lang).engine !== 'piper') return;
     try {
-      const { piperSpeakers } = await import('../core/tts/piper');
-      speakerCount.set(id, await piperSpeakers(id));
+      const { hdSpeakers } = await import('../core/tts/hd');
+      speakerCount.set(id, await hdSpeakers(id));
       root.querySelectorAll<HTMLInputElement>('[data-f="speaker"],[data-f="speaker-r"]').forEach(i => (i.max = String(speakerCount.get(id)! - 1)));
     } catch {
       /* modèle illisible : on garde la plage par défaut */
