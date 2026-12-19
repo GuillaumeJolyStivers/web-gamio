@@ -1,11 +1,34 @@
 // Sons synthétisés en direct (WebAudio), aucun fichier audio :
 // moteur selon le régime, crissements de pneus, vent, nitro, passage de
 // rapport, chocs, petits jingles de score de glisse. L'audio ne démarre
-// qu'après une interaction (bouton « Rouler »). Bouton et touche M pour couper.
+// qu'après une interaction. Bouton et touche M pour tout couper.
+// La musique (radio générée) est dans music.ts.
 
 import type { CarState } from '../sim/types';
+import { MusicPlayer, type Track } from './music';
 
 const MUTE_KEY = 'web-gamio:coreground:muted';
+const SETTINGS_KEY = 'web-gamio:coreground:audio';
+
+export interface AudioSettings {
+  music: boolean;
+  musicVolume: number;
+  sfxVolume: number;
+}
+
+function readSettings(): AudioSettings {
+  const def: AudioSettings = { music: true, musicVolume: 0.7, sfxVolume: 0.8 };
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+    return {
+      music: typeof raw.music === 'boolean' ? raw.music : def.music,
+      musicVolume: Number.isFinite(raw.musicVolume) ? Math.max(0, Math.min(1, raw.musicVolume)) : def.musicVolume,
+      sfxVolume: Number.isFinite(raw.sfxVolume) ? Math.max(0, Math.min(1, raw.sfxVolume)) : def.sfxVolume,
+    };
+  } catch {
+    return def;
+  }
+}
 
 function readMuted(): boolean {
   try {
@@ -46,6 +69,12 @@ export class GameAudio {
   private lastImpact = 0;
   private lastChainTick = -1;
   private paused = false;
+  /** Sortie générale (coupure du son), en aval des effets et de la musique. */
+  private out!: GainNode;
+  music: MusicPlayer | null = null;
+  readonly settings = readSettings();
+  /** Appelé à chaque nouveau morceau (affichage du titre). */
+  onTrack: ((t: Track) => void) | null = null;
 
   /** À appeler sur une interaction de l'utilisateur (politique des navigateurs). */
   start(): void {
@@ -58,12 +87,19 @@ export class GameAudio {
     const ctx = new AC();
     this.ctx = ctx;
     this.noise = makeNoise(ctx);
+    this.out = ctx.createGain();
+    this.out.gain.value = this.muted ? 0 : 1;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.7;
+    this.master.gain.value = this.paused ? 0 : 0.7 * this.settings.sfxVolume;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
-    this.master.connect(comp).connect(ctx.destination);
+    this.master.connect(this.out);
+    this.out.connect(comp).connect(ctx.destination);
+    this.music = new MusicPlayer(ctx, this.out, this.noise, Math.floor(Math.random() * 6));
+    this.music.onTrack = (t) => this.onTrack?.(t);
+    this.music.setVolume(this.settings.musicVolume);
+    if (this.settings.music) this.music.start();
 
     // Moteur : dent de scie + carré + sous-harmonique, saturés puis filtrés.
     const o1 = ctx.createOscillator();
@@ -120,13 +156,41 @@ export class GameAudio {
     } catch {
       /* stockage indisponible : le réglage ne sera pas retenu */
     }
-    if (this.ctx) this.master.gain.setTargetAtTime(m || this.paused ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.05);
+  }
+
+  private saveSettings(): void {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch {
+      /* ignoré */
+    }
+  }
+
+  setMusicEnabled(on: boolean): void {
+    this.settings.music = on;
+    this.saveSettings();
+    if (!this.music) return;
+    if (on) this.music.start();
+    else this.music.stop();
+  }
+
+  setMusicVolume(v: number): void {
+    this.settings.musicVolume = v;
+    this.saveSettings();
+    this.music?.setVolume(v);
+  }
+
+  setSfxVolume(v: number): void {
+    this.settings.sfxVolume = v;
+    this.saveSettings();
+    if (this.ctx) this.master.gain.setTargetAtTime(this.paused ? 0 : 0.7 * v, this.ctx.currentTime, 0.05);
   }
 
   /** Coupe le son pendant la pause et sur l'écran titre. */
   setPaused(p: boolean): void {
     this.paused = p;
-    if (this.ctx) this.master.gain.setTargetAtTime(p || this.muted ? 0 : 0.7, this.ctx.currentTime, 0.08);
+    if (this.ctx) this.master.gain.setTargetAtTime(p ? 0 : 0.7 * this.settings.sfxVolume, this.ctx.currentTime, 0.08);
   }
 
   /** Bip du compte à rebours (aigu pour le départ) et petit carillon d'arrivée. */
@@ -142,9 +206,9 @@ export class GameAudio {
       const t0 = ctx.currentTime + k * 0.11;
       const len = kind === 'high' ? 0.5 : 0.16;
       g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(0.16, t0 + 0.01);
+      g.gain.linearRampToValueAtTime(0.16 * Math.max(0.05, this.settings.sfxVolume), t0 + 0.01);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + len);
-      o.connect(g).connect(this.master);
+      o.connect(g).connect(this.out);
       o.start(t0);
       o.stop(t0 + len + 0.05);
     });

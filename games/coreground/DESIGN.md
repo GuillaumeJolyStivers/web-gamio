@@ -66,8 +66,10 @@ se fait dans ce style.**
 ## Avancement de la version 1
 
 Choix validés le 19/12/2026 : premier quartier = **centre-ville néon, de nuit permanente**,
-avec un **trafic civil léger** (piétons et police plus tard). Pendant le développement,
-`index.html` reste la page d'attente et le prototype est sur `play.html`.
+avec un **trafic civil léger** (piétons et police plus tard). Depuis l'étape 7,
+`index.html` est le jeu (l'ancienne page d'attente et `play.html` ont été retirés).
+
+**Version 1 terminée le 19/12/2026** (étapes 1 à 7).
 
 1. [x] **Socle technique** : Vite + TypeScript, simulation à pas fixe (60 Hz) séparée du
    rendu, entrées clavier / manette / tactile, caméra de poursuite, compteur. Parking d'essai.
@@ -128,7 +130,23 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
    - **Sauvegarde** : une clé unique `web-gamio:coreground:save`, versionnée et nettoyée à
      la lecture. Elle reprend la première fois les anciennes clés du prototype (record de
      chaîne, épreuves). Bouton « Effacer la sauvegarde » dans la pause.
-7. [ ] Musique générée, menus, finitions ; `index.html` devient le jeu.
+7. [x] **Musique, menus, finitions** :
+   - **Radio Coreground** (`audio/music.ts`) : 6 morceaux originaux composés en direct par un
+     générateur à graine, en trois styles : synthé nocturne, breakbeat, deep house.
+     Batterie, basse, nappes, arpèges et accords sont tous synthétisés (WebAudio), avec
+     écho et réverbération. Chaque morceau a une structure (intro, couplet, break,
+     refrain) sur 64 mesures, puis passe au suivant.
+   - L'intensité suit le jeu : nappes au menu, rythmique en balade, tout pendant une épreuve.
+   - Le titre s'affiche à chaque morceau ; touche N pour passer au suivant.
+   - Le son démarre à la première interaction ; M coupe tout.
+   - **Menu Réglages** (écran titre et pause) : musique activée ou coupée, volumes de la
+     musique et des effets (`web-gamio:coreground:audio`), morceau suivant, qualité
+     graphique, aide aux commandes, effacement de la sauvegarde.
+   - **Menus à la manette** : croix ou stick pour se déplacer, A pour valider, B pour revenir.
+     Au clavier, les flèches haut et bas font de même.
+   - **Écran de chargement** pendant la construction de la ville.
+   - `index.html` devient le jeu, vignette refaite à partir d'une course,
+     description mise à jour dans `game.json`.
 
 ### À faire ensuite (demandes de l'utilisateur, hors version 1 sauf mention)
 

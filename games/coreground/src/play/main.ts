@@ -3,6 +3,7 @@
 // interpole entre les deux derniers ticks.
 
 import { GameAudio } from '../audio/audio';
+import { STATION } from '../audio/music';
 import { InputManager } from '../input/input';
 import { LocalTransport } from '../net/transport';
 import { GameView, QUALITY_KEY, defaultQuality } from '../render/view';
@@ -23,7 +24,7 @@ import { BTN_HANDBRAKE, BTN_RESET, DT, NEUTRAL_INPUT, TICK_RATE, type InputFrame
 import { Minimap } from '../ui/minimap';
 import { releaseTouch, setupTouchControls } from '../ui/touch';
 
-type Mode = 'title' | 'play' | 'pause' | 'events' | 'results' | 'garage';
+type Mode = 'title' | 'play' | 'pause' | 'events' | 'results' | 'garage' | 'settings';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -41,6 +42,7 @@ try {
   view.setCarLook(0, profile.current, profile.cars[profile.current].look);
 } catch (err) {
   console.warn(err);
+  document.getElementById('loading')?.remove();
   $('title').querySelector('.sub')!.textContent =
     'WebGL est indisponible sur cet appareil : impossible d\u2019afficher le jeu.';
   $('startBtn').hidden = true;
@@ -92,8 +94,10 @@ let eventsFrom: Mode = 'title';
 function setMode(next: Mode): void {
   if (next === 'events' && mode !== 'events') eventsFrom = mode;
   if (next === 'garage' && mode !== 'garage') garageFrom = mode;
+  if (next === 'settings' && mode !== 'settings') settingsFrom = mode;
   mode = next;
-  const fromTitle = mode === 'title' || (mode === 'events' && eventsFrom === 'title');
+  const fromTitle = mode === 'title' || (mode === 'events' && eventsFrom === 'title') || (mode === 'settings' && settingsFrom === 'title');
+  $('settings').hidden = mode !== 'settings';
   $('garage').hidden = mode !== 'garage';
   view.setGarage(mode === 'garage');
   ui.title.hidden = mode !== 'title';
@@ -119,6 +123,8 @@ function setMode(next: Mode): void {
   }
   if (mode === 'results') $('resRetry').focus();
   if (mode === 'garage') openGarage();
+  if (mode === 'settings') openSettings();
+  if (mode === 'title') $('startBtn').focus();
 }
 
 function start(): void {
@@ -135,6 +141,7 @@ input.onPause = () => {
   else if (mode === 'pause') setMode('play');
   else if (mode === 'events') setMode(eventsFrom);
   else if (mode === 'garage') closeGarage();
+  else if (mode === 'settings') setMode(settingsFrom);
 };
 
 $('startBtn').addEventListener('click', start);
@@ -159,9 +166,17 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) toggleMute();
 });
 addEventListener('keydown', (e) => {
-  if (mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
+  // Écran titre : Entrée ou Espace lancent la balade si aucun bouton n'a le focus.
+  const onButton = document.activeElement instanceof HTMLButtonElement || document.activeElement instanceof HTMLAnchorElement;
+  if (mode === 'title' && (e.code === 'Enter' || e.code === 'Space') && !onButton) {
     e.preventDefault();
     start();
+  }
+  if (e.code === 'KeyN' && !e.repeat) audio.music?.nextTrack();
+  // Menus : flèches haut / bas pour passer d'un bouton à l'autre.
+  if (mode !== 'play' && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && !(e.target instanceof HTMLInputElement)) {
+    e.preventDefault();
+    moveFocus(e.code === 'ArrowUp' ? -1 : 1);
   }
   if (mode === 'garage' && !e.repeat && gTab === 'cars') {
     if (e.code === 'ArrowLeft') browseCar(gIndex - 1);
@@ -438,18 +453,67 @@ addEventListener('resize', () => {
   minimap.resize();
 });
 
-// Manette sur l'écran titre : A pour rouler.
-let padAWas = false;
-function pollTitleGamepad(): void {
+// ---- Menus à la manette (et aux flèches) ----
+/** Conteneur du menu affiché. */
+function activeMenu(): HTMLElement | null {
+  const id = { title: 'title', pause: 'pause', events: 'events', results: 'results', settings: 'settings', garage: 'garage' }[mode as string];
+  return id ? $(id) : null;
+}
+function focusables(): HTMLElement[] {
+  const root = activeMenu();
+  if (!root) return [];
+  return Array.from(root.querySelectorAll<HTMLElement>('button, a[href], input')).filter(
+    (el) => el.offsetParent !== null && !(el as HTMLButtonElement).disabled,
+  );
+}
+function moveFocus(dir: number): void {
+  const items = focusables();
+  if (!items.length) return;
+  const k = items.indexOf(document.activeElement as HTMLElement);
+  const next = k < 0 ? (dir > 0 ? 0 : items.length - 1) : (k + dir + items.length) % items.length;
+  items[next].focus();
+}
+/** Retour (bouton B) selon l'écran. */
+function menuBack(): void {
+  if (mode === 'pause') setMode('play');
+  else if (mode === 'events') setMode(eventsFrom);
+  else if (mode === 'settings') setMode(settingsFrom);
+  else if (mode === 'garage') closeGarage();
+  else if (mode === 'results') leaveEvent();
+}
+const padWas = { a: false, b: false };
+let padMoveAt = 0;
+function pollMenuGamepad(now: number): void {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  let a = false;
+  let a = false, b = false, dir = 0, side = 0;
   for (const p of pads) {
-    if (p?.buttons[0]?.pressed) a = true;
+    if (!p) continue;
+    if (p.buttons[0]?.pressed) a = true;
+    if (p.buttons[1]?.pressed) b = true;
+    const ay = p.axes[1] ?? 0, ax = p.axes[0] ?? 0;
+    if (p.buttons[12]?.pressed || ay < -0.6) dir = -1;
+    if (p.buttons[13]?.pressed || ay > 0.6) dir = 1;
+    if (p.buttons[14]?.pressed || ax < -0.6) side = -1;
+    if (p.buttons[15]?.pressed || ax > 0.6) side = 1;
   }
-  if (mode === 'title') {
-    if (a && !padAWas) start();
+  if ((dir || side) && now > padMoveAt) {
+    padMoveAt = now + 180;
+    const el = document.activeElement;
+    if (side && el instanceof HTMLInputElement && el.type === 'range') {
+      el.value = String(Number(el.value) + side * Number(el.step || 1));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (side && mode === 'garage' && gTab === 'cars' && !(el instanceof HTMLButtonElement && el.closest('.tabs'))) {
+      browseCar(gIndex + side);
+    } else moveFocus(dir || side);
+  } else if (!dir && !side) padMoveAt = 0;
+  if (a && !padWas.a) {
+    const el = document.activeElement as HTMLElement | null;
+    if (el && el !== document.body && activeMenu()?.contains(el)) el.click();
+    else moveFocus(1);
   }
-  padAWas = a;
+  if (b && !padWas.b) menuBack();
+  padWas.a = a;
+  padWas.b = b;
 }
 
 // ---- Épreuves ----
@@ -647,6 +711,66 @@ function minimapOverlay() {
   return { route: route ? { x: route.x, z: route.z, loop: route.loop, color: sim.eventDef ? KIND_COLORS[sim.eventDef.kind] : '#fff' } : null, dots };
 }
 
+// ---- Réglages ----
+let settingsFrom: Mode = 'title';
+const musicToggle = $<HTMLButtonElement>('musicToggle');
+const musicVol = $<HTMLInputElement>('musicVol');
+const sfxVol = $<HTMLInputElement>('sfxVol');
+function openSettings(): void {
+  const st = audio.settings;
+  musicToggle.setAttribute('aria-pressed', String(st.music));
+  musicToggle.textContent = st.music ? 'Activée' : 'Coupée';
+  musicVol.value = String(Math.round(st.musicVolume * 100));
+  sfxVol.value = String(Math.round(st.sfxVolume * 100));
+  $('radioTitle').textContent = audio.music ? audio.music.track.title : 'démarre au premier clic';
+  musicToggle.focus();
+  $('settings').scrollTop = 0;
+}
+musicToggle.addEventListener('click', () => {
+  audio.start();
+  audio.setMusicEnabled(!audio.settings.music);
+  openSettings();
+});
+musicVol.addEventListener('input', () => audio.setMusicVolume(Number(musicVol.value) / 100));
+sfxVol.addEventListener('input', () => audio.setSfxVolume(Number(sfxVol.value) / 100));
+$('nextTrack').addEventListener('click', () => {
+  audio.start();
+  audio.music?.nextTrack();
+  openSettings();
+});
+$('titleSettingsBtn').addEventListener('click', () => setMode('settings'));
+$('pauseSettingsBtn').addEventListener('click', () => setMode('settings'));
+$('settingsClose').addEventListener('click', () => setMode(settingsFrom));
+
+// ---- Radio : titre du morceau ----
+const radio = $('radio');
+let radioTimer = 0;
+audio.onTrack = (t) => {
+  radio.innerHTML = `♪ ${STATION} · <b></b>`;
+  radio.querySelector('b')!.textContent = t.title;
+  radio.classList.add('show');
+  clearTimeout(radioTimer);
+  radioTimer = window.setTimeout(() => radio.classList.remove('show'), 4500);
+  if (mode === 'settings') $('radioTitle').textContent = t.title;
+};
+// L'audio (et la radio) démarre à la première interaction, comme l'exigent les navigateurs.
+const unlockAudio = () => {
+  audio.start();
+  audio.setPaused(mode !== 'play');
+  removeEventListener('pointerdown', unlockAudio);
+  removeEventListener('keydown', unlockAudio);
+};
+addEventListener('pointerdown', unlockAudio);
+addEventListener('keydown', unlockAudio);
+
+/** Intensité de la musique selon l'écran : nappes au menu, tout en épreuve. */
+function musicIntensity(): number {
+  if (mode === 'play') return sim.event ? (sim.event.phase === 0 ? 0.6 : 1) : 0.75;
+  if (mode === 'results') return 0.6;
+  if (mode === 'pause' || mode === 'settings') return 0.3;
+  return 0.45;
+}
+
 // ---- Boucle ----
 let accumulator = 0;
 let lastTime = performance.now();
@@ -655,7 +779,7 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (mode === 'title') pollTitleGamepad();
+  if (mode !== 'play') pollMenuGamepad(now);
 
   if (mode === 'play') {
     accumulator += dt;
@@ -686,6 +810,7 @@ function frame(now: number): void {
     minimap.draw(car.x, car.z, car.heading, minimapOverlay());
   }
   if (mode === 'play') audio.update(car, lastInput.throttle / 255);
+  audio.music?.setIntensity(musicIntensity());
   requestAnimationFrame(frame);
 }
 
@@ -755,6 +880,10 @@ let popTimer = 0;
 
 setMode('title');
 requestAnimationFrame(frame);
+// Fin du chargement : la ville est construite.
+const loading = $('loading');
+loading.classList.add('done');
+setTimeout(() => loading.remove(), 500);
 
 // Accès de test (Playwright) : lecture seule de l'état.
 (window as unknown as { __cg: unknown }).__cg = {

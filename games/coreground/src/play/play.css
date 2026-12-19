@@ -302,3 +302,36 @@ kbd {
   .gpanel { top: auto; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto; height: 56%; bottom: max(10px, env(safe-area-inset-bottom)); }
   .carousel .blurb { display: none; }
 }
+
+/* ---- Réglages, chargement, radio ---- */
+.hint { margin: 1rem 0 0; color: var(--muted); font-size: .8rem; text-shadow: none; }
+.coarse .hint { display: none; }
+.settings { text-align: left; }
+.settings .ptitle { text-align: center; }
+.set-grid { display: grid; gap: 4px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); margin: 0; font-weight: 700; font-size: .9rem; flex-wrap: wrap; }
+.set-row input[type="range"] { width: min(240px, 55%); accent-color: var(--hot); }
+.radio-now { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.radio-now b { color: var(--cyan); }
+.set-h { margin: 14px 0 6px; font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.settings .controls { margin-top: 0; }
+.set-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+#settings.overlay { background: rgba(6, 6, 15, .7); backdrop-filter: blur(4px); z-index: 12; }
+.loading {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; text-align: center; gap: 6px;
+  background: radial-gradient(ellipse at 50% 120%, rgba(255, 61, 127, .25), transparent 60%), var(--bg); color: #dfe2ff; font-weight: 700;
+  transition: opacity .4s;
+}
+.loading p { margin: 0; }
+.loading i { justify-self: center; width: 160px; height: 4px; margin-top: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--hot), var(--cyan)); animation: load 1.1s ease-in-out infinite alternate; transform-origin: left; }
+.loading.done { opacity: 0; pointer-events: none; }
+@keyframes load { from { transform: scaleX(.1); } to { transform: scaleX(1); } }
+.radio {
+  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translate(-50%, 20px); z-index: 11;
+  padding: 7px 14px; border-radius: 999px; background: rgba(9, 10, 24, .85); border: 1px solid var(--line);
+  font-size: .8rem; font-weight: 700; color: #dfe2ff; white-space: nowrap; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none;
+}
+.radio b { color: var(--cyan); }
+.radio.show { opacity: 1; transform: translate(-50%, 0); }
+.coarse .radio { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 56px); max-width: 70vw; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .loading i { animation: none; } }
