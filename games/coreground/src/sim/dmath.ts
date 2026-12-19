@@ -88,3 +88,15 @@ export function datan2(y: number, x: number): number {
   if (x < 0) return y >= 0 ? datan(y / x) + PI : datan(y / x) - PI;
   return y > 0 ? HALF_PI : y < 0 ? -HALF_PI : 0;
 }
+
+/**
+ * Tirage aléatoire à état explicite (sérialisable dans les instantanés de la
+ * simulation) : renvoie [valeur dans 0..1, nouvel état].
+ */
+export function rngStep(state: number): [number, number] {
+  const s = (state + 0x6d2b79f5) >>> 0;
+  let t = s;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return [((t ^ (t >>> 14)) >>> 0) / 4294967296, s];
+}

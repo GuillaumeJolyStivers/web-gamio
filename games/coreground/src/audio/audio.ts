@@ -129,6 +129,27 @@ export class GameAudio {
     if (this.ctx) this.master.gain.setTargetAtTime(p || this.muted ? 0 : 0.7, this.ctx.currentTime, 0.08);
   }
 
+  /** Bip du compte à rebours (aigu pour le départ) et petit carillon d'arrivée. */
+  beep(kind: 'low' | 'high' | 'finish'): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const notes = kind === 'finish' ? [660, 880, 1320] : [kind === 'high' ? 1046 : 523];
+    notes.forEach((f, k) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'square';
+      o.frequency.value = f;
+      const t0 = ctx.currentTime + k * 0.11;
+      const len = kind === 'high' ? 0.5 : 0.16;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.16, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + len);
+      o.connect(g).connect(this.master);
+      o.start(t0);
+      o.stop(t0 + len + 0.05);
+    });
+  }
+
   /** Met à jour les sons d'après l'état de la voiture du joueur. */
   update(s: CarState, throttle: number): void {
     const ctx = this.ctx;

@@ -81,7 +81,7 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
    Gare sinueuses, rues de liaison en T, aire de glisse circulaire. ~550 immeubles alignés sur
    les rues, devantures et enseignes fictives, feux tricolores, lampadaires, arbres. La zone
    roulable est l'union des rubans de route et des carrefours. Remise en piste sur la route
-   la plus proche, mini-carte. Le trafic civil léger arrivera avec les pilotes IA (étape 5).
+   la plus proche, mini-carte. Trafic civil léger ajouté à l'étape 5.
    **Relief et élévations** (demande de l'utilisateur) : collines (jusqu'à ~19 m), Voie Express
    sur viaduc à 9 m (passages supérieurs au-dessus des avenues et du rond-point), Montée du
    Belvédère, Allée des Arcades, Rue des Docks, bosses de saut. La simulation gère l'altitude
@@ -92,7 +92,24 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
    équilibré, grand aileron), Lumen S (néo-rétro : la plus rapide, bandeaux LED). Choix sur
    l'écran titre (clavier, manette, tactile), mémorisé. **Qualité graphique** Bas / Moyen /
    Haut (ombres, bloom, reflets, résolution), mémorisée ; Moyen par défaut sur mobile.
-5. [ ] Épreuves : circuit, sprint, drift, pilotes IA.
+5. [x] **Épreuves, pilotes IA et trafic** : 6 épreuves lancées depuis un menu ou depuis
+   des colonnes de lumière en ville (s'arrêter dedans) :
+   - circuits *Anneau des Néons* (2 tours du boulevard) et *Tour du Centre* (2 tours) ;
+   - sprints *Voie Express* (par le viaduc) et *Descente du Belvédère* ;
+   - glisse *Aire de glisse* (60 s) et *Lacets des Théâtres* (tracé à finir en 42 s).
+   Tracés construits en enchaînant les routes par leurs carrefours (`route.ts`), grille de
+   départ (joueur en dernière position), compte à rebours, portique départ / arrivée,
+   bornes tous les 150 m, place, tour, chrono, « mauvais sens », résultats avec médaille
+   (or / argent / bronze) et records locaux (`web-gamio:coreground:events`).
+   Pilotes IA (`ai.ts`) : même physique et mêmes entrées que le joueur, poursuite d'un point
+   du tracé, vitesse limitée par les virages à venir, choix de file pour doubler (voitures
+   lentes ou venant en face), élastique léger, nitro en ligne droite, remise en piste
+   s'ils restent bloqués. Trafic civil (`traffic.ts`) : 18 voitures sur leur file de
+   droite, choix aux carrefours, ralentissent derrière un obstacle, le contournent après
+   2 s, s'arrêtent un moment après un choc. Collisions entre voitures (3 cercles par
+   caisse). Tout reste déterministe, générateur aléatoire compris (état dans les
+   instantanés) : vérifié par deux parties identiques et par une reprise d'instantané.
+   Médailles de glisse à recalibrer après des parties réelles.
 6. [ ] Garage, économie, sauvegarde.
 7. [ ] Musique générée, menus, finitions ; `index.html` devient le jeu.
 
@@ -106,6 +123,8 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
 - `src/sim/` : simulation pure (ni Three.js ni DOM). Entrées quantifiées par tick
   (`InputFrame`, 4 octets), état sérialisable (`Simulation.snapshot()/restore()`),
   trigonométrie maison (`dmath.ts`) pour un résultat identique sur tous les navigateurs.
-- `src/render/` : Three.js, lit l'état et interpole entre deux ticks.
+- `src/render/` : Three.js, lit l'état et interpole entre deux ticks. Voitures IA en pleine
+  définition (sans projecteur réel), trafic en modèles légers (`trafficView.ts`), repères
+  d'épreuve (`eventMarkers.ts`).
 - `src/input/`, `src/ui/` : clavier, manette, tactile, écrans.
 - `src/net/` : interface `Transport` (vide en solo, WebRTC plus tard).

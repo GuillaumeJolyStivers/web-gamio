@@ -6,6 +6,11 @@ import type { CityLayout } from '../sim/city';
 
 const SCALE = 0.6; // pixels de plan par mètre
 
+export interface MinimapOverlay {
+  route: { x: number[]; z: number[]; loop: boolean; color: string } | null;
+  dots: { x: number; z: number; color: string; r: number }[];
+}
+
 export class Minimap {
   private readonly plan: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -84,7 +89,7 @@ export class Minimap {
     this.canvas.width = this.canvas.height = this.size;
   }
 
-  draw(x: number, z: number, heading: number): void {
+  draw(x: number, z: number, heading: number, overlay?: MinimapOverlay): void {
     const g = this.ctx, s = this.size;
     if (!s) return;
     const zoom = s / 160; // 160 px CSS ~ 270 m de diamètre
@@ -99,6 +104,30 @@ export class Minimap {
     g.rotate(-heading);
     g.scale(zoom, zoom);
     g.drawImage(this.plan, -(x - this.ox) * SCALE, -(this.oz - z) * SCALE);
+    if (overlay) {
+      const X = (px: number) => (px - x) * SCALE, Y = (pz: number) => (z - pz) * SCALE;
+      const r = overlay.route;
+      if (r) {
+        g.strokeStyle = r.color;
+        g.globalAlpha = 0.85;
+        g.lineWidth = 5;
+        g.lineCap = g.lineJoin = 'round';
+        g.beginPath();
+        for (let i = 0; i < r.x.length; i += 2) (i ? g.lineTo(X(r.x[i]), Y(r.z[i])) : g.moveTo(X(r.x[i]), Y(r.z[i])));
+        if (r.loop) g.closePath();
+        else g.lineTo(X(r.x[r.x.length - 1]), Y(r.z[r.z.length - 1]));
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+      for (const d of overlay.dots) {
+        const dx = X(d.x), dy = Y(d.z);
+        if (dx * dx + dy * dy > 200 * 200) continue;
+        g.fillStyle = d.color;
+        g.beginPath();
+        g.arc(dx, dy, d.r / zoom * (s / 160), 0, Math.PI * 2);
+        g.fill();
+      }
+    }
     g.restore();
     // Flèche du joueur (toujours vers le haut).
     g.save();

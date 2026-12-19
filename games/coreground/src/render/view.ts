@@ -13,6 +13,9 @@ import { ChaseCamera } from './chaseCamera';
 import { designById } from './car/catalog';
 import { createCarVisual, type CarVisual } from './carMesh';
 import { ParticleSystem, SkidMarks, createNitroFlames } from './effects';
+import { TrafficView } from './trafficView';
+import { EventMarkers } from './eventMarkers';
+import { TRAFFIC_COUNT } from '../sim/simulation';
 
 /** État des effets d'une voiture d'une image à l'autre. */
 interface CarFx {
@@ -81,6 +84,10 @@ export class GameView {
   private time = 0;
   private readonly wet: WetRoad | null;
   private readonly city: CityVisual;
+  private readonly trafficView = new TrafficView(TRAFFIC_COUNT);
+  readonly markers: EventMarkers;
+  private readonly carIds: string[] = [];
+  private courseId: string | null = '';
   /** Vrai sur l'écran titre : la caméra tourne autour de la voiture. */
   showcase = true;
   private showcaseAngle = 0.6;
@@ -126,11 +133,10 @@ export class GameView {
     if (this.wet) this.scene.add(this.wet.mesh);
     this.post = quality.bloom ? new PostFX(this.renderer, this.scene, this.camera, quality.maxPixelRatio, 0.5) : null;
 
-    sim.cars.forEach((car, i) => {
-      this.prev.push({ ...car.state });
-      this.brakeLevel.push(0);
-      this.attachCarVisual(i, car.carId);
-    });
+    this.syncCars();
+    this.scene.add(this.trafficView.group);
+    this.markers = new EventMarkers(sim);
+    this.scene.add(this.markers.group);
 
     this.scene.add(this.smoke.points, this.sparks.points, this.skids.mesh);
     this.chase = new ChaseCamera(this.camera);
@@ -146,8 +152,40 @@ export class GameView {
     this.attachCarVisual(i, carId);
   }
 
+  /** Ajoute ou retire des modèles quand la simulation change de nombre de voitures. */
+  private syncCars(): void {
+    const cars = this.sim.cars;
+    for (let i = 0; i < cars.length; i++) {
+      if (!this.cars[i]) {
+        this.prev[i] = { ...cars[i].state };
+        this.brakeLevel[i] = 0;
+        this.attachCarVisual(i, cars[i].carId);
+      } else if (this.carIds[i] !== cars[i].carId) {
+        this.setCarLook(i, cars[i].carId);
+      }
+    }
+    while (this.cars.length > cars.length) {
+      const vis = this.cars.pop()!;
+      this.scene.remove(vis.root);
+      this.prev.pop();
+      this.brakeLevel.pop();
+      this.fx.pop();
+      this.carIds.pop();
+    }
+    // Portique et bornes de l'épreuve en cours.
+    const id = this.sim.event?.id ?? null;
+    if (id !== this.courseId && this.markers) {
+      this.courseId = id;
+      this.markers.setCourse(this.sim.eventDef, this.sim.eventRoute);
+      this.markers.setRoam(id === null);
+    }
+  }
+
   private attachCarVisual(i: number, carId: string): void {
     const vis = createCarVisual(designById(carId));
+    this.carIds[i] = carId;
+    // Seule la voiture du joueur porte une vraie lumière (coût des ombrages).
+    if (i > 0) vis.headlight.parent?.remove(vis.headlight, vis.headlight.target);
     this.scene.add(vis.root);
     this.cars[i] = vis;
     const flames = createNitroFlames(vis.exhausts);
@@ -157,7 +195,9 @@ export class GameView {
 
   /** À appeler juste avant chaque tick de simulation. */
   capturePrevious(): void {
+    this.syncCars();
     this.sim.cars.forEach((c, i) => Object.assign(this.prev[i], c.state));
+    this.trafficView.capture(this.sim.traffic);
   }
 
   resize(): void {
@@ -179,6 +219,7 @@ export class GameView {
    */
   render(alpha: number, dt: number, braking: number): void {
     const t = Math.max(0, Math.min(1, alpha));
+    this.syncCars();
     this.sim.cars.forEach((car, i) => {
       const a = this.prev[i], b = car.state, vis = this.cars[i];
       const x = a.x + (b.x - a.x) * t;
@@ -213,6 +254,8 @@ export class GameView {
     this.time += dt;
     this.updateEffects(dt);
     this.city.update(this.time);
+    this.markers.update(this.time);
+    this.trafficView.update(this.sim.traffic, t, dt, this.camera.position.x, this.camera.position.z);
 
     const player = this.cars[0].root;
     const ps = this.sim.cars[0].state;
@@ -256,6 +299,7 @@ export class GameView {
       const speed = Math.hypot(s.vx, s.vz);
       const sliding = s.slip > 0.32 && speed > 2.5 && !s.air;
       const gy = vis.root.position.y;
+      if (fx.lastWheels && (fx.lastWheels[0].x - wheels[0].x) ** 2 + (fx.lastWheels[0].z - wheels[0].z) ** 2 > 25) fx.lastWheels = null;
       if (sliding && fx.lastWheels) {
         wheels.forEach((w, k) => this.skids.add(fx.lastWheels![k].x, fx.lastWheels![k].z, w.x, w.z, 0.24, gy));
         fx.smokeDebt += dt * 40 * s.slip;

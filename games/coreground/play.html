@@ -42,13 +42,25 @@
     </div>
     <div id="chainPop" class="chain-pop" aria-live="polite"></div>
     <canvas id="minimap" class="minimap" aria-label="Mini-carte du quartier"></canvas>
+    <div id="race" class="race" hidden>
+      <p id="raceName" class="race-name"></p>
+      <div class="race-row">
+        <div id="racePosBox"><span>Place</span><b id="racePos">1/4</b></div>
+        <div id="raceLapBox"><span>Tour</span><b id="raceLap">1/2</b></div>
+        <div id="raceScoreBox"><span>Points</span><b id="raceScore">0</b></div>
+        <div><span id="raceClockLabel">Temps</span><b id="raceClock">0:00.0</b></div>
+      </div>
+    </div>
+    <div id="countdown" class="countdown" aria-live="assertive"></div>
+    <div id="wrongWay" class="wrong-way" hidden>Mauvais sens</div>
+    <button id="prompt" class="prompt" type="button" hidden></button>
   </div>
 
   <section id="title" class="overlay">
     <div class="panel">
-      <p class="kicker">Prototype · étape 4</p>
+      <p class="kicker">Prototype · étape 5</p>
       <h1>CORE<span>GROUND</span></h1>
-      <p class="sub">Centre-ville, la nuit. Choisis ta voiture et roule librement : frein à main en virage pour glisser, nitro sur le viaduc, bosses pour décoller.</p>
+      <p class="sub">Centre-ville, la nuit. Choisis ta voiture, roule librement ou lance une épreuve : courses contre trois pilotes, sprints et défis de glisse.</p>
       <div class="garage" aria-label="Choix de la voiture">
         <button id="carPrev" class="arrow" type="button" aria-label="Voiture précédente">◀</button>
         <div class="carcard">
@@ -65,7 +77,10 @@
         </div>
         <button id="carNext" class="arrow" type="button" aria-label="Voiture suivante">▶</button>
       </div>
-      <button id="startBtn" class="btn primary" type="button">Rouler</button>
+      <div class="title-actions">
+        <button id="startBtn" class="btn primary" type="button">Rouler</button>
+        <button id="eventsBtn" class="btn" type="button">Épreuves</button>
+      </div>
       <div class="quality" data-quality>
         <span>Qualité graphique</span>
         <div class="seg"><button type="button" data-q="bas">Bas</button><button type="button" data-q="moyen">Moyen</button><button type="button" data-q="haut">Haut</button></div>
@@ -75,7 +90,7 @@
           <h2>Clavier</h2>
           <p><kbd>↑</kbd> <kbd>W</kbd>/<kbd>Z</kbd> accélérer · <kbd>↓</kbd> <kbd>S</kbd> freiner / reculer</p>
           <p><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd>/<kbd>Q</kbd> <kbd>D</kbd> tourner · <kbd>Espace</kbd> frein à main · <kbd>Maj</kbd> nitro</p>
-          <p><kbd>←</kbd> <kbd>→</kbd> sur cet écran : choisir la voiture · <kbd>R</kbd> remettre en piste · <kbd>Échap</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> son</p>
+          <p><kbd>←</kbd> <kbd>→</kbd> sur cet écran : choisir la voiture · <kbd>R</kbd> remettre en piste · <kbd>Entrée</kbd> lancer l’épreuve d’une balise · <kbd>Échap</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> son</p>
         </div>
         <div data-device="gamepad">
           <h2>Manette</h2>
@@ -95,12 +110,37 @@
       <h2 class="ptitle">Pause</h2>
       <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
       <button id="resetBtn" class="btn" type="button">Remettre en piste</button>
+      <button id="pauseEventsBtn" class="btn" type="button">Épreuves</button>
+      <button id="retryBtn" class="btn" type="button" hidden>Recommencer l’épreuve</button>
+      <button id="abandonBtn" class="btn" type="button" hidden>Abandonner l’épreuve</button>
       <button id="garageBtn" class="btn" type="button">Changer de voiture</button>
       <div class="quality" data-quality>
         <span>Qualité graphique</span>
         <div class="seg"><button type="button" data-q="bas">Bas</button><button type="button" data-q="moyen">Moyen</button><button type="button" data-q="haut">Haut</button></div>
       </div>
       <a class="btn ghost" href="../../">Quitter vers les jeux</a>
+    </div>
+  </section>
+
+  <section id="events" class="overlay" hidden>
+    <div class="panel wide">
+      <h2 class="ptitle">Épreuves</h2>
+      <p class="sub small-sub">Les colonnes de lumière en ville marquent les départs : arrête-toi dedans pour lancer une épreuve, ou choisis-la ici.</p>
+      <div id="eventList" class="event-list"></div>
+      <button id="eventsClose" class="btn ghost" type="button">Retour</button>
+    </div>
+  </section>
+
+  <section id="results" class="overlay" hidden>
+    <div class="panel small">
+      <p id="resKind" class="kicker"></p>
+      <h2 id="resName" class="ptitle"></h2>
+      <div id="resMedal" class="medal"></div>
+      <p id="resLine" class="res-line"></p>
+      <p id="resBest" class="res-best"></p>
+      <button id="resRetry" class="btn primary" type="button">Rejouer</button>
+      <button id="resRoam" class="btn" type="button">Retour en ville</button>
+      <button id="resEvents" class="btn ghost" type="button">Autres épreuves</button>
     </div>
   </section>
 
