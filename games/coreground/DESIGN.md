@@ -86,10 +86,20 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
    sur viaduc à 9 m (passages supérieurs au-dessus des avenues et du rond-point), Montée du
    Belvédère, Allée des Arcades, Rue des Docks, bosses de saut. La simulation gère l'altitude
    (suivi de chaussée, sauts, réception) et ne tient compte que des chaussées du même niveau.
-4. [ ] 4 voitures fictives et rendu « remaster » (bloom, réglages de qualité).
+4. [x] **4 voitures fictives** (même générateur de carrosserie, styles et conduites différents) :
+   Bastion 68 (muscle car années 60 : couple, poupe joueuse, phares ronds, chromes), Pulse 84
+   (petite sportive années 80 : agile, phares escamotables), Sora R9 (coupé années 90 :
+   équilibré, grand aileron), Lumen S (néo-rétro : la plus rapide, bandeaux LED). Choix sur
+   l'écran titre (clavier, manette, tactile), mémorisé. **Qualité graphique** Bas / Moyen /
+   Haut (ombres, bloom, reflets, résolution), mémorisée ; Moyen par défaut sur mobile.
 5. [ ] Épreuves : circuit, sprint, drift, pilotes IA.
 6. [ ] Garage, économie, sauvegarde.
 7. [ ] Musique générée, menus, finitions ; `index.html` devient le jeu.
+
+### À faire ensuite (demandes de l'utilisateur, hors version 1 sauf mention)
+
+- [ ] **Cycle jour / nuit** (demandé le 19/12/2026) : soleil et ciel qui tournent, éclairage,
+  fenêtres et néons qui s'allument à la tombée de la nuit, lampadaires, reflets adaptés.
 
 ## Architecture
 

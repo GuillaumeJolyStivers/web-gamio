@@ -5,9 +5,10 @@
 import { GameAudio } from '../audio/audio';
 import { InputManager } from '../input/input';
 import { LocalTransport } from '../net/transport';
-import { GameView, defaultQuality } from '../render/view';
+import { GameView, QUALITY_KEY, defaultQuality } from '../render/view';
 import { chainMultiplier, forwardSpeed } from '../sim/car';
-import { Simulation } from '../sim/simulation';
+import { CAR_CATALOG, carRatings } from '../sim/cars';
+import { CITY_SEED, Simulation } from '../sim/simulation';
 import { BTN_HANDBRAKE, BTN_RESET, DT, NEUTRAL_INPUT, type InputFrame } from '../sim/types';
 import { Minimap } from '../ui/minimap';
 import { releaseTouch, setupTouchControls } from '../ui/touch';
@@ -17,7 +18,17 @@ type Mode = 'title' | 'play' | 'pause';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const canvas = $<HTMLCanvasElement>('game');
-const sim = new Simulation();
+// Voiture choisie (mémorisée sur l'appareil).
+const CAR_KEY = 'web-gamio:coreground:car';
+let carIndex = 0;
+try {
+  const saved = localStorage.getItem(CAR_KEY);
+  const i = CAR_CATALOG.findIndex((c) => c.id === saved);
+  if (i >= 0) carIndex = i;
+} catch {
+  /* stockage indisponible */
+}
+const sim = new Simulation(CITY_SEED, CAR_CATALOG[carIndex].id);
 const input = new InputManager();
 const transport = new LocalTransport();
 const audio = new GameAudio();
@@ -124,6 +135,55 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     start();
   }
+  if (mode === 'title' && !e.repeat) {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'KeyQ') selectCar(carIndex - 1);
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') selectCar(carIndex + 1);
+  }
+});
+
+// ---- Garage : choix de la voiture ----
+function showCar(): void {
+  const entry = CAR_CATALOG[carIndex];
+  $('carName').textContent = entry.name;
+  $('carEra').textContent = entry.era;
+  $('carBlurb').textContent = entry.blurb;
+  $('carCount').textContent = `${carIndex + 1} / ${CAR_CATALOG.length}`;
+  const r = carRatings(entry.spec);
+  $('stSpeed').style.width = `${Math.round(r.speed * 100)}%`;
+  $('stAccel').style.width = `${Math.round(r.accel * 100)}%`;
+  $('stGrip').style.width = `${Math.round(r.grip * 100)}%`;
+  $('stDrift').style.width = `${Math.round(r.drift * 100)}%`;
+}
+function selectCar(i: number): void {
+  carIndex = (i + CAR_CATALOG.length) % CAR_CATALOG.length;
+  const id = CAR_CATALOG[carIndex].id;
+  sim.setCar(0, id);
+  view.setCarLook(0, id);
+  try {
+    localStorage.setItem(CAR_KEY, id);
+  } catch {
+    /* stockage indisponible */
+  }
+  showCar();
+}
+$('carPrev').addEventListener('click', () => selectCar(carIndex - 1));
+$('carNext').addEventListener('click', () => selectCar(carIndex + 1));
+$('garageBtn').addEventListener('click', () => setMode('title'));
+showCar();
+
+// ---- Qualité graphique (la page se recharge pour reconstruire le rendu) ----
+const currentQuality = defaultQuality().level;
+document.querySelectorAll<HTMLButtonElement>('[data-quality] button').forEach((b) => {
+  b.setAttribute('aria-pressed', String(b.dataset.q === currentQuality));
+  b.addEventListener('click', () => {
+    if (b.dataset.q === currentQuality) return;
+    try {
+      localStorage.setItem(QUALITY_KEY, b.dataset.q!);
+    } catch {
+      /* stockage indisponible */
+    }
+    location.reload();
+  });
 });
 
 setupTouchControls(input.touch, () => {
@@ -148,14 +208,23 @@ addEventListener('resize', () => {
   minimap.resize();
 });
 
-// Bouton A de la manette sur l'écran titre.
-let padAWas = false;
+// Manette sur l'écran titre : A pour rouler, croix gauche / droite pour la voiture.
+let padAWas = false, padLWas = false, padRWas = false;
 function pollTitleGamepad(): void {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  let a = false;
-  for (const p of pads) if (p && p.buttons[0]?.pressed) a = true;
-  if (a && !padAWas && mode === 'title') start();
-  padAWas = a;
+  let a = false, l = false, r = false;
+  for (const p of pads) {
+    if (!p) continue;
+    if (p.buttons[0]?.pressed) a = true;
+    if (p.buttons[14]?.pressed || (p.axes[0] ?? 0) < -0.6) l = true;
+    if (p.buttons[15]?.pressed || (p.axes[0] ?? 0) > 0.6) r = true;
+  }
+  if (mode === 'title') {
+    if (a && !padAWas) start();
+    if (l && !padLWas) selectCar(carIndex - 1);
+    if (r && !padRWas) selectCar(carIndex + 1);
+  }
+  padAWas = a; padLWas = l; padRWas = r;
 }
 
 // ---- Boucle ----

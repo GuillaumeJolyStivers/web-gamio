@@ -10,6 +10,7 @@ import { buildNightEnvironment } from './environment';
 import { PostFX } from './post';
 import { WetRoad } from './wetRoad';
 import { ChaseCamera } from './chaseCamera';
+import { designById } from './car/catalog';
 import { createCarVisual, type CarVisual } from './carMesh';
 import { ParticleSystem, SkidMarks, createNitroFlames } from './effects';
 
@@ -22,21 +23,38 @@ interface CarFx {
   flamePower: number;
 }
 
+export type QualityLevel = 'bas' | 'moyen' | 'haut';
+
 export interface QualitySettings {
+  level: QualityLevel;
   maxPixelRatio: number;
+  /** Taille de la carte d'ombres (0 = pas d'ombres portées). */
   shadowMapSize: number;
   antialias: boolean;
-  /** Halo lumineux (bloom) et vignettage. */
+  /** Halo lumineux (bloom), vignettage, flou de vitesse. */
   bloom: boolean;
   /** Reflets de la chaussée mouillée (second rendu de la scène). */
   reflections: boolean;
 }
 
+export const QUALITY_KEY = 'web-gamio:coreground:quality';
+
+export const QUALITY_PRESETS: Record<QualityLevel, QualitySettings> = {
+  bas: { level: 'bas', maxPixelRatio: 1, shadowMapSize: 0, antialias: false, bloom: false, reflections: false },
+  moyen: { level: 'moyen', maxPixelRatio: 1.25, shadowMapSize: 1024, antialias: false, bloom: true, reflections: false },
+  haut: { level: 'haut', maxPixelRatio: 2, shadowMapSize: 2048, antialias: true, bloom: true, reflections: true },
+};
+
+/** Qualité choisie par le joueur, sinon Moyen sur mobile et Haut sur ordinateur. */
 export function defaultQuality(): QualitySettings {
-  const coarse = matchMedia('(pointer: coarse)').matches;
-  return coarse
-    ? { maxPixelRatio: 1.5, shadowMapSize: 1024, antialias: false, bloom: true, reflections: false }
-    : { maxPixelRatio: 2, shadowMapSize: 2048, antialias: true, bloom: true, reflections: true };
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(QUALITY_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+  if (saved === 'bas' || saved === 'moyen' || saved === 'haut') return QUALITY_PRESETS[saved];
+  return QUALITY_PRESETS[matchMedia('(pointer: coarse)').matches ? 'moyen' : 'haut'];
 }
 
 function lerpAngle(a: number, b: number, t: number): number {
@@ -80,7 +98,7 @@ export class GameView {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = quality.shadowMapSize > 0;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const fogColor = new THREE.Color('#191630');
@@ -91,8 +109,8 @@ export class GameView {
 
     this.scene.add(new THREE.HemisphereLight('#4a5a9a', '#1a1220', 0.9));
     this.moon = new THREE.DirectionalLight('#9fb4ff', 1.3);
-    this.moon.castShadow = true;
-    this.moon.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+    this.moon.castShadow = quality.shadowMapSize > 0;
+    this.moon.shadow.mapSize.set(Math.max(256, quality.shadowMapSize), Math.max(256, quality.shadowMapSize));
     const sc = this.moon.shadow.camera;
     sc.left = sc.bottom = -40;
     sc.right = sc.top = 40;
@@ -108,20 +126,33 @@ export class GameView {
     if (this.wet) this.scene.add(this.wet.mesh);
     this.post = quality.bloom ? new PostFX(this.renderer, this.scene, this.camera, quality.maxPixelRatio, 0.5) : null;
 
-    for (const car of sim.cars) {
-      const vis = createCarVisual('#19c7d8');
-      this.scene.add(vis.root);
-      this.cars.push(vis);
+    sim.cars.forEach((car, i) => {
       this.prev.push({ ...car.state });
       this.brakeLevel.push(0);
-      const flames = createNitroFlames(vis.exhausts);
-      vis.body.add(flames.group);
-      this.fx.push({ lastWheels: null, lastImpact: 0, smokeDebt: 0, flames, flamePower: 0 });
-    }
+      this.attachCarVisual(i, car.carId);
+    });
 
     this.scene.add(this.smoke.points, this.sparks.points, this.skids.mesh);
     this.chase = new ChaseCamera(this.camera);
     this.resize();
+  }
+
+  /** Crée (ou remplace) le modèle 3D de la voiture d'indice i. */
+  setCarLook(i: number, carId: string): void {
+    // Les roues partagent géométries et matériaux entre voitures : on retire
+    // simplement l'ancien modèle de la scène (changement rare, coût négligeable).
+    const old = this.cars[i];
+    if (old) this.scene.remove(old.root);
+    this.attachCarVisual(i, carId);
+  }
+
+  private attachCarVisual(i: number, carId: string): void {
+    const vis = createCarVisual(designById(carId));
+    this.scene.add(vis.root);
+    this.cars[i] = vis;
+    const flames = createNitroFlames(vis.exhausts);
+    vis.body.add(flames.group);
+    this.fx[i] = { lastWheels: null, lastImpact: 0, smokeDebt: 0, flames, flamePower: 0 };
   }
 
   /** À appeler juste avant chaque tick de simulation. */

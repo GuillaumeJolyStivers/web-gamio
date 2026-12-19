@@ -6,7 +6,7 @@
 import { generateCity, nearestRoadPoint, type CityLayout } from './city';
 import { createCarState, stepCar } from './car';
 import { datan2, dcos, dsin } from './dmath';
-import { TEST_COUPE } from './cars';
+import { carById } from './cars';
 import { BTN_RESET, NEUTRAL_INPUT, type CarEntity, type CarState, type InputFrame } from './types';
 
 /** Graine du quartier de la version 1. */
@@ -23,15 +23,23 @@ export class Simulation {
   readonly cars: CarEntity[] = [];
 
   /** seed : graine de la ville (identique pour tous les joueurs d'une partie). */
-  constructor(seed = CITY_SEED) {
+  constructor(seed = CITY_SEED, carId = 'sora') {
     this.city = generateCity(seed);
     const sp = this.city.spawn;
     this.cars.push({
       id: 0,
-      spec: TEST_COUPE,
+      carId: carById(carId).id,
+      spec: carById(carId).spec,
       state: createCarState(sp.x, sp.z, sp.heading, sp.y),
       spawn: { ...sp },
     });
+  }
+
+  /** Change le modèle d'une voiture (garage, choix au départ). L'état est conservé. */
+  setCar(index: number, carId: string): void {
+    const entry = carById(carId);
+    this.cars[index].carId = entry.id;
+    this.cars[index].spec = entry.spec;
   }
 
   /** Avance d'un tick. inputs[i] est l'entrée de la voiture d'indice i. */

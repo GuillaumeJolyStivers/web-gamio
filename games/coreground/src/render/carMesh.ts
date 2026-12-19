@@ -45,8 +45,9 @@ function plateTexture(text: string): THREE.CanvasTexture {
   return t;
 }
 
-export function createCarVisual(paint: THREE.ColorRepresentation, design: CarDesign = COUPE_DESIGN): CarVisual {
+export function createCarVisual(design: CarDesign = COUPE_DESIGN, paintOverride?: THREE.ColorRepresentation): CarVisual {
   const d = design;
+  const paint = paintOverride ?? design.style.paint;
   const zF = d.length / 2, zR = -d.length / 2;
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -80,56 +81,157 @@ export function createCarVisual(paint: THREE.ColorRepresentation, design: CarDes
     color: 0xdfe8ff, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.28, clearcoat: 1, depthWrite: false,
   });
 
-  // ---- Phares : boîtier chromé, deux optiques lumineuses, glace transparente ----
-  const hz = zF - 0.2;
-  const hs = sectionAt(d, hz);
-  const headY = hs.belt - 0.045;
+  const st = d.style;
   const lampMat = new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xf2f6ff, emissiveIntensity: 6 });
   const drlMat = new THREE.MeshStandardMaterial({ color: 0x223344, emissive: 0x9fe8ff, emissiveIntensity: 3.5 });
   const sphere = new THREE.SphereGeometry(1, 24, 16);
-  for (const side of [-1, 1]) {
-    const x = side * (hs.halfWidth * 0.66);
-    const housing = new THREE.Mesh(sphere, chrome);
-    housing.scale.set(0.24, 0.075, 0.2);
-    housing.position.set(x, headY, hz);
-    housing.rotation.x = -0.22;
-    body.add(housing);
-    const lens = new THREE.Mesh(sphere, lensMat);
-    lens.scale.set(0.25, 0.08, 0.215);
-    lens.position.copy(housing.position);
-    lens.rotation.x = -0.22;
-    lens.renderOrder = 2;
-    body.add(lens);
-    for (const off of [-0.08, 0.07]) {
-      const bulb = new THREE.Mesh(sphere, lampMat);
-      bulb.scale.set(0.045, 0.045, 0.03);
-      bulb.position.set(x + side * off, headY + 0.005, hz + 0.17);
-      body.add(bulb);
-    }
-    // Feu de jour : fin liseré sous l'optique.
-    const drl = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.018, 0.03, 2, 0.008), drlMat);
-    drl.position.set(x, headY - 0.06, hz + 0.155);
-    drl.rotation.x = -0.2;
-    body.add(drl);
-  }
-
-  // ---- Feux arrière : bandeau sur toute la largeur ----
-  const tz = zR + 0.12;
-  const ts = sectionAt(d, tz);
-  const tailY = ts.belt - 0.12;
+  const disc = new THREE.CylinderGeometry(1, 1, 1, 24);
+  disc.rotateX(Math.PI / 2); // face vers +z
   const brakeLights = new THREE.MeshStandardMaterial({
     color: 0x330006, emissive: 0xff1838, emissiveIntensity: 2.2, roughness: 0.25,
   });
-  const garnish = new THREE.Mesh(new RoundedBoxGeometry(ts.halfWidth * 1.2, 0.085, 0.08, 2, 0.03), blackGloss);
-  garnish.position.set(0, tailY, zR + 0.06);
-  body.add(garnish);
-  for (const side of [-1, 1]) {
-    const lamp = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.1, 0.09, 2, 0.035), brakeLights);
-    lamp.position.set(side * ts.halfWidth * 0.68, tailY, zR + 0.085);
-    body.add(lamp);
-    const rev = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.07, 0.07, 2, 0.02), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.1, emissive: 0x222222 }));
-    rev.position.set(side * ts.halfWidth * 0.4, tailY, zR + 0.095);
-    body.add(rev);
+
+  // ---- Phares (selon l'époque) ----
+  let headY = 0.6;
+  if (st.headlights === 'projector') {
+    // Années 90 : boîtier chromé, deux optiques lumineuses, glace transparente.
+    const hz = zF - 0.2;
+    const hs = sectionAt(d, hz);
+    headY = hs.belt - 0.045;
+    for (const side of [-1, 1]) {
+      const x = side * (hs.halfWidth * 0.66);
+      const housing = new THREE.Mesh(sphere, chrome);
+      housing.scale.set(0.24, 0.075, 0.2);
+      housing.position.set(x, headY, hz);
+      housing.rotation.x = -0.22;
+      body.add(housing);
+      const lens = new THREE.Mesh(sphere, lensMat);
+      lens.scale.set(0.25, 0.08, 0.215);
+      lens.position.copy(housing.position);
+      lens.rotation.x = -0.22;
+      lens.renderOrder = 2;
+      body.add(lens);
+      for (const off of [-0.08, 0.07]) {
+        const bulb = new THREE.Mesh(sphere, lampMat);
+        bulb.scale.set(0.045, 0.045, 0.03);
+        bulb.position.set(x + side * off, headY + 0.005, hz + 0.17);
+        body.add(bulb);
+      }
+      const drl = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.018, 0.03, 2, 0.008), drlMat);
+      drl.position.set(x, headY - 0.06, hz + 0.155);
+      drl.rotation.x = -0.2;
+      body.add(drl);
+    }
+  } else if (st.headlights === 'round') {
+    // Années 60 : quatre phares ronds dans une calandre chromée.
+    const hz = zF - 0.06;
+    const hs = sectionAt(d, hz);
+    headY = (hs.belt + hs.bottom) / 2 + 0.05;
+    const grille = new THREE.Mesh(new RoundedBoxGeometry(hs.halfWidth * 1.7, 0.2, 0.06, 2, 0.03), blackGloss);
+    grille.position.set(0, headY, zF + 0.01);
+    body.add(grille);
+    for (const side of [-1, 1]) {
+      for (const k of [0.42, 0.7]) {
+        const x = side * hs.halfWidth * k;
+        const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 8, 20), chrome);
+        bezel.position.set(x, headY, zF + 0.04);
+        body.add(bezel);
+        const lamp = new THREE.Mesh(disc, lampMat);
+        lamp.scale.set(0.075, 0.075, 0.02);
+        lamp.position.set(x, headY, zF + 0.035);
+        body.add(lamp);
+      }
+    }
+  } else if (st.headlights === 'popup') {
+    // Années 80 : phares escamotables levés (la nuit), blocs rectangulaires sur le capot.
+    const hz = zF - 0.42;
+    const hs = sectionAt(d, hz);
+    headY = hs.belt + 0.1;
+    const paintPop = new THREE.MeshPhysicalMaterial({ color: st.paint, metalness: 0.5, roughness: 0.35, clearcoat: 1 });
+    for (const side of [-1, 1]) {
+      const x = side * hs.halfWidth * 0.62;
+      const pod = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.16, 0.24, 2, 0.02), paintPop);
+      pod.position.set(x, headY, hz);
+      pod.rotation.x = -0.12;
+      pod.castShadow = true;
+      body.add(pod);
+      const lamp = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.1, 0.02, 2, 0.01), lampMat);
+      lamp.position.set(x, headY + 0.005, hz + 0.125);
+      lamp.rotation.x = -0.12;
+      body.add(lamp);
+    }
+    // Clignotants et prise d'air dans le pare-chocs.
+    const intake = new THREE.Mesh(new RoundedBoxGeometry(hs.halfWidth * 1.4, 0.07, 0.04, 2, 0.02), blackGloss);
+    intake.position.set(0, 0.42, zF + 0.0);
+    body.add(intake);
+  } else {
+    // Néo-rétro : bandeau LED sur toute la largeur et deux optiques fines.
+    const hz = zF - 0.18;
+    const hs = sectionAt(d, hz);
+    headY = hs.belt - 0.06;
+    const bar = new THREE.Mesh(new RoundedBoxGeometry(hs.halfWidth * 1.55, 0.025, 0.03, 2, 0.01), drlMat);
+    bar.position.set(0, headY + 0.02, zF - 0.02);
+    body.add(bar);
+    for (const side of [-1, 1]) {
+      const lamp = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.05, 0.04, 2, 0.02), lampMat);
+      lamp.position.set(side * hs.halfWidth * 0.62, headY - 0.04, zF - 0.06);
+      body.add(lamp);
+    }
+  }
+
+  // ---- Feux arrière ----
+  const tz = zR + 0.12;
+  const ts = sectionAt(d, tz);
+  const tailY = ts.belt - 0.12;
+  if (st.taillights === 'bar') {
+    const garnish = new THREE.Mesh(new RoundedBoxGeometry(ts.halfWidth * 1.2, 0.085, 0.08, 2, 0.03), blackGloss);
+    garnish.position.set(0, tailY, zR + 0.06);
+    body.add(garnish);
+    for (const side of [-1, 1]) {
+      const lamp = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.1, 0.09, 2, 0.035), brakeLights);
+      lamp.position.set(side * ts.halfWidth * 0.68, tailY, zR + 0.085);
+      body.add(lamp);
+    }
+  } else if (st.taillights === 'round') {
+    for (const side of [-1, 1]) {
+      for (const k of [0.45, 0.72]) {
+        const lamp = new THREE.Mesh(disc, brakeLights);
+        lamp.scale.set(0.075, 0.075, 0.04);
+        lamp.position.set(side * ts.halfWidth * k, tailY, zR + 0.02);
+        lamp.rotation.y = Math.PI;
+        body.add(lamp);
+        const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.014, 8, 20), chrome);
+        bezel.position.set(side * ts.halfWidth * k, tailY, zR + 0.0);
+        body.add(bezel);
+      }
+    }
+  } else {
+    const strip = new THREE.Mesh(new RoundedBoxGeometry(ts.halfWidth * 1.75, 0.03, 0.04, 2, 0.012), brakeLights);
+    strip.position.set(0, tailY + 0.03, zR + 0.05);
+    body.add(strip);
+  }
+
+  // ---- Pare-chocs chromés (années 60) ----
+  if (st.chromeBumpers) {
+    for (const [z, y] of [[zF + 0.02, 0.4], [zR - 0.02, 0.46]] as const) {
+      const sec = sectionAt(d, z > 0 ? zF - 0.2 : zR + 0.2);
+      const bumper = new THREE.Mesh(new RoundedBoxGeometry(sec.halfWidth * 2.02, 0.1, 0.12, 2, 0.04), chrome);
+      bumper.position.set(0, y, z);
+      bumper.castShadow = true;
+      body.add(bumper);
+    }
+  }
+  // ---- Écope de capot ----
+  if (st.hoodScoop) {
+    const sz = (d.windshieldBase + zF) / 2;
+    const ss = sectionAt(d, sz);
+    const scoop = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.08, 0.7, 2, 0.03), paintMat);
+    scoop.position.set(0, ss.belt + 0.06, sz);
+    scoop.rotation.x = 0.05;
+    body.add(scoop);
+    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.05), blackGloss);
+    mouth.position.set(0, ss.belt + 0.07, sz + 0.351);
+    body.add(mouth);
   }
 
   // ---- Rétroviseurs ----
@@ -149,7 +251,8 @@ export function createCarVisual(paint: THREE.ColorRepresentation, design: CarDes
     body.add(stalk);
   }
 
-  // ---- Aileron (profil d'aile extrudé) ----
+  // ---- Aileron (profil d'aile extrudé) : seulement sur les sportives à grand aileron ----
+  if (st.wing === 'big') {
   const foil = new THREE.Shape();
   foil.moveTo(0, 0);
   foil.quadraticCurveTo(0.015, 0.045, 0.11, 0.042);
@@ -175,13 +278,23 @@ export function createCarVisual(paint: THREE.ColorRepresentation, design: CarDes
     strut.rotation.x = -0.25;
     body.add(strut);
   }
+  } else if (st.wing === 'duck') {
+    // Becquet de coffre : petite lèvre relevée.
+    const lz = zR + 0.2;
+    const ls = sectionAt(d, lz);
+    const lip = new THREE.Mesh(new RoundedBoxGeometry(ls.halfWidth * 1.6, 0.05, 0.16, 2, 0.02), paintMat);
+    lip.position.set(0, ls.belt + 0.04, lz);
+    lip.rotation.x = 0.35;
+    lip.castShadow = true;
+    body.add(lip);
+  }
 
   // ---- Échappements ----
   const pipeGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.14, 18, 1, true);
   pipeGeo.rotateX(Math.PI / 2);
   const pipeInner = new THREE.CircleGeometry(0.04, 16);
   const exhausts: THREE.Vector3[] = [];
-  for (const x of [-0.52, -0.4]) {
+  for (const x of st.exhaustX) {
     exhausts.push(new THREE.Vector3(x, 0.36, zR - 0.04));
     const pipe = new THREE.Mesh(pipeGeo, chrome);
     pipe.position.set(x, 0.36, zR + 0.03);
@@ -193,7 +306,7 @@ export function createCarVisual(paint: THREE.ColorRepresentation, design: CarDes
   }
 
   // ---- Plaques (texte fictif) ----
-  const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture('CRG 042'), roughness: 0.4, metalness: 0.2 });
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateTexture(st.plate), roughness: 0.4, metalness: 0.2 });
   const plateGeo = new THREE.PlaneGeometry(0.46, 0.115);
   const front = new THREE.Mesh(plateGeo, plateMat);
   front.position.set(0, 0.43, zF + 0.01);
@@ -205,7 +318,7 @@ export function createCarVisual(paint: THREE.ColorRepresentation, design: CarDes
 
   // ---- Phare (lumière réelle) ----
   const headlight = new THREE.SpotLight(0xf2f5ff, 100, 60, 0.5, 0.65, 1.6);
-  headlight.position.set(0, headY, zF - 0.1);
+  headlight.position.set(0, Math.min(headY, 0.8), zF - 0.1);
   headlight.target.position.set(0, -0.8, 16);
   body.add(headlight, headlight.target);
 

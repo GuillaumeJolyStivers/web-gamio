@@ -46,16 +46,36 @@
 
   <section id="title" class="overlay">
     <div class="panel">
-      <p class="kicker">Prototype · étape 3</p>
+      <p class="kicker">Prototype · étape 4</p>
       <h1>CORE<span>GROUND</span></h1>
-      <p class="sub">Centre-ville, la nuit. Roule librement : frein à main en virage pour glisser, enchaîne les glisses pour faire monter le multiplicateur et remplir la nitro. L'aire de glisse circulaire (D sur la carte) est parfaite pour s'entraîner.</p>
+      <p class="sub">Centre-ville, la nuit. Choisis ta voiture et roule librement : frein à main en virage pour glisser, nitro sur le viaduc, bosses pour décoller.</p>
+      <div class="garage" aria-label="Choix de la voiture">
+        <button id="carPrev" class="arrow" type="button" aria-label="Voiture précédente">◀</button>
+        <div class="carcard">
+          <p id="carEra" class="era"></p>
+          <h2 id="carName" class="carname"></h2>
+          <p id="carBlurb" class="blurb"></p>
+          <div class="stats">
+            <span>Vitesse</span><div class="bar"><i id="stSpeed"></i></div>
+            <span>Accélération</span><div class="bar"><i id="stAccel"></i></div>
+            <span>Tenue de route</span><div class="bar"><i id="stGrip"></i></div>
+            <span>Glisse</span><div class="bar"><i id="stDrift"></i></div>
+          </div>
+          <p id="carCount" class="count"></p>
+        </div>
+        <button id="carNext" class="arrow" type="button" aria-label="Voiture suivante">▶</button>
+      </div>
       <button id="startBtn" class="btn primary" type="button">Rouler</button>
+      <div class="quality" data-quality>
+        <span>Qualité graphique</span>
+        <div class="seg"><button type="button" data-q="bas">Bas</button><button type="button" data-q="moyen">Moyen</button><button type="button" data-q="haut">Haut</button></div>
+      </div>
       <div class="controls">
         <div data-device="keyboard">
           <h2>Clavier</h2>
           <p><kbd>↑</kbd> <kbd>W</kbd>/<kbd>Z</kbd> accélérer · <kbd>↓</kbd> <kbd>S</kbd> freiner / reculer</p>
           <p><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd>/<kbd>Q</kbd> <kbd>D</kbd> tourner · <kbd>Espace</kbd> frein à main · <kbd>Maj</kbd> nitro</p>
-          <p><kbd>R</kbd> remettre en piste · <kbd>Échap</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> son</p>
+          <p><kbd>←</kbd> <kbd>→</kbd> sur cet écran : choisir la voiture · <kbd>R</kbd> remettre en piste · <kbd>Échap</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> son</p>
         </div>
         <div data-device="gamepad">
           <h2>Manette</h2>
@@ -75,6 +95,11 @@
       <h2 class="ptitle">Pause</h2>
       <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
       <button id="resetBtn" class="btn" type="button">Remettre en piste</button>
+      <button id="garageBtn" class="btn" type="button">Changer de voiture</button>
+      <div class="quality" data-quality>
+        <span>Qualité graphique</span>
+        <div class="seg"><button type="button" data-q="bas">Bas</button><button type="button" data-q="moyen">Moyen</button><button type="button" data-q="haut">Haut</button></div>
+      </div>
       <a class="btn ghost" href="../../">Quitter vers les jeux</a>
     </div>
   </section>

@@ -110,6 +110,8 @@ export interface CarState {
 
 export interface CarEntity {
   id: number;
+  /** Modèle du catalogue (sim/cars.ts). */
+  carId: string;
   spec: CarSpec;
   state: CarState;
   /** Point de réapparition. */
