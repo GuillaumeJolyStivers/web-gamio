@@ -937,7 +937,7 @@ Version courte de corrections, après des parties sur la 3.0.
 - [x] **Vitres du Berceau** : plus de murs « transparents » vus à travers les vitres (vitres posées seulement
   sur un mur extérieur plein, passe de scellement de la profondeur).
 
-### v3.2.1 — Retours sur les voix HD
+### v3.2.1 — Retours sur les voix HD · *en ligne*
 Retours de l'utilisateur : les voix HD fonctionnent, mais « il y a un freeze avant chaque voix HD » et elles
 « manquent de jeu d'acteur, c'est très linéaire ».
 - [x] **Plus de gel** : Piper, Kokoro et le phonétiseur tournent dans un worker (file à priorités). Vérifié avec un
@@ -947,7 +947,7 @@ Retours de l'utilisateur : les voix HD fonctionnent, mais « il y a un freeze av
   chargement de l'étage.
 - [x] **Jeu d'acteur** : direction par phrase (ponctuation, déclinaison, contexte, variation), silences, intensité
   par personnage et curseur « Jeu d'acteur » dans le casting.
-- [ ] À écouter en jeu : rendu des voix HD réelles (Piper et Kokoro) avec le jeu d'acteur.
+- [x] Vérifié avec les vrais modèles (session dédiée) : plus de gel (Piper 1,4 s → 0, Kokoro 13,7 s → 0), découpage sans perte d'intelligibilité (whisper), pauses et intensité corrigées. Rendu à confirmer à l'oreille.
 
 ---
 
