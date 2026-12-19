@@ -6,11 +6,14 @@
 // Les répliques synthétisées sont gardées en mémoire (les scènes préparent les suivantes à l'avance).
 import { audio } from '../audio';
 import { currentLang } from '../i18n';
-import { DEFAULT_CAST, PIPER_MODEL, castKey } from './cast';
+import { ACTING, DEFAULT_CAST, PIPER_MODEL, castKey } from './cast';
 import type { CastEntry, VoiceSpec } from './types';
 import { espeakSpeak } from './espeak';
 import { playVoice, type Playing } from './fx';
 import type { Progress } from './store';
+import { hdSpeak, hdBump, hdPiperLoad, hdKokoroLoad, hdPhonemize, PRI } from './hd';
+import { direct, resample, stitch, type LineKind } from './acting';
+export { PRI } from './hd';
 
 const CAST_KEY = 'web-gamio:roguelite:cast';
 const HD_KEY = 'web-gamio:roguelite:voxhd';
@@ -76,27 +79,28 @@ function engineReady(spec: VoiceSpec) {
 
 /** Voix effective d'un personnage dans la langue courante. */
 export function resolveSpec(who: string, lang = currentLang()): VoiceSpec {
-  const e = castEntry(castKey(who));
+  const key = castKey(who);
+  const e = castEntry(key);
   const hd = e.hd?.[lang];
-  return hd && engineReady(hd) ? hd : e.base;
+  const spec = hd && engineReady(hd) ? hd : e.base;
+  // jeu d'acteur : réglage du casting, sinon le tempérament du personnage
+  return spec.acting === undefined ? { ...spec, acting: ACTING[key] ?? 1 } : spec;
 }
 
 const cache = new Map<string, Promise<AudioBuffer>>();
-const CACHE_MAX = 48;
+/** Synthèses HD encore en file dans le worker, par réplique (pour les rendre urgentes au moment de les dire). */
+const queued = new Map<string, number[]>();
+const CACHE_MAX = 96;
 
-async function decodeWav(ctx: AudioContext, wav: ArrayBuffer) {
-  return ctx.decodeAudioData(wav);
-}
 function pcmBuffer(ctx: AudioContext, pcm: Float32Array, rate: number) {
   // les voix neuronales dépassent parfois 1 (saturation) : on ramène la crête à 0,95
   let peak = 0;
   for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
   if (peak > 0.95) {
-    pcm = Float32Array.from(pcm);
     const g = 0.95 / peak;
     for (let i = 0; i < pcm.length; i++) pcm[i] *= g;
   }
-  const b = ctx.createBuffer(1, pcm.length, rate);
+  const b = ctx.createBuffer(1, Math.max(1, pcm.length), rate);
   b.copyToChannel(pcm as Float32Array<ArrayBuffer>, 0);
   return b;
 }
@@ -104,38 +108,62 @@ function pcmBuffer(ctx: AudioContext, pcm: Float32Array, rate: number) {
 /** Décalage de hauteur des voix neuronales : par vitesse de lecture, le débit étant compensé à la synthèse. */
 const pitchRate = (spec: VoiceSpec) => (spec.engine === 'espeak' ? 1 : Math.pow(2, (spec.pitch ?? 0) / 12));
 
-async function render(spec: VoiceSpec, text: string, lang: string): Promise<AudioBuffer> {
+async function render(spec: VoiceSpec, text: string, lang: string, kind: LineKind, pri: number, key: string): Promise<AudioBuffer> {
   const ctx = audio.ctx;
   if (!ctx) throw new Error('audio non débloqué');
   const rate = spec.rate ?? 1;
-  if (spec.engine === 'espeak') return decodeWav(ctx, await espeakSpeak(text, lang, spec.voice, spec.pitch ?? 0, rate));
-  const tempo = rate / pitchRate(spec);
-  if (spec.engine === 'piper') {
-    const { piperSpeak } = await import('./piper');
-    const r = await piperSpeak(spec.voice, text, { speaker: spec.speaker, tempo, expr: spec.expr });
-    return pcmBuffer(ctx, r.pcm, r.rate);
+  // jeu d'acteur : une direction par phrase (acting.ts)
+  const takes = direct(text, kind, spec.acting ?? 1, !(spec.engine === 'piper' && /-mls-/.test(spec.voice)));
+  if (spec.engine === 'espeak') {
+    const bufs = await Promise.all(takes.map(t => espeakSpeak(t.text, lang, spec.voice, (spec.pitch ?? 0) + t.semis, rate * t.rate).then(w => ctx.decodeAudioData(w))));
+    const parts = bufs.map((b, i) => ({ pcm: b.getChannelData(0), gain: takes[i].gain, pause: takes[i].pause }));
+    return pcmBuffer(ctx, stitch(parts, ctx.sampleRate), ctx.sampleRate);
   }
-  const { kokoroSpeak } = await import('./kokoro');
-  const r = await kokoroSpeak(spec.voice, text, { tempo });
-  return pcmBuffer(ctx, r.pcm, r.rate);
+  const pr = pitchRate(spec);
+  const jobs = takes.map(t => {
+    // hauteur de la phrase par rééchantillonnage, débit compensé à la synthèse (voir resample)
+    const r = Math.pow(2, t.semis / 12);
+    return hdSpeak(
+      { engine: spec.engine as 'piper' | 'kokoro', voice: spec.voice, text: t.text, speaker: spec.speaker, tempo: (rate * t.rate) / (pr * r), expr: (spec.expr ?? 1) * t.expr },
+      pri,
+    );
+  });
+  queued.set(key, jobs.map(j => j.id));
+  try {
+    const outs = await Promise.all(jobs.map(j => j.p));
+    const sr = outs[0].rate;
+    const parts = outs.map((o, i) => ({ pcm: resample(o.pcm, Math.pow(2, takes[i].semis / 12)), gain: takes[i].gain, pause: takes[i].pause }));
+    return pcmBuffer(ctx, stitch(parts, sr), sr);
+  } finally {
+    queued.delete(key);
+  }
 }
 
-/** Synthétise (ou reprend en mémoire) une réplique ; repli sur eSpeak si la voix HD échoue. */
-export function synth(spec: VoiceSpec, text: string, lang = currentLang()): Promise<AudioBuffer> {
-  const key = `${lang}|${JSON.stringify(spec)}|${text}`;
+/**
+ * Synthétise (ou reprend en mémoire) une réplique ; repli sur eSpeak si la voix HD échoue.
+ * `pri` : PRI.now (à dire tout de suite), PRI.soon (scène en cours), PRI.later (préparation de l'étage).
+ */
+export function synth(spec: VoiceSpec, text: string, lang = currentLang(), kind: LineKind = 'scene', pri: number = PRI.now): Promise<AudioBuffer> {
+  const key = `${lang}|${kind}|${JSON.stringify(spec)}|${text}`;
   let p = cache.get(key);
-  if (!p) {
-    p = render(spec, text, lang).catch(err => {
-      cache.delete(key);
-      if (spec.engine !== 'espeak') {
-        console.warn('voix HD indisponible, repli eSpeak :', err);
-        return render({ engine: 'espeak', voice: 'm1', fx: spec.fx }, text, lang);
-      }
-      throw err;
-    });
+  if (p) {
+    // déjà préparée : si elle attend encore dans le worker, elle passe devant
+    for (const id of queued.get(key) ?? []) hdBump(id, pri);
+    // remise en fin de liste (la plus récemment utilisée)
+    cache.delete(key);
     cache.set(key, p);
-    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    return p;
   }
+  p = render(spec, text, lang, kind, pri, key).catch(err => {
+    cache.delete(key);
+    if (spec.engine !== 'espeak') {
+      console.warn('voix HD indisponible, repli eSpeak :', err);
+      return render({ engine: 'espeak', voice: 'm1', fx: spec.fx, acting: spec.acting }, text, lang, kind, pri, key + '|repli');
+    }
+    throw err;
+  });
+  cache.set(key, p);
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
   return p;
 }
 
@@ -159,8 +187,7 @@ export const HD_SIZE = {
 };
 
 export async function installKokoro(progress?: Progress) {
-  const { kokoroLoad } = await import('./kokoro');
-  await kokoroLoad(progress);
+  await hdKokoroLoad(progress);
   markInstalled('kokoro', true);
   cache.clear();
 }
@@ -168,8 +195,7 @@ export async function installKokoro(progress?: Progress) {
 export async function installPiper(lang = currentLang(), progress?: Progress) {
   const id = PIPER_MODEL[lang];
   if (!id) return;
-  const { piperLoad } = await import('./piper');
-  await piperLoad(id, progress);
+  await hdPiperLoad(id, progress);
   markInstalled(`piper:${id}`, true);
   cache.clear();
 }
@@ -182,5 +208,5 @@ export async function uninstallHd() {
 }
 
 // atelier / tests automatisés
-const phonemize = async (text: string, espeakVoice: string) => (await import('./phonemes')).phonemizeFull(text, espeakVoice);
+const phonemize = (text: string, espeakVoice: string) => hdPhonemize(text, espeakVoice);
 Object.assign(window as object, { __tts: { synth, resolveSpec, castEntry, hdInstalled, installKokoro, installPiper, phonemize } });

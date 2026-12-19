@@ -13,7 +13,9 @@
 // - Priorités : une réplique de scène coupe tout ; un écho coupe la radio ; la radio fait la queue
 //   (une seule en attente : on ne rattrape pas un retard de transmissions en plein combat).
 import { currentLang } from './i18n';
-import { resolveSpec, synth as ttsSynth, play as ttsPlay, setHdEnabled } from './tts/engine';
+import { audio } from './audio';
+import { resolveSpec, synth as ttsSynth, play as ttsPlay, setHdEnabled, PRI } from './tts/engine';
+import type { LineKind } from './tts/acting';
 import type { Playing } from './tts/fx';
 
 type Gender = 'f' | 'm' | 'n';
@@ -154,7 +156,8 @@ function startIntegrated(who: string, text: string, pri: number) {
   const id = ++serial;
   duck?.(true);
   const spec = resolveSpec(who);
-  ttsSynth(spec, t)
+  const kind: LineKind = pri === 3 ? 'scene' : pri === 2 ? 'echo' : 'radio';
+  ttsSynth(spec, t, undefined, kind, PRI.now)
     .then(buf => {
       if (id !== serial) return;
       playing = ttsPlay(spec, buf, settings.volume);
@@ -225,11 +228,15 @@ export const voice = {
   mode() {
     return settings.mode;
   },
-  /** Prépare une réplique à l'avance (les scènes calculent la suivante pendant que l'actuelle est dite). */
-  prefetch(who: string, text: string) {
-    if (!settings.on || settings.mode !== 'integre') return;
+  /**
+   * Prépare une réplique à l'avance, dans le worker, sans gêner le jeu : les scènes calculent les suivantes
+   * pendant que l'actuelle est dite, et chaque étage prépare dès son chargement les répliques qu'il contient
+   * (échos posés, hôte, transmissions prévues). `kind` doit être celui avec lequel elle sera dite.
+   */
+  prefetch(who: string, text: string, kind: LineKind = 'scene', soon = true) {
+    if (!settings.on || settings.mode !== 'integre' || !audio.ctx) return;
     const t = speakable(text);
-    if (t) ttsSynth(resolveSpec(who), t).catch(() => {});
+    if (t) ttsSynth(resolveSpec(who), t, undefined, kind, soon ? PRI.soon : PRI.later).catch(() => {});
   },
   /** Atténuation de la musique pendant qu'une voix parle. */
   onDuck(fn: (on: boolean) => void) {

@@ -511,15 +511,19 @@ espagnol, allemand, italien, portugais (Brésil).
   hauteur, débit). Une réplique se calcule en 0,2–0,8 s.
 - **Voix HD**, téléchargées à la demande (options › Doublage), gardées dans le cache du navigateur
   (Cache API `neant-voix` ; Kokoro dans `transformers-cache`), inférence ONNX en WebAssembly (un fil : le site
-  n'est pas isolé cross-origin) ; une inférence à la fois par moteur (file d'attente) :
+  n'est pas isolé cross-origin). Depuis la v3.2.1, Piper, Kokoro et le phonétiseur tournent dans un worker
+  (`tts/hd.worker.ts`, client `tts/hd.ts`) : avant, l'inférence (≈ 1 s) bloquait le fil principal et le jeu gelait
+  avant chaque voix HD. Une inférence à la fois, par file à priorités : réplique à dire tout de suite > scène en
+  cours > préparation de l'étage ; une réplique préparée qui doit être dite passe devant (`hdBump`) :
   - **Kokoro** (Apache 2.0, `tts/kokoro.ts`) : modèle `onnx-community/Kokoro-82M-v1.0-ONNX` quantifié q8, toujours
     sur WebAssembly (WebGPU exigerait le modèle fp32 de 326 Mo et échoue quand `navigator.gpu` n'a pas d'adaptateur).
     Anglais (27 voix) et fr/es/it/pt (voix ff_siwis, ef_dora, em_alex, em_santa, if_sara, im_nicola, pf_dora,
     pm_alex, pm_santa) ; mélanges « a:0.6+b:0.4 » (moyenne pondérée des vecteurs de style `.bin`, 510 Ko par voix).
   - **Piper** (MIT, `tts/piper.ts`, onnxruntime-web 1.31) : un modèle par langue — `fr_FR-upmc-medium`
     (2 locuteurs : Jessica, Pierre), `de_DE-mls-medium` (236), `es_ES-sharvard-medium` (2), `it_IT-paola-medium`,
-    `pt_BR-faber-medium`, `en_US-libritts_r-medium` (904). Le texte est synthétisé d'un seul tenant (phrase par
-    phrase, les voix MLS ralentissent et deviennent peu intelligibles).
+    `pt_BR-faber-medium`, `en_US-libritts_r-medium` (904). Les voix MLS (allemand) synthétisent la réplique d'un
+    seul tenant (phrase par phrase, elles ralentissent et deviennent peu intelligibles) ; les autres phrase par
+    phrase, pour le jeu d'acteur.
   - **Transcription phonétique** (`tts/phonemes.ts`) : piper_phonemize (eSpeak-ng + règles de Piper en WebAssembly,
     `@diffusionstudio/piper-wasm` 1.0.0, colle ES dans `tts/vendor/`) pour toutes les langues — identifiants
     exacts de Piper, phonèmes IPA pour Kokoro (affriquées ʧ ʤ ʦ ʣ, sans traits d'union). Le paquet phonemizer
@@ -542,11 +546,22 @@ espagnol, allemand, italien, portugais (Brésil).
 - Choix d'une voix : casting du joueur (`web-gamio:roguelite:cast`) › distribution par défaut (`tts/cast.ts`) ;
   la voix HD de la langue si son moteur est installé, sinon la voix eSpeak ; en dernier recours la voix du
   navigateur (mode « Voix du navigateur » au choix). Effets par personnage sur le bus « voix » (`tts/fx.ts` :
-  radio, métal, robot, écho, réverbération, grave). Les scènes calculent les deux répliques suivantes à l'avance.
+  radio, métal, robot, écho, réverbération, grave).
+- **Jeu d'acteur** (`tts/acting.ts`, v3.2.1) : une réplique d'un tenant sonnait linéaire. Elle est découpée en
+  phrases (6 au plus), chacune avec sa direction : « ! » plus haut (+0,9 demi-ton), plus vite, plus fort, plus
+  varié ; « ? » plus haut ; « … » plus lent, plus bas, plus doux ; première phrase avec l'élan, les suivantes
+  qui retombent (déclinaison) ; radio plus pressée, échos plus lents ; petite variation stable tirée du texte ;
+  silences entre phrases (0,2–0,5 s) et fondus de 8 ms. Hauteur par phrase : rééchantillonnage, débit compensé
+  à la synthèse. Intensité par personnage (`ACTING` dans `tts/cast.ts`, curseur « Jeu d'acteur » du casting,
+  0 à 2) : Intendance 0,25, IRIS 0,35, Auditeur 0,3, Cortex 0,6, Conseil 0,7, Varn 0,85, Pell 1,15, Sand 1,3,
+  Chantre 1,5. Vaut pour eSpeak (hauteur et débit passés au moteur) comme pour les voix HD.
+- **Préparation à l'avance** (v3.2.1) : toute la scène est calculée dès son lancement (les deux répliques
+  suivantes en priorité) ; à chaque étage, les répliques des échos posés et les transmissions de l'hôte (lore
+  et phases) sont préparées dès le chargement, en arrière-plan. En mémoire : 96 répliques au plus.
 - Priorités : scène > écho > radio (une radio en attente au plus) ; les cinématiques attendent la fin de la
   réplique (au plus 3× la durée prévue) ; la musique est atténuée pendant une voix.
 - Options › Doublage : voix activées, volume, moteur, voix HD (téléchargement avec progression, effacer) ;
-  Casting : voix, hauteur, débit, expressivité (Piper), effets, écoute, export/import JSON du casting.
+  Casting : voix, hauteur, débit, jeu d'acteur, expressivité (Piper), effets, écoute, export/import JSON du casting.
   Atelier : « Voix : distribution », « Casting… », « Essayer les voix ».
 - Licences : eSpeak/meSpeak sous GPL (voir `THIRD_PARTY.md`), Kokoro Apache 2.0, Piper MIT (voix sous leurs
   licences propres).

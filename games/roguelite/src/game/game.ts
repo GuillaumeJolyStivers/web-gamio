@@ -42,7 +42,7 @@ const AFFIX_LIST = Object.keys(AFFIXES) as Affix[];
 import { Projectiles } from './projectiles';
 import { Beams, DamageNumbers, Debris, Decals, FlashLights, Particles } from './fx';
 import { ViewModel, setSleeveColor } from './viewmodel';
-import { Hud } from '../ui/hud';
+import { Hud, transmitVoice } from '../ui/hud';
 import { Rng } from '../core/rng';
 
 const ELEVATOR_TIME = 2.2;
@@ -791,6 +791,11 @@ export class Game {
     this.hud.setImplants(run.implants);
     const bdef = isBoss ? bossFor(run.zone, f) : null;
     this.bossIntro = false;
+    // doublage : transmissions de l'hôte préparées dès le chargement (dites sans attente le moment venu)
+    if (bdef) {
+      voice.prefetch(transmitVoice(bdef.title, z.neon2), bdef.lore, 'radio', false);
+      for (const line of bdef.phases) if (line) voice.prefetch(transmitVoice(tr('Transmission — {name}', { name: bdef.name }), z.neon2), line, 'radio', false);
+    }
     this.hud.setObjective(bdef ? tr('Éliminer {name}', { name: bdef.name }) : this.exitPick(tr('Trouver la porte'), tr('Trouver l\'ascenseur')));
     this.hud.show(true);
     document.getElementById('touch')!.classList.toggle('hidden', !this.input.touchMode);

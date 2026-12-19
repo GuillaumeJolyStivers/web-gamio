@@ -937,6 +937,18 @@ Version courte de corrections, après des parties sur la 3.0.
 - [x] **Vitres du Berceau** : plus de murs « transparents » vus à travers les vitres (vitres posées seulement
   sur un mur extérieur plein, passe de scellement de la profondeur).
 
+### v3.2.1 — Retours sur les voix HD
+Retours de l'utilisateur : les voix HD fonctionnent, mais « il y a un freeze avant chaque voix HD » et elles
+« manquent de jeu d'acteur, c'est très linéaire ».
+- [x] **Plus de gel** : Piper, Kokoro et le phonétiseur tournent dans un worker (file à priorités). Vérifié avec un
+  modèle factice lourd (2,6 s de calcul par réplique) : aucun gel (écart entre images inchangé, ≈ 66 ms sous
+  Chromium sans GPU) ; une réplique urgente passe devant les répliques préparées (1,3 s au lieu de 5,6 s).
+- [x] **Préparation à l'avance** : scène entière dès son lancement ; échos posés et transmissions de l'hôte dès le
+  chargement de l'étage.
+- [x] **Jeu d'acteur** : direction par phrase (ponctuation, déclinaison, contexte, variation), silences, intensité
+  par personnage et curseur « Jeu d'acteur » dans le casting.
+- [ ] À écouter en jeu : rendu des voix HD réelles (Piper et Kokoro) avec le jeu d'acteur.
+
 ---
 
 ## 3. Décisions déjà prises

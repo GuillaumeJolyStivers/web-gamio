@@ -34,6 +34,8 @@ export interface VoiceSpec {
   pitch?: number;
   /** Piper : expressivité (0 = monocorde, 1 = normal, 1.5 = très varié). */
   expr?: number;
+  /** Jeu d'acteur (0 = monocorde, 1 = normal, 2 = théâtral) : variation par phrase, voir acting.ts. */
+  acting?: number;
   fx?: VoiceFx;
 }
 

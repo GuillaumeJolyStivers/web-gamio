@@ -204,6 +204,8 @@ export class Echoes {
     group.rotation.y = ry;
     this.g.scene.add(group);
     this.list.push({ def, group, figures, mat, x, z, state: 'idle', t: 0, line: -1 });
+    // doublage : les répliques de l'écho sont préparées dès qu'il est posé (pendant le chargement de l'étage)
+    for (const l of def.lines) voice.prefetch(l.who, l.text, 'echo', false);
     return true;
   }
 
