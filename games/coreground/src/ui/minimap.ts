@@ -31,16 +31,27 @@ export class Minimap {
     g.fillRect(0, 0, w, h);
     g.lineCap = 'round';
     g.lineJoin = 'round';
-    // Chaussées : chaque route tracée à sa largeur, les grands axes plus clairs.
-    for (const pass of [0, 1]) {
+    // Chaussées : chaque route tracée à sa largeur, les grands axes plus clairs,
+    // la Voie Express (surélevée) par-dessus, en orange.
+    for (const pass of [0, 1, 2]) {
       for (const r of city.roads) {
         const big = r.kind === 'boulevard' || r.kind === 'avenue';
-        if ((pass === 1) !== big) continue;
-        g.strokeStyle = big ? '#7a809c' : '#5b6079';
+        const layer = r.kind === 'highway' ? 2 : big ? 1 : 0;
+        if (layer !== pass) continue;
+        const path = () => {
+          g.beginPath();
+          r.points.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.z)) : g.moveTo(X(p.x), Y(p.z))));
+          if (r.closed) g.closePath();
+        };
+        if (layer === 2) {
+          g.strokeStyle = '#0d0e18';
+          g.lineWidth = (r.width + 6) * SCALE;
+          path();
+          g.stroke();
+        }
+        g.strokeStyle = layer === 2 ? '#d98a3a' : big ? '#7a809c' : '#5b6079';
         g.lineWidth = r.width * SCALE;
-        g.beginPath();
-        r.points.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.z)) : g.moveTo(X(p.x), Y(p.z))));
-        if (r.closed) g.closePath();
+        path();
         g.stroke();
       }
     }
@@ -51,16 +62,16 @@ export class Minimap {
       g.fill();
     }
     for (const p of city.pads) {
-      g.fillStyle = p.kind === 'drift' ? '#3a3f58' : '#24402f';
+      g.fillStyle = p.kind === 'drift' ? '#3a3f58' : p.kind === 'belvedere' ? '#4a4060' : '#24402f';
       g.beginPath();
       g.arc(X(p.x), Y(p.z), p.r * SCALE, 0, Math.PI * 2);
       g.fill();
-      if (p.kind === 'drift') {
-        g.fillStyle = '#38e8ff';
+      if (p.kind === 'drift' || p.kind === 'belvedere') {
+        g.fillStyle = p.kind === 'drift' ? '#38e8ff' : '#ffcc33';
         g.font = '900 16px system-ui, sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText('D', X(p.x), Y(p.z));
+        g.fillText(p.kind === 'drift' ? 'D' : 'B', X(p.x), Y(p.z));
       }
     }
     this.resize();

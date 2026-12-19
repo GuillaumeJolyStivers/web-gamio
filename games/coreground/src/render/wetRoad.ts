@@ -65,12 +65,12 @@ export class WetRoad {
   readonly mesh: Reflector;
   private readonly scale: number;
 
-  constructor(roughness: THREE.Texture, size: number, repeat: number, scale = 0.5) {
+  constructor(roughness: THREE.Texture, size: number, repeat: number, geometry?: THREE.BufferGeometry, scale = 0.5) {
     this.scale = scale;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const w = Math.max(256, Math.floor(innerWidth * dpr * scale));
     const h = Math.max(256, Math.floor(innerHeight * dpr * scale));
-    this.mesh = new Reflector(new THREE.PlaneGeometry(size, size), {
+    this.mesh = new Reflector(geometry ?? new THREE.PlaneGeometry(size, size), {
       textureWidth: w,
       textureHeight: h,
       clipBias: 0.003,
@@ -85,6 +85,7 @@ export class WetRoad {
     mat.transparent = true;
     mat.blending = THREE.AdditiveBlending;
     mat.depthWrite = false;
+    mat.side = THREE.DoubleSide;
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.position.y = 0.006;
     this.mesh.renderOrder = 0;

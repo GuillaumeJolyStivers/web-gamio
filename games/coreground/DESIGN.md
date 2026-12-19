@@ -82,6 +82,10 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
    les rues, devantures et enseignes fictives, feux tricolores, lampadaires, arbres. La zone
    roulable est l'union des rubans de route et des carrefours. Remise en piste sur la route
    la plus proche, mini-carte. Le trafic civil léger arrivera avec les pilotes IA (étape 5).
+   **Relief et élévations** (demande de l'utilisateur) : collines (jusqu'à ~19 m), Voie Express
+   sur viaduc à 9 m (passages supérieurs au-dessus des avenues et du rond-point), Montée du
+   Belvédère, Allée des Arcades, Rue des Docks, bosses de saut. La simulation gère l'altitude
+   (suivi de chaussée, sauts, réception) et ne tient compte que des chaussées du même niveau.
 4. [ ] 4 voitures fictives et rendu « remaster » (bloom, réglages de qualité).
 5. [ ] Épreuves : circuit, sprint, drift, pilotes IA.
 6. [ ] Garage, économie, sauvegarde.

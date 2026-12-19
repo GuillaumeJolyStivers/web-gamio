@@ -104,7 +104,7 @@ export class GameView {
 
     this.city = buildCity(sim.city);
     this.scene.add(this.city.group);
-    this.wet = quality.reflections ? new WetRoad(this.city.asphaltRoughness, this.city.groundSize, this.city.groundRepeat) : null;
+    this.wet = quality.reflections ? new WetRoad(this.city.asphaltRoughness, this.city.groundSize, this.city.groundRepeat, this.city.wetGeometry) : null;
     if (this.wet) this.scene.add(this.wet.mesh);
     this.post = quality.bloom ? new PostFX(this.renderer, this.scene, this.camera, quality.maxPixelRatio, 0.5) : null;
 
@@ -153,8 +153,14 @@ export class GameView {
       const x = a.x + (b.x - a.x) * t;
       const z = a.z + (b.z - a.z) * t;
       const heading = lerpAngle(a.heading, b.heading, t);
-      vis.root.position.set(x, 0, z);
+      const y = a.y + (b.y - a.y) * t;
+      vis.root.position.set(x, y, z);
+      vis.root.rotation.order = 'YXZ';
       vis.root.rotation.y = heading;
+      // Tangage : suit la pente au sol, la trajectoire en l'air (nez relevé = angle négatif).
+      const spd = Math.max(1, Math.hypot(b.vx, b.vz));
+      const pitchTarget = b.air ? -Math.atan2(b.vy, spd) * 0.6 : -Math.atan(b.grade);
+      vis.root.rotation.x += (pitchTarget - vis.root.rotation.x) * Math.min(1, dt * (b.air ? 3 : 12));
 
       const vf = b.vx * Math.sin(b.heading) + b.vz * Math.cos(b.heading);
       // Roulis dans les virages, tangage à l'accélération / au freinage.
@@ -184,12 +190,12 @@ export class GameView {
       const r = this.orbit.radius;
       this.camera.position.set(
         player.position.x + Math.sin(this.showcaseAngle) * r,
-        this.orbit.height,
+        player.position.y + this.orbit.height,
         player.position.z + Math.cos(this.showcaseAngle) * r,
       );
       this.camera.fov = this.chase.portrait ? 72 : 50;
       this.camera.updateProjectionMatrix();
-      this.camera.lookAt(player.position.x, 0.9, player.position.z);
+      this.camera.lookAt(player.position.x, player.position.y + 0.9, player.position.z);
     } else {
       this.chase.update(player.position, player.rotation.y, ps, dt);
     }
@@ -217,15 +223,16 @@ export class GameView {
       const ch = Math.cos(h), sh = Math.sin(h);
       const wheels = vis.rearWheels.map((w) => ({ x: cx + w.x * ch + w.z * sh, z: cz - w.x * sh + w.z * ch }));
       const speed = Math.hypot(s.vx, s.vz);
-      const sliding = s.slip > 0.32 && speed > 2.5;
+      const sliding = s.slip > 0.32 && speed > 2.5 && !s.air;
+      const gy = vis.root.position.y;
       if (sliding && fx.lastWheels) {
-        wheels.forEach((w, k) => this.skids.add(fx.lastWheels![k].x, fx.lastWheels![k].z, w.x, w.z, 0.24));
+        wheels.forEach((w, k) => this.skids.add(fx.lastWheels![k].x, fx.lastWheels![k].z, w.x, w.z, 0.24, gy));
         fx.smokeDebt += dt * 40 * s.slip;
         while (fx.smokeDebt >= 1) {
           fx.smokeDebt -= 1;
           const w = wheels[(Math.random() * 2) | 0];
           this.smoke.emit(
-            w.x + (Math.random() - 0.5) * 0.4, 0.25, w.z + (Math.random() - 0.5) * 0.4,
+            w.x + (Math.random() - 0.5) * 0.4, gy + 0.25, w.z + (Math.random() - 0.5) * 0.4,
             s.vx * 0.12 + (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 0.8, s.vz * 0.12 + (Math.random() - 0.5) * 1.5,
             0.6 + Math.random() * 0.4, 1.7, 1.1 + Math.random() * 0.7,
           );
@@ -240,7 +247,7 @@ export class GameView {
           const side = Math.random() < 0.5 ? -1 : 1;
           const px = cx + side * 0.8 * ch + 2.1 * sh, pz = cz - side * 0.8 * sh + 2.1 * ch;
           const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 7;
-          this.sparks.emit(px, 0.4, pz, Math.cos(a) * v, 1 + Math.random() * 4, Math.sin(a) * v, 0.09, -0.08, 0.35 + Math.random() * 0.4);
+          this.sparks.emit(px, gy + 0.4, pz, Math.cos(a) * v, 1 + Math.random() * 4, Math.sin(a) * v, 0.09, -0.08, 0.35 + Math.random() * 0.4, gy);
         }
       }
       fx.lastImpact = s.impact;

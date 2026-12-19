@@ -5,7 +5,7 @@
 // - obstacles circulaires (plots).
 // Construite une fois avec la ville ; l'ordre de parcours est stable (déterministe).
 
-import type { Circle, LaneSegment } from './types';
+import type { Circle, DrivableArea, LaneSegment } from './types';
 
 export class CollisionGrid {
   private readonly laneCells: number[][];
@@ -18,7 +18,7 @@ export class CollisionGrid {
 
   private constructor(
     private readonly lanes: LaneSegment[],
-    private readonly areas: Circle[],
+    private readonly areas: DrivableArea[],
     private readonly obstacles: Circle[],
     private readonly minX: number,
     private readonly minZ: number,
@@ -39,7 +39,7 @@ export class CollisionGrid {
     obstacles.forEach((c, i) => this.insert(this.obstacleCells, i, c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r));
   }
 
-  static build(lanes: LaneSegment[], areas: Circle[], obstacles: Circle[], cell = 24): CollisionGrid {
+  static build(lanes: LaneSegment[], areas: DrivableArea[], obstacles: Circle[], cell = 24): CollisionGrid {
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
     const grow = (x: number, z: number, r: number) => {
       if (x - r < minX) minX = x - r;
@@ -74,7 +74,7 @@ export class CollisionGrid {
   /** Parcourt les éléments proches de (x, z) dans un rayon r. */
   forEachNear(
     x: number, z: number, r: number,
-    onLane: (s: LaneSegment) => void, onArea: (c: Circle) => void, onObstacle: (c: Circle) => void,
+    onLane: (s: LaneSegment) => void, onArea: (c: DrivableArea) => void, onObstacle: (c: Circle) => void,
   ): void {
     this.query++;
     const q = this.query;

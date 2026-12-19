@@ -99,6 +99,13 @@ export interface CarState {
   wheelSpin: number;
   /** Intensité du dernier choc 0..1, décroît (secousse caméra, son). */
   impact: number;
+  /** Altitude de la voiture (m) et vitesse verticale (m/s). */
+  y: number;
+  vy: number;
+  /** 1 en l'air (saut), 0 au sol. */
+  air: number;
+  /** Pente de la chaussée dans le sens de la voiture (montée positive, sans unité). */
+  grade: number;
 }
 
 export interface CarEntity {
@@ -106,7 +113,7 @@ export interface CarEntity {
   spec: CarSpec;
   state: CarState;
   /** Point de réapparition. */
-  spawn: { x: number; z: number; heading: number };
+  spawn: { x: number; z: number; heading: number; y: number };
 }
 
 /** Segment de l'axe d'une route : la chaussée s'étend à hw mètres de part et d'autre. */
@@ -116,6 +123,17 @@ export interface LaneSegment {
   bx: number;
   bz: number;
   hw: number;
+  /** Altitude de la chaussée aux deux extrémités. */
+  ya: number;
+  yb: number;
+}
+
+/** Zone roulable circulaire et plate (carrefour, aire de glisse) à l'altitude y. */
+export interface DrivableArea {
+  x: number;
+  z: number;
+  r: number;
+  y: number;
 }
 
 /** Cercle (zone roulable ou obstacle). */
@@ -132,7 +150,9 @@ export interface Circle {
  */
 export interface WorldCollision {
   lanes: LaneSegment[];
-  areas: Circle[];
+  areas: DrivableArea[];
   obstacles: Circle[];
   grid: CollisionGrid;
+  /** Altitude du terrain naturel (hors chaussées), pour les chutes hors route. */
+  terrain: (x: number, z: number) => number;
 }

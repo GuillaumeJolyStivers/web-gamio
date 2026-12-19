@@ -29,7 +29,7 @@ export class Simulation {
     this.cars.push({
       id: 0,
       spec: TEST_COUPE,
-      state: createCarState(sp.x, sp.z, sp.heading),
+      state: createCarState(sp.x, sp.z, sp.heading, sp.y),
       spawn: { ...sp },
     });
   }
@@ -54,7 +54,7 @@ export class Simulation {
    */
   resetOnRoad(car: CarEntity): void {
     const s = car.state;
-    const { road, index } = nearestRoadPoint(this.city, s.x, s.z);
+    const { road, index } = nearestRoadPoint(this.city, s.x, s.z, s.y);
     const r = this.city.roads[road];
     // Évite de réapparaître au milieu d'un carrefour : décale de quelques points.
     const n = r.points.length;
@@ -64,7 +64,7 @@ export class Simulation {
     if (fx * dsin(s.heading) + fz * dcos(s.heading) < 0) { fx = -fx; fz = -fz; }
     const lane = r.width * 0.22;
     // Droite du conducteur roulant vers (fx, fz) : (-fz, fx).
-    const fresh = createCarState(p.x - fz * lane, p.z + fx * lane, datan2(fx, fz));
+    const fresh = createCarState(p.x - fz * lane, p.z + fx * lane, datan2(fx, fz), r.heights[i]);
     fresh.nitro = s.nitro;
     fresh.driftScore = s.driftScore;
     fresh.ticks = s.ticks;

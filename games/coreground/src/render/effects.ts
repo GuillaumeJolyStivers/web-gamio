@@ -15,6 +15,8 @@ interface Particle {
   vx: number; vy: number; vz: number;
   size: number;
   grow: number;
+  /** Sol sur lequel la particule rebondit. */
+  floor: number;
 }
 
 const particleVertex = /* glsl */ `
@@ -55,7 +57,7 @@ export class ParticleSystem {
     this.size = new Float32Array(count);
     this.alpha = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      this.pool.push({ life: 0, maxLife: 1, x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0, size: 1, grow: 0 });
+      this.pool.push({ life: 0, maxLife: 1, x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0, size: 1, grow: 0, floor: 0 });
       this.pos[i * 3 + 1] = -100;
     }
     const g = new THREE.BufferGeometry();
@@ -81,8 +83,9 @@ export class ParticleSystem {
     this.material.uniforms.uScale.value = h * 0.9;
   }
 
-  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grow: number, life: number): void {
+  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grow: number, life: number, floor = 0): void {
     const p = this.pool[this.cursor];
+    p.floor = floor;
     this.cursor = (this.cursor + 1) % this.pool.length;
     p.x = x; p.y = y; p.z = z;
     p.vx = vx; p.vy = vy; p.vz = vz;
@@ -101,7 +104,7 @@ export class ParticleSystem {
       p.life -= dt;
       p.vx *= k; p.vy = p.vy * k - this.gravity * dt; p.vz *= k;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.y < 0.02 && this.gravity > 0) { p.y = 0.02; p.vy *= -0.3; }
+      if (p.y < p.floor + 0.02 && this.gravity > 0) { p.y = p.floor + 0.02; p.vy *= -0.3; }
       p.size += p.grow * dt;
       const t = Math.max(0, p.life / p.maxLife);
       this.pos[i * 3] = p.x;
@@ -147,12 +150,12 @@ export class SkidMarks {
   }
 
   /** Ajoute un segment de trace entre deux points au sol. */
-  add(ax: number, az: number, bx: number, bz: number, width: number): void {
+  add(ax: number, az: number, bx: number, bz: number, width: number, y = 0): void {
     const dx = bx - ax, dz = bz - az;
     const len = Math.hypot(dx, dz);
     if (len < 0.02 || len > 4) return;
     this.q.setFromAxisAngle(this.yAxis, Math.atan2(dx, dz));
-    this.p.set((ax + bx) / 2, 0.016, (az + bz) / 2);
+    this.p.set((ax + bx) / 2, y + 0.03, (az + bz) / 2);
     this.s.set(width, 1, len + 0.02);
     this.m.compose(this.p, this.q, this.s);
     this.mesh.setMatrixAt(this.cursor, this.m);

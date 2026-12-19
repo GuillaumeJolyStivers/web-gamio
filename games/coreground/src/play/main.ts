@@ -269,12 +269,15 @@ requestAnimationFrame(frame);
   roadAt: (name: string, f: number) => {
     const r = sim.city.roads.find((k) => k.name === name)!;
     const i = Math.min(r.points.length - 1, Math.floor(r.points.length * f));
-    return { ...r.points[i], tx: r.tangents[i].x, tz: r.tangents[i].z, width: r.width };
+    return { ...r.points[i], y: r.heights[i], tx: r.tangents[i].x, tz: r.tangents[i].z, width: r.width };
   },
   roadNames: () => sim.city.roads.map((r) => r.name),
   /** Place la voiture (tests automatisés uniquement). */
-  place: (x: number, z: number, heading: number) => {
-    Object.assign(sim.cars[0].state, { x, z, heading, vx: 0, vz: 0, yawRate: 0 });
+  place: (x: number, z: number, heading: number, y = 0, speed = 0) => {
+    Object.assign(sim.cars[0].state, {
+      x, z, heading, y, vy: 0, air: 0, yawRate: 0, drift: 0,
+      vx: Math.sin(heading) * speed, vz: Math.cos(heading) * speed,
+    });
     view.capturePrevious();
     view.chase.snap();
   },

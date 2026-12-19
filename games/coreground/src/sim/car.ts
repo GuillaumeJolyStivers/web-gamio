@@ -16,7 +16,7 @@ import {
   type CarEntity, type CarSpec, type CarState, type Circle, type InputFrame, type WorldCollision,
 } from './types';
 
-export function createCarState(x: number, z: number, heading: number): CarState {
+export function createCarState(x: number, z: number, heading: number, y = 0): CarState {
   return {
     x, z, heading,
     vx: 0, vz: 0, yawRate: 0, steer: 0,
@@ -25,6 +25,7 @@ export function createCarState(x: number, z: number, heading: number): CarState 
     nitro: 0.5, boost: 0,
     chainPoints: 0, chainTicks: 0, chainIdle: 0, driftScore: 0, lastChain: 0, lastChainTick: -9999, ticks: 0,
     wheelSpin: 0, impact: 0,
+    y, vy: 0, air: 0, grade: 0,
   };
 }
 
@@ -73,7 +74,11 @@ export function stepCar(car: CarEntity, input: InputFrame, world: WorldCollision
     }
   }
 
-  if (s.drift !== 0) {
+  if (s.air) {
+    // En l'air : la voiture garde sa vitesse et sa rotation (léger contrôle du lacet).
+    s.yawRate = s.yawRate * 0.98 - s.steer * 0.6 * DT;
+    s.heading = wrapAngle(s.heading + s.yawRate * DT);
+  } else if (s.drift !== 0) {
     stepDrift(s, spec, throttle, brake, handbrake, topSpeed, boostAccel, speed);
   } else {
     stepGrip(s, spec, throttle, brake, handbrake, topSpeed, boostAccel, vf0, vr0, fx, fz, rx, rz);
@@ -90,6 +95,7 @@ export function stepCar(car: CarEntity, input: InputFrame, world: WorldCollision
   s.impact = Math.max(0, s.impact - 2.5 * DT);
 
   updateGearbox(s, spec, vf, throttle);
+  updateVertical(s, world);
   collideCar(car, world);
   updateDriftChain(s, speed);
 
@@ -117,6 +123,8 @@ function stepGrip(
   if (handbrake) a -= sign(vf) * 5.5;
   // Résistances : roulement, air, frein moteur quand on lâche l'accélérateur.
   a -= sign(vf) * (0.35 + 0.00045 * vf * vf + (throttle === 0 ? 1.4 : 0));
+  // Pente : la gravité freine en montée et pousse en descente (atténuée, arcade).
+  a -= 9.8 * 0.7 * s.grade;
 
   const vfBefore = vf;
   vf += a * DT;
@@ -171,7 +179,7 @@ function stepDrift(
   const ratio = speed / topSpeed;
   let sp = speed;
   sp += ((spec.accel * 0.42 + boostAccel) * throttle * (1 - ratio * ratio)) * DT;
-  sp -= (0.5 + 2.0 * Math.abs(betaNew) + (handbrake ? 2.5 : 0) + brake * spec.brake * 0.5 + 0.00045 * sp * sp) * DT;
+  sp -= (0.5 + 2.0 * Math.abs(betaNew) + (handbrake ? 2.5 : 0) + brake * spec.brake * 0.5 + 0.00045 * sp * sp + 9.8 * 0.7 * s.grade) * DT;
   if (sp < 0) sp = 0;
 
   const c = dcos(dPsi), sn = dsin(dPsi);
@@ -250,6 +258,89 @@ function updateGearbox(s: CarState, spec: CarSpec, vf: number, throttle: number)
   s.rpm += (Math.max(target, idle) - s.rpm) * clamp(12 * DT, 0, 1);
 }
 
+// ---- Altitude : suivre la chaussée, décoller, retomber ----
+
+const GRAVITY = 20; // un peu plus que la réalité : des sauts nerveux
+const STEP_UP = 0.9; // marche maximale franchie vers le haut
+const MAX_DROP = 0.35; // chute maximale « collée » à la route en un tick
+
+/** Chaussée sous la voiture : la plus haute qui n'est pas au-dessus d'elle. */
+function surfaceUnder(world: WorldCollision, s: CarState): { h: number; grade: number } {
+  // Deux candidats : les tronçons dont la projection tombe dans leur longueur
+  // (altitude exacte) et, à défaut (extérieur d'un virage), les autres.
+  let best = -Infinity, grade = 0;
+  let loose = -Infinity, looseGrade = 0;
+  const fx = dsin(s.heading), fz = dcos(s.heading);
+  world.grid.forEachNear(s.x, s.z, 1,
+    (l) => {
+      const dx = l.bx - l.ax, dz = l.bz - l.az;
+      const len2 = dx * dx + dz * dz;
+      if (len2 <= 0) return;
+      const raw = ((s.x - l.ax) * dx + (s.z - l.az) * dz) / len2;
+      const t = clamp(raw, 0, 1);
+      const px = s.x - (l.ax + dx * t), pz = s.z - (l.az + dz * t);
+      if (px * px + pz * pz > l.hw * l.hw) return;
+      const h = l.ya + (l.yb - l.ya) * t;
+      if (h > s.y + STEP_UP) return;
+      const len = Math.sqrt(len2);
+      const g = ((l.yb - l.ya) / len) * ((dx * fx + dz * fz) / len);
+      if (raw >= 0 && raw <= 1) {
+        if (h > best) { best = h; grade = g; }
+      } else if (h > loose) {
+        loose = h; looseGrade = g;
+      }
+    },
+    (a) => {
+      const px = s.x - a.x, pz = s.z - a.z;
+      if (px * px + pz * pz > a.r * a.r) return;
+      // Carrefours et aires suivent le terrain (les aires y sont nivelées).
+      const h = world.terrain(s.x, s.z);
+      if (h > s.y + STEP_UP || h <= best) return;
+      best = h;
+      const e = 2;
+      grade = (world.terrain(s.x + fx * e, s.z + fz * e) - world.terrain(s.x - fx * e, s.z - fz * e)) / (2 * e);
+    },
+    () => {},
+  );
+  if (best === -Infinity && loose !== -Infinity) { best = loose; grade = looseGrade; }
+  if (best === -Infinity) {
+    best = world.terrain(s.x, s.z);
+    grade = 0;
+  }
+  return { h: best, grade };
+}
+
+function updateVertical(s: CarState, world: WorldCollision): void {
+  const sup = surfaceUnder(world, s);
+  if (!s.air) {
+    // Trajectoire balistique si la voiture quittait la route maintenant.
+    const ballistic = s.y + s.vy * DT - 0.5 * GRAVITY * DT * DT;
+    // Décolle si la route passe nettement sous cette trajectoire (sommet de bosse,
+    // fin de rampe) ou si elle chute brutalement.
+    if (sup.h < ballistic - 0.04 || sup.h < s.y - MAX_DROP) {
+      s.air = 1;
+    } else {
+      // Au sol : on suit la chaussée (les petites marches sont absorbées) ;
+      // la vitesse verticale vient de la pente, pas de l'écart d'altitude.
+      const speedF = s.vx * dsin(s.heading) + s.vz * dcos(s.heading);
+      s.y = sup.h;
+      s.grade = sup.grade;
+      s.vy = clamp(sup.grade * speedF, -20, 20);
+      return;
+    }
+  }
+  s.vy -= GRAVITY * DT;
+  s.y += s.vy * DT;
+  if (s.y <= sup.h) {
+    // Réception : choc selon la vitesse de chute.
+    s.impact = Math.max(s.impact, clamp((-s.vy - 5) / 14, 0, 1));
+    s.y = sup.h;
+    s.vy = 0;
+    s.air = 0;
+    s.grade = sup.grade;
+  }
+}
+
 // ---- Collisions ----
 // La caisse est approchée par trois cercles alignés sur son axe. Chaque cercle
 // doit rester dans la zone roulable (union des rubans de route et des zones
@@ -259,8 +350,10 @@ const RESTITUTION = 0.25;
 
 function collideCar(car: CarEntity, world: WorldCollision): void {
   const s = car.state;
+  if (s.air) return; // en l'air : aucune bordure ne retient la voiture
   const r = car.spec.halfWidth;
   const off = car.spec.halfLength - r;
+  const LEVEL = 2.2; // seules les chaussées à ce niveau (± 2,2 m) comptent
   for (let iter = 0; iter < 2; iter++) {
     const fx = dsin(s.heading), fz = dcos(s.heading);
     for (let k = -1; k <= 1; k++) {
@@ -274,6 +367,8 @@ function collideCar(car: CarEntity, world: WorldCollision): void {
           const len2 = dx * dx + dz * dz;
           let t = len2 > 0 ? ((cx - l.ax) * dx + (cz - l.az) * dz) / len2 : 0;
           t = clamp(t, 0, 1);
+          const yl = l.ya + (l.yb - l.ya) * t;
+          if (yl - s.y > LEVEL || s.y - yl > LEVEL) return;
           const px = cx - (l.ax + dx * t), pz = cz - (l.az + dz * t);
           const d = Math.sqrt(px * px + pz * pz);
           const pen = d - l.hw + r;
@@ -283,6 +378,8 @@ function collideCar(car: CarEntity, world: WorldCollision): void {
           }
         },
         (c) => {
+          const cy = world.terrain(cx, cz);
+          if (cy - s.y > LEVEL || s.y - cy > LEVEL) return;
           const px = cx - c.x, pz = cz - c.z;
           const d = Math.sqrt(px * px + pz * pz);
           const pen = d - c.r + r;
@@ -291,7 +388,7 @@ function collideCar(car: CarEntity, world: WorldCollision): void {
             if (d > 1e-9) { gx = px / d; gz = pz / d; } else { gx = 0; gz = 0; }
           }
         },
-        (c) => hitCircle(s, cx, cz, c, r),
+        (c) => { if (s.y < 1.5 + world.terrain(c.x, c.z)) hitCircle(s, cx, cz, c, r); },
       );
       if (best > 0 && best !== Infinity && (gx !== 0 || gz !== 0)) {
         pushBack(s, -gx, -gz, Math.min(best, 3));

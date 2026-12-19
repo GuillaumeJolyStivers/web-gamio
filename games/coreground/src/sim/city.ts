@@ -14,14 +14,14 @@
 
 import { CollisionGrid } from './collisionGrid';
 import { PI, createRng, datan2, dcos, dsin } from './dmath';
-import type { Circle, LaneSegment, WorldCollision } from './types';
+import type { Circle, DrivableArea, LaneSegment, WorldCollision } from './types';
 
 /** Largeur du trottoir entre la chaussée et les façades. */
 export const SIDEWALK = 5;
 /** Pas d'échantillonnage des routes (mètres). */
 export const STEP = 3;
 
-export type RoadKind = 'boulevard' | 'avenue' | 'street' | 'roundabout' | 'access';
+export type RoadKind = 'boulevard' | 'avenue' | 'street' | 'roundabout' | 'access' | 'highway';
 
 export interface Pt { x: number; z: number }
 
@@ -34,6 +34,8 @@ export interface Road {
   points: Pt[];
   /** Tangentes unitaires en chaque point. */
   tangents: Pt[];
+  /** Altitude de la chaussée en chaque point. */
+  heights: number[];
 }
 
 export interface Junction {
@@ -45,12 +47,14 @@ export interface Junction {
   links: { road: number; index: number }[];
   /** Feux tricolores (carrefours en T, pas le rond-point ni les accès). */
   signals: boolean;
+  /** Altitude du carrefour. */
+  y: number;
 }
 
-export type PadKind = 'drift' | 'island';
+export type PadKind = 'drift' | 'island' | 'belvedere';
 
-/** Zone circulaire : aire de glisse (roulable) ou îlot du rond-point (décor). */
-export interface Pad { x: number; z: number; r: number; kind: PadKind }
+/** Zone circulaire : aire de glisse et belvédère (roulables) ou îlot du rond-point (décor). */
+export interface Pad { x: number; z: number; r: number; kind: PadKind; y: number }
 
 export interface Lot {
   /** Centre, dimensions (w le long de la rue, d en profondeur), axe u (le long de la rue). */
@@ -71,6 +75,8 @@ export interface Prop {
   z: number;
   /** Orientation : (sin rot, cos rot) = vers la chaussée (lampadaire) ou vers les voitures qui arrivent (feu). */
   rot: number;
+  /** Altitude du pied. */
+  y: number;
   /** Groupe de phase des feux tricolores (0 ou 1). */
   group?: number;
 }
@@ -87,8 +93,12 @@ export interface CityLayout {
   /** Graphe routier : nœuds = carrefours, arêtes = portions de route entre deux carrefours. */
   edges: RoadEdge[];
   collision: WorldCollision;
-  spawn: { x: number; z: number; heading: number };
+  spawn: { x: number; z: number; heading: number; y: number };
   bounds: { x0: number; x1: number; z0: number; z1: number };
+  /** Altitude du terrain naturel. */
+  terrain: (x: number, z: number) => number;
+  /** Bosses de saut (centre, rayon, hauteur), pour la carte. */
+  bumps: { x: number; z: number; r: number; h: number }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -172,7 +182,7 @@ export function generateCity(seed: number): CityLayout {
   const roads: Road[] = [];
   const addRoad = (name: string, kind: RoadKind, width: number, ctrl: Pt[], closed = false): number => {
     const points = spline(ctrl, closed);
-    roads.push({ name, kind, width, closed, points, tangents: tangentsOf(points, closed) });
+    roads.push({ name, kind, width, closed, points, tangents: tangentsOf(points, closed), heights: [] });
     return roads.length - 1;
   };
   type Attach = { road: number; index: number; x: number; z: number };
@@ -232,7 +242,7 @@ export function generateCity(seed: number): CityLayout {
   const theatres = connector('Rue des Théâtres', nwFrom, [{ x: -240, z: 205 }, { x: -175, z: 160 }], nwTo);
 
   // ---- Aire de glisse (cercle roulable) et ses deux accès ----
-  const drift: Pad = { x: 225 + jit(10), z: -205 + jit(10), r: 40, kind: 'drift' };
+  const drift: Pad = { x: 225 + jit(10), z: -205 + jit(10), r: 40, kind: 'drift', y: 0 };
   const dEdge = (a: number): Pt => ({ x: drift.x + dcos(a) * (drift.r - 4), z: drift.z + dsin(a) * (drift.r - 4) });
   const accW = attachTo(south.road, { x: rb.x + 70, z: rb.z - 165 });
   const accessW = addRoad('Accès ouest de l\u2019aire de glisse', 'access', 14,
@@ -241,11 +251,38 @@ export function generateCity(seed: number): CityLayout {
   const accessE = addRoad('Accès est de l\u2019aire de glisse', 'access', 14,
     [{ x: accE.x, z: accE.z }, { x: (accE.x + drift.x + drift.r) / 2, z: (accE.z + drift.z) / 2 + 8 }, dEdge(0)]);
 
+  // ---- Voie Express : viaduc à 9 m qui traverse le quartier en diagonale ----
+  const hwFrom = ringNear({ x: -440, z: 70 });
+  const hwTo = ringNear({ x: 400, z: -175 });
+  const highway = addRoad('Voie Express', 'highway', 18, [
+    { x: hwFrom.x, z: hwFrom.z },
+    ...[{ x: -330, z: 98 }, { x: -200, z: 122 }, { x: -70, z: 70 }, { x: 60, z: -30 }, { x: 200, z: -105 }, { x: 305, z: -150 }]
+      .map((m) => ({ x: m.x + jit(8), z: m.z + jit(8) })),
+    { x: hwTo.x, z: hwTo.z },
+  ]);
+
+  // ---- Colline du nord-ouest : Montée du Belvédère ----
+  const belvedere: Pad = { x: -150 + jit(8), z: 262 + jit(8), r: 24, kind: 'belvedere', y: 0 };
+  const belFrom = attachTo(north.road, { x: rb.x - 52, z: rb.z + 268 });
+  const montee = addRoad('Montée du Belvédère', 'street', 13, [
+    { x: belFrom.x, z: belFrom.z }, { x: (belFrom.x + belvedere.x) / 2 + 6, z: belvedere.z + 30 }, { x: belvedere.x + belvedere.r - 4, z: belvedere.z + 4 },
+  ]);
+
+  // ---- Allée des Arcades : de la Rue des Lanternes à la Grande Avenue Nord ----
+  const arcFrom = attachTo(lanternes, { x: 238, z: 150 });
+  const arcTo = attachTo(north.road, { x: rb.x - 72, z: rb.z + 205 });
+  const arcades = connector('Allée des Arcades', arcFrom, [{ x: 150, z: 178 }, { x: 55, z: 205 }], arcTo);
+
+  // ---- Rue des Docks : de la Grande Avenue Sud à la Rue du Marché ----
+  const dockFrom = attachTo(south.road, { x: rb.x + 42, z: rb.z - 250 });
+  const dockTo = attachTo(marche, { x: -240, z: -160 });
+  const docks = connector('Rue des Docks', dockFrom, [{ x: -60, z: -285 }, { x: -170, z: -235 }], dockTo);
+
   // ---- Carrefours ----
   const junctions: Junction[] = [];
   const addJunction = (p: Pt, links: { road: number; index: number }[], signals: boolean) => {
     const maxHw = Math.max(...links.map((l) => roads[l.road].width / 2));
-    junctions.push({ x: p.x, z: p.z, r: maxHw + 4, links, signals });
+    junctions.push({ x: p.x, z: p.z, r: maxHw + 4, links, signals, y: 0 });
   };
   const endOf = (road: number) => ({ road, index: roads[road].points.length - 1 });
   const startOf = (road: number) => ({ road, index: 0 });
@@ -261,8 +298,94 @@ export function generateCity(seed: number): CityLayout {
   }
   addJunction({ x: accW.x, z: accW.z }, [startOf(accessW), { road: accW.road, index: accW.index }], false);
   addJunction({ x: accE.x, z: accE.z }, [startOf(accessE), { road: accE.road, index: accE.index }], false);
+  addJunction({ x: hwFrom.x, z: hwFrom.z }, [startOf(highway), { road: ring, index: hwFrom.index }], false);
+  addJunction({ x: hwTo.x, z: hwTo.z }, [endOf(highway), { road: ring, index: hwTo.index }], false);
+  addJunction({ x: belFrom.x, z: belFrom.z }, [startOf(montee), { road: north.road, index: belFrom.index }], true);
+  for (const [road, from, to] of [[arcades, arcFrom, arcTo], [docks, dockFrom, dockTo]] as const) {
+    addJunction({ x: from.x, z: from.z }, [startOf(road), { road: from.road, index: from.index }], true);
+    addJunction({ x: to.x, z: to.z }, [endOf(road), { road: to.road, index: to.index }], true);
+  }
 
-  const pads: Pad[] = [drift, { x: rb.x, z: rb.z, r: RB - 13 / 2 - 0.5, kind: 'island' }];
+  const pads: Pad[] = [drift, { x: rb.x, z: rb.z, r: RB - 13 / 2 - 0.5, kind: 'island', y: 0 }, belvedere];
+
+  // ---- Relief : collines douces (le centre et l'aire de glisse restent plats) ----
+  const bump = (d2: number, r: number) => (d2 < r * r ? sq(1 - d2 / (r * r)) : 0);
+  const hills = [
+    { x: -175 + jit(10), z: 255 + jit(10), r: 235, h: 20 },
+    { x: 310 + jit(10), z: 290 + jit(10), r: 170, h: 11 },
+    { x: -340 + jit(10), z: -300 + jit(10), r: 180, h: 8 },
+  ];
+  // Bosses de saut sur quelques routes, loin des carrefours.
+  const bumps: { x: number; z: number; r: number; h: number }[] = [];
+  const addBump = (road: number, f: number, h: number) => {
+    const r = roads[road];
+    const p = r.points[Math.floor(r.points.length * f)];
+    bumps.push({ x: p.x, z: p.z, r: 11, h });
+  };
+  addBump(west.road, 0.62, 1.5);
+  addBump(docks, 0.5, 1.6);
+  addBump(east.road, 0.78, 1.3);
+  const terrainRaw = (x: number, z: number): number => {
+    let h = 0;
+    for (const k of hills) h += k.h * bump(sq(x - k.x) + sq(z - k.z), k.r);
+    for (const k of bumps) h += k.h * bump(sq(x - k.x) + sq(z - k.z), k.r);
+    return h;
+  };
+  // Aires (glisse, belvédère, îlot) à plat : terrain nivelé, raccord doux de 18 m.
+  // Les carrefours, eux, suivent simplement le terrain (pas de marche).
+  const flats = pads.map((p) => ({ x: p.x, z: p.z, r: p.r + 2, y: terrainRaw(p.x, p.z) }));
+  const terrain = (x: number, z: number): number => {
+    let h = terrainRaw(x, z);
+    for (const f of flats) {
+      const d = Math.sqrt(sq(x - f.x) + sq(z - f.z));
+      if (d >= f.r + 18) continue;
+      const t = d <= f.r ? 0 : (d - f.r) / 18;
+      const w = t * t * (3 - 2 * t);
+      h = f.y + (h - f.y) * w;
+    }
+    return h;
+  };
+  // Altitude des routes : le terrain ; la Voie Express a un profil lissé, toujours
+  // au moins 6 m au-dessus du sol une fois en haut des rampes.
+  roads.forEach((r) => {
+    const n = r.points.length;
+    if (r.kind !== 'highway') {
+      r.heights = r.points.map((p) => terrain(p.x, p.z));
+      return;
+    }
+    const y0 = terrain(r.points[0].x, r.points[0].z), y1 = terrain(r.points[n - 1].x, r.points[n - 1].z);
+    const lift = r.points.map((_, i) => {
+      const s = Math.min(i, n - 1 - i) * STEP; // distance au bout le plus proche
+      const t = s >= 150 ? 1 : s / 150;
+      return t * t * (3 - 2 * t);
+    });
+    const floor = r.points.map((p, i) => terrain(p.x, p.z) + 7 * lift[i]);
+    // Enveloppe haute du terrain (fenêtre de ±36 m), puis lissage : un tablier sans bosses.
+    let hs = r.points.map((_, i) => {
+      let m = y0 + ((y1 - y0) * i) / (n - 1) + 9 * lift[i];
+      if (lift[i] < 0.999) return m; // rampes : profil simple
+      for (let k = -12; k <= 12; k++) {
+        const j = i + k;
+        if (j >= 0 && j < n && lift[j] >= 0.999) m = Math.max(m, floor[j]);
+      }
+      return i === 0 ? y0 : i === n - 1 ? y1 : m;
+    });
+    for (let pass = 0; pass < 6; pass++) {
+      hs = hs.map((v, i) => {
+        if (i < 1 || i > n - 2) return v;
+        let sum = 0, cnt = 0;
+        for (let k = -6; k <= 6; k++) {
+          const j = Math.max(0, Math.min(n - 1, i + k));
+          sum += hs[j];
+          cnt++;
+        }
+        return sum / cnt;
+      });
+    }
+    r.heights = hs;
+  });
+  for (const j of junctions) j.y = terrain(j.x, j.z);
+  for (const p of pads) p.y = terrain(p.x, p.z);
 
   // ---- Zone roulable ----
   const lanes: LaneSegment[] = [];
@@ -271,12 +394,12 @@ export function generateCity(seed: number): CityLayout {
     const segs = r.closed ? n : n - 1;
     for (let i = 0; i < segs; i++) {
       const a = r.points[i], b = r.points[(i + 1) % n];
-      lanes.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, hw: r.width / 2 });
+      lanes.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, hw: r.width / 2, ya: r.heights[i], yb: r.heights[(i + 1) % n] });
     }
   });
-  const areas: Circle[] = [
-    ...junctions.map((j) => ({ x: j.x, z: j.z, r: j.r })),
-    { x: drift.x, z: drift.z, r: drift.r },
+  const areas: DrivableArea[] = [
+    ...junctions.map((j) => ({ x: j.x, z: j.z, r: j.r, y: j.y })),
+    ...pads.filter((p) => p.kind !== 'island').map((p) => ({ x: p.x, z: p.z, r: p.r, y: p.y })),
   ];
   /** Distance signée au bord de la chaussée (négative sur la route). */
   const edgeDist = (x: number, z: number): number => {
@@ -359,7 +482,7 @@ export function generateCity(seed: number): CityLayout {
 
   // Façades le long des rues, des deux côtés : elles suivent les courbes.
   roads.forEach((r) => {
-    if (r.kind === 'roundabout') return;
+    if (r.kind === 'roundabout' || r.kind === 'highway') return;
     const hw = r.width / 2;
     const n = r.points.length;
     for (const side of [-1, 1]) {
@@ -409,29 +532,38 @@ export function generateCity(seed: number): CityLayout {
       for (let i = side > 0 ? 4 : 4 + Math.floor(every / 2); i < n - 3; i += every) {
         const p = r.points[i], t = r.tangents[i];
         const vx = -t.z * side, vz = t.x * side; // vers l'extérieur de la route
-        const lx = p.x + vx * (hw + 1.0), lz = p.z + vz * (hw + 1.0);
-        if (nearJunction(lx, lz, 6) || edgeDist(lx, lz) < 0.6) continue;
-        props.push({ kind: 'lamp', x: lx, z: lz, rot: datan2(-vx, -vz) });
+        // Sur le viaduc, les lampadaires sont fixés sur le parapet.
+        const off = r.kind === 'highway' ? hw - 0.3 : hw + 1.0;
+        const lx = p.x + vx * off, lz = p.z + vz * off;
+        if (nearJunction(lx, lz, 6) || (r.kind !== 'highway' && edgeDist(lx, lz) < 0.6)) continue;
+        props.push({ kind: 'lamp', x: lx, z: lz, rot: datan2(-vx, -vz), y: r.heights[i] });
         if (tree) {
           const k = Math.min(n - 1, i + Math.floor(every / 2));
           const q = r.points[k], u = r.tangents[k];
           const tx = q.x - u.z * side * (hw + 2.6), tz = q.z + u.x * side * (hw + 2.6);
-          if (!nearJunction(tx, tz, 6) && edgeDist(tx, tz) > 2) props.push({ kind: 'tree', x: tx, z: tz, rot: 0 });
+          if (!nearJunction(tx, tz, 6) && edgeDist(tx, tz) > 2) props.push({ kind: 'tree', x: tx, z: tz, rot: 0, y: terrain(tx, tz) });
         }
       }
     }
   });
   // Îlot du rond-point : fontaine et couronne d'arbres.
   const island = pads[1];
-  props.push({ kind: 'fountain', x: island.x, z: island.z, rot: 0 });
+  props.push({ kind: 'fountain', x: island.x, z: island.z, rot: 0, y: island.y });
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * PI * 2;
-    props.push({ kind: 'tree', x: island.x + dcos(a) * (island.r - 4), z: island.z + dsin(a) * (island.r - 4), rot: a });
+    props.push({ kind: 'tree', x: island.x + dcos(a) * (island.r - 4), z: island.z + dsin(a) * (island.r - 4), rot: a, y: island.y });
+  }
+  // Belvédère : lampadaires en couronne.
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * PI * 2 + 0.3;
+    const lx = belvedere.x + dcos(a) * (belvedere.r + 1), lz = belvedere.z + dsin(a) * (belvedere.r + 1);
+    if (edgeDist(lx, lz) < 0.6) continue;
+    props.push({ kind: 'lamp', x: lx, z: lz, rot: datan2(belvedere.x - lx, belvedere.z - lz), y: belvedere.y });
   }
   // Aire de glisse : petit cercle de plots au centre (on glisse autour).
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * PI * 2;
-    props.push({ kind: 'cone', x: drift.x + dcos(a) * 6, z: drift.z + dsin(a) * 6, rot: 0 });
+    props.push({ kind: 'cone', x: drift.x + dcos(a) * 6, z: drift.z + dsin(a) * 6, rot: 0, y: drift.y });
   }
   // Feux tricolores : sur chaque branche d'un carrefour équipé, à droite des voitures qui arrivent.
   junctions.forEach((j) => {
@@ -451,7 +583,7 @@ export function generateCity(seed: number): CityLayout {
         const dx = t.x * dir, dz = t.z * dir;
         // Droite d'un conducteur roulant vers (-dx, -dz) : (dz, -dx).
         const rx = dz, rz = -dx;
-        props.push({ kind: 'signal', x: p.x + rx * (hw + 1.3), z: p.z + rz * (hw + 1.3), rot: datan2(dx, dz), group: li % 2 });
+        props.push({ kind: 'signal', x: p.x + rx * (hw + 1.3), z: p.z + rz * (hw + 1.3), rot: datan2(dx, dz), y: r.heights[idx], group: li % 2 });
       }
     });
   });
@@ -481,7 +613,7 @@ export function generateCity(seed: number): CityLayout {
   const hx = -st.x, hz = -st.z; // sens de marche (vers le début de la route)
   const lane = sr.width * 0.22;
   // Droite du conducteur roulant vers (hx, hz) : (-hz, hx).
-  const spawn = { x: sp.x - hz * lane, z: sp.z + hx * lane, heading: datan2(hx, hz) };
+  const spawn = { x: sp.x - hz * lane, z: sp.z + hx * lane, heading: datan2(hx, hz), y: sr.heights[si] };
 
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const r of roads) for (const p of r.points) {
@@ -493,17 +625,18 @@ export function generateCity(seed: number): CityLayout {
 
   return {
     seed, roads, junctions, pads, lots, props, edges,
-    collision: { lanes, areas, obstacles, grid },
+    collision: { lanes, areas, obstacles, grid, terrain },
+    terrain, bumps,
     spawn, bounds: { x0, x1, z0, z1 },
   };
 }
 
-/** Point de route le plus proche (pour la remise en piste). */
-export function nearestRoadPoint(city: CityLayout, x: number, z: number): { road: number; index: number } {
+/** Point de route le plus proche, en tenant compte de l'altitude (viaduc / rue dessous). */
+export function nearestRoadPoint(city: CityLayout, x: number, z: number, y: number): { road: number; index: number } {
   let best = Infinity, road = 0, index = 0;
   city.roads.forEach((r, ri) => {
     r.points.forEach((p, i) => {
-      const d = sq(p.x - x) + sq(p.z - z);
+      const d = sq(p.x - x) + sq(p.z - z) + sq((r.heights[i] - y) * 4);
       if (d < best) { best = d; road = ri; index = i; }
     });
   });
