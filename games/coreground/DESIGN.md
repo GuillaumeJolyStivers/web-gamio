@@ -1,0 +1,52 @@
+# Coreground — cahier des charges
+
+Décisions prises avec l'utilisateur le 19/12/2026. Elles priment sur les choix par défaut.
+
+## Pitch
+
+Jeu de street-racing en **monde ouvert** dans une ville fictive découpée en quartiers.
+On y conduit des voitures entièrement customisables, avec la direction artistique des
+jeux PS2 / Xbox / Dreamcast / GameCube revisitée façon **remaster moderne**.
+
+## Décisions
+
+| Sujet | Choix |
+|---|---|
+| Nom | **Coreground** (slug `coreground`) |
+| Monde | Ville fictive en **plusieurs quartiers** aux ambiances distinctes (par ex. centre-ville néon, port, zone industrielle, route de montagne) |
+| Conduite | **Arcade glisse** : drift facile, nitro, forte sensation de vitesse |
+| Customisation | **Tout** : visuel carrosserie (peinture, kits, ailerons, jantes, néons, vitres), **vinyles et stickers** avec éditeur simple, **performances** (moteur, turbo, nitro, suspension, pneus, boîte) et **réglages fins** (hauteur, carrossage, rapports, freinage) |
+| Modes | Courses de rue (circuit, sprint), drift et défis (radars, sauts), **police et poursuites**, **carrière** (réputation, argent, rivaux, boss de quartier) |
+| Voitures | Fictives, aucune marque réelle. Inspirées des années **60, 70, 80, 90, 2000 et 2010**, plus des **revisites néo-rétro** |
+| Contrôles | **Clavier**, **manette** (API Gamepad, gâchettes analogiques) et **mobile tactile** |
+| Rendu | **Remaster moderne** : formes low-poly et textures de l'époque, mais éclairage PBR, ombres dynamiques, reflets, bloom, flou de vitesse. Préréglages de qualité (le mobile doit rester jouable) |
+| Audio | **Musique générée** en direct (WebAudio, électro / breakbeat) et sons synthétisés (moteur selon le régime, crissements, nitro, sirènes). Aucun fichier audio lourd |
+| Multijoueur | Solo d'abord, mais **architecture prête pour du multijoueur en ligne plus tard** (pair-à-pair WebRTC) : simulation déterministe et séparée du rendu, état des voitures sérialisable |
+
+## Version 1 (premier jouable)
+
+- **Un quartier complet** explorable.
+- 3 ou 4 voitures d'époques différentes.
+- Garage : peinture, jantes, quelques kits, néons, et les principales améliorations de performances.
+- Quelques courses (circuit et sprint) et épreuves de drift.
+- Sauvegarde locale (`localStorage`, préfixe `web-gamio:coreground:`).
+
+Ensuite, dans cet ordre conseillé : autres quartiers, vinyles et éditeur, réglages fins,
+police et poursuites, carrière, puis multijoueur.
+
+## Technique
+
+- Tier 3 : **Three.js + Vite + TypeScript**, en partant du gabarit
+  `.claude/skills/game-forge/modules/threejs-gameplay-systems/assets/threejs-vite-game/`.
+  Dans `game.json`, passer `build` à `"vite"` (`base: './'`).
+- Modules `game-forge` utiles : `threejs-game-director`, `threejs-gameplay-systems`,
+  `threejs-aaa-graphics-builder`, `camera-systems`, `game-feel`, `procedural-gen`
+  (génération de la ville), `game-ai` (pilotes, police), `save-systems`,
+  `performance-optimization`, `threejs-qa-release`.
+- Budget : moins de 20 Mo pour le jeu. Voitures et ville modélisées en code
+  (géométries procédurales), sans gros fichiers.
+
+## Originalité
+
+Aucune reprise de jeux existants : ni noms, ni voitures sous licence, ni villes, ni
+interfaces, ni musiques reconnaissables. Coreground s'inspire d'une **époque**, pas d'un jeu.
