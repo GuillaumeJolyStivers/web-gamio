@@ -62,50 +62,6 @@ export function asphaltTextures(): { map: THREE.Texture; roughness: THREE.Textur
   return { map: toTexture(c, true, 24), roughness: toTexture(rc, false, 24) };
 }
 
-/** Béton des murets : bandes jaunes et noires en haut. */
-export function barrierTexture(): THREE.Texture {
-  const [c, g] = canvas(256, 64);
-  g.fillStyle = '#8d8c88';
-  g.fillRect(0, 0, 256, 64);
-  const rnd = createRng(5);
-  for (let i = 0; i < 900; i++) {
-    const v = 110 + rnd() * 60;
-    g.fillStyle = `rgba(${v},${v},${v - 6},0.35)`;
-    g.fillRect(rnd() * 256, rnd() * 64, 2, 2);
-  }
-  for (let x = -32; x < 256; x += 32) {
-    g.fillStyle = '#e8b51a';
-    g.beginPath();
-    g.moveTo(x, 0); g.lineTo(x + 16, 0); g.lineTo(x + 32, 14); g.lineTo(x + 16, 14);
-    g.fill();
-  }
-  g.fillStyle = '#16161a';
-  g.fillRect(0, 14, 256, 3);
-  return toTexture(c, true);
-}
-
-/** Façades : fenêtres allumées au hasard (texture émissive). */
-export function windowsTexture(seed: number): THREE.Texture {
-  const [c, g] = canvas(128, 256);
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, 128, 256);
-  const rnd = createRng(seed);
-  const tints = ['#ffd38a', '#ffe9c4', '#9fd8ff', '#ff9ccf', '#c8f0ff'];
-  for (let y = 6; y < 256; y += 16) {
-    for (let x = 6; x < 128; x += 14) {
-      if (rnd() < 0.36) {
-        g.fillStyle = tints[(rnd() * tints.length) | 0];
-        g.globalAlpha = 0.45 + rnd() * 0.55;
-        g.fillRect(x, y, 8, 9);
-      }
-    }
-  }
-  g.globalAlpha = 1;
-  const t = toTexture(c, true);
-  t.repeat.set(1, 1);
-  return t;
-}
-
 /** Enseigne au néon : texte lumineux sur fond transparent. */
 export function neonSignTexture(text: string, color: string): THREE.Texture {
   const [c, g] = canvas(512, 128);
@@ -135,6 +91,210 @@ export function glowTexture(): THREE.Texture {
   grd.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grd;
   g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ---------------------------------------------------------------------------
+// Façades d'immeubles « PS2 » : une tuile de 9 m x 36 m (10 étages) en 256 x 1024.
+// Couleur (avec fenêtres éteintes et allumées) + carte émissive (fenêtres allumées).
+
+export type FacadeStyle = 'office' | 'brick' | 'concrete';
+
+export function facadeTextures(style: FacadeStyle, seed: number): { map: THREE.Texture; emissive: THREE.Texture } {
+  const W = 256, H = 1024;
+  const [c, g] = canvas(W, H);
+  const [ec, eg] = canvas(W, H);
+  const rnd = createRng(seed);
+  eg.fillStyle = '#000';
+  eg.fillRect(0, 0, W, H);
+
+  const wall = { office: '#2a3039', brick: '#5b3128', concrete: '#6a655c' }[style];
+  g.fillStyle = wall;
+  g.fillRect(0, 0, W, H);
+  // Grain et coulures (salissures verticales).
+  for (let i = 0; i < 2600; i++) {
+    const v = (rnd() - 0.5) * 30;
+    g.fillStyle = `rgba(${128 + v},${128 + v},${128 + v},0.06)`;
+    g.fillRect(rnd() * W, rnd() * H, 2, 2);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * W;
+    const grd = g.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, 'rgba(0,0,0,0)');
+    grd.addColorStop(1, 'rgba(0,0,0,0.18)');
+    g.fillStyle = grd;
+    g.fillRect(x, 0, 2 + rnd() * 5, H);
+  }
+  if (style === 'brick') {
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let y = 0; y < H; y += 6) {
+      g.fillRect(0, y, W, 1);
+      for (let x = (y / 6) % 2 ? 0 : 7; x < W; x += 14) g.fillRect(x, y, 1, 6);
+    }
+  }
+
+  const floorH = H / 10;
+  const bays = 3;
+  const bayW = W / bays;
+  for (let f = 0; f < 10; f++) {
+    const y0 = f * floorH;
+    // Bandeau d'étage.
+    g.fillStyle = style === 'office' ? '#3b424d' : style === 'brick' ? '#7d756a' : '#857f73';
+    g.fillRect(0, y0 + floorH - 8, W, 8);
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillRect(0, y0 + floorH, W, 2);
+    for (let b = 0; b < bays; b++) {
+      let wx: number, wy: number, ww: number, wh: number;
+      if (style === 'office') { ww = bayW - 10; wh = floorH - 34; wx = b * bayW + 5; wy = y0 + 14; }
+      else if (style === 'brick') { ww = 40; wh = 56; wx = b * bayW + (bayW - ww) / 2; wy = y0 + 22; }
+      else { ww = 54; wh = 60; wx = b * bayW + (bayW - ww) / 2; wy = y0 + 18; }
+      // Encadrement.
+      g.fillStyle = style === 'brick' ? '#cfc8bb' : '#1a1d22';
+      g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      const lit = rnd() < 0.32;
+      if (lit) {
+        const warm = rnd() < 0.75;
+        const draw = (ctx: CanvasRenderingContext2D, k: number) => {
+          const grd = ctx.createLinearGradient(0, wy, 0, wy + wh);
+          grd.addColorStop(0, warm ? `rgba(255,214,150,${k})` : `rgba(200,230,255,${k})`);
+          grd.addColorStop(1, warm ? `rgba(230,150,80,${k})` : `rgba(120,170,230,${k})`);
+          ctx.fillStyle = grd;
+          ctx.fillRect(wx, wy, ww, wh);
+          // Stores ou rideaux.
+          ctx.fillStyle = `rgba(40,25,15,${0.35 * k})`;
+          if (rnd() < 0.5) for (let yy = wy + 3; yy < wy + wh; yy += 5) ctx.fillRect(wx, yy, ww, 1.5);
+          else { ctx.fillRect(wx, wy, ww * 0.22, wh); ctx.fillRect(wx + ww * 0.78, wy, ww * 0.22, wh); }
+        };
+        draw(g, 1);
+        draw(eg, 1);
+      } else {
+        const grd = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
+        grd.addColorStop(0, '#1a2236');
+        grd.addColorStop(0.5, '#0c111c');
+        grd.addColorStop(1, '#141b2b');
+        g.fillStyle = grd;
+        g.fillRect(wx, wy, ww, wh);
+        g.fillStyle = 'rgba(150,170,210,0.10)';
+        g.beginPath();
+        g.moveTo(wx, wy + wh * 0.6); g.lineTo(wx + ww * 0.5, wy); g.lineTo(wx + ww * 0.7, wy); g.lineTo(wx, wy + wh);
+        g.fill();
+      }
+      // Meneaux.
+      g.fillStyle = style === 'brick' ? '#cfc8bb' : '#1a1d22';
+      g.fillRect(wx + ww / 2 - 1, wy, 2, wh);
+      if (style === 'office') g.fillRect(wx, wy + wh * 0.3, ww, 2);
+      // Appui de fenêtre et climatiseur occasionnel.
+      if (style !== 'office') {
+        g.fillStyle = 'rgba(210,205,195,0.8)';
+        g.fillRect(wx - 5, wy + wh + 3, ww + 10, 4);
+        if (rnd() < 0.18) {
+          g.fillStyle = '#9da0a4';
+          g.fillRect(wx + 6, wy + wh + 8, 24, 14);
+          g.fillStyle = '#5d6064';
+          for (let k = 0; k < 4; k++) g.fillRect(wx + 8 + k * 5, wy + wh + 10, 2, 10);
+        }
+      }
+    }
+  }
+  const map = toTexture(c, true);
+  map.repeat.set(1, 1);
+  const emissive = toTexture(ec, true);
+  emissive.repeat.set(1, 1);
+  return { map, emissive };
+}
+
+/** Béton des murets profilés : u = hauteur (0..1 m), v = longueur (4 m par tuile). */
+export function jerseyTexture(): THREE.Texture {
+  const [c, g] = canvas(128, 512);
+  const rnd = createRng(9);
+  g.fillStyle = '#8c8a85';
+  g.fillRect(0, 0, 128, 512);
+  for (let i = 0; i < 2200; i++) {
+    const v = 100 + rnd() * 70;
+    g.fillStyle = `rgba(${v},${v},${v - 5},0.3)`;
+    g.fillRect(rnd() * 128, rnd() * 512, 2, 2);
+  }
+  // Pied sali (u faible = bas du muret, à gauche du canvas).
+  const grd = g.createLinearGradient(0, 0, 40, 0);
+  grd.addColorStop(0, 'rgba(20,18,15,0.7)');
+  grd.addColorStop(1, 'rgba(20,18,15,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 40, 512);
+  // Bande de signalisation jaune et noire en haut du muret.
+  g.save();
+  g.beginPath();
+  g.rect(86, 0, 14, 512);
+  g.clip();
+  g.fillStyle = '#e0ae18';
+  g.fillRect(86, 0, 14, 512);
+  g.fillStyle = '#121214';
+  for (let y = -20; y < 540; y += 28) {
+    g.beginPath();
+    g.moveTo(86, y); g.lineTo(100, y + 14); g.lineTo(100, y + 28); g.lineTo(86, y + 14);
+    g.fill();
+  }
+  g.restore();
+  // Joint entre deux éléments.
+  g.fillStyle = 'rgba(0,0,0,0.6)';
+  g.fillRect(0, 0, 128, 3);
+  const t = toTexture(c, true);
+  t.repeat.set(1, 0.25);
+  return t;
+}
+
+/** Feuillage pour arbres et haies en plans croisés (avec transparence). */
+export function foliageTexture(seed: number, opaque = false): THREE.Texture {
+  const [c, g] = canvas(256, 256);
+  const rnd = createRng(seed);
+  g.clearRect(0, 0, 256, 256);
+  if (opaque) {
+    // Haie : fond de feuillage sombre, sans tronc.
+    g.fillStyle = '#1c3220';
+    g.fillRect(0, 0, 256, 256);
+  } else {
+    g.fillStyle = '#3a2a1e';
+    g.fillRect(122, 150, 12, 106);
+  }
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * Math.PI * 2, r = rnd() * 80;
+    const x = opaque ? rnd() * 256 : 128 + Math.cos(a) * r;
+    const y = opaque ? rnd() * 256 : 100 + Math.sin(a) * r * 0.8;
+    const s = 14 + rnd() * 18;
+    const v = rnd();
+    g.fillStyle = `rgb(${20 + v * 25},${55 + v * 50},${28 + v * 25})`;
+    g.beginPath();
+    g.arc(x, y, s, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Dégradé vertical pour les cônes de lumière (opaque en haut, nul au sol). */
+export function beamTexture(): THREE.Texture {
+  const [c, g] = canvas(4, 128);
+  const grd = g.createLinearGradient(0, 0, 0, 128);
+  grd.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grd.addColorStop(0.5, 'rgba(255,255,255,0.25)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 4, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Cône de signalisation : orange avec bandes réfléchissantes. */
+export function coneTexture(): THREE.Texture {
+  const [c, g] = canvas(64, 128);
+  g.fillStyle = '#ff5414';
+  g.fillRect(0, 0, 64, 128);
+  g.fillStyle = '#f2f2f2';
+  g.fillRect(0, 30, 64, 16);
+  g.fillRect(0, 62, 64, 12);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

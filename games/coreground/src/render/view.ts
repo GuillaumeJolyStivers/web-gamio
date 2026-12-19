@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import type { Simulation } from '../sim/simulation';
 import type { CarState } from '../sim/types';
 import { buildArena, buildNightEnvironment } from './arena';
+import { PostFX } from './post';
+import { WetRoad } from './wetRoad';
 import { ChaseCamera } from './chaseCamera';
 import { createCarVisual, type CarVisual } from './carMesh';
 
@@ -13,13 +15,17 @@ export interface QualitySettings {
   maxPixelRatio: number;
   shadowMapSize: number;
   antialias: boolean;
+  /** Halo lumineux (bloom) et vignettage. */
+  bloom: boolean;
+  /** Reflets de la chaussée mouillée (second rendu de la scène). */
+  reflections: boolean;
 }
 
 export function defaultQuality(): QualitySettings {
   const coarse = matchMedia('(pointer: coarse)').matches;
   return coarse
-    ? { maxPixelRatio: 1.5, shadowMapSize: 1024, antialias: false }
-    : { maxPixelRatio: 2, shadowMapSize: 2048, antialias: true };
+    ? { maxPixelRatio: 1.5, shadowMapSize: 1024, antialias: false, bloom: true, reflections: false }
+    : { maxPixelRatio: 2, shadowMapSize: 2048, antialias: true, bloom: true, reflections: true };
 }
 
 function lerpAngle(a: number, b: number, t: number): number {
@@ -38,9 +44,18 @@ export class GameView {
   private readonly cars: CarVisual[] = [];
   private readonly prev: CarState[] = [];
   private readonly brakeLevel: number[] = [];
+  private readonly post: PostFX | null;
+  private readonly wet: WetRoad | null;
   /** Vrai sur l'écran titre : la caméra tourne autour de la voiture. */
   showcase = true;
   private showcaseAngle = 0.6;
+  /** Réglage de l'orbite de l'écran titre (tests et captures). */
+  orbit = { radius: 9.5, height: 2.6, speed: 0.18 };
+
+  /** Place la caméra de l'écran titre à un angle donné (tests, vignette). */
+  setShowcaseAngle(angle: number): void {
+    this.showcaseAngle = angle;
+  }
 
   constructor(canvas: HTMLCanvasElement, private readonly sim: Simulation, quality: QualitySettings) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.antialias, powerPreference: 'high-performance' });
@@ -51,9 +66,9 @@ export class GameView {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    const fogColor = new THREE.Color('#0b0d1c');
+    const fogColor = new THREE.Color('#191630');
     this.scene.background = fogColor;
-    this.scene.fog = new THREE.FogExp2(fogColor, 0.0065);
+    this.scene.fog = new THREE.FogExp2(fogColor, 0.0058);
     this.scene.environment = buildNightEnvironment(this.renderer);
     this.scene.environmentIntensity = 0.55;
 
@@ -70,7 +85,11 @@ export class GameView {
     this.moon.shadow.normalBias = 0.03;
     this.scene.add(this.moon, this.moon.target);
 
-    this.scene.add(buildArena(sim.arena));
+    const arena = buildArena(sim.arena);
+    this.scene.add(arena.group);
+    this.wet = quality.reflections ? new WetRoad(arena.asphaltRoughness) : null;
+    if (this.wet) this.scene.add(this.wet.mesh);
+    this.post = quality.bloom ? new PostFX(this.renderer, this.scene, this.camera, quality.maxPixelRatio, 0.5) : null;
 
     for (const car of sim.cars) {
       const vis = createCarVisual('#19c7d8');
@@ -96,6 +115,8 @@ export class GameView {
     // Écran vertical (mobile) : on élargit le champ pour voir la route.
     this.chase.portrait = h > w;
     this.camera.updateProjectionMatrix();
+    this.post?.resize();
+    this.wet?.resize();
   }
 
   /**
@@ -132,11 +153,11 @@ export class GameView {
     const player = this.cars[0].root;
     const ps = this.sim.cars[0].state;
     if (this.showcase) {
-      this.showcaseAngle += dt * 0.18;
-      const r = 9.5;
+      this.showcaseAngle += dt * this.orbit.speed;
+      const r = this.orbit.radius;
       this.camera.position.set(
         player.position.x + Math.sin(this.showcaseAngle) * r,
-        2.6,
+        this.orbit.height,
         player.position.z + Math.cos(this.showcaseAngle) * r,
       );
       this.camera.fov = this.chase.portrait ? 72 : 50;
@@ -150,6 +171,7 @@ export class GameView {
     this.moon.position.set(player.position.x + 30, 60, player.position.z - 20);
     this.moon.target.position.copy(player.position);
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.post) this.post.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 }

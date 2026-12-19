@@ -183,4 +183,5 @@ requestAnimationFrame(frame);
   get tick() { return sim.tick; },
   car: () => ({ ...sim.cars[0].state }),
   snapshot: () => sim.snapshot(),
+  view,
 };

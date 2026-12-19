@@ -51,6 +51,15 @@ police et poursuites, carrière, puis multijoueur.
 Aucune reprise de jeux existants : ni noms, ni voitures sous licence, ni villes, ni
 interfaces, ni musiques reconnaissables. Coreground s'inspire d'une **époque**, pas d'un jeu.
 
+## Direction graphique (précisée le 19/12/2026)
+
+L'utilisateur a refusé le rendu low-poly à facettes. Cible : **modèles « type PS2 »**,
+lisses et détaillés (carrosseries arrondies d'environ 15 000 triangles, détails peints
+dans les textures comme à l'époque : vitres, joints, calandres, façades), avec un
+éclairage moderne : reflets de chaussée mouillée, halos (bloom), cônes de lumière.
+Les carrosseries sont générées par `src/render/car/` à partir d'un jeu de paramètres
+(`design.ts`) : chaque voiture fictive sera un nouveau jeu de paramètres.
+
 ## Avancement de la version 1
 
 Choix validés le 19/12/2026 : premier quartier = **centre-ville néon, de nuit permanente**,
