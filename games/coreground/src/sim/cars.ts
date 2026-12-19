@@ -108,9 +108,9 @@ export function carById(id: string): CarEntry {
 export function carRatings(spec: CarSpec): { speed: number; accel: number; grip: number; drift: number } {
   const n = (v: number, lo: number, hi: number) => Math.max(0.08, Math.min(1, (v - lo) / (hi - lo)));
   return {
-    speed: n(spec.topSpeed, 50, 72),
-    accel: n(spec.accel + spec.nitroAccel * 0.3, 10, 13.5),
-    grip: n(spec.grip + spec.maxSteer * 6, 12, 18),
+    speed: n(spec.topSpeed, 50, 80),
+    accel: n(spec.accel + spec.nitroAccel * 0.3, 10, 16.5),
+    grip: n(spec.grip + spec.maxSteer * 6, 12, 21),
     drift: n(spec.driftMaxAngle * 10 + spec.driftTurn * 3 - spec.grip * 0.25, 6.5, 9.5),
   };
 }

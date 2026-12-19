@@ -34,6 +34,7 @@
     <div class="scores">
       <div><span>Glisse</span><b id="driftTotal">0</b></div>
       <div><span>Record chaîne</span><b id="bestChain">0</b></div>
+      <div><span>Crédits</span><b id="hudMoney">0</b></div>
     </div>
     <div id="chain" class="chain" hidden>
       <span id="chainMult" class="mult">x1</span>
@@ -58,28 +59,14 @@
 
   <section id="title" class="overlay">
     <div class="panel">
-      <p class="kicker">Prototype · étape 5</p>
+      <p class="kicker">Prototype · étape 6</p>
       <h1>CORE<span>GROUND</span></h1>
-      <p class="sub">Centre-ville, la nuit. Choisis ta voiture, roule librement ou lance une épreuve : courses contre trois pilotes, sprints et défis de glisse.</p>
-      <div class="garage" aria-label="Choix de la voiture">
-        <button id="carPrev" class="arrow" type="button" aria-label="Voiture précédente">◀</button>
-        <div class="carcard">
-          <p id="carEra" class="era"></p>
-          <h2 id="carName" class="carname"></h2>
-          <p id="carBlurb" class="blurb"></p>
-          <div class="stats">
-            <span>Vitesse</span><div class="bar"><i id="stSpeed"></i></div>
-            <span>Accélération</span><div class="bar"><i id="stAccel"></i></div>
-            <span>Tenue de route</span><div class="bar"><i id="stGrip"></i></div>
-            <span>Glisse</span><div class="bar"><i id="stDrift"></i></div>
-          </div>
-          <p id="carCount" class="count"></p>
-        </div>
-        <button id="carNext" class="arrow" type="button" aria-label="Voiture suivante">▶</button>
-      </div>
+      <p class="sub">Centre-ville, la nuit. Roule librement, gagne des crédits en épreuves et en glisse, puis prépare tes voitures au garage.</p>
+      <p class="driving"><span id="titleCar"></span> · <b id="titleMoney"></b></p>
       <div class="title-actions">
         <button id="startBtn" class="btn primary" type="button">Rouler</button>
         <button id="eventsBtn" class="btn" type="button">Épreuves</button>
+        <button id="titleGarageBtn" class="btn" type="button">Garage</button>
       </div>
       <div class="quality" data-quality>
         <span>Qualité graphique</span>
@@ -90,7 +77,7 @@
           <h2>Clavier</h2>
           <p><kbd>↑</kbd> <kbd>W</kbd>/<kbd>Z</kbd> accélérer · <kbd>↓</kbd> <kbd>S</kbd> freiner / reculer</p>
           <p><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd>/<kbd>Q</kbd> <kbd>D</kbd> tourner · <kbd>Espace</kbd> frein à main · <kbd>Maj</kbd> nitro</p>
-          <p><kbd>←</kbd> <kbd>→</kbd> sur cet écran : choisir la voiture · <kbd>R</kbd> remettre en piste · <kbd>Entrée</kbd> lancer l’épreuve d’une balise · <kbd>Échap</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> son</p>
+          <p><kbd>R</kbd> remettre en piste · <kbd>Entrée</kbd> lancer l’épreuve d’une balise · <kbd>Échap</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> son</p>
         </div>
         <div data-device="gamepad">
           <h2>Manette</h2>
@@ -105,6 +92,47 @@
     </div>
   </section>
 
+  <section id="garage" class="garage-screen" hidden>
+    <div class="gpanel">
+      <header class="ghead">
+        <button id="gBack" class="btn ghost gback" type="button">← Retour</button>
+        <h2>Garage</h2>
+        <b id="gMoney" class="money"></b>
+      </header>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="cars" aria-selected="true">Voitures</button>
+        <button type="button" role="tab" data-tab="perf" aria-selected="false">Performances</button>
+        <button type="button" role="tab" data-tab="look" aria-selected="false">Apparence</button>
+      </div>
+      <div id="tab-cars" class="tab">
+        <div class="carousel" aria-label="Choix de la voiture">
+          <button id="carPrev" class="arrow" type="button" aria-label="Voiture précédente">◀</button>
+          <div class="carcard">
+            <p id="carEra" class="era"></p>
+            <h2 id="carName" class="carname"></h2>
+            <p id="carBlurb" class="blurb"></p>
+            <div class="stats">
+                <span>Vitesse</span><div class="bar"><i id="stSpeed"></i></div>
+                <span>Accélération</span><div class="bar"><i id="stAccel"></i></div>
+                <span>Tenue de route</span><div class="bar"><i id="stGrip"></i></div>
+                <span>Glisse</span><div class="bar"><i id="stDrift"></i></div>
+            </div>
+            <p id="carCount" class="count"></p>
+          </div>
+          <button id="carNext" class="arrow" type="button" aria-label="Voiture suivante">▶</button>
+        </div>
+        <button id="carAction" class="btn primary wide" type="button"></button>
+      </div>
+      <div id="tab-perf" class="tab" hidden>
+        <div id="perfList"></div>
+      </div>
+      <div id="tab-look" class="tab" hidden>
+        <div id="lookList"></div>
+      </div>
+      <p id="gNote" class="gnote" aria-live="polite"></p>
+    </div>
+  </section>
+
   <section id="pause" class="overlay" hidden>
     <div class="panel small">
       <h2 class="ptitle">Pause</h2>
@@ -113,11 +141,12 @@
       <button id="pauseEventsBtn" class="btn" type="button">Épreuves</button>
       <button id="retryBtn" class="btn" type="button" hidden>Recommencer l’épreuve</button>
       <button id="abandonBtn" class="btn" type="button" hidden>Abandonner l’épreuve</button>
-      <button id="garageBtn" class="btn" type="button">Changer de voiture</button>
+      <button id="garageBtn" class="btn" type="button">Garage</button>
       <div class="quality" data-quality>
         <span>Qualité graphique</span>
         <div class="seg"><button type="button" data-q="bas">Bas</button><button type="button" data-q="moyen">Moyen</button><button type="button" data-q="haut">Haut</button></div>
       </div>
+      <button id="wipeBtn" class="btn ghost" type="button">Effacer la sauvegarde</button>
       <a class="btn ghost" href="../../">Quitter vers les jeux</a>
     </div>
   </section>
@@ -137,6 +166,7 @@
       <h2 id="resName" class="ptitle"></h2>
       <div id="resMedal" class="medal"></div>
       <p id="resLine" class="res-line"></p>
+      <p id="resGain" class="res-gain"></p>
       <p id="resBest" class="res-best"></p>
       <button id="resRetry" class="btn primary" type="button">Rejouer</button>
       <button id="resRoam" class="btn" type="button">Retour en ville</button>

@@ -110,7 +110,24 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
    caisse). Tout reste déterministe, générateur aléatoire compris (état dans les
    instantanés) : vérifié par deux parties identiques et par une reprise d'instantané.
    Médailles de glisse à recalibrer après des parties réelles.
-6. [ ] Garage, économie, sauvegarde.
+6. [x] **Garage, économie, sauvegarde** :
+   - **Atelier en 3D** (`render/garage.ts`), construit sous la ville et affiché à sa place :
+     béton ciré, bardage, rideau métallique, enseigne néon, servantes, pneus, pont
+     élévateur, voiture sur plateau tournant. Glisser pour tourner autour. L'image est
+     recentrée sur la zone libre à côté du panneau (sur le côté ou en bas sur mobile).
+   - **Voitures** : la Sora R9 est offerte, puis Pulse 84 (9 000 cr), Bastion 68
+     (15 000 cr) et Lumen S (26 000 cr).
+   - **Performances** (`sim/upgrades.ts`) : moteur, transmission, pneus et châssis,
+     nitro, 3 niveaux chacun (1 500 / 3 500 / 7 000 cr). Elles modifient la fiche technique
+     de façon déterministe, et les adversaires reçoivent les mêmes niveaux que le joueur.
+   - **Apparence** : peinture (14 teintes), jantes (6), aileron (aucun, becquet, grand),
+     écope de capot, néons sous caisse (6 couleurs, halo au sol).
+   - **Crédits** : gains selon la médaille (100 / 60 / 40 % d'un barème par épreuve,
+     15 % pour une simple participation) et 1 cr pour 10 points de glisse en balade libre.
+     3 000 cr au départ.
+   - **Sauvegarde** : une clé unique `web-gamio:coreground:save`, versionnée et nettoyée à
+     la lecture. Elle reprend la première fois les anciennes clés du prototype (record de
+     chaîne, épreuves). Bouton « Effacer la sauvegarde » dans la pause.
 7. [ ] Musique générée, menus, finitions ; `index.html` devient le jeu.
 
 ### À faire ensuite (demandes de l'utilisateur, hors version 1 sauf mention)
@@ -127,4 +144,5 @@ avec un **trafic civil léger** (piétons et police plus tard). Pendant le déve
   définition (sans projecteur réel), trafic en modèles légers (`trafficView.ts`), repères
   d'épreuve (`eventMarkers.ts`).
 - `src/input/`, `src/ui/` : clavier, manette, tactile, écrans.
+- `src/game/profile.ts` : profil du joueur (crédits, voitures, records), prix et barèmes.
 - `src/net/` : interface `Transport` (vide en solo, WebRTC plus tard).

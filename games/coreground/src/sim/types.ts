@@ -112,7 +112,10 @@ export interface CarEntity {
   id: number;
   /** Modèle du catalogue (sim/cars.ts). */
   carId: string;
+  /** Fiche technique effective (modèle + améliorations). */
   spec: CarSpec;
+  /** Niveaux d'amélioration (moteur, transmission, pneus, nitro), 0..3. */
+  tune: { engine: number; gearbox: number; tires: number; nitro: number };
   state: CarState;
   /** Point de réapparition. */
   spawn: { x: number; z: number; heading: number; y: number };

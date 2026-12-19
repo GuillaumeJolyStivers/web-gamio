@@ -45,9 +45,27 @@ function plateTexture(text: string): THREE.CanvasTexture {
   return t;
 }
 
-export function createCarVisual(design: CarDesign = COUPE_DESIGN, paintOverride?: THREE.ColorRepresentation): CarVisual {
-  const d = design;
-  const paint = paintOverride ?? design.style.paint;
+/** Personnalisation visuelle (garage). Champ absent = d'origine. */
+export interface CarLook {
+  paint?: string;
+  rim?: string;
+  wing?: 'none' | 'duck' | 'big';
+  scoop?: boolean;
+  /** Couleur des néons sous caisse, ou null / absent : aucun. */
+  neon?: string | null;
+}
+
+export function createCarVisual(design: CarDesign = COUPE_DESIGN, look: CarLook = {}): CarVisual {
+  const paint = look.paint ?? design.style.paint;
+  const d: CarDesign = {
+    ...design,
+    style: {
+      ...design.style,
+      paint,
+      wing: look.wing ?? design.style.wing,
+      hoodScoop: look.scoop ?? design.style.hoodScoop,
+    },
+  };
   const zF = d.length / 2, zR = -d.length / 2;
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -329,7 +347,8 @@ export function createCarVisual(design: CarDesign = COUPE_DESIGN, paintOverride?
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
       pivot.position.set(side * d.track, d.wheelRadius, z);
-      const parts = createWheel(d.wheelRadius, side);
+      pivot.userData.shared = true; // géométries et matériaux partagés : ne pas libérer
+      const parts = createWheel(d.wheelRadius, side, look.rim);
       pivot.add(parts.spinning, parts.fixed);
       root.add(pivot);
       wheelSpins.push(parts.spinning);
@@ -354,8 +373,64 @@ export function createCarVisual(design: CarDesign = COUPE_DESIGN, paintOverride?
   blob.position.y = 0.025;
   root.add(blob);
 
+  // ---- Néons sous caisse : tubes lumineux et halo coloré au sol ----
+  if (look.neon) {
+    const neonColor = new THREE.Color(look.neon);
+    const tubeMat = new THREE.MeshBasicMaterial({ color: neonColor.clone().multiplyScalar(3) });
+    const tubeGeo = new THREE.CylinderGeometry(0.018, 0.018, d.length * 0.62, 8);
+    tubeGeo.rotateX(Math.PI / 2);
+    for (const side of [-1, 1]) {
+      const tube = new THREE.Mesh(tubeGeo, tubeMat);
+      tube.position.set(side * (d.track - 0.12), 0.2, (d.frontAxle + d.rearAxle) / 2);
+      body.add(tube);
+    }
+    const gc = document.createElement('canvas');
+    gc.width = gc.height = 64;
+    const gg = gc.getContext('2d')!;
+    const gr = gg.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    gg.fillStyle = gr;
+    gg.fillRect(0, 0, 64, 64);
+    const glow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, d.length + 1.6),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(gc), color: neonColor.clone().multiplyScalar(1.4),
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      }),
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.035;
+    glow.renderOrder = 2;
+    root.add(glow);
+  }
+
   // Repère pour les tests : nombre de triangles du modèle.
   root.userData.bodyTriangles = geo.geometry.index!.count / 3;
   const rearWheels = [-1, 1].map((side) => new THREE.Vector3(side * d.track, 0, d.rearAxle));
   return { root, body, frontWheels, wheelSpins, brakeLights, headlight, exhausts, rearWheels };
+}
+
+/** Libère les ressources propres à un modèle (pas celles partagées des roues). */
+export function disposeCarVisual(vis: CarVisual): void {
+  const seen = new Set<unknown>();
+  const free = (o: THREE.Object3D) => {
+    if (o.userData.shared) return;
+    if (o instanceof THREE.Mesh) {
+      if (!seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats as THREE.MeshStandardMaterial[]) {
+        if (seen.has(m)) continue;
+        seen.add(m);
+        for (const t of [m.map, m.roughnessMap, m.metalnessMap, m.emissiveMap, (m as THREE.MeshPhysicalMaterial).clearcoatMap]) {
+          if (t && !seen.has(t)) { seen.add(t); t.dispose(); }
+        }
+        m.dispose();
+      }
+    }
+    for (const c of o.children) free(c);
+  };
+  free(vis.root);
+  vis.root.removeFromParent();
 }

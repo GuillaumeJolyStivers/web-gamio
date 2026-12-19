@@ -11,7 +11,8 @@ import { PostFX } from './post';
 import { WetRoad } from './wetRoad';
 import { ChaseCamera } from './chaseCamera';
 import { designById } from './car/catalog';
-import { createCarVisual, type CarVisual } from './carMesh';
+import { createCarVisual, disposeCarVisual, type CarLook, type CarVisual } from './carMesh';
+import { GarageRoom } from './garage';
 import { ParticleSystem, SkidMarks, createNitroFlames } from './effects';
 import { TrafficView } from './trafficView';
 import { EventMarkers } from './eventMarkers';
@@ -87,6 +88,16 @@ export class GameView {
   private readonly trafficView = new TrafficView(TRAFFIC_COUNT);
   readonly markers: EventMarkers;
   private readonly carIds: string[] = [];
+  private readonly looks: (CarLook | undefined)[] = [];
+  private readonly hemi: THREE.HemisphereLight;
+  private readonly garage = new GarageRoom();
+  private garageCar: CarVisual | null = null;
+  /** Atelier affiché à la place de la ville. */
+  garageMode = false;
+  /** Angle de caméra autour de la voiture dans l'atelier (glisser pour tourner). */
+  garageAngle = 0.9;
+  /** Place occupée par le panneau du garage (pixels CSS, à droite ou en bas). */
+  garageInset = { right: 0, bottom: 0 };
   private courseId: string | null = '';
   /** Vrai sur l'écran titre : la caméra tourne autour de la voiture. */
   showcase = true;
@@ -114,7 +125,8 @@ export class GameView {
     this.scene.environment = buildNightEnvironment(this.renderer);
     this.scene.environmentIntensity = 0.55;
 
-    this.scene.add(new THREE.HemisphereLight('#4a5a9a', '#1a1220', 0.9));
+    this.hemi = new THREE.HemisphereLight('#4a5a9a', '#1a1220', 0.9);
+    this.scene.add(this.hemi);
     this.moon = new THREE.DirectionalLight('#9fb4ff', 1.3);
     this.moon.castShadow = quality.shadowMapSize > 0;
     this.moon.shadow.mapSize.set(Math.max(256, quality.shadowMapSize), Math.max(256, quality.shadowMapSize));
@@ -139,17 +151,57 @@ export class GameView {
     this.scene.add(this.markers.group);
 
     this.scene.add(this.smoke.points, this.sparks.points, this.skids.mesh);
+    this.scene.add(this.garage.group);
     this.chase = new ChaseCamera(this.camera);
     this.resize();
   }
 
   /** Crée (ou remplace) le modèle 3D de la voiture d'indice i. */
-  setCarLook(i: number, carId: string): void {
-    // Les roues partagent géométries et matériaux entre voitures : on retire
-    // simplement l'ancien modèle de la scène (changement rare, coût négligeable).
+  setCarLook(i: number, carId: string, look?: CarLook): void {
     const old = this.cars[i];
-    if (old) this.scene.remove(old.root);
+    if (old) disposeCarVisual(old);
+    this.looks[i] = look;
     this.attachCarVisual(i, carId);
+  }
+
+  /** Bascule entre la ville et l'atelier (lumières et décor). */
+  setGarage(on: boolean): void {
+    if (on === this.garageMode) return;
+    this.garageMode = on;
+    this.garage.group.visible = on;
+    this.city.group.visible = !on;
+    if (this.wet) this.wet.mesh.visible = !on;
+    this.trafficView.group.visible = !on;
+    this.markers.group.visible = !on;
+    this.smoke.points.visible = this.sparks.points.visible = this.skids.mesh.visible = !on;
+    for (const c of this.cars) c.root.visible = !on;
+    if (on) {
+      // Éclairage d'atelier : la « lune » devient la rampe du plafond.
+      this.hemi.color.set('#9aa2c8');
+      this.hemi.groundColor.set('#3a3030');
+      this.hemi.intensity = 1.5;
+      this.moon.color.set('#fff1e0');
+      this.moon.intensity = 2.4;
+      this.scene.fog = null;
+    } else {
+      this.hemi.color.set('#4a5a9a');
+      this.hemi.groundColor.set('#1a1220');
+      this.hemi.intensity = 0.9;
+      this.moon.color.set('#9fb4ff');
+      this.moon.intensity = 1.3;
+      this.scene.fog = new THREE.FogExp2(this.scene.background as THREE.Color, 0.0035);
+    }
+  }
+
+  /** Voiture présentée sur le plateau de l'atelier. */
+  showGarageCar(carId: string, look: CarLook): void {
+    if (this.garageCar) disposeCarVisual(this.garageCar);
+    const vis = createCarVisual(designById(carId), look);
+    vis.root.position.y = 0.14;
+    // Pas de lumière réelle : le nombre de lumières de la scène ne change pas (pas de recompilation).
+    vis.headlight.parent?.remove(vis.headlight, vis.headlight.target);
+    this.garage.turntable.add(vis.root);
+    this.garageCar = vis;
   }
 
   /** Ajoute ou retire des modèles quand la simulation change de nombre de voitures. */
@@ -160,15 +212,18 @@ export class GameView {
         this.prev[i] = { ...cars[i].state };
         this.brakeLevel[i] = 0;
         this.attachCarVisual(i, cars[i].carId);
+        if (this.garageMode) this.cars[i].root.visible = false;
       } else if (this.carIds[i] !== cars[i].carId) {
-        this.setCarLook(i, cars[i].carId);
+        this.setCarLook(i, cars[i].carId, i === 0 ? this.looks[0] : undefined);
       }
     }
     while (this.cars.length > cars.length) {
       const vis = this.cars.pop()!;
       this.scene.remove(vis.root);
+      disposeCarVisual(vis);
       this.prev.pop();
       this.brakeLevel.pop();
+      this.looks.pop();
       this.fx.pop();
       this.carIds.pop();
     }
@@ -182,7 +237,7 @@ export class GameView {
   }
 
   private attachCarVisual(i: number, carId: string): void {
-    const vis = createCarVisual(designById(carId));
+    const vis = createCarVisual(designById(carId), this.looks[i]);
     this.carIds[i] = carId;
     // Seule la voiture du joueur porte une vraie lumière (coût des ombrages).
     if (i > 0) vis.headlight.parent?.remove(vis.headlight, vis.headlight.target);
@@ -259,7 +314,23 @@ export class GameView {
 
     const player = this.cars[0].root;
     const ps = this.sim.cars[0].state;
-    if (this.showcase) {
+    if (this.garageMode) {
+      this.garage.update(this.time);
+      this.garage.turntable.rotation.y += dt * 0.22;
+      const f = this.garage.focus(new THREE.Vector3());
+      const portrait = this.chase.portrait;
+      const r = portrait ? 8.4 : 6.8;
+      this.camera.position.set(f.x + Math.sin(this.garageAngle) * r, f.y + (portrait ? 1.7 : 1.3), f.z + Math.cos(this.garageAngle) * r);
+      this.camera.fov = portrait ? 62 : 46;
+      // Le panneau du garage cache une partie de l'écran : on recentre l'image
+      // sur la zone libre en décalant la projection.
+      const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+      this.camera.setViewOffset(w, h, this.garageInset.right / 2, this.garageInset.bottom / 2, w, h);
+      this.camera.lookAt(f.x, f.y, f.z);
+      this.moon.position.set(f.x + 4, f.y + 11, f.z + 3);
+      this.moon.target.position.copy(f);
+    } else if (this.showcase) {
+      if (this.camera.view?.enabled) this.camera.clearViewOffset();
       this.showcaseAngle += dt * this.orbit.speed;
       const r = this.orbit.radius;
       this.camera.position.set(
@@ -271,17 +342,20 @@ export class GameView {
       this.camera.updateProjectionMatrix();
       this.camera.lookAt(player.position.x, player.position.y + 0.9, player.position.z);
     } else {
+      if (this.camera.view?.enabled) this.camera.clearViewOffset();
       this.chase.update(player.position, player.rotation.y, ps, dt);
     }
 
     // L'ombre de la lune suit la voiture.
-    this.moon.position.set(player.position.x + 30, 60, player.position.z - 20);
-    this.moon.target.position.copy(player.position);
+    if (!this.garageMode) {
+      this.moon.position.set(player.position.x + 30, 60, player.position.z - 20);
+      this.moon.target.position.copy(player.position);
+    }
 
     if (this.post) {
       // Flou radial de vitesse : au-delà de 130 km/h et sous nitro.
       const kmh = Math.hypot(ps.vx, ps.vz) * 3.6;
-      const target = this.showcase ? 0 : Math.min(1, Math.max(0, (kmh - 130) / 120)) * 0.55 + ps.boost * 0.45 * Math.min(1, kmh / 80);
+      const target = this.showcase || this.garageMode ? 0 : Math.min(1, Math.max(0, (kmh - 130) / 120)) * 0.55 + ps.boost * 0.45 * Math.min(1, kmh / 80);
       this.post.speedBlur += (target - this.post.speedBlur) * Math.min(1, dt * 4);
       this.post.render();
     } else {

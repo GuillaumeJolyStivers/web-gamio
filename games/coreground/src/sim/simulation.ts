@@ -13,6 +13,7 @@ import {
   type EventDef, type EventState,
 } from './events';
 import { buildRoute, type Route } from './route';
+import { stockTune, tunedSpec, type Tune } from './upgrades';
 import { collideCars, collideWithTraffic, indexJunctions, spawnTraffic, stepTraffic, type JunctionIndex, type TrafficCar } from './traffic';
 import { BTN_RESET, NEUTRAL_INPUT, TICK_RATE, type CarEntity, type CarState, type InputFrame } from './types';
 
@@ -24,7 +25,7 @@ export const TRAFFIC_COUNT = 18;
 
 export interface SimSnapshot {
   tick: number;
-  cars: { id: number; carId: string; state: CarState }[];
+  cars: { id: number; carId: string; tune: Tune; state: CarState }[];
   traffic: TrafficCar[];
   rng: number;
   event: EventState | null;
@@ -48,13 +49,14 @@ export class Simulation {
   private readonly routes = new Map<string, Route>();
 
   /** seed : graine de la ville (identique pour tous les joueurs d'une partie). */
-  constructor(seed = CITY_SEED, carId = 'sora') {
+  constructor(seed = CITY_SEED, carId = 'sora', tune: Tune = stockTune()) {
     this.city = generateCity(seed);
     const sp = this.city.spawn;
     this.cars.push({
       id: 0,
       carId: carById(carId).id,
-      spec: carById(carId).spec,
+      spec: tunedSpec(carById(carId).spec, tune),
+      tune: { ...tune },
       state: createCarState(sp.x, sp.z, sp.heading, sp.y),
       spawn: { ...sp },
     });
@@ -64,10 +66,11 @@ export class Simulation {
   }
 
   /** Change le modèle d'une voiture (garage, choix au départ). L'état est conservé. */
-  setCar(index: number, carId: string): void {
+  setCar(index: number, carId: string, tune: Tune = stockTune()): void {
     const entry = carById(carId);
     this.cars[index].carId = entry.id;
-    this.cars[index].spec = entry.spec;
+    this.cars[index].tune = { ...tune };
+    this.cars[index].spec = tunedSpec(entry.spec, tune);
   }
 
   /** Tracé d'une épreuve (construit une fois). */
@@ -123,7 +126,8 @@ export class Simulation {
           const model = others[slot % others.length];
           carIndex = this.cars.length;
           this.cars.push({
-            id: carIndex, carId: model.id, spec: model.spec, state,
+            // Les adversaires reçoivent les mêmes niveaux d'amélioration que le joueur.
+            id: carIndex, carId: model.id, spec: tunedSpec(model.spec, player.tune), tune: { ...player.tune }, state,
             spawn: { x: state.x, z: state.z, heading: state.heading, y: state.y },
           });
           ev.drivers.push({ car: carIndex, skill: SKILLS[slot % SKILLS.length], lane: lat > 0 ? 0.33 : -0.33, idx });
@@ -292,7 +296,7 @@ export class Simulation {
   snapshot(): SimSnapshot {
     return {
       tick: this.tick,
-      cars: this.cars.map((c) => ({ id: c.id, carId: c.carId, state: { ...c.state } })),
+      cars: this.cars.map((c) => ({ id: c.id, carId: c.carId, tune: { ...c.tune }, state: { ...c.state } })),
       traffic: this.traffic.map((t) => ({ ...t })),
       rng: this.rng.state,
       event: this.event ? structuredClone(this.event) : null,
@@ -305,7 +309,7 @@ export class Simulation {
     for (const c of snap.cars) {
       const entry = carById(c.carId);
       this.cars.push({
-        id: c.id, carId: entry.id, spec: entry.spec, state: { ...c.state },
+        id: c.id, carId: entry.id, spec: tunedSpec(entry.spec, c.tune), tune: { ...c.tune }, state: { ...c.state },
         spawn: c.id === 0 ? { ...this.city.spawn } : { x: c.state.x, z: c.state.z, heading: c.state.heading, y: c.state.y },
       });
     }

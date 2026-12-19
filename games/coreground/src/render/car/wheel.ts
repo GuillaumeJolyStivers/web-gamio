@@ -118,7 +118,21 @@ function buildShared(radius: number) {
 /**
  * Crée une roue. side = +1 ou -1 : la face de la jante regarde vers l'extérieur.
  */
-export function createWheel(radius: number, side: number): WheelParts {
+const rimMats = new Map<string, THREE.Material>();
+
+/** Matériau de jante pour une couleur donnée (partagé entre les voitures). */
+function rimMaterial(color: string): THREE.Material {
+  let m = rimMats.get(color);
+  if (!m) {
+    const c = new THREE.Color(color);
+    const dark = c.r + c.g + c.b < 0.5;
+    m = new THREE.MeshStandardMaterial({ color: c, metalness: dark ? 0.5 : 0.85, roughness: dark ? 0.35 : 0.25, envMapIntensity: 2 });
+    rimMats.set(color, m);
+  }
+  return m;
+}
+
+export function createWheel(radius: number, side: number, rimColor?: string): WheelParts {
   const s = shared ?? buildShared(radius);
   const spinning = new THREE.Group();
   const mount = new THREE.Group();
@@ -127,7 +141,7 @@ export function createWheel(radius: number, side: number): WheelParts {
   tire.castShadow = true;
   mount.add(
     tire,
-    new THREE.Mesh(s.rim, s.rimMat),
+    new THREE.Mesh(s.rim, rimColor ? rimMaterial(rimColor) : s.rimMat),
     new THREE.Mesh(s.barrel, s.barrelMat),
     new THREE.Mesh(s.hub, s.hubMat),
     new THREE.Mesh(s.disc, s.discMat),
