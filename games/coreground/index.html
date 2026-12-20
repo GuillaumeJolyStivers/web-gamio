@@ -2,38 +2,210 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#06060f">
-  <title>Coreground — en développement</title>
-  <link rel="stylesheet" href="./style.css">
+  <title>Coreground</title>
+  <meta name="description" content="Street-racing nocturne dans une ville néon : courses, glisse, garage et voitures fictives à préparer.">
+  <link rel="stylesheet" href="./src/play/play.css">
 </head>
 <body>
-  <canvas id="scene" aria-hidden="true"></canvas>
+  <div id="loading" class="loading"><p class="kicker">Coreground</p><p>Construction de la ville…</p><i></i></div>
+  <div id="radio" class="radio" aria-live="polite"></div>
+  <canvas id="game" aria-label="Coreground, vue de la course"></canvas>
 
   <a class="back" href="../../">← Jeux</a>
+  <button id="pauseBtn" class="pause-btn" type="button" aria-label="Pause" hidden>
+    <span></span><span></span>
+  </button>
+  <button id="muteBtn" class="mute-btn" type="button" aria-label="Couper le son" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+      <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path class="cross" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </button>
 
-  <main>
-    <p class="kicker">Street-racing · monde ouvert</p>
-    <h1>CORE<span>GROUND</span></h1>
-    <p class="badge">En développement</p>
-    <p class="pitch">
-      Une ville fictive découpée en quartiers, des nuits sans fin et des voitures
-      que tu construis pièce par pièce. Le style des consoles des années 2000,
-      revisité avec un rendu moderne.
-    </p>
+  <div id="hud" class="hud" hidden>
+    <div class="dial">
+      <div class="rpm"><i id="rpmBar"></i></div>
+      <div class="dial-row">
+        <div class="speed"><b id="speed">0</b><span>km/h</span></div>
+        <div class="gear"><span>RAPPORT</span><b id="gear">1</b></div>
+      </div>
+      <div class="nitro"><span>NITRO</span><div class="nitro-bar"><i id="nitroBar"></i></div></div>
+    </div>
+    <div class="scores">
+      <div><span>Glisse</span><b id="driftTotal">0</b></div>
+      <div><span>Record chaîne</span><b id="bestChain">0</b></div>
+      <div><span>Crédits</span><b id="hudMoney">0</b></div>
+    </div>
+    <div id="chain" class="chain" hidden>
+      <span id="chainMult" class="mult">x1</span>
+      <b id="chainPts">0</b>
+      <small>GLISSE</small>
+    </div>
+    <div id="chainPop" class="chain-pop" aria-live="polite"></div>
+    <canvas id="minimap" class="minimap" aria-label="Mini-carte du quartier"></canvas>
+    <div id="race" class="race" hidden>
+      <p id="raceName" class="race-name"></p>
+      <div class="race-row">
+        <div id="racePosBox"><span>Place</span><b id="racePos">1/4</b></div>
+        <div id="raceLapBox"><span>Tour</span><b id="raceLap">1/2</b></div>
+        <div id="raceScoreBox"><span>Points</span><b id="raceScore">0</b></div>
+        <div><span id="raceClockLabel">Temps</span><b id="raceClock">0:00.0</b></div>
+      </div>
+    </div>
+    <div id="countdown" class="countdown" aria-live="assertive"></div>
+    <div id="wrongWay" class="wrong-way" hidden>Mauvais sens</div>
+    <button id="prompt" class="prompt" type="button" hidden></button>
+  </div>
 
-    <ul class="features">
-      <li><b>Monde ouvert</b><span>Centre-ville, port, zone industrielle, route de montagne</span></li>
-      <li><b>Garage complet</b><span>Peinture, kits, jantes, néons, vinyles, moteur, turbo, réglages</span></li>
-      <li><b>Conduite arcade</b><span>Drift facile, nitro, sensation de vitesse</span></li>
-      <li><b>Voitures de 1960 à 2010</b><span>Modèles fictifs et revisites néo-rétro</span></li>
-      <li><b>Modes</b><span>Courses de rue, drift, défis, poursuites, carrière</span></li>
-      <li><b>Partout</b><span>Clavier, manette et tactile</span></li>
-    </ul>
+  <section id="title" class="overlay">
+    <div class="panel">
+      <p class="kicker">Street-racing nocturne</p>
+      <h1>CORE<span>GROUND</span></h1>
+      <p class="sub">Centre-ville, la nuit. Roule librement, gagne des crédits en épreuves et en glisse, puis prépare tes voitures au garage.</p>
+      <p class="driving"><span id="titleCar"></span> · <b id="titleMoney"></b></p>
+      <div class="title-actions">
+        <button id="startBtn" class="btn primary" type="button">Rouler</button>
+        <button id="eventsBtn" class="btn" type="button">Épreuves</button>
+        <button id="titleGarageBtn" class="btn" type="button">Garage</button>
+        <button id="titleSettingsBtn" class="btn" type="button">Réglages</button>
+      </div>
+      <p class="hint" data-device="keyboard">Flèches ou Tab pour naviguer, Entrée pour valider · <kbd>Échap</kbd> pause en course</p>
+    </div>
+  </section>
 
-    <p class="next">Prochaine étape : un premier quartier jouable avec 3 ou 4 voitures et le garage.</p>
-  </main>
+  <section id="garage" class="garage-screen" hidden>
+    <div class="gpanel">
+      <header class="ghead">
+        <button id="gBack" class="btn ghost gback" type="button">← Retour</button>
+        <h2>Garage</h2>
+        <b id="gMoney" class="money"></b>
+      </header>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="cars" aria-selected="true">Voitures</button>
+        <button type="button" role="tab" data-tab="perf" aria-selected="false">Performances</button>
+        <button type="button" role="tab" data-tab="look" aria-selected="false">Apparence</button>
+      </div>
+      <div id="tab-cars" class="tab">
+        <div class="carousel" aria-label="Choix de la voiture">
+          <button id="carPrev" class="arrow" type="button" aria-label="Voiture précédente">◀</button>
+          <div class="carcard">
+            <p id="carEra" class="era"></p>
+            <h2 id="carName" class="carname"></h2>
+            <p id="carBlurb" class="blurb"></p>
+            <div class="stats">
+                <span>Vitesse</span><div class="bar"><i id="stSpeed"></i></div>
+                <span>Accélération</span><div class="bar"><i id="stAccel"></i></div>
+                <span>Tenue de route</span><div class="bar"><i id="stGrip"></i></div>
+                <span>Glisse</span><div class="bar"><i id="stDrift"></i></div>
+            </div>
+            <p id="carCount" class="count"></p>
+          </div>
+          <button id="carNext" class="arrow" type="button" aria-label="Voiture suivante">▶</button>
+        </div>
+        <button id="carAction" class="btn primary wide" type="button"></button>
+      </div>
+      <div id="tab-perf" class="tab" hidden>
+        <div id="perfList"></div>
+      </div>
+      <div id="tab-look" class="tab" hidden>
+        <div id="lookList"></div>
+      </div>
+      <p id="gNote" class="gnote" aria-live="polite"></p>
+    </div>
+  </section>
 
-  <script src="./teaser.js"></script>
+  <section id="settings" class="overlay" hidden>
+    <div class="panel wide settings">
+      <h2 class="ptitle">Réglages</h2>
+      <div class="set-grid">
+        <div class="set-row"><span>Musique</span><button id="musicToggle" class="opt" type="button" aria-pressed="true">Activée</button></div>
+        <label class="set-row" for="musicVol"><span>Volume de la musique</span><input id="musicVol" type="range" min="0" max="100" step="5"></label>
+        <label class="set-row" for="sfxVol"><span>Volume des effets</span><input id="sfxVol" type="range" min="0" max="100" step="5"></label>
+        <div class="set-row"><span>Radio</span><span class="radio-now"><b id="radioTitle">—</b><button id="nextTrack" class="opt" type="button">Morceau suivant</button></span></div>
+        <div class="quality set-row" data-quality>
+          <span>Qualité graphique</span>
+          <div class="seg"><button type="button" data-q="bas">Bas</button><button type="button" data-q="moyen">Moyen</button><button type="button" data-q="haut">Haut</button></div>
+        </div>
+      </div>
+      <h3 class="set-h">Commandes</h3>
+      <div class="controls">
+        <div data-device="keyboard">
+          <h2>Clavier</h2>
+          <p><kbd>↑</kbd> <kbd>W</kbd>/<kbd>Z</kbd> accélérer · <kbd>↓</kbd> <kbd>S</kbd> freiner / reculer</p>
+          <p><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd>/<kbd>Q</kbd> <kbd>D</kbd> tourner · <kbd>Espace</kbd> frein à main · <kbd>Maj</kbd> nitro</p>
+          <p><kbd>R</kbd> remettre en piste · <kbd>Entrée</kbd> lancer l’épreuve d’une balise · <kbd>Échap</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> couper le son · <kbd>N</kbd> morceau suivant</p>
+        </div>
+        <div data-device="gamepad">
+          <h2>Manette</h2>
+          <p>Gâchette droite : accélérer · gauche : freiner · stick : tourner</p>
+          <p>A : frein à main · B ou X : nitro · Y : remettre en piste · Start : pause</p>
+          <p>Dans les menus : croix ou stick pour se déplacer, A pour valider, B pour revenir</p>
+        </div>
+        <div data-device="touch">
+          <h2>Tactile</h2>
+          <p>Glisse le pouce à gauche pour tourner · boutons à droite pour accélérer, freiner, glisser et la nitro</p>
+        </div>
+      </div>
+      <div class="set-actions">
+        <button id="settingsClose" class="btn primary" type="button">Retour</button>
+        <button id="wipeBtn" class="btn ghost" type="button">Effacer la sauvegarde</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause" class="overlay" hidden>
+    <div class="panel small">
+      <h2 class="ptitle">Pause</h2>
+      <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
+      <button id="resetBtn" class="btn" type="button">Remettre en piste</button>
+      <button id="pauseEventsBtn" class="btn" type="button">Épreuves</button>
+      <button id="retryBtn" class="btn" type="button" hidden>Recommencer l’épreuve</button>
+      <button id="abandonBtn" class="btn" type="button" hidden>Abandonner l’épreuve</button>
+      <button id="garageBtn" class="btn" type="button">Garage</button>
+      <button id="pauseSettingsBtn" class="btn" type="button">Réglages</button>
+      <a class="btn ghost" href="../../">Quitter vers les jeux</a>
+    </div>
+  </section>
+
+  <section id="events" class="overlay" hidden>
+    <div class="panel wide">
+      <h2 class="ptitle">Épreuves</h2>
+      <p class="sub small-sub">Les colonnes de lumière en ville marquent les départs : arrête-toi dedans pour lancer une épreuve, ou choisis-la ici.</p>
+      <div id="eventList" class="event-list"></div>
+      <button id="eventsClose" class="btn ghost" type="button">Retour</button>
+    </div>
+  </section>
+
+  <section id="results" class="overlay" hidden>
+    <div class="panel small">
+      <p id="resKind" class="kicker"></p>
+      <h2 id="resName" class="ptitle"></h2>
+      <div id="resMedal" class="medal"></div>
+      <p id="resLine" class="res-line"></p>
+      <p id="resGain" class="res-gain"></p>
+      <p id="resBest" class="res-best"></p>
+      <button id="resRetry" class="btn primary" type="button">Rejouer</button>
+      <button id="resRoam" class="btn" type="button">Retour en ville</button>
+      <button id="resEvents" class="btn ghost" type="button">Autres épreuves</button>
+    </div>
+  </section>
+
+  <div id="touch" class="touch" hidden>
+    <div id="steerZone" class="steer-zone">
+      <div id="steerBase" class="steer-base"><div id="steerKnob" class="steer-knob"></div></div>
+      <p class="steer-hint">◀ tourner ▶</p>
+    </div>
+    <div class="pedals">
+      <button id="tNitro" class="tbtn nitro-t" type="button">NITRO</button>
+      <button id="tHand" class="tbtn hand" type="button">FREIN<br>À MAIN</button>
+      <button id="tBrake" class="tbtn brake" type="button">FREIN</button>
+      <button id="tGas" class="tbtn gas" type="button">GAZ</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/play/main.ts"></script>
 </body>
 </html>
