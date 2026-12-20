@@ -99,5 +99,8 @@ l'étape 4 (vertical slice : un village, une zone et un combat).
 | Son | N, bouton 🔇 | — | Bouton 🔇 |
 
 Test : `npm run build && npx vite preview --port 4173`, puis
-`node tests/smoke.mjs http://localhost:4173/ <dossier-captures>`.
+`node tests/smoke.mjs http://localhost:4173/jeu/ <dossier-captures>`.
+
+Organisation provisoire : `index.html` = page d'attente du portail, `jeu/` = prototype.
+Quand le jeu sera jouable, il reprendra la racine (demande de la session principale).
 Débogage : `?debug` (FPS, coordonnées ; Valider en maintenant Retour = game over).
