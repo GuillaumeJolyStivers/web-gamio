@@ -11,7 +11,7 @@ Petits jeux à jouer dans le navigateur, publiés sur GitHub Pages.
 | Jeu | Lien |
 |---|---|
 | Orbitale (arcade 2D) | [▶ Jouer](https://guillaumejolystivers.github.io/web-gamio/games/arcade/) |
-| Coreground (street-racing 3D, en développement) | [▶ Voir](https://guillaumejolystivers.github.io/web-gamio/games/coreground/) |
+| Coreground (street-racing 3D en monde ouvert) | [▶ Jouer](https://guillaumejolystivers.github.io/web-gamio/games/coreground/) |
 | NÉANT//PROTOCOLE (FPS roguelite 3D) | [▶ Jouer](https://guillaumejolystivers.github.io/web-gamio/games/roguelite/) |
 
 ## Développement
