@@ -1,9 +1,8 @@
 {
   "title": "Les Lanternes de Brumeterre",
-  "description": "RPG au tour par tour sur un archipel brumeux : quatre compagnons rallument les Lanternes pour chasser la Brume Muette.",
-  "tags": ["2d", "rpg", "tour par tour", "pixel art"],
+  "description": "RPG 2D au tour par tour sur un archipel noyé de brume : quatre compagnons rallument les grandes Lanternes. En développement.",
+  "tags": ["2d", "rpg", "tour par tour", "pixel art", "en développement"],
   "tier": 1,
   "build": "vite",
-  "thumbnail": "thumb.png",
-  "hidden": true
+  "thumbnail": "thumb.png"
 }
