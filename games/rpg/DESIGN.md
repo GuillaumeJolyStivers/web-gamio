@@ -1,0 +1,88 @@
+# RPG 2D — document de cadrage (V1)
+
+Titre de travail : **Les Lanternes de Brumeterre** (à confirmer ; le dossier `games/rpg/`
+pourra être renommé ensuite).
+
+## Pitch
+
+Sur un archipel noyé de brume où les esprits se sont éteints, quatre compagnons
+rallument les grandes Lanternes pour empêcher la Brume Muette d'effacer le monde.
+C'est un RPG au tour par tour en vue de dessus, au ton poétique avec une pointe d'humour.
+
+## Décisions de cadrage
+
+| Sujet | Choix |
+|---|---|
+| Univers / ton | Fantasy douce-étrange : archipel brumeux, esprits, lanternes. Poétique, avec de l'humour |
+| Combat | Tour par tour classique, écran de combat séparé, **groupe de 4**, **tours par rounds** (phase héros, puis phase ennemis) |
+| Rencontres | Ennemis **visibles** sur la carte. Les toucher lance le combat, et les surprendre de dos donne un round d'avance |
+| Vue / monde | Vue de dessus, **monde ouvert** continu avec villages et **donjons fixes** faits main |
+| Progression | Niveaux (XP) + **classes** + équipement + compétences actives + **passifs** |
+| Histoire | Trame principale en 3 actes, PNJ aux dialogues courts, 6 à 10 quêtes secondaires, choix de dialogue légers |
+| Durée V1 | 45 min à 1 h 30 |
+| Graphismes | Pixel art **généré en code**, esthétique 2D « 32 bits » (style Saturn) : **tuiles 32 px**, palettes riches, dégradés, tramage, ombres, parallaxe, lumières additives. Sprites de combat plus grands (64 à 96 px) |
+| Audio | Synthé chiptune WebAudio (musique + bruitages), coupé par défaut. **Lecteur MIDI** : `.mid` dans `music/` associés aux zones via `music/tracks.json`, et import local depuis le menu Options (stocké en IndexedDB) |
+| Contrôles | Clavier, tactile (croix virtuelle + boutons A/B, menus tapables) et manette (Gamepad API) |
+| Stack | Canvas 2D pur + TypeScript via Vite (`base: './'`), `tier: 1`, `build: "vite"` |
+
+## Le groupe (classes originales)
+
+Les quatre héros sont recrutés pendant l'acte 1. Chaque classe a 6 compétences actives
+et 4 passifs, débloqués par niveau et par points.
+
+- **Veilleur** : tank. Il protège ses alliés, provoque les ennemis et contre-attaque.
+- **Lame-Vent** : dégâts physiques rapides, coups critiques et saignement.
+- **Tisseuse de Lueur** : soins, boucliers et retrait des altérations.
+- **Chante-Brume** : magie élémentaire (braise, givre, foudre, brume) et zones.
+
+Les ressources sont les PV, plus des **Lueurs** (mana) partagées par classe. L'équipement
+comprend une arme, une armure et deux talismans. Les passifs sont des bonus permanents
+qu'on équipe dans des emplacements limités, débloqués par niveau. Les faiblesses
+élémentaires et les altérations (brûlure, gel, sommeil, poison) sont lisibles à l'écran.
+
+## Boucle de jeu
+
+Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les ennemis visibles
+→ gagner de l'XP, de l'or et du butin → s'équiper au village → entrer dans un donjon fixe
+(énigme légère, mini-boss, boss) → rallumer une Lanterne, ce qui ouvre la région suivante.
+
+- **Victoire** : vaincre le boss final et rallumer la dernière Lanterne.
+- **Défaite** : groupe entier KO → écran game over, puis « Reprendre » à la dernière sauvegarde.
+
+## Contenu V1
+
+- 1 grande région ouverte (plaines, forêt, marais, côte), 2 villages et 1 hameau.
+- 3 donjons fixes (Grotte des Échos, Tour Engloutie, Sanctuaire Muet) et un boss final.
+- Environ 15 types d'ennemis plus 3 boss, 30 objets d'équipement et 10 consommables.
+
+## Qualité / conventions du dépôt
+
+- Écran titre, pause (Échap/P), game over, lien « ← Jeux » vers `../../`.
+- Sauvegarde : 3 emplacements plus une sauvegarde auto (aux points de lanterne et aux
+  changements de zone), sous `web-gamio:rpg:*`. Le meilleur score est remplacé par
+  le meilleur temps de fin et le niveau max atteint.
+- Game feel : hit-stop, secousses, nombres de dégâts, flash, transitions de combat.
+
+## Plan de la version 1
+
+1. **Socle** : projet Vite/TS, boucle à pas fixe, gestion des états (titre, monde,
+   combat, menu, pause, game over), entrées unifiées clavier/tactile/manette,
+   mise à l'échelle entière responsive, `game.json` et lien retour.
+2. **Moteur graphique en code** : générateur de sprites et tuiles 32 px (palettes,
+   tramage, ombrage), autotiling, caméra avec zone morte, couches et parallaxe, lumières.
+3. **Monde** : format de carte (données TS), collisions, transitions entre zones,
+   PNJ, système de dialogue avec portraits et choix.
+4. **Combat** : écran de combat par rounds, actions (attaque, compétence, objet,
+   défense, fuite), IA ennemie simple, éléments, altérations, récompenses.
+5. **Progression** : 4 classes, XP/niveaux, arbre de compétences, passifs, inventaire,
+   équipement, boutiques.
+6. **Sauvegardes** : emplacements, sauvegarde auto, reprise après game over.
+7. **Audio** : synthé chiptune et bruitages, lecteur MIDI (parseur `.mid` maison),
+   `tracks.json`, import depuis les options, mute.
+8. **Contenu** : la région, les villages, les 3 donjons, les boss, la trame et les quêtes,
+   avec équilibrage.
+9. **Finition et QA** : juice, menus tactiles, tests Playwright (bureau et 390×844),
+   zéro erreur console, `thumb.png`, poids < 20 Mo.
+
+Chaque étape sera commitée et poussée sur `claude/game-rpg`, avec un jeu jouable dès
+l'étape 4 (vertical slice : un village, une zone et un combat).
