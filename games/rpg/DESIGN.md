@@ -65,7 +65,7 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
 
 ## Plan de la version 1
 
-1. **Socle** : projet Vite/TS, boucle à pas fixe, gestion des états (titre, monde,
+1. ✅ **Socle** : projet Vite/TS, boucle à pas fixe, gestion des états (titre, monde,
    combat, menu, pause, game over), entrées unifiées clavier/tactile/manette,
    mise à l'échelle entière responsive, `game.json` et lien retour.
 2. **Moteur graphique en code** : générateur de sprites et tuiles 32 px (palettes,
@@ -86,3 +86,18 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
 
 Chaque étape sera commitée et poussée sur `claude/game-rpg`, avec un jeu jouable dès
 l'étape 4 (vertical slice : un village, une zone et un combat).
+
+## Contrôles (socle)
+
+| Action | Clavier | Manette | Tactile |
+|---|---|---|---|
+| Se déplacer | Flèches / WASD (ZQSD en AZERTY) | Croix, stick gauche | Stick virtuel |
+| Valider / parler | Entrée, Espace, J | A | Bouton A, toucher un menu |
+| Retour | Retour arrière, K, Maj | B | Bouton B |
+| Pause | Échap, P | Start / Select | Bouton II |
+| Menu du groupe | Tab, M, I | X / Y | Bouton ≡ |
+| Son | N, bouton 🔇 | — | Bouton 🔇 |
+
+Test : `npm run build && npx vite preview --port 4173`, puis
+`node tests/smoke.mjs http://localhost:4173/ <dossier-captures>`.
+Débogage : `?debug` (FPS, coordonnées ; Valider en maintenant Retour = game over).
