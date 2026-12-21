@@ -6,6 +6,7 @@ import { Loop } from './core/loop';
 import { Game, type Ctx } from './core/state';
 import { settings } from './core/storage';
 import { setupTouch } from './core/touch';
+import { charSheet, CLASS_SPECS } from './gfx/characters';
 import { drawText } from './gfx/font';
 import { TitleState } from './states/title';
 
@@ -58,4 +59,4 @@ const loop = new Loop(
 loop.start();
 
 // Accès de test (Playwright) : état courant et injection d'actions.
-(window as unknown as Record<string, unknown>).__rpg = { game, input, display };
+(window as unknown as Record<string, unknown>).__rpg = { game, input, display, ...(DEBUG ? { gfx: { charSheet, CLASS_SPECS } } : {}) };

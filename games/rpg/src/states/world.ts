@@ -1,81 +1,97 @@
 import { DEBUG, TILE } from '../config';
 import { audio } from '../core/audio';
 import { State, type Ctx } from '../core/state';
+import { charSheet, CLASS_SPECS, type Dir, drawChar, FRAME_H, FRAME_W } from '../gfx/characters';
 import { drawWindow, PAL } from '../gfx/draw';
-import { drawText, wrap } from '../gfx/font';
-import { TestMap } from '../world/testmap';
+import { drawText, fitScale, wrap } from '../gfx/font';
+import { type Ambient, drawCloudShadows, drawFog, type Light, Lighting } from '../gfx/light';
+import { getWaterFrames, WATER_FRAMES, WATER_TILE } from '../gfx/terrain';
+import { Camera } from '../world/camera';
+import { WorldMap, type NpcSpawn } from '../world/map';
+import { VIEILLE_MECHE } from '../world/maps/vieillemeche';
 import { GameOverState } from './gameover';
 import { PauseState } from './pause';
 import { TitleState } from './title';
-
-type Facing = 'down' | 'up' | 'left' | 'right';
 
 const SPEED = 104; // px/s
 const HIT_W = 14;
 const HIT_H = 8;
 
+/** Ambiances de démonstration (touche T en mode ?debug). */
+const AMBIENTS: Array<{ name: string; a: Ambient }> = [
+  { name: 'crépuscule', a: VIEILLE_MECHE.ambient },
+  { name: 'nuit', a: { color: '#0b0f3a', dark: 0.62 } },
+  { name: 'jour', a: { color: '#1a1f5c', dark: 0 } },
+];
+
+interface Npc extends NpcSpawn {
+  sheet: HTMLCanvasElement;
+  facing: Dir;
+  idleT: number;
+}
+
 /**
- * Exploration (socle) : déplacement libre 8 directions avec collisions,
- * caméra à zone morte lissée, bannière de zone, interaction simple.
- * Le vrai monde, les PNJ et les dialogues arrivent aux étapes 2 et 3.
+ * Exploration : sol généré, objets triés en profondeur, personnages animés,
+ * caméra à zone morte, éclairage d'ambiance, brume et ombres de nuages.
+ * Dialogues, PNJ et transitions entre zones arrivent à l'étape 3.
  */
 export class WorldState extends State {
   readonly id = 'world';
-  /** Le monde est mis en pause automatiquement quand l'onglet est masqué. */
   readonly pausable = true;
-  private map = new TestMap();
+  private map = new WorldMap(VIEILLE_MECHE);
+  private cam = new Camera();
+  private light = new Lighting();
+  private heroSheet = charSheet(CLASS_SPECS.veilleur);
+  private npcs: Npc[];
   private x = 0;
   private y = 0;
   private prevX = 0;
   private prevY = 0;
-  private facing: Facing = 'down';
+  private facing: Dir = 'up';
   private walkT = 0;
   private moving = false;
-  private camX = 0;
-  private camY = 0;
-  private prevCamX = 0;
-  private prevCamY = 0;
   private t = 0;
   private banner = 0;
   private toast: { text: string; t: number } | null = null;
   private stepAcc = 0;
+  private ambientIdx = 0;
+  private onKey = (e: KeyboardEvent) => {
+    if (e.code === 'KeyT') {
+      this.ambientIdx = (this.ambientIdx + 1) % AMBIENTS.length;
+      this.showToast(`Ambiance : ${AMBIENTS[this.ambientIdx].name}`);
+    }
+  };
 
   constructor(c: Ctx) {
     super(c);
+    this.npcs = this.map.npcs.map((n) => ({ ...n, sheet: charSheet(CLASS_SPECS[n.def.cls]), facing: 'down' as Dir, idleT: Math.random() * 3 }));
+    this.cam.setBounds(this.map.width, this.map.height);
     this.reset();
   }
 
   private reset(): void {
     this.x = this.prevX = this.map.spawn.x;
     this.y = this.prevY = this.map.spawn.y;
-    this.facing = 'down';
-    this.snapCamera();
+    this.facing = 'up';
+    this.cam.setView(this.c.display.w, this.c.display.h);
+    this.cam.snap(this.x, this.y - 16);
     this.banner = 0;
   }
 
   enter(): void {
     this.reset();
+    getWaterFrames();
+    if (DEBUG) addEventListener('keydown', this.onKey);
   }
 
-  private snapCamera(): void {
-    const { w, h } = this.c.display;
-    this.camX = this.prevCamX = this.clampCam(this.x - w / 2, this.map.width, w);
-    this.camY = this.prevCamY = this.clampCam(this.y - h / 2, this.map.height, h);
-  }
-
-  private clampCam(v: number, size: number, view: number): number {
-    if (size <= view) return (size - view) / 2;
-    return Math.max(0, Math.min(size - view, v));
+  exit(): void {
+    removeEventListener('keydown', this.onKey);
   }
 
   openPause(): void {
     const { game } = this.c;
     if (game.top !== this || game.transitioning) return;
-    game.push(
-      new PauseState(this.c, () => {
-        game.fadeTo(() => game.set(new TitleState(this.c)));
-      }),
-    );
+    game.push(new PauseState(this.c, () => game.fadeTo(() => game.set(new TitleState(this.c)))));
   }
 
   private gameOver(): void {
@@ -92,7 +108,7 @@ export class WorldState extends State {
   }
 
   private showToast(text: string): void {
-    this.toast = { text, t: 3.5 };
+    this.toast = { text, t: 4 };
   }
 
   update(dt: number): void {
@@ -125,15 +141,17 @@ export class WorldState extends State {
     this.moving = mag > 0.15;
     if (this.moving) {
       const sp = SPEED * Math.min(1, mag * 1.2);
-      const dx = (ax / Math.max(1, mag)) * sp * dt;
-      const dy = (ay / Math.max(1, mag)) * sp * dt;
-      this.moveAxis(dx, 0);
-      this.moveAxis(0, dy);
-      if (Math.abs(ax) > Math.abs(ay)) this.facing = ax < 0 ? 'left' : 'right';
+      const ox = this.x;
+      const oy = this.y;
+      this.moveAxis((ax / Math.max(1, mag)) * sp * dt, 0);
+      this.moveAxis(0, (ay / Math.max(1, mag)) * sp * dt);
+      if (Math.abs(ax) > Math.abs(ay) * 1.1) this.facing = ax < 0 ? 'left' : 'right';
       else this.facing = ay < 0 ? 'up' : 'down';
-      this.walkT += dt * (sp / SPEED);
-      this.stepAcc += dt * (sp / SPEED);
-      if (this.stepAcc > 0.28) {
+      // animation au rythme du déplacement réel (immobile contre un mur = pas sur place lent)
+      const real = Math.hypot(this.x - ox, this.y - oy) / dt;
+      this.walkT += dt * Math.max(0.45, real / SPEED);
+      this.stepAcc += dt * Math.max(0.45, real / SPEED);
+      if (this.stepAcc > 0.25) {
         this.stepAcc = 0;
         audio.sfx('step');
       }
@@ -142,53 +160,67 @@ export class WorldState extends State {
       this.stepAcc = 0.2;
     }
 
-    // Interaction : la tuile devant le héros
-    if (inp.pressed('confirm')) {
-      const fx = this.x + (this.facing === 'left' ? -20 : this.facing === 'right' ? 20 : 0);
-      const fy = this.y - 4 + (this.facing === 'up' ? -22 : this.facing === 'down' ? 18 : 0);
-      const L = this.map.lantern;
-      if (Math.hypot(fx - L.x, fy - L.y) < 22) {
-        audio.sfx('open');
-        this.showToast('Une Lanterne éteinte. Sa flamme attend un gardien…');
+    // PNJ : se tournent vers le héros quand il approche, sinon regardent alentour
+    for (const n of this.npcs) {
+      const dx = this.x - n.x;
+      const dy = this.y - n.y;
+      if (Math.hypot(dx, dy) < TILE * 3) n.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      else if ((n.idleT -= dt) <= 0) {
+        n.idleT = 2 + Math.random() * 4;
+        n.facing = (['down', 'left', 'right', 'down'] as Dir[])[Math.floor(Math.random() * 4)];
       }
     }
 
-    // Caméra : zone morte au centre, rattrapage lissé
-    const { w, h } = this.c.display;
-    this.prevCamX = this.camX;
-    this.prevCamY = this.camY;
-    const dzW = w * 0.12;
-    const dzH = h * 0.1;
-    let tx = this.camX;
-    let ty = this.camY;
-    const cx = this.x - w / 2;
-    const cy = this.y - 8 - h / 2;
-    if (cx < tx - dzW) tx = cx + dzW;
-    if (cx > tx + dzW) tx = cx - dzW;
-    if (cy < ty - dzH) ty = cy + dzH;
-    if (cy > ty + dzH) ty = cy - dzH;
-    const k = 1 - Math.exp(-dt * 10);
-    this.camX = this.clampCam(this.camX + (tx - this.camX) * k, this.map.width, w);
-    this.camY = this.clampCam(this.camY + (ty - this.camY) * k, this.map.height, h);
+    if (inp.pressed('confirm')) this.interact();
+
+    this.cam.setView(this.c.display.w, this.c.display.h);
+    const dirX = this.moving ? ax : 0;
+    const dirY = this.moving ? ay : 0;
+    this.cam.update(dt, this.x, this.y - 16, dirX, dirY);
+    this.map.prefetch(this.cam.x, this.cam.y, this.c.display.w, this.c.display.h);
   }
 
-  /** Déplacement par axe avec glissement le long des murs. */
+  private interact(): void {
+    const reach = 26;
+    const fx = this.x + (this.facing === 'left' ? -reach : this.facing === 'right' ? reach : 0);
+    const fy = this.y - 4 + (this.facing === 'up' ? -reach : this.facing === 'down' ? reach * 0.7 : 0);
+    for (const n of this.npcs)
+      if (Math.hypot(fx - n.x, fy - (n.y - 4)) < 22) {
+        audio.sfx('open');
+        this.showToast(n.def.line);
+        return;
+      }
+    let best: { d: number; text: string } | null = null;
+    for (const o of this.map.objects) {
+      if (!o.interact) continue;
+      // point d'interaction : pied de l'objet (ou porte pour une maison)
+      const d = Math.hypot(fx - o.x + (o.interact.kind === 'house' ? 0 : 0), fy - (o.y - 6));
+      const range = o.interact.kind === 'house' ? 60 : 24;
+      if (d < range && (!best || d < best.d)) best = { d, text: o.interact.text };
+    }
+    if (best) {
+      audio.sfx('open');
+      this.showToast(best.text);
+    }
+  }
+
+  /** Déplacement par axe, avec glissement le long des murs et contournement des coins. */
   private moveAxis(dx: number, dy: number): void {
+    const blocked = (x: number, y: number) => this.map.boxBlocked(x - HIT_W / 2, y - HIT_H, HIT_W, HIT_H);
     const nx = this.x + dx;
     const ny = this.y + dy;
-    if (!this.map.boxBlocked(nx - HIT_W / 2, ny - HIT_H, HIT_W, HIT_H)) {
+    if (!blocked(nx, ny)) {
       this.x = nx;
       this.y = ny;
       return;
     }
-    // Contournement d'angle : petit décalage perpendiculaire si le coin bloque à peine
-    for (const nudge of [3, -3, 6, -6]) {
+    for (const nudge of [4, -4, 8, -8]) {
       const ox = dy !== 0 ? nudge : 0;
       const oy = dx !== 0 ? nudge : 0;
-      if (!this.map.boxBlocked(this.x + ox - HIT_W / 2, this.y + oy - HIT_H, HIT_W, HIT_H) &&
-          !this.map.boxBlocked(nx + ox - HIT_W / 2, ny + oy - HIT_H, HIT_W, HIT_H)) {
-        this.x += Math.sign(ox) * Math.min(Math.abs(ox), Math.abs(dx || dy));
-        this.y += Math.sign(oy) * Math.min(Math.abs(oy), Math.abs(dx || dy));
+      if (!blocked(this.x + ox, this.y + oy) && !blocked(nx + ox, ny + oy)) {
+        const step = Math.abs(dx || dy);
+        this.x += Math.sign(ox) * Math.min(Math.abs(ox), step);
+        this.y += Math.sign(oy) * Math.min(Math.abs(oy), step);
         return;
       }
     }
@@ -196,147 +228,121 @@ export class WorldState extends State {
 
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
     const { w, h, ui } = this.c.display;
-    const camX = Math.round(this.prevCamX + (this.camX - this.prevCamX) * alpha);
-    const camY = Math.round(this.prevCamY + (this.camY - this.prevCamY) * alpha);
-    ctx.fillStyle = '#0b0f2c';
-    ctx.fillRect(0, 0, w, h);
-    this.map.render(ctx, camX, camY, w, h, this.t);
+    const { x: camX, y: camY } = this.cam.view(alpha);
+    const amb = AMBIENTS[this.ambientIdx].a;
 
-    const px = Math.round(this.prevX + (this.x - this.prevX) * alpha) - camX;
-    const py = Math.round(this.prevY + (this.y - this.prevY) * alpha) - camY;
+    // 1) Eau animée sous le sol
+    const frames = getWaterFrames();
+    const wf = frames[Math.floor(this.t * 5) % WATER_FRAMES];
+    const ox = -(((camX % WATER_TILE) + WATER_TILE) % WATER_TILE);
+    const oy = -(((camY % WATER_TILE) + WATER_TILE) % WATER_TILE);
+    for (let y = oy; y < h; y += WATER_TILE) for (let x = ox; x < w; x += WATER_TILE) ctx.drawImage(wf, x, y);
 
-    // Lanterne (tri par Y avec le héros)
-    const L = this.map.lantern;
-    const lx = Math.round(L.x - camX);
-    const ly = Math.round(L.y - camY);
-    const drawLantern = () => this.drawLantern(ctx, lx, ly);
-    if (ly < py) {
-      drawLantern();
-      this.drawHero(ctx, px, py);
-    } else {
-      this.drawHero(ctx, px, py);
-      drawLantern();
+    // 2) Sol (morceaux pré-rendus)
+    this.map.drawGround(ctx, camX, camY, w, h);
+
+    // 3) Objets et personnages triés par profondeur
+    const hx = Math.round(this.prevX + (this.x - this.prevX) * alpha);
+    const hy = Math.round(this.prevY + (this.y - this.prevY) * alpha);
+    type Item = { y: number; draw: () => void };
+    const items: Item[] = [];
+    const heroTop = hy - 40;
+    for (const o of this.map.objects) {
+      const s = o.sprite;
+      const left = o.x - s.ax - camX;
+      const top = o.y - s.ay - camY;
+      if (left > w || top > h || left + s.c.width < 0 || top + s.c.height < 0) continue;
+      items.push({
+        y: o.y,
+        draw: () => {
+          // transparence si le héros est caché derrière un grand objet
+          let a = 1;
+          if (o.tall && o.y > hy && hx > o.x - s.ax + 4 && hx < o.x - s.ax + s.c.width - 4 && heroTop < o.y - 8 && hy > o.y - s.ay) a = 0.55;
+          if (a < 1) ctx.globalAlpha = a;
+          ctx.drawImage(s.c, Math.round(left), Math.round(top));
+          if (a < 1) ctx.globalAlpha = 1;
+        },
+      });
     }
+    for (const n of this.npcs) {
+      const bob = Math.sin(this.t * 2 + n.x) > 0.6 ? 1 : 0; // respiration
+      items.push({
+        y: n.y,
+        draw: () => {
+          ctx.drawImage(shadow(), Math.round(n.x - camX - 9), Math.round(n.y - camY - 3));
+          drawChar(ctx, n.sheet, n.facing, 0, n.x - camX, n.y - camY + bob);
+        },
+      });
+    }
+    const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;
+    items.push({
+      y: hy,
+      draw: () => {
+        ctx.drawImage(shadow(), hx - camX - 9, hy - camY - 3);
+        drawChar(ctx, this.heroSheet, this.facing, frame, hx - camX, hy - camY);
+      },
+    });
+    items.sort((a, b) => a.y - b.y);
+    for (const it of items) it.draw();
 
-    // Voile de brume léger en bord d'écran
-    const fog = ctx.createLinearGradient(0, 0, 0, h);
-    fog.addColorStop(0, 'rgba(140,160,230,0.16)');
-    fog.addColorStop(0.25, 'rgba(140,160,230,0)');
-    fog.addColorStop(0.8, 'rgba(140,160,230,0)');
-    fog.addColorStop(1, 'rgba(140,160,230,0.14)');
-    ctx.fillStyle = fog;
-    ctx.fillRect(0, 0, w, h);
+    // 4) Ombres de nuages, éclairage, brume
+    drawCloudShadows(ctx, camX, camY, w, h, this.t, VIEILLE_MECHE.clouds * (1 - amb.dark));
+    const lights: Light[] = this.map.lights.map((l) => ({ ...l, x: l.x - camX, y: l.y - camY }));
+    const hand = this.facing === 'left' ? -8 : this.facing === 'right' ? 8 : 10;
+    lights.push({ x: hx - camX + hand, y: hy - camY - 18, r: 60, color: '#ffb35a', glow: 0.35, flicker: 0.15, seed: 1 });
+    this.light.render(ctx, w, h, amb, lights, this.t);
+    drawFog(ctx, camX, camY, w, h, this.t, VIEILLE_MECHE.fog);
 
-    // Bannière de zone
-    if (this.banner < 3.2) {
-      const a = Math.min(1, this.banner / 0.4, (3.2 - this.banner) / 0.6);
+    // 5) Interface
+    if (this.banner < 3.6) {
+      const a = Math.min(1, this.banner / 0.4, (3.6 - this.banner) / 0.6);
       ctx.globalAlpha = a;
-      const bw = Math.min(w - 16 * ui, 240 * ui);
+      const bw = Math.min(w - 16 * ui, 260 * ui);
       const bx = (w - bw) / 2;
-      const by = 14 * ui;
-      drawWindow(ctx, bx, by, bw, 30 * ui);
-      drawText(ctx, 'Plaine des Échos', w / 2, by + 7 * ui, { scale: ui, align: 'center', color: PAL.gold });
-      drawText(ctx, 'zone de test du socle', w / 2, by + 18 * ui, { scale: ui, align: 'center', color: PAL.dim });
+      const by = (this.c.input.device === 'touch' ? 58 : 14) * ui;
+      const s1 = fitScale(VIEILLE_MECHE.name, bw - 12, ui);
+      const s2 = fitScale(VIEILLE_MECHE.subtitle, bw - 12, ui);
+      drawWindow(ctx, bx, by, bw, 9 * s1 + 9 * s2 + 12 * ui);
+      drawText(ctx, VIEILLE_MECHE.name, w / 2, by + 6 * ui, { scale: s1, align: 'center', color: PAL.gold });
+      drawText(ctx, VIEILLE_MECHE.subtitle, w / 2, by + 6 * ui + 11 * s1, { scale: s2, align: 'center', color: PAL.dim });
       ctx.globalAlpha = 1;
     }
-
-    // Message temporaire
     if (this.toast) {
       const a = Math.min(1, this.toast.t / 0.3);
       ctx.globalAlpha = a;
-      const tw = Math.min(w - 16 * ui, 320 * ui);
+      const tw = Math.min(w - 16 * ui, 340 * ui);
       const lines = wrap(this.toast.text, tw - 20 * ui, ui);
       const th = lines.length * 12 * ui + 14 * ui;
       const tx = (w - tw) / 2;
-      const isTouch = this.c.input.device === 'touch';
-      const ty = isTouch ? 56 * ui : h - th - 10 * ui;
+      const ty = this.c.input.device === 'touch' ? 56 * ui : h - th - 10 * ui;
       drawWindow(ctx, tx, ty, tw, th);
       lines.forEach((l, i) => drawText(ctx, l, tx + 10 * ui, ty + 8 * ui + i * 12 * ui, { scale: ui }));
       ctx.globalAlpha = 1;
     }
-
     if (DEBUG) {
-      drawText(ctx, `${Math.round(this.x / TILE)},${Math.round(this.y / TILE)}  ${w}×${h} ×${this.c.display.scale} ui${ui}`, 4, h - 10, {
-        color: PAL.ok,
-      });
+      drawText(ctx, `${Math.floor(this.x / TILE)},${Math.floor(this.y / TILE)}  ${w}×${h} ×${this.c.display.scale} · T : ambiance`, 4, h - 10, { color: PAL.ok });
     }
-  }
-
-  private drawLantern(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-    // Poteau
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(x - 8, y + 10, 16, 4);
-    ctx.fillStyle = '#3a2a22';
-    ctx.fillRect(x - 2, y - 24, 4, 36);
-    ctx.fillStyle = '#5a4434';
-    ctx.fillRect(x - 2, y - 24, 1, 36);
-    ctx.fillStyle = '#2a1e18';
-    ctx.fillRect(x - 9, y - 30, 18, 3);
-    // Cage éteinte (gris bleuté) avec une braise qui palpite
-    ctx.fillStyle = '#4b5170';
-    ctx.fillRect(x - 6, y - 42, 12, 12);
-    ctx.fillStyle = '#23263a';
-    ctx.fillRect(x - 4, y - 40, 8, 8);
-    const pulse = 0.5 + 0.5 * Math.sin(this.t * 2.2);
-    ctx.globalAlpha = 0.35 + pulse * 0.4;
-    ctx.fillStyle = '#ff8a3c';
-    ctx.fillRect(x - 1, y - 36, 2, 2);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#6f7699';
-    ctx.fillRect(x - 7, y - 44, 14, 2);
-  }
-
-  private drawHero(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-    // Personnage provisoire (le vrai générateur de sprites arrive à l'étape 2).
-    const bob = this.moving ? Math.round(Math.abs(Math.sin(this.walkT * 12)) * 2) : 0;
-    const step = this.moving ? Math.sin(this.walkT * 12) : 0;
-    // Ombre
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(x, y - 1, 9, 3.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const top = y - 30 - bob;
-    // Jambes
-    ctx.fillStyle = '#2b2540';
-    ctx.fillRect(x - 5, y - 9, 4, 8 + Math.round(step * 1.5));
-    ctx.fillRect(x + 1, y - 9, 4, 8 - Math.round(step * 1.5));
-    // Cape
-    ctx.fillStyle = '#2f5d9e';
-    ctx.fillRect(x - 8, top + 11, 16, 13);
-    ctx.fillStyle = '#244a80';
-    ctx.fillRect(x - 8, top + 20, 16, 4);
-    ctx.fillStyle = '#4a7cc4';
-    ctx.fillRect(x - 8, top + 11, 2, 11);
-    // Tête et capuche
-    ctx.fillStyle = '#2f5d9e';
-    ctx.fillRect(x - 7, top, 14, 13);
-    ctx.fillStyle = '#4a7cc4';
-    ctx.fillRect(x - 6, top, 12, 2);
-    if (this.facing !== 'up') {
-      ctx.fillStyle = '#f0c9a0';
-      const fx = this.facing === 'left' ? -2 : this.facing === 'right' ? 2 : 0;
-      ctx.fillRect(x - 4 + fx, top + 4, 8, 8);
-      ctx.fillStyle = '#1a1530';
-      if (this.facing === 'down') {
-        ctx.fillRect(x - 3, top + 7, 2, 2);
-        ctx.fillRect(x + 1, top + 7, 2, 2);
-      } else {
-        ctx.fillRect(x + (this.facing === 'left' ? -3 : 2), top + 7, 2, 2);
-      }
-    }
-    // Petite lanterne tenue à la main
-    const hx = this.facing === 'left' ? x - 11 : x + 8;
-    ctx.fillStyle = '#7a5a2a';
-    ctx.fillRect(hx, top + 15, 3, 5);
-    ctx.fillStyle = '#ffd27a';
-    ctx.fillRect(hx, top + 16, 3, 3);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.18 + 0.05 * Math.sin(this.t * 6);
-    ctx.fillStyle = '#ff9a3c';
-    ctx.beginPath();
-    ctx.arc(hx + 1.5, top + 17.5, 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
   }
 }
+
+let shadowC: HTMLCanvasElement | null = null;
+/** Ombre portée des personnages (ellipse tramée). */
+function shadow(): HTMLCanvasElement {
+  if (shadowC) return shadowC;
+  const c = document.createElement('canvas');
+  c.width = 19;
+  c.height = 6;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(16,20,52,0.42)';
+  for (let y = 0; y < 6; y++)
+    for (let x = 0; x < 19; x++) {
+      const nx = (x + 0.5 - 9.5) / 9.5;
+      const ny = (y + 0.5 - 3) / 3;
+      if (nx * nx + ny * ny <= 1) g.fillRect(x, y, 1, 1);
+    }
+  shadowC = c;
+  return c;
+}
+
+// Dimensions exportées pour les tests
+export const HERO_FRAME = { w: FRAME_W, h: FRAME_H };

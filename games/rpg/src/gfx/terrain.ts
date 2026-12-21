@@ -1,0 +1,371 @@
+import { TILE } from '../config';
+import { bayer, ditherIndex, fbm, hash2, makeCanvas, Painter, ramp, type RGB, vnoise, vnoiseTiled } from './pixel';
+
+/**
+ * Sol du monde généré pixel par pixel en coordonnées monde (aucune répétition de tuile).
+ * Les frontières entre terrains sont déformées par un bruit (« domain warping ») :
+ * transitions organiques sans jeu de tuiles d'auto-tiling. L'eau est un calque animé
+ * dessiné dessous ; le sol est transparent là où il y a de l'eau.
+ */
+
+export const Ter = {
+  Water: 0,
+  Sand: 1,
+  Dirt: 2,
+  Stone: 3,
+  Grass: 4,
+  Forest: 5,
+  Meadow: 6,
+} as const;
+export type TerrainId = (typeof Ter)[keyof typeof Ter];
+
+export interface Shadow {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+}
+
+export interface GroundSource {
+  cols: number;
+  rows: number;
+  seed: number;
+  terrainAt(tx: number, ty: number): number;
+  /** Tuile occupée par un objet (pas de décor au sol). */
+  occupied(tx: number, ty: number): boolean;
+  shadowsIn(x0: number, y0: number, x1: number, y1: number): Shadow[];
+}
+
+export const CHUNK = 256; // 8×8 tuiles
+
+// Rampes (sombre → clair)
+const R = {
+  grass: ramp('#5d9b45', 6, 0.42),
+  forest: ramp('#3f6b39', 5, 0.4),
+  litter: ramp('#6b5a34', 4, 0.35),
+  dirt: ramp('#a8814f', 5, 0.36),
+  sand: ramp('#ddc690', 5, 0.3),
+  stone: ramp('#9b9aa8', 5, 0.4),
+  bank: ramp('#5a4630', 3, 0.3),
+};
+
+/** Terrain « visuel » : le pré fleuri est de l'herbe. */
+const vis = (t: number) => (t === Ter.Meadow ? Ter.Grass : t);
+
+export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): HTMLCanvasElement {
+  const ox = ccx * CHUNK;
+  const oy = ccy * CHUNK;
+  const img = new ImageData(CHUNK, CHUNK);
+  const d = img.data;
+  const seed = src.seed;
+  const mapW = src.cols * TILE;
+  const mapH = src.rows * TILE;
+  const tAt = (x: number, y: number) => {
+    const tx = Math.min(src.cols - 1, Math.max(0, Math.floor(x / TILE)));
+    const ty = Math.min(src.rows - 1, Math.max(0, Math.floor(y / TILE)));
+    return vis(src.terrainAt(tx, ty));
+  };
+
+  for (let py = 0; py < CHUNK; py++) {
+    const wy = oy + py;
+    for (let px = 0; px < CHUNK; px++) {
+      const wx = ox + px;
+      const i = (py * CHUNK + px) * 4;
+      if (wx >= mapW || wy >= mapH) {
+        d[i + 3] = 0;
+        continue;
+      }
+      // Déformation des frontières
+      const warpX = (fbm(wx * 0.028, wy * 0.028, seed + 1, 3) - 0.5) * 44 + (vnoise(wx * 0.2, wy * 0.2, seed + 3) - 0.5) * 4;
+      const warpY = (fbm(wx * 0.028, wy * 0.028, seed + 2, 3) - 0.5) * 44 + (vnoise(wx * 0.2, wy * 0.2, seed + 4) - 0.5) * 4;
+      const tu = tAt(wx, wy);
+      const sx = wx + warpX;
+      const sy = wy + warpY;
+      let t = tAt(sx, sy);
+      const hard = tu === Ter.Stone || t === Ter.Stone;
+      const bx = hard ? wx : sx;
+      const by = hard ? wy : sy;
+      if (hard) t = tu;
+      const n2 = [tAt(bx + 2, by), tAt(bx - 2, by), tAt(bx, by + 2), tAt(bx, by - 2)];
+      const below2 = n2[2];
+
+      let c: RGB;
+      let a = 255;
+      if (t === Ter.Water) {
+        // Eau : transparente, avec bande peu profonde et écume près des rives
+        const near2 = n2.some((v) => v !== Ter.Water);
+        const near5 = near2 || [tAt(bx + 5, by), tAt(bx - 5, by), tAt(bx, by + 5), tAt(bx, by - 5)].some((v) => v !== Ter.Water);
+        if (near2 && bayer(wx, wy) > 0.35) {
+          c = [232, 246, 255];
+          a = 190;
+        } else if (near5) {
+          c = [120, 196, 226];
+          a = 80;
+        } else {
+          d[i + 3] = 0;
+          continue;
+        }
+      } else {
+        const nearWater = n2.some((v) => v === Ter.Water);
+        switch (t) {
+          case Ter.Grass: {
+            let v = fbm(wx * 0.035, wy * 0.035, seed + 7, 2) * 0.5 + vnoise(wx * 0.22, wy * 0.22, seed + 9) * 0.16 + fbm(wx * 0.006, wy * 0.006, seed + 13, 2) * 0.3 + 0.02;
+            if (hash2(wx, wy, seed + 11) < 0.05) v += 0.2; // pointe de brin claire
+            if (hash2(wx, wy - 1, seed + 11) < 0.05) v -= 0.22; // ombre sous la pointe
+            if (below2 !== Ter.Grass && below2 !== Ter.Forest) v -= 0.25; // lèvre d'herbe au-dessus d'un chemin
+            c = nearWater ? R.bank[ditherIndex(v, 3, wx, wy)] : R.grass[ditherIndex(v, 6, wx, wy)];
+            break;
+          }
+          case Ter.Forest: {
+            const v = fbm(wx * 0.05, wy * 0.05, seed + 17, 2) * 0.55 + vnoise(wx * 0.3, wy * 0.3, seed + 19) * 0.3;
+            const leaf = fbm(wx * 0.09, wy * 0.09, seed + 23, 2);
+            c = leaf > 0.58 ? R.litter[ditherIndex(v, 4, wx, wy)] : R.forest[ditherIndex(v, 5, wx, wy)];
+            if (nearWater) c = R.bank[ditherIndex(v, 3, wx, wy)];
+            break;
+          }
+          case Ter.Dirt: {
+            let v = fbm(wx * 0.06, wy * 0.06, seed + 29, 2) * 0.55 + vnoise(wx * 0.4, wy * 0.4, seed + 31) * 0.25 + 0.08;
+            if (hash2(wx, wy, seed + 37) < 0.012) v += 0.35;
+            if (hash2(wx, wy - 1, seed + 37) < 0.012) v -= 0.35;
+            // ornières légèrement plus sombres au centre du chemin
+            c = R.dirt[ditherIndex(nearWater ? v - 0.3 : v, 5, wx, wy)];
+            break;
+          }
+          case Ter.Sand: {
+            const rip = Math.sin(wy * 0.42 + fbm(wx * 0.03, wy * 0.03, seed + 41, 2) * 9) * 0.1;
+            const v = 0.5 + rip + (vnoise(wx * 0.5, wy * 0.5, seed + 43) - 0.5) * 0.25 - (nearWater ? 0.35 : 0);
+            c = R.sand[ditherIndex(v, 5, wx, wy)];
+            break;
+          }
+          case Ter.Stone:
+          default: {
+            c = cobble(wx, wy, seed);
+            break;
+          }
+        }
+      }
+      d[i] = c[0];
+      d[i + 1] = c[1];
+      d[i + 2] = c[2];
+      d[i + 3] = a;
+    }
+  }
+
+  const [canvas, g] = makeCanvas(CHUNK, CHUNK);
+  g.putImageData(img, 0, 0);
+
+  // Ombres portées des objets (cuites dans le sol)
+  for (const s of src.shadowsIn(ox - 64, oy - 64, ox + CHUNK + 64, oy + CHUNK + 64)) {
+    g.drawImage(shadowSprite(s.rx, s.ry), Math.round(s.x - s.rx - ox), Math.round(s.y - s.ry - oy));
+  }
+
+  // Décor au sol, déterministe par tuile (déborde proprement sur les morceaux voisins)
+  const t0x = Math.floor(ox / TILE) - 1;
+  const t0y = Math.floor(oy / TILE) - 1;
+  for (let ty = t0y; ty < t0y + CHUNK / TILE + 2; ty++)
+    for (let tx = t0x; tx < t0x + CHUNK / TILE + 2; tx++) {
+      if (tx < 0 || ty < 0 || tx >= src.cols || ty >= src.rows || src.occupied(tx, ty)) continue;
+      const ter = src.terrainAt(tx, ty);
+      const h = (k: number) => hash2(tx, ty, seed + 1000 + k);
+      const place = (spr: HTMLCanvasElement, k: number) => {
+        const x = tx * TILE + 3 + Math.floor(h(k) * (TILE - 6 - spr.width));
+        const y = ty * TILE + 3 + Math.floor(h(k + 1) * (TILE - 6 - spr.height));
+        g.drawImage(spr, x - ox, y - oy);
+      };
+      const D = decor();
+      if (ter === Ter.Grass || ter === Ter.Meadow) {
+        if (h(0) < 0.35) place(D.tufts[Math.floor(h(2) * D.tufts.length)], 3);
+        const flowers = ter === Ter.Meadow ? 3 : h(5) < 0.08 ? 1 : 0;
+        for (let k = 0; k < flowers; k++) place(D.flowers[Math.floor(h(10 + k) * D.flowers.length)], 20 + k * 3);
+      } else if (ter === Ter.Dirt) {
+        if (h(0) < 0.2) place(D.pebbles[Math.floor(h(2) * D.pebbles.length)], 3);
+      } else if (ter === Ter.Forest) {
+        if (h(0) < 0.3) place(D.ferns[Math.floor(h(2) * D.ferns.length)], 3);
+        if (h(6) < 0.07) place(D.mushroom, 7);
+      } else if (ter === Ter.Sand) {
+        if (h(0) < 0.06) place(D.shell, 3);
+      }
+    }
+  return canvas;
+}
+
+/** Pavés irréguliers en rangées décalées, coins arrondis, chaque pierre ombrée en relief. */
+function cobble(wx: number, wy: number, seed: number): RGB {
+  const rowH = 7;
+  const row = Math.floor(wy / rowH);
+  const ly = wy - row * rowH;
+  // largeurs variables : bornes de pierre tirées au hasard le long de la rangée
+  const unit = 6;
+  const base = Math.floor(wx / unit);
+  let start = base;
+  while (start > base - 3 && hash2(start, row, seed + 50) > 0.45) start--;
+  let end = base + 1;
+  while (end < base + 4 && hash2(end, row, seed + 50) > 0.45) end++;
+  const x0 = start * unit + Math.floor(hash2(row, 7, seed) * 3);
+  const sw = (end - start) * unit;
+  const lx = wx - x0;
+  const id = start * 131 + row;
+  const tone = hash2(id, 1, seed + 53) * 0.34 - 0.17;
+  let v = 0.56 + tone + (vnoise(wx * 0.6, wy * 0.6, seed + 57) - 0.5) * 0.14;
+  const edgeX = lx <= 0 || lx >= sw;
+  const corner = (lx <= 1 || lx >= sw - 1) && (ly === 0 || ly === rowH - 1);
+  if (edgeX || ly === 0 || corner) return R.stone[0]; // joint
+  if (ly === 1 || lx === 1) v += 0.26; // arête éclairée
+  if (ly === rowH - 1 || lx === sw - 1) v -= 0.28; // arête ombrée
+  const c = R.stone[ditherIndex(v, 5, wx, wy)];
+  // légère teinte chaude ou froide par pierre
+  const warm = hash2(id, 2, seed) - 0.5;
+  return [c[0] + warm * 14, c[1] + warm * 4, c[2] - warm * 10].map((k) => Math.max(0, Math.min(255, Math.round(k)))) as RGB;
+}
+
+// ---------------------------------------------------------------- Ombres
+
+const shadowCache = new Map<string, HTMLCanvasElement>();
+
+/** Ombre elliptique bleu nuit, bord tramé (pas d'anticrénelage). */
+export function shadowSprite(rx: number, ry: number): HTMLCanvasElement {
+  rx = Math.max(2, Math.round(rx));
+  ry = Math.max(1, Math.round(ry));
+  const key = `${rx}x${ry}`;
+  let c = shadowCache.get(key);
+  if (c) return c;
+  const p = new Painter(rx * 2 + 1, ry * 2 + 1);
+  for (let y = 0; y <= ry * 2; y++)
+    for (let x = 0; x <= rx * 2; x++) {
+      const nx = (x - rx) / rx;
+      const ny = (y - ry) / ry;
+      const r = nx * nx + ny * ny;
+      if (r > 1) continue;
+      if (r > 0.65 && bayer(x, y) > 0.5) continue;
+      p.set(x, y, [16, 20, 52], 92);
+    }
+  c = p.toCanvas();
+  shadowCache.set(key, c);
+  return c;
+}
+
+// ---------------------------------------------------------------- Décor au sol
+
+interface DecorSet {
+  tufts: HTMLCanvasElement[];
+  flowers: HTMLCanvasElement[];
+  pebbles: HTMLCanvasElement[];
+  ferns: HTMLCanvasElement[];
+  mushroom: HTMLCanvasElement;
+  shell: HTMLCanvasElement;
+}
+let decorCache: DecorSet | null = null;
+
+function decor(): DecorSet {
+  if (decorCache) return decorCache;
+  const G = ramp('#5d9b45', 6, 0.42);
+  const tuft = (seed: number) => {
+    const p = new Painter(9, 8);
+    const blades = 3 + (seed % 3);
+    for (let b = 0; b < blades; b++) {
+      const x = 1 + Math.floor(hash2(b, seed, 1) * 7);
+      const hgt = 3 + Math.floor(hash2(b, seed, 2) * 4);
+      const lean = hash2(b, seed, 3) < 0.5 ? -1 : 1;
+      for (let k = 0; k < hgt; k++) p.set(x + (k > hgt / 2 ? lean : 0), 7 - k, G[Math.min(5, 1 + Math.floor((k / hgt) * 4.5))]);
+    }
+    return p.toCanvas();
+  };
+  const flower = (petal: string, center: string) => {
+    const P = ramp(petal, 3, 0.3);
+    const C = ramp(center, 2, 0.2);
+    const p = new Painter(7, 8);
+    p.set(3, 4, G[1]);
+    p.set(3, 5, G[1]);
+    p.set(2, 6, G[2]);
+    p.set(3, 6, G[1]);
+    p.set(4, 7, G[2]);
+    p.set(3, 0, P[2]);
+    p.set(2, 1, P[1]);
+    p.set(4, 1, P[2]);
+    p.set(3, 2, P[0]);
+    p.set(3, 1, C[1]);
+    return p.toCanvas();
+  };
+  const pebble = (seed: number) => {
+    const S = ramp('#8d8a92', 4, 0.4);
+    const p = new Painter(6, 5);
+    p.shadedEllipse(2.5 + hash2(seed, 0) * 0.5, 2.5, 2 + hash2(seed, 1), 1.6, S);
+    p.outline(0.5);
+    return p.toCanvas();
+  };
+  const fern = (seed: number) => {
+    const F = ramp('#4c8a44', 4, 0.4);
+    const p = new Painter(11, 8);
+    for (let k = 0; k < 4; k++) {
+      const ang = -Math.PI / 2 + (k - 1.5) * 0.55 + (hash2(k, seed) - 0.5) * 0.2;
+      for (let r = 0; r < 6; r++) {
+        const x = 5 + Math.cos(ang) * r;
+        const y = 7 + Math.sin(ang) * r * 0.9;
+        p.set(Math.round(x), Math.round(y), F[Math.min(3, 1 + (r >> 1))]);
+      }
+    }
+    return p.toCanvas();
+  };
+  const mushroom = (() => {
+    const p = new Painter(7, 7);
+    p.rect(3, 3, 1, 3, [230, 220, 200]);
+    p.shadedEllipse(3.5, 2.5, 3, 2, ramp('#c44a3a', 4, 0.4));
+    p.set(2, 1, [255, 240, 230]);
+    p.set(4, 2, [255, 240, 230]);
+    p.outline(0.5);
+    return p.toCanvas();
+  })();
+  const shell = (() => {
+    const p = new Painter(5, 4);
+    p.shadedEllipse(2.5, 2, 2, 1.6, ramp('#f0d8d0', 3, 0.3));
+    p.outline(0.6);
+    return p.toCanvas();
+  })();
+  decorCache = {
+    tufts: [0, 1, 2, 3, 4, 5].map(tuft),
+    flowers: [
+      flower('#f2f0ff', '#ffd23f'),
+      flower('#ffd6ec', '#ffe680'),
+      flower('#9fb8ff', '#ffffff'),
+      flower('#ffe066', '#c8641e'),
+    ],
+    pebbles: [0, 1, 2].map(pebble),
+    ferns: [0, 1, 2].map(fern),
+    mushroom,
+    shell,
+  };
+  return decorCache;
+}
+
+// ---------------------------------------------------------------- Eau animée
+
+export const WATER_TILE = 128;
+export const WATER_FRAMES = 8;
+let waterFrames: HTMLCanvasElement[] | null = null;
+
+/** Huit images de 64×64 tuilables, en boucle parfaite. */
+export function getWaterFrames(): HTMLCanvasElement[] {
+  if (waterFrames) return waterFrames;
+  const W = ramp('#2c64a8', 6, 0.42);
+  const S = WATER_TILE;
+  waterFrames = [];
+  for (let f = 0; f < WATER_FRAMES; f++) {
+    const t = f / WATER_FRAMES;
+    const p = new Painter(S, S);
+    const mixT = (1 - Math.cos(Math.PI * 2 * t)) / 2;
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const a = vnoiseTiled(x / 8, y / 8, S / 8, 61);
+        const b = vnoiseTiled(x / 8, y / 8, S / 8, 67);
+        const big = vnoiseTiled(x / 16, y / 16, S / 16, 71);
+        let v = 0.3 + (a * (1 - mixT) + b * mixT) * 0.25 + big * 0.2;
+        const wave = Math.sin(Math.PI * 2 * (y / 16 + 0.15 * Math.sin(Math.PI * 2 * (x / 64 + t)) + t) + big * 9 + a * 3);
+        const broken = vnoiseTiled(x / 4, y / 4, S / 4, 73 + (f % 2));
+        if (wave > 0.94 && broken > 0.45) v += 0.3;
+        else if (wave > 0.82 && broken > 0.6) v += 0.1;
+        p.set(x, y, W[ditherIndex(v, 6, x, y)]);
+      }
+    waterFrames.push(p.toCanvas());
+  }
+  return waterFrames;
+}
