@@ -24,7 +24,7 @@ writeFileSync(mid, Buffer.concat([head, Buffer.from('MTrk'), len, ev]));
 // 2) Parcours dans Chromium
 const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'ignore', detached: true });
 await new Promise((r) => setTimeout(r, 2500));
-const url = 'http://localhost:4173/jeu/';
+const url = 'http://localhost:4173/';
 try {
   for (const t of ['smoke', 'world', 'battle', 'progression', 'save', 'story', 'qa'])
     results.push([t, run('node', [`tests/${t}.mjs`, url, tmp])]);

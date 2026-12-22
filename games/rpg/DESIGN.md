@@ -99,13 +99,13 @@ l'étape 4 (vertical slice : un village, une zone et un combat).
 | Son | N, bouton 🔇 | — | Bouton 🔇 |
 
 Test : `npm run build && npx vite preview --port 4173`, puis
-`node tests/smoke.mjs http://localhost:4173/jeu/ <dossier-captures>`.
+`node tests/smoke.mjs http://localhost:4173/ <dossier-captures>`.
 
-Organisation provisoire : `index.html` = page d'attente du portail, `jeu/` = prototype.
+Le jeu est à la racine du dossier (`index.html`) ; l'ancienne adresse `jeu/` redirige vers lui.
 Quand le jeu sera jouable, il reprendra la racine (demande de la session principale).
 Débogage : `?debug` (FPS, coordonnées ; Valider en maintenant Retour = game over ; T = ambiance jour/crépuscule/nuit).
 Cartes extérieures : `python3 tools/gen-maps.py` régénère `src/world/maps/*-rows.ts`.
-Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:4173/jeu/ <dossier>`.
+Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:4173/ <dossier>`.
 
 ## Contenu technique (étape 3)
 
@@ -126,7 +126,7 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
   embuscade s'ils nous rattrapent alors qu'on leur tourne le dos. Repos : la grande Lanterne.
 - Équilibrage vérifié par simulation (300 combats par groupe) : combats courants en ~3 rounds,
   Gardien moussu au niveau 3 ≈ 50 % de victoires en attaque simple, ~100 % en jouant bien.
-- Test : `node tests/battle.mjs http://localhost:4173/jeu/ <dossier>`.
+- Test : `node tests/battle.mjs http://localhost:4173/ <dossier>`.
 
 ## Progression (étape 5)
 
@@ -138,7 +138,7 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
 - Boutiques (`src/data/shops.ts`) : l'Échoppe de la Mèche (maison au toit vert, Maître Tobiel)
   et la besace d'Orrin (pièces rares après la victoire sur le Gardien).
 - Menu du groupe : Tab / M / I, bouton Y de la manette ou ≡ sur mobile (`src/states/partymenu.ts`).
-- Test : `node tests/progression.mjs http://localhost:4173/jeu/ <dossier>`.
+- Test : `node tests/progression.mjs http://localhost:4173/ <dossier>`.
 
 ## Sauvegardes (étape 6)
 
@@ -148,7 +148,7 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
 - Sauvegarde manuelle : menu du groupe ou menu pause. Export/import en fichier `.json`.
 - Titre : « Continuer » (la plus récente) et « Charger ». Game over : reprise de la dernière sauvegarde.
 - Record local : plus haut niveau atteint (`web-gamio:rpg:best`), et meilleur temps une fois le jeu fini.
-- Test : `node tests/save.mjs http://localhost:4173/jeu/ <dossier>`.
+- Test : `node tests/save.mjs http://localhost:4173/ <dossier>`.
 
 ## Audio (étape 7)
 
@@ -160,7 +160,7 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
   batterie, marqueurs `loopStart`/`loopEnd`) et export `.mid`.
 - Priorité des sources : `.mid` importé (Options → Musiques, IndexedDB) > `music/tracks.json`
   (fichiers dans `public/music/`) > composition intégrée.
-- Test : `node tests/audio.mjs http://localhost:4173/jeu/ <fichier.mid> <dossier>`
+- Test : `node tests/audio.mjs http://localhost:4173/ <fichier.mid> <dossier>`
   (rendu hors-ligne de chaque morceau : niveau, crêtes, absence de silence ; import/export).
 
 ## Contenu (étape 8)
@@ -206,7 +206,7 @@ en jeu « réfléchi » et en attaque simple seulement :
 `npx esbuild tools/balance.ts --bundle --platform=node --outfile=/tmp/b.cjs && node /tmp/b.cjs`.
 Les boss sont gagnés à coup sûr en jouant bien, rarement en attaquant à l'aveugle.
 
-**Tests.** `node tests/story.mjs http://localhost:4173/jeu/ <dossier>` : route fermée,
+**Tests.** `node tests/story.mjs http://localhost:4173/ <dossier>` : route fermée,
 quête d'Odon, recrutement, mur de brume, coffre, levier, Lanterne (allumage, repos, voyage),
 quête de Pipo, journal, écran de fin.
 

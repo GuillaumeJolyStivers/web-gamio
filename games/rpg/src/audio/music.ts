@@ -240,11 +240,11 @@ class MusicManager {
     return seq;
   }
 
-  /** `music/tracks.json` : cherché à côté de la page, puis un dossier au-dessus. */
+  /** `music/tracks.json`, à côté de la page. */
   private async loadTracks(): Promise<Record<string, string | null>> {
     if (this.tracks) return this.tracks;
     this.tracks = {};
-    for (const base of ['music/', '../music/']) {
+    for (const base of ['music/']) {
       try {
         const r = await fetch(base + 'tracks.json', { cache: 'no-cache' });
         if (!r.ok) continue;

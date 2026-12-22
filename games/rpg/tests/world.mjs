@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const url = process.argv[2] ?? 'http://localhost:4173/jeu/';
+const url = process.argv[2] ?? 'http://localhost:4173/';
 const out = process.argv[3] ?? '.';
 const errors = [];
 const fail = (m) => { errors.push(m); console.log('ÉCHEC', m); };

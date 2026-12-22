@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const url = process.argv[2] ?? 'http://localhost:4173/jeu/';
+const url = process.argv[2] ?? 'http://localhost:4173/';
 const errors = [];
 const fail = (m) => { errors.push(m); console.log('ÉCHEC', m); };
 const b = await chromium.launch();
@@ -44,12 +44,14 @@ while (todo.length) {
     // départ : au centre de la sortie, une tuile en retrait
     const sx = e.x + e.w / 2 + back[0] * 30;
     const sy = e.y + e.h / 2 + 4 + back[1] * 30;
+    await p.waitForFunction(() => !window.__rpg.game.transitioning, null, { timeout: 5000 }).catch(() => {});
     await p.evaluate(`(() => { const w = ${W}; w.loadMap('${id}', 'start'); w.safe = 1e9; w.x = w.prevX = ${sx}; w.y = w.prevY = ${sy}; w.facing = '${dir}'; w.cam.snap(w.x, w.y); })()`);
     const key = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[dir];
     await p.keyboard.down(key);
     await p.waitForTimeout(700);
     await p.keyboard.up(key);
     await p.waitForTimeout(800);
+    await p.waitForFunction(() => !window.__rpg.game.transitioning, null, { timeout: 5000 }).catch(() => {});
     const now = await p.evaluate(`(() => { const w = ${W}; return { map: w.map.def.id, top: window.__rpg.game.top.id }; })()`);
     exits++;
     if (now.map !== e.to) fail(`${id} → ${e.to} : sortie non franchie (encore dans ${now.map}, écran ${now.top})`);

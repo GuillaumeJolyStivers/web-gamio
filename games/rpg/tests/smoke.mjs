@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright'); // installé globalement dans l'environnement de test
 
-const url = process.argv[2] ?? 'http://localhost:4173/jeu/';
+const url = process.argv[2] ?? 'http://localhost:4173/';
 const out = process.argv[3] ?? '.';
 const errors = [];
 const browser = await chromium.launch();
