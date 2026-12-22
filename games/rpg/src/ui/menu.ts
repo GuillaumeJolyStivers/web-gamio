@@ -1,7 +1,7 @@
 import { audio } from '../core/audio';
 import type { Ctx } from '../core/state';
 import { drawCursor, drawWindow, PAL, rectContains } from '../gfx/draw';
-import { drawText, measure, CAP_H } from '../gfx/font';
+import { drawText, fitScale, measure, CAP_H } from '../gfx/font';
 
 export interface MenuItem {
   label: string | (() => string);
@@ -17,6 +17,8 @@ export interface MenuLayout {
   /** Ancre : coordonnées du centre si 'center'. */
   anchor?: 'topleft' | 'center';
   minW?: number;
+  /** Largeur maximale : les libellés trop longs sont réduits. */
+  maxW?: number;
   /** Hauteur maximale : au-delà, la liste défile (flèches ▲ ▼). */
   maxH?: number;
   window?: boolean;
@@ -153,7 +155,9 @@ export class Menu {
     const cursorW = 10 * s;
     const labels = this.items.map((i) => this.label(i));
     const textW = Math.max(...labels.map((l) => measure(l, s)));
-    const w = Math.max(layout.minW ?? 0, textW + padX * 2 + cursorW);
+    let w = Math.max(layout.minW ?? 0, textW + padX * 2 + cursorW);
+    if (layout.maxW) w = Math.min(w, layout.maxW);
+    const room = w - padX * 2 - cursorW;
     // défilement : on garde l'élément choisi dans la fenêtre visible
     const fit = layout.maxH ? Math.max(1, Math.floor((layout.maxH - padY * 2 + (lineH - CAP_H * s) - 2 * s) / lineH)) : labels.length;
     const vis = Math.min(labels.length, fit);
@@ -186,7 +190,7 @@ export class Menu {
         drawCursor(ctx, x + padX - 3 * s, ty + 1 * s, this.c.time, s);
       }
       drawText(ctx, label, x + padX + cursorW, ty, {
-        scale: s,
+        scale: measure(label, s) > room ? fitScale(label, room, s) : s,
         color: disabled ? PAL.dim : sel ? PAL.gold : PAL.text,
       });
       const row = { x, y: ty - 4 * s, w, h: lineH };

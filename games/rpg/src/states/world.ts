@@ -10,6 +10,9 @@ import { Foe } from '../world/foe';
 import { BattleState, type Surprise } from './battle';
 import { PartyMenuState } from './partymenu';
 import { ShopState } from './shop';
+import { SaveMenuState } from './savemenu';
+import { apply, latest, type Position, type SaveData, snapshot, updateBest, write } from '../game/save';
+import { session } from '../game/session';
 import { charSheet, type Dir, drawChar } from '../gfx/characters';
 import { drawWindow, PAL } from '../gfx/draw';
 import { drawText, fitScale, wrap } from '../gfx/font';
@@ -43,7 +46,22 @@ type Focus = { kind: 'npc'; npc: Npc } | { kind: 'obj'; obj: WorldObject } | { k
 export function newGame(c: Ctx): WorldState {
   resetFlags();
   newParty();
+  session.playtime = 0;
   return new WorldState(c);
+}
+
+/** Reprend une partie sauvegardée. */
+export function loadGame(c: Ctx, d: SaveData): WorldState {
+  const pos = apply(d);
+  const w = new WorldState(c, pos.map, 'start');
+  w.placeAt(pos);
+  return w;
+}
+
+/** Après un game over : dernière sauvegarde, sinon nouvelle partie. */
+export function resumeLatest(c: Ctx): WorldState {
+  const l = latest();
+  return l ? loadGame(c, l.data) : newGame(c);
 }
 
 /**
@@ -125,16 +143,45 @@ export class WorldState extends State {
   openPause(): void {
     const { game } = this.c;
     if (game.top !== this || game.transitioning) return;
-    game.push(new PauseState(this.c, () => game.fadeTo(() => game.set(new TitleState(this.c)))));
+    game.push(
+      new PauseState(this.c, () => game.fadeTo(() => game.set(new TitleState(this.c))), [
+        { label: 'Sauvegarder', onSelect: () => game.push(new SaveMenuState(this.c, 'save', () => this.position())) },
+      ]),
+    );
   }
 
-  private gameOver(): void {
+  /** Position actuelle du héros (pour les sauvegardes). */
+  position(): Position {
+    return { map: this.map.def.id, x: this.x, y: this.y, facing: this.facing };
+  }
+
+  /** Place le héros à une position chargée. */
+  placeAt(p: Position): void {
+    const solid = this.map.boxBlocked(p.x - HIT_W / 2, p.y - HIT_H, HIT_W, HIT_H);
+    if (!solid && p.x > 0 && p.y > 0) {
+      this.x = this.prevX = p.x;
+      this.y = this.prevY = p.y;
+    }
+    this.facing = p.facing;
+    this.cam.snap(this.x, this.y - 16);
+    this.safe = 1.5;
+  }
+
+  /** Sauvegarde automatique (changement de zone, Lanterne, victoire importante). */
+  autosave(quiet = false): void {
+    updateBest();
+    if (write('auto', snapshot(this.position())) && !quiet) this.saveFx = 1.8;
+  }
+
+  private saveFx = 0;
+
+  gameOver(): void {
     const { game } = this.c;
     game.fadeTo(() => {
       game.set(
         new GameOverState(
           this.c,
-          () => game.fadeTo(() => game.set(newGame(this.c))),
+          () => game.fadeTo(() => game.set(resumeLatest(this.c))),
           () => game.fadeTo(() => game.set(new TitleState(this.c))),
         ),
       );
@@ -164,6 +211,7 @@ export class WorldState extends State {
       party.restore();
       audio.sfx('heal');
       this.showToast('Le groupe est revigoré : PV et Lueur au maximum.');
+      this.autosave();
     }
   };
 
@@ -220,6 +268,8 @@ export class WorldState extends State {
           this.foes = this.foes.filter((f) => f !== foe);
           if (foe.def.flag) setFlags({ [foe.def.flag]: true });
           this.safe = 1.2;
+          updateBest();
+          if (foe.def.boss) this.autosave();
         } else {
           foe.stun(3);
           this.safe = 2.5;
@@ -235,6 +285,7 @@ export class WorldState extends State {
     this.c.game.fadeTo(() => {
       this.loadMap(to, spawn);
       this.warping = false;
+      this.autosave();
     }, 0.5);
   }
 
@@ -243,6 +294,7 @@ export class WorldState extends State {
     this.t += dt;
     this.banner += dt;
     if (this.toast && (this.toast.t -= dt) <= 0) this.toast = null;
+    this.saveFx = Math.max(0, this.saveFx - dt);
     if (this.warping) return;
 
     if (inp.pressed('pause')) {
@@ -531,6 +583,16 @@ export class WorldState extends State {
       const ty = this.c.input.device === 'touch' ? 56 * ui : h - th - 10 * ui;
       drawWindow(ctx, tx, ty, tw, th);
       lines.forEach((l, i) => drawText(ctx, l, tx + 10 * ui, ty + 8 * ui + i * 12 * ui, { scale: ui }));
+      ctx.globalAlpha = 1;
+    }
+    if (this.saveFx > 0) {
+      // petite flamme qui pulse : sauvegarde automatique
+      ctx.globalAlpha = Math.min(1, this.saveFx * 2);
+      const tx = w - 8 * ui;
+      const ty = h - 14 * ui;
+      drawText(ctx, 'Sauvegarde', tx - 10 * ui, ty, { scale: ui, align: 'right', color: PAL.gold });
+      ctx.fillStyle = Math.floor(this.t * 6) % 2 ? '#ffb347' : '#ffe8a0';
+      ctx.fillRect(tx - 6 * ui, ty, 4 * ui, 6 * ui);
       ctx.globalAlpha = 1;
     }
     if (DEBUG) {

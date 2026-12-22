@@ -8,6 +8,8 @@ import { type Hero, party, STAT_NAMES, xpForLevel } from '../game/party';
 import { drawCursor, drawWindow, PAL, rectContains } from '../gfx/draw';
 import { drawText, fitScale, measure, wrap } from '../gfx/font';
 import { Menu, type MenuItem } from '../ui/menu';
+import type { Position } from '../game/save';
+import { SaveMenuState } from './savemenu';
 import { fmtStat, heroCard, heroTabs, type Rect, statDiff } from '../ui/widgets';
 
 type Section = 'root' | 'status' | 'items' | 'useOn' | 'equip' | 'equipPick' | 'tree' | 'passives';
@@ -40,6 +42,7 @@ export class PartyMenuState extends State {
       { label: 'Équipement', onSelect: () => this.go('equip') },
       { label: 'Compétences', onSelect: () => this.go('tree') },
       { label: 'Passifs', onSelect: () => this.go('passives') },
+      { label: 'Sauvegarder', onSelect: () => this.openSave() },
       { label: 'Fermer', onSelect: () => this.close() },
     ]);
     this.root.onCancel = () => this.close();
@@ -52,6 +55,11 @@ export class PartyMenuState extends State {
 
   exit(): void {
     document.body.classList.remove('in-menu');
+  }
+
+  private openSave(): void {
+    const world = this.c.game.stack.find((s) => s.id === 'world') as unknown as { position(): Position } | undefined;
+    if (world) this.c.game.push(new SaveMenuState(this.c, 'save', () => world.position()));
   }
 
   private get h(): Hero {

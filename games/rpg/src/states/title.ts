@@ -6,14 +6,9 @@ import { drawText, fitScale } from '../gfx/font';
 import { MistBackdrop } from '../gfx/mist';
 import { Menu } from '../ui/menu';
 import { OptionsState } from './options';
-import { newGame } from './world';
-
-export interface BestRecord {
-  /** Meilleur temps de fin, en secondes. */
-  time?: number;
-  /** Niveau le plus haut atteint. */
-  level?: number;
-}
+import { latest, read, SLOTS, type BestRecord } from '../game/save';
+import { SaveMenuState } from './savemenu';
+import { loadGame, newGame } from './world';
 
 export function formatTime(sec: number): string {
   const h = Math.floor(sec / 3600);
@@ -33,9 +28,22 @@ export class TitleState extends State {
     super(c);
     this.menu = new Menu(c, [
       { label: 'Nouvelle partie', onSelect: () => this.newGame() },
-      { label: 'Continuer', disabled: true },
+      { label: 'Continuer', disabled: () => !latest(), onSelect: () => this.continueGame() },
+      { label: 'Charger', disabled: () => !SLOTS.some((s) => read(s)), onSelect: () => c.game.push(new SaveMenuState(c, 'load', undefined, (d) => this.load(d))) },
       { label: 'Options', onSelect: () => c.game.push(new OptionsState(c)) },
     ]);
+    // une partie existe : on se place directement sur « Continuer »
+    if (latest()) this.menu.index = 1;
+  }
+
+  private continueGame(): void {
+    const l = latest();
+    if (l) this.load(l.data);
+  }
+
+  private load(d: import('../game/save').SaveData): void {
+    audio.sfx('open');
+    this.c.game.fadeTo(() => this.c.game.set(loadGame(this.c, d)), 0.8);
   }
 
   private newGame(): void {
@@ -77,12 +85,12 @@ export class TitleState extends State {
       ctx.globalAlpha = Math.min(1, (this.t - 0.6) / 0.5);
       this.menu.render(ctx, { x: w / 2, y: Math.round(h * 0.6), anchor: 'center', minW: 150 * ui });
       const best = storage.get<BestRecord>('best', {});
-      const bestTxt = best.time ? `Meilleur temps : ${formatTime(best.time)}` : 'Meilleur temps : —';
+      const bestTxt = best.time ? `Meilleur temps : ${formatTime(best.time)}` : best.level ? `Plus haut niveau atteint : ${best.level}` : 'Aucune partie pour l’instant';
       drawText(ctx, bestTxt, w / 2, menuBox.y + menuBox.h + 10 * ui, { scale: ui, align: 'center', color: PAL.mist });
       ctx.globalAlpha = 1;
     }
 
     if (this.c.input.device !== 'touch')
-      drawText(ctx, 'v0.1 · socle', w - 6 * ui, h - 10 * ui, { scale: ui, align: 'right', color: '#565c86', shadow: null });
+      drawText(ctx, 'v0.6 · prototype', w - 6 * ui, h - 10 * ui, { scale: ui, align: 'right', color: '#565c86', shadow: null });
   }
 }

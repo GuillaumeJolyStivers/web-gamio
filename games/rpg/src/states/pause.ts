@@ -2,7 +2,7 @@ import { audio } from '../core/audio';
 import { State, type Ctx } from '../core/state';
 import { PAL } from '../gfx/draw';
 import { drawText } from '../gfx/font';
-import { Menu } from '../ui/menu';
+import { Menu, type MenuItem } from '../ui/menu';
 import { OptionsState } from './options';
 
 /** Pause par-dessus le monde (Échap, P, Start, bouton II). */
@@ -12,10 +12,11 @@ export class PauseState extends State {
   private menu: Menu;
   private t = 0;
 
-  constructor(c: Ctx, onQuit: () => void) {
+  constructor(c: Ctx, onQuit: () => void, extra: MenuItem[] = []) {
     super(c);
     this.menu = new Menu(c, [
       { label: 'Reprendre', onSelect: () => this.close() },
+      ...extra,
       { label: 'Options', onSelect: () => c.game.push(new OptionsState(c)) },
       { label: "Retour au titre", onSelect: onQuit },
     ]);

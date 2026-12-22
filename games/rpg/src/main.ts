@@ -11,6 +11,7 @@ import { drawText } from './gfx/font';
 import { exportFlags } from './game/flags';
 import * as partyMod from './game/party';
 import { TitleState } from './states/title';
+import { session } from './game/session';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const display = new Display(canvas);
@@ -35,8 +36,12 @@ syncMute();
 /** Met le monde en pause quand l'onglet est masqué. */
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
-  const top = game.top as unknown as { pausable?: boolean; openPause?: () => void } | undefined;
-  if (top?.pausable) top.openPause?.();
+  const top = game.top as unknown as { pausable?: boolean; openPause?: () => void; autosave?: (q: boolean) => void } | undefined;
+  // on quitte peut-être la page (mobile) : sauvegarde automatique silencieuse
+  if (top?.pausable) {
+    top.autosave?.(true);
+    top.openPause?.();
+  }
 });
 
 game.set(new TitleState(ctx));
@@ -45,6 +50,8 @@ const loop = new Loop(
   (dt) => {
     ctx.time += dt;
     input.poll(dt);
+    // temps de jeu : seulement en partie, hors pause
+    if (game.stack.some((st) => st.id === 'world') && game.top?.id !== 'pause') session.playtime += dt;
     if (input.pressed('mute')) audio.toggleMute();
     game.update(dt);
     input.endStep();

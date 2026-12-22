@@ -76,7 +76,7 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
    défense, fuite), IA ennemie simple, éléments, altérations, récompenses.
 5. ✅ **Progression** : 4 classes, XP/niveaux, arbre de compétences, passifs, inventaire,
    équipement, boutiques.
-6. **Sauvegardes** : emplacements, sauvegarde auto, reprise après game over.
+6. ✅ **Sauvegardes** : emplacements, sauvegarde auto, reprise après game over.
 7. **Audio** : synthé chiptune et bruitages, lecteur MIDI (parseur `.mid` maison),
    `tracks.json`, import depuis les options, mute.
 8. **Contenu** : la région, les villages, les 3 donjons, les boss, la trame et les quêtes,
@@ -139,3 +139,13 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
   et la besace d'Orrin (pièces rares après la victoire sur le Gardien).
 - Menu du groupe : Tab / M / I, bouton Y de la manette ou ≡ sur mobile (`src/states/partymenu.ts`).
 - Test : `node tests/progression.mjs http://localhost:4173/jeu/ <dossier>`.
+
+## Sauvegardes (étape 6)
+
+- `src/game/save.ts` : 3 emplacements + sauvegarde auto, clés `web-gamio:rpg:save:<1|2|3|auto>`,
+  format JSON versionné (`v`), validation au chargement (identifiants inconnus ignorés, bornes).
+- Sauvegarde auto : changement de zone, repos à la Lanterne, victoire sur un boss, onglet masqué.
+- Sauvegarde manuelle : menu du groupe ou menu pause. Export/import en fichier `.json`.
+- Titre : « Continuer » (la plus récente) et « Charger ». Game over : reprise de la dernière sauvegarde.
+- Record local : plus haut niveau atteint (`web-gamio:rpg:best`), et meilleur temps une fois le jeu fini.
+- Test : `node tests/save.mjs http://localhost:4173/jeu/ <dossier>`.
