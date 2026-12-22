@@ -3,7 +3,7 @@
 import { shield, shot } from './kit';
 import type { Shape } from '../render/lowpoly';
 import {
-  cordon, fois, galet, grain, lisse, marbre, melange, miette, ovale, pique, profil, rgb, sculpte, tige, tube,
+  cordon, courbeContour, fois, galet, grain, lisse, marbre, melange, miette, ovale, pique, profil, rgb, sculpte, tige, tube,
   type RGB, type V3,
 } from './izakaya-braise-outils';
 import { chaine, chaineOr } from './izakaya-braise-outils';
@@ -97,50 +97,52 @@ export const DOUCEURS = {
   tireur: sculpte({
     id: 'taiyaki', name: 'Taiyaki', role: 'tireur', family: 'douceurs', matter: 'patisserie',
     kind: 'ball', w: 0.66, h: 0.86, d: 0.3, acc: [], lid: '#e8a038',
-    face: { mouth: 'moue' },
+    face: { mouth: 'moue', x: 0.158, y: 0.5, size: 0.88, spread: 0.068 },
+    // Le visage se pose près de la tête du poisson (côté gauche de l'écran).
+    extra: (s) => {
+      const pieces = (s as unknown as { parts: { positions: number[]; repereTaiyaki?: boolean }[] }).parts;
+      const debut = pieces.findIndex((p) => p.repereTaiyaki);
+      for (const p of pieces.slice(debut + 1)) for (let i = 2; i < p.positions.length; i += 3) p.positions[i] -= 0.13;
+    },
     sculpte: (s) => {
-      // Gaufre en poisson : écailles imprimées, ouïes, collerette croustillante.
-      const gaufre = (p: V3): RGB => {
-        const c = melange(rgb('#a8580c'), rgb('#f0ac3c'), lisse(0.2, 0.75, grain(p, 7, 2)) * 0.7 + lisse(0, 0.9, p[1]) * 0.3);
-        return c;
+      // Poisson moulé, vu de flanc (le plan du corps fait face à la salle) : museau
+      // vers -Z, queue relevée vers +Z.
+      const BORD = rgb('#6e3004');
+      const gaufre = (p: V3): RGB => melange(rgb('#e89422'), rgb('#fbc75c'), lisse(0.3, 0.72, grain(p, 8, 2)) * 0.8 + lisse(0.7, 0.2, p[1]) * 0.2);
+      const couches: [number, number][] = [[0, -1], [0.9, -0.75], [1.075, -0.2], [1.075, 0.22], [0.95, 0.42], [0.86, 0.85], [0.5, 1], [0, 1]];
+      const moule = (p: V3, sc: number): RGB => (sc > 0.97 ? BORD : sc > 0.9 ? melange(rgb('#a8540a'), BORD, 0.4) : gaufre(p));
+      const AVANT = 0.15;
+      const corps = courbeContour([
+        [-0.45, -0.04], [-0.4, 0.12], [-0.24, 0.27], [-0.02, 0.34], [0.18, 0.27], [0.31, 0.12],
+        [0.39, 0.05], [0.32, -0.1], [0.19, -0.22], [-0.02, -0.31], [-0.25, -0.27], [-0.4, -0.16],
+      ]);
+      galet(s, { y: 0.44, z: -0.03, contour: corps, avant: AVANT, arriere: 0.13, seg: 34, couches, lustre: 0.32 }, moule);
+      // Queue en éventail relevée, rayons moulés.
+      const queue = courbeContour([
+        [-0.2, -0.17], [0.03, -0.17], [0.23, -0.08], [0.17, 0.05], [0.22, 0.3], [0.04, 0.25], [-0.08, 0.1], [-0.2, -0.06],
+      ], 4);
+      galet(s, { x: -0.015, y: 0.62, z: 0.51, contour: queue, avant: 0.07, arriere: 0.07, seg: 27, couches, lustre: 0.3 }, moule);
+      const rayonQueue = (z: number, y: number) => tube(s, [[0.04, 0.49, 0.36], [0.064, (0.49 + y) / 2 + 0.01, (0.36 + z) / 2], [0.052, y, z]], () => [0.011, 0.009], 6, 4, BORD, { lustre: 0.25 });
+      for (const [z, y] of [[0.53, 0.85], [0.58, 0.72], [0.63, 0.6]]) rayonQueue(z, y);
+      // Nageoires dorsale et ventrale.
+      const nageoire = (z: number, y: number, pts: [number, number][], rais: [number, number, number, number][]) => {
+        galet(s, { x: -0.025, y, z, contour: courbeContour(pts, 3), avant: 0.055, seg: 17, couches, lustre: 0.3 }, moule);
+        for (const [z0, y0, z1, y1] of rais) tube(s, [[0.035, y0, z0], [0.045, (y0 + y1) / 2, (z0 + z1) / 2], [0.035, y1, z1]], () => [0.008, 0.007], 3, 4, BORD);
       };
-      const rangs = [0.02, 0.08, 0.17, 0.3, 0.45, 0.58, 0.69, 0.78, 0.85].map((y) => {
-        const k = Math.sqrt(Math.max(0.03, 1 - ((y - 0.43) / 0.44) ** 2));
-        return { y, x: 0.328 * k, z: 0.2 * k };
-      });
-      profil(s, rangs, gaufre, { seg: 20, lustre: 0.3 });
-      // Semelle de gaufre : le bord mince qui dépasse tout autour (dos et ventre).
-      const tour = (k: number): V3[] => Array.from({ length: 9 }, (_, i): V3 => {
-        const a = -Math.PI / 2 + (i / 8) * Math.PI;
-        return [-Math.cos(a) * 0.34 * k, 0.43 + Math.sin(a) * 0.43, 0];
-      });
-      tube(s, tour(1), () => [0.022, 0.045], 16, 5, rgb('#8a4004'), { plat: [0, 0, 1], lustre: 0.2 });
-      for (const k of [-1, 1]) {
-        // Écailles en arcs et ouïe sur chaque flanc.
-        const flanc = (x: number, y: number): V3 => {
-          const u = Math.sqrt(Math.max(0, 1 - ((y - 0.43) / 0.44) ** 2));
-          return [x, y, k * (0.2 * u * Math.sqrt(Math.max(0, 1 - (x / (0.328 * u + 0.001)) ** 2)) + 0.006)];
-        };
-        const arc = (x: number, y: number, r: number) =>
-          tube(s, [flanc(x, y + r), flanc(x - r * 0.8, y), flanc(x, y - r)], (t) => [0.012 * Math.sin(Math.PI * (0.12 + t * 0.8)) + 0.003, 0.008], 6, 4, rgb('#8a4004'), { plat: [1, 0, 0] });
-        for (const [x, y] of [[-0.09, 0.54], [-0.09, 0.3], [-0.19, 0.42], [0.02, 0.42], [0.02, 0.2]]) arc(x, y, 0.072);
-        arc(0.15, 0.3, 0.15);
-        // Nageoire latérale en palette.
-        tube(s, [[0.06, 0.32, k * 0.15], [-0.01, 0.24, k * 0.25], [-0.1, 0.16, k * 0.3]], (t) => [0.03 + Math.sin(Math.PI * (t * 0.8 + 0.1)) * 0.075, 0.016], 6, 7, gaufre, { plat: [0.4, 1, 0] });
+      nageoire(-0.03, 0.79, [[-0.19, -0.04], [-0.07, 0.11], [0.12, 0.13], [0.2, 0.02], [0.12, -0.06], [-0.04, -0.03]], [[-0.02, 0.77, 0.04, 0.87], [0.07, 0.75, 0.13, 0.85]]);
+      nageoire(0.08, 0.15, [[-0.13, 0.06], [0.08, 0.08], [0.16, -0.06], [0.04, -0.1], [-0.07, -0.04]], [[0.07, 0.18, 0.13, 0.1], [0.01, 0.18, 0.04, 0.08]]);
+      // Ouïe arquée, puis les écailles en demi-lunes sur le flanc.
+      const face = (z: number, y: number) => AVANT + 0.004 - Math.max(0, Math.hypot((z + 0.03) / 0.4, (y - 0.44) / 0.31) - 0.62) * 0.11;
+      const arc = (pts: [number, number][], r: number, c: RGB, long: number) =>
+        tube(s, pts.map(([z, y]): V3 => [face(z, y), y, z]), (t) => [r * (0.35 + Math.sin(Math.PI * t) * 0.65), r * 0.7], long, 4, c, { plat: [0, 0, 1], lustre: 0.3 });
+      arc([[-0.02, 0.69], [0.055, 0.6], [0.075, 0.46], [0.05, 0.32], [-0.03, 0.22]], 0.022, BORD, 12);
+      for (const [z, y] of [[0.13, 0.6], [0.13, 0.46], [0.13, 0.32], [0.22, 0.53], [0.22, 0.39], [0.3, 0.46]]) {
+        arc([[z - 0.02, y + 0.066], [z + 0.048, y], [z - 0.02, y - 0.066]], 0.02, rgb('#8a4006'), 6);
       }
-      // Queue fourchue au sommet, et nageoire dorsale.
-      for (const [bx, by] of [[0.27, 1.14], [0.1, 1.07], [-0.1, 1.07], [-0.27, 1.14]]) {
-        // Éventail en biais : il se voit de face comme de profil.
-        tube(s, [[-0.01, 0.8, 0], [bx * 0.4 - 0.01, 0.94, bx * 0.32], [bx * 0.8, by, bx * 0.65]], (t) => [0.03 + Math.sin(Math.PI * (0.1 + t * 0.75)) * 0.06, 0.04 - t * 0.022], 7, 7, marbre('#b86410', '#f4b448', 0.82, 1.12, 0.15), { plat: [1, 0, 0], lustre: 0.3 });
-      }
-      for (let i = 0; i < 4; i++) tube(s, [[-0.26, 0.62 - i * 0.09, 0], [-0.38, 0.66 - i * 0.1, 0], [-0.44, 0.66 - i * 0.12, 0]], (t) => [0.04 * (1 - t) + 0.008, 0.022], 4, 5, rgb('#b05c08'), { plat: [0, 1, 0] });
-      // Écailles du ventre, sous la bouche.
-      for (const [y, z] of [[0.24, -0.07], [0.24, 0.07], [0.16, 0]]) {
-        const x = (yy: number) => 0.33 * Math.sqrt(Math.max(0, 1 - ((yy - 0.43) / 0.44) ** 2)) + 0.006;
-        tube(s, [[x(y) - 0.012, y + 0.01, z - 0.06], [x(y - 0.045), y - 0.045, z], [x(y) - 0.012, y + 0.01, z + 0.06]], () => [0.009, 0.008], 5, 4, rgb('#8a4004'), { plat: [0, 1, 0] });
-      }
-      // Haricot rouge qui perle au ventre.
-      tube(s, [[0.19, 0.12, -0.07], [0.235, 0.1, 0], [0.2, 0.11, 0.07]], (t) => [0.018 + Math.sin(Math.PI * t) * 0.022, 0.03], 7, 6, rgb('#6a101c'), { plat: [0, 1, 0], lustre: 0.75 });
+      // Bouche de poisson en bourrelet, et une petite bouchée de haricot rouge.
+      cordon(s, [[0.06, 0.445, -0.485], [0.12, 0.405, -0.45], [0.06, 0.36, -0.475], [-0.02, 0.405, -0.5]], 0.03, rgb('#c06410'), 0.35, 10, 5, true);
+      tube(s, [[0.11, 0.37, -0.44], [0.135, 0.31, -0.43], [0.13, 0.25, -0.415], [0.13, 0.215, -0.41]], (t) => [0.014 + Math.sin(Math.PI * Math.min(1, t * 1.2)) * 0.006 + (t > 0.7 ? 0.014 : 0), 0.016], 9, 6, rgb('#7a1420'), { lustre: 0.8, plat: [0, 0, 1] });
+      (s as unknown as { parts: { repereTaiyaki?: boolean }[] }).parts.at(-1)!.repereTaiyaki = true;
     },
     projectile: shot.pellet('#7a1c24', 0.17), limb: '#7a4a10',
     skin: '#d8902c', flesh: '#f4d898', juice: '#7a1c24', hp: 2,
@@ -193,14 +195,14 @@ export const DOUCEURS = {
       cordon(s, Array.from({ length: 8 }, (_, i): V3 => [Math.cos(i * 0.785) * 0.358, 0.578, Math.sin(i * 0.785) * 0.358]), 0.022, rgb('#c8ccd8'), 0.83, 28, 5, true);
       // Deux boules : surface raclée à la cuillère, collerette froissée.
       const boule = (y: number, r: number, z: number, teinte: string, clair: string) => {
-        const rangs = [[0, 0.9], [0.12, 1.05], [0.3, 0.98], [0.55, 0.95], [0.85, 0.76], [1.12, 0.48], [1.28, 0.16]].map(([u, k]) => ({ y: y + u * r, x: r * k, z: r * k, cz: z }));
+        const rangs = [[0, 0.9], [0.12, 1.02], [0.3, 0.99], [0.55, 0.95], [0.85, 0.84], [1.1, 0.64], [1.26, 0.28]].map(([u, k]) => ({ y: y + u * r, x: r * k, z: r * k, cz: z }));
         profil(s, rangs, (p) => fois(melange(rgb(teinte), rgb(clair), lisse(y, y + r * 1.2, p[1])), 0.86 + grain(p, 15, r * 9) * 0.3), {
-          seg: 22, lustre: 0.25,
+          seg: 17, lustre: 0.25,
           relief: (a, yy) => 1 + (grain([a * 3.5, yy * 14, r], 1) - 0.5) * (yy < y + r * 0.2 ? 0.24 : 0.14),
         });
       };
       boule(0.57, 0.3, -0.03, '#4c7818', '#a8cc54');
-      boule(0.84, 0.21, 0.06, '#5c8a20', '#c0e068');
+      boule(0.8, 0.215, 0.01, '#5c8a20', '#c0e068');
       // Gaufrette quadrillée plantée à l'arrière.
       const biscuit = marbre('#c8883c', '#f8d490', 0.7, 1.35, 0.15, 8);
       tube(s, [[-0.13, 0.62, -0.16], [-0.17, 0.99, -0.25], [-0.21, 1.3, -0.34]], () => [0.025, 0.115], 6, 8, biscuit, { plat: [1, 0.1, 0] });
@@ -210,7 +212,7 @@ export const DOUCEURS = {
       }
       // Coulure de glace et haricots sucrés.
       tube(s, [[0.2, 0.62, 0.22], [0.27, 0.59, 0.25], [0.26, 0.5, 0.205], [0.255, 0.43, 0.2]], (t) => [0.028 - Math.sin(t * 3) * 0.008 + t * 0.012, 0.022], 9, 6, rgb('#7aa830'), { lustre: 0.7 });
-      for (const [y, z] of [[0.78, -0.2], [0.72, 0.16], [0.86, -0.08]]) s.ball(0.075, { color: '#6a141c', top: '#b03440', pos: [0.262, y, z], scale: [0.7, 0.8, 1.1], shade: 0 });
+      for (const [y, z] of [[0.74, -0.19]]) s.ball(0.075, { color: '#6a141c', top: '#b03440', pos: [0.262, y, z], scale: [0.7, 0.8, 1.1], shade: 0 });
     },
     offhand: shield('#5a8a28', '#d8e8b0'), limb: '#2a2a30',
     skin: '#7aa838', flesh: '#c0dc80', juice: '#9ac050', hp: 4,

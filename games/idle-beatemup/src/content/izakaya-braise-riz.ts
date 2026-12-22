@@ -3,19 +3,14 @@
 import { shield } from './kit';
 import type { Shape } from '../render/lowpoly';
 import {
-  cordon, fois, galet, grain, lisse, marbre, melange, miette, ovale, profil, rgb, sculpte, tige, triangle, tube, vapeur,
+  cordon, fois, galet, grain, lisse, marbre, melange, miette, ovale, profil, rgb, sculpte, tige, semis, triangle, tube, vapeur,
   type RGB, type V3,
 } from './izakaya-braise-outils';
 import { chaineOr } from './izakaya-braise-outils';
 
-const riz = (p: V3): RGB => fois(melange(rgb('#d8d4c0'), rgb('#fbf9f0'), lisse(0.25, 0.7, grain(p, 17))), 1);
+const riz = (p: V3): RGB => melange(rgb('#dcd6c0'), rgb('#fbf8ec'), lisse(0.3, 0.68, grain(p, 24)));
 
 const nori = (p: V3): RGB => melange(rgb('#0c1c10'), rgb('#2c5034'), lisse(0.4, 0.85, grain(p, 15, 4)));
-
-/** Un grain de riz couché. */
-function grains(s: Shape, pts: V3[], r: number, couleurs = ['#fffdf4', '#f2eede']): void {
-  pts.forEach((p, i) => miette(s, p, r, couleurs[i % couleurs.length], 0.35, [0.75, i % 2 ? 1.5 : 0.8, i % 2 ? 0.8 : 1.5]));
-}
 
 /** Bol de grès émaillé à pied, liseré clair. */
 function bol(s: Shape, r: number, h: number, email: string, clair: string): void {
@@ -39,14 +34,10 @@ export const RIZ = {
     face: { x: 0.168 },
     sculpte: (s) => {
       const forme = triangle(0.86, 0.86);
-      galet(s, { y: 0.31, contour: forme, avant: 0.155, arriere: 0.15, seg: 30, bosse: (p, f) => (grain(p, 19, 2) - 0.5) * (f > 0.9 ? 0.012 : 0.04) }, (p, sc) => fois(riz(p), sc > 0.95 ? 0.95 : 1));
-      const pts: V3[] = [];
-      for (let i = 0; i < 30; i++) {
-        const [z, y] = forme(i * 2.39996);
-        const k = i % 3 === 0 ? 0.7 : 0.86;
-        pts.push([0.152, 0.31 + y * k, z * k]);
-      }
-      grains(s, pts, 0.022);
+      const n = s.taille;
+      galet(s, { y: 0.31, contour: forme, avant: 0.155, arriere: 0.15, seg: 40, bosse: (p, f) => (grain(p, 14, 2) - 0.5) * (f > 0.9 ? 0.01 : 0.022) }, (p) => riz(p));
+      // Grains partout devant et sur la tranche, sauf sur le visage et sous le nori.
+      semis(s, n, 80, 0.064, { garde: (p, nor) => nor[0] > -0.15 && p[1] > 0.26 && !(Math.abs(p[2]) < 0.2 && p[1] > 0.3 && p[1] < 0.62) });
       // Feuille de nori repliée sur le bas.
       profil(s, [{ y: -0.02, x: 0.16, z: 0.17 }, { y: 0.08, x: 0.178, z: 0.19 }, { y: 0.2, x: 0.176, z: 0.185 }, { y: 0.26, x: 0.166, z: 0.17 }],
         nori, { seg: 20, n: 5, lustre: 0.55 });
@@ -67,15 +58,10 @@ export const RIZ = {
           return Math.abs(d) < 0.11 ? melange(c, rgb('#4c7a54'), 0.8) : c;
         }, { seg: 26, lustre: 0.55, ouvertHaut: true });
       // Coupe : couronne de riz bombée.
+      const coupe = s.taille;
       profil(s, [{ y: 0.47, x: 0.248, z: 0.248 }, { y: 0.525, x: 0.225, z: 0.225 }, { y: 0.55, x: 0.14, z: 0.14 }, { y: 0.55, x: 0.04, z: 0.04 }],
         riz, { seg: 22, ouvertBas: true });
-      const pts: V3[] = [];
-      for (let i = 0; i < 26; i++) {
-        const a = i * 2.39996;
-        const r = 0.14 + (i % 3) * 0.035;
-        pts.push([Math.cos(a) * r, 0.548 - (i % 3) * 0.008, Math.sin(a) * r]);
-      }
-      grains(s, pts, 0.028);
+      semis(s, coupe, 50, 0.052);
       // Cœur : saumon marbré, concombre, omelette.
       s.rbox(0.13, 0.12, 0.13, 0.03, { color: '#e8581c', top: '#ff8c4c', pos: [0.02, 0.585, -0.055], rot: [0, 0.4, 0], shade: 0.1 });
       for (const k of [-0.03, 0.03]) s.box(0.135, 0.008, 0.012, { color: '#ffd8b8', pos: [0.02, 0.648, -0.055 + k], rot: [0, 0.7, 0], shade: 0 });
@@ -119,30 +105,24 @@ export const RIZ = {
     sculpte: (s) => {
       const forme = triangle(1.68, 1.66);
       // Croûte laquée : quadrillage du gril et bords caramélisés.
+      const n = s.taille;
       galet(s, {
-        y: 0.56, contour: forme, avant: 0.275, arriere: 0.27, seg: 40, lustre: 0.45,
-        couches: [[0, -1], [0.62, -0.98], [0.89, -0.75], [1, -0.28], [1, 0.28], [0.94, 0.7], [0.82, 0.95], [0.64, 1], [0.42, 1], [0.22, 1], [0, 1]],
-        bosse: (p, f) => (grain(p, 11, 2) - 0.5) * (f > 0.9 ? 0.016 : 0.05),
+        y: 0.56, contour: forme, avant: 0.275, arriere: 0.27, seg: 38, lustre: 0.45,
+        couches: [[0, -1], [0.62, -0.98], [0.89, -0.75], [1, -0.28], [1, 0.28], [0.94, 0.7], [0.82, 0.95], [0.62, 1], [0.3, 1], [0, 1]],
+        bosse: (p, f) => (grain(p, 11, 2) - 0.5) * (f > 0.9 ? 0.014 : 0.035),
       }, (p, sc) => {
         const g = grain(p, 8);
         let c = melange(rgb('#bc681a'), rgb('#eca844'), lisse(0.3, 0.75, g));
-        c = melange(c, rgb('#fbe0a0'), lisse(0.68, 0.85, grain(p, 15, 7)) * 0.7);
-        const bord = lisse(0.8, 0.98, sc);
-        return melange(c, rgb('#7a3404'), bord * 0.7);
+        c = melange(c, rgb('#fbe0a0'), lisse(0.6, 0.8, grain(p, 19, 7)) * 0.6);
+        return melange(c, rgb('#7a3404'), lisse(0.8, 0.98, sc) * 0.7);
       });
+      // Grains rôtis pris dans la croûte, hors du visage.
+      semis(s, n, 38, 0.11, { clair: '#fbdc90', ombre: '#b87020', garde: (p, nor) => nor[0] > -0.1 && !(Math.abs(p[2]) < 0.4 && p[1] > 0.5 && p[1] < 1.14) });
       // Traits de gril parallèles, sur les côtés et sous la bouche.
       const trait = (a: [number, number], c: [number, number]) =>
         tube(s, [[0.279, a[1], a[0]], [0.283, (a[1] + c[1]) / 2, (a[0] + c[0]) / 2], [0.279, c[1], c[0]]], (t) => [0.026 * Math.sin(Math.PI * (0.15 + t * 0.75)), 0.008], 6, 5, rgb('#5a2404'), { plat: [0, 0, 1], lustre: 0.3 });
       for (const k of [-1, 1]) for (let i = 0; i < 3; i++) trait([k * (0.33 + i * 0.1), 0.9 - i * 0.2], [k * (0.46 + i * 0.1), 0.74 - i * 0.2]);
-      for (let i = 0; i < 3; i++) trait([-0.22 + i * 0.17, 0.3], [-0.1 + i * 0.17, 0.12]);
-      // Grains rôtis sur le pourtour.
-      const pts: V3[] = [];
-      for (let i = 0; i < 28; i++) {
-        const [z, y] = forme(i * 2.39996);
-        const k = i % 3 === 0 ? 0.88 : 0.975;
-        pts.push([i % 3 === 0 ? 0.245 : ((i % 5) - 2) * 0.1, 0.56 + y * k, z * k]);
-      }
-      grains(s, pts, 0.036, ['#f8d880', '#e8a848', '#c87820']);
+      for (let i = 0; i < 2; i++) trait([-0.18 + i * 0.22, 0.3], [-0.04 + i * 0.22, 0.12]);
       chaineOr(s, 0.325, 0.5, 0.5, 0.18, 0.052);
       // Bandeau rouge noué.
       cordon(s, [[0.3, 1.16, -0.2], [0.31, 1.18, 0], [0.3, 1.16, 0.2], [0.14, 1.16, 0.42], [-0.28, 1.18, 0.2], [-0.28, 1.18, -0.2], [0.14, 1.16, -0.42]], 0.055, rgb('#a01c18'), 0.05, 28, 6, true);
@@ -159,18 +139,13 @@ export const RIZ = {
       bol(s, 0.38, 0.54, '#2e5480', '#e8e2d0');
       // Thé vert clair, dôme de riz, prune, lanières de nori, sésame.
       profil(s, [{ y: 0.55, x: 0.415, z: 0.415 }, { y: 0.555, x: 0.2, z: 0.2 }], (p) => melange(rgb('#8a8c20'), rgb('#d0cc58'), grain(p, 8)), { seg: 22, lustre: 0.8, ouvertBas: true });
-      profil(s, [{ y: 0.54, x: 0.3, z: 0.3 }, { y: 0.65, x: 0.25, z: 0.25 }, { y: 0.74, x: 0.16, z: 0.16 }, { y: 0.785, x: 0.06, z: 0.06 }], riz, { seg: 18, relief: (a, y) => 1 + (grain([a * 5, y * 25, 0], 1) - 0.5) * 0.18 });
-      const pts: V3[] = [];
-      for (let i = 0; i < 22; i++) {
-        const a = i * 2.39996;
-        const u = (i % 4) / 4;
-        pts.push([Math.cos(a) * (0.28 - u * 0.2), 0.6 + u * 0.19, Math.sin(a) * (0.28 - u * 0.2)]);
-      }
-      grains(s, pts, 0.03);
+      const dome = s.taille;
+      profil(s, [{ y: 0.54, x: 0.3, z: 0.3 }, { y: 0.65, x: 0.25, z: 0.25 }, { y: 0.74, x: 0.16, z: 0.16 }, { y: 0.785, x: 0.06, z: 0.06 }], riz, { seg: 22, relief: (a, y) => 1 + (grain([a * 5, y * 25, 0], 1) - 0.5) * 0.1 });
+      semis(s, dome, 48, 0.052, { garde: (p) => p[1] > 0.56 });
       profil(s, [{ y: 0.77, x: 0.04, z: 0.04 }, { y: 0.8, x: 0.082, z: 0.085 }, { y: 0.86, x: 0.072, z: 0.074 }, { y: 0.9, x: 0.025, z: 0.025 }], marbre('#8a0c28', '#e8445c', 0.77, 0.9, 0.3, 30), { seg: 14, lustre: 0.55 });
       for (const [z, k] of [[-0.14, -1], [0.14, 1], [0.04, -1]]) tube(s, [[0.08, 0.77, z - 0.08 * k], [0.16, 0.75, z], [0.2, 0.67, z + 0.09 * k]], () => [0.022, 0.006], 6, 4, nori);
       for (const [y, z] of [[0.72, -0.08], [0.74, 0.1], [0.68, 0.2]]) miette(s, [0.19, y, z], 0.015, '#3a2408');
-      vapeur(s, [-0.14, 0.82, 0.14], 0.44, 1, 0.06);
+      vapeur(s, [-0.14, 0.8, 0.16], 0.46, 1, 0.055);
     },
     offhand: shield('#2a4a6a', '#e8e4d8'), limb: '#2a4a6a',
     skin: '#3a6a90', flesh: '#ffffff', juice: '#b8b848', hp: 4,
@@ -201,15 +176,10 @@ export const RIZ = {
       }
       for (const k of [-1, 1]) cordon(s, [[-0.28, 1.42, k * 0.94], [-0.26, 1.6, k * 1.24], [0.0, 1.6, k * 1.3], [0.26, 1.42, k * 1.0]], 0.07, rgb('#26262e'), 0.7, 14, 7);
       // Riz gonflé qui déborde, avec ses garnitures.
+      const tas = s.taille;
       profil(s, [{ y: 1.84, x: 0.9, z: 0.9 }, { y: 1.99, x: 0.82, z: 0.82 }, { y: 2.1, x: 0.56, z: 0.56 }, { y: 2.16, x: 0.2, z: 0.2 }],
         (p) => melange(riz(p), rgb('#d89c48'), lisse(1.98, 1.84, p[1]) * 0.8), { seg: 30, relief: (a, y) => 1 + (grain([a * 7, y * 20, 0], 1) - 0.5) * 0.1 });
-      const pts: V3[] = [];
-      for (let i = 0; i < 30; i++) {
-        const a = i * 2.39996;
-        const u = (i % 5) / 5;
-        pts.push([Math.cos(a) * (0.84 - u * 0.6), 1.95 + u * 0.24, Math.sin(a) * (0.84 - u * 0.6)]);
-      }
-      grains(s, pts, 0.06, ['#fffdf4', '#f4e8c8']);
+      semis(s, tas, 100, 0.11, { clair: '#fffcee', ombre: '#d8b878' });
       // Carottes en fleur, pois, champignons.
       for (const [x, z, y] of [[0.58, 0.38, 2.07], [0.5, -0.5, 2.06], [0.2, 0.66, 2.04]]) galet(s, { x, y, z, contour: ovale(0.15, 0.12, 0.14, 5), avant: 0.05, seg: 20 }, (_p, sc) => rgb(sc < 0.4 ? '#ffac48' : '#e8600c'));
       for (const [x, z] of [[0.72, -0.14], [0.56, 0.02], [0.6, -0.26], [0.34, 0.54]]) miette(s, [x, 2.1 - Math.abs(z) * 0.1, z], 0.085, '#68b030', 0.5);

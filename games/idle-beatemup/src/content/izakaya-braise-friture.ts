@@ -6,7 +6,7 @@ import {
   fois, galet, grain, lisse, marbre, melange, miette, ovale, profil, rgb, sculpte, tige, tube,
   type RGB, type V3,
 } from './izakaya-braise-outils';
-import { chaine, chaineOr } from './izakaya-braise-outils';
+import { chaine } from './izakaya-braise-outils';
 
 /** Dorure d'une friture : creux roux, crêtes blondes. */
 const dorure = (p: V3, f = 11): RGB => {
@@ -114,48 +114,52 @@ export const FRITURE = {
     sculpte: (s) => {
       // Escalope tranchée en trois : les coupes s'ouvrent en éventail et montrent
       // la croûte, la chair pâle et le cœur rosé.
-      const tranche = (z: number, y: number, hw: number, hh: number, penche: number, x: number, dedans: number[]) => {
+      const tranche = (z: number, y: number, hw: number, hh: number, penche: number, x: number, coupe: boolean) => {
         const contour = (a: number): [number, number] => {
           const c = Math.cos(a), sn = Math.sin(a);
           const py = Math.sign(sn) * Math.abs(sn) ** 0.62 * hh * (1 + 0.03 * Math.sin(a * 5));
-          const coupe = dedans.includes(Math.sign(c));
-          const pz = Math.sign(c) * Math.abs(c) ** (coupe ? 0.3 : 0.75) * hw * (sn > 0 && !coupe ? 1 - sn * sn * 0.18 : 1);
+          const pz = Math.sign(c) * Math.abs(c) ** 0.55 * hw;
           return [pz - py * penche, py];
         };
-        galet(s, { x, y, z, contour, avant: 0.21, arriere: 0.19, seg: 28, lustre: 0.12, bosse: (p, fr) => (grain(p, 13, 3) - 0.5) * (fr > 0 && dedans.length === 1 ? 0.012 : 0.04) },
-          (p, sc, fr) => {
-            // Les tranches de côté montrent leur coupe : croûte, chair, cœur rosé.
-            if (dedans.length === 1 && fr > 0.5 && sc < 0.8) return rgb(sc < 0.02 ? '#dc5866' : sc < 0.5 ? '#ec8c88' : '#fdeaca');
-            const croute = fois(dorure(p, 12), 0.76 + lisse(0, 1, p[1]) * 0.18);
-            // Sauce brune nappée sur la crête, au bord qui coule.
-            const bord = y + hh * 0.66 - Math.max(0, Math.sin(p[2] * 17 + 1)) ** 2 * 0.13;
-            return melange(croute, rgb(grain(p, 7) > 0.62 ? '#6a2808' : '#3a1204'), lisse(bord - 0.05, bord + 0.03, p[1]));
-          });
+        galet(s, {
+          x, y, z, contour, avant: coupe ? 0.19 : 0.21, arriere: 0.19, seg: coupe ? 18 : 26, lustre: 0.12,
+          couches: coupe ? [[0, -1], [0.9, -0.6], [1, 0], [0.93, 0.75], [0.76, 1], [0.4, 1], [0, 1]] : undefined,
+          bosse: (p) => (grain(p, 13, 3) - 0.5) * (coupe ? 0.012 : 0.04),
+        }, (p, sc, fr) => {
+          // Les tranches en éventail montrent leur coupe : bord frit, chair claire, rosé.
+          if (coupe && fr > 0.8 && sc < 0.8) return rgb(sc < 0.02 ? '#e89088' : sc < 0.5 ? '#f6cca4' : '#fdeec6');
+          const croute = fois(dorure(p, 12), 0.76 + lisse(0, 1, p[1]) * 0.18);
+          // Sauce brune nappée sur la crête, au bord qui coule.
+          const bord = y + hh * 0.66 - Math.max(0, Math.sin(p[2] * 17 + 1)) ** 2 * 0.13;
+          return melange(croute, rgb(grain(p, 7) > 0.62 ? '#6a2808' : '#3a1204'), lisse(bord - 0.05, bord + 0.03, p[1]));
+        });
         // Chapelure en relief sur le pourtour.
-        for (let i = 0; i < 13; i++) {
-          const a = i * 0.49 + z;
-          if (dedans.includes(Math.sign(Math.cos(a))) && Math.abs(Math.cos(a)) > 0.5) continue;
+        const n = coupe ? 3 : 10;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + z;
           const [cz, cy] = contour(a);
-          miette(s, [x + ((i % 3) - 1) * 0.1, y + cy * 0.99, z + cz * 0.99], 0.044 + (i % 3) * 0.008, MIETTES[i % 4]);
+          miette(s, [x + ((i % 3) - 1) * 0.08, y + cy * 0.99, z + cz * 0.99], 0.034 + (i % 3) * 0.008, MIETTES[i % 4]);
         }
       };
-      tranche(0, 0.55, 0.32, 0.53, 0, 0.015, [-1, 1]);
-      tranche(-0.52, 0.48, 0.19, 0.45, -0.15, -0.02, [1]);
-      tranche(0.52, 0.48, 0.19, 0.45, 0.15, -0.02, [-1]);
+      tranche(0, 0.55, 0.32, 0.53, 0, 0.02, false);
+      for (const k of [-1, 1]) {
+        tranche(k * 0.4, 0.52, 0.12, 0.48, k * 0.1, -0.02, true);
+        tranche(k * 0.57, 0.47, 0.12, 0.43, k * 0.2, -0.06, true);
+      }
       // Trois coulées brillantes qui débordent du nappage, et des graines de sésame.
       const sauce = rgb('#3a1204');
-      for (const [z, y, h] of [[-0.23, 0.96, 0.1], [0.23, 0.96, 0.13], [-0.52, 0.8, 0.1]]) {
+      for (const [z, y, h] of [[-0.23, 0.96, 0.1], [0.23, 0.96, 0.13], [-0.45, 0.84, 0.09]]) {
         tube(s, [[0.222, y, z], [0.238, y - h * 0.6, z], [0.238, y - h, z]], (t) => [0.02 + t * 0.022, 0.018], 6, 6, sauce, { lustre: 0.85 });
       }
       for (const [z, y] of [[-0.14, 0.98], [0.03, 1.02], [0.15, 0.97], [-0.04, 0.93]]) miette(s, [0.232, y, z], 0.022, '#fbe8b0', 0.4, [0.5, 0.7, 1.3]);
-      chaineOr(s, 0.275, 0.5, 0.44, 0.2, 0.048);
+      chaine(s, 11, 0.056, (u) => [0.275, 0.44 - (1 - u * u) * 0.2, u * 0.5]);
       // Coussin de chou émincé très fin, bas et fourni.
       const vert = ['#e8f4c4', '#c4e088', '#f6fadc'];
-      for (let i = 0; i < 17; i++) {
-        const z = -0.66 + i * 0.082;
+      for (let i = 0; i < 9; i++) {
+        const z = -0.62 + i * 0.155;
         const h = 0.05 + ((i * 5) % 7) * 0.014;
         tube(s, [[0.16 + (i % 3) * 0.07, -0.05, z - 0.08], [0.28 + (i % 4) * 0.03, h, z], [0.3 + (i % 2) * 0.07, -0.04, z + 0.09]],
-          () => [0.024, 0.016], 6, 3, rgb(vert[i % 3]));
+          () => [0.03, 0.018], 4, 3, rgb(vert[i % 3]));
       }
       // Quartier de citron posé dans le chou.
       galet(s, { x: 0.36, y: 0.11, z: 0.57, contour: (a) => [Math.cos(a) * 0.14, Math.max(-0.03, Math.sin(a) * 0.14)], avant: 0.05, seg: 16 },

@@ -141,13 +141,11 @@ export const ovale = (rz: number, ry: number, feston = 0, n = 0) => (a: number):
   return [Math.cos(a) * rz * k, Math.sin(a) * ry * k];
 };
 
-/** Contour en triangle aux coins très arrondis (w large, h haut), centré au tiers bas. */
-export function triangle(w: number, h: number): (a: number) => [number, number] {
-  const pts: [number, number][] = [[0, h * 0.68], [w * 0.17, h * 0.53], [w * 0.45, -h * 0.1], [w * 0.5, -h * 0.25], [w * 0.4, -h * 0.34], [0, -h * 0.36]];
-  const tour: [number, number][] = [...pts, ...pts.slice(1, -1).reverse().map(([z, y]): [number, number] => [-z, y])];
+/** Point du polygone `tour` dans la direction a, vu du centre. */
+function rayon(tour: [number, number][]): (a: number) => [number, number] {
   return (a) => {
-    // Rayon du polygone dans la direction a.
     const dz = Math.cos(a), dy = Math.sin(a);
+    let loin = 0;
     for (let i = 0; i < tour.length; i++) {
       const [z0, y0] = tour[i];
       const [z1, y1] = tour[(i + 1) % tour.length];
@@ -155,10 +153,17 @@ export function triangle(w: number, h: number): (a: number) => [number, number] 
       if (Math.abs(det) < 1e-9) continue;
       const t = (z0 * (y0 - y1) - y0 * (z0 - z1)) / det;
       const u = (dz * y0 - dy * z0) / det;
-      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) return [dz * t, dy * t];
+      if (t > loin && u >= -1e-6 && u <= 1 + 1e-6) loin = t;
     }
-    return [0, 0];
+    return [dz * loin, dy * loin];
   };
+}
+
+/** Contour en triangle aux coins très arrondis (w large, h haut), centré au tiers bas. */
+export function triangle(w: number, h: number): (a: number) => [number, number] {
+  const pts: [number, number][] = [[0, h * 0.68], [w * 0.17, h * 0.53], [w * 0.45, -h * 0.1], [w * 0.5, -h * 0.25], [w * 0.4, -h * 0.34], [0, -h * 0.36]];
+  const tour: [number, number][] = [...pts, ...pts.slice(1, -1).reverse().map(([z, y]): [number, number] => [-z, y])];
+  return rayon(tour);
 }
 
 /** Miette de panure ou grain : petit solide à 8 facettes, irrégulier. */
@@ -190,19 +195,14 @@ export function miette(s: Shape, c: V3, r: number, couleur: string, lustre = 0.1
   s.brut(pos, idx, col, nor);
 }
 
-/** Ruban de vapeur : un filet pâle qui ondule en s'effilant. */
+/** Volute de vapeur : un filet court et fin qui s'enroule au bout. */
 export function vapeur(s: Shape, [x, y, z]: V3, h: number, sens: number, gros = 0.05): void {
-  gros *= 0.45;
-  h *= 0.8;
-  tube(
-    s,
-    [[x, y, z], [x, y + h * 0.3, z + sens * h * 0.14], [x, y + h * 0.65, z - sens * h * 0.07], [x, y + h, z + sens * h * 0.12]],
-    (t) => {
-      const r = gros * Math.sin(Math.PI * (0.08 + t * 0.9));
-      return [r, r * 0.6];
-    },
-    14, 4, rgb('#eef4f8'),
-  );
+  const r0 = gros * 0.28, k = h * 0.62;
+  const pts: [number, number][] = [[0, 0], [0.16, 0.26], [-0.08, 0.56], [0.06, 0.86], [0.26, 0.94], [0.28, 0.78]];
+  tube(s, pts.map(([dz, dy]): V3 => [x, y + dy * k, z + sens * dz * k]), (t) => {
+    const r = r0 * Math.sin(Math.PI * (0.06 + t * 0.9));
+    return [r, r];
+  }, 18, 4, rgb('#f4f8fa'), { lustre: 0.2 });
 }
 
 /** Tige droite effilée (baguette, pique). */
@@ -234,4 +234,91 @@ export function chaine(s: Shape, n: number, r: number, at: (u: number) => V3, cl
 /** La chaîne en or des costauds, posée sur une face plate. */
 export function chaineOr(s: Shape, x: number, demi: number, y: number, creux: number, r: number): void {
   chaine(s, 15, r * 1.08, (u) => [x, y - (1 - u * u) * creux, u * demi]);
+}
+
+/**
+ * Sème des grains de riz sur les volumes sculptés depuis `depuis` (repère pris avec
+ * `s.taille`) : petits dômes ovales à moitié enfoncés, couchés au hasard, nacrés.
+ */
+export function semis(
+  s: Shape, depuis: number, n: number, long: number,
+  o: { garde?: (p: V3, nor: V3) => boolean; clair?: string; ombre?: string } = {},
+): void {
+  const parts = (s as unknown as { parts: { positions: number[]; indices: number[]; normals: number[] | null }[] }).parts;
+  // Triangles retenus, avec leur aire cumulée.
+  const tris: { p: V3[]; n: V3; aire: number }[] = [];
+  let total = 0;
+  for (const part of parts.slice(depuis)) {
+    if (!part.normals) continue;
+    for (let i = 0; i < part.indices.length; i += 3) {
+      const p = [0, 1, 2].map((k) => { const v = part.indices[i + k] * 3; return [part.positions[v], part.positions[v + 1], part.positions[v + 2]] as V3; });
+      const m = [0, 1, 2].map((d) => (p[0][d] + p[1][d] + p[2][d]) / 3) as V3;
+      const nor = [0, 1, 2].map((d) => [0, 1, 2].reduce((a, k) => a + part.normals![part.indices[i + k] * 3 + d], 0)) as V3;
+      const l = Math.hypot(...nor) || 1;
+      const nn: V3 = [nor[0] / l, nor[1] / l, nor[2] / l];
+      if (o.garde && !o.garde(m, nn)) continue;
+      const u = [0, 1, 2].map((d) => p[1][d] - p[0][d]), v = [0, 1, 2].map((d) => p[2][d] - p[0][d]);
+      const aire = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+      total += aire;
+      tris.push({ p, n: nn, aire: total });
+    }
+  }
+  if (!tris.length) return;
+  const clair = rgb(o.clair ?? '#fffcf0'), ombre = rgb(o.ombre ?? '#d6cfb6');
+  const pos: number[] = [], col: number[] = [], nor: number[] = [], idx: number[] = [];
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    // Tirage régulier le long de l'aire, avec un peu de hasard : pas d'amas.
+    const cible = ((i + alea(i, 3, 7) * 0.8) / n) * total;
+    while (j < tris.length - 1 && tris[j].aire < cible) j++;
+    const { p, n: w } = tris[j];
+    let a = alea(i, j, 1), b = alea(i, j, 2);
+    if (a + b > 1) { a = 1 - a; b = 1 - b; }
+    const c = [0, 1, 2].map((d) => p[0][d] + (p[1][d] - p[0][d]) * a + (p[2][d] - p[0][d]) * b) as V3;
+    // Repère couché sur la surface, tourné au hasard.
+    const r: V3 = Math.abs(w[1]) < 0.9 ? [w[2], 0, -w[0]] : [1, 0, 0];
+    const lr = Math.hypot(...r) || 1;
+    const t1: V3 = [r[0] / lr, r[1] / lr, r[2] / lr];
+    const t2: V3 = [w[1] * t1[2] - w[2] * t1[1], w[2] * t1[0] - w[0] * t1[2], w[0] * t1[1] - w[1] * t1[0]];
+    const ang = alea(i, 5, 9) * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang);
+    const u: V3 = [0, 1, 2].map((d) => t1[d] * ca + t2[d] * sa) as V3;
+    const v: V3 = [0, 1, 2].map((d) => t2[d] * ca - t1[d] * sa) as V3;
+    const L = (long / 2) * (0.85 + alea(i, 1, 4) * 0.3), W = L * 0.56, H = L * 0.5;
+    const first = pos.length / 3;
+    // Contour ovale au ras de la surface (ombré), arête bombée (claire).
+    const pts: [number, number, number][] = [[1, 0, 0], [0.62, 0.95, 0], [-0.62, 0.95, 0], [-1, 0, 0], [-0.62, -0.95, 0], [0.62, -0.95, 0], [0.42, 0, 1], [-0.42, 0, 1]];
+    for (const [pu, pv, ph] of pts) {
+      const q = [0, 1, 2].map((d) => c[d] + u[d] * pu * L + v[d] * pv * W + w[d] * (ph * H - 0.08 * H));
+      pos.push(q[0], q[1], q[2]);
+      const m = [0, 1, 2].map((d) => w[d] * (0.55 + ph * 0.6) + u[d] * pu * 0.45 * (1 - ph * 0.5) + v[d] * pv * 0.7 * (1 - ph));
+      const l = Math.hypot(m[0], m[1], m[2]) || 1;
+      nor.push(m[0] / l, m[1] / l, m[2] / l);
+      const k = ph ? clair : melange(clair, ombre, 0.75);
+      col.push(k[0], k[1], k[2], ph ? 0.45 : 0.7);
+    }
+    const faces = [[0, 1, 6], [1, 7, 6], [1, 2, 7], [2, 3, 7], [3, 4, 7], [4, 6, 7], [4, 5, 6], [5, 0, 6]];
+    for (const [x, y, z] of faces) {
+      // Babylon : face visible quand le produit des arêtes pointe vers l'intérieur.
+      const P = [x, y, z].map((k) => [pos[(first + k) * 3], pos[(first + k) * 3 + 1], pos[(first + k) * 3 + 2]]);
+      const e = [0, 1, 2].map((d) => P[1][d] - P[0][d]), f = [0, 1, 2].map((d) => P[2][d] - P[0][d]);
+      const dehors = (e[1] * f[2] - e[2] * f[1]) * w[0] + (e[2] * f[0] - e[0] * f[2]) * w[1] + (e[0] * f[1] - e[1] * f[0]) * w[2] > 0;
+      idx.push(first + x, first + (dehors ? z : y), first + (dehors ? y : z));
+    }
+  }
+  s.brut(pos, idx, col, nor);
+}
+
+/** Contour quelconque : courbe douce fermée par les points [z, y], relative au centre. */
+export function courbeContour(pts: [number, number][], pas = 5): (a: number) => [number, number] {
+  const n = pts.length;
+  const tour: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const [p0, p1, p2, p3] = [pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n]];
+    for (let k = 0; k < pas; k++) {
+      const u = k / pas;
+      const f = (d: 0 | 1) => 0.5 * (2 * p1[d] + (p2[d] - p0[d]) * u + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * u * u + (3 * p1[d] - p0[d] - 3 * p2[d] + p3[d]) * u * u * u);
+      tour.push([f(0), f(1)]);
+    }
+  }
+  return rayon(tour);
 }
