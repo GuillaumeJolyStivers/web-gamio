@@ -64,8 +64,8 @@ export class Input {
   private keyAction(e: KeyboardEvent): Action | null {
     // Saisie d'une sauvegarde : le champ garde ses touches, Échap ferme la pause.
     if (e.target instanceof HTMLTextAreaElement && e.key !== 'Escape') return null;
-    // Nom d'un build : de même pour un champ de texte.
-    if (e.target instanceof HTMLInputElement && e.target.type === 'text' && e.key !== 'Escape') return null;
+    // Nom d'un build : de même, mais haut et bas permettent de sortir du champ.
+    if (e.target instanceof HTMLInputElement && e.target.type === 'text' && !['Escape', 'ArrowUp', 'ArrowDown'].includes(e.key)) return null;
     if (e.repeat && (e.key === 'Escape' || e.key === 'p' || e.key === 'P')) return null;
     switch (e.key) {
       case 'Escape':

@@ -442,6 +442,49 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
 - **Sauvegarde** : migration de la partie en cours vers « Gaspard, build 1 », et des looks
   des objets déjà possédés.
 
+#### Ce qui est fait (V1.3)
+
+- **Accès** : bouton « Vestiaire » du HUD (présenté par Gaspard au premier caïd ou au premier
+  objet) ou de la Pause ; touche B ; Échap, P, B, Retour arrière ou le bouton B de la manette
+  referment. LB / RB changent d'onglet, le stick droit fait tourner et zoomer.
+- **Rendu** : la scène du jeu n'est **plus dessinée** pendant le Vestiaire (l'aperçu, une
+  seconde scène sur le même moteur, prend tout le canvas) ; la simulation continue, à la
+  vitesse choisie. C'est ce qui coûte le moins sur téléphone.
+- **Onglet Build** : « Mes builds », Chaîne et Équipement (les mêmes éditeurs qu'en jeu),
+  Capacités, Stats (`game/stats.ts` : une seule chaîne de calcul pour le combat et le détail).
+  Un objet retenu par un build porte un cadenas ; le vendre seul demande confirmation.
+- **Points de talent** : 1 par caïd différent battu (13 au bistrot, déduits du meilleur stage
+  pour les parties en cours) et 1 à chaque palier de niveaux de maîtrise gagnés, tous coups
+  confondus : 4, 10, 18, 28, 40, 55. Talent : 1 point ; majeur : 3. Une branche : 8 points
+  (24 pour tout, 19 au plus aujourd'hui). Retirer un talent retire ceux qui en dépendent.
+- **Talents de Gaspard** (`game/talents.ts`, chiffres dans `T`), dans l'ordre :
+
+  | Boucher | Émincer | Bagarreur |
+  |---|---|---|
+  | Désossage : un coup lourd fend 3 s la garde d'un costaud ou d'un caïd (−25 % sur la réduction) | Poignet souple : coups rapides 6 % plus vite | Cuir épais : −20 % de dégâts reçus 3 s après un coup de corps |
+  | Tranche nette : critiques lourds ×+0,25 | Entailles : +2 % par impact rapide sur la cible (3 fois) | Tête dure : coups de corps, 15 % d'étourdir 0,8 s |
+  | Sur le billot : lourds +10 % sur étourdi ou garde fendue | En éventail : rapides, portée +10 %, une cible de plus à 20 % | Bélier : charges +25 %, toute la ligne (20 % au-delà des cibles normales) |
+  | Découpe en chaîne : un KO lourd reporte 30 % sur le voisin | Sans temps mort : fenêtre de 4 s, +3 % par synergie d'affilée | Sonné, servi : étourdis +18 % |
+  | Coup de fusil : les autres coups aiguisent (2 crans, +5 % au lourd suivant) | Tour de main : chaque synergie rend 1 s de recharge | Second souffle : étourdir rend 2 % des PV |
+  | **Le grand billot** : un lourd sur trois ×1,15, ignore la garde, étourdit 1 s | **Mille tranches** : toutes les 3 synergies, 0,25 × attaque à 4 m | **Videur** : une fois par stage, un coup fatal laisse à 30 % des PV et sonne tout le monde |
+
+- **Équilibre** (vrai code de combat, mêlée increvable d'un costaud et trois sbires,
+  maîtrise 6, critique 20 %) : une branche sur sa chaîne **+14 à +23 %** de dégâts ; la
+  meilleure combinaison à 15 points (fin du bistrot) **+23 à +31 %**. Les talents de survie
+  s'ajoutent. Le stage 1-1 se gagne toujours sans rien toucher (aucun point au départ).
+- **Apparence** : vignettes SVG (`ui/wardrobe-icons.ts`), silhouettes grisées avec condition,
+  nouveautés signalées par une pastille et une annonce.
+- **Attitude** : la pose de victoire est relâchée après 2,4 s ; le repos choisi se joue au
+  titre du Vestiaire et parfois entre deux vagues, sans retarder un coup. Trois tons de
+  bulles (`game/lines.ts`) : las, sarcastique, taiseux.
+- **Sauvegarde v4** : à la racine, `looks` (clés de look trouvées, gardées après la vente),
+  `caids`, `seen` (nouveautés vues) et `heroes.<id>` = `{ talents, builds[3], look,
+  attitudes, tone }` ; un build = `{ name, chain, equipped: { emplacement: { id, name } },
+  rules, talents }`. La chaîne, l'équipement et les règles en cours restent à la racine ;
+  Iris aura sa fiche dans `heroes`. Migration v1, v2, v3 : la partie en cours devient
+  « Build 1 » et rien de déjà débloqué n'est signalé comme nouveau. Import strict :
+  identifiants connus, talents dans le budget, `<` et `>` retirés des noms.
+
 ### Iris « Ravigote », la saucière (V3)
 
 **Choix validés par l'utilisateur** : attaque à distance avec deux pistolets à sauce,
