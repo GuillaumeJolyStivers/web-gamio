@@ -41,10 +41,15 @@
         <div id="purse" class="purse"><span>Pièces</span><b id="hudCoins">0</b></div>
         <aside id="shop" class="shop" aria-label="Améliorations">
           <div class="shop-head">
-            <button class="shop-toggle" type="button" aria-expanded="false">Améliorations</button>
+            <div class="tabs" role="tablist">
+              <button class="tab active" type="button" role="tab" data-tab="up" aria-selected="true">Améliorations</button>
+              <button class="tab" type="button" role="tab" data-tab="combo" aria-selected="false">Combos <span id="comboBadge" class="badge" hidden>!</span></button>
+            </div>
             <button class="shop-mode" type="button" title="Quantité achetée (touche M)">×1</button>
+            <button class="shop-toggle" type="button" aria-expanded="false" aria-label="Ouvrir ou fermer le panneau"></button>
           </div>
-          <div class="shop-list"></div>
+          <div class="shop-list" data-panel="up"></div>
+          <div id="comboPanel" class="combo-panel" data-panel="combo" hidden></div>
         </aside>
       </div>
     </div>
@@ -67,7 +72,7 @@
       <p class="pitch">La cuisine s'est révoltée. Chef Gaspard « Julienne » reprend la sienne, couteau XL en main.</p>
       <button id="playBtn" class="btn primary" type="button">Ouvrir le service</button>
       <p id="titleRecord" class="record"></p>
-      <p class="hint">Combat automatique · améliorations : souris, touches 1-6, M pour la quantité · Échap / P : pause · manette : Start</p>
+      <p class="hint">Combat automatique · améliorations : souris, touches 1-6, M pour la quantité, C pour les combos · Échap / P : pause · manette : Start</p>
     </div>
   </section>
 

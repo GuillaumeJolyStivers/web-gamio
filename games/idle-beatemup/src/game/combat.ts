@@ -51,6 +51,7 @@ interface Enemy {
   burrowT: number;
   burrowCd: number;
   sink: number;
+  stun: number;
 }
 
 interface Shot {
@@ -152,6 +153,11 @@ export class Combat {
   /** Point d'apparition des pièces (centre de l'ennemi). */
   lastKillPos = new Vector3();
 
+  /** Nouvelle chaîne de combo (éditeur) : prise en compte au coup suivant. */
+  setChain(chain: AttackMove[]): void {
+    if (chain.length) this.chain = [...chain];
+  }
+
   setAutoAdvance(on: boolean): void {
     this.autoAdvance = on;
     this.events.onAutoAdvance?.(on);
@@ -189,7 +195,7 @@ export class Combat {
       id: this.nextId++, view, def, x, z, hp: maxHp, maxHp,
       dmg: ROLE_DMG[def.role] * enemyDmgMul(this.stage),
       cd: 1 + Math.random(), kb: 0, phase: 1,
-      burrow: 'none', burrowT: 0, burrowCd: 0, sink: 0,
+      burrow: 'none', burrowT: 0, burrowCd: 0, sink: 0, stun: 0,
     };
   }
 
@@ -303,7 +309,7 @@ export class Combat {
     if (engaged && target && !hero.busy) {
       this.chainI++;
       hero.rate = st.rate;
-      hero.play(move.id, () => this.strike(move));
+      hero.play(move.id, (i) => this.strike(move, i));
     }
 
     // Vague nettoyée : la suivante arrive.
@@ -321,11 +327,22 @@ export class Combat {
     return this.enemies.some((o) => o !== e && o.def.role === 'soutien' && o.burrow === 'none' && Math.hypot(o.x - e.x, o.z - e.z) < 2.4);
   }
 
-  private strike(move: MoveDef): void {
-    const syn = this.time - this.prevT < 2.5 ? synergyFor(this.prevMove, move.id) : null;
-    this.prevMove = move.id;
+  private curSyn: ReturnType<typeof synergyFor> = null;
+
+  /** Impact n° `hit` d'un coup (les coups multiples en ont plusieurs). */
+  private strike(move: MoveDef, hit = 0): void {
+    if (hit === 0) {
+      this.curSyn = this.time - this.prevT < 2.5 ? synergyFor(this.prevMove, move.id) : null;
+      this.prevMove = move.id;
+      if (move.dash) this.heroX += move.dash;
+      if (move.ultimate) {
+        this.say(move.name, 1.6);
+        this.stageView.shake(0.25);
+      }
+    }
     this.prevT = this.time;
-    if (move.dash) this.heroX += move.dash;
+    const syn = this.curSyn;
+    const last = move.ultimate && hit === 3;
     const hx = this.heroX;
     const hz = this.heroZ;
     const hits = this.enemies
@@ -336,8 +353,14 @@ export class Combat {
       })
       .sort((a, b) => a.x - b.x)
       .slice(0, move.targets);
+    if (last) {
+      // Le couteau planté : onde de choc, gros ralenti.
+      this.stageView.shake(0.7);
+      this.hitStop = 0.35;
+      this.pieces.splash('#d8d2c4', new Vector3(this.heroX + 0.8, 0.1, this.heroZ), 1, 2, 14);
+    }
     if (!hits.length) return;
-    if (syn) this.fx.combo(`${syn.name} ×${syn.mult}`);
+    if (syn && hit === 0) this.fx.combo(`${syn.name} ×${syn.mult}`);
 
     let killed = false;
     for (const e of hits) {
@@ -364,6 +387,10 @@ export class Combat {
       this.fx.number(at, fmt(dmg), kind);
       const boss = e.def.role === 'caid';
       e.kb += boss ? move.kb * 0.15 : e.def.role === 'costaud' ? move.kb * 0.5 : move.kb;
+      if (move.stun && e.hp > 0) {
+        e.stun = boss ? move.stun * 0.4 : move.stun;
+        this.fx.number(at.add(new Vector3(0, 0.4, 0)), 'Étourdi', 'miss');
+      }
       if (e.hp <= 0) {
         killed = true;
         this.kill(e, CUT_OF[move.id]);
@@ -373,8 +400,10 @@ export class Combat {
         if (boss && e.phase === 1 && e.hp < e.maxHp / 2) this.enterPhase2(e);
       }
     }
-    this.hitStop = killed ? 0.09 : move.tags.includes('lourd') ? 0.06 : 0.04;
-    this.stageView.shake(killed ? 0.16 : 0.07);
+    if (!last) {
+      this.hitStop = Math.max(this.hitStop, killed ? 0.09 : move.tags.includes('lourd') ? 0.06 : 0.04);
+      this.stageView.shake(killed ? 0.16 : 0.07);
+    }
   }
 
   private kill(e: Enemy, cut: 'tranches' | 'julienne' | 'des'): void {
@@ -471,6 +500,21 @@ export class Combat {
       this.updateBurrow(e, dt);
       this.place(e);
       v.update(dt);
+      return;
+    }
+    if (e.stun > 0) {
+      // Étourdi : ne bouge plus, ne frappe plus, titube.
+      e.stun -= dt;
+      v.moving = 0;
+      if (e.kb > 0) {
+        const k = Math.min(e.kb, dt * 7);
+        e.x += k;
+        e.kb -= k;
+      }
+      e.view.root.rotation.z = Math.sin(this.time * 14) * 0.08;
+      this.place(e);
+      v.update(dt);
+      if (e.stun <= 0) e.view.root.rotation.z = 0;
       return;
     }
     if (e.phase === 2 && this.family.phase2 === 'burrow') {

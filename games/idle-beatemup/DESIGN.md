@@ -73,13 +73,13 @@ d'un boss.
    découpe en morceaux selon la matière.
    Paramètres de debug : `?galerie` (bestiaire aligné), `?stage=N`, `?vague=10` (caïd),
    `?anim=taille|eclair|pied|epaule|hit|shrug|bandana|wipe|ko`, `?pieces=5000`,
-   `?absence=7200` (simule 2 h d'absence).
+   `?absence=7200` (simule 2 h d'absence), `?garde-manger` (99 de chaque ingrédient).
 3. ✅ **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
    chaîne de combo jouée en boucle, synergies, vagues, stages de 10 vagues, boss, retour
    au stage précédent en cas d'échec.
 4. ✅ **Économie** : pièces, améliorations, gros nombres, sauvegarde auto + gains hors ligne
    avec écran récap.
-5. **Éditeur de combos** : emplacements, glisser-déposer / tap, recettes-coups débloquées
+5. ✅ **Éditeur de combos** : emplacements, glisser-déposer / tap, recettes-coups débloquées
    par ingrédients.
 6. **Équipement** : drops de couteaux, bandanas et tabliers avec raretés, inventaire,
    descriptions écrites de la voix de Gaspard.
@@ -106,6 +106,26 @@ d'un boss.
   caïd). Le bouton Avancer / Farmer bascule le mode.
 - **Difficulté** : PV ×1,55 et dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se
   gagne aux stats de départ ; la suite demandera les améliorations (étape 4).
+
+## Éditeur de combos (étape 5)
+
+- **Chaîne** : 3 emplacements au départ, puis 4e, 5e, 6e à 400, 12K et 400K pièces.
+  Gaspard la joue en boucle ; l'éditeur affiche la synergie entre chaque paire de coups,
+  y compris le retour au début. Les doublons sont permis (éclair → éclair = Ciseaux).
+- **Construire** : toucher un emplacement puis un coup (la sélection passe à
+  l'emplacement suivant), ou glisser un coup sur un emplacement, ou un emplacement sur
+  un autre pour les échanger. Au doigt, on glisse depuis la poignée ⠿ (le reste de la
+  carte fait défiler). Défilement automatique près des bords. Touche C : onglet Combos.
+- **Ingrédients** : chaque ennemi lâche le sien (sbire 35 %, rapide 40 %, tireur 50 %,
+  soutien 60 %, costaud et caïd 100 % ; Big Ruta lâche une « Fane de Big Ruta »).
+- **Recettes-coups** :
+  | Coup | Tags | Recette |
+  |---|---|---|
+  | Coup d'épaule | corps, charge | 15 carottes, 4 betteraves |
+  | Coup de pommeau (étourdit 1,6 s) | corps | 10 panais, 10 radis |
+  | Brunoise (3 coups) | rapide | 20 radis, 20 carottes, 6 céleris-raves |
+  | Service ! (ultime, tourbillon + couteau planté, 4 impacts) | lourd, rapide | 3 fanes de Big Ruta, 12 betteraves, 12 céleris-raves |
+- Une pastille signale sur l'onglet Combos qu'une recette est prête.
 
 ## Économie (étape 4)
 

@@ -160,7 +160,7 @@ export class Stage {
     const portrait = aspect < 1;
     const halfW = Math.tan(this.camera.fov / 2) * aspect;
     const dist = Math.min(22, Math.max(10.5, (portrait ? 3.3 : 6.5) / halfW));
-    const lead = portrait ? 1.5 : 1.2;
+    const lead = portrait ? 1.5 : 2.8;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3);
     this.camX += (targetX + lead - this.camX) * k;
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.8);

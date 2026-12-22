@@ -11,6 +11,8 @@ export interface EnemyDef {
   role: Role;
   family: string;
   matter: Matter;
+  /** Nom de l'ingrédient lâché (sinon le nom de l'ennemi). */
+  ingredient?: string;
 
   // --- Squelette générique : corps + bras + jambes de voyou ---
   /** Hauteur des hanches (longueur des jambes). */

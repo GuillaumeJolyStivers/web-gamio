@@ -90,3 +90,14 @@ export const ROLE_DMG: Record<Role, number> = {
   soutien: 0,
   caid: 9,
 };
+
+/** Chance qu'un ennemi lâche son ingrédient, selon son rôle. */
+export const DROP_CHANCE: Record<Role, number> = { sbire: 0.35, rapide: 0.4, tireur: 0.5, costaud: 1, soutien: 0.6, caid: 1 };
+
+const ALL_DEFS: EnemyDef[] = FAMILIES.flatMap((f) => Object.values(f.roster));
+
+/** Nom affiché d'un ingrédient (identifiant = id de l'ennemi). */
+export function ingredientName(id: string): string {
+  const d = ALL_DEFS.find((x) => x.id === id);
+  return d ? (d.ingredient ?? d.name) : id;
+}

@@ -140,7 +140,7 @@ export const CELERI: EnemyDef = {
 };
 
 export const BIG_RUTA: EnemyDef = {
-  id: 'big-ruta', name: 'Big Ruta', role: 'caid', family: 'racines', matter: 'legume',
+  id: 'big-ruta', name: 'Big Ruta', role: 'caid', family: 'racines', matter: 'legume', ingredient: 'Fane de Big Ruta',
   legLen: 0.72, legW: 0.19, armLen: 0.85, armW: 0.24, fist: 0.38, shoulder: [0, 1.3, -1.12], hipSpread: 0.45,
   limb: '#4a3a1c', shoe: '#121212',
   body: (s) => {

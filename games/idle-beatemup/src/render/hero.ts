@@ -43,7 +43,9 @@ type K =
   | 'gx' | 'gy' | 'gz' | 'gRx' | 'gRy' | 'gRz'
   | 'two' | 'lx' | 'ly' | 'lz' | 'lIK' | 'lSh' | 'lElb';
 
-export type HeroAction = 'taille' | 'eclair' | 'pied' | 'epaule' | 'hit' | 'shrug' | 'bandana' | 'wipe' | 'ko';
+export type HeroAction =
+  | 'taille' | 'eclair' | 'pied' | 'epaule' | 'pommeau' | 'brunoise' | 'service'
+  | 'hit' | 'shrug' | 'bandana' | 'wipe' | 'ko';
 
 /** Coupe produite par chaque coup (forme des morceaux de l'ennemi vaincu). */
 export const CUT_OF: Record<string, 'tranches' | 'julienne' | 'des'> = {
@@ -51,6 +53,9 @@ export const CUT_OF: Record<string, 'tranches' | 'julienne' | 'des'> = {
   eclair: 'julienne',
   pied: 'des',
   epaule: 'des',
+  pommeau: 'des',
+  brunoise: 'des',
+  service: 'julienne',
 };
 
 // --- Poses de base -----------------------------------------------------------
@@ -75,7 +80,8 @@ const GUARD: Pose<K> = {
 interface ActionDef {
   dur: number;
   keys: Key<K>[];
-  hitAt?: number;
+  /** Instants d'impact (normalisés) : plusieurs pour les coups multiples. */
+  hits?: number[];
   /** Repart de la garde (combat) ou du repos. */
   from: 'guard' | 'rest';
   /** Reste figé sur la dernière pose jusqu'au prochain `play` ou `stop`. */
@@ -85,7 +91,7 @@ interface ActionDef {
 const ACTIONS: Record<HeroAction, ActionDef> = {
   // Grande taillade en arc, au-dessus de la tête : touche plusieurs ennemis.
   taille: {
-    dur: 0.78, from: 'guard', hitAt: 0.5,
+    dur: 0.78, from: 'guard', hits: [0.5],
     keys: [
       { t: 0, p: {} },
       { t: 0.36, ease: 'out', p: { hipsY: 0.96, lean: -0.12, twist: -0.35, gx: -0.08, gy: 1.08, gz: -0.18, gRz: 2.0, headP: -0.12 } },
@@ -96,7 +102,7 @@ const ACTIONS: Record<HeroAction, ActionDef> = {
   },
   // Coupe éclair façon dégainage, puis pause dramatique.
   eclair: {
-    dur: 0.8, from: 'guard', hitAt: 0.42,
+    dur: 0.8, from: 'guard', hits: [0.42],
     keys: [
       { t: 0, p: {} },
       { t: 0.3, ease: 'out', p: { hipsY: 0.84, twist: 0.55, lean: 0.2, gx: -0.05, gy: 0.3, gz: 0.25, gRx: 1.4, gRz: 1.9, headY: -0.1 } },
@@ -107,7 +113,7 @@ const ACTIONS: Record<HeroAction, ActionDef> = {
   },
   // Coup de pied de face, jambe droite (côté caméra).
   pied: {
-    dur: 0.62, from: 'guard', hitAt: 0.48,
+    dur: 0.62, from: 'guard', hits: [0.48],
     keys: [
       { t: 0, p: {} },
       { t: 0.32, ease: 'out', p: { lean: -0.22, hipR: 1.25, kneeR: -1.7, hipL: 0.1, kneeL: -0.25, hipsY: 0.95, gy: 0.5, gx: 0.2 } },
@@ -118,7 +124,7 @@ const ACTIONS: Record<HeroAction, ActionDef> = {
   },
   // Coup d'épaule : petite charge, l'épaule droite en avant.
   epaule: {
-    dur: 0.6, from: 'guard', hitAt: 0.45,
+    dur: 0.6, from: 'guard', hits: [0.45],
     keys: [
       { t: 0, p: {} },
       { t: 0.3, ease: 'out', p: { rootX: -0.15, twist: 0.5, lean: 0.1, hipsY: 0.86 } },
@@ -135,6 +141,46 @@ const ACTIONS: Record<HeroAction, ActionDef> = {
       { t: 0.25, ease: 'out', p: { rootX: -0.3, lean: -0.4, headP: -0.4, hipsY: 0.85, gy: 0.8, gx: 0.1 } },
       { t: 0.7, ease: 'in', p: { rootX: -0.7, rootY: -0.62, lean: -1.45, headP: -0.2, hipsY: 0.95, hipL: 1.2, kneeL: -0.6, hipR: 0.9, kneeR: -0.3, gx: 0.5, gy: 0.9, gRz: 1.2, two: 0, lIK: 0, lSh: 2.4 } },
       { t: 1, ease: 'out', p: { rootX: -0.75, rootY: -0.66, lean: -1.5, headP: -0.1, hipsY: 0.95, hipL: 1.1, kneeL: -0.4, hipR: 0.8, kneeR: -0.2, gx: 0.5, gy: 0.95, gRz: 1.3, two: 0, lIK: 0, lSh: 2.5 } },
+    ],
+  },
+  // Coup de pommeau : le manche en avant, dans la figure. Étourdit.
+  pommeau: {
+    dur: 0.55, from: 'guard', hits: [0.45],
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.3, ease: 'out', p: { rootX: -0.1, twist: 0.3, gx: 0.15, gy: 0.75, gz: -0.15, gRz: 0.95, lean: -0.05 } },
+      { t: 0.45, ease: 'in', p: { rootX: 0.3, twist: -0.3, lean: 0.3, gx: 0.72, gy: 0.75, gz: -0.12, gRz: 0.95, hipL: 0.6, kneeL: -0.5, hipR: -0.5, kneeR: -0.1 } },
+      { t: 0.7, ease: 'hold', p: { rootX: 0.3, twist: -0.3, lean: 0.3, gx: 0.72, gy: 0.75, gz: -0.12, gRz: 0.95, hipL: 0.6, kneeL: -0.5, hipR: -0.5, kneeR: -0.1 } },
+      { t: 1, ease: 'io', p: {} },
+    ],
+  },
+  // Brunoise : trois petits coups secs, comme sur la planche.
+  brunoise: {
+    dur: 0.9, from: 'guard', hits: [0.22, 0.47, 0.72],
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.12, ease: 'out', p: { gx: 0.35, gy: 0.85, gRz: 0.4, lean: 0.1, hipsY: 0.86 } },
+      { t: 0.22, ease: 'in', p: { rootX: 0.1, gx: 0.6, gy: 0.35, gRz: -1.9, lean: 0.3, hipsY: 0.84 } },
+      { t: 0.36, ease: 'out', p: { rootX: 0.1, gx: 0.38, gy: 0.85, gRz: 0.4, lean: 0.12, hipsY: 0.86 } },
+      { t: 0.47, ease: 'in', p: { rootX: 0.2, gx: 0.62, gy: 0.35, gRz: -1.9, lean: 0.32, hipsY: 0.84 } },
+      { t: 0.61, ease: 'out', p: { rootX: 0.2, gx: 0.4, gy: 0.85, gRz: 0.4, lean: 0.12, hipsY: 0.86 } },
+      { t: 0.72, ease: 'in', p: { rootX: 0.3, gx: 0.66, gy: 0.3, gRz: -2.1, lean: 0.36, hipsY: 0.82 } },
+      { t: 0.85, ease: 'hold', p: { rootX: 0.3, gx: 0.66, gy: 0.3, gRz: -2.1, lean: 0.36, hipsY: 0.82 } },
+      { t: 1, ease: 'io', p: {} },
+    ],
+  },
+  // « Service ! » : tourbillon de lame (deux tours), puis le couteau planté au sol.
+  service: {
+    dur: 1.9, from: 'guard', hits: [0.3, 0.42, 0.54, 0.86],
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.18, ease: 'out', p: { hipsY: 0.84, twist: 0.8, gx: 0.1, gy: 0.6, gz: 0.3, gRx: 1.4, gRz: 1.6, lean: 0.1 } },
+      { t: 0.36, ease: 'lin', p: { hipsY: 0.9, twist: -2.4, gx: 0.6, gy: 0.62, gz: -0.4, gRx: 1.4, gRz: -1.5, lean: 0.15 } },
+      { t: 0.6, ease: 'lin', p: { hipsY: 0.9, twist: -9.0, gx: 0.6, gy: 0.62, gz: -0.4, gRx: 1.4, gRz: -1.5, lean: 0.15 } },
+      { t: 0.72, ease: 'out', p: { rootY: 0.35, hipsY: 0.98, twist: -12.2, gx: 0.15, gy: 1.15, gz: -0.15, gRx: 0.1, gRz: 0.6, lean: -0.15 } },
+      { t: 0.86, ease: 'in', p: { rootY: 0, rootX: 0.3, hipsY: 0.7, twist: -12.56, gx: 0.55, gy: 0.25, gz: -0.1, gRx: 0.1, gRz: -2.95, lean: 0.55, hipL: 1.0, kneeL: -1.3, hipR: -0.8, kneeR: -0.6, headP: 0.3 } },
+      { t: 0.97, ease: 'hold', p: { rootY: 0, rootX: 0.3, hipsY: 0.7, twist: -12.56, gx: 0.55, gy: 0.25, gz: -0.1, gRx: 0.1, gRz: -2.95, lean: 0.55, hipL: 1.0, kneeL: -1.3, hipR: -0.8, kneeR: -0.6, headP: -0.2 } },
+      { t: 1, ease: 'io', p: { twist: -12.56 } },
     ],
   },
   hit: {
@@ -318,8 +364,8 @@ export class Hero {
   walk = 0;
   private action: HeroAction | null = null;
   private actionT = 0;
-  private hitFired = false;
-  private onHit: (() => void) | null = null;
+  private onHit: ((i: number) => void) | null = null;
+  private nextHit = 0;
   private onDone: (() => void) | null = null;
   private flash = 0;
 
@@ -380,11 +426,11 @@ export class Hero {
     return this.action;
   }
 
-  /** Lance une action ; `onHit` est appelé à l'instant de l'impact. */
-  play(a: HeroAction, onHit?: () => void, onDone?: () => void): void {
+  /** Lance une action ; `onHit(i)` est appelé à chaque impact. */
+  play(a: HeroAction, onHit?: (i: number) => void, onDone?: () => void): void {
     this.action = a;
     this.actionT = 0;
-    this.hitFired = false;
+    this.nextHit = 0;
     this.onHit = onHit ?? null;
     this.onDone = onDone ?? null;
   }
@@ -433,14 +479,18 @@ export class Hero {
     let wAct = 0;
     if (this.action) {
       const def = ACTIONS[this.action];
-      this.actionT += (dt * (def.hitAt !== undefined ? this.rate : 1)) / def.dur;
+      this.actionT += (dt * (def.hits ? this.rate : 1)) / def.dur;
       const at = Math.min(1, this.actionT);
       sampleKeys(RESOLVED[this.action], at, this.act);
+      // Les tours complets (tourbillon) se ramènent à l'angle équivalent le plus proche,
+      // pour que le retour en garde ne dévisse pas le torse à l'envers.
+      const dTw = this.act.twist - this.base.twist;
+      this.act.twist = this.base.twist + Math.atan2(Math.sin(dTw), Math.cos(dTw));
       wAct = def.hold ? Math.min(1, at / 0.08) : Math.min(1, at / 0.08, (1 - at) / 0.1 + 0.0001);
       wAct = Math.max(0, Math.min(1, wAct));
-      if (def.hitAt !== undefined && !this.hitFired && at >= def.hitAt) {
-        this.hitFired = true;
-        this.onHit?.();
+      while (def.hits && this.nextHit < def.hits.length && at >= def.hits[this.nextHit]) {
+        const i = this.nextHit++;
+        this.onHit?.(i);
       }
       if (this.actionT >= 1 && def.hold) {
         this.actionT = 1;

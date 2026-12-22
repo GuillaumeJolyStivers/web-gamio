@@ -3,6 +3,7 @@
 
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Stage } from './render/stage';
 import { Hero, type HeroAction } from './render/hero';
 import { Audio } from './core/audio';
@@ -12,6 +13,9 @@ import { Combat } from './game/combat';
 import { stageLabel, WAVES_PER_STAGE } from './game/waves';
 import { Fx } from './ui/fx';
 import { Shop } from './ui/shop';
+import { ComboEditor } from './ui/combos';
+import { MOVES } from './game/moves';
+import { DROP_CHANCE, ingredientName } from './game/waves';
 import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline';
@@ -81,6 +85,9 @@ if (params.has('absence')) {
   if (save.killRate <= 0) save.killRate = 0.5;
 }
 enc.setStats(statsFrom(save.levels));
+enc.setChain(save.chain);
+// Debug : ?garde-manger remplit le garde-manger (test des recettes).
+if (params.has('garde-manger')) for (const id of ['carotte', 'radis', 'panais', 'betterave', 'celeri', 'big-ruta']) save.ingredients[id] = 99;
 
 // --- Économie ---
 let rateCoins = 0;
@@ -95,11 +102,73 @@ const shop = new Shop(
     save.coins -= price;
     save.levels[id] += n;
     enc.setStats(statsFrom(save.levels));
+enc.setChain(save.chain);
+// Debug : ?garde-manger remplit le garde-manger (test des recettes).
+if (params.has('garde-manger')) for (const id of ['carotte', 'radis', 'panais', 'betterave', 'celeri', 'big-ruta']) save.ingredients[id] = 99;
     audio.blip(1.4);
     updateCoins();
     persist();
   },
 );
+
+// --- Éditeur de combos et onglets du panneau ---
+const comboPanel = $('comboPanel');
+const comboBadge = $('comboBadge');
+const editor = new ComboEditor(comboPanel, {
+  get: () => ({ chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins }),
+  setChain: (chain) => {
+    save.chain = chain;
+    enc.setChain(chain);
+    audio.blip(1.1);
+    persist();
+  },
+  cook: (r) => {
+    for (const [id, n] of Object.entries(r.needs)) save.ingredients[id] -= n;
+    save.moves.push(r.move);
+    toast(`Nouveau coup : ${MOVES[r.move].name}`);
+    audio.blip(1.6);
+    persist();
+  },
+  buySlot: (price) => {
+    save.coins -= price;
+    save.slots++;
+    save.chain.push('taille');
+    enc.setChain(save.chain);
+    updateCoins();
+    toast(`Emplacement ${save.slots} débloqué`);
+    audio.blip(1.6);
+    persist();
+  },
+});
+
+let tab: 'up' | 'combo' = 'up';
+function setTab(t: 'up' | 'combo'): void {
+  tab = t;
+  for (const b of hud.shop.querySelectorAll<HTMLElement>('.tab')) {
+    const on = b.dataset.tab === t;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  }
+  for (const p of hud.shop.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== t;
+  hud.shop.classList.toggle('tab-combo', t === 'combo');
+  if (t === 'combo') {
+    editor.refresh(true);
+    comboBadge.hidden = true;
+  }
+}
+for (const b of hud.shop.querySelectorAll<HTMLElement>('.tab')) {
+  b.addEventListener('click', () => {
+    setTab(b.dataset.tab as 'up' | 'combo');
+    hud.shop.classList.add('open');
+  });
+}
+
+/** Une recette devient réalisable : pastille sur l'onglet Combos. */
+function checkRecipesReady(): void {
+  if (tab === 'combo') return;
+  const ready = document.querySelector('#comboPanel .cook.can') !== null;
+  if (ready) comboBadge.hidden = false;
+}
 
 function updateCoins(): void {
   hud.coins.textContent = fmt(save.coins);
@@ -165,6 +234,11 @@ enc.events = {
     save.totalKills++;
     rateCoins += gain;
     rateKills++;
+    // Ingrédient lâché (recettes-coups).
+    if (Math.random() < DROP_CHANCE[def.role]) {
+      save.ingredients[def.id] = (save.ingredients[def.id] ?? 0) + 1;
+      fx.number(enc.lastKillPos.add(new Vector3(0, 0.8, 0)), `+1 ${ingredientName(def.id)}`, 'loot');
+    }
     const n = def.role === 'caid' ? 6 : def.role === 'costaud' ? 3 : 1;
     fx.coins(enc.lastKillPos, n, hud.purse, () => {
       updateCoins();
@@ -352,6 +426,7 @@ window.addEventListener('keydown', (e) => {
   if (state !== 'play' || e.repeat) return;
   if (e.key >= '1' && e.key <= '6') shop.buyIndex(Number(e.key) - 1);
   else if (e.key === 'm' || e.key === 'M') shop.cycleMode();
+  else if (e.key === 'c' || e.key === 'C') setTab(tab === 'up' ? 'combo' : 'up');
 });
 
 // Onglet caché : pause automatique, audio suspendu, sauvegarde.
@@ -383,6 +458,8 @@ function update(dt: number, realDt: number): void {
     if (shopTimer <= 0) {
       shopTimer = 0.25;
       shop.refresh();
+      editor.refresh();
+      checkRecipesReady();
     }
     saveTimer += realDt;
     if (saveTimer >= 10) {

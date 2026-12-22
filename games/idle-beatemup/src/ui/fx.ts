@@ -6,7 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 
-export type NumKind = 'dmg' | 'crit' | 'heal' | 'hurt' | 'miss' | 'guard';
+export type NumKind = 'dmg' | 'crit' | 'heal' | 'hurt' | 'miss' | 'guard' | 'loot';
 
 interface Floater {
   el: HTMLElement;
