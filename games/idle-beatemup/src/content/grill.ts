@@ -38,7 +38,7 @@ export const BOEUF = {
     skin: '#7a2a1e', flesh: '#d08070', juice: SAUCE, hp: 2,
   }),
   tireur: mk({
-    id: 'brochette', name: 'Brochette', role: 'tireur', family: 'boeuf', matter: V,
+    id: 'brochette', girth: 0.17, name: 'Brochette', role: 'tireur', family: 'boeuf', matter: V,
     kind: 'stick', w: 0.04, h: 1.25, d: 0.04, color: '#c9b08a', top: '#e0d0b0',
     face: { x: 0.2, mouth: 'moue', toothpick: true },
     extra: (s) => {

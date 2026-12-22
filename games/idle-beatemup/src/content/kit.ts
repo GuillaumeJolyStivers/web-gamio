@@ -3,7 +3,7 @@
 // le visage sur la surface avant et calcule le squelette selon le rôle.
 
 import type { Shape } from '../render/lowpoly';
-import type { EnemyDef, Matter, Role } from './types';
+import type { EnemyDef, Hull, Matter, Role } from './types';
 import { face, type FaceOpts } from './face';
 
 export type Kind = 'ball' | 'cone' | 'long' | 'bean' | 'slab' | 'disc' | 'ring' | 'dome' | 'tower' | 'drum' | 'stick';
@@ -25,6 +25,8 @@ export interface Spec {
   h: number;
   /** Épaisseur (z) pour les formes plates. */
   d?: number;
+  /** Surépaisseur autour du corps (garnitures) que les bras doivent contourner. */
+  girth?: number;
   color: string;
   top?: string;
   /** Couleur d'accent des accessoires. */
@@ -70,56 +72,73 @@ const ROLE_RIG: Record<Role, { leg: number; legW: number; arm: number; armW: num
   sbire: { leg: 0.3, legW: 0.07, arm: 0.3, armW: 0.06, fist: 0.12, speed: 1.6, reach: 1.15, cd: 1.6 },
   rapide: { leg: 0.26, legW: 0.06, arm: 0.22, armW: 0.05, fist: 0.1, speed: 3.2, reach: 1.0, cd: 1.1 },
   tireur: { leg: 0.32, legW: 0.065, arm: 0.3, armW: 0.055, fist: 0.11, speed: 1.3, reach: 5.2, cd: 2.2 },
-  costaud: { leg: 0.48, legW: 0.14, arm: 0.5, armW: 0.15, fist: 0.27, speed: 1.0, reach: 1.5, cd: 2.6 },
+  costaud: { leg: 0.48, legW: 0.14, arm: 0.58, armW: 0.15, fist: 0.27, speed: 1.0, reach: 1.5, cd: 2.6 },
   soutien: { leg: 0.34, legW: 0.08, arm: 0.32, armW: 0.075, fist: 0.13, speed: 1.2, reach: 2.8, cd: 3.0 },
-  caid: { leg: 0.7, legW: 0.19, arm: 0.8, armW: 0.22, fist: 0.36, speed: 0.9, reach: 2.4, cd: 2.4 },
+  caid: { leg: 0.7, legW: 0.19, arm: 0.98, armW: 0.22, fist: 0.36, speed: 0.9, reach: 2.4, cd: 2.4 },
 };
 
 const GOLD = '#e2b33c';
+
+/** Profil du corps (sans géométrie) : bas, demi-profondeur et demi-largeur. */
+function profile(sp: Spec): { y0: number; front: (y: number) => number; half: (y: number) => number } {
+  const { w, h } = sp;
+  const d = sp.d ?? w;
+  const arc = (y: number, c: number, r: number) => Math.sqrt(Math.max(0, 1 - ((y - c) / r) ** 2));
+  const same = (y0: number, f: (y: number) => number) => ({ y0, front: f, half: f });
+  switch (sp.kind) {
+    case 'ball':
+      return { y0: 0, front: (y) => (w / 2) * arc(y, h / 2, h / 2), half: (y) => (d / 2) * arc(y, h / 2, h / 2) };
+    case 'bean':
+      return { y0: 0, front: (y) => ((w * 0.85) / 2) * arc(y, h / 2, h / 2), half: (y) => (w / 2) * arc(y, h / 2, h / 2) };
+    case 'cone':
+      return same(-0.12, (y) => (w * 0.09 + ((y + 0.12) / h) * w * 0.41) * 0.98);
+    case 'long':
+      return same(0, () => w * 0.46);
+    case 'slab':
+      return { y0: 0, front: () => d / 2, half: () => w / 2 };
+    case 'disc':
+      return { y0: 0, front: () => d * 0.66, half: (y) => Math.sqrt(Math.max(0, (w / 2) ** 2 - (y - w / 2) ** 2)) };
+    case 'ring':
+      return { y0: 0, front: () => d * 0.6, half: () => w / 2 };
+    case 'dome':
+      return same(0, (y) => (y < h * 0.45 ? w / 2 : (w / 2) * arc(y, h * 0.45, h * 0.55)));
+    case 'tower':
+      return same(0, (y) => (w / 2) * (1 - Math.min(2, Math.floor((y / h) * 3)) * 0.22));
+    case 'drum':
+      return same(0, () => w / 2);
+    case 'stick':
+      return { y0: 0, front: () => w / 2, half: () => d / 2 };
+  }
+}
 
 function body(s: Shape, sp: Spec): Body {
   const { w, h } = sp;
   const d = sp.d ?? w;
   const c = { color: sp.color, top: sp.top ?? sp.color, shade: 0.15 };
-  let y0 = 0;
-  let front = (_y: number) => w / 2;
-  let half = (_y: number) => d / 2;
+  const { y0, front, half } = profile(sp);
   switch (sp.kind) {
     case 'ball':
       s.ball(w, { ...c, pos: [0, h / 2, 0], scale: [1, h / w, d / w] });
-      front = (y) => (w / 2) * Math.sqrt(Math.max(0, 1 - ((y - h / 2) / (h / 2)) ** 2));
-      half = (y) => (d / 2) * Math.sqrt(Math.max(0, 1 - ((y - h / 2) / (h / 2)) ** 2));
       break;
     case 'bean':
       s.ball(w, { ...c, pos: [0, h / 2, 0], scale: [0.85, h / w, 1] });
-      front = (y) => ((w * 0.85) / 2) * Math.sqrt(Math.max(0, 1 - ((y - h / 2) / (h / 2)) ** 2));
-      half = (y) => (w / 2) * Math.sqrt(Math.max(0, 1 - ((y - h / 2) / (h / 2)) ** 2));
       break;
     case 'cone':
-      y0 = -0.12;
       s.cyl(h, w, w * 0.18, 7, { ...c, pos: [0, y0 + h / 2, 0] });
-      front = (y) => (w * 0.09 + ((y - y0) / h) * w * 0.41) * 0.98;
-      half = front;
       break;
     case 'long':
       s.cyl(h, w * 0.9, w, 7, { ...c, pos: [0, h / 2, 0] });
       s.cyl(0.08, w * 0.6, w * 0.9, 7, { ...c, pos: [0, h + 0.04, 0] });
-      front = () => w * 0.46;
-      half = front;
       break;
     case 'slab':
       // Morceau de viande debout : large face avant (w), épaisseur d, arrondi en haut.
       s.cyl(h * 0.8, 1, 1, 8, { ...c, pos: [0, h * 0.4, 0], scale: [d, 1, w] });
       s.ball(1, { ...c, color: sp.top ?? sp.color, pos: [0, h * 0.8, 0], scale: [d, h * 0.4, w] });
-      front = () => d / 2;
-      half = () => w / 2;
       break;
     case 'disc':
       // Disque debout (tarte, galette) : face plate vers l'avant.
       s.cyl(d, w, w, 10, { ...c, pos: [0, w / 2, 0], rot: [0, 0, Math.PI / 2] });
       s.cyl(d * 0.6, w * 0.84, w * 0.84, 10, { color: sp.top ?? sp.color, pos: [d * 0.35, w / 2, 0], rot: [0, 0, Math.PI / 2], shade: 0 });
-      front = () => d * 0.66;
-      half = (y) => Math.sqrt(Math.max(0, (w / 2) ** 2 - (y - w / 2) ** 2));
       break;
     case 'ring': {
       // Couronne (Paris-Brest, couronne d'agneau) : tore approché par des boules.
@@ -129,15 +148,11 @@ function body(s: Shape, sp: Spec): Body {
         s.ball(d * 1.1, { ...c, pos: [0, w / 2 + Math.sin(a) * R, Math.cos(a) * R] });
       }
       s.cyl(d * 0.5, R * 1.3, R * 1.3, 8, { color: sp.top ?? sp.color, pos: [0.05, w / 2, 0], rot: [0, 0, Math.PI / 2], shade: 0 });
-      front = () => d * 0.6;
-      half = () => w / 2;
       break;
     }
     case 'dome':
       s.cyl(h * 0.45, w, w * 0.92, 8, { ...c, pos: [0, h * 0.22, 0] });
       s.ball(w, { color: sp.top ?? sp.color, pos: [0, h * 0.45, 0], scale: [1, (h * 1.1) / w, 1] });
-      front = (y) => (y < h * 0.45 ? w / 2 : (w / 2) * Math.sqrt(Math.max(0, 1 - ((y - h * 0.45) / (h * 0.55)) ** 2)));
-      half = front;
       break;
     case 'tower': {
       // Gâteau à étages.
@@ -146,19 +161,13 @@ function body(s: Shape, sp: Spec): Body {
         const ww = w * (1 - i * 0.22);
         s.cyl(h / n, ww, ww, 9, { color: i % 2 ? (sp.top ?? sp.color) : sp.color, pos: [0, (h / n) * (i + 0.5), 0], shade: 0.1 });
       }
-      front = (y) => (w / 2) * (1 - Math.min(n - 1, Math.floor((y / h) * n)) * 0.22);
-      half = front;
       break;
     }
     case 'drum':
       s.cyl(h, w, w, 9, { ...c, pos: [0, h / 2, 0] });
-      front = () => w / 2;
-      half = front;
       break;
     case 'stick':
       s.box(w, h, d, { ...c, pos: [0, h / 2, 0] });
-      front = () => w / 2;
-      half = () => d / 2;
       break;
   }
   const flat = sp.kind === 'slab' || sp.kind === 'stick' || sp.kind === 'disc' || sp.kind === 'ring';
@@ -186,6 +195,25 @@ export function strip(s: Shape, b: Body, z: number, ya: number, yb: number, widt
   }
 }
 
+/**
+ * Chaîne en or : maillons régulièrement espacés (à la longueur d'arc) le long de la
+ * courbe `at(u)`, u de -1 à 1, assez serrés pour se toucher.
+ */
+export function necklace(s: Shape, size: number, at: (u: number) => [number, number, number]): void {
+  let prev = at(-1);
+  let run = 0;
+  let i = 0;
+  for (let k = 0; k <= 240; k++) {
+    const p = at(-1 + k / 120);
+    run += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
+    prev = p;
+    if (k && run < size * 0.66) continue;
+    run = 0;
+    const big = i++ % 2 === 0;
+    s.ball(size, { color: GOLD, top: '#f6dc7a', pos: p, scale: big ? [0.85, 1, 1] : [0.65, 0.72, 0.72], shade: 0.2 });
+  }
+}
+
 /** Cerclage (lunettes, monocle) face à +X : quatre barres, l'œil reste visible. */
 export function rim(s: Shape, x: number, y: number, z: number, d: number, color: string): void {
   const t = d * 0.13;
@@ -195,7 +223,7 @@ export function rim(s: Shape, x: number, y: number, z: number, d: number, color:
   }
 }
 
-function accessory(s: Shape, b: Body, kind: Acc, color: string): void {
+function accessory(s: Shape, b: Body, kind: Acc, color: string, flatFront: boolean): void {
   const top = b.crown;
   const r = Math.max(0.12, Math.min(b.w * 0.34, b.half(b.y1 - b.h * 0.12)));
   switch (kind) {
@@ -255,14 +283,16 @@ function accessory(s: Shape, b: Body, kind: Acc, color: string): void {
       break;
     }
     case 'chaine': {
+      // Collier posé sur le corps : il contourne les formes rondes, reste sur la face des plates.
       const cy = b.y0 + b.h * 0.42;
-      for (let i = -6; i <= 6; i++) {
-        const u = i / 6;
+      const size = 0.042 * (b.w + 0.4);
+      necklace(s, size, (u) => {
         const y = cy - (1 - u * u) * b.h * 0.12;
-        const z = u * b.half(y) * 0.8;
-        const k = b.w + 0.4;
-        s.rbox(0.036 * k, (i % 2 ? 0.03 : 0.046) * k, 0.052 * k, 0.014 * k, { color: GOLD, top: '#f6dc7a', pos: [b.surf(y, z) + 0.018, y, z], rot: [0.2 * i, 0, 0], shade: 0 });
-      }
+        const out = 0.02 + size * 0.2;
+        if (flatFront) return [b.front(y) + out, y, u * b.half(y) * 0.86];
+        const a = u * 1.75;
+        return [(b.front(y) + out) * Math.cos(a), y, (b.half(y) + out) * Math.sin(a)];
+      });
       break;
     }
     case 'foulard': {
@@ -288,6 +318,17 @@ function accessory(s: Shape, b: Body, kind: Acc, color: string): void {
   }
 }
 
+/**
+ * Épaules posées sur la surface du corps (hauteur y), pivot compris : la moitié de
+ * la boule d'épaule dépasse, le bras part de l'extérieur.
+ */
+export function mounts(hull: Hull, y: number, armW: number): { shoulder: [number, number, number]; shoulderL: [number, number, number] } {
+  const c = Math.cos(hull.turn);
+  const sn = Math.sin(hull.turn);
+  const z = hull.rz(y) + armW * 0.4;
+  return { shoulder: [-z * sn, y, -z * c], shoulderL: [z * sn, y, z * c] };
+}
+
 /** Construit une fiche d'ennemi complète à partir d'une spécification. */
 export function mk(sp: Spec): EnemyDef {
   const rig = ROLE_RIG[sp.role];
@@ -296,24 +337,36 @@ export function mk(sp: Spec): EnemyDef {
   // Le soutien tient son bouclier bas pour laisser voir son visage.
   const sy = (round ? sp.w : sp.h) * (sp.role === 'soutien' ? 0.3 : 0.5);
   const width = sp.kind === 'slab' || round ? sp.w : (sp.d ?? sp.w);
-  const halfAtShoulder = width * (round ? 0.45 : sp.kind === 'slab' ? 0.54 : 0.48);
   // Le corps pivote vers la caméra (le rig le présente presque de profil).
   const turn = sp.role === 'caid' ? -0.2 : sp.role === 'costaud' ? -0.4 : -0.55;
+  const shape = profile(sp);
+  const girth = sp.girth ?? 0;
+  const top = shape.y0 + sp.h;
+  const inner = (y: number) => Math.min(top - sp.h * 0.12, Math.max(shape.y0 + sp.h * 0.12, y));
+  const hull: Hull = {
+    y0: shape.y0,
+    y1: top,
+    turn,
+    box: sp.kind === 'stick',
+    rx: (y) => shape.front(inner(y)) + girth,
+    rz: (y) => shape.half(inner(y)) + girth,
+  };
   return {
     id: sp.id, name: sp.name, role: sp.role, family: sp.family, matter: sp.matter, ingredient: sp.ingredient,
     legLen, legW: rig.legW, armLen: rig.arm, armW: rig.armW, fist: rig.fist,
-    shoulder: [0, sy, -(halfAtShoulder + rig.armW * 0.6)],
+    ...mounts(hull, sy, rig.armW),
+    hull,
     hipSpread: Math.min(0.45, Math.max(0.1, width * 0.22)),
     limb: sp.limb ?? '#4a3a2a',
     shoe: sp.shoe ?? '#1c1c1c',
     body: (s) => {
       const b = body(s, sp);
-      for (const [a, c] of sp.acc ?? []) accessory(s, b, a, c);
+      for (const [a, c] of sp.acc ?? []) accessory(s, b, a, c, ['slab', 'disc', 'ring', 'stick'].includes(sp.kind));
       const fy = b.y0 + b.h * (sp.kind === 'disc' || sp.kind === 'ring' ? 0.58 : 0.6);
       const k = Math.max(0.7, Math.min(2.4, (sp.kind === 'disc' || sp.kind === 'ring' ? sp.w : Math.min(sp.w, sp.h)) * 1.25));
       // Le visage se pose devant le point le plus bombé entre sourcils et bouche.
       const fx = Math.max(b.front(fy + 0.09 * k), b.front(fy), b.front(fy - 0.17 * k));
-      face(s, { x: fx + 0.004, y: fy, spread: 0.075 * k, size: k, brow: 'colere', mouth: 'rictus', ...sp.face });
+      face(s, { x: fx + 0.004, y: fy, spread: 0.075 * k, size: k, brow: 'colere', mouth: 'rictus', lid: mix(sp.color, sp.top ?? sp.color, fy / sp.h), ...sp.face });
       sp.extra?.(s, b);
       s.turn(turn);
     },
@@ -330,6 +383,13 @@ export function mk(sp: Spec): EnemyDef {
     radius: sp.radius ?? Math.max(0.28, Math.min(1.4, Math.max(sp.w, sp.d ?? sp.w) * 0.5)),
     scale: sp.scale,
   };
+}
+
+/** Mélange de deux couleurs (paupières assorties au dégradé du corps). */
+function mix(a: string, b: string, t: number): string {
+  const k = Math.min(1, Math.max(0, t));
+  const n = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * k).toString(16).padStart(2, '0')).join('')}`;
 }
 
 function goldRings(s: Shape): void {

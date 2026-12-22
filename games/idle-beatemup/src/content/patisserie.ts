@@ -55,7 +55,7 @@ export const CHOUX = {
     limb: '#4a2a1a', skin: '#8a5a3a', flesh: '#f0e0c0', juice: CREME, hp: 4,
   }),
   caid: mk({
-    id: 'saint-honore', name: 'Saint-Honoré', role: 'caid', family: 'choux', matter: P, ingredient: 'Caramel du Saint-Honoré',
+    id: 'saint-honore', girth: 0.08, name: 'Saint-Honoré', role: 'caid', family: 'choux', matter: P, ingredient: 'Caramel du Saint-Honoré',
     kind: 'drum', w: 2.3, h: 1.2, color: '#d9a05a', top: '#f4ecd8', acc: [['couronne', '#e2b33c']],
     face: { brow: 'sournois', mouth: 'rictus' },
     extra: (s, b) => {
@@ -161,7 +161,7 @@ export const CREMES = {
     limb: '#8a6a2a', skin: '#e8b870', flesh: '#fff4d8', juice: CREME, hp: 4,
   }),
   caid: mk({
-    id: 'lady-charlotte', name: 'Lady Charlotte', role: 'caid', family: 'cremes', matter: P, ingredient: 'Ruban de Lady Charlotte',
+    id: 'lady-charlotte', girth: 0.16, name: 'Lady Charlotte', role: 'caid', family: 'cremes', matter: P, ingredient: 'Ruban de Lady Charlotte',
     kind: 'drum', w: 2.2, h: 1.8, color: '#f0e0c0', top: '#d04a6a', acc: [['noeud', '#d04a6a']],
     face: { brow: 'sournois', mouth: 'rictus' },
     extra: (s, b) => {
@@ -201,7 +201,7 @@ export const FOURNEE = {
     limb: '#3a1a0a', skin: '#5a2a12', flesh: '#f0d090', juice: '#c08040', hp: 2,
   }),
   tireur: mk({
-    id: 'croissant', name: 'Croissant', role: 'tireur', family: 'fournee', matter: P,
+    id: 'croissant', girth: 0.3, name: 'Croissant', role: 'tireur', family: 'fournee', matter: P,
     kind: 'bean', w: 0.82, h: 0.6, color: '#c88030', top: '#e8b860', acc: [['beret', '#1d1d1d']],
     face: { mouth: 'moue', toothpick: true },
     extra: (s) => {
@@ -235,7 +235,7 @@ export const FOURNEE = {
   caid: mk({
     id: 'opera', name: "L'Opéra", role: 'caid', family: 'fournee', matter: P, ingredient: "Feuille d'or de L'Opéra",
     kind: 'stick', w: 1.6, h: 2.1, d: 1.9, color: '#2a140a', top: '#4a2414',
-    face: { brow: 'colere', mouth: 'cri' },
+    face: { brow: 'colere', mouth: 'cri', skinDark: '#d9a860' },
     extra: (s, b) => {
       // Nœud papillon de ténor, sous la bouche.
       s.box(0.08, 0.14, 0.12, { color: '#c01a2a', pos: [b.front(0.6) + 0.05, 0.6, 0], shade: 0 });
