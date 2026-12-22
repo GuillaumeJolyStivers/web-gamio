@@ -378,7 +378,37 @@ dégâts ; capacités en auto, **+22 %**.
    8 à 10 nouveaux coups. Le stage 14 devient le premier stage de l'izakaya (au lieu de
    rejouer le bistrot). Carte du monde et grand prestige.
 3. **V2.1** : objectifs, succès, bestiaire commenté par Gaspard.
-4. **V3** : deuxième cuistot, dessiné avec l'utilisateur comme Gaspard.
+4. **V3** : deuxième cuistot, **le saucier aux deux pistolets à sauce** (voir plus bas).
+
+### Le saucier (V3, concept)
+
+Demande de l'utilisateur : un saucier qui attaque **à distance** avec **deux pistolets à
+sauce**. Les sauces posent des effets et des malus sur les ennemis, inspirés de la
+**chimie** (la piquante met le feu, l'acide corrode…).
+
+Proposition : **une sauce par pistolet**. Chaque sauce a son effet ; quand les deux se
+rencontrent sur un ennemi, elles **réagissent**. Choisir la paire, c'est construire son build.
+
+| Sauce | Effet seul | Principe réel |
+|---|---|---|
+| Piquante | Brûlure : dégâts dans la durée | la capsaïcine déclenche la sensation de brûlure |
+| Acide (vinaigre, citron) | Corrosion : la garde et l'armure fondent | l'acide attaque et dénature les protéines |
+| Grasse (beurre, huile) | Glissant : l'ennemi dérape, et devient inflammable | les graisses lubrifient et brûlent |
+| Sucrée (caramel) | Collant : l'ennemi ralentit | un sirop concentré est visqueux |
+| Salée (soja, saumure) | Desséché : soins et résistance réduits | le sel tire l'eau par osmose |
+| Mousse au bicarbonate | Gonflé : l'ennemi est repoussé plus loin | une base, qui réagit avec les acides |
+
+| Réaction | Effet | Principe réel |
+|---|---|---|
+| Piquante + grasse : **huile pimentée** | brûlure plus forte et plus longue, qui s'étend | la capsaïcine se dissout dans le gras |
+| Piquante + sucrée : **caramélisation** | l'ennemi durcit sur place, puis casse au coup lourd | le sucre chauffé caramélise et durcit |
+| Acide + bicarbonate : **effervescence** | explosion de mousse en zone | acide et base libèrent du CO₂ |
+| Acide + grasse : **émulsion** | les deux effets passent aux voisins | la vinaigrette disperse l'un dans l'autre |
+| Salée + acide : **marinade** | attendri : dégâts subis en hausse | sel et acide attendrissent les chairs |
+
+Les **types d'ingrédients** existants servent de sensibilités : l'acide marque davantage les
+protéines, le sel les légumes (il les fait dégorger), le feu les lipides. Avec Gaspard : le
+saucier prépare la cible de loin, Gaspard la tranche au contact.
 
 ## Après la V1
 
