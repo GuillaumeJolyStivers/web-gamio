@@ -19,7 +19,7 @@ function grillMarks(s: Shape, b: Body, n = 3, k = 1): void {
 
 function bone(s: Shape, x: number, y: number, z: number, len: number, rz = 0): void {
   s.cyl(len, 0.09, 0.09, 6, { color: BONE, pos: [x, y + len / 2, z], rot: [0, 0, rz] });
-  s.ball(0.16, { color: BONE, pos: [x - Math.sin(rz) * len, y + len * Math.cos(rz), z] }, 0);
+  s.ball(0.16, { color: BONE, pos: [x - Math.sin(rz) * len, y + len * Math.cos(rz), z] });
 }
 
 // --- 5. Bœuf : « Le Syndicat du Bœuf » ------------------------------------------

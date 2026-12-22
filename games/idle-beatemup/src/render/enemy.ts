@@ -5,9 +5,9 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Shape, vertexColorMaterial } from './lowpoly';
+import { Shadow } from './shadow';
 import type { EnemyDef } from '../content/types';
 
 export type EnemyAnim = 'attack' | 'hit';
@@ -26,12 +26,19 @@ const ATTACK: Record<EnemyDef['role'], AttackShape> = {
   caid: { dur: 1.25, hitAt: 0.62 },
 };
 
+/** Matériau commun à tous les ennemis (hors éclair d'impact). */
+const shared = new WeakMap<Scene, StandardMaterial>();
+/** Pièces déjà modelées : la géométrie est partagée entre ennemis identiques. */
+const parts = new WeakMap<Scene, Map<string, Mesh>>();
+
 /** Pivot de 3/4 vers la caméra (ennemis tournés vers -X). */
 export const ENEMY_YAW = Math.PI - 0.4;
 
 export class EnemyView {
   readonly root: TransformNode;
-  readonly mat: StandardMaterial;
+  /** Matériau courant : commun, ou propre à l'ennemi pendant le flash blanc. */
+  private mat: StandardMaterial;
+  private flashMat: StandardMaterial | null = null;
   private body: TransformNode;
   private armL: TransformNode;
   private armR: TransformNode;
@@ -44,71 +51,101 @@ export class EnemyView {
   private hitFired = false;
   private onHit: (() => void) | null = null;
   private flash = 0;
-  private hitSquash = 0;
+  private shadow: Shadow;
+  /** Ressorts d'encaissement : bascule en arrière et écrasement (valeur, vitesse). */
+  private tilt = 0;
+  private tiltV = 0;
+  private squash = 0;
+  private squashV = 0;
+  /** Variations individuelles (rythme, ampleur) : pas deux voyous identiques. */
+  private readonly tempo = 0.86 + Math.random() * 0.28;
+  private readonly amp = 0.82 + Math.random() * 0.36;
+  private readonly lean0 = (Math.random() - 0.5) * 0.08;
+  private phase = Math.random() * Math.PI * 2;
+  private walkW = 0;
+  /** Angles lissés (évite les à-coups quand une attaque est interrompue). */
+  private cur = { armR: 0.9, armL: 0.7, lean: 0.05, lunge: 0 };
   /** Vrai à l'image où un gros gabarit repose un pied. */
   footfall = false;
   private steps = 0;
   /** Vitesse de marche normalisée (0..1). */
   moving = 0;
-  /** Recul visuel (avancée de la charge du rapide). */
-  private lunge = 0;
 
   constructor(
     private scene: Scene,
     readonly def: EnemyDef,
   ) {
-    this.mat = vertexColorMaterial(scene, `mat-${def.id}`);
+    let base = shared.get(scene);
+    if (!base) shared.set(scene, (base = vertexColorMaterial(scene, 'ennemi')));
+    this.mat = base;
     const d = def;
     this.root = new TransformNode(d.id, scene);
     this.root.scaling.setAll(d.scale ?? 1);
     // Les gros gabarits pivotent davantage vers la caméra pour montrer leur visage.
     this.root.rotation.y = ENEMY_YAW - (def.role === 'caid' ? 0.45 : def.role === 'costaud' ? 0.2 : 0);
     this.body = this.node('body', this.root, 0, d.legLen, 0);
+    this.shadow = new Shadow(scene, Math.max(0.7, d.radius * 2.5) * (d.scale ?? 1));
 
-    const body = new Shape();
-    d.body(body);
-    this.attach(body, this.body);
+    this.part('body', this.body, d.body);
 
     const [sx, sy, sz] = d.shoulder;
     this.armR = this.node('armR', this.body, sx, sy, sz);
     this.armL = this.node('armL', this.body, sx, sy, -sz);
     for (const [arm, side] of [[this.armR, -1], [this.armL, 1]] as const) {
-      const s = new Shape();
-      s.cyl(d.armLen, d.armW, d.armW * 0.9, 5, { color: d.limb, pos: [0, -d.armLen / 2, 0] });
-      // Gants blancs pour les poings : lisibles de loin.
-      s.box(d.fist * 1.04, d.fist * 0.92, d.fist * 1.04, { color: '#e9e4da', top: '#fffdf6', pos: [0.02, -d.armLen - d.fist * 0.38, 0], shade: 0.15 });
+      // Gants blancs de cartoon : manchette, poing rond et pouce, lisibles de loin.
+      const fy = -d.armLen - d.fist * 0.38;
+      this.part(`bras${side}`, arm, (s) => {
+        s.ball(d.armW * 1.5, { color: d.limb, pos: [0, 0, 0] }); // épaule
+        s.cyl(d.armLen, d.armW, d.armW * 0.85, 8, { color: d.limb, pos: [0, -d.armLen / 2, 0] });
+        s.cyl(d.fist * 0.3, d.fist * 0.72, d.fist * 0.9, 8, { color: '#d9d3c6', pos: [0, -d.armLen + d.fist * 0.04, 0], shade: 0 });
+        s.rbox(d.fist * 1.04, d.fist * 0.92, d.fist * 1.04, d.fist * 0.4, { color: '#e9e4da', top: '#fffdf6', pos: [0.02, fy, 0], shade: 0.15 });
+        s.rbox(d.fist * 0.4, d.fist * 0.52, d.fist * 0.36, d.fist * 0.18, { color: '#ece7dd', top: '#fffdf6', pos: [d.fist * 0.42, fy + d.fist * 0.1, side * d.fist * 0.36], rot: [0, 0, 0.35], shade: 0.1 });
+      });
       if (d.fistDeco) {
-        const deco = new Shape();
-        d.fistDeco(deco, side);
-        if (!deco.empty) {
-          const m = deco.mesh(`${d.id}-deco`, this.scene, this.mat);
-          m.parent = arm;
-          m.position.set(0.02, -d.armLen - d.fist * 0.38, 0);
+        const m = this.part(`deco${side}`, arm, (s) => d.fistDeco!(s, side));
+        if (m) {
+          m.position.set(0.02, fy, 0);
           m.scaling.setAll(d.fist / 0.46);
-          this.meshes.push(m);
         }
       }
-      this.attach(s, arm);
     }
     if (d.offhand) {
-      const oh = new Shape();
-      d.offhand(oh);
-      const m = oh.mesh(`${d.id}-offhand`, scene, this.mat);
-      m.parent = this.armL;
-      m.position.set(0.05, -d.armLen - d.fist * 0.4, 0);
-      this.meshes.push(m);
+      const m = this.part('offhand', this.armL, d.offhand);
+      m?.position.set(0.05, -d.armLen - d.fist * 0.4, 0);
     }
 
     this.legR = this.node('legR', this.root, 0, d.legLen, -d.hipSpread);
     this.legL = this.node('legL', this.root, 0, d.legLen, d.hipSpread);
     for (const leg of [this.legR, this.legL]) {
-      const s = new Shape();
-      s.cyl(d.legLen, d.legW, d.legW * 0.85, 5, { color: d.limb, pos: [0, -d.legLen / 2, 0] });
-      const sw = d.legW * 2.6;
-      s.box(sw * 1.4, sw * 0.55, sw, { color: d.shoe, pos: [sw * 0.25, -d.legLen + sw * 0.27, 0], shade: 0.1 });
-      s.box(sw * 1.42, sw * 0.15, sw * 1.02, { color: '#f1efe8', pos: [sw * 0.25, -d.legLen + sw * 0.07, 0], shade: 0 });
-      this.attach(s, leg);
+      this.part('jambe', leg, (s) => {
+        s.cyl(d.legLen, d.legW, d.legW * 0.85, 8, { color: d.limb, pos: [0, -d.legLen / 2, 0] });
+        // Basket ronde à semelle blanche.
+        const sw = d.legW * 2.6;
+        s.rbox(sw * 1.4, sw * 0.6, sw, sw * 0.28, { color: d.shoe, pos: [sw * 0.25, -d.legLen + sw * 0.3, 0], shade: 0.1 });
+        s.rbox(sw * 1.46, sw * 0.18, sw * 1.06, sw * 0.08, { color: '#f1efe8', pos: [sw * 0.25, -d.legLen + sw * 0.09, 0], shade: 0 });
+      });
     }
+  }
+
+  /** Pièce du corps : modelée une fois par ennemi, puis clonée (géométrie partagée). */
+  private part(name: string, parent: TransformNode, build: (s: Shape) => void): Mesh | null {
+    let cache = parts.get(this.scene);
+    if (!cache) parts.set(this.scene, (cache = new Map()));
+    const key = `${this.def.id}:${name}`;
+    let tpl = cache.get(key);
+    if (!tpl) {
+      const s = new Shape();
+      build(s);
+      if (s.empty) return null;
+      tpl = s.mesh(`modele-${key}`, this.scene, this.mat);
+      tpl.isPickable = false;
+      tpl.setEnabled(false);
+      cache.set(key, tpl);
+    }
+    const m = tpl.clone(`${parent.name}-m`, parent, true);
+    m.setEnabled(true);
+    this.meshes.push(m);
+    return m;
   }
 
   private node(name: string, parent: TransformNode, x: number, y: number, z: number): TransformNode {
@@ -116,12 +153,6 @@ export class EnemyView {
     n.parent = parent;
     n.position.set(x, y, z);
     return n;
-  }
-
-  private attach(shape: Shape, parent: TransformNode): void {
-    const m = shape.mesh(`${parent.name}-m`, this.scene, this.mat);
-    m.parent = parent;
-    this.meshes.push(m);
   }
 
   get busy(): boolean {
@@ -146,7 +177,10 @@ export class EnemyView {
   hurt(crit = false): void {
     // Critique : le blanc reste saturé plus longtemps.
     this.flash = crit ? 1.9 : 1;
-    this.hitSquash = crit ? 1.25 : 1;
+    // Impulsion sur les ressorts : recul puis rebond élastique (les gros bougent moins).
+    const mass = this.def.role === 'caid' ? 0.45 : this.def.role === 'costaud' ? 0.65 : 1;
+    this.tiltV += (crit ? 10 : 6.5) * mass * this.amp;
+    this.squashV += (crit ? 7 : 4.8) * mass;
     if (this.anim !== 'attack' || this.def.role !== 'caid') {
       this.anim = 'hit';
       this.animT = 0;
@@ -160,65 +194,84 @@ export class EnemyView {
   }
 
   update(dt: number): void {
-    this.t += dt;
     const d = this.def;
-    const t = this.t;
+    this.t += dt;
+    const t = this.t * this.tempo;
     const big = d.role === 'costaud' || d.role === 'caid';
-    const stepF = d.role === 'rapide' ? 14 : big ? 5 : 9;
-    const ph = t * stepF;
-    const w = this.moving;
+    const stepF = (d.role === 'rapide' ? 14 : big ? 5.4 : 9) * this.tempo;
+    this.walkW += (this.moving - this.walkW) * Math.min(1, dt * 9);
+    const w = this.walkW;
+    this.phase += dt * stepF;
+    const ph = this.phase;
+    const amp = this.amp;
     const step = Math.floor(ph / Math.PI);
     this.footfall = big && w > 0.3 && step !== this.steps;
     this.steps = step;
 
-    // Attitude de base : poings levés, dandinement de petite frappe.
-    let armR = 0.9 + Math.sin(t * 3) * 0.08;
-    let armL = 0.7 + Math.sin(t * 3 + 1) * 0.08;
-    let lean = 0.05;
-    let bodyY = d.legLen + Math.abs(Math.sin(ph)) * 0.05 * w + Math.sin(t * 2.5) * 0.015;
-    let roll = Math.sin(ph) * 0.12 * w + Math.sin(t * 1.7) * 0.03;
-    let legSw = Math.sin(ph) * 0.6 * w;
+    // Attitude de base : poings levés, respiration, dandinement de petite frappe.
+    let armR = 0.9 + Math.sin(t * 3) * 0.14 - Math.sin(ph) * 0.3 * w * amp;
+    let armL = 0.7 + Math.sin(t * 3 + 1.4) * 0.14 + Math.sin(ph) * 0.3 * w * amp;
+    let lean = 0.05 + this.lean0 + Math.sin(t * 1.3) * 0.03 + 0.12 * w;
+    const hop = Math.abs(Math.sin(ph));
+    let bodyY = d.legLen + hop * (big ? 0.09 : 0.075) * w * amp + Math.sin(t * 2.5) * 0.018;
+    let roll = Math.sin(ph) * 0.16 * w * amp + Math.sin(t * 1.7) * 0.045 * (1 - w);
+    let yaw = Math.sin(ph - 0.6) * 0.16 * w + Math.sin(t * 0.9) * 0.06 * (1 - w);
+    // Écrasement (> 0) / étirement (< 0) : respiration et appuis.
+    let sq = Math.sin(t * 2.5 - 0.6) * 0.022 * (1 - w) + (0.45 - hop) * 0.13 * w;
+    const legSw = Math.sin(ph) * 0.62 * w * amp;
     let lungeX = 0;
-    if (d.role === 'rapide') bodyY += Math.max(0, Math.sin(ph)) * 0.12 * w; // sautille
-    if (d.role === 'soutien') armL = 1.5; // bouclier devant
-    if (d.role === 'tireur') armR = 0.3 + Math.sin(t * 2) * 0.1;
+    let tremble = 0;
+    if (d.role === 'rapide') bodyY += Math.max(0, Math.sin(ph)) * 0.13 * w; // sautille
+    if (d.role === 'soutien') armL = 1.5 + Math.sin(t * 2) * 0.06; // bouclier devant
+    if (d.role === 'tireur') armR = 0.3 + Math.sin(t * 2) * 0.14;
 
     if (this.anim) {
       const a = this.anim === 'attack' ? ATTACK[d.role] : { dur: 0.28, hitAt: 2 };
       this.animT += dt / a.dur;
       const x = Math.min(1, this.animT);
-      if (this.anim === 'hit') {
-        const k = Math.sin(x * Math.PI);
-        lean -= 0.45 * k;
-        armR -= 0.8 * k;
-        armL -= 0.8 * k;
-      } else {
-        const wind = smooth(0, a.hitAt * 0.8, x) * (1 - smooth(a.hitAt * 0.8, a.hitAt, x));
-        const strike = smooth(a.hitAt * 0.8, a.hitAt, x) * (1 - smooth(a.hitAt + 0.15, 1, x));
+      if (this.anim === 'attack') {
+        const h = a.hitAt;
+        const go = h * 0.76; // fin de l'armé, départ de la frappe
+        // Anticipation lente, frappe sèche, dépassement puis récupération amortie.
+        const wind = x < go ? smooth(0, go * 0.85, x) : 1 - smooth(go, h, x);
+        const rec = smooth(h + 0.12, 1, x);
+        const strike =
+          x < go ? 0 : x < h ? ((x - go) / (h - go)) ** 2 : (1 + 0.3 * Math.sin(Math.PI * Math.min(1, (x - h) / 0.18))) * (1 - rec);
+        const settle = -Math.sin(Math.PI * rec) * 0.16; // contre-mouvement du retour
+        const s = strike + settle;
+        sq += 0.14 * wind - 0.1 * strike * (1 - rec);
+        if (big) tremble = Math.sin(this.t * 55) * 0.025 * wind * wind;
         switch (d.role) {
           case 'sbire':
-            armR = armR - 1.2 * wind + 1.0 * strike;
-            lean += -0.15 * wind + 0.35 * strike;
+            armR += -1.4 * wind + 1.15 * s;
+            armL += 0.4 * wind - 0.5 * s;
+            lean += -0.2 * wind + 0.4 * s;
+            yaw += -0.35 * wind + 0.45 * s;
+            lungeX = -0.1 * wind + 0.22 * s;
             break;
           case 'rapide':
-            lean += -0.2 * wind + 0.6 * strike;
-            lungeX = -0.25 * wind + 0.7 * strike;
+            lean += -0.28 * wind + 0.65 * s;
+            armR += -0.9 * wind + 0.9 * s;
+            armL += -0.9 * wind + 0.6 * s;
+            lungeX = -0.3 * wind + 0.7 * s;
             break;
           case 'tireur':
-            armR = 0.3 - 2.6 * wind + 1.9 * strike;
-            lean += -0.2 * wind + 0.25 * strike;
+            armR += -2.9 * wind + 1.7 * s;
+            lean += -0.28 * wind + 0.32 * s;
+            yaw += -0.4 * wind + 0.4 * s;
             break;
           case 'soutien':
-            armL = 1.5 + 0.6 * strike;
-            armR = 0.9 + 2.0 * (wind + strike) * 0.6;
-            bodyY += 0.12 * strike;
+            armL += 0.2 * wind + 0.65 * s;
+            armR += 1.0 * wind + 1.3 * s;
+            bodyY += -0.06 * wind + 0.14 * s;
             break;
           case 'costaud':
           case 'caid':
-            armR = 0.9 + 2.1 * wind - 0.2 * strike;
-            armL = 0.7 + 2.3 * wind - 0.1 * strike;
-            lean += -0.3 * wind + 0.45 * strike;
-            bodyY += 0.15 * wind - 0.1 * strike;
+            armR += 2.2 * wind - 0.3 * s;
+            armL += 2.45 * wind - 0.2 * s;
+            lean += -0.34 * wind + 0.5 * s;
+            bodyY += 0.16 * wind - 0.13 * s;
+            lungeX = -0.12 * wind + 0.3 * s;
             break;
         }
         if (!this.hitFired && x >= a.hitAt) {
@@ -232,28 +285,58 @@ export class EnemyView {
       }
     }
 
-    this.lunge += (lungeX - this.lunge) * Math.min(1, dt * 20);
-    this.hitSquash = Math.max(0, this.hitSquash - dt * 5);
-    const sq = this.hitSquash;
-    this.body.position.set(this.lunge, bodyY, 0);
-    this.body.rotation.set(roll, 0, -lean);
-    this.body.scaling.set(1 + 0.18 * sq, 1 - 0.2 * sq, 1 + 0.18 * sq);
-    this.armR.rotation.z = armR;
-    this.armL.rotation.z = armL;
-    this.armR.rotation.x = -0.25;
-    this.armL.rotation.x = 0.25;
-    this.legR.rotation.z = legSw;
-    this.legL.rotation.z = -legSw;
+    // Ressorts d'encaissement, intégrés à petit pas pour rester stables.
+    for (let left = dt; left > 0; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      this.tiltV += (-190 * this.tilt - 10 * this.tiltV) * h;
+      this.tilt += this.tiltV * h;
+      this.squashV += (-330 * this.squash - 13 * this.squashV) * h;
+      this.squash += this.squashV * h;
+    }
+
+    const k = Math.min(1, dt * 30);
+    const c = this.cur;
+    c.armR += (armR - c.armR) * k;
+    c.armL += (armL - c.armL) * k;
+    c.lean += (lean - c.lean) * k;
+    c.lunge += (lungeX - c.lunge) * k;
+
+    const total = Math.max(-0.22, Math.min(0.3, sq + this.squash));
+    this.body.position.set(c.lunge - this.tilt * 0.3 + tremble, bodyY - total * 0.12, 0);
+    this.body.rotation.set(roll, yaw, -(c.lean - this.tilt));
+    this.body.scaling.set(1 + 0.75 * total, 1 - total, 1 + 0.75 * total);
+    this.armR.rotation.z = c.armR - this.tilt * 1.8;
+    this.armL.rotation.z = c.armL - this.tilt * 1.5;
+    this.armR.rotation.x = -0.25 - roll * 0.8 - this.squash;
+    this.armL.rotation.x = 0.25 - roll * 0.8 + this.squash;
+    this.legR.rotation.z = legSw - this.tilt * 0.25;
+    this.legL.rotation.z = -legSw - this.tilt * 0.25;
+    // La jambe qui avance se lève.
+    const lift = d.legLen * 0.22 * w;
+    this.legR.position.y = d.legLen + Math.max(0, Math.cos(ph)) * lift;
+    this.legL.position.y = d.legLen + Math.max(0, -Math.cos(ph)) * lift;
 
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 7);
-    const f = Math.min(1, this.flash);
-    this.mat.emissiveColor = new Color3(f, f, f);
+    this.setFlash(Math.min(1, this.flash));
+
+    const p = this.root.position;
+    this.shadow.place(p.x, p.z, p.y);
+  }
+
+  private setFlash(f: number): void {
+    const want = f > 0 ? (this.flashMat ??= vertexColorMaterial(this.scene, 'flash')) : shared.get(this.scene)!;
+    if (want !== this.mat) {
+      this.mat = want;
+      for (const m of this.meshes) m.material = want;
+    }
+    if (f > 0) want.emissiveColor.set(f, f, f);
   }
 
   dispose(): void {
+    this.shadow.dispose();
     this.root.dispose(false, false);
     for (const m of this.meshes) m.dispose();
-    this.mat.dispose();
+    this.flashMat?.dispose();
   }
 }
 

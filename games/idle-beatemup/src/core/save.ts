@@ -1,7 +1,10 @@
 // Sauvegarde locale versionnée. Clés préfixées web-gamio:<slug>: (CLAUDE.md).
 
 import { emptyLevels, type Levels } from '../game/economy';
-import { DEFAULT_CHAIN, STARTING_MOVES, type AttackMove } from '../game/moves';
+import { DEFAULT_CHAIN, MAX_SLOTS, STARTING_MOVES, type AttackMove } from '../game/moves';
+import { FAMILY_SHEET, KILL_SHEETS, cleanMoves, ensureStarting, uniqueChain } from '../game/collection';
+import { convertLarder, emptyLarder, type Larder } from '../game/ingredients';
+import type { MasteryXp } from '../game/mastery';
 import type { GearSlot, Item } from '../game/gear';
 import type { Tree } from '../game/prestige';
 import type { Rule } from '../game/rules';
@@ -10,7 +13,7 @@ export const SLUG = 'idle-beatemup';
 const KEY_SAVE = `web-gamio:${SLUG}:save`;
 const KEY_BEST = `web-gamio:${SLUG}:best`;
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface SaveData {
   v: number;
@@ -27,9 +30,12 @@ export interface SaveData {
   killRate: number;
   totalKills: number;
   totalCoins: number;
-  /** Ingrédients (id d'ennemi → quantité), coups connus, chaîne et emplacements. */
-  ingredients: Record<string, number>;
+  /** Ingrédients par type, coups cuisinés, chaîne et emplacements. */
+  ingredients: Larder;
   moves: AttackMove[];
+  /** Fiches-recettes obtenues et expérience de maîtrise par coup (depuis la v2). */
+  sheets: AttackMove[];
+  mastery: MasteryXp;
   chain: AttackMove[];
   slots: number;
   /** Équipement : objets possédés, objet porté par emplacement. */
@@ -49,7 +55,7 @@ export interface SaveData {
 }
 
 export function defaultSave(): SaveData {
-  return { v: SAVE_VERSION, bestStage: 0, prestiges: 0, stage: 1, autoAdvance: true, coins: 0, levels: emptyLevels(), coinRate: 0, killRate: 0, totalKills: 0, totalCoins: 0, ingredients: {}, moves: [...STARTING_MOVES], chain: [...DEFAULT_CHAIN], slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true, lastSeen: Date.now() };
+  return { v: SAVE_VERSION, bestStage: 0, prestiges: 0, stage: 1, autoAdvance: true, coins: 0, levels: emptyLevels(), coinRate: 0, killRate: 0, totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN], slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true, lastSeen: Date.now() };
 }
 
 function storage(): Storage | null {
@@ -71,10 +77,30 @@ export function loadSave(): SaveData {
   }
 }
 
-/** Point d'entrée des migrations futures : on complète avec les valeurs par défaut. */
+/** Point d'entrée des migrations : on complète avec les valeurs par défaut. */
 function migrate(data: Partial<SaveData>): SaveData {
   const base = defaultSave();
-  return { ...base, ...data, levels: { ...base.levels, ...(data.levels ?? {}) }, v: SAVE_VERSION };
+  const out: SaveData = { ...base, ...data, levels: { ...base.levels, ...(data.levels ?? {}) }, v: SAVE_VERSION };
+  out.ingredients = { ...emptyLarder(), ...convertLarder(out.ingredients ?? {}) };
+  out.moves = ensureStarting(out.moves);
+  out.sheets = cleanMoves(out.sheets);
+  out.mastery = out.mastery ?? {};
+  out.slots = Math.min(MAX_SLOTS, Math.max(3, Number(out.slots) || 3));
+  out.chain = uniqueChain(asChain(out.chain), out.moves, out.slots);
+  // v1 → v2 : les caïds déjà vaincus et les KO déjà faits donnent leurs fiches.
+  if ((data.v ?? 1) < 2) {
+    const earned = [
+      ...FAMILY_SHEET.filter((_, i) => out.bestStage >= i + 1).map((f) => f[1]),
+      ...KILL_SHEETS.filter(([, n]) => out.totalKills >= n).map(([m]) => m),
+    ];
+    out.sheets = cleanMoves([...out.sheets, ...earned]);
+  }
+  return out;
+}
+
+/** La chaîne garde ses doublons à ce stade : `uniqueChain` les remplace. */
+function asChain(chain: unknown): AttackMove[] {
+  return Array.isArray(chain) ? (chain as AttackMove[]) : [...DEFAULT_CHAIN];
 }
 
 export function writeSave(data: SaveData): void {

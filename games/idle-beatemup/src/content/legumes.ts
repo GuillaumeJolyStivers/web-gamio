@@ -40,7 +40,7 @@ export const LEGUMINEUSES = {
     kind: 'bean', w: 0.5, h: 1.0, color: '#4f8a26', top: '#7cb342',
     face: { shades: true, mouth: 'moue' }, limb: '#3f6d22',
     extra: (s, b) => {
-      for (const y of [0.15, 0.32]) s.ball(0.17, { color: '#9bd45a', pos: [b.front(y) + 0.02, y, 0] }, 0);
+      for (const y of [0.15, 0.32]) s.ball(0.17, { color: '#9bd45a', pos: [b.front(y) + 0.02, y, 0] });
     },
     projectile: shot.pellet('#8fcf4a'),
     skin: '#5d9a2e', flesh: '#b8e07a', juice: '#9ccc65', leaf: '#4f8a26', hp: 2,

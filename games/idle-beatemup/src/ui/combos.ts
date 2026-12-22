@@ -1,11 +1,15 @@
-// Éditeur de combos : la chaîne (3 à 6 emplacements) que Gaspard joue en boucle,
-// les coups connus, les recettes-coups à cuisiner et le garde-manger.
+// Éditeur de combos, en deux volets. « Chaîne » : les emplacements (3 à 6, un seul
+// exemplaire de chaque coup), les règles et les coups connus avec leur maîtrise.
+// « Cuisine » : le garde-manger par type, les fiches-recettes à cuisiner et les
+// fiches encore à découvrir.
 // Deux façons de construire : toucher un emplacement puis un coup, ou glisser un
 // coup (ou un emplacement, pour échanger) sur un emplacement. Souris, doigt,
 // clavier et manette (tout est bouton).
 
-import { MOVES, RECIPES, SLOT_COSTS, MAX_SLOTS, synergyFor, type AttackMove, type Recipe } from '../game/moves';
-import { ingredientName } from '../game/waves';
+import { ALL_MOVES, MOVES, RECIPES, RECIPE_BY_MOVE, SLOT_COSTS, MAX_SLOTS, TAGS, synergyFor, type AttackMove, type MoveTag, type Recipe } from '../game/moves';
+import { ING_COLOR, ING_NAME, ING_TYPES, type IngType, type Larder } from '../game/ingredients';
+import { MAX_LEVEL, PERK_LEVELS, lessonCost, masteryOf, perkLabels, type MasteryXp } from '../game/mastery';
+import { canAfford, placeMove, sheetHint } from '../game/collection';
 import { fmt } from '../game/economy';
 import { CONDITIONS, TARGET_ROLES, decodeAct, defaultRule, encodeAct, type CondId, type Rule } from '../game/rules';
 
@@ -13,7 +17,9 @@ export interface ComboState {
   chain: AttackMove[];
   slots: number;
   moves: AttackMove[];
-  ingredients: Record<string, number>;
+  sheets: AttackMove[];
+  mastery: MasteryXp;
+  ingredients: Larder;
   coins: number;
   rules: (Rule | null)[];
   ruleSlots: number;
@@ -22,19 +28,28 @@ export interface ComboState {
 export interface ComboHooks {
   get: () => ComboState;
   setChain: (chain: AttackMove[]) => void;
-  cook: (r: Recipe) => void;
+  cook: (move: AttackMove) => void;
+  lesson: (move: AttackMove) => void;
   buySlot: (price: number) => void;
   setRule: (i: number, r: Rule | null) => void;
 }
 
 type DragSrc = { kind: 'move'; move: AttackMove } | { kind: 'slot'; i: number };
+type View = 'chain' | 'kitchen';
 
-const TAG_LABEL: Record<string, string> = { lourd: 'lourd', rapide: 'rapide', corps: 'corps', projection: 'projection', charge: 'charge' };
+const needText = (needs: Partial<Record<IngType, number>>) =>
+  ING_TYPES.filter((t) => needs[t]).map((t) => `${needs[t]} ${ING_NAME[t]}`).join(' + ');
+
+const tagText = (m: AttackMove) => MOVES[m].tags.join(' · ');
 
 export class ComboEditor {
   private selected: number | null = null;
+  private view: View = 'chain';
+  private filter: MoveTag | null = null;
+  private note = '';
   private sig = '';
   private drag: { src: DragSrc; ghost: HTMLElement | null; x0: number; y0: number; id: number } | null = null;
+  private pressing = false;
   private suppressClick = false;
 
   constructor(
@@ -46,41 +61,106 @@ export class ComboEditor {
     root.addEventListener('pointerdown', (e) => this.onDown(e));
     window.addEventListener('pointermove', (e) => this.onMove(e));
     window.addEventListener('pointerup', (e) => this.onUp(e));
-    window.addEventListener('pointercancel', () => this.endDrag());
+    window.addEventListener('pointercancel', () => {
+      this.pressing = false;
+      this.endDrag();
+    });
   }
 
-  /** Reconstruit le panneau si quelque chose a changé. */
+  /**
+   * Reconstruit le panneau si sa structure a changé ; sinon met seulement à jour les
+   * jauges (l'expérience et le garde-manger bougent sans arrêt en combat : tout
+   * reconstruire ferait perdre des clics).
+   */
   refresh(force = false): void {
-    if (this.drag?.ghost) return;
+    if (this.drag?.ghost || (this.pressing && !force)) return;
     // Ne pas reconstruire pendant qu'une liste déroulante est ouverte.
     if (document.activeElement instanceof HTMLSelectElement && this.root.contains(document.activeElement) && !force) return;
     const st = this.hooks.get();
-    const nextSlotPrice = SLOT_COSTS[st.slots - 3];
-    const sig = JSON.stringify([st.chain, st.slots, st.moves, st.ingredients, this.selected, st.rules, st.ruleSlots, nextSlotPrice !== undefined && st.coins >= nextSlotPrice]);
-    if (!force && sig === this.sig) return;
+    const price = SLOT_COSTS[st.slots - 3];
+    const sig = JSON.stringify([
+      st.chain, st.slots, st.moves, st.sheets, this.selected, this.view, this.filter, this.note, st.rules, st.ruleSlots,
+      price !== undefined && st.coins >= price,
+      st.moves.map((m) => {
+        const lv = masteryOf(st.mastery[m] ?? 0).level;
+        return [lv, canAfford(st.ingredients, lessonCost(m, lv))];
+      }),
+      RECIPES.map((r) => canAfford(st.ingredients, r.needs)),
+    ]);
+    if (!force && sig === this.sig) {
+      this.patch(st);
+      return;
+    }
     this.sig = sig;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
+    const scroll = this.root.scrollTop;
     this.root.innerHTML = this.render(st);
+    this.root.scrollTop = scroll;
+    this.patch(st);
     if (focusKey) this.root.querySelector<HTMLElement>(`[data-key="${focusKey}"]`)?.focus({ preventScroll: true });
   }
 
+  /** Valeurs qui changent en continu : barres d'expérience, jauges, quantités. */
+  private patch(st: ComboState): void {
+    for (const el of this.root.querySelectorAll<HTMLElement>('[data-xp]')) {
+      const m = masteryOf(st.mastery[el.dataset.xp as AttackMove] ?? 0);
+      el.style.width = `${(m.into / m.need) * 100}%`;
+      el.parentElement!.title = m.level >= MAX_LEVEL ? 'Maîtrise au maximum' : `${Math.floor(m.into)} / ${m.need} d'expérience`;
+    }
+    for (const el of this.root.querySelectorAll<HTMLElement>('[data-have]')) el.textContent = fmt(st.ingredients[el.dataset.have as IngType]);
+    for (const el of this.root.querySelectorAll<HTMLElement>('[data-gauge]')) {
+      const t = el.dataset.gauge as IngType;
+      el.style.width = `${Math.min(1, st.ingredients[t] / Number(el.dataset.max)) * 100}%`;
+    }
+    for (const el of this.root.querySelectorAll<HTMLElement>('[data-need]')) {
+      const t = el.dataset.need as IngType;
+      const n = Number(el.dataset.n);
+      el.textContent = `${ING_NAME[t]} ${fmt(Math.min(st.ingredients[t], n))}/${n}`;
+      el.classList.toggle('got', st.ingredients[t] >= n);
+    }
+  }
+
   private render(st: ComboState): string {
-    const out: string[] = [];
-    out.push('<p class="cp-title">Chaîne de combo <small>jouée en boucle</small></p><ol class="chain">');
-    st.chain.forEach((m, i) => {
-      const mv = MOVES[m];
+    const todo = this.todo(st);
+    const ready = todo.filter((r) => canAfford(st.ingredients, r.needs)).length;
+    const view = (v: View, label: string) =>
+      `<button type="button" class="vtab${this.view === v ? ' active' : ''}" data-view="${v}" data-key="view-${v}" aria-pressed="${this.view === v}">${label}</button>`;
+    return (
+      `<div class="views">${view('chain', 'Chaîne')}${view('kitchen', `Cuisine${ready ? ` <span class="vcount">${ready}</span>` : todo.length ? ` (${todo.length})` : ''}`)}</div>` +
+      `<div${this.view === 'chain' ? '' : ' hidden'}>${this.renderChain(st)}${this.renderRules(st)}${this.renderMoves(st)}</div>` +
+      `<div${this.view === 'kitchen' ? '' : ' hidden'}>${this.renderKitchen(st, todo)}</div>`
+    );
+  }
+
+  private todo(st: ComboState): Recipe[] {
+    const list = RECIPES.filter((r) => st.sheets.includes(r.move) && !st.moves.includes(r.move));
+    // Les recettes prêtes d'abord.
+    return list.sort((a, b) => Number(canAfford(st.ingredients, b.needs)) - Number(canAfford(st.ingredients, a.needs)));
+  }
+
+  private renderChain(st: ComboState): string {
+    const out = ['<p class="cp-title">Chaîne de combo <small>jouée en boucle, sans doublon</small></p><ol class="chain">'];
+    for (let i = 0; i < st.slots; i++) {
+      const m = st.chain[i];
       const sel = this.selected === i ? ' selected' : '';
+      if (!m) {
+        out.push(
+          `<li><button type="button" class="slot empty${sel}" data-slot="${i}" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
+            `<span class="slot-n">${i + 1}</span><b>Emplacement libre</b><span class="tags">touche un coup</span></button></li>`,
+        );
+        continue;
+      }
       out.push(
         `<li><button type="button" class="slot${sel}" data-slot="${i}" data-drag="slot" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
-          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${mv.name}</b><span class="tags">${mv.tags.map((t) => TAG_LABEL[t]).join(' · ')}</span></button></li>`,
+          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}</span></button></li>`,
       );
       const next = st.chain[(i + 1) % st.chain.length];
-      const syn = synergyFor(m, next);
+      const syn = next === m ? null : synergyFor(m, next);
       const wrap = i === st.chain.length - 1;
       out.push(
         `<li class="link${syn ? ' syn' : ''}" aria-hidden="${!syn}">${wrap ? '↺' : '↓'} ${syn ? `${syn.name} ×${syn.mult}${syn.crit ? ' + critique' : ''}` : wrap ? 'retour au début' : ''}</li>`,
       );
-    });
+    }
     if (st.slots < MAX_SLOTS) {
       const price = SLOT_COSTS[st.slots - 3];
       const can = st.coins >= price;
@@ -90,68 +170,116 @@ export class ComboEditor {
       );
     }
     out.push('</ol>');
-    out.push(
-      `<p class="cp-hint">${this.selected === null ? 'Touche un emplacement, puis un coup. Ou glisse un coup sur un emplacement.' : `Emplacement ${this.selected + 1} : choisis un coup.`}</p>`,
-    );
+    const hint = this.note || (this.selected === null ? 'Touche un emplacement, puis un coup. Ou glisse un coup sur un emplacement.' : `Emplacement ${this.selected + 1} : choisis un coup.`);
+    out.push(`<p class="cp-hint">${hint}</p>`);
+    return out.join('');
+  }
 
-    out.push('<p class="cp-title">Règles de cuisine <small>vérifiées avant chaque coup</small></p>');
+  private renderRules(st: ComboState): string {
+    const out = ['<p class="cp-title">Règles de cuisine <small>vérifiées avant chaque coup</small></p>'];
     if (st.ruleSlots <= 0) {
       out.push('<p class="cp-hint">Se débloquent dans la Carte du chef (branche Cuisine, « Règles de cuisine »).</p>');
-    } else {
-      out.push('<div class="rules">');
-      for (let i = 0; i < st.ruleSlots; i++) {
-        const r = st.rules[i] ?? null;
-        const conds = ['<option value="">— règle vide —</option>', ...CONDITIONS.map((c) => `<option value="${c.id}"${r?.cond === c.id ? ' selected' : ''}>${c.label}</option>`)].join('');
-        const cur = r ? encodeAct(r.act) : '';
-        const acts = [
-          ...st.moves.map((m) => `<option value="move:${m}"${cur === `move:${m}` ? ' selected' : ''}>jouer ${MOVES[m].name}</option>`),
-          ...TARGET_ROLES.map((t) => `<option value="target:${t.role}"${cur === `target:${t.role}` ? ' selected' : ''}>cibler ${t.label}</option>`),
-        ].join('');
-        out.push(
-          `<div class="rule"><span class="rn">${i + 1}</span><label>Si <select data-rule-cond="${i}" data-key="rc${i}" aria-label="Condition de la règle ${i + 1}">${conds}</select></label>` +
-            `<label>alors <select data-rule-act="${i}" data-key="ra${i}" aria-label="Action de la règle ${i + 1}"${r ? '' : ' disabled'}>${acts}</select></label></div>`,
-        );
-      }
-      out.push('</div><p class="cp-hint">Une règle « jouer » remplace le coup suivant (repos 5 s) ; « cibler » change la priorité.</p>');
+      return out.join('');
     }
-
-    out.push('<p class="cp-title">Coups connus</p><div class="moves">');
-    for (const m of st.moves) {
-      const mv = MOVES[m];
+    out.push('<div class="rules">');
+    for (let i = 0; i < st.ruleSlots; i++) {
+      const r = st.rules[i] ?? null;
+      const conds = ['<option value="">— règle vide —</option>', ...CONDITIONS.map((c) => `<option value="${c.id}"${r?.cond === c.id ? ' selected' : ''}>${c.label}</option>`)].join('');
+      const cur = r ? encodeAct(r.act) : '';
+      const acts = [
+        ...st.moves.map((m) => `<option value="move:${m}"${cur === `move:${m}` ? ' selected' : ''}>jouer ${MOVES[m].name}</option>`),
+        ...TARGET_ROLES.map((t) => `<option value="target:${t.role}"${cur === `target:${t.role}` ? ' selected' : ''}>cibler ${t.label}</option>`),
+      ].join('');
       out.push(
-        `<button type="button" class="move-card" data-move="${m}" data-drag="move" data-key="move-${m}" title="${mv.desc}">` +
-          `<span class="grip" aria-hidden="true">⠿</span><b>${mv.name}</b><span class="tags">${mv.tags.map((t) => TAG_LABEL[t]).join(' · ')}</span><span class="mdesc">« ${mv.desc} »</span></button>`,
+        `<div class="rule"><span class="rn">${i + 1}</span><label>Si <select data-rule-cond="${i}" data-key="rc${i}" aria-label="Condition de la règle ${i + 1}">${conds}</select></label>` +
+          `<label>alors <select data-rule-act="${i}" data-key="ra${i}" aria-label="Action de la règle ${i + 1}"${r ? '' : ' disabled'}>${acts}</select></label></div>`,
       );
     }
-    out.push('</div>');
+    out.push('</div><p class="cp-hint">Une règle « jouer » remplace le coup suivant (repos 5 s) ; « cibler » change la priorité.</p>');
+    return out.join('');
+  }
 
-    const todo = RECIPES.filter((r) => !st.moves.includes(r.move));
-    if (todo.length) {
-      out.push('<p class="cp-title">Recettes</p><div class="recipes">');
-      for (const r of todo) {
-        const ok = Object.entries(r.needs).every(([id, n]) => (st.ingredients[id] ?? 0) >= n);
-        const needs = Object.entries(r.needs)
-          .map(([id, n]) => {
-            const have = st.ingredients[id] ?? 0;
-            return `<span class="${have >= n ? 'got' : ''}">${ingredientName(id)} ${Math.min(have, n)}/${n}</span>`;
-          })
-          .join('');
-        out.push(
-          `<div class="recipe"><b>${MOVES[r.move].name}</b><span class="needs">${needs}</span>` +
-            `<button type="button" class="cook${ok ? ' can' : ''}" data-cook="${r.move}" data-key="cook-${r.move}" aria-disabled="${!ok}">Cuisiner</button></div>`,
-        );
-      }
-      out.push('</div>');
+  private renderMoves(st: ComboState): string {
+    const tags = TAGS.filter((t) => st.moves.some((m) => MOVES[m].tags.includes(t)));
+    if (this.filter && !tags.includes(this.filter)) this.filter = null;
+    const chip = (t: MoveTag | null, label: string) =>
+      `<button type="button" class="fchip${this.filter === t ? ' active' : ''}" data-filter="${t ?? ''}" data-key="f-${t ?? 'all'}" aria-pressed="${this.filter === t}">${label}</button>`;
+    const out = [`<p class="cp-title">Coups connus <small>${st.moves.length} / ${ALL_MOVES.length}</small></p>`];
+    out.push(`<div class="filters">${chip(null, 'Tous')}${tags.map((t) => chip(t, t)).join('')}</div><div class="moves">`);
+    // Coup précédent l'emplacement choisi : on signale les coups qui s'y enchaînent bien.
+    const i = this.selected;
+    const prev = i === null || !st.chain.length ? null : st.chain[(Math.min(i, st.chain.length) - 1 + st.chain.length) % st.chain.length];
+    for (const m of st.moves) {
+      const mv = MOVES[m];
+      if (this.filter && !mv.tags.includes(this.filter)) continue;
+      const at = st.chain.indexOf(m);
+      const lv = masteryOf(st.mastery[m] ?? 0).level;
+      const syn = prev && prev !== m ? synergyFor(prev, m) : null;
+      const k = PERK_LEVELS.findIndex((p) => p > lv);
+      const cost = lessonCost(m, lv);
+      out.push(
+        `<div class="mcard${at >= 0 ? ' used' : ''}">` +
+          `<button type="button" class="move-card" data-move="${m}" data-drag="move" data-key="move-${m}" title="${mv.desc}">` +
+          `<span class="grip" aria-hidden="true">⠿</span><b>${mv.name}${at >= 0 ? ` <em class="inchain">en place ${at + 1}</em>` : ''}</b>` +
+          `<span class="tags">${tagText(m)}</span>${syn ? `<span class="msyn">✦ ${syn.name} ×${syn.mult}</span>` : ''}<span class="mdesc">« ${mv.desc} »</span></button>` +
+          `<div class="mast"><span>Maîtrise <b>${lv}</b></span><span class="xpbar"><i data-xp="${m}"></i></span>` +
+          (lv < MAX_LEVEL
+            ? `<button type="button" class="lesson${canAfford(st.ingredients, cost) ? ' can' : ''}" data-lesson="${m}" data-key="lesson-${m}" aria-disabled="${!canAfford(st.ingredients, cost)}" title="Leçon : ${needText(cost)}">Leçon<small>${needText(cost)}</small></button>`
+            : '<span class="maxed">Maître</span>') +
+          `</div>${k >= 0 ? `<p class="perk">Niv. ${PERK_LEVELS[k]} : ${perkLabels(m)[k]}</p>` : ''}</div>`,
+      );
     }
-
-    const pantry = Object.entries(st.ingredients).filter(([, n]) => n > 0);
-    out.push('<p class="cp-title">Garde-manger</p><div class="pantry">');
-    out.push(pantry.length ? pantry.map(([id, n]) => `<span>${ingredientName(id)} <b>${fmt(n)}</b></span>`).join('') : '<span class="empty">Vide. Les ennemis lâchent leurs ingrédients en tombant.</span>');
     out.push('</div>');
     return out.join('');
   }
 
+  private renderKitchen(st: ComboState, todo: Recipe[]): string {
+    const out = ['<p class="cp-title">Garde-manger</p><div class="gauges">'];
+    for (const t of ING_TYPES) {
+      const max = Math.max(t === 'epice' ? 3 : 30, ...todo.map((r) => r.needs[t] ?? 0));
+      out.push(
+        `<div class="gauge" style="--gc:${ING_COLOR[t]}"><span>${ING_NAME[t]}</span><b data-have="${t}">0</b><span class="gbar"><i data-gauge="${t}" data-max="${max}"></i></span></div>`,
+      );
+    }
+    out.push('</div><p class="cp-hint">Chaque ennemi lâche son type d’ingrédient. Les épices, seuls les caïds.</p>');
+
+    out.push('<p class="cp-title">Recettes <small>fiches obtenues</small></p>');
+    if (todo.length) {
+      out.push('<div class="recipes">');
+      for (const r of todo) {
+        const ok = canAfford(st.ingredients, r.needs);
+        const needs = ING_TYPES.filter((t) => r.needs[t])
+          .map((t) => `<span data-need="${t}" data-n="${r.needs[t]}"></span>`)
+          .join('');
+        const mv = MOVES[r.move];
+        out.push(
+          `<div class="recipe"><b>${mv.name}</b><span class="needs">${needs}</span><span class="rdesc">${tagText(r.move)} — « ${mv.desc} »</span>` +
+            `<button type="button" class="cook${ok ? ' can' : ''}" data-cook="${r.move}" data-key="cook-${r.move}" aria-disabled="${!ok}">Cuisiner</button></div>`,
+        );
+      }
+      out.push('</div>');
+    } else {
+      out.push('<p class="cp-hint">Aucune fiche en attente. Les caïds en donnent.</p>');
+    }
+
+    const unknown = ALL_MOVES.filter((m) => RECIPE_BY_MOVE[m] && !st.sheets.includes(m) && !st.moves.includes(m));
+    if (unknown.length) {
+      out.push(`<p class="cp-title">À découvrir <small>${unknown.length} fiches</small></p><div class="unknown">`);
+      for (const m of unknown) out.push(`<div class="ghost-card"><b>???</b><span>${sheetHint(m)}</span></div>`);
+      out.push('</div>');
+    }
+    return out.join('');
+  }
+
   // --- Clic / tap ------------------------------------------------------------
+
+  /** Pose un coup sur un emplacement ; un coup déjà présent ailleurs est échangé. */
+  private place(i: number, m: AttackMove): void {
+    const st = this.hooks.get();
+    const j = st.chain.indexOf(m);
+    this.note = j >= 0 && j !== i && i < st.chain.length ? 'Un seul exemplaire par coup : les deux emplacements sont échangés.' : '';
+    this.hooks.setChain(placeMove(st.chain, i, m));
+  }
 
   private onClick(e: MouseEvent): void {
     if (this.suppressClick) {
@@ -161,21 +289,35 @@ export class ComboEditor {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!t || !this.root.contains(t)) return;
     const st = this.hooks.get();
-    if (t.dataset.slot !== undefined) {
-      const i = Number(t.dataset.slot);
+    const d = t.dataset;
+    if (d.view) {
+      this.view = d.view as View;
+      this.root.scrollTop = 0;
+    } else if (d.filter !== undefined) {
+      this.filter = (d.filter || null) as MoveTag | null;
+    } else if (d.slot !== undefined) {
+      const i = Number(d.slot);
+      this.note = '';
       this.selected = this.selected === i ? null : i;
-    } else if (t.dataset.move) {
-      const i = this.selected ?? 0;
-      const chain = [...st.chain];
-      chain[i] = t.dataset.move as AttackMove;
-      this.hooks.setChain(chain);
-      // Enchaîne sur l'emplacement suivant : on compose vite au clavier ou au doigt.
-      this.selected = this.selected === null ? null : (i + 1) % chain.length;
-    } else if (t.dataset.cook) {
-      const r = RECIPES.find((x) => x.move === t.dataset.cook);
-      if (r && Object.entries(r.needs).every(([id, n]) => (st.ingredients[id] ?? 0) >= n)) this.hooks.cook(r);
-    } else if (t.dataset.buyslot) {
-      const price = Number(t.dataset.buyslot);
+    } else if (d.move) {
+      const m = d.move as AttackMove;
+      const at = st.chain.indexOf(m);
+      if (this.selected === null && at >= 0) {
+        // Déjà dans la chaîne : on montre où, pour le déplacer.
+        this.selected = at;
+        this.note = `Déjà en place ${at + 1}. Choisis un autre coup, ou glisse-le ailleurs.`;
+      } else {
+        const i = this.selected ?? (st.chain.length < st.slots ? st.chain.length : 0);
+        this.place(i, m);
+        // Enchaîne sur l'emplacement suivant : on compose vite au clavier ou au doigt.
+        this.selected = this.selected === null ? null : (Math.min(i, st.chain.length) + 1) % st.slots;
+      }
+    } else if (d.lesson) {
+      this.hooks.lesson(d.lesson as AttackMove);
+    } else if (d.cook) {
+      this.hooks.cook(d.cook as AttackMove);
+    } else if (d.buyslot) {
+      const price = Number(d.buyslot);
       if (st.coins >= price) this.hooks.buySlot(price);
     }
     this.refresh(true);
@@ -199,8 +341,10 @@ export class ComboEditor {
   // --- Glisser-déposer (pointeur : souris et doigt) ----------------------------
 
   private onDown(e: PointerEvent): void {
+    if (e.button > 0) return;
+    this.pressing = true;
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-drag]');
-    if (!t || e.button > 0) return;
+    if (!t) return;
     // Au doigt, on ne glisse que depuis la poignée : le reste de la carte fait défiler la liste.
     if (e.pointerType === 'touch' && !(e.target as HTMLElement).closest('.grip')) return;
     const src: DragSrc = t.dataset.drag === 'move' ? { kind: 'move', move: t.dataset.move as AttackMove } : { kind: 'slot', i: Number(t.dataset.slot) };
@@ -229,6 +373,7 @@ export class ComboEditor {
   }
 
   private onUp(e: PointerEvent): void {
+    this.pressing = false;
     const d = this.drag;
     if (!d || e.pointerId !== d.id) return;
     if (d.ghost) {
@@ -237,10 +382,8 @@ export class ComboEditor {
       const slot = this.slotAt(e.clientX, e.clientY);
       if (slot && slot.dataset.slot !== undefined) {
         const j = Number(slot.dataset.slot);
-        const chain = [...this.hooks.get().chain];
-        if (d.src.kind === 'move') chain[j] = d.src.move;
-        else [chain[d.src.i], chain[j]] = [chain[j], chain[d.src.i]];
-        this.hooks.setChain(chain);
+        this.place(j, d.src.kind === 'move' ? d.src.move : this.hooks.get().chain[d.src.i]);
+        if (d.src.kind === 'slot') this.note = '';
         this.selected = null;
       }
       this.endDrag();

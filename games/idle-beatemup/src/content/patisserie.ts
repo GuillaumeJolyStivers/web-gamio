@@ -50,7 +50,7 @@ export const CHOUX = {
     face: { brow: 'blase', mouth: 'moue' },
     extra: (s, b) => {
       s.cyl(0.08, 0.34, 0.5, 8, { color: '#f4f1e8', pos: [0, b.y1 - 0.02, 0], shade: 0 }); // collerette
-      s.ball(0.4, { color: '#7a4a2a', top: '#5a3020', pos: [0, b.y1 + 0.18, 0] }, 1);
+      s.ball(0.4, { color: '#7a4a2a', top: '#5a3020', pos: [0, b.y1 + 0.18, 0] });
     },
     limb: '#4a2a1a', skin: '#8a5a3a', flesh: '#f0e0c0', juice: CREME, hp: 4,
   }),
@@ -62,9 +62,9 @@ export const CHOUX = {
       // Couronne de choux caramélisés et crème chantilly.
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        s.ball(0.55, { color: '#c08030', top: '#e0a040', pos: [Math.cos(a) * 0.95, b.y1 + 0.15, Math.sin(a) * 0.95] }, 1);
+        s.ball(0.55, { color: '#c08030', top: '#e0a040', pos: [Math.cos(a) * 0.95, b.y1 + 0.15, Math.sin(a) * 0.95] });
       }
-      s.ball(1.4, { color: '#ffffff', top: '#fffaf0', pos: [0, b.y1 + 0.35, 0], scale: [1, 0.6, 1] }, 1);
+      s.ball(1.4, { color: '#ffffff', top: '#fffaf0', pos: [0, b.y1 + 0.35, 0], scale: [1, 0.6, 1] });
     },
     limb: '#6a4a2a', skin: '#d9a05a', flesh: '#f4ecd8', juice: CREME, scale: 1.2, hp: 14,
   }),
@@ -113,11 +113,11 @@ export const TARTES = {
     extra: (s, b) => {
       for (let i = 0; i < 9; i++) {
         const a = i * 2.2;
-        s.ball(0.24, { color: '#8a0f1a', top: '#c01a2a', pos: [Math.cos(a) * 0.7, b.y1 + 0.02, Math.sin(a) * 0.7] }, 0);
+        s.ball(0.24, { color: '#8a0f1a', top: '#c01a2a', pos: [Math.cos(a) * 0.7, b.y1 + 0.02, Math.sin(a) * 0.7] });
       }
       // Lunettes de grand-mère et chignon.
       for (const z of [-0.16, 0.16]) rim(s, b.front(0.9) + 0.07, 0.9, z, 0.27, '#5a6068');
-      s.ball(0.6, { color: '#e8e4dc', pos: [-0.3, b.y1 + 0.25, 0] }, 1);
+      s.ball(0.6, { color: '#e8e4dc', pos: [-0.3, b.y1 + 0.25, 0] });
     },
     limb: '#6a4a2a', skin: '#d9a05a', flesh: '#f0d8a0', juice: '#c01a2a', scale: 1.2, hp: 14,
   }),
@@ -142,7 +142,7 @@ export const CREMES = {
     id: 'ile-flottante', name: 'Île flottante', role: 'tireur', family: 'cremes', matter: P,
     kind: 'drum', w: 0.74, h: 0.32, color: '#f0d890', top: '#f4e8b0',
     face: { mouth: 'moue' },
-    extra: (s, b) => s.ball(0.55, { color: '#ffffff', top: '#fffaf0', pos: [0, b.y1 + 0.18, 0], scale: [1, 0.7, 1] }, 1),
+    extra: (s, b) => s.ball(0.55, { color: '#ffffff', top: '#fffaf0', pos: [0, b.y1 + 0.18, 0], scale: [1, 0.7, 1] }),
     projectile: shot.blob('#ffffff'), limb: '#8a6a2a',
     skin: '#f0e0a0', flesh: '#fff8e0', juice: CREME, hp: 2,
   }),
@@ -157,7 +157,7 @@ export const CREMES = {
     id: 'souffle', name: 'Soufflé', role: 'soutien', family: 'cremes', matter: P,
     kind: 'drum', w: 0.72, h: 0.6, color: '#f4f1e8', top: '#ffffff', acc: [['bandeau', '#3a5a8a']],
     face: { brow: 'blase', mouth: 'moue' },
-    extra: (s, b) => s.ball(0.72, { color: '#e8b870', top: '#f0d090', pos: [0, b.y1 + 0.05, 0], scale: [1, 0.7, 1] }, 1),
+    extra: (s, b) => s.ball(0.72, { color: '#e8b870', top: '#f0d090', pos: [0, b.y1 + 0.05, 0], scale: [1, 0.7, 1] }),
     limb: '#8a6a2a', skin: '#e8b870', flesh: '#fff4d8', juice: CREME, hp: 4,
   }),
   caid: mk({
@@ -171,7 +171,7 @@ export const CREMES = {
         if (Math.cos(a) > 0.7) continue;
         s.box(0.22, b.h + 0.25, 0.32, { color: '#d9a860', top: '#f0d8a0', pos: [Math.cos(a) * 1.12, b.h / 2 + 0.1, Math.sin(a) * 1.12], rot: [0, -a, 0], shade: 0.1 });
       }
-      for (let i = 0; i < 7; i++) s.ball(0.26, { color: '#c01a3a', pos: [Math.cos(i * 2.1) * 0.6, b.y1 + 0.1, Math.sin(i * 2.1) * 0.6] }, 0);
+      for (let i = 0; i < 7; i++) s.ball(0.26, { color: '#c01a3a', pos: [Math.cos(i * 2.1) * 0.6, b.y1 + 0.1, Math.sin(i * 2.1) * 0.6] });
     },
     limb: '#6a4a2a', skin: '#d9a860', flesh: '#f4e8d0', juice: '#d04a6a', scale: 1.2, hp: 14,
   }),
@@ -207,8 +207,8 @@ export const FOURNEE = {
     extra: (s) => {
       // Les deux cornes retombent en croissant.
       for (const k of [-1, 1]) {
-        s.ball(0.42, { color: '#c88030', top: '#e8b860', pos: [-0.04, 0.27, k * 0.4] }, 1);
-        s.ball(0.3, { color: '#b87028', top: '#e0ac50', pos: [0.02, 0.17, k * 0.58] }, 1);
+        s.ball(0.42, { color: '#c88030', top: '#e8b860', pos: [-0.04, 0.27, k * 0.4] });
+        s.ball(0.3, { color: '#b87028', top: '#e0ac50', pos: [0.02, 0.17, k * 0.58] });
         s.cyl(0.24, 0.17, 0.02, 6, { color: '#a86020', pos: [0.08, 0.04, k * 0.68], rot: [-k * 0.4, 0, 0] });
       }
     },

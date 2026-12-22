@@ -1,7 +1,8 @@
 // Fabrique de modèles low-poly : on empile des primitives (boîtes, prismes, boules
-// à facettes, extrusions), chacune avec sa couleur et un léger dégradé vertical,
-// puis tout est fusionné en UN maillage à facettes plates et couleurs par sommet.
-// Pas de texture, pas d'asset : c'est l'esthétique « console début 2000 ».
+// arrondies, extrusions), chacune avec sa couleur et un léger dégradé vertical,
+// puis tout est fusionné en UN maillage à couleurs par sommet. Chaque pièce a son
+// ombrage : LISSE (normales partagées) pour les formes rondes, PLAT pour les
+// arêtes franches (lames, boîtes, planches). Pas d'asset externe.
 
 import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -24,12 +25,16 @@ export interface PartOpts {
   scale?: V3;
   /** Assombrissement du bas de la pièce (0 = aucun), faux ombrage d'occlusion. */
   shade?: number;
+  /** Force l'ombrage lisse (true) ou à facettes (false). */
+  smooth?: boolean;
 }
 
 interface Part {
   positions: number[];
   indices: number[];
   colors: number[];
+  /** Normales propres à la pièce (ombrage lisse) ; absentes = facettes plates. */
+  normals: number[] | null;
 }
 
 function rgb(hex: string): [number, number, number] {
@@ -40,7 +45,13 @@ function rgb(hex: string): [number, number, number] {
 export class Shape {
   private parts: Part[] = [];
 
-  add(vd: VertexData, o: PartOpts): this {
+  /**
+   * `fine` : tessellation augmentée (personnages). `false` pour les morceaux,
+   * particules et décors, qui se contentent du lissage.
+   */
+  constructor(private fine = true) {}
+
+  add(vd: VertexData, o: PartOpts, smooth = false): this {
     const pos = Array.from(vd.positions ?? []);
     const idx = Array.from(vd.indices ?? []);
     // Dégradé calculé dans l'espace local de la pièce (avant transformation).
@@ -75,7 +86,20 @@ export class Shape {
     if (sx * sy * sz < 0) {
       for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
     }
-    this.parts.push({ positions: pos, indices: idx, colors });
+    let normals: number[] | null = null;
+    if ((o.smooth ?? smooth) && vd.normals) {
+      // Les normales suivent l'inverse transposée (échelles non uniformes).
+      const nm = Matrix.Transpose(Matrix.Invert(m));
+      normals = Array.from(vd.normals);
+      for (let i = 0; i < normals.length; i += 3) {
+        Vector3.TransformNormalFromFloatsToRef(normals[i], normals[i + 1], normals[i + 2], nm, v);
+        v.normalize();
+        normals[i] = v.x;
+        normals[i + 1] = v.y;
+        normals[i + 2] = v.z;
+      }
+    }
+    this.parts.push({ positions: pos, indices: idx, colors, normals });
     return this;
   }
 
@@ -84,11 +108,14 @@ export class Shape {
     const c = Math.cos(angle);
     const s = Math.sin(angle);
     for (const p of this.parts) {
-      for (let i = 0; i < p.positions.length; i += 3) {
-        const x = p.positions[i];
-        const z = p.positions[i + 2];
-        p.positions[i] = x * c + z * s;
-        p.positions[i + 2] = -x * s + z * c;
+      for (const a of [p.positions, p.normals]) {
+        if (!a) continue;
+        for (let i = 0; i < a.length; i += 3) {
+          const x = a[i];
+          const z = a[i + 2];
+          a[i] = x * c + z * s;
+          a[i + 2] = -x * s + z * c;
+        }
       }
     }
     return this;
@@ -98,14 +125,70 @@ export class Shape {
     return this.add(CreateBoxVertexData({ width: w, height: h, depth: d }), o);
   }
 
-  /** Prisme / tronc de cône à `tess` côtés (tess 3-8 pour rester low-poly). */
+  /** Prisme / tronc de cône. À partir de 6 côtés il est traité comme un rond (lissé). */
   cyl(h: number, dTop: number, dBottom: number, tess: number, o: PartOpts): this {
-    return this.add(CreateCylinderVertexData({ height: h, diameterTop: dTop, diameterBottom: dBottom, tessellation: tess }), o);
+    const round = tess >= 6;
+    let t = tess;
+    if (round && this.fine) {
+      const d = Math.max(dTop, dBottom) * Math.max(Math.abs(o.scale?.[0] ?? 1), Math.abs(o.scale?.[2] ?? 1));
+      t = Math.max(tess, d < 0.1 ? 8 : d < 0.3 ? 12 : d < 0.7 ? 16 : 20);
+    }
+    return this.add(CreateCylinderVertexData({ height: h, diameterTop: dTop, diameterBottom: dBottom, tessellation: t }), o, round);
   }
 
-  /** Boule à facettes (icosphère, 1 subdivision = 80 faces). */
-  ball(d: number, o: PartOpts, subdivisions = 1): this {
-    return this.add(CreateIcoSphereVertexData({ radius: d / 2, subdivisions, flat: true }), o);
+  /** Boule lisse (icosphère : 20 n² faces, n choisi selon la taille). */
+  ball(d: number, o: PartOpts): this {
+    const size = d * Math.max(...(o.scale ?? [1, 1, 1]).map(Math.abs));
+    const n = !this.fine ? 2 : size < 0.11 ? 2 : size < 0.45 ? 3 : size < 1.2 ? 4 : 5;
+    return this.add(CreateIcoSphereVertexData({ radius: d / 2, subdivisions: n, flat: false }), o, true);
+  }
+
+  /** Boîte aux arêtes arrondies (rayon `r`), lissée : gants, mains, chaussures, têtes. */
+  rbox(w: number, h: number, d: number, r: number, o: PartOpts): this {
+    const half = [w / 2, h / 2, d / 2];
+    const rad = Math.min(r, ...half);
+    const big = this.fine && Math.max(w, h, d) > 0.24;
+    const samples = half.map((k) => {
+      const c = k - rad;
+      return big ? [-k, -k + rad * 0.45, -c, c, k - rad * 0.45, k] : [-k, -c, c, k];
+    });
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+    for (let axis = 0; axis < 3; axis++) {
+      const u = (axis + 1) % 3;
+      const v = (axis + 2) % 3;
+      for (const sign of [-1, 1]) {
+        const first = positions.length / 3;
+        const nu = samples[u].length;
+        for (const b of samples[v]) {
+          for (const a of samples[u]) {
+            const p = [0, 0, 0];
+            p[axis] = sign * half[axis];
+            p[u] = a;
+            p[v] = b;
+            const q = p.map((x, i) => Math.max(-(half[i] - rad), Math.min(half[i] - rad, x)));
+            const n = p.map((x, i) => x - q[i]);
+            const len = Math.hypot(n[0], n[1], n[2]) || 1;
+            positions.push(...q.map((x, i) => x + (n[i] / len) * rad));
+            normals.push(...n.map((x) => x / len));
+          }
+        }
+        for (let j = 0; j < samples[v].length - 1; j++) {
+          for (let i = 0; i < nu - 1; i++) {
+            const a = first + j * nu + i;
+            // Sens de Babylon : produit vectoriel des arêtes vers l'intérieur.
+            if (sign > 0) indices.push(a, a + nu + 1, a + 1, a, a + nu, a + nu + 1);
+            else indices.push(a, a + 1, a + nu + 1, a, a + nu + 1, a + nu);
+          }
+        }
+      }
+    }
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.normals = normals;
+    vd.indices = indices;
+    return this.add(vd, o, true);
   }
 
   /**
@@ -127,30 +210,74 @@ export class Shape {
       const j = (i + 1) % n;
       idx.push(i, j, n + j, i, n + j, n + i);
     }
+    // Contour donné dans le sens direct : on retourne les triangles (faces vers l'extérieur).
+    let area = 0;
+    for (let i = 0; i < n; i++) {
+      const [x0, y0] = points[i];
+      const [x1, y1] = points[(i + 1) % n];
+      area += x0 * y1 - x1 * y0;
+    }
+    if (area > 0) {
+      for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+    }
     const vd = new VertexData();
     vd.positions = pos;
     vd.indices = idx;
     return this.add(vd, o);
   }
 
+  /**
+   * Cuit un éclairage fixe dans les couleurs : `light` donne la lumière reçue selon
+   * la normale. Réservé au décor mat et immobile, dessiné ensuite sans éclairage.
+   */
+  bake(light: (nx: number, ny: number, nz: number) => [number, number, number]): this {
+    for (const p of this.parts) {
+      let normals = p.normals;
+      if (!normals) {
+        normals = [];
+        VertexData.ComputeNormals(p.positions, p.indices, normals);
+      }
+      for (let i = 0; i < p.positions.length / 3; i++) {
+        const k = light(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
+        for (let c = 0; c < 3; c++) p.colors[i * 4 + c] *= k[c];
+      }
+    }
+    return this;
+  }
+
   get empty(): boolean {
     return this.parts.length === 0;
   }
 
-  /** Fusionne en un maillage à facettes plates (sommets non partagés). */
+  /** Fusionne en un maillage (sommets partagés seulement dans les pièces lissées). */
   mesh(name: string, scene: Scene, material: StandardMaterial): Mesh {
     const positions: number[] = [];
     const colors: number[] = [];
     const indices: number[] = [];
-    for (const p of this.parts) {
-      for (const i of p.indices) {
-        positions.push(p.positions[i * 3], p.positions[i * 3 + 1], p.positions[i * 3 + 2]);
-        colors.push(p.colors[i * 4], p.colors[i * 4 + 1], p.colors[i * 4 + 2], 1);
-        indices.push(indices.length);
-      }
-    }
     const normals: number[] = [];
-    VertexData.ComputeNormals(positions, indices, normals);
+    for (const p of this.parts) {
+      const first = positions.length / 3;
+      if (p.normals) {
+        for (const x of p.positions) positions.push(x);
+        for (const x of p.colors) colors.push(x);
+        for (const x of p.normals) normals.push(x);
+        for (const i of p.indices) indices.push(first + i);
+        continue;
+      }
+      // Facettes plates : un sommet par coin de triangle.
+      const pos: number[] = [];
+      const idx: number[] = [];
+      for (const i of p.indices) {
+        pos.push(p.positions[i * 3], p.positions[i * 3 + 1], p.positions[i * 3 + 2]);
+        colors.push(p.colors[i * 4], p.colors[i * 4 + 1], p.colors[i * 4 + 2], 1);
+        indices.push(first + idx.length);
+        idx.push(idx.length);
+      }
+      const nor: number[] = [];
+      VertexData.ComputeNormals(pos, idx, nor);
+      for (const x of pos) positions.push(x);
+      for (const x of nor) normals.push(x);
+    }
     const vd = new VertexData();
     vd.positions = positions;
     vd.indices = indices;

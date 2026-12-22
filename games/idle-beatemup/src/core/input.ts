@@ -1,7 +1,14 @@
 // Entrées : clavier, manette (Gamepad API) et navigation des menus.
-// Le combat est automatique : les entrées servent aux menus et à la pause.
+// Le combat est automatique : les entrées servent aux menus, à la pause et aux capacités.
 
-export type Action = 'pause' | 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabPrev' | 'tabNext' | 'advance' | 'mute';
+export type Action =
+  | 'pause' | 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabPrev' | 'tabNext' | 'advance' | 'mute'
+  /** Capacités, dans l'ordre de la barre ; `autoAbility` : lancement automatique. */
+  | 'ability1' | 'ability2' | 'ability3' | 'ability4' | 'autoAbility';
+
+// Capacités au clavier : rangée de repos, mêmes lettres en AZERTY et en QWERTY, libres
+// (1-6, M, C, E et P sont déjà pris).
+const ABILITY_KEYS: Record<string, Action> = { f: 'ability1', g: 'ability2', h: 'ability3', j: 'ability4', k: 'autoAbility' };
 
 type Listener = (a: Action) => void;
 
@@ -9,6 +16,11 @@ type Listener = (a: Action) => void;
 const PAD_BUTTONS: Record<number, Action> = {
   0: 'confirm', // A / Croix
   1: 'back', // B / Rond
+  2: 'ability2', // X / Carré : Pause café
+  6: 'ability1', // LT / L2 : Coup de feu
+  7: 'ability3', // RT / R2 : Flambé
+  10: 'autoAbility', // L3 (clic du stick gauche) : lancement automatique
+  11: 'ability4', // R3 (clic du stick droit) : Service !
   3: 'advance', // Y / Triangle : Avancer / Farmer
   4: 'tabPrev', // LB / L1
   5: 'tabNext', // RB / R1
@@ -65,8 +77,12 @@ export class Input {
         return 'confirm';
       case 'Backspace':
         return 'back';
-      default:
-        return null;
+      default: {
+        const a = ABILITY_KEYS[e.key.toLowerCase()];
+        // Pas pendant la saisie dans une liste, ni avec un raccourci du navigateur.
+        if (!a || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return null;
+        return a;
+      }
     }
   }
 

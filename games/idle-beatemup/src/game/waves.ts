@@ -119,9 +119,14 @@ export function stageLabel(stage: number): string {
   return cycle > 0 ? `${base} ·${cycle + 1}` : base;
 }
 
-/** Multiplicateurs de difficulté. Courbe longue (plusieurs jours) : exponentielle douce. */
+/**
+ * Multiplicateurs de difficulté, calés par simulation (DESIGN.md, « Équilibrage V1.1 »).
+ * PV : ×1,75 par stage sur le premier passage de la région (les coups cuisinés, la
+ * maîtrise et les capacités rendent Gaspard bien plus fort), puis ×1,45 par stage.
+ */
 export function enemyHpMul(stage: number, wave: number): number {
-  return 1.55 ** (stage - 1) * (1 + 0.07 * (wave - 1));
+  const first = Math.min(stage, STAGES_PER_CYCLE) - 1;
+  return 1.75 ** first * 1.45 ** Math.max(0, stage - STAGES_PER_CYCLE) * (1 + 0.07 * (wave - 1));
 }
 
 export function enemyDmgMul(stage: number): number {
@@ -140,14 +145,3 @@ export const ROLE_DMG: Record<Role, number> = {
   soutien: 0,
   caid: 9,
 };
-
-/** Chance qu'un ennemi lâche son ingrédient, selon son rôle. */
-export const DROP_CHANCE: Record<Role, number> = { sbire: 0.35, rapide: 0.4, tireur: 0.5, costaud: 1, soutien: 0.6, caid: 1 };
-
-const ALL_DEFS: EnemyDef[] = FAMILIES.flatMap((f) => Object.values(f.roster));
-
-/** Nom affiché d'un ingrédient (identifiant = id de l'ennemi). */
-export function ingredientName(id: string): string {
-  const d = ALL_DEFS.find((x) => x.id === id);
-  return d ? (d.ingredient ?? d.name) : id;
-}
