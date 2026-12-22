@@ -572,6 +572,12 @@ export class Enemy {
 
   private animateModel(dt: number) {
     const m = this.model;
+    // couleurs par phase (Sand) : déduites des PV, donc justes aussi chez les invités de la coopération
+    if (m.setPhase) {
+      const ratio = this.hp / this.maxHp;
+      this.lookPhase = Math.max(this.lookPhase, ratio < 0.33 ? 2 : ratio < 0.66 ? 1 : 0);
+      m.setPhase(this.lookPhase, dt, this.flashT > 0);
+    }
     // animation
     const speed = Math.hypot(this.vel.x, this.vel.z);
     // Puits : les Lus rejouent leurs gestes par à-coups (temps d'animation quantifié)
@@ -963,6 +969,7 @@ export class Enemy {
 
   // --- Boss : IA en 3 phases. Le schéma suivant est choisi selon la distance, la ligne de vue et
   // les schémas récents ; les attaques lourdes sont télégraphiées ; dès la phase 2, enchaînements.
+  private lookPhase = 0;
   private updateBoss(ctx: EnemyCtx, dist: number) {
     const dt = ctx.dt;
     const ratio = this.hp / this.maxHp;

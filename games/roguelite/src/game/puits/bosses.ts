@@ -1,4 +1,4 @@
-import { Mesh, type Material, type MeshStandardMaterial, type Vector3 } from 'three';
+import { Color, Mesh, type Material, type MeshBasicMaterial, type MeshStandardMaterial, type Vector3 } from 'three';
 import type { CiteKit } from '../enemyModels';
 
 // Le Puits (v3.0) — trois des hôtes, bâtis avec le kit des boss de la Cité (la Première, R-0001,
@@ -74,6 +74,32 @@ function breathe(k: CiteKit, mats: { m: MeshStandardMaterial; speed: number; amp
       const base = (x.m.userData.glow as number | undefined) ?? (x.m.userData.ei0 ??= x.m.emissiveIntensity);
       x.m.emissiveIntensity = base * (1 + x.amp * Math.sin(t * x.speed + (x.phase ?? 0))) * (1 + 0.35 * aim);
     }
+  };
+}
+
+/**
+ * Couleurs par phase de combat : fondu d'environ une seconde vers la palette de la phase. Pour un matériau
+ * standard, c'est l'émission qui change (et `userData.emi`, rétablie après le flash d'impact) ; pour un
+ * contour (basique), la couleur.
+ */
+function phaseColors(k: CiteKit, list: { m: MeshStandardMaterial | MeshBasicMaterial; colors: [number, number, number] }[]) {
+  const items = list.map(({ m, colors }) => ({ m, cols: colors.map(c => new Color(c)), cur: new Color(colors[0]) }));
+  let settled = 0; // phase dont le fondu est terminé
+  k.setPhase = (phase, dt, flash) => {
+    if (phase === settled) return;
+    const f = 1 - Math.exp(-dt * 3.5);
+    let done = !flash;
+    for (const { m, cols, cur } of items) {
+      const to = cols[phase];
+      cur.lerp(to, f);
+      if (Math.abs(cur.r - to.r) + Math.abs(cur.g - to.g) + Math.abs(cur.b - to.b) < 0.01) cur.copy(to);
+      else done = false;
+      if ('emissive' in m) {
+        (m.userData.emi as Color | undefined)?.copy(cur);
+        if (!flash) m.emissive.copy(cur);
+      } else m.color.copy(cur);
+    }
+    if (done) settled = phase;
   };
 }
 
@@ -387,6 +413,14 @@ function sand(k: CiteKit) {
     { m: vein, speed: 1.6, amp: 0.4 },
     { m: halo, speed: 0.9, amp: 0.3 },
     { m: eyes, speed: 2.6, amp: 0.15 },
+  ]);
+  // couleurs par phase : violet-blanc, puis magenta (le contre-piratage), puis rouge et halo chauffé à blanc
+  phaseColors(k, [
+    { m: vein, colors: [0xb9a4ff, 0xff4fa8, 0xff2418] },
+    { m: halo, colors: [0xe0d6ff, 0xffa8d8, 0xffe4d8] },
+    { m: crystal, colors: [0x9d86ff, 0xe0408c, 0xe01810] },
+    { m: rim, colors: [0x4b3a8a, 0x8a2a5c, 0x8a1810] },
+    { m: rimSkin, colors: [0x8a7aff, 0xff5aa8, 0xff3a28] },
   ]);
   k.muzzle.position.set(0, 5.1, 1.0);
 }
