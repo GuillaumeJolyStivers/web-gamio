@@ -15,7 +15,7 @@ function nervures(s: Shape, g: Galbe, n: number, t0: number, t1: number, ep: num
     const a = ((i + 0.5) / n) * TAU - Math.PI;
     // Sous le visage, les nervures s'arrêtent avant la bouche.
     const haut = devant !== undefined && Math.abs(a) < 0.95 ? devant : t1;
-    trait(s, g, [0, 0.33, 0.66, 1].map((u) => [a + 0.05 * Math.sin(u * 5 + i * 2), t0 + (haut - t0) * u] as [number, number]), ep * (0.7 + 0.3 * ((i * 3) % 3)), ton, { pas: 9 });
+    trait(s, g, [0, 0.33, 0.66, 1].map((u) => [a + 0.05 * Math.sin(u * 5 + i * 2), t0 + (haut - t0) * u] as [number, number]), ep * (0.7 + 0.3 * ((i * 3) % 3)), ton, { pas: 6 });
   }
 }
 
@@ -23,7 +23,7 @@ function nervures(s: Shape, g: Galbe, n: number, t0: number, t1: number, ep: num
  * Pelure qui se détache : collée en bas, elle s'évase et s'éclaircit vers son bord
  * dentelé, mince au point de laisser passer la lumière.
  */
-function pelure(s: Shape, g: Galbe, a0: number, a1: number, t0: number, t1: number, evase: number, base: string, bord: string, nu = 8, nv = 5): void {
+function pelure(s: Shape, g: Galbe, a0: number, a1: number, t0: number, t1: number, evase: number, base: string, bord: string, nu = 7, nv = 4): void {
   const c = rgb(base);
   const d = rgb(bord);
   coque(s, g, a0, a1, () => t0, (a) => {
@@ -36,7 +36,7 @@ function pelure(s: Shape, g: Galbe, a0: number, a1: number, t0: number, t1: numb
 /** Col sec et torsadé. */
 function col(s: Shape, pts: V3[], r: number, ton: string): void {
   const c = rgb(ton);
-  tube(s, pts, (u) => [r * (1 - 0.72 * u), r * (1 - 0.72 * u)], 12, 8, (p, i, j) => fois(c, 0.72 + 0.05 * j + 0.2 * Math.max(0, Math.sin(i * 2.4 + p[1] * 40))), { lustre: MAT });
+  tube(s, pts, (u) => [r * (1 - 0.72 * u), r * (1 - 0.72 * u)], 7, 6, (p, i, j) => fois(c, 0.72 + 0.05 * j + 0.2 * Math.max(0, Math.sin(i * 2.4 + p[1] * 40))), { lustre: MAT });
 }
 
 // --- Échalote ----------------------------------------------------------------------
@@ -57,12 +57,12 @@ const echalote = perso(
       y0: 0, h: 0.84, rx: (t) => large(t) * 0.86, rz: large, cz,
       teinte: (a, t) => melange(cuivre(a, t), rgb('#c87a9a'), 0.55 * cloche(t - 0.14, 0.14)), lustre: 0.55,
     });
-    nervures(s, g, 9, 0.08, 0.9, 0.016, rgb('#8a4228'), 0.3);
-    pelure(s, g, 1.25, 3.3, 0.06, 0.7, 0.085, '#b86a44', '#f2c8a0');
-    pelure(s, g, -2.5, -1.2, 0.05, 0.46, 0.055, '#a85a3a', '#eab490');
+    nervures(s, g, 6, 0.08, 0.9, 0.016, rgb('#8a4228'), 0.3);
+    pelure(s, g, 1.25, 3.3, 0.06, 0.7, 0.085, '#b86a44', '#f2c8a0', 5);
+    pelure(s, g, -2.5, -1.2, 0.05, 0.46, 0.055, '#a85a3a', '#eab490', 5);
     bandeau(s, g, 0.615, 0.065, '#2b2b30', { pans: 0.2 });
     col(s, [[0, 0.8, cz(1)], [0.01, 0.9, cz(1) + 0.01], [-0.04, 0.97, cz(1) - 0.02], [-0.02, 1.03, cz(1) - 0.05]], 0.034, '#c89a68');
-    racinettes(s, 0.02, 0.07, 0.11, '#e8d8b8', 6);
+    racinettes(s, 0.02, 0.07, 0.11, '#e8d8b8', 4);
     return g;
   },
 );
@@ -92,8 +92,8 @@ const ail = perso(
     pelure(s, g, 1.7, 3.6, 0.04, 0.62, 0.065, '#d8ccb4', '#f2ecde');
     // Masque sur la bouche et bandeau à longs pans.
     const noir = rgb(nuitN);
-    coque(s, g, -Math.PI, Math.PI, () => 0.1, (a) => g.t(0.3 + 0.025 * cloche(ecartA(a, 0), 0.25)), (a, v) => 0.012 + 0.008 * Math.sin(v * Math.PI) + 0.004 * Math.sin(a * 7 + v * 9),
-      (a, _t, v) => fois(noir, 0.9 + 0.5 * v + 0.2 * Math.sin(a * 9 + v * 11)), { nu: 22, nv: 6, lustre: 0.16 });
+    coque(s, g, -Math.PI, Math.PI, () => 0.1, (a) => g.t(0.3 + 0.025 * cloche(ecartA(a, 0), 0.25)), (a, v) => 0.03 + 0.008 * Math.sin(v * Math.PI) + 0.004 * Math.sin(a * 7 + v * 9),
+      (a, _t, v) => fois(noir, 0.9 + 0.5 * v + 0.2 * Math.sin(a * 9 + v * 11)), { nu: 17, nv: 4, lustre: 0.16 });
     bandeau(s, g, 0.515, 0.07, nuitN, { pans: 0.28 });
     goutte(s, g, -0.35, g.t(0.515), 0.022, rgb('#b8c0d0'));
     racinettes(s, 0.015, 0.05, 0.07, '#b8a888', 5);
@@ -124,7 +124,7 @@ const ciboulette = perso(
   (s) => {
     // Le maître brin porte le visage.
     const large = profil([[0, 0.07], [0.06, 0.115], [0.3, 0.105], [0.6, 0.128], [0.85, 0.105], [1, 0.025]]);
-    const g = galbe(s, { y0: 0, h: 1.2, rx: large, teinte: tige, seg: 18, rangs: 18, lustre: 0.55 });
+    const g = galbe(s, { y0: 0, h: 1.2, rx: large, teinte: tige, seg: 12, rangs: 11, lustre: 0.55 });
     // La botte : brins creux qui s'ouvrent en éventail.
     const brins: [number, number, number, number, number][] = [
       [-0.02, -0.13, 1.42, -0.2, 0.05], [-0.09, -0.06, 1.62, -0.06, 0.052], [-0.07, 0.11, 1.48, 0.2, 0.052],
@@ -132,15 +132,15 @@ const ciboulette = perso(
     ];
     brins.forEach(([x, z, h, ouvre, r], i) => {
       tube(s, [[x * 0.5, 0.02, z * 0.7], [x, h * 0.38, z], [x * 1.3, h * 0.72, z + ouvre * 0.3], [x * 1.7, h, z + ouvre]],
-        (u) => [r * (1 - 0.82 * Math.max(0, u - 0.6) * 2.5) + 0.004, r * (1 - 0.82 * Math.max(0, u - 0.6) * 2.5) + 0.004], 10, 8, (p) => fois(brin, 0.55 + 0.5 * (p[1] / 1.5) + 0.12 * (i % 3)), { lustre: 0.5 });
+        (u) => [r * (1 - 0.82 * Math.max(0, u - 0.6) * 2.5) + 0.004, r * (1 - 0.82 * Math.max(0, u - 0.6) * 2.5) + 0.004], 7, 5, (p) => fois(brin, 0.55 + 0.5 * (p[1] / 1.5) + 0.12 * (i % 3)), { lustre: 0.5 });
     });
     // Fleur mauve au bout du plus haut brin.
     const fleur: V3 = [-0.155, 1.63, -0.12];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 6; i++) {
       const a = i * 2.4;
-      const e = -0.4 + (i / 9) * 1.9;
+      const e = -0.4 + (i / 6) * 1.9;
       const d: V3 = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)];
-      tube(s, [fleur, [fleur[0] + d[0] * 0.1, fleur[1] + d[1] * 0.1, fleur[2] + d[2] * 0.1]], (u) => [0.008 + 0.03 * u * (u > 0.9 ? 0.6 : 1), 0.008 + 0.022 * u], 3, 5, (_p, _k, j) => fois(rgb('#a866c8'), 0.6 + 0.16 * j), { lustre: MAT });
+      tube(s, [fleur, [fleur[0] + d[0] * 0.1, fleur[1] + d[1] * 0.1, fleur[2] + d[2] * 0.1]], (u) => [0.008 + 0.03 * u * (u > 0.9 ? 0.6 : 1), 0.008 + 0.022 * u], 2, 4, (_p, _k, j) => fois(rgb('#a866c8'), 0.6 + 0.16 * j), { lustre: MAT });
     }
     // Lien de raphia noué.
     const raphia = rgb('#d8b878');
@@ -148,9 +148,9 @@ const ciboulette = perso(
       tube(s, Array.from({ length: 9 }, (_, i): V3 => {
         const a = (i / 9) * TAU;
         return [Math.cos(a) * 0.148 - 0.015, y + 0.012 * Math.sin(a), Math.sin(a) * 0.19];
-      }), () => [0.02, 0.02], 18, 5, fois(raphia, y > 0.3 ? 1.05 : 0.85), { ferme: true, lustre: MAT });
+      }), () => [0.02, 0.02], 12, 4, fois(raphia, y > 0.3 ? 1.05 : 0.85), { ferme: true, lustre: MAT });
     }
-    for (const [dx, dy] of [[0.09, -0.14], [0.02, -0.17]]) tube(s, [[0.08, 0.31, -0.17], [0.11 + dx * 0.2, 0.29, -0.22], [0.08 + dx, 0.31 + dy, -0.22]], () => [0.016, 0.008], 6, 5, raphia, { lustre: MAT });
+    for (const [dx, dy] of [[0.09, -0.14], [0.02, -0.17]]) tube(s, [[0.08, 0.31, -0.17], [0.11 + dx * 0.2, 0.29, -0.22], [0.08 + dx, 0.31 + dy, -0.22]], () => [0.016, 0.008], 4, 4, raphia, { lustre: MAT });
     goutte(s, g, -0.8, 0.5, 0.018, rgb('#a0e070'));
     return g;
   },
@@ -162,8 +162,8 @@ const ciboulette = perso(
 function feuillePoireau(s: Shape, base: V3, milieu: V3, bout: V3, large: number, k: number): void {
   const bas = rgb('#8ab850');
   const haut = rgb('#2c5a2c');
-  tube(s, [base, milieu, bout], (u) => [large * Math.sin(Math.PI * (0.22 + 0.76 * u)) + 0.006, 0.022 * (1 - u) + 0.006], 9, 8,
-    (p, i) => fois(melange(bas, haut, lisse(1.45, 2.15, p[1])), k * (i === 2 || i === 6 ? 1.3 : i === 0 || i === 4 ? 0.82 : 1)), { plat: [0.55, 0, 1], lustre: 0.3 });
+  tube(s, [base, milieu, bout], (u) => [large * Math.sin(Math.PI * (0.22 + 0.76 * u)) + 0.006, 0.022 * (1 - u) + 0.006], 6, 6,
+    (p, i) => fois(melange(bas, haut, lisse(1.45, 2.15, p[1])), k * (i === 2 || i === 5 ? 1.3 : i === 0 || i === 3 ? 0.82 : 1)), { plat: [0.55, 0, 1], lustre: 0.3 });
 }
 
 const poireau = perso(
@@ -177,7 +177,7 @@ const poireau = perso(
   (s) => {
     const large = profil([[0, 0.14], [0.04, 0.34], [0.12, 0.375], [0.24, 0.315], [0.5, 0.31], [0.78, 0.3], [0.92, 0.27], [1, 0.2]]);
     const g = galbe(s, {
-      y0: 0, h: 1.72, rx: large, seg: 26, rangs: 22,
+      y0: 0, h: 1.72, rx: large, seg: 18, rangs: 15,
       lobe: (a, t) => 1 + 0.018 * Math.cos(9 * a) * t,
       // Blanc au pied, puis le vert monte.
       teinte: (a, t) => {
@@ -191,7 +191,7 @@ const poireau = perso(
     // Gaines emboîtées en V sur le haut du fût.
     for (const [a, t, ton] of [[-1.25, 0.8, '#a8c870'], [1.5, 0.72, '#b8d488'], [Math.PI, 0.66, '#c8dc9c']] as const) {
       coque(s, g, a - 0.85, a + 0.85, () => t - 0.22, (x) => t + 0.2 * (1 - Math.abs(x - a) / 0.85), (_x, v) => 0.006 + 0.04 * v * v,
-        (_x, _t, v) => fois(rgb(ton), 0.78 + 0.35 * v), { nu: 9, nv: 5, double: true });
+        (_x, _t, v) => fois(rgb(ton), 0.78 + 0.35 * v), { nu: 7, nv: 4 });
     }
     feuillePoireau(s, [0, 1.55, -0.14], [-0.04, 2.06, -0.36], [-0.04, 2.0, -0.78], 0.15, 1.05);
     feuillePoireau(s, [-0.04, 1.6, 0.12], [-0.12, 2.14, 0.32], [-0.14, 2.14, 0.76], 0.15, 0.9);
@@ -200,7 +200,7 @@ const poireau = perso(
     feuillePoireau(s, [0.06, 1.55, 0.1], [0.02, 1.98, 0.24], [-0.16, 2.34, 0.4], 0.12, 1.2);
     chaine(s, g, 0.82, 0.2, 0.03);
     // Barbe de radicelles.
-    racinettes(s, 0.07, 0.24, 0.17, '#e4d4a8', 13);
+    racinettes(s, 0.07, 0.24, 0.17, '#e4d4a8', 4);
     goutte(s, g, -0.95, 0.36, 0.028, rgb('#e8f0d0'));
     return g;
   },
@@ -221,16 +221,16 @@ const oignon = perso(
   (s) => {
     const large = profil(BULBE);
     const g = galbe(s, {
-      y0: 0, h: 0.9, rx: (t) => large(t) * 0.95, rz: large, seg: 28, rangs: 20,
+      y0: 0, h: 0.9, rx: (t) => large(t) * 0.95, rz: large, seg: 16, rangs: 11,
       teinte: (a, t) => melange(ambre(a, t), rgb('#ffd890'), 0.5 * cloche(ecartA(a, -0.85), 0.25) * cloche(t - 0.66, 0.16)), lustre: 0.6,
     });
-    nervures(s, g, 13, 0.07, 0.95, 0.018, rgb('#92501a'), 0.24);
-    pelure(s, g, 0.95, 2.5, 0.05, 0.64, 0.14, '#b8701e', '#f8cc78', 9);
-    pelure(s, g, -2.6, -1.3, 0.04, 0.52, 0.11, '#a86218', '#f2bc62', 8);
-    pelure(s, g, 2.45, 4.0, 0.1, 0.74, 0.08, '#c47e2a', '#ffdc9a', 9);
+    nervures(s, g, 7, 0.07, 0.95, 0.018, rgb('#92501a'), 0.24);
+    pelure(s, g, 0.95, 2.5, 0.05, 0.64, 0.14, '#b8701e', '#f8cc78', 6);
+    pelure(s, g, -2.6, -1.3, 0.04, 0.52, 0.11, '#a86218', '#f2bc62', 6);
+    pelure(s, g, 2.45, 4.0, 0.1, 0.74, 0.08, '#c47e2a', '#ffdc9a', 6);
     col(s, [[0, 0.86, 0], [0.01, 0.98, 0.02], [-0.05, 1.07, 0.08], [-0.03, 1.13, 0.13]], 0.065, '#d0a060');
     beret(s, 0.73, 0.255, '#4a3a2a', { z: -0.04 });
-    racinettes(s, 0.035, 0.11, 0.1, '#e0c898', 7);
+    racinettes(s, 0.035, 0.11, 0.1, '#e0c898', 4);
     goutte(s, g, -1.0, 0.36, 0.024, rgb('#f0b858'));
     return g;
   },
@@ -250,24 +250,24 @@ const tonton = perso(
   (s) => {
     const large = profil(BULBE);
     const g = galbe(s, {
-      y0: 0, h: 2.32, rx: (t) => large(t) * 2.47, rz: (t) => large(t) * 2.53, seg: 36, rangs: 24,
+      y0: 0, h: 2.32, rx: (t) => large(t) * 2.47, rz: (t) => large(t) * 2.53, seg: 30, rangs: 17,
       lobe: (a, t) => 1 + 0.012 * Math.cos(11 * a) * t,
       teinte: (a, t) => melange(vieil(a, t), rgb('#ffd488'), 0.45 * cloche(ecartA(a, -0.8), 0.25) * cloche(t - 0.66, 0.17)), lustre: 0.55,
     });
-    nervures(s, g, 17, 0.07, 0.95, 0.036, rgb('#70380c'), 0.2);
+    nervures(s, g, 13, 0.07, 0.95, 0.036, rgb('#70380c'), 0.2);
     // Couches de pelure : un col devant, puis des pans de plus en plus hauts.
     coque(s, g, -Math.PI, Math.PI, () => 0.05, (a) => 0.22 + 0.04 * Math.abs(Math.sin(a * 5.5)) + 0.05 * lisse(0.3, 1.5, Math.abs(ecartA(a, 0))), (a, v) => 0.02 + 0.17 * v * v * (0.75 + 0.25 * Math.sin(a * 5)),
-      (a, _t, v) => fois(melange(rgb('#9a5416'), rgb('#f6c474'), lisse(0.5, 1, v)), 0.8 + 0.28 * v + (Math.sin(a * 23) > 0.6 ? -0.12 : 0)), { nu: 45, nv: 5, double: true, lustre: 0.5 });
-    pelure(s, g, 0.8, 2.3, 0.12, 0.68, 0.3, '#b0661c', '#ffd68c', 11, 6);
-    pelure(s, g, -2.45, -1.15, 0.12, 0.55, 0.24, '#a45c16', '#f8c470', 10, 6);
-    pelure(s, g, 2.1, 3.75, 0.18, 0.86, 0.2, '#c07826', '#ffe0a0', 11, 6);
-    pelure(s, g, -3.6, -2.2, 0.16, 0.76, 0.17, '#b87020', '#fad494', 10, 6);
+      (a, _t, v) => fois(melange(rgb('#9a5416'), rgb('#f6c474'), lisse(0.5, 1, v)), 0.8 + 0.28 * v + (Math.sin(a * 23) > 0.6 ? -0.12 : 0)), { nu: 33, nv: 4, double: true, lustre: 0.5 });
+    pelure(s, g, 0.8, 2.3, 0.12, 0.68, 0.3, '#b0661c', '#ffd68c', 8, 4);
+    pelure(s, g, -2.45, -1.15, 0.12, 0.55, 0.24, '#a45c16', '#f8c470', 7, 4);
+    pelure(s, g, 2.1, 3.75, 0.18, 0.86, 0.2, '#c07826', '#ffe0a0', 8, 4);
+    pelure(s, g, -3.6, -2.2, 0.16, 0.76, 0.17, '#b87020', '#fad494', 7, 4);
     // Grosse moustache poivre et sel.
     const poil = rgb('#b9ad9c');
     for (const k of [-1, 1]) {
       const p = (z: number, y: number, e: number): V3 => g.surf(k * z, y, e);
       tube(s, [p(0.02, 1.14, 0.09), p(0.24, 1.17, 0.13), p(0.5, 1.03, 0.12), p(0.72, 1.01, 0.11), p(0.82, 1.17, 0.1)],
-        (u) => [0.09 * Math.sin(Math.PI * (0.3 + 0.68 * u)) + 0.008, 0.06 * (1 - u * 0.7)], 16, 8, (_p, i, j) => fois(poil, 0.66 + (i % 2) * 0.16 + 0.018 * j), { plat: [0, 1, 0], lustre: 0.3 });
+        (u) => [0.09 * Math.sin(Math.PI * (0.3 + 0.68 * u)) + 0.008, 0.06 * (1 - u * 0.7)], 10, 6, (_p, i, j) => fois(poil, 0.66 + (i % 2) * 0.16 + 0.026 * j), { plat: [0, 1, 0], lustre: 0.3 });
     }
     col(s, [[0, 2.22, 0], [0.02, 2.55, 0.03], [-0.1, 2.76, 0.16], [-0.06, 2.9, 0.34]], 0.19, '#c89050');
     for (const [z, x] of [[0.2, -0.1], [-0.12, -0.2]]) col(s, [[x * 0.3, 2.25, z * 0.3], [x, 2.55, z * 1.3], [x * 2, 2.62, z * 2.2]], 0.07, '#a87838');

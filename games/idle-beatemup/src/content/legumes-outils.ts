@@ -7,7 +7,8 @@ import type { Shape, V3 } from '../render/lowpoly';
 import { type RGB, type Surface, cloche, fois, lisse, melange, nappe, puissance, rgb, table, tube } from '../render/hero-forme';
 import type { EnemyDef } from './types';
 import { mk, type Spec } from './kit';
-import { face, type FaceOpts } from './face';
+import { seg as fin } from '../render/matiere';
+import type { FaceOpts } from './face';
 
 export const TAU = Math.PI * 2;
 
@@ -70,8 +71,8 @@ export function forme(f: Forme): Galbe {
 /** Sculpte le volume ; les rangs se resserrent aux pôles. */
 export function galbe(s: Shape, f: Forme): Galbe {
   const g = forme(f);
-  const seg = f.seg ?? 24;
-  const rangs = f.rangs ?? 18;
+  const seg = fin(f.seg ?? 18, 9);
+  const rangs = fin(f.rangs ?? 13, 7);
   const u = (j: number) => {
     const v = j / (rangs - 1);
     return 0.5 * v + 0.25 * (1 - Math.cos(Math.PI * v));
@@ -159,7 +160,7 @@ export function bandeau(s: Shape, g: Galbe, y: number, haut: number, couleur: st
   const t = g.t(y);
   const dt = haut / g.f.h / 2;
   coque(s, g, 0, TAU, () => t - dt, () => t + dt, (a, v) => 0.008 + 0.014 * Math.sin(v * Math.PI) + 0.004 * Math.sin(a * 9 + v * 4),
-    (a, _t, v) => fois(c, 0.72 + 0.34 * v + 0.08 * Math.sin(a * 11 + v * 5)), { nu: 20, nv: 4, lustre: MAT });
+    (a, _t, v) => fois(c, 0.72 + 0.34 * v + 0.08 * Math.sin(a * 11 + v * 5)), { nu: 16, nv: 3, lustre: MAT });
   const an = o.noeud ?? -2.2;
   const n = g.point(an, t, 0.03);
   const dir = [Math.cos(an), Math.sin(an)];
@@ -169,7 +170,7 @@ export function bandeau(s: Shape, g: Galbe, y: number, haut: number, couleur: st
   for (const [i, chute] of [[0, 0.25], [1, 0.8]]) {
     const fin: V3 = [n[0] + dir[0] * L * 0.75 - 0.03 * i, n[1] - L * chute, n[2] + dir[1] * L * 0.75 - 0.03];
     tube(s, [n, [(n[0] + fin[0]) / 2 + dir[0] * 0.04, (n[1] + fin[1]) / 2 + L * 0.14, (n[2] + fin[2]) / 2 + dir[1] * 0.04], fin],
-      (u) => [haut * (0.22 + 0.3 * u), 0.012], 6, 6, (_p, _i, j) => fois(c, 0.78 + 0.04 * j), { plat: [0, 1, 0.2], lustre: MAT });
+      (u) => [haut * (0.22 + 0.3 * u), 0.012], 4, 4, (_p, _i, j) => fois(c, 0.78 + 0.08 * j), { plat: [0, 1, 0.2], lustre: MAT });
   }
 }
 
@@ -189,10 +190,10 @@ export function feutre(s: Shape, y: number, r: number, couleur: string, ruban: s
   const k = o.penche ?? 0.1;
   const m = (p: V3): V3 => [x0 + p[0], y + p[1] - p[0] * k, z0 + p[2]];
   const h = r * 1.05;
-  const rangs = [[1.0, 0], [0.99, 0.28], [0.9, 0.34], [0.86, 0.8], [0.72, 1], [0.34, 0.9], [0, 0.82]];
-  nappe(s, 20, rangs.length,
+  const rangs = [[1.0, 0], [0.99, 0.28], [0.9, 0.34], [0.83, 0.84], [0.64, 1], [0, 0.83]];
+  nappe(s, 16, rangs.length,
     (i, j) => {
-      const a = (i / 20) * TAU;
+      const a = (i / 16) * TAU;
       const [w, v] = rangs[j];
       const pince = 1 - 0.16 * cloche(Math.abs(ecartA(a, 0)) - 0.75, 0.35) * lisse(0.3, 1, v);
       return m([Math.cos(a) * r * w * pince, h * v, Math.sin(a) * r * w * pince * 0.95]);
@@ -203,7 +204,7 @@ export function feutre(s: Shape, y: number, r: number, couleur: string, ruban: s
     const R = r * (0.98 + 0.68 * v);
     const releve = r * (0.34 * Math.sin(a) ** 2 - 0.1 * Math.max(0, Math.cos(a))) * v * v;
     return m([Math.cos(a) * R * 1.02, releve + 0.01 * Math.sin(v * Math.PI), Math.sin(a) * R * 0.92]);
-  }, 0, TAU, 20, (_a, v) => fois(c, 0.75 + 0.4 * v));
+  }, 0, TAU, 16, (_a, v) => fois(c, 0.75 + 0.4 * v));
 }
 
 /** Béret affaissé sur le côté caméra, avec sa queue. */
@@ -212,9 +213,9 @@ export function beret(s: Shape, y: number, r: number, couleur: string, o: { x?: 
   const x0 = o.x ?? 0;
   const z0 = o.z ?? 0;
   const rangs = [[0.82, 0], [0.88, 0.12], [1.18, 0.24], [1.12, 0.42], [0.72, 0.56], [0, 0.6]];
-  nappe(s, 18, rangs.length,
+  nappe(s, 14, rangs.length,
     (i, j) => {
-      const a = (i / 18) * TAU;
+      const a = (i / 14) * TAU;
       const [w, v] = rangs[j];
       const bord = j >= 2 ? 1 : 0;
       return [x0 + Math.cos(a) * r * w - 0.04 * r, y + r * v + r * 0.22 * Math.sin(a) * bord * w - r * 0.08 * Math.cos(a), z0 + Math.sin(a) * r * w - 0.14 * r * bord];
@@ -225,20 +226,21 @@ export function beret(s: Shape, y: number, r: number, couleur: string, o: { x?: 
 }
 
 /** Casquette portée à l'envers : calotte à côtes, visière vers l'arrière, bouton. */
-export function casquette(s: Shape, y: number, r: number, couleur: string, o: { x?: number; z?: number } = {}): void {
+export function casquette(s: Shape, y: number, r: number, couleur: string, o: { x?: number; z?: number; visiere?: number } = {}): void {
   const c = rgb(couleur);
+  const vis = o.visiere ?? Math.PI;
   const x0 = o.x ?? 0;
   const z0 = o.z ?? 0;
   const rangs = [[1, 0], [0.98, 0.3], [0.82, 0.58], [0.5, 0.76], [0, 0.82]];
-  nappe(s, 18, rangs.length,
+  nappe(s, 15, rangs.length,
     (i, j) => {
-      const a = (i / 18) * TAU;
+      const a = (i / 15) * TAU;
       const [w, v] = rangs[j];
       return [x0 + Math.cos(a) * r * w, y + r * v + (j === 0 ? 0.08 * r * Math.cos(a) : 0), z0 + Math.sin(a) * r * w];
     },
     (_p, i, j) => fois(c, (i % 3 === 0 ? 0.82 : 1) * (0.78 + 0.08 * j)),
     { boucle: true, lustre: 0.16, dedans: () => [x0, y + r * 0.2, z0] });
-  aile(s, (a, v) => [x0 + Math.cos(a) * r * (0.96 + 0.75 * v * cloche(ecartA(a, Math.PI), 0.9)), y + 0.02 * r - 0.16 * r * v, z0 + Math.sin(a) * r * (0.96 + 0.12 * v)], Math.PI - 1.15, Math.PI + 1.15, 9, (_a, v) => fois(c, 0.9 - 0.25 * v));
+  aile(s, (a, v) => [x0 + Math.cos(a) * r * (0.96 + 0.75 * v * cloche(ecartA(a, vis), 0.9)), y + 0.02 * r - 0.16 * r * v, z0 + Math.sin(a) * r * (0.96 + 0.12 * v)], vis - 1.15, vis + 1.15, 9, (_a, v) => fois(c, 0.9 - 0.25 * v));
   galbe(s, { y0: y + r * 0.79, h: r * 0.16, rx: oeuf(r * 0.12), cx: () => x0, cz: () => z0, seg: 8, rangs: 4, teinte: () => fois(c, 1.25), lustre: MAT });
 }
 
@@ -254,7 +256,7 @@ export function chaine(s: Shape, g: Galbe, y: number, creux: number, ep: number,
   tube(s, pts, (u) => {
     const r = ep * (0.55 + 0.55 * Math.abs(Math.sin(u * maillons * Math.PI)));
     return [r, r];
-  }, maillons * 3, 6, (_p, i, j) => (j % 3 === 2 ? fois(or, 1.25) : fois(or, i % 2 ? 0.86 : 1.04)), { lustre: OR, plat: [0, 1, 0] });
+  }, maillons * 2, 4, (_p, i, j) => (j % 2 === 1 ? fois(or, 1.25) : fois(or, i % 2 ? 0.86 : 1.04)), { lustre: OR, plat: [0, 1, 0] });
 }
 
 /** Goutte d'eau ou éclat posé sur la surface. */
@@ -275,12 +277,12 @@ export function calice(s: Shape, x: number, y: number, z: number, o: { n?: numbe
     const L = o.long * (0.82 + 0.3 * ((i * 7) % 3) * 0.5);
     const d = [Math.cos(a), Math.sin(a)];
     tube(s, [[x, y + 0.01, z], [x + d[0] * L * 0.55, y + L * 0.06, z + d[1] * L * 0.55], [x + d[0] * L * 0.92, y - L * o.chute * 0.7, z + d[1] * L * 0.92], [x + d[0] * L * 1.08, y - L * o.chute, z + d[1] * L * 1.08]],
-      (u) => [o.large * (1 - u) * (0.55 + 1.6 * u * (1 - u)) + 0.004, o.large * 0.22 * (1 - u) + 0.004], 6, 6, (_p, k, j) => fois(c, (k === 0 ? 1.3 : 0.9) + 0.06 * j), { plat: [-d[1], 0, d[0]], lustre: 0.3 });
+      (u) => [o.large * (1 - u) * (0.55 + 1.6 * u * (1 - u)) + 0.004, o.large * 0.22 * (1 - u) + 0.004], 4, 4, (_p, k, j) => fois(c, (k === 0 ? 1.3 : 0.9) + 0.06 * j), { plat: [-d[1], 0, d[0]], lustre: 0.3 });
   }
   if (o.queue > 0) {
     const q = o.queue;
     tube(s, [[x, y - 0.01, z], [x, y + q * 0.55, z], [x - q * 0.3, y + q * 0.95, z + q * 0.1], [x - q * 0.6, y + q, z + q * 0.15]],
-      (u) => [o.large * (0.42 - 0.18 * u), o.large * (0.42 - 0.18 * u)], 7, 7, (_p, i, j) => fois(c, 0.75 + 0.05 * j + (i % 2) * 0.12), { lustre: MAT });
+      (u) => [o.large * (0.42 - 0.18 * u), o.large * (0.42 - 0.18 * u)], 5, 6, (_p, i, j) => fois(c, 0.75 + 0.05 * j + (i % 2) * 0.12), { lustre: MAT });
   }
 }
 
@@ -300,23 +302,25 @@ export function racinettes(s: Shape, y: number, r: number, long: number, couleur
 export interface Visage extends Partial<FaceOpts> {
   /** Hauteur des yeux (repère du corps). */
   y: number;
-  /** Couleur de peau des paupières. */
-  lid: string;
 }
 
 /**
- * Fiche d'ennemi au corps sculpté : `mk` calcule gabarit, attaches et combat ;
- * le corps, lui, vient du galbe rendu par `sculpte`, qui reçoit le visage commun.
+ * Fiche d'ennemi au corps sculpté : `mk` calcule gabarit, attaches et combat et pose
+ * le visage commun ; le volume vient du galbe rendu par `sculpte`.
  */
 export function perso(sp: Spec, visage: Visage, sculpte: (s: Shape) => Galbe): EnemyDef {
-  const def = mk(sp);
-  def.body = (s) => {
-    const g = sculpte(s);
-    const { y, ...o } = visage;
-    const k = o.size ?? Math.max(0.7, Math.min(2.4, Math.min(sp.w, sp.h) * 1.25));
-    const x = o.x ?? Math.max(g.front(y + 0.09 * k), g.front(y), g.front(y - 0.17 * k)) + 0.004;
-    face(s, { spread: 0.075 * k, brow: 'colere', mouth: 'rictus', ...o, x, y, size: k });
-    s.turn(def.hull!.turn);
-  };
-  return def;
+  let g: Galbe;
+  const k = visage.size ?? Math.max(0.82, Math.min(2.4, Math.min(sp.w, sp.h) * 1.36));
+  // Traits collés à la surface du galbe (lue après la sculpture, qui précède le visage).
+  const opts: Partial<FaceOpts> = { ...visage, size: k, spread: visage.spread ?? 0.076 * k };
+  opts.surf = (y, z) => g.surf(z, y, 0.004)[0];
+  return mk({
+    ...sp,
+    face: opts,
+    sculpt: (s) => {
+      g = sculpte(s);
+      const { y } = visage;
+      opts.x = visage.x ?? Math.max(g.front(y + 0.09 * k), g.front(y), g.front(y - 0.17 * k)) + 0.004;
+    },
+  });
 }
