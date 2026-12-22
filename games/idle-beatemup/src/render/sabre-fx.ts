@@ -794,7 +794,9 @@ export class SabreFx {
     const along = Vector3.TransformNormal(new Vector3(-s.cut.y, s.cut.x, 0), inv).normalize();
     const skin = rgbOf(s.skin);
     const flesh = rgbOf(s.flesh);
-    const pale = flesh.map((x) => x + (1 - x) * 0.45);
+    // Une fine ligne de gras dans une chair qui garde sa vraie couleur.
+    const pale = flesh.map((x) => x + (1 - x) * 0.12);
+    const gras = flesh.map((x) => x + (1 - x) * 0.55);
     const lines: [Vector3, Vector3][] = [];
     for (let k = 0; k < seams.length; k++) {
       const seam = seams[k];
@@ -818,9 +820,13 @@ export class SabreFx {
         const out = ring.map((q) => at(q, 0.97, skin));
         const inSkin = ring.map((q) => at(q, 0.8, skin));
         const inFlesh = ring.map((q) => at(q, 0.8, flesh));
+        const g1 = ring.map((q) => at(q, 0.58, flesh));
+        const g2 = ring.map((q) => at(q, 0.5, gras));
+        const g3 = ring.map((q) => at(q, 0.42, pale));
         for (let i = 0; i < ring.length; i++) {
           const j = (i + 1) % ring.length;
-          list.push(out[i], out[j], inSkin[j], out[i], inSkin[j], inSkin[i], inFlesh[i], inFlesh[j], centre);
+          list.push(out[i], out[j], inSkin[j], out[i], inSkin[j], inSkin[i], g3[i], g3[j], centre);
+          for (const [a, b] of [[inFlesh, g1], [g1, g2], [g2, g3]]) list.push(a[i], a[j], b[j], a[i], b[j], b[i]);
         }
       }
       let min = seam[0];
