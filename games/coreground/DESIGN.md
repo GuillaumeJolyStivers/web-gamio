@@ -161,6 +161,12 @@ avec un **trafic civil léger** (piétons et police plus tard). Depuis l'étape 
 - `src/render/` : Three.js, lit l'état et interpole entre deux ticks. Voitures IA en pleine
   définition (sans projecteur réel), trafic en modèles légers (`trafficView.ts`), repères
   d'épreuve (`eventMarkers.ts`).
+- **Sol d'un seul tenant** (`render/ground.ts`, corrigé le 22/12/2026) : rues, carrefours et
+  aires épousent `city.terrain`, en rendu comme en physique (aucune marche). Trottoirs et
+  bordures sont découpés sur le contour de la zone roulable (`groundDist`), celle qui retient
+  les voitures. Seuls les rampes et le viaduc ont leur propre altitude (`LaneSegment.follow`
+  faux), avec un pied à plat tant qu'ils chevauchent le boulevard. En plein saut, la voiture
+  reste au-dessus de la route ; en dernier recours elle est remise en piste.
 - `src/input/`, `src/ui/` : clavier, manette, tactile, écrans.
 - `src/game/profile.ts` : profil du joueur (crédits, voitures, records), prix et barèmes.
 - `src/net/` : interface `Transport` (vide en solo, WebRTC plus tard).

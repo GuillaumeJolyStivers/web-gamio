@@ -131,6 +131,12 @@ export interface LaneSegment {
   /** Altitude de la chaussée aux deux extrémités. */
   ya: number;
   yb: number;
+  /** Indice de la route. */
+  road: number;
+  /** La chaussée épouse le terrain (toutes les rues) ; faux sur les rampes et le viaduc. */
+  follow: boolean;
+  /** Au niveau du sol : découpe le trottoir (rues et pied des rampes). */
+  ground: boolean;
 }
 
 /** Zone roulable circulaire et plate (carrefour, aire de glisse) à l'altitude y. */

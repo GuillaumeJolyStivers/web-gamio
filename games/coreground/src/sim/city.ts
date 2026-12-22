@@ -20,6 +20,8 @@ import type { Circle, DrivableArea, LaneSegment, WorldCollision } from './types'
 export const SIDEWALK = 5;
 /** Pas d'échantillonnage des routes (mètres). */
 export const STEP = 3;
+/** Hauteur du trottoir au-dessus de la chaussée. */
+export const KERB = 0.15;
 
 export type RoadKind = 'boulevard' | 'avenue' | 'street' | 'roundabout' | 'access' | 'highway';
 
@@ -331,15 +333,15 @@ export function generateCity(seed: number): CityLayout {
     for (const k of bumps) h += k.h * bump(sq(x - k.x) + sq(z - k.z), k.r);
     return h;
   };
-  // Aires (glisse, belvédère, îlot) à plat : terrain nivelé, raccord doux de 18 m.
+  // Aires (glisse, belvédère, îlot) à plat : terrain nivelé, raccord doux de 34 m.
   // Les carrefours, eux, suivent simplement le terrain (pas de marche).
   const flats = pads.map((p) => ({ x: p.x, z: p.z, r: p.r + 2, y: terrainRaw(p.x, p.z) }));
   const terrain = (x: number, z: number): number => {
     let h = terrainRaw(x, z);
     for (const f of flats) {
       const d = Math.sqrt(sq(x - f.x) + sq(z - f.z));
-      if (d >= f.r + 18) continue;
-      const t = d <= f.r ? 0 : (d - f.r) / 18;
+      if (d >= f.r + 34) continue;
+      const t = d <= f.r ? 0 : (d - f.r) / 34;
       const w = t * t * (3 - 2 * t);
       h = f.y + (h - f.y) * w;
     }
@@ -354,8 +356,16 @@ export function generateCity(seed: number): CityLayout {
       return;
     }
     const y0 = terrain(r.points[0].x, r.points[0].z), y1 = terrain(r.points[n - 1].x, r.points[n - 1].z);
+    // Pied de rampe : à plat tant que la voie chevauche une autre chaussée.
+    const clear = (i: number): boolean => roads.every((o) => o === r
+      || o.points.every((q) => sq(q.x - r.points[i].x) + sq(q.z - r.points[i].z) > sq(o.width / 2 + r.width / 2 + 3)));
+    let i0 = 0, i1 = n - 1;
+    while (i0 < n / 4 && !clear(i0)) i0++;
+    while (i1 > (3 * n) / 4 && !clear(i1)) i1--;
+    /** Distance parcourue depuis le pied de rampe le plus proche (0 à plat). */
+    const run = (i: number) => Math.max(0, Math.min(i - i0, i1 - i)) * STEP;
     const lift = r.points.map((_, i) => {
-      const s = Math.min(i, n - 1 - i) * STEP; // distance au bout le plus proche
+      const s = run(i);
       const t = s >= 150 ? 1 : s / 150;
       return t * t * (3 - 2 * t);
     });
@@ -382,19 +392,26 @@ export function generateCity(seed: number): CityLayout {
         return sum / cnt;
       });
     }
-    r.heights = hs;
+    // Raccord exact au sol : la voie quitte le terrain en douceur sur 30 m.
+    r.heights = hs.map((v, i) => {
+      const t = Math.min(1, run(i) / 30);
+      const g = terrain(r.points[i].x, r.points[i].z);
+      return g + (v - g) * t * t * (3 - 2 * t);
+    });
   });
   for (const j of junctions) j.y = terrain(j.x, j.z);
   for (const p of pads) p.y = terrain(p.x, p.z);
 
   // ---- Zone roulable ----
   const lanes: LaneSegment[] = [];
-  roads.forEach((r) => {
+  roads.forEach((r, road) => {
     const n = r.points.length;
     const segs = r.closed ? n : n - 1;
     for (let i = 0; i < segs; i++) {
       const a = r.points[i], b = r.points[(i + 1) % n];
-      lanes.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, hw: r.width / 2, ya: r.heights[i], yb: r.heights[(i + 1) % n] });
+      const ya = r.heights[i], yb = r.heights[(i + 1) % n];
+      const lift = r.kind === 'highway' ? Math.max(ya - terrain(a.x, a.z), yb - terrain(b.x, b.z)) : 0;
+      lanes.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, hw: r.width / 2, ya, yb, road, follow: lift < 1e-6, ground: lift < 0.25 });
     }
   });
   const areas: DrivableArea[] = [
@@ -536,12 +553,12 @@ export function generateCity(seed: number): CityLayout {
         const off = r.kind === 'highway' ? hw - 0.3 : hw + 1.0;
         const lx = p.x + vx * off, lz = p.z + vz * off;
         if (nearJunction(lx, lz, 6) || (r.kind !== 'highway' && edgeDist(lx, lz) < 0.6)) continue;
-        props.push({ kind: 'lamp', x: lx, z: lz, rot: datan2(-vx, -vz), y: r.heights[i] });
+        props.push({ kind: 'lamp', x: lx, z: lz, rot: datan2(-vx, -vz), y: r.kind === 'highway' ? r.heights[i] : terrain(lx, lz) + KERB });
         if (tree) {
           const k = Math.min(n - 1, i + Math.floor(every / 2));
           const q = r.points[k], u = r.tangents[k];
           const tx = q.x - u.z * side * (hw + 2.6), tz = q.z + u.x * side * (hw + 2.6);
-          if (!nearJunction(tx, tz, 6) && edgeDist(tx, tz) > 2) props.push({ kind: 'tree', x: tx, z: tz, rot: 0, y: terrain(tx, tz) });
+          if (!nearJunction(tx, tz, 6) && edgeDist(tx, tz) > 2) props.push({ kind: 'tree', x: tx, z: tz, rot: 0, y: terrain(tx, tz) + KERB });
         }
       }
     }
@@ -558,7 +575,7 @@ export function generateCity(seed: number): CityLayout {
     const a = (k / 6) * PI * 2 + 0.3;
     const lx = belvedere.x + dcos(a) * (belvedere.r + 1), lz = belvedere.z + dsin(a) * (belvedere.r + 1);
     if (edgeDist(lx, lz) < 0.6) continue;
-    props.push({ kind: 'lamp', x: lx, z: lz, rot: datan2(belvedere.x - lx, belvedere.z - lz), y: belvedere.y });
+    props.push({ kind: 'lamp', x: lx, z: lz, rot: datan2(belvedere.x - lx, belvedere.z - lz), y: terrain(lx, lz) + KERB });
   }
   // Aire de glisse : petit cercle de plots au centre (on glisse autour).
   for (let k = 0; k < 8; k++) {
@@ -583,7 +600,8 @@ export function generateCity(seed: number): CityLayout {
         const dx = t.x * dir, dz = t.z * dir;
         // Droite d'un conducteur roulant vers (-dx, -dz) : (dz, -dx).
         const rx = dz, rz = -dx;
-        props.push({ kind: 'signal', x: p.x + rx * (hw + 1.3), z: p.z + rz * (hw + 1.3), rot: datan2(dx, dz), y: r.heights[idx], group: li % 2 });
+        const gx = p.x + rx * (hw + 1.3), gz = p.z + rz * (hw + 1.3);
+        props.push({ kind: 'signal', x: gx, z: gz, rot: datan2(dx, dz), y: terrain(gx, gz) + KERB, group: li % 2 });
       }
     });
   });
@@ -629,6 +647,37 @@ export function generateCity(seed: number): CityLayout {
     terrain, bumps,
     spawn, bounds: { x0, x1, z0, z1 },
   };
+}
+
+/** Altitude de la chaussée d'une route en (x, z), près de son point d'indice i. */
+export function roadY(city: CityLayout, road: number, i: number, x: number, z: number): number {
+  const r = city.roads[road];
+  return r.kind === 'highway' ? r.heights[i] : city.terrain(x, z);
+}
+
+/**
+ * Distance signée au bord de la zone roulable au niveau du sol (négative sur la
+ * chaussée), limitée à `max`. C'est exactement la zone qui retient les voitures.
+ */
+export function groundDist(world: WorldCollision, x: number, z: number, max: number, skipRoad = -1): number {
+  let best = max;
+  world.grid.forEachNear(x, z, max,
+    (l) => {
+      if (!l.ground || l.road === skipRoad) return;
+      const dx = l.bx - l.ax, dz = l.bz - l.az;
+      const len2 = dx * dx + dz * dz;
+      let t = len2 > 0 ? ((x - l.ax) * dx + (z - l.az) * dz) / len2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.sqrt(sq(x - (l.ax + dx * t)) + sq(z - (l.az + dz * t))) - l.hw;
+      if (d < best) best = d;
+    },
+    (c) => {
+      const d = Math.sqrt(sq(x - c.x) + sq(z - c.z)) - c.r;
+      if (d < best) best = d;
+    },
+    () => {},
+  );
+  return best;
 }
 
 /** Point de route le plus proche, en tenant compte de l'altitude (viaduc / rue dessous). */

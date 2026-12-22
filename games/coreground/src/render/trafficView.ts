@@ -59,7 +59,7 @@ export class TrafficView {
   private readonly roots: THREE.Group[] = [];
   private prev: { x: number; z: number; y: number; h: number }[] = [];
 
-  constructor(private readonly count: number) {
+  constructor(private readonly count: number, private readonly terrain: (x: number, z: number) => number) {
     const sh = shapes();
     const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12);
     wheelGeo.rotateZ(Math.PI / 2);
@@ -151,7 +151,16 @@ export class TrafficView {
       if (!root.visible) continue;
       this.dress(root, t.look);
       root.position.set(rx, a.y + (t.y - a.y) * alpha, rz);
+      root.rotation.order = 'YXZ';
       root.rotation.y = h + L.oh;
+      // Tangage selon la pente parcourue, dévers selon le terrain.
+      const step = Math.hypot(t.x - a.x, t.z - a.z);
+      const pitch = step > 0.02 && step < 2 ? -Math.atan((t.y - a.y) / step) : root.rotation.x;
+      root.rotation.x += (pitch - root.rotation.x) * Math.min(1, dt * 8);
+      const cx = Math.cos(h) * 0.8, cz = -Math.sin(h) * 0.8;
+      const flat = Math.abs(t.y - this.terrain(t.x, t.z)) > 0.05;
+      const bank = flat ? 0 : Math.atan((this.terrain(rx + cx, rz + cz) - this.terrain(rx - cx, rz - cz)) / 1.6);
+      root.rotation.z += (bank - root.rotation.z) * Math.min(1, dt * 8);
     }
   }
 }
