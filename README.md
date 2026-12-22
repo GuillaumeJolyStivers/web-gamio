@@ -12,6 +12,7 @@ Petits jeux à jouer dans le navigateur, publiés sur GitHub Pages.
 |---|---|
 | Orbitale (arcade 2D) | [▶ Jouer](https://guillaumejolystivers.github.io/web-gamio/games/arcade/) |
 | Coreground (street-racing 3D en monde ouvert) | [▶ Jouer](https://guillaumejolystivers.github.io/web-gamio/games/coreground/) |
+| Cuisine en guerre (idle beat them all 3D) | [▶ Jouer](https://guillaumejolystivers.github.io/web-gamio/games/idle-beatemup/) |
 | Les Lanternes de Brumeterre (RPG 2D au tour par tour) | [▶ Jouer](https://guillaumejolystivers.github.io/web-gamio/games/rpg/) |
 | NÉANT//PROTOCOLE (FPS roguelite 3D) | [▶ Jouer](https://guillaumejolystivers.github.io/web-gamio/games/roguelite/) |
 
