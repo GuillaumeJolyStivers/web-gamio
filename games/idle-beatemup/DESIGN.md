@@ -370,6 +370,8 @@ dégâts ; capacités en auto, **+22 %**.
    (fonds, premier plan, éléments animés) ; découverte progressive des systèmes, présentée
    par Gaspard ; confort (vitesse ×2, volumes musique et bruitages, export / import de la
    sauvegarde).
+   Puis **V1.3, le Vestiaire** : menu de personnalisation des personnages (voir plus bas),
+   avec Gaspard seul d'abord mais prévu pour plusieurs héros.
 2. **V2, région 2 : l'izakaya** (taverne japonaise générique, aucun lieu réel). 3 postes de
    4 familles (comptoir cru, bouillons, friture et braise) puis le boss de région **Le Bol
    Sans Fond**, un ramen géant : 13 stages. Mécanique propre : la **marée de bouillon**,
@@ -379,6 +381,41 @@ dégâts ; capacités en auto, **+22 %**.
    rejouer le bistrot). Carte du monde et grand prestige.
 3. **V2.1** : objectifs, succès, bestiaire commenté par Gaspard.
 4. **V3** : deuxième cuistot, **Iris « Ravigote »**, la saucière aux deux pistolets (voir plus bas).
+
+### Le Vestiaire (V1.3, menu des personnages)
+
+**Choix validés par l'utilisateur** : build complet, apparence, talents par personnage,
+attitudes et répliques ; looks débloqués **en jouant** ; **3 emplacements de sauvegarde de
+build** par personnage ; à faire juste après la V1.2.
+
+**Écran plein**, ouvert depuis le HUD ou la Pause (le jeu continue derrière, au ralenti de
+rendu) : le personnage en 3D qu'on fait tourner au doigt, à la souris ou au stick, un
+sélecteur de héros en haut (Gaspard, puis Iris), les réglages à droite (en bas en portrait).
+Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au Vestiaire.
+
+| Onglet | Contenu |
+|---|---|
+| **Build** | chaîne (coups ou sauces), équipement, capacités, règles « si… alors… », statistiques détaillées avec leur origine (« Attaque 240 : base 70, couteau +45 %… »), 3 emplacements renommables : enregistrer, charger, comparer |
+| **Talents** | un arbre propre au personnage, trois spécialisations, redistribution gratuite |
+| **Apparence** | coiffe, tenue, arme, coiffure, couleurs : indépendants des bonus de l'équipement |
+| **Attitude** | pose de victoire, provocation avant un caïd, animation de repos, ton des bulles |
+
+- **Builds** : un emplacement retient chaîne, équipement, règles et talents. Si un objet
+  enregistré a été vendu, l'emplacement le signale et garde l'objet porté. Un objet utilisé
+  par un build ne part jamais dans une vente groupée ou automatique.
+- **Talents** (à ne pas confondre avec la Carte du chef, globale et payée en étoiles) : ils
+  changent la **façon de jouer**, pas seulement les chiffres. Points gagnés à la première
+  victoire sur chaque caïd et à certains paliers de maîtrise ; conservés à la fermeture.
+  - Gaspard : **Boucher** (coups lourds, garde brisée, gros critiques), **Émincer** (coups
+    rapides, multi-impacts, synergies en série), **Bagarreur** (corps, charge, étourdissement,
+    encaissement).
+  - Iris (V3) : **Pyromane** (feu, caramélisation), **Acidulée** (corrosion, effervescence),
+    **Liante** (contrôle, émulsion, soutien de Gaspard).
+- **Apparence** : tout objet trouvé débloque son look pour toujours, même vendu. Tenues
+  spéciales données par les caïds, les régions et les fermetures ; les pièces manquantes
+  s'affichent en silhouette avec leur condition. Par défaut, le look suit l'équipement.
+- **Sauvegarde** : migration de la partie en cours vers « Gaspard, build 1 », et des looks
+  des objets déjà possédés.
 
 ### Iris « Ravigote », la saucière (V3)
 
