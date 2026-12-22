@@ -967,8 +967,8 @@ beaucoup disparaissaient dans leur arène (corps noirs, une seule lueur).
   l'Écoute, Mara Ilunga.
 - [x] Retour de l'utilisateur : Okafor ne tient pas dans son arène → plafond de l'arène relevé à 10,5 m dans les
   zones couvertes (station, Ruche), pour tous les boss.
-- [ ] Retouches proposées : IRIS, Okafor, ARCHIVE, la Moissonneuse, la Foreuse-Mère, le Relais Phare, la Voix,
-  la Brèche, R-0001, le Chantre.
+- [x] Retouches (v3.2.4, *en ligne*) : IRIS, Okafor, ARCHIVE, la Moissonneuse, la Foreuse-Mère, le Relais Phare, la Voix,
+  la Brèche, R-0001, le Chantre (détail dans DESIGN.md, « Chara-design »).
 
 ---
 

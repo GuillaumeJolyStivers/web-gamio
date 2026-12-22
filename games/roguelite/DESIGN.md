@@ -71,8 +71,16 @@ Chara-design (v3.2.3, après analyse des 25 hôtes en captures studio et arène)
     d'écoute ; l'organe central (point faible) au milieu.
   - *Mara Ilunga* : grande et centrale, robe de racines, bras ouverts, sous une arche de trois arbres de mémoire.
   Zones de touche recalées sur la tête de chaque humain (`BOSS_FIT`, enemies.ts).
-- Restent à retoucher (proposé, non fait) : IRIS, Okafor, ARCHIVE, la Moissonneuse, la Foreuse-Mère, le Relais
-  Phare, la Voix, la Brèche, R-0001, le Chantre.
+- **Dix retouches** (v3.2.4, `touchUp` dans `game/hosts.ts`, R-0001 dans enemyModels.ts) : IRIS (œil agrandi,
+  iris et pupille, halo de huit écrans qui tourne) ; Okafor (cabine vitrée en saillie, pilote visible, plafonnier,
+  bandes de danger, mâchoires lumineuses ; tête = le pilote) ; ARCHIVE (dix visages pâles de l'équipage sur les
+  flancs) ; la Moissonneuse (rabatteur à dents qui tourne, diviseurs, phares) ; la Foreuse-Mère (de face, le foret
+  n'est plus un disque jaune : goujures en spirale qui tournent avec lui, fissures incandescentes, couronne de
+  dents, petite pointe chauffée à blanc ; vérins et phares autour du collier ; coutures incandescentes) ; le Relais Phare (faisceau qui balaie depuis la
+  parabole, anneaux d'émission) ; la Voix (tête agrandie, collerette de neuf bouches lumineuses qui tourne) ; la
+  Brèche (le grand pan de mur plat retiré) ; R-0001 (×2,5 au lieu de ×2,15, colonne d'aura spectrale, anneau au
+  sol, matricule lumineux) ; le Chantre (couronne de 64 glyphes entièrement lumineuse, trois anneaux de
+  résonance).
 
 Combat de boss :
 - Arène de 24 × 24 cases (96 m), piliers et caisses en couronnes ; PV ×5 par rapport au gabarit.
