@@ -23,6 +23,9 @@ function brin(s: Shape, a: V3, b: V3, n: number, long: number): void {
 
 const GIGOT = [[0, 0.1, 0.12], [0.14, 0.34, 0.42], [0.42, 0.47, 0.6], [0.8, 0.49, 0.6], [1.1, 0.47, 0.52], [1.36, 0.34, 0.36, -0.02], [1.52, 0.16, 0.17, -0.03], [1.64, 0.1, 0.1, -0.04]];
 
+// Tambour du carré en couronne : [y, demi-profondeur, demi-largeur].
+const COURONNE = [[0.04, 0.5, 0.68], [0.16, 0.78, 0.96], [0.45, 0.88, 1.08], [1.05, 0.87, 1.07], [1.38, 0.79, 0.99], [1.52, 0.55, 0.72]];
+
 export const AGNEAU = {
   sbire: viande({
     id: 'cotelette', name: 'Côtelette', role: 'sbire', family: 'agneau', matter: V,
@@ -135,7 +138,7 @@ export const AGNEAU = {
     face: { brow: 'blase', mouth: 'moue' },
     offhand: (s) => {
       // La palissade : quatre côtes dressées, liées d'un tour de ficelle.
-      for (const z of [-0.22, -0.07, 0.08, 0.23]) {
+      for (const z of [-0.2, 0.01, 0.22]) {
         os(s, [[0.14, -0.32, z], [0.17, 0.08, z * 1.03], [0.13, 0.44, z * 1.1]], 0.045, false);
         bille(s, [0.13, 0.45, z * 1.1], [0.1, 0.09, 0.1], '#efe2c0', 0.5, 6);
       }
@@ -143,13 +146,13 @@ export const AGNEAU = {
         profil: [[-0.4, 0.04, 0.24, 0.13], [-0.32, 0.08, 0.3, 0.13], [-0.2, 0.08, 0.3, 0.14], [-0.14, 0.04, 0.26, 0.15]],
         n: 3, seg: 14, rangs: 5, teint: { bas: '#7c3520', haut: '#c87448' },
       });
-      for (const y of [0.12, 0.17]) tube(s, [[0.215, y, -0.28], [0.23, y + 0.015, 0], [0.215, y, 0.29]], () => [0.014, 0.014], 8, 4, rgb('#e6d3a8'), { lustre: 0.15 });
+      for (const y of [0.14]) tube(s, [[0.215, y, -0.28], [0.23, y + 0.015, 0], [0.215, y, 0.29]], () => [0.014, 0.014], 8, 4, rgb('#e6d3a8'), { lustre: 0.15 });
     },
     limb: '#5a2a1e', skin: '#a8503c', flesh: '#e0a090', juice: SAUCE, hp: 4,
   }, (s) => {
     const b = bloc(s, {
       profil: [[0, 0.1, 0.26], [0.08, 0.195, 0.4], [0.3, 0.206, 0.44], [0.55, 0.206, 0.44], [0.7, 0.18, 0.39], [0.8, 0.08, 0.22]],
-      n: 3, seg: 24, rangs: 11, bosse: (a, y) => 1 + 0.02 * Math.sin(a * 9) * lisse(0.4, 0.6, y),
+      n: 3, seg: 20, rangs: 9, bosse: (a, y) => 1 + 0.02 * Math.sin(a * 9) * lisse(0.4, 0.6, y),
       teint: (p, a) => {
         const gras = lisse(0.62, 0.68, p[1] + 0.02 * Math.sin(a * 7));
         const c = melange(melange(rgb('#8c3a26'), rgb('#c86a50'), p[1] / 0.62), rgb('#e8c890'), gras);
@@ -168,48 +171,63 @@ export const AGNEAU = {
   }),
   caid: viande({
     id: 'la-couronne', name: 'La Couronne', role: 'caid', family: 'agneau', matter: V, ingredient: 'Os de La Couronne',
-    kind: 'ring', w: 2.4, h: 2.4, d: 0.5, color: '#8a4030', top: '#5a2a1e', acc: [['couronne', '#e2b33c']],
+    kind: 'ring', w: 2.4, h: 2.4, d: 0.5, color: '#a8503a', top: '#c4704a', acc: [], profil: COURONNE, eyesAt: 0.42,
     face: { mouth: 'rictus', brow: 'sournois' },
     limb: '#5a2a1e', skin: '#9a4a32', flesh: '#e0a090', juice: SAUCE, scale: 1.2, hp: 14,
   }, (s) => {
-    // Neuf côtes en couronne, noix dorées dehors, farce au centre.
-    const R = 0.9;
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + Math.PI / 9;
-      const cy = 1.2 + Math.cos(a) * R;
-      const cz = Math.sin(a) * R;
-      const u: V3 = [0, Math.cos(a), Math.sin(a)];
-      const t: V3 = [0, -Math.sin(a), Math.cos(a)];
-      const at = (ru: number, rt: number, x: number): V3 => [x, cy + u[1] * ru + t[1] * rt, cz + u[2] * ru + t[2] * rt];
-      // La noix de chaque côte, sa coiffe de gras sur le dehors.
-      cordon(s, [at(0.14, -0.23, 0.17), at(0.31, -0.11, 0.21), at(0.35, 0, 0.22), at(0.31, 0.11, 0.21), at(0.14, 0.23, 0.17)], (k) => 0.012 + 0.04 * Math.sin(Math.PI * k), undefined, undefined, 10);
-      tube(s, [at(-0.2, 0, -0.02), at(0.02, 0, 0.02), at(0.3, 0, -0.02)], (k) => {
-        const r = 0.13 + 0.17 * Math.sin(Math.PI * Math.min(0.93, k * 0.85 + 0.08));
-        return [r * 1.08, r * 0.95];
-      }, 7, 12, (p) => {
-        const d = Math.hypot(p[1] - 1.2, p[2]);
-        const c = melange(rgb('#a84e34'), rgb('#6a2a14'), lisse(0.85, 1.32, d));
-        return fois(c, 1 + bruit(p[1] * 2, p[2] * 2) * 0.14);
-      }, { lustre: 0.45, plat: t });
-      for (const q of [-0.07, 0.09]) trait(s, (z, y) => at(y, z, 0.33 - Math.abs(z) * 0.3), [[-0.13, q - 0.07], [0, q], [0.13, q + 0.07]], 0.045, '#2e1208', 0.4, 0);
-      // Os manchonné, évasé vers l'arrière, avec sa papillote.
-      // En bas, des moignons : les jambes restent lisibles.
-      const court = u[1] < -0.55;
-      const l = court ? 0.62 : u[1] > 0.3 ? 1.12 : 1;
-      os(s, [at(0.15, 0, -0.1), at(0.5 * l, 0, -0.13), at(0.72 * l, 0, -0.08), at(0.86 * l, 0, 0)], 0.066);
-      if (!court) papillote(s, at(0.66 * l, 0, -0.09), [0.15, u[1], u[2]], 0.1, 0.13);
-    }
-    // Farce centrale, bombée jusqu'à la face, et son cerclage de ficelle.
-    const farce = bloc(s, {
-      profil: [[0.42, 0.14, 0.2], [0.62, 0.27, 0.6], [0.95, 0.293, 0.76], [1.45, 0.293, 0.78], [1.8, 0.27, 0.62], [1.98, 0.12, 0.22]],
-      n: 2.8, seg: 28, rangs: 12, bosse: (a, y) => 1 + 0.015 * Math.sin(a * 12 + y * 9), lustre: 0.3,
-      teint: { bas: '#8a4a20', haut: '#cc8a44', croute: '#6a3214', grain: 0.18 },
+    // Carré dressé en couronne : onze côtes debout en cercle, soudées en un tambour
+    // de viande, manchons et papillotes en haut, noix grillées au pied.
+    const cote = (a: number) => Math.abs(Math.cos(a * 5.5)) ** 0.5;
+    const rose = rgb('#c4664a');
+    const roti = rgb('#6a2a14');
+    const gras = rgb('#eccb8e');
+    const b = bloc(s, {
+      profil: COURONNE, n: 2, seg: 56, rangs: 11, lustre: 0.45,
+      bosse: (a) => 1 + 0.075 * (cote(a) - 1),
+      teint: (p, a) => {
+        const y = p[1];
+        let c = melange(roti, rose, lisse(0.2, 0.55, y));
+        c = melange(c, gras, lisse(1.13, 1.3, y + 0.05 * Math.sin(a * 11)));
+        c = melange(c, roti, lisse(0.55, 0.1, cote(a)) * 0.85);
+        return fois(c, 1 + bruit(a * 3, y * 5) * 0.1);
+      },
     });
-    for (const [z, y, c] of [[-0.5, 0.82, '#3f6b30'], [0.46, 0.78, '#a82c1c'], [-0.62, 1.55, '#a82c1c'], [0.6, 1.62, '#3f6b30'], [0.1, 0.68, '#e8c070'], [-0.2, 1.86, '#e8c070']] as const) {
-      bille(s, farce.surf(z, y, 0), [0.06, 0.1, 0.1], c);
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      const at = (k: number, y: number): V3 => [Math.cos(a) * b.rx(1.3) * k, y, Math.sin(a) * b.rz(1.3) * k];
+      const h = i % 2 ? 2.3 : 2.4;
+      // Manche de viande, os nu puis papillote.
+      tube(s, [at(0.95, 1.28), at(0.9, 1.52), at(0.9, 1.72)], (t) => [0.16 - 0.1 * t, 0.16 - 0.1 * t], 4, 6, (p) => melange(rose, roti, lisse(1.4, 1.75, p[1])), { lustre: 0.4 });
+      os(s, [at(0.9, 1.6), at(0.9, 1.95), at(0.98, h - 0.1), at(1.08, h)], 0.064);
+      papillote(s, at(0.95, h - 0.26), [Math.cos(a) * 0.25, 1, Math.sin(a) * 0.25], 0.095, 0.13);
+      // Noix grillée au pied de chaque côte (celles du dos ne se voient pas).
+      if (Math.cos(a) < -0.45) continue;
+      const n = b.autour(a, 0.24, 0.02);
+      bille(s, n, [0.34, 0.3, 0.36], '#8a3c1e', 0.55, 8);
+      const d: V3 = [Math.cos(a) * 0.185, 0, Math.sin(a) * 0.185];
+      for (const q of [0.01]) {
+        tube(s, [[n[0] + d[0] * 0.82 + d[2] * 0.6, n[1] + q - 0.05, n[2] + d[2] * 0.82 - d[0] * 0.6], [n[0] + d[0], n[1] + q, n[2] + d[2]], [n[0] + d[0] * 0.82 - d[2] * 0.6, n[1] + q + 0.05, n[2] + d[2] * 0.82 + d[0] * 0.6]], (t) => {
+          const r = 0.01 + 0.022 * Math.sin(Math.PI * t);
+          return [r, r];
+        }, 4, 5, rgb('#2e1208'), { lustre: 0.4 });
+      }
     }
-    brin(s, [0.28, 0.66, -0.3], [0.26, 0.9, -0.74], 5, 0.17);
-    brin(s, [0.28, 0.66, 0.3], [0.26, 0.9, 0.74], 5, 0.17);
+    // Farce au creux de la couronne.
+    const farce = bloc(s, {
+      profil: [[1.36, 0.5, 0.66], [1.56, 0.56, 0.74], [1.74, 0.38, 0.5], [1.84, 0.08, 0.1]],
+      n: 2, seg: 28, rangs: 8, lustre: 0.25, bosse: (a, y) => 1 + 0.05 * Math.sin(a * 9 + y * 20),
+      teint: { bas: '#8a5220', haut: '#d89c4c', grain: 0.2 },
+    });
+    for (const [z, y] of [[-0.3, 1.66], [0.12, 1.72], [0.38, 1.6]]) bille(s, farce.surf(z, y, 0.02), [0.14, 0.14, 0.15], '#7a3412', 0.6);
+    // Le fagot : deux tours de ficelle noués sur le côté.
+    for (const y of [0.42, 0.49]) ficelle(s, b, y, 0.022, 0.012, 34);
+    const noeudF = b.autour(-0.62, 0.455, 0.05);
+    bille(s, noeudF, [0.1, 0.1, 0.1], '#e6d3a8', 0.15);
+    for (const k of [-1, 1]) tube(s, [noeudF, b.autour(-0.62 + k * 0.14, 0.36, 0.09), b.autour(-0.62 + k * 0.2, 0.22, 0.2)], () => [0.018, 0.018], 6, 4, rgb('#e6d3a8'), { lustre: 0.15 });
+    // Diadème d'or serti, là où les manches se dressent.
+    tube(s, Array.from({ length: 11 }, (_, i) => b.autour((i / 11) * Math.PI * 2, 1.36, 0.015)), () => [0.055, 0.035], 36, 5, rgb('#e8b840'), { lustre: 0.85, ferme: true, plat: [0, 1, 0] });
+    for (const a of [0, -0.57, 0.57, -1.14, 1.14]) bille(s, b.autour(a, 1.36, 0.05), [0.09, 0.11, 0.09], a ? '#2f8a5a' : '#c0293a', 0.8);
+    brin(s, b.autour(-1.15, 0.6, 0.04), b.autour(-1.3, 1.1, 0.08), 3, 0.2);
   }),
 };
 

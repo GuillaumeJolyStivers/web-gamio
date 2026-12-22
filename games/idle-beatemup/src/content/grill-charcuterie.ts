@@ -69,7 +69,8 @@ function spirale(s: Shape, x: number, cy: number, R: number, r: number, bombe: n
 
 const CHIPO = [[0.0, 0.03, 0.03, -0.03, 0.03], [0.05, 0.1, 0.1, -0.02, 0.025], [0.16, 0.13, 0.135, 0, 0.012], [0.45, 0.129, 0.14], [0.72, 0.129, 0.14], [0.86, 0.11, 0.115, -0.015, -0.012], [0.93, 0.03, 0.03, -0.035, -0.02]];
 
-const MERGUEZ = [[0.0, 0.02, 0.02, -0.02, -0.04], [0.05, 0.08, 0.08, -0.01, -0.02], [0.16, 0.103, 0.11], [0.45, 0.101, 0.11], [0.6, 0.1, 0.106, 0, 0.006], [0.68, 0.082, 0.085, -0.01, 0.02], [0.74, 0.02, 0.02, -0.02, 0.035]];
+// En croissant : le ventre porte le visage, les deux bouts filent sur le côté.
+const MERGUEZ = [[0.0, 0.02, 0.02, -0.02, 0.21], [0.05, 0.075, 0.078, -0.01, 0.16], [0.16, 0.095, 0.096, 0, 0.078], [0.3, 0.1, 0.102, 0, 0.016], [0.45, 0.101, 0.104], [0.6, 0.098, 0.1, 0, 0.034], [0.69, 0.08, 0.082, -0.01, 0.085], [0.77, 0.02, 0.02, -0.02, 0.14]];
 
 const BOUDIN = [[0.0, 0.04, 0.04], [0.05, 0.13, 0.13], [0.17, 0.168, 0.175], [0.48, 0.165, 0.182], [0.75, 0.166, 0.178], [0.89, 0.13, 0.135], [0.96, 0.03, 0.03]];
 
@@ -81,37 +82,38 @@ export const CHARCUTERIE = {
   sbire: viande({
     profil: CHIPO,
     id: 'chipolata', name: 'Chipolata', role: 'sbire', family: 'charcuterie', matter: V,
-    kind: 'long', w: 0.28, h: 0.92, color: '#c06454', top: '#e09684', acc: [['bandeau', '#1d1d1d']],
-    limb: '#5a2a1e', skin: '#c46a5a', flesh: '#e8b0a0', juice: SAUCE, hp: 3,
+    kind: 'long', w: 0.28, h: 0.92, color: '#f0b0a6', top: '#fbd6c8', acc: [['bandeau', '#1d1d1d']],
+    limb: '#5a2a1e', skin: '#eaa49a', flesh: '#f8d0c4', juice: '#d8947c', hp: 3,
   }, (s) => {
     const b = bloc(s, {
       profil: CHIPO,
-      n: 2, seg: 24, rangs: 16, teint: boyau('#a84a38', '#eca690', '#8a3416'), lustre: 0.65,
+      n: 2, seg: 24, rangs: 16, teint: boyau('#e8928c', '#ffd8ca', '#dc8c66', 0.05), lustre: 0.65,
     });
-    noeud(s, -0.005, -1, 0.055, '#b05844', '#d88872', 0.03);
-    noeud(s, 0.925, 1, 0.055, '#c87060', '#e8a48c', -0.02);
-    for (const y of [0.13, 0.24, 0.82]) gril(s, b.surf, 0, y, 0.19, 0.55, 0.028);
-    trait(s, b.surf, [[-0.09, 0.3], [-0.085, 0.36], [-0.095, 0.41]], 0.022, '#f4c8a8', 0.5, 0.006);
-    lardons(s, b, [[0.07, 0.33, 0.012], [-0.06, 0.06, 0.012], [0.08, 0.72, 0.01]], '#f0c4ac');
+    noeud(s, -0.005, -1, 0.055, '#e89890', '#f8c0b4', 0.03);
+    noeud(s, 0.925, 1, 0.055, '#f0ac9e', '#ffd0c0', -0.02);
+    for (const y of [0.16, 0.82]) gril(s, b.surf, 0, y, 0.19, 0.55, 0.022);
+    // Fines herbes sous le boyau.
+    lardons(s, b, [[-0.07, 0.09, 0.022], [0.05, 0.23, 0.026], [-0.05, 0.3, 0.018], [0.09, 0.36, 0.02], [-0.09, 0.4, 0.016], [0.02, 0.09, 0.015], [-0.08, 0.2, 0.014], [0.06, 0.74, 0.022], [-0.05, 0.77, 0.018], [0.1, 0.55, 0.015], [-0.1, 0.62, 0.02]], '#3f7a28', 0.3);
     perles(s, b.surf, [[0.08, 0.2, 0.014]], '#d87838');
   }),
   rapide: viande({
     profil: MERGUEZ,
     id: 'merguez', name: 'Merguez', role: 'rapide', family: 'charcuterie', matter: V,
-    kind: 'long', w: 0.22, h: 0.72, color: '#a82c1a', top: '#d84e30', acc: [['casquette', '#e8c547']],
+    kind: 'long', w: 0.22, h: 0.72, color: '#ee6814', top: '#ff9a2c', acc: [['casquette', '#e8c547']],
     face: { brow: 'sournois', mouth: 'dents' }, limb: '#5a2a1e',
-    skin: '#a8301e', flesh: '#d87060', juice: '#c8482e', hp: 2,
+    skin: '#e8640f', flesh: '#f49a60', juice: '#e06a1c', hp: 2,
   }, (s) => {
     const b = bloc(s, {
       profil: MERGUEZ,
       n: 2, seg: 22, rangs: 18, bosse: (a, y) => 1 + 0.05 * Math.sin(y * 46 + a) * (1 - lisse(0.24, 0.3, y) * (1 - lisse(0.55, 0.62, y))),
-      teint: boyau('#8c1c0e', '#e2502c', '#5e1208', 0.16), lustre: 0.72,
+      teint: boyau('#dc4a08', '#ffa02c', '#b43004', 0.1), lustre: 0.75,
     });
-    noeud(s, -0.005, -1, 0.042, '#8c2414', '#b83c24', -0.04);
-    noeud(s, 0.735, 1, 0.042, '#c04028', '#e86840', 0.035);
-    for (const y of [0.1, 0.19, 0.64]) gril(s, b.surf, 0, y, 0.15, 0.55, 0.022);
-    lardons(s, b, [[-0.06, 0.15, 0.012], [0.05, 0.08, 0.01], [0.07, 0.24, 0.011], [-0.08, 0.3, 0.009], [0.08, 0.55, 0.009], [-0.02, 0.04, 0.008], [-0.07, 0.6, 0.01]], '#f2b890');
-    perles(s, b.surf, [[0.07, 0.14, 0.012]], '#ff8a30');
+    noeud(s, -0.005, -1, 0.042, '#d04a0c', '#f07018', 0.21);
+    noeud(s, 0.765, 1, 0.042, '#f07820', '#ffac44', 0.14);
+    for (const [z, y] of [[0.11, 0.1], [0.05, 0.2], [0.05, 0.64]]) gril(s, b.surf, z, y, 0.14, 0.55, 0.02);
+    lardons(s, b, [[0.02, 0.15, 0.012], [0.14, 0.08, 0.01], [0.07, 0.24, 0.011], [-0.06, 0.3, 0.009], [0.08, 0.55, 0.009], [-0.04, 0.62, 0.01]], '#a81804');
+    lardons(s, b, [[0.09, 0.14, 0.009], [-0.03, 0.22, 0.008], [0.05, 0.6, 0.008]], '#ffe0a0');
+    perles(s, b.surf, [[0.13, 0.14, 0.012]], '#ffc040');
   }),
   tireur: viande({
     profil: BOUDIN,
@@ -143,11 +145,10 @@ export const CHARCUTERIE = {
       1 + (0.035 * Math.sin(y * 17 + Math.sin(a * 2) * 2) + 0.022 * Math.sin(a * 7 + y * 9)) * (1 - 0.8 * lisse(0.5, 0.62, y) * (1 - lisse(1.15, 1.3, y)) * lisse(0.6, 0.9, Math.cos(a)));
     const b = bloc(s, {
       profil: ANDOUILLE,
-      n: 2, seg: 30, rangs: 24, bosse: plis, teint: boyau('#a8743e', '#f0cc96', '#a05a20', 0.12), lustre: 0.6,
+      n: 2, seg: 28, rangs: 18, bosse: plis, teint: boyau('#a8743e', '#f0cc96', '#a05a20', 0.12), lustre: 0.6,
     });
     for (const y of [0.165, 1.455]) {
       ficelle(s, b, y, 0.022, 0.012, 24);
-      ficelle(s, b, y + 0.04, 0.016, -0.012, 24);
     }
     noeud(s, 1.59, 1, 0.11, '#c89058', '#ecc890');
     for (const y of [0.3, 0.45, 1.27]) gril(s, b.surf, 0.02, y, 0.55, 0.45, 0.055);

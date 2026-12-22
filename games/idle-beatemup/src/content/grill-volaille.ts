@@ -3,7 +3,7 @@
 
 import {
   bloc, cordon, feuille, ficelle, fut, os, papillote, perles, trait, viande, pastille,
-  lisse, melange, rgb, bruit, fois, tube, type Bloc, type RGB, type V3, bille, chaine,
+  lisse, melange, rgb, bruit, fois, tube, nappe, type Bloc, type RGB, type V3, bille, chaine,
 } from './grill-forme';
 import type { Shape } from '../render/lowpoly';
 
@@ -29,6 +29,16 @@ function cloques(s: Shape, b: Bloc, pts: [number, number, number][], color: stri
   for (const [z, y, r] of pts) pastille(s, b.surf, z, y, r, r * 0.8, 0, c, { bombe: r * 0.45, lustre: 0.7, seg: 7 });
 }
 
+/** Plume souple : hampe courbe, barbes plates, pointe éclaircie. */
+function plume(s: Shape, a: V3, m: V3, b: V3, large: number, color: string): void {
+  const c = rgb(color);
+  const clair = rgb('#ffd8ee');
+  tube(s, [a, m, b], (t) => {
+    const k = large * Math.max(0.12, Math.sin(Math.PI * (0.1 + 0.85 * t))) * (1 - 0.18 * Math.sin(t * 16) ** 2);
+    return [k, k * 0.42];
+  }, 6, 6, (_p, _i, j) => melange(c, clair, lisse(2, 7, j)), { lustre: 0.25, plat: [0, 0.3, 1] });
+}
+
 /** Aile repliée le long d'un flanc : trois plumes-phalanges soudées, pointe grillée. */
 function aileron(s: Shape, pts: V3[], r: number, color: string, haut: string): void {
   const a = rgb(color);
@@ -37,7 +47,7 @@ function aileron(s: Shape, pts: V3[], r: number, color: string, haut: string): v
   tube(s, pts, (t) => {
     const k = r * (0.55 + 0.55 * Math.sin(Math.PI * Math.min(0.85, t * 0.8 + 0.12))) * (1 - 0.6 * lisse(0.75, 1, t)) * (1 + 0.16 * Math.sin(t * 13));
     return [k, k * 0.55];
-  }, 14, 10, (p, _i, j) => melange(melange(a, b, 0.5 + bruit(p[1] * 5, p[2] * 5) * 0.8), c, lisse(9, 15, j)), { lustre: 0.55, plat: [0, 1, 0] });
+  }, 11, 8, (p, _i, j) => melange(melange(a, b, 0.5 + bruit(p[1] * 5, p[2] * 5) * 0.8), c, lisse(9, 15, j)), { lustre: 0.55, plat: [0, 1, 0] });
 }
 
 /** Cuisse de volaille dressée : gigot bombé, manche d'os et papillote. */
@@ -49,7 +59,7 @@ function cuisse(s: Shape, de: V3, a: V3, r: number, color: string, haut: string,
   tube(s, [de, at(0.35), at(0.68)], (t) => {
     const k = r * (0.75 + 0.45 * Math.sin(Math.PI * Math.min(0.8, t * 0.75 + 0.05)) - 0.5 * lisse(0.45, 1, t));
     return [k, k * 0.92];
-  }, 8, 12, (p, _i, j) => fois(melange(c0, c1, j / 9), 1 + bruit(p[1] * 6, p[2] * 6) * 0.14), { lustre: 0.6 });
+  }, 7, 9, (p, _i, j) => fois(melange(c0, c1, j / 9), 1 + bruit(p[1] * 6, p[2] * 6) * 0.14), { lustre: 0.6 });
   os(s, [at(0.6), at(0.8), at(0.95), at(1.08)], r * 0.24);
   if (frange) papillote(s, at(0.83), d, r * 0.34, r * 0.42);
 }
@@ -127,15 +137,15 @@ export const VOLAILLE = {
     chaine(s, corps, false);
     const b = bloc(s, {
       profil: POULET,
-      n: 2, seg: 30, rangs: 14, teint: peau('#96480c', '#f0a840', '#742c06'), lustre: 0.65,
+      n: 2, seg: 24, rangs: 12, teint: peau('#96480c', '#f0a840', '#742c06'), lustre: 0.65,
       bosse: (a, y) => 1 - 0.035 * Math.exp(-((Math.sin(a / 2) * 6) ** 2)) * lisse(0.8, 0.95, y),
     });
     for (const k of [-1, 1] as const) {
       cuisse(s, [-0.1, 0.55, k * 0.5], [-0.14, 1.45, k * 0.7], 0.24, '#a04c0c', '#e89c38', true);
       aileron(s, [b.autour(k * 1.45, 0.7, -0.04), b.autour(k * 1.5, 0.45, 0.07), b.autour(k * 1.05, 0.26, 0.05), b.autour(k * 0.85, 0.3, 0.02)], 0.14, '#a8540e', '#eaa440');
     }
-    ficelle(s, b, 0.24, 0.018, 0.02, 22);
-    cloques(s, b, [[-0.3, 0.14, 0.07], [0.2, 0.1, 0.05], [0.4, 0.34, 0.05], [-0.44, 0.45, 0.045], [0.42, 0.86, 0.05], [-0.3, 0.96, 0.055]], '#b05a10');
+    ficelle(s, b, 0.24, 0.018, 0.02, 16);
+    cloques(s, b, [[-0.3, 0.14, 0.07], [0.2, 0.1, 0.05], [0.4, 0.34, 0.05], [-0.3, 0.96, 0.055]], '#b05a10');
     trait(s, b.surf, [[-0.3, 0.33], [0, 0.29], [0.3, 0.33]], 0.04, '#742c06', 0.55);
     for (const k of [-1, 1]) {
       feuille(s, [0.45, 0.98, k * 0.12], [0.36, 1.18, k * 0.34], 0.07, '#3c6a2a', '#7cac48', 0.2, 5);
@@ -183,7 +193,7 @@ export const VOLAILLE = {
   }),
   caid: viande({
     id: 'madame-magret', name: 'Madame Magret', role: 'caid', family: 'volaille', matter: V, ingredient: 'Plume de Madame Magret',
-    kind: 'slab', w: 2.0, h: 2.2, d: 0.7, color: '#8a2a24', top: '#e8d8c0', acc: [['foulard', '#e84aa0'], ['boucle', '#e2b33c']],
+    kind: 'slab', w: 2.0, h: 2.2, d: 0.7, color: '#8a2a24', top: '#e8d8c0', acc: [['boucle', '#e2b33c']],
     face: { shades: true, mouth: 'rictus' },
     limb: '#5a1e1a', skin: '#8a2a24', flesh: '#d08078', juice: SAUCE, scale: 1.2, hp: 14,
   }, (s) => {
@@ -215,20 +225,31 @@ export const VOLAILLE = {
     // Bourrelet de peau qui fait capeline.
     const pts: [number, number][] = [[-0.96, 1.42], [-0.62, 1.66], [-0.3, 1.74], [0, 1.77], [0.3, 1.74], [0.62, 1.66], [0.96, 1.42]];
     cordon(s, pts.map(([z, y]) => b.surf(z, y, 0.005)), (t) => 0.05 + 0.025 * Math.sin(Math.PI * t), '#f2e0ba', '#d8a860', 26);
-    // Plumes de scène en éventail derrière la tête, boa de duvet sur les côtés.
+    // Petit foulard noué sous le menton.
+    const rose = rgb('#e8489c');
+    nappe(s, 9, 3, (i, j) => {
+      const u = i / 4 - 1;
+      const y = 0.77 - (j / 2) * 0.24 * (1 - Math.abs(u));
+      return b.surf(u * 0.34, y + 0.025 * u * u, 0.025);
+    }, (_p, i, j) => fois(rose, 1.1 - j * 0.14 - (i % 2) * 0.12), { double: true, lustre: 0.15, dedans: (p) => [p[0] - 1, p[1], p[2]] });
+    tube(s, [-0.4, -0.15, 0.15, 0.4].map((z) => b.surf(z, 0.79, 0.035)), () => [0.042, 0.03], 8, 5, fois(rose, 0.85), { lustre: 0.15 });
+    bille(s, b.surf(-0.24, 0.76, 0.06), [0.13, 0.13, 0.15], '#d0367e', 0.2);
+    // Plumes de scène en éventail derrière la tête.
     const teintes = ['#e84aa0', '#f4f0e8', '#8a3ac0'];
     for (let i = -3; i <= 3; i++) {
       const a = i * 0.32;
-      const c = teintes[Math.abs(i) % 3];
-      feuille(s, [-0.28, 1.9, Math.sin(a) * 0.4], [-0.45, 2.0 + Math.cos(a) * 0.85, Math.sin(a) * 1.25], 0.17, c, '#fff0f8', 0.18, 7);
+      feuille(s, [-0.28, 1.9, Math.sin(a) * 0.4], [-0.45, 2.0 + Math.cos(a) * 0.85, Math.sin(a) * 1.25], 0.17, teintes[Math.abs(i) % 3], '#fff0f8', 0.18, 7);
     }
+    // Boa : longues plumes souples qui retombent en deux rangs sur les épaules.
+    const duvet = ['#e85aa8', '#c8367e', '#f07cc0', '#9a48c0'];
     for (const k of [-1, 1]) {
-      for (let i = 0; i < 9; i++) {
-        const a = k * (0.68 + i * 0.15);
-        const y = 0.86 - i * 0.012 + (i % 2) * 0.05;
-        const p = b.autour(a, y, 0.02);
-        const q = b.autour(a + k * (i % 2 ? 0.14 : -0.06), y - 0.3 - (i % 3) * 0.08, 0.14);
-        feuille(s, p, q, 0.085, i % 2 ? '#c8367e' : '#e85aa8', i % 3 ? '#ffb4da' : '#b070e0', 0.45, 4);
+      for (let i = 0; i < 20; i++) {
+        const rang = i % 2;
+        const a = k * (0.46 + i * 0.08);
+        const y = 0.98 - rang * 0.17 - i * 0.006 + Math.sin(i * 2.3) * 0.03;
+        const vers = k * (0.16 + 0.2 * Math.sin(i * 1.7));
+        const long = 0.36 + 0.12 * Math.abs(Math.sin(i * 2.9));
+        plume(s, b.autour(a, y + 0.07, 0.03), b.autour(a + vers * 0.4, y - long * 0.15, 0.3), b.autour(a + vers, y - long, 0.2 + rang * 0.06), 0.1, duvet[(i + rang * 2) % 4]);
       }
     }
     perles(s, b.surf, [[-0.72, 1.2, 0.055], [0.76, 0.66, 0.045]], '#b0481f');

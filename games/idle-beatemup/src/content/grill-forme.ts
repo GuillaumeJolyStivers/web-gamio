@@ -19,9 +19,8 @@ export const tube: typeof tubeBrut = (s, pts, rayon, segLong, segTour, teinte, o
   tubeBrut(s, pts, rayon, fin(Math.ceil(segLong * 0.7), 3), fin(Math.ceil(segTour * 0.7), 4), teinte, o);
 
 /** Petite boule ou ellipsoïde très économe (grains, maillons, têtes d'os). `d` = diamètres. */
-export function bille(s: Shape, c: V3, d: V3, color: string, lustre = 0.4, n = 7): void {
+export function bille(s: Shape, c: V3, d: V3, color: string, lustre = 0.4, n = 7, lats = [-1, -0.62, 0.05, 0.68, 1]): void {
   const k = rgb(color);
-  const lats = [-1, -0.62, 0.05, 0.68, 1];
   nappe(
     s, fin(n, 5), lats.length,
     (i, j) => {
@@ -52,10 +51,10 @@ export function chaine(s: Shape, b: Body, plat: boolean): void {
     const p = at(-1 + k / 80);
     run += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
     prev = p;
-    if (k && run < size * 0.9) continue;
+    if (k && run < size * 1.16) continue;
     run = 0;
-    const g = i++ % 2 === 0 ? 1.15 : 0.8;
-    bille(s, p, [size * g, size * g, size * g], '#e8b840', 0.85, 6);
+    const g = i++ % 2 === 0 ? 1.42 : 1.02;
+    bille(s, p, [size * g, size * g, size * g], '#e8b840', 0.85, 5, [-1, -0.45, 0.45, 1]);
   }
 }
 
@@ -186,14 +185,14 @@ export function gril(s: Shape, surf: Surface, z: number, y: number, long: number
 }
 
 /** Persillé : veine de gras sinueuse de (z0, y0) à (z1, y1). */
-export function persille(s: Shape, surf: Surface, z0: number, y0: number, z1: number, y1: number, large: number, onde = 0.04): void {
+export function persille(s: Shape, surf: Surface, z0: number, y0: number, z1: number, y1: number, large: number, onde = 0.04, color = '#f0cfb4'): void {
   const pts: [number, number][] = [];
   for (let i = 0; i <= 4; i++) {
     const u = i / 4;
     const w = i % 2 ? onde : -onde * 0.4;
     pts.push([z0 + (z1 - z0) * u - w * 0.4, y0 + (y1 - y0) * u + w]);
   }
-  trait(s, surf, pts, large, '#f0cfb4', 0.35, 0.005);
+  trait(s, surf, pts, large, color, 0.35, 0.005);
 }
 
 /** Cordon de gras (ou de peau) qui longe des points : ivoire, doré là où il a grillé. */
