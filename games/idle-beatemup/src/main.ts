@@ -393,7 +393,9 @@ function syncAdvance(): void {
   hud.advance.setAttribute('aria-pressed', String(enc.autoAdvance));
   hud.advance.title = enc.autoAdvance
     ? 'Avance de stage en stage et affronte les caïds. Cliquer pour farmer le stage actuel.'
-    : "Boucle sur le stage actuel sans affronter le caïd. Cliquer pour avancer.";
+    : enc.retrying
+      ? 'Gaspard se refait, puis retentera sa chance tout seul. Cliquer pour y retourner tout de suite.'
+      : 'Boucle sur le stage actuel sans affronter le caïd. Cliquer pour avancer.';
 }
 
 /** « Les Pelures » → « des Pelures », « La Bergerie » → « de la Bergerie »… */
@@ -406,7 +408,7 @@ enc.events = {
     hud.zone.textContent = POSTES[family.poste];
     stage.setTheme(family.poste);
     hud.stage.textContent = `Stage ${stageLabel(st)} · ${family.name}`;
-    hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : ' · farm'}`;
+    hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : enc.retrying ? ' · farm, puis revanche' : ' · farm'}`;
     hud.bossName.textContent = boss ? `${boss.name} — caïd ${ofGang(family.gang)}` : '';
   },
   onStageClear: (st) => {
@@ -425,7 +427,7 @@ enc.events = {
   },
   onFailure: (from, back) => {
     audio.failure();
-    toast(back < from ? `Repli au stage ${stageLabel(back)} · mode farm` : 'On reprend le stage · mode farm', 'bad');
+    toast(back < from ? `Repli au stage ${stageLabel(back)} · farm, puis revanche` : 'On farme un peu, puis revanche', 'bad');
     save.stage = back;
     persist();
   },
@@ -459,7 +461,7 @@ enc.events = {
     });
   },
   onAutoAdvance: (on) => {
-    save.autoAdvance = on;
+    save.autoAdvance = on || enc.retrying; // un farm imposé n'est pas un choix : on repart en avant au chargement
     syncAdvance();
   },
 };

@@ -129,8 +129,9 @@ export function enemyHpMul(stage: number, wave: number): number {
   return 1.75 ** first * 1.45 ** Math.max(0, stage - STAGES_PER_CYCLE) * (1 + 0.07 * (wave - 1));
 }
 
+/** Dégâts : ×1,32 par stage. Le tout premier est adouci pour être gagnable sans rien acheter. */
 export function enemyDmgMul(stage: number): number {
-  return 1.32 ** (stage - 1);
+  return stage === 1 ? 0.75 : 1.32 ** (stage - 1);
 }
 
 /** Points de vie de base (avant multiplicateurs) : `def.hp` × 10. */

@@ -111,7 +111,9 @@ d'un boss.
   contact au maximum, les autres tournent autour.
 - **Caïd** en 2 phases ; Big Ruta : à 50 % il s'enterre et ressurgit sous Gaspard.
 - **Échec** : KO, réplique, repli d'un stage et passage en mode farm (le stage boucle sans
-  caïd). Le bouton Avancer / Farmer bascule le mode.
+  caïd). Le bouton Avancer / Farmer bascule le mode. Après un échec, l'avance reprend
+  seule au bout de 1 à 4 tours de farm (un de plus par échec d'affilée) ; un farm choisi au
+  bouton, lui, dure jusqu'à ce qu'on reclique.
 - **Difficulté** : PV ×1,75 par stage pendant le premier passage de la région puis ×1,45,
   dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se gagne aux stats de départ ; la
   suite demande les améliorations.

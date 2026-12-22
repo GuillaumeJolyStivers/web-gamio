@@ -97,6 +97,10 @@ export class Combat {
   stage = 1;
   wave = 1;
   autoAdvance = true;
+  /** Tours de farm restants avant la revanche automatique (0 : farm choisi par le joueur, ou avance). */
+  private retryIn = 0;
+  /** Échecs d'affilée depuis le dernier caïd battu : on farme un peu plus longtemps à chaque fois. */
+  private failures = 0;
   stats: HeroStats = { ...BASE_STATS };
   heroHp = BASE_STATS.maxHp;
   chain: AttackMove[] = [...DEFAULT_CHAIN];
@@ -200,8 +204,14 @@ export class Combat {
     if (chain.length) this.chain = [...new Set(chain)];
   }
 
-  setAutoAdvance(on: boolean): void {
+  /** Farm imposé par un échec : l'avance reprendra d'elle-même. */
+  get retrying(): boolean {
+    return !this.autoAdvance && this.retryIn > 0;
+  }
+
+  setAutoAdvance(on: boolean, retryIn = 0): void {
     this.autoAdvance = on;
+    this.retryIn = retryIn;
     this.events.onAutoAdvance?.(on);
   }
 
@@ -597,6 +607,7 @@ export class Combat {
   private waveCleared(boss: boolean): void {
     if (boss) {
       const done = this.stage;
+      this.failures = 0;
       this.events.onStageClear?.(done);
       this.say(pick(LINES.stageClear));
       this.stage++;
@@ -611,6 +622,7 @@ export class Combat {
     });
     if (this.wave >= WAVES_PER_STAGE - 1 && !this.autoAdvance) {
       this.wave = 1; // farm : on boucle sur le stage sans affronter le caïd
+      if (this.retryIn > 0 && --this.retryIn === 0) this.setAutoAdvance(true); // assez farmé : revanche
     } else {
       this.wave++;
     }
@@ -709,7 +721,10 @@ export class Combat {
     const from = this.stage;
     const back = Math.max(1, this.stage - 1);
     this.events.onFailure?.(from, back);
-    this.setAutoAdvance(false);
+    this.failures++;
+    // Un farm choisi par le joueur reste un farm.
+    const chosen = !this.autoAdvance && !this.retrying;
+    this.setAutoAdvance(false, chosen ? 0 : Math.min(4, this.failures));
     this.hero.stop();
     this.startStage(back);
     this.hero.play('shrug');

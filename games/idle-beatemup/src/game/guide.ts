@@ -66,7 +66,7 @@ export const STEPS: Step[] = [
   {
     id: 'avancer', title: 'Avancer ou farmer', needs: ['bienvenue'],
     line: 'On peut avancer, ou tourner en rond pour les pourboires. J’ai fait les deux toute ma carrière.',
-    todo: '« Avancer » affronte le caïd ; « Farmer » rejoue le stage sans lui. Un échec passe en farm : touche le bouton pour repartir.',
+    todo: '« Avancer » affronte le caïd ; « Farmer » rejoue le stage sans lui. Après un échec, Gaspard farme un peu puis retente seul.',
     when: (c) => c.farming || c.runBest >= 2,
   },
   {

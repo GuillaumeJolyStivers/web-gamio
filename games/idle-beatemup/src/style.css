@@ -1052,6 +1052,8 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 @media (max-width: 600px) {
   .btn { width: 100%; }
   .guide { left: 10px; right: 10px; width: auto; top: 236px; }
+  /* Boutique fermée : sous la mêlée, au-dessus des capacités. */
+  .hud:not(:has(.shop.open)) .guide { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 170px); }
   .overlay#pause { padding: 58px 10px 10px; }
   .p-main .quip { display: none; }
 }
