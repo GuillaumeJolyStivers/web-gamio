@@ -1,0 +1,306 @@
+/* Barres de vie (héros et caïd) : voir ui/healthbar.ts. */
+
+.hud { --bar-h: 100px; }
+.hud .heropanel {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  /* S'arrête avant les capacités, centrées. */
+  width: clamp(252px, calc(50vw - 188px), 344px);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  border-radius: 10px;
+}
+
+.hpbar {
+  --face: 70px;
+  --gh: 30px;
+  --cap: 1;
+  --num: 26px;
+  --fill: var(--ok);
+  height: var(--bar-h);
+  color: var(--text);
+  line-height: 1;
+}
+.hpbar[data-state='mi'] { --fill: var(--mi); }
+.hpbar[data-state='bas'], .hpbar[data-state='ko'] { --fill: var(--bas); }
+
+.hp-box {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-columns: var(--face) minmax(0, 1fr);
+  grid-template-rows: auto var(--gh) auto;
+  align-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 0 9px 0 8px;
+  background: var(--plate);
+  border: 3px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px #1d1410, 5px 6px 0 2px rgba(10, 6, 4, 0.45);
+}
+
+/* Médaillon : cerclage d'inox. */
+.hp-face {
+  grid-row: 1 / 4;
+  position: relative;
+  width: var(--face);
+  height: var(--face);
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg, #eef2f4, #7d868d, #eef2f4, #7d868d, #eef2f4);
+  box-shadow: 0 0 0 2px #1d1410;
+}
+.hp-portrait, .hp-portrait svg { display: block; width: 100%; height: 100%; }
+.hp-portrait svg { border-radius: 50%; overflow: hidden; }
+.hpbar .p-mi, .hpbar .p-bas, .hpbar .p-ko { display: none; }
+.hpbar:not([data-state='ok']) .p-ok { display: none; }
+.hpbar[data-state='mi'] .p-mi, .hpbar[data-state='bas'] .p-bas, .hpbar[data-state='ko'] .p-ko { display: inline; }
+
+.hp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; height: 17px; }
+.hp-name { line-height: 1.3; font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-fx { display: flex; gap: 3px; flex: none; }
+.hp-fx > span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #f4ecdc;
+  color: #1d1410;
+  border: 1.5px solid #1d1410;
+  font-size: 10px;
+  font-weight: 900;
+}
+.hp-fx svg { width: 11px; height: 11px; }
+/* La place manque : les icônes seules dès que deux effets se cumulent. */
+.hp-fx:has(> :not([hidden]) ~ :not([hidden])) > span > span { display: none; }
+
+/* --- Jauge --- */
+.hp-gauge { display: flex; align-items: stretch; height: var(--gh); min-width: 0; }
+.hp-cap { flex: none; display: flex; }
+.hp-cap:empty { display: none; }
+.hp-cap svg { display: block; height: var(--gh); width: auto; zoom: var(--cap); }
+.hp-track { flex: 1; min-width: 0; display: block; padding: 3px; background: var(--rim); clip-path: var(--clip); }
+.hp-in { position: relative; display: block; height: 100%; overflow: hidden; background: var(--well); clip-path: var(--clip); }
+.hp-in i { position: absolute; inset: 0; display: block; }
+.hp-ghost { background: #ffe9a8; }
+.hp-fill {
+  background-color: var(--fill);
+  /* Reflet du métal. */
+  background-image: linear-gradient(rgba(255, 255, 255, 0.55) 0 12%, rgba(255, 255, 255, 0.18) 12% 46%, transparent 46% 66%, rgba(0, 0, 0, 0.28) 66%);
+}
+/* Critique : hachures, lisibles sans la couleur. */
+.hpbar[data-state='bas'] .hp-fill {
+  background-image: repeating-linear-gradient(-50deg, rgba(255, 255, 255, 0.5) 0 4px, transparent 4px 11px), linear-gradient(transparent 60%, rgba(0, 0, 0, 0.28));
+}
+.hp-fill::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 3px; background: #fff; }
+.hp-heal { opacity: 0; background: rgba(170, 255, 160, 0.75); }
+.hp-ticks {
+  background:
+    linear-gradient(#1d1410, #1d1410) 25% 0 / 2px 45% no-repeat,
+    linear-gradient(#1d1410, #1d1410) 50% 0 / 3px 100% no-repeat,
+    linear-gradient(#1d1410, #1d1410) 75% 0 / 2px 45% no-repeat;
+  opacity: 0.75;
+}
+
+.hp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.hp-num { display: flex; align-items: baseline; gap: 4px; font-size: var(--num); font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hp-num small { font-size: 0.66em; font-weight: 800; color: var(--sub); }
+.hp-word {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 5px 2px;
+  border-radius: 3px;
+  background: #eda621;
+  color: #1d1410;
+  white-space: nowrap;
+}
+.hp-word:empty { display: none; }
+.hpbar[data-state='bas'] .hp-word, .hpbar[data-state='ko'] .hp-word { background: #c4260f; color: #fff; }
+
+/* Alerte : cerne rouge qui bat (seule son opacité est animée). */
+.hp-alarm, .hp-hit, .hp-cure { position: absolute; inset: -3px; border-radius: 10px; pointer-events: none; opacity: 0; }
+.hp-hit { background: #ff5a3c; }
+.hp-cure { border: 4px solid #5dff6e; box-shadow: 0 0 16px 4px rgba(93, 255, 110, 0.85), inset 0 0 16px rgba(93, 255, 110, 0.7); }
+.hp-alarm { border: 4px solid #ff3b1f; box-shadow: 0 0 14px 3px rgba(255, 59, 31, 0.8), inset 0 0 14px rgba(255, 59, 31, 0.6); }
+.hpbar[data-state='mi'] .hp-alarm { border-color: #ffb21f; box-shadow: none; animation: hpBeat 1.4s ease-in-out infinite alternate; }
+.hpbar[data-state='bas'] .hp-alarm { animation: hpBeat 0.45s ease-in-out infinite alternate; }
+.hpbar[data-state='bas'] .hp-face { animation: hpHeart 0.45s ease-in-out infinite alternate; }
+.hpbar[data-state='ko'] .hp-alarm { opacity: 1; box-shadow: none; }
+.hpbar[data-state='ko'] .hp-portrait { filter: grayscale(1); }
+.hpbar[data-state='ko'] .hp-word { font-size: 16px; }
+@keyframes hpBeat { from { opacity: 0.1; } to { opacity: 1; } }
+@keyframes hpHeart { to { transform: scale(1.07); } }
+
+/* --- Habillage : ticket de commande --- */
+.hpbar[data-skin='ticket'] .hp-box {
+  border: 0;
+  border-radius: 1px;
+  border-top: 7px solid var(--tomato);
+  background: repeating-linear-gradient(transparent 0 15px, rgba(29, 20, 16, 0.08) 15px 16px), var(--plate);
+  box-shadow: 0 0 0 2px #1d1410, 5px 6px 0 2px rgba(10, 6, 4, 0.45);
+}
+.hpbar[data-skin='ticket'] :is(.hp-alarm, .hp-hit, .hp-cure) { inset: -7px 0 0; border-radius: 1px; }
+.hpbar[data-skin='ticket'] .hp-face { padding: 0; border-radius: 3px; background: #1d1410; box-shadow: 0 0 0 2px #1d1410; transform: rotate(-4deg); }
+.hpbar[data-skin='ticket'] .hp-portrait svg { border-radius: 3px; }
+.hpbar[data-skin='ticket'][data-state='bas'] .hp-face { animation: none; }
+.hpbar[data-skin='ticket'] .hp-head { border-bottom: 2px dashed #1d1410; height: 19px; padding-bottom: 2px; }
+.hpbar[data-skin='ticket'] .hp-name, .hpbar[data-skin='ticket'] .hp-num { font-family: 'Courier New', 'Liberation Mono', monospace; }
+.hpbar[data-skin='ticket'] .hp-fill {
+  background-image: repeating-linear-gradient(90deg, transparent 0 9px, var(--well) 9px 12px);
+}
+.hpbar[data-skin='ticket'][data-state='bas'] .hp-fill {
+  background-image: repeating-linear-gradient(-50deg, rgba(255, 255, 255, 0.55) 0 4px, transparent 4px 10px), repeating-linear-gradient(90deg, transparent 0 9px, var(--well) 9px 12px);
+}
+.hpbar[data-skin='ticket'] .hp-ghost { background: #f08a72; }
+
+/* --- Habillage : casserole en cuivre --- */
+.hpbar[data-skin='cuivre'] .hp-box {
+  border-width: 4px;
+  border-radius: 14px 14px 30px 30px;
+  background:
+    radial-gradient(circle at 9px 9px, #ffd2a3 0 2.5px, transparent 3px),
+    radial-gradient(circle at calc(100% - 9px) 9px, #ffd2a3 0 2.5px, transparent 3px),
+    var(--plate);
+}
+.hpbar[data-skin='cuivre'] :is(.hp-alarm, .hp-hit, .hp-cure) { inset: -4px; border-radius: 14px 14px 30px 30px; }
+.hpbar[data-skin='cuivre'] .hp-face { background: conic-gradient(from 30deg, #ffd2a3, #8a4a22, #ffd2a3, #8a4a22, #ffd2a3); }
+.hpbar[data-skin='cuivre'] .hp-name { color: #ffc690; }
+/* Bouillon : des bulles et une surface claire. */
+.hpbar[data-skin='cuivre'] .hp-fill {
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.75) 0 2px, transparent 2.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.5) 0 3px, transparent 3.6px),
+    linear-gradient(rgba(255, 255, 255, 0.45) 0 18%, transparent 18% 60%, rgba(0, 0, 0, 0.22));
+  background-size: 23px 17px, 37px 29px, 100% 100%;
+  background-position: 3px 5px, 17px 3px, 0 0;
+}
+.hpbar[data-skin='cuivre'][data-state='bas'] .hp-fill {
+  background-image: repeating-linear-gradient(-50deg, rgba(255, 255, 255, 0.5) 0 4px, transparent 4px 11px);
+  background-size: auto;
+}
+
+/* --- Caïd --- */
+.hud .bossbar {
+  width: min(460px, 50vw);
+  padding: 5px 8px 7px;
+  background: #241d1a;
+  color: #f4ecdc;
+  border: 3px solid #f4ecdc;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px #1d1410, 4px 5px 0 2px rgba(10, 6, 4, 0.45);
+  text-shadow: none;
+  line-height: 1.15;
+}
+.bb-gauge { display: flex; align-items: center; margin-top: 4px; height: 24px; }
+.bb-cap { flex: none; display: flex; margin-right: -2px; }
+.bb-cap svg { display: block; height: 26px; width: auto; }
+.bb-track { position: relative; flex: 1; height: 22px; border: 2px solid #dfe5e9; border-radius: 0 11px 11px 0; background: #4a5056; overflow: hidden; }
+.bb-track > i { position: absolute; inset: 0; }
+.bb-ghost { background: #ffe9a8; }
+.bb-fill { background: linear-gradient(rgba(255, 255, 255, 0.45) 0 14%, transparent 14% 62%, rgba(0, 0, 0, 0.3) 62%), #e2571f; }
+.bb-fill::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 3px; background: #fff; }
+.bb-marks i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #1d1410; }
+/* Palier : losange plein tant qu'il reste à franchir, creux ensuite. */
+.bb-marks i::after { content: ''; position: absolute; left: -3px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; transform: rotate(45deg); background: #ffd34d; border: 1.5px solid #1d1410; box-sizing: border-box; }
+.bb-marks i.done::after { background: #241d1a; border-color: #ffd34d; }
+.bb-num { position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 13px; letter-spacing: 0; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+
+/* --- Fenêtre étroite (ou basse) sur grand écran : capacités à gauche, au-dessus --- */
+@media (min-width: 601px) and (max-width: 1000px) and (min-height: 521px) {
+  .hud { --bar-h: 76px; }
+  .hud .heropanel { width: 300px; }
+  .hpbar { --face: 54px; --gh: 24px; --num: 20px; }
+  .hp-box { gap: 2px 8px; }
+  .hud .abilities { bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--bar-h) + 12px); }
+}
+
+/* --- Portrait --- */
+@media (max-width: 600px) {
+  .hud { --bar-h: 68px; }
+  .hud:has(.hpbar + .hpbar) { --bars: 2; }
+  .hud .heropanel { width: min(344px, calc(100vw - 20px)); left: 10px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); }
+  .hpbar { --face: 50px; --gh: 22px; --num: 19px; }
+  .hp-box { gap: 1px 8px; }
+  .hud .bossbar { padding: 2px 5px 4px; border-width: 2px; }
+  .bb-gauge { height: 15px; margin-top: 2px; }
+  .bb-cap svg { height: 17px; }
+  .bb-track { height: 15px; border-width: 1.5px; }
+  .bb-num { font-size: 10px; right: 6px; }
+  .bb-marks i::after { width: 7px; height: 7px; margin-top: -3.5px; left: -2px; }
+  .hud .abilities { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px + var(--bar-h) * var(--bars, 1) + 10px); }
+  .hud:not(:has(.shop.open)) .guide { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 130px + var(--bar-h) * var(--bars, 1)); }
+
+  /* Tiroir ouvert : barre compacte à gauche des capacités, pour ne pas cacher la mêlée. */
+  /* La fiche d'aide se pose au-dessus, sauf si elle montre un bouton de la colonne. */
+  .hud:has(.shop.open):not(:has(.left-col .guide-hl)) .guide { top: auto; bottom: calc(48vh + var(--bar-h) + 18px); }
+  .hud:has(.shop.open) { --bar-h: 58px; }
+  .hud:has(.shop.open) .heropanel { left: 6px; width: calc(100vw - 250px); bottom: calc(48vh + 6px); }
+  .hud:has(.shop.open) .abilities { right: 6px; bottom: calc(48vh + 6px); gap: 3px; }
+  .hud:has(.shop.open) .ability { width: 42px; height: 42px; }
+  .hud:has(.shop.open) .ab-auto { width: 42px; height: 42px; margin-bottom: 0; }
+  .hud:has(.shop.open) .hpbar { --face: 30px; --gh: 16px; --num: 14px; }
+  .hud:has(.shop.open) .hp-box { grid-template-columns: var(--face) minmax(0, 1fr); grid-template-rows: 30px var(--gh); gap: 2px 4px; padding: 0 3px; border-width: 2px; }
+  .hud:has(.shop.open) .hp-face { grid-row: 1; padding: 2px; }
+  .hud:has(.shop.open) .hp-head { display: none; }
+  .hud:has(.shop.open) .hp-gauge { grid-row: 2; grid-column: 1 / -1; }
+  .hud:has(.shop.open) .hp-cap { display: none; }
+  .hud:has(.shop.open) .hp-foot { grid-row: 1; grid-column: 2; align-self: center; }
+  .hud:has(.shop.open) .hp-num { flex-direction: column; align-items: flex-start; gap: 0; }
+  .hud:has(.shop.open) .hp-word { display: none; }
+  /* Plus de place pour le mot : un « ! » sur le portrait. */
+  .hud:has(.shop.open) .hpbar:is([data-state='mi'], [data-state='bas']) .hp-face::after {
+    content: '!';
+    position: absolute;
+    right: -3px;
+    bottom: -2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--bas);
+    color: #fff;
+    border: 1.5px solid #fff;
+    font: 900 11px/11px sans-serif;
+    text-align: center;
+  }
+}
+
+/* --- Téléphone en paysage : la barre dans le coin, les capacités au-dessus --- */
+@media (max-height: 520px) and (min-width: 601px) {
+  .hud { --bar-h: 58px; }
+  .hud .heropanel { width: 172px; bottom: max(8px, env(safe-area-inset-bottom)); }
+  .hpbar { --face: 40px; --gh: 17px; --num: 17px; }
+  .hpbar.long { --num: 14px; }
+  .hp-box { gap: 1px 5px; padding: 0 5px; border-width: 2px; }
+  .hp-head { display: none; }
+  .hp-box { grid-template-rows: auto var(--gh); }
+  .hp-face { grid-row: 1 / 3; }
+  .hp-foot { grid-row: 1; grid-column: 2; }
+  .hp-gauge { grid-row: 2; grid-column: 2; }
+  .hp-cap { display: none; }
+  .hp-word { display: none; }
+  .hud .abilities { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px); }
+}
+
+@media (max-height: 520px) and (min-width: 601px), (max-width: 600px) {
+  .hud:has(.shop.open) .hpbar[data-state='ko'] .hp-word,
+  .hpbar[data-state='ko'] .hp-word { font-size: 13px; }
+}
+@media (max-height: 520px) and (min-width: 601px) {
+  .hpbar[data-state='ko'] .hp-word { display: inline-block; position: absolute; right: 6px; bottom: 6px; }
+}
+@media (max-width: 600px) {
+  .hud:has(.shop.open) .hpbar[data-state='ko'] .hp-word { display: inline-block; position: absolute; right: 4px; bottom: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hpbar * { animation: none !important; }
+  .hpbar:is([data-state='mi'], [data-state='bas']) .hp-alarm { opacity: 1; }
+}
