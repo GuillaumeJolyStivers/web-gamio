@@ -182,7 +182,7 @@ export class Voile {
 export function empreintes(s: Shape, v: Voile): void {
   const cases = new Map<string, [number, number, number, number]>();
   s.peindre((x, y, z) => {
-    if (y > 0.34 || z > 2.12) return;
+    if (y > 0.12 || z > 2.12) return;
     const k = `${Math.floor(x / 1.1)}:${z < -1 ? 0 : 1}`;
     const b = cases.get(k);
     if (!b) cases.set(k, [x, x, z, z]);

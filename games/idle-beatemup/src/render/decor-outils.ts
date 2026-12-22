@@ -174,7 +174,7 @@ export function tour(s: Shape, p: V3, profil: [number, number, string][], seg: n
 }
 
 /** Tige ronde de `a` à `b` (barres, anses, poignées, fils). */
-export function tube(s: Shape, a: V3, b: V3, r: number, color: string, lustre = 0.6, seg = 6): void {
+export function tube(s: Shape, a: V3, b: V3, r: number, color: string, lustre = 0.6, seg = 5): void {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const dz = b[2] - a[2];
@@ -205,11 +205,11 @@ export function veine(tons: RGB[], long: number, travers: number): RGB {
  */
 export function plateau(s: Shape, x0: number, x1: number, y: number, z0: number, z1: number, h: number, o: OptsBois): void {
   const tons = o.tons.map(rgb);
-  const nx = div((x1 - x0) * 3.5, 3) + 1;
+  const nx = div((x1 - x0) * 2.2, 3) + 1;
   // Profil en travers : [y, z, éclat] du bas du chant jusqu'au fond du dessus.
   const c = Math.min(0.035, h / 3);
   const prof: [number, number, number][] = [[y - h, z0 + c, 0.5], [y - h + c, z0, 0.74], [y - c, z0, 0.9], [y, z0 + c, 1.32]];
-  const nz = div((z1 - z0) * 7, 3);
+  const nz = div((z1 - z0) * 5, 3);
   for (let k = 1; k <= nz; k++) prof.push([y, z0 + c + ((z1 - z0 - c) * k) / nz, 1.04 - 0.16 * (k / nz)]);
   const lame = o.lame ?? 1.7;
   nappe(
@@ -228,8 +228,8 @@ export function plateau(s: Shape, x0: number, x1: number, y: number, z0: number,
 /** Pan de bois vertical face à la salle, fil horizontal (lambris, caissons). */
 export function lambris(s: Shape, x0: number, x1: number, y0: number, y1: number, z: number, o: OptsBois): void {
   const tons = o.tons.map(rgb);
-  const nx = div((x1 - x0) * 2.5, 2) + 1;
-  const ny = div((y1 - y0) * 8, 3) + 1;
+  const nx = div((x1 - x0) * 2, 2) + 1;
+  const ny = div((y1 - y0) * 6, 3) + 1;
   nappe(
     s, nx, ny,
     (i, j) => [x0 + ((x1 - x0) * i) / (nx - 1), y0 + ((y1 - y0) * j) / (ny - 1), z],
@@ -245,7 +245,7 @@ export function lambris(s: Shape, x0: number, x1: number, y0: number, y1: number
 export function facade(s: Shape, x: number, y: number, w: number, h: number, z: number, color: string, lustre = 0.35): void {
   const base = rgb(color);
   // Anneaux successifs : [retrait, profondeur].
-  const an: [number, number][] = [[0, 0], [0.01, -0.035], [0.075, -0.035], [0.115, 0.004], [0.14, 0.004], [0.19, -0.028]];
+  const an: [number, number][] = [[0, 0], [0.01, -0.035], [0.075, -0.035], [0.115, 0.004], [0.18, -0.028]];
   const coins = (k: number): V3[] => {
     const [r, dz] = an[k];
     const hw = w / 2 - Math.min(r, w / 2 - 0.02);
@@ -254,7 +254,7 @@ export function facade(s: Shape, x: number, y: number, w: number, h: number, z: 
   };
   const f: Face[] = [];
   // Éclat par côté (bas, droite, haut, gauche), selon que le biseau monte ou descend.
-  const eclat = [0.62, 0.84, 1.3, 1.08];
+  const eclat = [0.72, 0.9, 1.2, 1.05];
   for (let k = 0; k < an.length - 1; k++) {
     const a = coins(k);
     const b = coins(k + 1);
@@ -337,10 +337,10 @@ export function drape(s: Shape, x: number, y: number, z: number, w: number, h: n
   for (let b = 0; b < bandes; b++) {
     const c = rgb(o.colors[b % o.colors.length]);
     nappe(
-      s, par + 1, 6,
+      s, par + 1, 5,
       (i, j) => {
         const u = (b + i / par) / bandes;
-        const v = j / 5;
+        const v = j / 4;
         const pli = Math.sin(u * o.plis * Math.PI * 2);
         const bas = o.feston ? Math.abs(Math.sin(u * bandes * Math.PI)) * o.feston * (v === 1 ? 1 : 0) : 0;
         return [
@@ -351,7 +351,7 @@ export function drape(s: Shape, x: number, y: number, z: number, w: number, h: n
       },
       (_p, i, j) => {
         const pli = Math.sin(((b + i / par) / bandes) * o.plis * Math.PI * 2);
-        return fois(c, (0.93 - pli * 0.17) * (1.06 - 0.16 * (j / 5)));
+        return fois(c, (0.93 - pli * 0.17) * (1.06 - 0.16 * (j / 4)));
       },
       { dedans: (p) => [p[0], p[1], p[2] + 1], double: true },
     );

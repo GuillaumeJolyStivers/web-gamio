@@ -123,7 +123,6 @@ export class Stage {
     this.addVignette();
     for (let i = 0; i < SEG_COUNT; i++) this.segments.push(this.buildSegment(i));
     this.setTheme(0);
-    (globalThis as unknown as { __stage: Stage }).__stage = this; // MESURE-TEMP
   }
 
   /** Vignette légère : une couche CSS au-dessus du canevas, coût nul pour le rendu. */

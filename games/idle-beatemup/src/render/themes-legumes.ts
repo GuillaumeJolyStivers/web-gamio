@@ -8,9 +8,14 @@ import {
 import type { Shape, V3 } from './lowpoly';
 import type { Deco, Theme } from './themes';
 
-const BOIS = ['#b47c46', '#8e5a30', '#d29c60'];
+const BOIS = ['#a87648', '#8c5c36', '#bc8c58'];
 const BOIS_FONCE = ['#70472a', '#553320', '#87592f'];
 const LAITON = '#c99a4a';
+
+/** Petite boule de laiton ou de fruit (32 triangles, contre 80 pour `ball`). */
+function boule(s: Shape, x: number, y: number, z: number, r: number, color: string, lustre = 0.6, scale?: V3): void {
+  tour(s, [x, y - r, z], [[0.002, 0, color], [r * 0.95, r * 0.55, color], [r * 0.8, r * 1.55, color], [0.002, r * 2, color]], 6, { lustre, scale });
+}
 
 // --- Légumes sculptés -----------------------------------------------------------------
 
@@ -22,9 +27,9 @@ const carotte: Legume = (s, x, y, z, k) => {
   const rot: V3 = [Math.PI / 2 - 0.25, a, 0];
   const dir: V3 = [Math.sin(a), 0.25, Math.cos(a)];
   const pied: V3 = [x - dir[0] * 0.17, y - 0.02, z - dir[2] * 0.17];
-  tour(s, pied, [[0.006, 0, '#c8581a'], [0.035, 0.06, '#e2701e'], [0.05, 0.14, '#d8661a'], [0.064, 0.26, '#f0872a'], [0.058, 0.31, '#f59a3c'], [0.008, 0.33, '#8a7a2a']], 7, { rot, lustre: 0.3 });
+  tour(s, pied, [[0.006, 0, '#c8581a'], [0.048, 0.13, '#d8661a'], [0.063, 0.29, '#f59236'], [0.008, 0.33, '#8a7a2a']], 6, { rot, lustre: 0.3 });
   const t: V3 = [pied[0] + dir[0] * 0.32, pied[1] + dir[1] * 0.32, pied[2] + dir[2] * 0.32];
-  for (const e of [-1, 0, 1]) feuille(s, t, [t[0] + e * 0.09, t[1] + 0.13 - Math.abs(e) * 0.03, t[2] + 0.07], 0.035, '#4f8a2c');
+  for (const e of [-1, 1]) feuille(s, t, [t[0] + e * 0.09, t[1] + 0.13 - Math.abs(e) * 0.03, t[2] + 0.07], 0.035, '#4f8a2c');
 };
 
 /** Feuille : fuseau plat de `a` à `b`. */
@@ -32,36 +37,36 @@ function feuille(s: Shape, a: V3, b: V3, r: number, color: string): void {
   const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const l = Math.hypot(...d);
   const rot: V3 = [Math.atan2(Math.hypot(d[0], d[2]), d[1]), Math.atan2(d[0], d[2]), 0];
-  tour(s, a, [[0.004, 0, color], [r, l * 0.55, color], [0.003, l, color]], 5, { rot, lustre: 0.2, scale: [1, 1, 0.45] });
+  tour(s, a, [[0.004, 0, color], [r, l * 0.55, color], [0.003, l, color]], 4, { rot, lustre: 0.2, scale: [1, 1, 0.45] });
 }
 
 const tomate: Legume = (s, x, y, z) => {
-  tour(s, [x, y - 0.075, z], [[0.02, 0.012, '#8c1c12'], [0.085, 0.02, '#a82416'], [0.112, 0.08, '#d23420'], [0.098, 0.14, '#e8502c'], [0.05, 0.16, '#f0663a'], [0.008, 0.148, '#8a3a14']], 10, { lustre: 0.75, cotes: [5, 0.07] });
-  for (let k = 0; k < 3; k++) feuille(s, [x, y + 0.078, z], [x + Math.cos(k * 2.1) * 0.07, y + 0.09, z + Math.sin(k * 2.1) * 0.07], 0.018, '#3f7a26');
+  tour(s, [x, y - 0.075, z], [[0.03, 0.012, '#8c1c12'], [0.11, 0.07, '#c82e1c'], [0.085, 0.15, '#ee5c34'], [0.008, 0.148, '#8a3a14']], 10, { lustre: 0.75, cotes: [5, 0.07] });
+  feuille(s, [x - 0.05, y + 0.082, z], [x + 0.06, y + 0.1, z - 0.02], 0.022, '#3f7a26');
 };
 
 const chou: Legume = (s, x, y, z) => {
-  tour(s, [x, y - 0.1, z], [[0.05, 0, '#5c8a34'], [0.15, 0.06, '#6fa03c'], [0.155, 0.14, '#86b84a'], [0.1, 0.19, '#a8d060'], [0.012, 0.17, '#c4e07c']], 14, { lustre: 0.2, cotes: [7, 0.16] });
-  tour(s, [x, y + 0.02, z], [[0.085, 0, '#98c454'], [0.075, 0.07, '#b4d870'], [0.008, 0.1, '#d0e890']], 9, { lustre: 0.2, cotes: [5, 0.14] });
+  tour(s, [x, y - 0.1, z], [[0.06, 0, '#5c8a34'], [0.157, 0.1, '#7cb044'], [0.1, 0.19, '#a8d060'], [0.012, 0.17, '#c4e07c']], 10, { lustre: 0.2, cotes: [5, 0.16] });
+  tour(s, [x, y + 0.02, z], [[0.085, 0, '#98c454'], [0.07, 0.075, '#bcdc78'], [0.008, 0.1, '#d0e890']], 6, { lustre: 0.2 });
 };
 
 const aubergine: Legume = (s, x, y, z, k) => {
   const rot: V3 = [Math.PI / 2 - 0.2, bruit(k, 9) - 0.5, 0];
   const p: V3 = [x, y, z - 0.15];
-  tour(s, p, [[0.008, 0, '#2c0c34'], [0.078, 0.04, '#43124e'], [0.082, 0.12, '#5a1c66'], [0.052, 0.22, '#4a1656'], [0.04, 0.27, '#3a1040']], 9, { rot, lustre: 0.8 });
-  tour(s, p, [[0.046, 0.25, '#4f7a2a'], [0.022, 0.3, '#5f8a32'], [0.01, 0.34, '#6a7a34']], 6, { rot, lustre: 0.15 });
+  tour(s, p, [[0.008, 0, '#2c0c34'], [0.082, 0.09, '#561a62'], [0.05, 0.22, '#4a1656'], [0.04, 0.27, '#3a1040']], 7, { rot, lustre: 0.8 });
+  tour(s, p, [[0.046, 0.25, '#4f7a2a'], [0.01, 0.34, '#6a7a34']], 5, { rot, lustre: 0.15 });
 };
 
 const radis: Legume = (s, x, y, z, k) => {
-  for (const [dx, dz] of [[-0.06, -0.02], [0.06, 0.01], [0, 0.07]]) {
-    tour(s, [x + dx, y - 0.07, z + dz], [[0.004, 0, '#f4ece0'], [0.035, 0.035, '#f0dcd8'], [0.058, 0.08, '#d42a52'], [0.04, 0.125, '#b01c42'], [0.006, 0.14, '#5a2a20']], 7, { lustre: 0.55 });
-    feuille(s, [x + dx, y + 0.065, z + dz], [x + dx + (bruit(k + dx * 40, 1) - 0.5) * 0.14, y + 0.18, z + dz + 0.03], 0.03, '#4c8c2c');
+  for (const [dx, dz] of [[-0.06, -0.02], [0.06, 0.03]]) {
+    tour(s, [x + dx, y - 0.07, z + dz], [[0.004, 0, '#f4ece0'], [0.059, 0.075, '#d42a52'], [0.04, 0.125, '#b01c42'], [0.006, 0.14, '#5a2a20']], 6, { lustre: 0.55 });
+    feuille(s, [x + dx, y + 0.065, z + dz], [x + dx + (bruit(k + dx * 40, 1) - 0.5) * 0.14, y + 0.18, z + dz + 0.03], 0.035, '#4c8c2c');
   }
 };
 
 const courge: Legume = (s, x, y, z) => {
-  tour(s, [x, y - 0.1, z], [[0.03, 0.012, '#8a4208'], [0.13, 0.03, '#b85c0c'], [0.172, 0.1, '#e07e18'], [0.135, 0.18, '#f29a2c'], [0.04, 0.185, '#c87018']], 16, { lustre: 0.45, cotes: [8, 0.14] });
-  tour(s, [x, y + 0.08, z], [[0.032, 0, '#5a6a24'], [0.02, 0.06, '#74842e'], [0.026, 0.09, '#8a7a3a']], 5, { rot: [0.25, 0, -0.2] });
+  tour(s, [x, y - 0.1, z], [[0.03, 0.012, '#8a4208'], [0.17, 0.09, '#d87416'], [0.135, 0.18, '#f29a2c'], [0.04, 0.185, '#c87018']], 12, { lustre: 0.45, cotes: [6, 0.14] });
+  tour(s, [x, y + 0.08, z], [[0.032, 0, '#5a6a24'], [0.026, 0.09, '#8a7a3a']], 5, { rot: [0.25, 0, -0.2] });
 };
 
 const poireau: Legume = (s, x, y, z, k) => {
@@ -73,18 +78,18 @@ const poireau: Legume = (s, x, y, z, k) => {
 const LEGUMES: Legume[] = [carotte, tomate, chou, aubergine, radis, courge];
 
 /** Cagette en lattes remplie d'une variété. */
-function cagette(s: Shape, x: number, y: number, z: number, seed: number, w = 0.86): void {
+function cagette(s: Shape, x: number, y: number, z: number, seed: number, w = 0.86, n = w > 0.7 ? 3 : 2): void {
   const d = 0.5;
-  bloc(s, [x, y + 0.025, z], w, 0.05, d, { color: '#8a6034' });
-  for (const [sy, c] of [[0.085, '#b4844c'], [0.2, '#c49458']] as const) {
-    bloc(s, [x, y + sy, z - d / 2], w, 0.082, 0.035, { color: c, c: 0.012 });
-    for (const k of [-1, 1]) bloc(s, [x + (k * w) / 2, y + sy, z], 0.035, 0.082, d, { color: '#9c7040', c: 0.012 });
+  for (const [sy, c] of [[0.08, '#ac7c46'], [0.2, '#c08e54']] as const) {
+    panneau(s, x, y + sy, z - d / 2, w, 0.085, teinte(c, 0.82), teinte(c, 1.12), 0.15);
   }
-  for (const k of [-1, 1]) bloc(s, [x + k * (w / 2 - 0.02), y + 0.14, z - d / 2 - 0.012], 0.06, 0.28, 0.035, { color: '#8a6236', c: 0.01 });
+  for (const k of [-1, 1]) {
+    bloc(s, [x + (k * w) / 2, y + 0.13, z], 0.035, 0.24, d, { color: '#946a3c', c: 0.012 });
+    panneau(s, x + k * (w / 2 - 0.02), y + 0.14, z - d / 2 - 0.012, 0.06, 0.28, teinte('#6c4a28'), teinte('#94693a'));
+  }
   // Fond sombre sous les légumes : la cagette a du creux.
   panneau(s, x, y + 0.15, z + d / 2, w, 0.24, teinte('#3c2414'));
   const sorte = LEGUMES[seed % LEGUMES.length];
-  const n = w > 0.7 ? 3 : 2;
   for (let r = 0; r < 2; r++)
     for (let k = 0; k < n - r; k++) {
       const id = seed * 7 + r * 3 + k;
@@ -97,9 +102,9 @@ function cagette(s: Shape, x: number, y: number, z: number, seed: number, w = 0.
 
 /** Pot en terre cuite et sa touffe d'aromates. */
 function aromate(s: Shape, x: number, y: number, z: number, seed: number): void {
-  tour(s, [x, y, z], [[0.085, 0, '#8a3c22'], [0.12, 0.17, '#b8603a'], [0.14, 0.18, '#d07848'], [0.14, 0.225, '#c46c40'], [0.1, 0.22, '#3a2214']], 10, { lustre: 0.25 });
+  tour(s, [x, y, z], [[0.085, 0, '#8a3c22'], [0.12, 0.17, '#b8603a'], [0.14, 0.2, '#d07848'], [0.1, 0.22, '#3a2214']], 8, { lustre: 0.25 });
   const vert = ['#5c9434', '#6ea83e', '#4a7e30'][seed % 3];
-  const n = div(9, 5);
+  const n = div(5, 4);
   for (let k = 0; k < n; k++) {
     const a = k * 2.4 + seed;
     const r = 0.05 + bruit(k, seed) * 0.11;
@@ -112,7 +117,7 @@ function aromate(s: Shape, x: number, y: number, z: number, seed: number): void 
 function casserole(s: Shape, x: number, y: number, r: number): void {
   tube(s, [x, 0, 0], [x, -0.1, 0], 0.012, '#8a8e94');
   tube(s, [x, -0.09, -0.02], [x, -y + r * 0.95, -0.02], 0.026, LAITON, 0.8);
-  tour(s, [x, -y, 0.06], [[r * 1.1, 0, '#f0b078'], [r, 0.025, '#a85828'], [r * 0.96, 0.14, '#c8743a'], [r * 0.86, 0.17, '#e89a5c'], [r * 0.6, 0.175, '#b86430'], [r * 0.28, 0.176, '#d88448'], [0.004, 0.177, '#e89a5c']], 14, { rot: [-Math.PI / 2, 0, 0], lustre: 0.82 });
+  tour(s, [x, -y, 0.06], [[r * 1.1, 0, '#f0b078'], [r, 0.025, '#a85828'], [r * 0.96, 0.14, '#c8743a'], [r * 0.86, 0.17, '#e89a5c'], [r * 0.6, 0.175, '#b86430'], [r * 0.28, 0.176, '#d88448'], [0.004, 0.177, '#e89a5c']], 12, { rot: [-Math.PI / 2, 0, 0], lustre: 0.82 });
 }
 
 /** Barre à casseroles qui balance. */
@@ -126,8 +131,8 @@ function casseroles(d: Deco, x: number, y: number, w: number): void {
 }
 
 function bocal(s: Shape, x: number, y: number, z: number, h: number, contenu: string): void {
-  tour(s, [x, y, z], [[0.1, 0, contenu], [0.135, 0.03, contenu], [0.135, h * 0.7, contenu], [0.11, h * 0.82, '#cfe0d8'], [0.09, h * 0.88, '#b8ccc4']], 10, { lustre: 0.7 });
-  tour(s, [x, y + h * 0.88, z], [[0.1, 0, '#8a5a30'], [0.098, h * 0.12, '#c08a50'], [0.004, h * 0.14, '#c89458']], 8, { lustre: 0.25 });
+  tour(s, [x, y, z], [[0.11, 0, contenu], [0.135, h * 0.7, contenu], [0.09, h * 0.88, '#c4d8d0']], 8, { lustre: 0.7 });
+  tour(s, [x, y + h * 0.88, z], [[0.1, 0, '#8a5a30'], [0.098, h * 0.12, '#c08a50'], [0.004, h * 0.14, '#c89458']], 6, { lustre: 0.25 });
   panneau(s, x, y + h * 0.38, z - 0.137, 0.13, 0.09, teinte('#e8dcc0'));
 }
 
@@ -145,24 +150,24 @@ function etagere(s: Shape, x: number, y: number, w: number, seed: number): void 
 
 /** Torchon à rayures plié sur sa barre, devant une façade. */
 function torchon(s: Shape, x: number, y: number, z: number): void {
-  tube(s, [x - 0.26, y, z], [x + 0.26, y, z], 0.018, LAITON, 0.8);
-  drape(s, x, y + 0.02, z - 0.035, 0.38, 0.46, { plis: 2, amp: 0.028, colors: ['#e8e0cc', '#b8463a', '#e8e0cc', '#e8e0cc', '#b8463a', '#e8e0cc'], rayures: 6 });
+  tube(s, [x - 0.32, y, z], [x + 0.32, y, z], 0.02, '#dcb060', 0.85);
+  drape(s, x, y + 0.025, z - 0.045, 0.46, 0.58, { plis: 2, amp: 0.04, colors: ['#d8ceb4', '#d8ceb4', '#a84438', '#d8ceb4', '#a84438', '#d8ceb4', '#d8ceb4'], rayures: 7, fronce: 0.22 });
 }
 
 /** Sac de toile ouvert, plis et pommes de terre. */
 function sac(s: Shape, x: number, y: number, z: number, h: number): void {
   tour(s, [x, y, z], [[h * 0.42, 0, '#8c6c42'], [h * 0.52, h * 0.22, '#b09060'], [h * 0.46, h * 0.6, '#c4a672'], [h * 0.36, h * 0.82, '#a88a58'], [h * 0.46, h * 0.86, '#d8bc88'], [h * 0.38, h * 0.95, '#c0a270'], [h * 0.3, h * 0.84, '#4a3418']], 14, { cotes: [7, 0.09] });
-  for (let k = 0; k < 5; k++) {
-    const a = k * 1.3;
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.9;
     const r = k ? h * 0.18 : 0;
-    s.ball(h * 0.24, { color: '#9a6a34', top: '#d0a868', pos: [x + Math.cos(a) * r, y + h * (k ? 0.86 : 0.94), z + Math.sin(a) * r], scale: [1.2, 0.85, 1] });
+    tour(s, [x + Math.cos(a) * r, y + h * (k ? 0.79 : 0.86), z + Math.sin(a) * r], [[0.004, 0, '#8a5c2c'], [h * 0.14, h * 0.1, '#b8884c'], [0.004, h * 0.2, '#d8b070']], 6);
   }
 }
 
 /** Panier rond tressé. */
 function panier(s: Shape, x: number, y: number, z: number, r: number, seed: number): void {
   tour(s, [x, y, z], [[r * 0.72, 0, '#6a4420'], [r * 0.9, r * 0.22, '#a87840'], [r * 0.8, r * 0.3, '#7a5028'], [r, r * 0.55, '#b88a4c'], [r * 1.06, r * 0.62, '#d0a460'], [r * 0.86, r * 0.6, '#4a2c14']], 16, { cotes: [16, 0.06], lustre: 0.2 });
-  for (let k = 0; k < 4; k++) LEGUMES[seed % LEGUMES.length](s, x + Math.cos(k * 1.7) * r * 0.45, y + r * 0.72 + (k === 3 ? 0.08 : 0), z + Math.sin(k * 1.7) * r * 0.35, seed + k);
+  for (let k = 0; k < 3; k++) LEGUMES[seed % LEGUMES.length](s, x + Math.cos(k * 1.7) * r * 0.45, y + r * 0.72 + (k === 2 ? 0.08 : 0), z + Math.sin(k * 1.7) * r * 0.35, seed + k);
 }
 
 // --- Murs et meubles ------------------------------------------------------------------
@@ -177,18 +182,20 @@ function mur(s: Shape, sources: [number, number, number][]): void {
     // Nuages de badigeon (périodiques sur le segment).
     const n = bruit(Math.sin((x / 8) * Math.PI * 2) * 3 + 5, y * 1.4) - 0.5;
     c = [c[0] + n * 0.07, c[1] + n * 0.065, c[2] + n * 0.05];
-    for (const [sx, sy, r] of sources) c = melange(c, clair, Math.max(0, 1 - Math.hypot(x - sx, (y - sy) * 1.2) / r) * 0.55);
+    // Halos éteints aux bords du segment : pas de couture visible.
+    const bord = Math.min(1, Math.min(x, 8 - x) / 1.3);
+    for (const [sx, sy, r] of sources) c = melange(c, clair, Math.max(0, 1 - Math.hypot(x - sx, (y - sy) * 1.2) / r) * 0.55 * bord);
     return c;
-  }, 0.36);
+  }, 0.7);
   // Poutre et ses consoles.
   lambris(s, 0, 8, 4.34, 4.62, 3.2, { tons: BOIS_FONCE });
-  plateau(s, 0, 8, 4.66, 3.14, MUR, 0.06, { tons: BOIS });
+  bloc(s, [4, 4.64, 3.26], 8, 0.07, 0.24, { color: '#9c6c40', top: '#bc8c58', lustre: 0.3 });
   bloc(s, [0.12, 4.22, 3.28], 0.22, 0.26, 0.18, { color: '#5c3a22' });
 }
 
 /** Crédence en carreaux vert bouteille et sa cimaise. */
 function credence(s: Shape, x0: number, x1: number): void {
-  carreaux(s, x0, x1, 1.02, 2.1, MUR - 0.02, { tw: 0.36, th: 0.18, colors: ['#4c7862', '#578870', '#426a58', '#5e8c70'], joint: '#a89c80', quinconce: true, lustre: 0.55 });
+  carreaux(s, x0, x1, 1.02, 2.1, MUR - 0.02, { tw: 0.4, th: 0.18, colors: ['#4c7862', '#578870', '#426a58', '#5e8c70'], joint: '#a89c80', quinconce: true, lustre: 0.55 });
   bloc(s, [(x0 + x1) / 2, 2.14, 3.32], x1 - x0, 0.09, 0.12, { color: '#8e5a30', top: '#c08a50', lustre: 0.3 });
 }
 
@@ -196,17 +203,17 @@ function credence(s: Shape, x0: number, x1: number): void {
 function meuble(d: Deco, x0: number, x1: number): void {
   const s = d.s;
   const w = x1 - x0;
-  lambris(s, x0, x1, 0.12, 0.92, 2.27, { tons: BOIS_FONCE });
+  lambris(s, x0, x1, 0.12, 0.92, 2.27, { tons: ['#5a3c2a', '#4a3022', '#66442e'] });
   bloc(s, [(x0 + x1) / 2, 0.065, 2.36], w, 0.13, 0.1, { color: '#2e1c14' });
   const n = Math.max(1, Math.round(w / 1.55));
   const pas = w / n;
   for (let k = 0; k < n; k++) {
     const x = x0 + (k + 0.5) * pas;
     // Tiroir en haut, porte en dessous.
-    facade(s, x, 0.775, pas - 0.2, 0.21, 2.235, '#99653a');
-    facade(s, x, 0.385, pas - 0.2, 0.5, 2.235, '#8c5a34');
+    facade(s, x, 0.775, pas - 0.2, 0.21, 2.235, '#765038', 0.25);
+    facade(s, x, 0.385, pas - 0.2, 0.5, 2.235, '#6e4a34', 0.25);
     tube(s, [x - 0.17, 0.78, 2.15], [x + 0.17, 0.78, 2.15], 0.022, LAITON, 0.82);
-    s.ball(0.075, { color: LAITON, top: '#f0d088', pos: [x + (pas - 0.45) / 2, 0.47, 2.18] });
+    boule(s, x + (pas - 0.45) / 2, 0.47, 2.18, 0.04, '#dcb060', 0.85);
     // Montant entre deux portes.
     bloc(s, [x0 + k * pas + 0.05, 0.52, 2.22], 0.09, 0.8, 0.07, { color: '#64401f' });
   }
@@ -237,7 +244,7 @@ function bouquets(d: Deco, x: number, y: number): void {
       const px = (b - 1) * 0.43;
       const vert = ['#6c8a44', '#8a8a50', '#5c7a48'][b];
       tube(s, [px, 0, 0], [px, -0.2, 0], 0.01, '#c8b080');
-      for (let k = 0; k < div(7, 4); k++) feuille(s, [px, -0.17, 0], [px + Math.sin(k * 2.2 + b) * 0.16, -0.55 - bruit(k, b) * 0.2, Math.cos(k * 2.2) * 0.07], 0.045, k % 3 ? vert : '#a0a860');
+      for (let k = 0; k < div(5, 3); k++) feuille(s, [px, -0.17, 0], [px + Math.sin(k * 2.2 + b) * 0.16, -0.55 - bruit(k, b) * 0.2, Math.cos(k * 2.2) * 0.07], 0.045, k % 3 ? vert : '#a0a860');
       s.cyl(0.05, 0.06, 0.06, 6, { color: '#b8463a', pos: [px, -0.2, 0], shade: 0 });
     }
   });
@@ -253,22 +260,22 @@ function etal(d: Deco, seg: number): void {
   // Deux montants tournés et l'auvent rayé en toile.
   for (const k of [-1, 1]) {
     tube(s, [x + k * 2.25, 1.04, 2.95], [x + k * 2.25, 3.55, 2.95], 0.055, '#6a4426', 0.3);
-    s.ball(0.17, { color: LAITON, top: '#f0d088', pos: [x + k * 2.25, 3.62, 2.95] });
+    boule(s, x + k * 2.25, 3.62, 2.95, 0.085, '#dcb060', 0.85);
   }
-  drape(s, x, 3.82, 2.45, 4.8, 0.5, { plis: 12, amp: 0.06, colors: ['#b8402e', '#e4d8bc'], rayures: 12, feston: 0.19, pente: 0.75 });
+  drape(s, x, 3.82, 2.45, 4.8, 0.5, { plis: 6, amp: 0.05, colors: ['#b8402e', '#e4d8bc'], rayures: 12, feston: 0.19, pente: 0.75 });
   tube(s, [x - 2.45, 3.32, 2.44], [x + 2.45, 3.32, 2.44], 0.022, '#5a3a22', 0.3);
   // Gradins de cagettes.
-  plateau(s, x - 2.1, x + 2.1, 1.66, 2.86, MUR - 0.02, 0.09, { tons: BOIS_FONCE });
+  bloc(s, [x, 1.61, 3.11], 4.2, 0.1, 0.5, { color: '#62422a', top: '#80583a', lustre: 0.25 });
   for (const k of [-1, 0, 1]) bloc(s, [x + k * 2.0, 1.34, 3.1], 0.1, 0.56, 0.4, { color: '#5c3a20' });
   for (let k = 0; k < 4; k++) cagette(s, x - 1.53 + k * 1.02, 1.04, 2.45, seg + k);
-  for (let k = 0; k < 4; k++) cagette(s, x - 1.5 + k * 1.0, 1.66, 3.08, seg + k + 3, 0.82);
+  for (let k = 0; k < 4; k++) cagette(s, x - 1.5 + k * 1.0, 1.66, 3.08, seg + k + 3, 0.82, 2);
   // Ardoises de l'étal : un trait de craie et un dessin, aucun texte.
   for (const k of [-1, 1]) {
     const px = x + k * 0.98;
     bloc(s, [px, 2.62, 3.3], 0.6, 0.42, 0.05, { color: '#8a5a30' });
     panneau(s, px, 2.62, 3.268, 0.51, 0.33, teinte('#24342c'), teinte('#33463c'));
     for (let j = 0; j < 2; j++) panneau(s, px - 0.04 + j * 0.03, 2.56 - j * 0.08, 3.262, 0.32 - j * 0.1, 0.025, teinte('#d8dccc'));
-    s.ball(0.11, { color: k < 0 ? '#e8884a' : '#d85a50', pos: [px, 2.7, 3.27], scale: [1, 1, 0.1] });
+    boule(s, px, 2.7, 3.265, 0.055, k < 0 ? '#e8884a' : '#d85a50', 0, [1, 1, 0.2]);
   }
   // Côtés : panier à gauche, bouquets et aromates à droite.
   panier(s, 0.75, 1.04, 2.6, 0.38, seg + 2);
@@ -356,17 +363,18 @@ function chambreFroide(d: Deco, seg: number): void {
   panneau(s, x, 1.62, 3.3, 2.36, 3.24, teinte('#2c343c'));
   brosse(s, x - 1.12, x + 1.12, 0.08, 3.2, 3.22, '#a4b0ba');
   for (const y of [0.42, 2.9]) bloc(s, [x, y, 3.19], 2.1, 0.05, 0.03, { color: '#c4ced6', lustre: 0.75, c: 0.012 });
-  for (let k = 0; k < 6; k++) for (const e of [-1, 1]) s.ball(0.055, { color: '#dce4ea', pos: [x + e * 1.02, 0.25 + k * 0.56, 3.2] });
+  for (let k = 0; k < 6; k++) for (const e of [-1, 1]) bloc(s, [x + e * 1.02, 0.25 + k * 0.56, 3.2], 0.05, 0.05, 0.03, { color: '#dce4ea', lustre: 0.8, c: 0.015 });
   for (const y of [0.75, 2.5]) bloc(s, [x - 1.02, y, 3.16], 0.34, 0.14, 0.07, { color: '#6a747e', lustre: 0.75 });
   // Poignée à levier.
   bloc(s, [x + 0.82, 1.55, 3.16], 0.18, 0.5, 0.06, { color: '#5c6670', lustre: 0.75 });
   tube(s, [x + 0.82, 1.68, 3.08], [x + 0.5, 1.3, 3.04], 0.04, '#dce4ea', 0.85, 8);
-  s.ball(0.11, { color: '#c8d0d8', pos: [x + 0.82, 1.69, 3.09] });
+  boule(s, x + 0.82, 1.69, 3.09, 0.055, '#c8d0d8', 0.85);
   // Hublot givré.
   tour(s, [x, 2.34, 3.22], [[0.43, 0, '#6a747e'], [0.42, 0.07, '#d0d8e0'], [0.35, 0.09, '#8a949e'], [0.31, 0.03, '#3a444c']], 20, { rot: [-Math.PI / 2, 0, 0], lustre: 0.8 });
   d.g.cyl(0.02, 0.63, 0.63, 18, { color: '#8cc4dc', top: '#d4f0fa', pos: [x, 2.34, 3.185], rot: [Math.PI / 2, 0, 0], shade: 0 });
   for (const [dx, h] of [[-0.12, 0.34], [0.03, 0.2]]) panneau(d.g, x + dx, 2.36, 3.17, 0.05, h, teinte('#f0fbff'));
-  for (const k of [-0.55, 0.5]) d.steam(x + k, 0.12, 2.75, 0.75);
+  // Froid qui s'échappe : une lueur bleutée sous la porte.
+  d.lueur(x, 2.45, 1.25, 0.75, '#bfe6ff', 0.3);
   d.ombre(x, 3.0, 1.45, 0.55, 0.4);
   // Ardoise des arrivages : légumes à la craie.
   const ax = 1.55;
@@ -379,8 +387,8 @@ function chambreFroide(d: Deco, seg: number): void {
     for (let j = 0; j <= k; j++) panneau(s, ax + 0.62 + j * 0.07, y, 3.265, 0.025, 0.14, teinte(craie));
   }
   tube(s, [ax - 0.64, 3.24, 3.262], [ax - 0.5, 3.4, 3.262], 0.022, '#f0a060', 0);
-  s.ball(0.17, { color: '#d86058', pos: [ax - 0.57, 2.97, 3.27], scale: [1, 0.95, 0.12] });
-  s.ball(0.18, { color: '#8cb860', pos: [ax - 0.57, 2.66, 3.27], scale: [1.1, 0.85, 0.12] });
+  boule(s, ax - 0.57, 2.97, 3.265, 0.085, '#d86058', 0, [1, 1, 0.2]);
+  boule(s, ax - 0.57, 2.66, 3.265, 0.085, '#8cb860', 0, [1.15, 0.9, 0.2]);
   // Sous l'ardoise : marmite qui fume et légumes.
   tour(s, [1.0, 1.04, 2.65], [[0.27, 0, '#8a4420'], [0.34, 0.06, '#b86834'], [0.34, 0.42, '#d88a50'], [0.37, 0.45, '#f0ac70'], [0.32, 0.44, '#6a3418']], 16, { lustre: 0.82 });
   for (const k of [-1, 1]) tube(s, [1 + k * 0.33, 1.38, 2.65], [1 + k * 0.45, 1.38, 2.65], 0.03, LAITON, 0.8);
@@ -399,12 +407,12 @@ function chambreFroide(d: Deco, seg: number): void {
 }
 
 export const legumes: Theme = {
-  floor: ['#d6c2a0', '#a6503c', '#7a6252'],
+  floor: ['#c4ad8c', '#955040', '#76604e'],
   wall: ['#b9a178', '#8f7a60', '#6a5a48'],
   wallTile: 8,
   bg: '#1d1410',
   flatWall: false,
-  ambiance: { brume: '#5c4636', desat: 0.12, fondu: 0.07, haut: 0.45, sol: 0.84 },
+  ambiance: { brume: '#5c4636', desat: 0.12, fondu: 0.07, haut: 0.45, sol: 0.82 },
   build(d, i) {
     mur(d.s, [
       [[4, 3.4, 2.6], [7.1, 3.4, 1.2]],

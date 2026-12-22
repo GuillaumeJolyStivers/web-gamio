@@ -28,7 +28,7 @@
 // 5. SOL : `floor` = [case A, case B, joint] donne le carrelage commun (decor-textures :
 //    carreaux de 0,5 m, usure, reflets, contraste adouci). Autre motif : `floorMap`
 //    (+ `floorSize`). Contact du comptoir, dégradé de profondeur et ombres sous les
-//    objets posés (y < 0,34) sont automatiques ; `d.ombre` pour le reste, `d.lueur` pour
+//    objets posés au sol sont automatiques ; `d.ombre` pour le reste, `d.lueur` pour
 //    la lumière d'une fenêtre ou d'une lampe.
 // 6. VIE : `d.move(mouvement, pivot, (s, g) => …)` (modeler autour du pivot),
 //    `d.steam(x, y, z)`. Un `move` = un appel de dessin : 3 au plus par segment.
