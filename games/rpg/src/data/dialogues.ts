@@ -188,12 +188,42 @@ export const DIALOGUES: Record<string, Dialogue> = {
           { text: 'Au revoir.', next: 'bye' },
         ],
       },
-      vend: { lines: ['Potions, talismans, bricoles qui brillent… Mais ma carriole est restée de l’autre côté de la brume.', 'Revenez plus tard !'], next: 'menu' },
+      vend: {
+        lines: ['Ma carriole est restée de l’autre côté de la brume… mais ma besace, elle, me suit partout.'],
+        action: 'shop:orrin',
+      },
       loin: {
         lines: ['Je suivais la route quand la brume s’est refermée derrière moi.', 'Depuis, j’attends qu’elle se lasse. Elle ne se lasse jamais.'],
         next: 'menu',
       },
       bye: { lines: ['Gardez votre lanterne allumée !'] },
+    },
+  },
+
+  tobiel: {
+    who: 'tobiel',
+    start: [['tobiel_met', 'again'], [null, 'first']],
+    nodes: {
+      first: {
+        lines: ['Bienvenue à l’Échoppe de la Mèche ! Fioles, lames, robes : tout ce qu’il faut pour sortir du village et, surtout, y revenir.'],
+        set: { tobiel_met: true },
+        next: 'menu',
+      },
+      again: { lines: ['Ah, revoilà mon meilleur client. Qu’est-ce qu’il vous faut ?'], next: 'menu' },
+      menu: {
+        lines: [],
+        choices: [
+          { text: 'Voir la marchandise.', next: 'ouvre' },
+          { text: 'Des nouvelles ?', next: 'nouvelles' },
+          { text: 'Au revoir.', next: 'bye' },
+        ],
+      },
+      ouvre: { lines: ['Faites votre choix.'], action: 'shop:echoppe' },
+      nouvelles: {
+        lines: ['Orrin, le marchand ambulant, est coincé à la Lisière. Il garde ses plus belles pièces au fond de sa besace.', 'On dit que le cercle de pierres l’empêche de repartir…'],
+        next: 'menu',
+      },
+      bye: { lines: ['Revenez entier !'] },
     },
   },
 

@@ -35,6 +35,11 @@ export const SPEAKERS: Record<string, Speaker> = {
     voice: 130,
     spec: { skin: '#c98f6c', hair: '#3a2a20', hairStyle: 'short', top: '#4a5a7a', bottom: '#3a3a50', boots: '#2e2638', accent: '#c9a24a', robe: true, seed: 24 },
   },
+  tobiel: {
+    name: 'Maître Tobiel',
+    voice: 160,
+    spec: { skin: '#e8b48c', hair: '#8a5a34', hairStyle: 'short', top: '#a8473f', bottom: '#4b3a2e', boots: '#3a2a22', accent: '#d8a63a', seed: 26 },
+  },
   orrin: {
     name: 'Orrin',
     voice: 190,

@@ -8,6 +8,8 @@ import { newParty, party } from '../game/party';
 import { flipped } from '../gfx/monsters';
 import { Foe } from '../world/foe';
 import { BattleState, type Surprise } from './battle';
+import { PartyMenuState } from './partymenu';
+import { ShopState } from './shop';
 import { charSheet, type Dir, drawChar } from '../gfx/characters';
 import { drawWindow, PAL } from '../gfx/draw';
 import { drawText, fitScale, wrap } from '../gfx/font';
@@ -150,7 +152,14 @@ export class WorldState extends State {
   };
 
   /** Effets de jeu déclenchés par les dialogues. */
+  private afterDialogue: (() => void) | null = null;
+
   private onAction = (name: string): void => {
+    if (name.startsWith('shop:')) {
+      const id = name.slice(5);
+      this.afterDialogue = () => this.c.game.push(new ShopState(this.c, id));
+      return;
+    }
     if (name === 'repos') {
       party.restore();
       audio.sfx('heal');
@@ -172,6 +181,9 @@ export class WorldState extends State {
         () => {
           if (npc) npc.talking = false;
           onEnd?.();
+          const after = this.afterDialogue;
+          this.afterDialogue = null;
+          after?.();
         },
         this.tickAmbient,
         this.onAction,
@@ -240,8 +252,9 @@ export class WorldState extends State {
       return;
     }
     if (inp.pressed('menu')) {
-      audio.sfx('denied');
-      this.showToast('Le menu du groupe arrivera avec les héros (étape 5).');
+      inp.consume('menu');
+      this.c.game.push(new PartyMenuState(this.c));
+      return;
     }
     if (DEBUG && inp.pressed('confirm') && inp.isDown('cancel')) {
       this.gameOver();
@@ -318,9 +331,15 @@ export class WorldState extends State {
     const fx = this.x + (this.facing === 'left' ? -REACH : this.facing === 'right' ? REACH : 0);
     const fy = this.y - 4 + (this.facing === 'up' ? -REACH : this.facing === 'down' ? REACH * 0.7 : 0);
     let best: { d: number; f: Focus } | null = null;
+    // par-dessus un comptoir : si la tuile devant est bloquée, on porte la voix plus loin
+    const dx = this.facing === 'left' ? -1 : this.facing === 'right' ? 1 : 0;
+    const dy = this.facing === 'up' ? -1 : this.facing === 'down' ? 1 : 0;
+    const overCounter = this.map.isSolid(Math.floor((this.x + dx * 28) / TILE), Math.floor((this.y - 4 + dy * 28) / TILE));
     for (const n of this.npcs) {
       const d = Math.hypot(fx - n.x, fy - (n.y - 4));
-      if (d < 22 && (!best || d < best.d)) best = { d, f: { kind: 'npc', npc: n } };
+      const d2 = overCounter ? Math.hypot(fx + dx * TILE - n.x, fy + dy * TILE - (n.y - 4)) : Infinity;
+      const dd = Math.min(d, d2);
+      if (dd < 22 && (!best || dd < best.d)) best = { d: dd, f: { kind: 'npc', npc: n } };
     }
     for (const f of this.foes) {
       if (!f.def.boss) continue;

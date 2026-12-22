@@ -74,7 +74,7 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
    PNJ, système de dialogue avec portraits et choix.
 4. ✅ **Combat** : écran de combat par rounds, actions (attaque, compétence, objet,
    défense, fuite), IA ennemie simple, éléments, altérations, récompenses.
-5. **Progression** : 4 classes, XP/niveaux, arbre de compétences, passifs, inventaire,
+5. ✅ **Progression** : 4 classes, XP/niveaux, arbre de compétences, passifs, inventaire,
    équipement, boutiques.
 6. **Sauvegardes** : emplacements, sauvegarde auto, reprise après game over.
 7. **Audio** : synthé chiptune et bruitages, lecteur MIDI (parseur `.mid` maison),
@@ -127,3 +127,15 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
 - Équilibrage vérifié par simulation (300 combats par groupe) : combats courants en ~3 rounds,
   Gardien moussu au niveau 3 ≈ 50 % de victoires en attaque simple, ~100 % en jouant bien.
 - Test : `node tests/battle.mjs http://localhost:4173/jeu/ <dossier>`.
+
+## Progression (étape 5)
+
+- Arbres de compétences (`src/data/trees.ts`) : 10 nœuds par classe sur une grille 3×4
+  (compétences, passifs, bonus de statistiques), 1 point par niveau, prérequis et niveau minimal.
+- Passifs (`src/data/passives.ts`) : 1 emplacement, 2 au niveau 4, 3 au niveau 8.
+- Équipement (`src/data/equipment.ts`) : arme propre à la classe, armure, 2 talismans ;
+  effets : élément d'arme, saignement, immunités, bonus de soin.
+- Boutiques (`src/data/shops.ts`) : l'Échoppe de la Mèche (maison au toit vert, Maître Tobiel)
+  et la besace d'Orrin (pièces rares après la victoire sur le Gardien).
+- Menu du groupe : Tab / M / I, bouton Y de la manette ou ≡ sur mobile (`src/states/partymenu.ts`).
+- Test : `node tests/progression.mjs http://localhost:4173/jeu/ <dossier>`.

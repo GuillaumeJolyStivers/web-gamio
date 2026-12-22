@@ -1,5 +1,5 @@
 import type { MapDef } from '../map';
-import { MAISON_BRUNELLE, MAISON_ODON } from './interiors';
+import { ECHOPPE, MAISON_BRUNELLE, MAISON_ODON } from './interiors';
 import { LISIERE } from './lisiere';
 import { VIEILLE_MECHE } from './vieillemeche';
 
@@ -9,6 +9,7 @@ export const MAPS: Record<string, MapDef> = {
   [LISIERE.id]: LISIERE,
   [MAISON_BRUNELLE.id]: MAISON_BRUNELLE,
   [MAISON_ODON.id]: MAISON_ODON,
+  [ECHOPPE.id]: ECHOPPE,
 };
 
 export const START_MAP = VIEILLE_MECHE.id;

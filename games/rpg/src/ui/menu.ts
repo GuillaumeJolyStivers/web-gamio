@@ -17,6 +17,8 @@ export interface MenuLayout {
   /** Ancre : coordonnées du centre si 'center'. */
   anchor?: 'topleft' | 'center';
   minW?: number;
+  /** Hauteur maximale : au-delà, la liste défile (flèches ▲ ▼). */
+  maxH?: number;
   window?: boolean;
 }
 
@@ -32,6 +34,10 @@ export class Menu {
   /** Zones gauche/droite pour ajuster les réglages au toucher. */
   private adjustRects: Array<{ l: { x: number; y: number; w: number; h: number }; r: { x: number; y: number; w: number; h: number } } | null> = [];
   private flash = 0;
+  /** Premier élément visible (listes qui défilent). */
+  scroll = 0;
+  /** Nombre d'éléments visibles au dernier rendu. */
+  visible = 0;
 
   constructor(
     private c: Ctx,
@@ -148,7 +154,14 @@ export class Menu {
     const labels = this.items.map((i) => this.label(i));
     const textW = Math.max(...labels.map((l) => measure(l, s)));
     const w = Math.max(layout.minW ?? 0, textW + padX * 2 + cursorW);
-    const h = labels.length * lineH + padY * 2 - (lineH - CAP_H * s) + 2 * s;
+    // défilement : on garde l'élément choisi dans la fenêtre visible
+    const fit = layout.maxH ? Math.max(1, Math.floor((layout.maxH - padY * 2 + (lineH - CAP_H * s) - 2 * s) / lineH)) : labels.length;
+    const vis = Math.min(labels.length, fit);
+    if (this.index < this.scroll) this.scroll = this.index;
+    if (this.index >= this.scroll + vis) this.scroll = this.index - vis + 1;
+    this.scroll = Math.max(0, Math.min(this.scroll, labels.length - vis));
+    this.visible = vis;
+    const h = vis * lineH + padY * 2 - (lineH - CAP_H * s) + 2 * s;
     const x = Math.round(layout.anchor === 'center' ? layout.x - w / 2 : layout.x);
     const y = Math.round(layout.anchor === 'center' ? layout.y - h / 2 : layout.y);
     if (measureOnly) return { x, y, w, h };
@@ -156,7 +169,13 @@ export class Menu {
     this.rects = [];
     this.adjustRects = [];
     labels.forEach((label, i) => {
-      const ty = y + padY + i * lineH + s;
+      const k = i - this.scroll;
+      if (k < 0 || k >= vis) {
+        this.rects.push({ x: 0, y: 0, w: 0, h: 0 });
+        this.adjustRects.push(null);
+        return;
+      }
+      const ty = y + padY + k * lineH + s;
       const disabled = this.isDisabled(this.items[i]);
       const sel = i === this.index;
       if (sel) {
@@ -176,6 +195,8 @@ export class Menu {
         this.items[i].onAdjust ? { l: { x, y: row.y, w: w / 2, h: lineH }, r: { x: x + w / 2, y: row.y, w: w / 2, h: lineH } } : null,
       );
     });
+    if (this.scroll > 0) drawText(ctx, '▲', x + w - 10 * s, y + 3 * s, { scale: s, color: PAL.gold });
+    if (this.scroll + vis < labels.length) drawText(ctx, '▼', x + w - 10 * s, y + h - 9 * s, { scale: s, color: PAL.gold });
     return { x, y, w, h };
   }
 }

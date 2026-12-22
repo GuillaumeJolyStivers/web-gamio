@@ -11,7 +11,7 @@ export const VIEILLE_MECHE: MapDef = {
   houses: {
     A: { w: 4, h: 3, roof: '#a8473f', wall: '#e2d3b4', timber: '#5c3b26', door: 'center', chimney: true, seed: 11, interior: 'maison_brunelle' },
     B: { w: 5, h: 3, roof: '#3f6b9c', wall: '#d9ccb6', timber: '#4f3624', door: 'left', chimney: true, seed: 12, interior: 'maison_odon' },
-    C: { w: 4, h: 3, roof: '#6f8c3e', wall: '#e8dcc0', timber: '#6b4630', door: 'center', chimney: false, seed: 13 },
+    C: { w: 4, h: 3, roof: '#6f8c3e', wall: '#e8dcc0', timber: '#6b4630', door: 'center', chimney: false, seed: 13, interior: 'echoppe' },
     D: { w: 3, h: 3, roof: '#8a5a9c', wall: '#dfd0b0', timber: '#5a3a2a', door: 'center', chimney: true, seed: 14 },
   },
   signs: {

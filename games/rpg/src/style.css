@@ -47,4 +47,4 @@ html, body {
 .tsys { position: static; width: 44px; height: 44px; font-size: 16px; border-radius: 10px; }
 
 /* En combat, tout se fait en touchant les menus et les cibles : pas de croix ni de boutons. */
-body.in-battle #touch { display: none !important; }
+body.in-battle #touch, body.in-menu #touch { display: none !important; }

@@ -1,6 +1,6 @@
 import { type EnemyDef, ENEMIES } from '../data/enemies';
 import { type Element, ITEMS, SKILLS, type SkillDef, STATUSES, type StatusId, type TargetKind } from '../data/skills';
-import type { Hero, Party } from '../game/party';
+import type { CombatMods, Hero, Party } from '../game/party';
 
 /**
  * Moteur de combat au tour par tour, sans affichage.
@@ -28,6 +28,7 @@ export interface Combatant {
   defending: boolean;
   hero?: Hero;
   enemy?: EnemyDef;
+  mods: CombatMods;
   /** Emplacement dans la formation. */
   slot: number;
 }
@@ -49,6 +50,13 @@ export type BattleEvent =
   | { t: 'text'; text: string }
   | { t: 'flee'; ok: boolean };
 
+const NO_MODS = (): CombatMods => ({ counter: 0, dmgTaken: 1, healMult: 1, mpRegen: 0, elemMult: 1, costMult: 1, statusResist: 0, immune: new Set() });
+
+/** Coût réel d'une compétence (passif Esprit calme). */
+export function skillCost(c: Combatant, base: number): number {
+  return Math.max(0, Math.round(base * c.mods.costMult));
+}
+
 export function rand(): number {
   return Math.random();
 }
@@ -68,7 +76,7 @@ export class Battle {
       return {
         key: h.id, side: 'hero', name: h.name, hp: h.hp, maxHp: s.hp, mp: h.mp, maxMp: s.mp,
         atk: s.atk, def: s.def, mag: s.mag, res: s.res, spd: s.spd, crit: h.crit, weak: [], resist: [],
-        status: new Map(h.status), defending: false, hero: h, slot: i,
+        status: new Map(h.status), defending: false, hero: h, slot: i, mods: h.mods(),
       } satisfies Combatant;
     });
     const counts = new Map<string, number>();
@@ -82,7 +90,7 @@ export class Battle {
       return {
         key: `${id}${i}`, side: 'enemy', name: e.name + suffix, hp: e.hp, maxHp: e.hp, mp: 0, maxMp: 0,
         atk: e.atk, def: e.def, mag: e.mag, res: e.res, spd: e.spd, crit: 0.05, weak: e.weak, resist: e.resist,
-        status: new Map(), defending: false, enemy: e, slot: i,
+        status: new Map(), defending: false, enemy: e, slot: i, mods: NO_MODS(),
       } satisfies Combatant;
     });
   }
@@ -133,8 +141,10 @@ export class Battle {
     return v;
   }
 
-  private damage(actor: Combatant, target: Combatant, sk: { kind: string; power?: number; element?: Element }, out: BattleEvent[]): void {
+  private damage(actor: Combatant, target: Combatant, sk: { kind: string; power?: number; element?: Element; id?: string }, out: BattleEvent[], canCounter = true): void {
     const phys = sk.kind === 'phys';
+    // l'arme élémentaire teinte les attaques simples
+    if (sk.id === 'attaque' && actor.mods.weaponElement) sk = { ...sk, element: actor.mods.weaponElement };
     const a = phys ? this.effStat(actor, 'atk') : actor.mag;
     const d = phys ? this.effStat(target, 'def') : target.res;
     let dmg = (sk.power ?? 1) * a * 1.5 * (50 / (50 + d * 2.2)) * (0.9 + rand() * 0.2);
@@ -143,6 +153,8 @@ export class Battle {
     const resist = !!el && target.resist.includes(el);
     if (weak) dmg *= 1.6;
     if (resist) dmg *= 0.5;
+    if (el) dmg *= actor.mods.elemMult;
+    dmg *= target.mods.dmgTaken;
     const crit = phys && rand() < actor.crit;
     if (crit) dmg *= 1.6;
     if (target.defending) dmg *= 0.5;
@@ -163,7 +175,21 @@ export class Battle {
       target.status.delete('gel');
       out.push({ t: 'status', target, status: 'gel', on: false });
     }
-    if (target.hp <= 0) this.ko(target, out);
+    if (target.hp <= 0) {
+      this.ko(target, out);
+      return;
+    }
+    // arme à effet (saignement…)
+    if (sk.id === 'attaque' && actor.mods.onHit) this.inflict(target, actor.mods.onHit.status, actor.mods.onHit.chance, out);
+    // riposte
+    if (phys && canCounter && actor.hp > 0 && target.mods.counter && rand() < target.mods.counter && !this.skipping(target)) {
+      out.push({ t: 'text', text: `${target.name} riposte !` });
+      this.damage(target, actor, { kind: 'phys', power: 0.8 }, out, false);
+    }
+  }
+
+  private skipping(c: Combatant): boolean {
+    return [...c.status.keys()].some((id) => STATUSES[id as StatusId].skip);
   }
 
   private ko(target: Combatant, out: BattleEvent[]): void {
@@ -175,7 +201,9 @@ export class Battle {
   private inflict(target: Combatant, id: StatusId, chance: number, out: BattleEvent[]): void {
     if (target.hp <= 0) return;
     const boss = target.enemy?.boss;
-    const c = boss && STATUSES[id].skip ? chance * 0.4 : chance;
+    let c = boss && STATUSES[id].skip ? chance * 0.4 : chance;
+    if (target.mods.immune.has(id)) c = 0;
+    if (!STATUSES[id].buff) c *= 1 - target.mods.statusResist;
     if (rand() >= c) return;
     target.status.set(id, STATUSES[id].turns);
     out.push({ t: 'status', target, status: id, on: true });
@@ -210,7 +238,12 @@ export class Battle {
       if (!this.party.useItem(it.id)) return out;
       out.push({ t: 'act', actor, label: it.name, fx: it.damage ? it.damage.element : 'item', targets: act.targets });
       for (const tg of this.retarget(actor, it.target, act.targets)) {
-        if (it.heal) out.push(this.heal(tg, it.heal));
+        if (it.heal && tg.hp > 0) out.push(this.heal(tg, it.heal));
+        if (it.mp && tg.hp > 0) {
+          const real = Math.min(it.mp, tg.maxMp - tg.mp);
+          tg.mp += real;
+          out.push({ t: 'heal', target: tg, amount: real, mp: true });
+        }
         if (it.cure) this.cure(tg, out);
         if (it.revive && tg.hp <= 0) this.revive(tg, it.revive, out);
         if (it.damage) {
@@ -229,11 +262,12 @@ export class Battle {
     }
 
     const sk = SKILLS[act.skill];
-    if (actor.mp < sk.cost) {
+    const cost = skillCost(actor, sk.cost);
+    if (actor.mp < cost) {
       out.push({ t: 'text', text: `${actor.name} n'a plus assez de Lueur.` });
       return out;
     }
-    actor.mp -= sk.cost;
+    actor.mp -= cost;
     const targets = this.retarget(actor, sk.target, act.targets);
     const fx = sk.kind === 'heal' || sk.kind === 'cure' || sk.kind === 'revive' ? 'soin' : sk.kind === 'buff' ? 'buff' : (sk.element ?? 'phys');
     out.push({ t: 'act', actor, label: sk.id === 'attaque' ? '' : sk.name, fx, targets });
@@ -254,16 +288,16 @@ export class Battle {
     switch (sk.kind) {
       case 'phys':
       case 'mag':
-        for (let h = 0; h < (sk.hits ?? 1); h++) if (tg.hp > 0) this.damage(actor, tg, sk, out);
+        for (let h = 0; h < (sk.hits ?? 1); h++) if (tg.hp > 0 && actor.hp > 0) this.damage(actor, tg, sk, out);
         if (sk.status && tg.hp > 0) this.inflict(tg, sk.status.id, sk.status.chance, out);
         break;
       case 'heal': {
-        const amount = sk.selfHeal ? Math.round(tg.maxHp * sk.selfHeal) : Math.round((sk.power ?? 1) * actor.mag * 1.6 + 12);
+        const amount = sk.selfHeal ? Math.round(tg.maxHp * sk.selfHeal) : Math.round(((sk.power ?? 1) * actor.mag * 1.6 + 12) * actor.mods.healMult);
         out.push(this.heal(tg, amount));
         break;
       }
       case 'buff':
-        if (sk.status) {
+        if (sk.status && tg.hp > 0) {
           tg.status.set(sk.status.id, STATUSES[sk.status.id].turns);
           out.push({ t: 'status', target: tg, status: sk.status.id, on: true });
         }
@@ -311,6 +345,11 @@ export class Battle {
         events.push({ t: 'hit', target: c, amount, crit: false, weak: false, resist: false, fx: id === 'brulure' ? 'braise' : 'phys' });
         if (c.hp <= 0) this.ko(c, events);
       }
+      if (def.hot && c.hp > 0 && c.hp < c.maxHp) {
+        const amount = Math.min(c.maxHp - c.hp, Math.max(1, Math.round(c.maxHp * def.hot)));
+        c.hp += amount;
+        events.push({ t: 'heal', target: c, amount });
+      }
       if (def.skip && c.hp > 0) skip = true;
     }
     if (skip) {
@@ -326,6 +365,7 @@ export class Battle {
     this.round++;
     for (const c of this.all) {
       c.defending = false;
+      if (c.hp > 0 && c.mods.mpRegen) c.mp = Math.min(c.maxMp, c.mp + c.mods.mpRegen);
       for (const [id, n] of [...c.status]) {
         if (n <= 1) {
           c.status.delete(id);

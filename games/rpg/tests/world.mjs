@@ -79,9 +79,21 @@ await tp(18, 15, 'up');
 await press('Enter');
 st = await advance();
 if (!st?.menu) fail('pas de menu chez Orrin');
-await press('Enter'); // « Que vendez-vous ? »
+await press('ArrowDown'); // « Que faites-vous si loin ? »
+await press('Enter');
 st = await advance();
 if (!st?.menu) fail('le menu d’Orrin ne revient pas');
+// le menu revient sur « Que vendez-vous ? » → boutique
+await press('Enter');
+await advance();
+await p.waitForTimeout(300);
+if ((await top()) !== 'shop') fail('la besace d’Orrin ne s’ouvre pas');
+await press('Escape'); // quitter la boutique (menu racine : Échap = partir)
+await p.waitForTimeout(300);
+if ((await top()) !== 'world') fail('la boutique ne se ferme pas');
+await tp(18, 15, 'up');
+await press('Enter');
+st = await advance();
 await press('ArrowUp'); // « Au revoir. »
 await press('Enter');
 await advance();

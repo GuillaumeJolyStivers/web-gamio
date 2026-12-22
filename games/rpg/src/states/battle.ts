@@ -1,4 +1,4 @@
-import { type Action, Battle, type BattleEvent, type Combatant } from '../battle/engine';
+import { type Action, Battle, type BattleEvent, type Combatant, skillCost } from '../battle/engine';
 import { audio } from '../core/audio';
 import { State, type Ctx } from '../core/state';
 import { ELEMENT_COLORS, ITEMS, SKILLS, STATUSES, type StatusId, type TargetKind } from '../data/skills';
@@ -209,7 +209,7 @@ export class BattleState extends State {
     const items: MenuItem[] = [
       { label: 'Attaque', onSelect: () => this.choose('skill', 'attaque', 'enemy') },
       { label: 'Compétences', onSelect: () => this.openSkills(), disabled: hero.hero!.skills.length === 0 },
-      { label: 'Objets', onSelect: () => this.openItems(), disabled: party.items.size === 0 },
+      { label: 'Objets', onSelect: () => this.openItems(), disabled: party.consumables().length === 0 },
       { label: 'Défense', onSelect: () => this.commit({ kind: 'defend', actor: hero }) },
       { label: 'Fuite', onSelect: () => this.commit({ kind: 'flee', actor: hero }) },
     ];
@@ -223,8 +223,8 @@ export class BattleState extends State {
     const items: MenuItem[] = hero.hero!.skills.map((id) => {
       const sk = SKILLS[id];
       return {
-        label: `${sk.name}  ${sk.cost}`,
-        disabled: hero.mp < sk.cost || this.battle.targetsFor(hero, sk.target).length === 0,
+        label: `${sk.name}  ${skillCost(hero, sk.cost)}`,
+        disabled: hero.mp < skillCost(hero, sk.cost) || this.battle.targetsFor(hero, sk.target).length === 0,
         onSelect: () => this.choose('skill', id, sk.target),
       };
     });
@@ -235,7 +235,7 @@ export class BattleState extends State {
   private openItems(): void {
     const hero = this.commander!;
     this.mode = 'items';
-    const items: MenuItem[] = [...party.items.entries()].map(([id, n]) => {
+    const items: MenuItem[] = party.consumables().map(([id, n]) => {
       const it = ITEMS[id];
       return {
         label: `${it.name} ×${n}`,
@@ -418,8 +418,8 @@ export class BattleState extends State {
       }
       case 'heal': {
         const p = pos(e.target);
-        this.burst(p.x, p.y, 'soin', ELEMENT_COLORS.soin);
-        this.pop(p.x, p.y - 10 * ui, `+${e.amount}`, '#8ef0b0', 2);
+        this.burst(p.x, p.y, 'soin', e.mp ? '#8fb8ff' : ELEMENT_COLORS.soin);
+        this.pop(p.x, p.y - 10 * ui, e.mp ? `+${e.amount} Lueur` : `+${e.amount}`, e.mp ? '#8fb8ff' : '#8ef0b0', e.mp ? 1 : 2);
         return 0.35;
       }
       case 'miss': {
@@ -474,8 +474,7 @@ export class BattleState extends State {
       for (const h of party.heroes) {
         if (!h.alive) continue;
         const r = h.gainXp(rw.xp);
-        if (r.levels) this.rewards.push(`${h.name} passe au niveau ${h.level} !`);
-        for (const s of r.learned) this.rewards.push(`${h.name} apprend ${SKILLS[s].name}.`);
+        if (r.levels) this.rewards.push(`${h.name} passe au niveau ${h.level} ! (+${r.levels} point${r.levels > 1 ? 's' : ''} de compétence)`);
       }
       // les héros tombés se relèvent avec 1 PV après la victoire
       for (const h of party.heroes) if (!h.alive) h.hp = 1;
@@ -918,7 +917,7 @@ export class BattleState extends State {
       const it = this.menu.items[this.menu.index];
       let desc = '';
       if (this.mode === 'skills') desc = SKILLS[this.commander!.hero!.skills[this.menu.index]]?.desc ?? '';
-      if (this.mode === 'items') desc = ITEMS[[...party.items.keys()][this.menu.index]]?.desc ?? '';
+      if (this.mode === 'items') desc = ITEMS[party.consumables()[this.menu.index]?.[0]]?.desc ?? '';
       if (desc && it) {
         // au-dessus du titre (paysage) ou sous le menu (portrait) : jamais sur le panneau du groupe
         const dw = P ? w - 12 * ui : Math.min(w * 0.55, 260 * ui);

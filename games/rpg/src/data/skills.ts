@@ -6,7 +6,7 @@ export const ELEMENT_COLORS: Record<Element | 'phys' | 'soin', string> = {
   braise: '#ff8a3c', givre: '#9fd8ff', foudre: '#ffe066', brume: '#b8a0ff', phys: '#ffffff', soin: '#a8ffb8',
 };
 
-export type StatusId = 'brulure' | 'poison' | 'saignement' | 'gel' | 'sommeil' | 'sonne' | 'provoc' | 'def_up' | 'atk_up';
+export type StatusId = 'brulure' | 'poison' | 'saignement' | 'gel' | 'sommeil' | 'sonne' | 'provoc' | 'def_up' | 'atk_up' | 'regen';
 
 export interface StatusDef {
   name: string;
@@ -15,6 +15,8 @@ export interface StatusDef {
   color: string;
   /** Dégâts par tour, en fraction des PV max. */
   dot?: number;
+  /** Soin par tour, en fraction des PV max. */
+  hot?: number;
   /** Fait sauter le tour. */
   skip?: boolean;
   /** Bonus (pas une altération : non retiré par Purification). */
@@ -32,6 +34,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   provoc: { name: 'Provocation', short: '!', color: '#ffb347', buff: true, turns: 3 },
   def_up: { name: 'Rempart', short: 'D', color: '#8fb8ff', buff: true, turns: 3 },
   atk_up: { name: 'Rage', short: 'A', color: '#ff7a5a', buff: true, turns: 3 },
+  regen: { name: 'Régénération', short: 'R', color: '#8ef0b0', buff: true, hot: 0.08, turns: 4 },
 };
 
 export type TargetKind = 'enemy' | 'allEnemies' | 'ally' | 'allyKO' | 'allAllies' | 'self';
@@ -71,6 +74,14 @@ export const SKILLS: Record<string, SkillDef> = {
   givre: { id: 'givre', name: 'Givre', desc: 'Éclats glacés, peuvent geler.', cost: 6, target: 'enemy', kind: 'mag', power: 1.2, element: 'givre', status: { id: 'gel', chance: 0.25 } },
   foudre: { id: 'foudre', name: 'Foudre', desc: 'Éclairs sur tous les ennemis.', cost: 10, target: 'allEnemies', kind: 'mag', power: 0.85, element: 'foudre' },
   berceuse: { id: 'berceuse', name: 'Berceuse de brume', desc: 'Peut endormir tous les ennemis.', cost: 8, target: 'allEnemies', kind: 'mag', power: 0.2, element: 'brume', status: { id: 'sommeil', chance: 0.45 } },
+  // Nouvelles compétences de l'arbre
+  frappe_sismique: { id: 'frappe_sismique', name: 'Frappe sismique', desc: 'Le sol tremble sous tous les ennemis, peut sonner.', cost: 10, target: 'allEnemies', kind: 'phys', power: 0.7, status: { id: 'sonne', chance: 0.15 } },
+  concentration: { id: 'concentration', name: 'Concentration', desc: 'Augmente sa propre attaque (3 tours).', cost: 4, target: 'self', kind: 'buff', status: { id: 'atk_up', chance: 1 } },
+  tempete_lames: { id: 'tempete_lames', name: 'Tempête de lames', desc: 'Quatre coups rapides sur un ennemi.', cost: 12, target: 'enemy', kind: 'phys', power: 0.5, hits: 4 },
+  regeneration: { id: 'regeneration', name: 'Régénération', desc: 'Un allié regagne des PV chaque tour.', cost: 6, target: 'ally', kind: 'buff', status: { id: 'regen', chance: 1 } },
+  benediction: { id: 'benediction', name: 'Bénédiction', desc: 'Tout le groupe se régénère.', cost: 16, target: 'allAllies', kind: 'buff', status: { id: 'regen', chance: 1 } },
+  nova_braise: { id: 'nova_braise', name: 'Nova de braise', desc: 'Flammes sur tous les ennemis, peuvent brûler.', cost: 14, target: 'allEnemies', kind: 'mag', power: 0.85, element: 'braise', status: { id: 'brulure', chance: 0.2 } },
+  eclat_givre: { id: 'eclat_givre', name: 'Éclat de givre', desc: 'Pluie de glace sur tous les ennemis.', cost: 13, target: 'allEnemies', kind: 'mag', power: 0.8, element: 'givre', status: { id: 'gel', chance: 0.12 } },
   // Ennemis
   souffle_brume: { id: 'souffle_brume', name: 'Souffle de brume', desc: '', cost: 0, target: 'enemy', kind: 'mag', power: 1, element: 'brume' },
   etincelle: { id: 'etincelle', name: 'Étincelle froide', desc: '', cost: 0, target: 'enemy', kind: 'mag', power: 1.1, element: 'braise', status: { id: 'brulure', chance: 0.2 } },
@@ -87,16 +98,21 @@ export interface ItemDef {
   id: string;
   name: string;
   desc: string;
+  price: number;
   target: TargetKind;
   heal?: number;
+  /** Lueur rendue. */
+  mp?: number;
   cure?: boolean;
   revive?: number;
   damage?: { power: number; element: Element };
 }
 
 export const ITEMS: Record<string, ItemDef> = {
-  rosee: { id: 'rosee', name: 'Fiole de rosée', desc: 'Rend 60 PV.', target: 'ally', heal: 60 },
-  sel_clair: { id: 'sel_clair', name: 'Sel clair', desc: 'Retire les altérations.', target: 'ally', cure: true },
-  meche: { id: 'meche', name: 'Mèche ravivée', desc: 'Relève un allié (40 % des PV).', target: 'allyKO', revive: 0.4 },
-  braise_flacon: { id: 'braise_flacon', name: 'Braise en flacon', desc: 'Inflige 45 dégâts de braise.', target: 'enemy', damage: { power: 45, element: 'braise' } },
+  rosee: { id: 'rosee', name: 'Fiole de rosée', desc: 'Rend 60 PV.', price: 20, target: 'ally', heal: 60 },
+  sel_clair: { id: 'sel_clair', name: 'Sel clair', desc: 'Retire les altérations.', price: 30, target: 'ally', cure: true },
+  meche: { id: 'meche', name: 'Mèche ravivée', desc: 'Relève un allié (40 % des PV).', price: 120, target: 'allyKO', revive: 0.4 },
+  braise_flacon: { id: 'braise_flacon', name: 'Braise en flacon', desc: 'Inflige 45 dégâts de braise.', price: 40, target: 'enemy', damage: { power: 45, element: 'braise' } },
+  eau_vive: { id: 'eau_vive', name: 'Eau vive', desc: 'Rend 25 points de Lueur.', price: 60, target: 'ally', mp: 25 },
+  grande_rosee: { id: 'grande_rosee', name: 'Grande rosée', desc: 'Rend 150 PV.', price: 70, target: 'ally', heal: 150 },
 };
