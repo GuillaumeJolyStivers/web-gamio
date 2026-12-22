@@ -582,3 +582,128 @@ function ilunga(k: CiteKit) {
   void trim;
   k.muzzle.position.set(0, 3.6, 1.0);
 }
+
+// --- Retouches (v3.2.4) ---------------------------------------------------------------------------------
+// Ajouts sur les modèles existants (bâtis avant, dans enemyModels.ts, cite/bosses.ts ou puits/bosses.ts) :
+// un point focal, de la lumière ou une silhouette plus nette. R-0001 (modèle d'opérateur) : enemyModels.ts.
+
+/** Lumière additive (faisceaux, auras). */
+function beamMat(k: CiteKit, color: number, opacity: number) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  k.extra.push(m);
+  return m;
+}
+/** Groupe tournant (yspin) posé à la hauteur `y` : son contenu, dans le repère du modèle. */
+const spinnerAt = (k: CiteKit, y: number) => {
+  const w = k.spinners.find(s => Math.abs(s.position.y - y) < 0.05);
+  return (w?.children[0] as THREE.Object3D | undefined) ?? w;
+};
+
+export function touchUp(model: string, k: CiteKit) {
+  const { mesh, box, sph, cyl, cone, tor, blob, body, glowMat, mat, dark, trim } = k;
+  if (model === 'iris') {
+    // IRIS : un œil plus grand (iris, pupille) et un « visage » de huit écrans en halo, qui tourne
+    body.add(mesh(tor(0.95, 0.1), glowMat, 0, 3, 1.12));
+    body.add(mesh(cyl(0.3, 0.3, 0.06, 12), dark, 0, 3, 1.16, Math.PI / 2));
+    const halo = new THREE.Group();
+    halo.position.set(0, 3, 0.4);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      halo.add(mesh(box(0.8, 0.5, 0.08), dark, Math.cos(a) * 2.5, Math.sin(a) * 2.5, 0, 0, 0, a + Math.PI / 2));
+      halo.add(mesh(box(0.66, 0.36, 0.04), glowMat, Math.cos(a) * 2.5, Math.sin(a) * 2.5, 0.06, 0, 0, a + Math.PI / 2));
+    }
+    body.add(halo);
+    k.spinners.push(halo);
+  } else if (model === 'loader') {
+    // Okafor : on le voit enfin dans sa cabine vitrée ; plafonnier ; bandes de danger ; mâchoires lumineuses
+    // cabine vitrée en saillie à l'avant de la caisse, le pilote dedans
+    const skin = skinOf(k);
+    const cab = xm(k, 0xbfe8ff, { rough: 0.1, emissive: 0x2a5a78, ei: 0.5, opacity: 0.28 });
+    body.add(mesh(box(1.4, 1.2, 0.8), cab, 0, 3.15, 1.3));
+    body.add(mesh(box(1.5, 0.1, 0.9), trim, 0, 3.78, 1.3));
+    const f = figure(k, skin, 0.8, { arms: 'down', legs: false });
+    f.g.position.set(0, 1.95, 1.3);
+    body.add(f.g);
+    body.add(mesh(box(1.3, 0.12, 0.1), glowMat, 0, 3.62, 0.96));
+    const hazard = xm(k, 0xffc400, { rough: 0.6, emissive: 0x805a00, ei: 0.5 });
+    for (let i = 0; i < 7; i++) body.add(mesh(box(0.3, 0.22, 0.04), i % 2 ? dark : hazard, -1.05 + i * 0.35, 2.15, 0.95, 0, 0, 0.6));
+    for (const a of k.arms) {
+      a.add(mesh(box(0.55, 0.1, 0.2), glowMat, 0, -1.4, 1.62));
+      a.add(mesh(box(0.32, 0.5, 0.06), hazard, 0, -0.7, 0.47));
+    }
+  } else if (model === 'archive') {
+    // ARCHIVE : les visages de l'équipage recopié, pâles, incrustés sur les flancs du monolithe
+    const skin = skinOf(k);
+    for (let i = 0; i < 10; i++) {
+      const sd = i % 2 ? 1 : -1;
+      const y = 0.7 + Math.floor(i / 2) * 0.85;
+      const z = ((i * 37) % 7) / 7 - 0.5;
+      const face = mesh(blob(0.24, 300 + i), skin, sd * (1.22 - Math.floor(i / 2) * 0.06), y, z);
+      face.scale.set(0.45, 1.15, 0.9);
+      body.add(face);
+      body.add(mesh(box(0.04, 0.05, 0.22), glowMat, sd * (1.33 - Math.floor(i / 2) * 0.06), y + 0.05, z));
+    }
+  } else if (model === 'harvester') {
+    // la Moissonneuse : rabatteur à dents qui tourne devant, au ras du sol ; diviseurs ; phares
+    const reel = new THREE.Group();
+    reel.position.set(0, 1.0, 2.1);
+    reel.rotation.y = Math.PI / 2;
+    reel.add(mesh(cyl(0.22, 0.22, 3.4, 8), dark, 0, 0, 0, Math.PI / 2));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      reel.add(mesh(box(0.08, 0.08, 3.2), trim, Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0));
+      for (let j = 0; j < 5; j++) reel.add(mesh(cone(0.06, 0.4, 4), glowMat, Math.cos(a) * 0.75, Math.sin(a) * 0.75, -1.3 + j * 0.65, 0, 0, a - Math.PI / 2));
+    }
+    body.add(reel);
+    k.spinners.push(reel);
+    for (const s of [-1, 1]) {
+      body.add(mesh(cone(0.22, 1.2, 4), trim, s * 1.75, 0.8, 2.4, Math.PI / 2));
+      body.add(mesh(box(0.12, 0.9, 1.4), dark, s * 1.65, 1.2, 1.6));
+      body.add(mesh(cyl(0.18, 0.18, 0.1, 8), glowMat, s * 1.1, 2.9, 1.22, Math.PI / 2));
+    }
+  } else if (model === 'driller') {
+    // la Foreuse-Mère : pointe chauffée à blanc, anneaux de chaleur, coutures incandescentes sur le châssis
+    const heat = xm(k, 0xffe0a0, { emissive: 0xff8a20, ei: 2.0 });
+    body.add(mesh(cone(0.45, 1.1, 10), heat, 0, 2.0, 4.0, Math.PI / 2));
+    for (const z of [2.2, 2.75]) body.add(mesh(tor(0.95 - (z - 2.2) * 0.6, 0.06), heat, 0, 2.0, z));
+    for (const s of [-1, 1]) body.add(mesh(box(0.06, 1.2, 2.6), glowMat, s * 1.22, 1.9, -0.2));
+  } else if (model === 'beacon') {
+    // le Relais Phare : un vrai faisceau qui balaie l'arène depuis la parabole, anneaux d'émission
+    const dish = spinnerAt(k, 5.9);
+    if (dish) {
+      const b = new THREE.Mesh(cone(1.1, 12, 14), beamMat(k, 0xff7ad8, 0.045));
+      b.rotation.x = -Math.PI / 2 + 0.12;
+      b.position.set(0, 0.7, 6.0);
+      dish.add(b);
+    }
+    for (let i = 0; i < 3; i++) body.add(mesh(tor(1.4 + i * 0.5, 0.04), glowMat, 0, 4.6 + i * 0.35, 0, Math.PI / 2));
+    body.add(mesh(sph(0.35, 8, 6), glowMat, 0, 6.9, 0));
+  } else if (model === 'voice') {
+    // la Voix : tête agrandie, et une collerette de bouches lumineuses (ses gorges multiples)
+    body.add(mesh(blob(0.8, 310), mat, 0, 5.2, 0.85));
+    const ruff = new THREE.Group();
+    ruff.position.set(0, 5.2, 0.75);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const m = new THREE.Group();
+      m.position.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0);
+      m.rotation.z = a - Math.PI / 2;
+      m.add(mesh(sph(0.26, 6, 4), dark, 0, 0, 0));
+      m.add(mesh(tor(0.24, 0.06, Math.PI), glowMat, 0, 0.02, 0.12));
+      m.add(mesh(tor(0.24, 0.06, Math.PI), glowMat, 0, -0.02, 0.12, 0, 0, Math.PI));
+      ruff.add(m);
+    }
+    body.add(ruff);
+    k.spinners.push(ruff);
+    for (let i = 0; i < 2; i++) body.add(mesh(sph(0.11, 5, 4), glowMat, (i ? 1 : -1) * 0.28, 5.38, 1.55));
+  } else if (model === 'chantre') {
+    // le Chantre : la couronne de 64 glyphes s'allume entière ; trois anneaux de résonance autour de lui
+    const crown = spinnerAt(k, 7.6);
+    crown?.traverse(o => {
+      const me = o as THREE.Mesh;
+      if (me.isMesh) me.material = glowMat;
+    });
+    for (let i = 0; i < 3; i++) body.add(mesh(tor(2.7 + i * 0.55, 0.035), glowMat, 0, 7.6 - i * 0.15, 0, Math.PI / 2));
+    body.add(mesh(sph(0.3, 8, 6), glowMat, 0, 5.75, 0.35));
+  }
+}

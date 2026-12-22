@@ -50,14 +50,8 @@ function breach(k: CiteKit) {
   const suit = extraMat(k, 0xc9742e, { rough: 0.95 }); // combinaison orange délavée
   const crystal = extraMat(k, 0xe8f2ff, { rough: 0.3, emissive: 0x6fa8e0, opacity: 0.88 });
 
-  // pan de mur bâtisseur, éventré
-  body.add(mesh(box(6.2, 6.4, 1.3), mat, 0, 3.2, -2.0));
-  body.add(mesh(box(2.0, 6.9, 1.0), dark, -2.9, 3.4, -1.4));
-  body.add(mesh(box(1.6, 5.2, 1.0), dark, 3.0, 2.6, -1.5));
-  for (let i = 0; i < 6; i++) {
-    const x = -2.6 + (i % 3) * 2.6, y = 1.2 + Math.floor(i / 3) * 3.2 + (i % 2) * 0.6;
-    body.add(mesh(box(1.3, 0.8, 0.5), i % 2 ? mat : trim, x, y, -1.2, 0, 0.06 * (i - 2), 0.05 * (i % 3 - 1)));
-  }
+  // v3.2.4 : le grand pan de mur plat derrière l'engin a été retiré (de dos, on ne voyait qu'un mur) ;
+  // il reste les lèvres de la brèche, un cadre de blocs arrachés.
   // lèvres de la brèche : blocs arrachés tout autour du trou
   for (let i = 0; i < 6; i++) {
     const a = i * 1.05;

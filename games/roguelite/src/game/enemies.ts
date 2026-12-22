@@ -87,6 +87,7 @@ const BOSS_FIT: Record<string, Partial<KindDef>> = {
   archiviste: { radius: 2.6 },
   macon: { headY: 4.2, headF: 1.0 },
   ecoute: { bodyY: 3.2, bodyR: 2.4, headY: 3.4, headF: 0.2, headR: 1.0, radius: 2.6 },
+  loader: { headY: 3.41, headR: 0.42, headF: 1.3 },
   // hôtes redessinés (v3.2.3, hosts.ts) : tête = la tête de l'humain qu'on voit enfin
   surgeon: { bodyY: 2.5, bodyR: 1.3, headY: 3.33, headR: 0.4, headF: 0.05, radius: 1.8 },
   choir: { bodyY: 3.0, bodyR: 1.4, headY: 3.0, headR: 0.45, headF: 0.7, radius: 1.9 },
@@ -95,7 +96,7 @@ const BOSS_FIT: Record<string, Partial<KindDef>> = {
   matrone: { bodyY: 2.8, bodyR: 1.8, headY: 4.75, headR: 0.5, headF: 0.75, radius: 2.4 },
   firsthost: { bodyY: 2.0, bodyR: 1.6, headY: 3.75, headR: 0.4, headF: 0.15, radius: 2.2 },
   // Puits (v3.0)
-  premiere: { bodyY: 2.1, bodyR: 0.8, headY: 3.5, headR: 0.45, headF: 0.1, radius: 1.0 },
+  premiere: { bodyY: 2.44, bodyR: 0.93, headY: 4.07, headR: 0.5, headF: 0.12, radius: 1.16 },
   ilunga: { bodyY: 2.8, bodyR: 1.2, headY: 4.41, headR: 0.42, headF: 0.05, radius: 1.8 },
   chantre: { bodyY: 3.6, bodyR: 1.1, headY: 6.35, headR: 0.55, headF: 0.3, radius: 1.8 },
   auditeur: { bodyY: 3.2, bodyR: 2.4, headY: 3.9, headR: 0.75, headF: 0.9, radius: 2.6 },

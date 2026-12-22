@@ -10,7 +10,7 @@ import { CITE_A, buildCiteEnemyA } from './cite/enemiesA';
 import { buildCiteEnemyB } from './cite/enemiesB';
 import { CITE_BOSSES, buildCiteBoss } from './cite/bosses';
 import { PUITS_BOSSES, buildPuitsBoss } from './puits/bosses';
-import { buildHost } from './hosts';
+import { buildHost, touchUp } from './hosts';
 
 // Modèles low-poly des ennemis, façon PS1 : textures en gros pixels par zone,
 // silhouettes articulées (humanoïdes, araignées, drones, créatures), sommets calés.
@@ -413,7 +413,23 @@ function buildRawModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossModel
  * (`variant` : 0 Sentinelle, 1 Spectre, 2 Ingénieur, 3 Juggernaut).
  */
 function buildPremiere(): EnemyModel {
-  const m = buildReplicaLue('boss', 'sentinelle', false, 2.15, 'R-0001');
+  // v3.2.4 : plus grande (2,15 → 2,5), aura spectrale et matricule lumineux
+  const m = buildReplicaLue('boss', 'sentinelle', false, 2.5, 'R-0001');
+  {
+    const aura = new THREE.MeshBasicMaterial({ color: 0xb8a0ff, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    (m.others ??= []).push(aura);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 5.2, 14, 1, true), aura);
+    col.position.y = 2.6;
+    m.root.add(col);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.05, 4, 32), m.glowMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.06;
+    m.root.add(ring);
+    m.spinners.push(ring);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.04), m.glowMat);
+    plate.position.set(0, 3.55, 0.42);
+    m.body.add(plate);
+  }
   const av = m.avatar!;
   const gun = av.gun;
   const mk = (k: number) => {
@@ -1672,6 +1688,8 @@ function buildBaseModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossMode
     }
   }
 
+  // retouches des hôtes (v3.2.4)
+  if (kind === 'boss') touchUp(bossModel ?? '', kit);
   add(muzzle);
   if (elite && kind !== 'boss') {
     const aura = mesh(tor(0.7, 0.03), glowMat, 0, 0.08, 0, Math.PI / 2);
