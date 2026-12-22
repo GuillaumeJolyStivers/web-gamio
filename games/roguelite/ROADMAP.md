@@ -971,7 +971,7 @@ beaucoup disparaissaient dans leur arène (corps noirs, une seule lueur).
 - [x] Retouches (v3.2.4, *en ligne*) : IRIS, Okafor, ARCHIVE, la Moissonneuse, la Foreuse-Mère, le Relais Phare, la Voix,
   la Brèche, R-0001, le Chantre (détail dans DESIGN.md, « Chara-design »).
 
-### v3.3 — Netteté du rendu et recul des armes · *prête, pas encore en ligne*
+### v3.3 — Netteté du rendu et recul des armes · *en ligne*
 Demandes de l'utilisateur : « la résolution interne du jeu semble trop basse et change beaucoup trop le rendu des
 objets en fonction de l'angle et de la distance » ; « un recul vers l'arrière plutôt que de faire monter le canon »,
 avec un ressenti différent selon le calibre.
