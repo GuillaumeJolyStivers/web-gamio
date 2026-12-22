@@ -1,6 +1,27 @@
 import { Rng } from '../core/rng';
 
 export const CELL = 4; // taille d'une case en mètres
+/**
+ * Hauteur du plafond de l'arène du boss dans les zones couvertes (station, Ruche), v3.2.3 : les hôtes
+ * mesurent jusqu'à 9 m et passaient à travers les 4,2 m (3,8 m) du plafond ordinaire.
+ */
+export const BOSS_CEILING = 10.5;
+
+/** Salle de l'arène (étage de boss), ou -1. */
+export function bossRoomId(level: Level): number {
+  return level.isBoss ? (level.rooms.find(r => r.type === 'boss')?.id ?? -1) : -1;
+}
+
+/** Hauteur du plafond au point (x, z) : plus haute dans l'arène du boss ; `base` ailleurs (zone sans plafond : base). */
+export function ceilingAt(level: Level | null | undefined, base: number, x: number, z: number): number {
+  if (!level?.isBoss) return base;
+  const id = bossRoomId(level);
+  if (id < 0) return base;
+  const i = Math.floor(x / CELL);
+  const j = Math.floor(z / CELL);
+  if (i < 0 || j < 0 || i >= level.w || j >= level.h) return base;
+  return level.roomOf[j * level.w + i] === id ? Math.max(base, BOSS_CEILING) : base;
+}
 /** Côté de l'arène de boss, en cases. */
 export const BOSS_ARENA = 24;
 

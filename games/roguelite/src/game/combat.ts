@@ -1,4 +1,4 @@
-import { CELL } from '../world/levelgen';
+import { CELL, ceilingAt } from '../world/levelgen';
 import * as THREE from 'three';
 import { feature, testCheats } from '../core/features';
 import type { Game } from './game';
@@ -301,7 +301,7 @@ export class Combat {
       g.input.pad.rumble(0.6, 90);
     } else {
       // coup dans un mur : étincelles
-      const wall = raycastWorld(g.level!, origin.x, origin.y, origin.z, fwd.x, fwd.y, fwd.z, range, g.zone.ceiling ? g.zone.wallHeight : 0);
+      const wall = raycastWorld(g.level!, origin.x, origin.y, origin.z, fwd.x, fwd.y, fwd.z, range, g.zone.ceiling ? ceilingAt(g.level, g.zone.wallHeight, origin.x, origin.z) : 0);
       if (wall.dist < range) {
         const at = origin.clone().addScaledVector(fwd, wall.dist);
         g.particles.emit(at.x, at.y, at.z, 8, new THREE.Color(0xffd9a0), 4, 0.3, 0.1, 8, 0.6, new THREE.Vector3(wall.nx, wall.ny, wall.nz));
@@ -332,14 +332,14 @@ export class Combat {
       if (t >= 0 && t < best) best = t;
     }
     if (best === Infinity) return false;
-    const wall = raycastWorld(g.level!, o.x, o.y, o.z, d.x, d.y, d.z, best + 0.5, g.zone.ceiling ? g.zone.wallHeight : 0);
+    const wall = raycastWorld(g.level!, o.x, o.y, o.z, d.x, d.y, d.z, best + 0.5, g.zone.ceiling ? ceilingAt(g.level, g.zone.wallHeight, o.x, o.z) : 0);
     return wall.dist >= best;
   }
 
   /** Tir instantané le long d'un rayon (perforation possible). */
   hitscan(origin: THREE.Vector3, dir: THREE.Vector3, range: number, maxHits: number, dmg: number, throughAll: boolean) {
     const g = this.g;
-    const wall = raycastWorld(g.level!, origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, range, g.zone.ceiling ? g.zone.wallHeight : 0);
+    const wall = raycastWorld(g.level!, origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, range, g.zone.ceiling ? ceilingAt(g.level, g.zone.wallHeight, origin.x, origin.z) : 0);
     const hits: { e: Enemy; t: number; head: boolean }[] = [];
     const tmp = new THREE.Vector3();
     for (const e of g.enemies) {

@@ -959,6 +959,17 @@ blobs violet sombre, sans silhouette ni point focal), propositions, choix « ore
 - [x] Zones de touche ajustées (tympan de l'Auditeur, tête de Sand à 6,7 m) ; corps vaincu de Sand éteint.
 - [ ] Bonus proposés, non faits : couleur par phase (Sand du violet au rouge-blanc).
 
+### v3.2.3 — Chara-design de tous les hôtes · *en ligne*
+Demande de l'utilisateur : analyser les 25 boss comme l'Auditeur et Sand. Planches par zone (4 angles + arène) :
+beaucoup disparaissaient dans leur arène (corps noirs, une seule lueur).
+- [x] Socle commun de lisibilité sur tous les hôtes (contour, lueur qui respire, relève, métal plafonné).
+- [x] Neuf refontes : Varga, le Quart de nuit, Sato, les Jumeaux Reyes, la Matrone, Moretti, le Maître-Maçon,
+  l'Écoute, Mara Ilunga.
+- [x] Retour de l'utilisateur : Okafor ne tient pas dans son arène → plafond de l'arène relevé à 10,5 m dans les
+  zones couvertes (station, Ruche), pour tous les boss.
+- [ ] Retouches proposées : IRIS, Okafor, ARCHIVE, la Moissonneuse, la Foreuse-Mère, le Relais Phare, la Voix,
+  la Brèche, R-0001, le Chantre.
+
 ---
 
 ## 3. Décisions déjà prises

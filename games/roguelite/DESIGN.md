@@ -48,8 +48,38 @@ combat, transmissions à 66 % et 33 % de PV, archive récupérée à la mort (co
 - Cité Close (v2.0) : Le Contremaître de la Brèche, La Veilleuse, Le Cortex-Archiviste,
   Le Maître-Maçon, L'Écoute.
 
+Chara-design (v3.2.3, après analyse des 25 hôtes en captures studio et arène) :
+- **Socle commun** à tous les hôtes (`stylizeBoss`, enemyModels.ts) : contour encré (coque inversée, couleur
+  signature assombrie, sur les 48 plus grandes formes), lueur signature qui respire et s'avive en attaque,
+  corps relevés par la couleur signature (+3,5 %), métal plafonné à 0,2 (sans reflets, il sortait noir). Les
+  hôtes faits à la main (matériaux `keep` : l'Auditeur, Sand) gardent leurs réglages.
+- **Neuf hôtes redessinés** (`game/hosts.ts`), chacun avec un point focal humain ou lisible :
+  - *Dr Varga* : elle, pâle, en suspension dans sa cuve de soins lumineuse ; scialytique au-dessus ; six bras
+    chirurgicaux aux lames lumineuses.
+  - *Le Quart de nuit* : six bustes pâles en uniforme, sur deux étages autour d'une colonne de câbles, une bande
+    de lumière sur chaque visage ; l'anneau de la pensée commune tourne au sommet.
+  - *Gouverneur Sato* : blindé de parade à pattes et tribune ; lui, debout, micro, deux pavillons de
+    haut-parleurs, étendard.
+  - *Les Jumeaux Reyes* : un seul torse épais fendu par la couture lumineuse de l'infection, deux têtes (une
+    droite, une penchée), deux bras puissants et deux grêles.
+  - *La Matrone* : reine au thorax dressé, couronne d'épines, tête aux yeux nombreux ; sac à œufs translucide
+    où luisent les œufs ; six pattes.
+  - *Ilya Moretti* : foreur pâle en combinaison, enraciné dans la Ruche ; sa lampe frontale projette un faisceau.
+  - *Le Maître-Maçon* : porte la dernière dalle du mur dans son dos (joints de mortier lumineux) ; truelle
+    géante d'où goutte le mortier ; le grand mur plat derrière lui a disparu.
+  - *L'Écoute* : serpent-Cortex en hélice continue autour du puits, anneaux lumineux, tête à collerette
+    d'écoute ; l'organe central (point faible) au milieu.
+  - *Mara Ilunga* : grande et centrale, robe de racines, bras ouverts, sous une arche de trois arbres de mémoire.
+  Zones de touche recalées sur la tête de chaque humain (`BOSS_FIT`, enemies.ts).
+- Restent à retoucher (proposé, non fait) : IRIS, Okafor, ARCHIVE, la Moissonneuse, la Foreuse-Mère, le Relais
+  Phare, la Voix, la Brèche, R-0001, le Chantre.
+
 Combat de boss :
 - Arène de 24 × 24 cases (96 m), piliers et caisses en couronnes ; PV ×5 par rapport au gabarit.
+- Zones sous plafond (station 4,2 m, Ruche 3,8 m) : plafond de l'arène relevé à 10,5 m (`BOSS_CEILING`,
+  `ceilingAt`), murs de l'arène montés jusqu'à lui, linteaux au-dessus des ouvertures ; tirs et grenades suivent
+  ce plafond ; les lampes montent, leur lumière reste à la hauteur ordinaire (v3.2.3 : Okafor, Varga, la Voix…
+  passaient à travers le plafond).
 - 21 schémas : anneau, rafale, charge, autoguidés, éventail, laser à sauter, drones, mortier, lames, acide,
   larves, enfouissement, nova, pluie, clones, et depuis la v2.0 spirale, murs à trouée, tir de précision,
   ondes de choc à sauter (`hazards.wave`), frappe orbitale, ruées en chaîne.
@@ -678,7 +708,7 @@ en ligne) :
       dans le dos. Elle **rejoue les classes tour à tour** (toutes les 9 s, 5 s en phase 3), arme en main
       et couleur des tirs comprises : Sentinelle (rafales, éventail, murs), Spectre (tir précis, ruées),
       Ingénieur (drones lus, orbes, frappe orbitale), Juggernaut (charges, ondes, lames).
-    - *Mara Ilunga* (10) : l'agronome portée par des racines, dans une forêt de mémoire (arbres d'os aux
+    - *Mara Ilunga* (10) : (modèle redessiné en v3.2.3, voir « Chara-design ») l'agronome portée par des racines, dans une forêt de mémoire (arbres d'os aux
       feuillages de cristal). Schéma **racines** : des éruptions filent en ligne de l'hôte vers le joueur
       (une ligne de plus par phase) ; plus spores, anneaux, colons lus.
     - *Le Chantre* (15) : Bâtisseur aux bras levés, couronne de 64 glyphes. Il **frappe sur le temps** (il

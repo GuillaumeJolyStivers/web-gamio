@@ -6,11 +6,11 @@ import type { CiteKit } from '../enemyModels';
 // Échelle : centre de masse ≈ 3 m, point faible = tête, avancé vers +z. Le jeu lave ensuite les
 // couleurs vers l'os et le violet (ce sont des souvenirs lus).
 
-export const PUITS_BOSSES = new Set<string>(['ilunga', 'chantre', 'auditeur', 'sand', 'cable']);
+// Mara Ilunga a été redessinée (v3.2.3) : voir game/hosts.ts
+export const PUITS_BOSSES = new Set<string>(['chantre', 'auditeur', 'sand', 'cable']);
 
 export function buildPuitsBoss(model: string, k: CiteKit) {
-  if (model === 'ilunga') ilunga(k);
-  else if (model === 'chantre') chantre(k);
+  if (model === 'chantre') chantre(k);
   else if (model === 'sand') sand(k);
   else if (model === 'cable') cable(k);
   else auditeur(k);
@@ -75,86 +75,6 @@ function breathe(k: CiteKit, mats: { m: MeshStandardMaterial; speed: number; amp
       x.m.emissiveIntensity = base * (1 + x.amp * Math.sin(t * x.speed + (x.phase ?? 0))) * (1 + 0.35 * aim);
     }
   };
-}
-
-// ---------------------------------------------------------------------------------------------
-// Mara Ilunga — l'agronome d'Aube-Grise, portée par des racines ; une forêt de mémoire pousse
-// autour d'elle : troncs d'os, feuillages de cristal, fruits lumineux (des souvenirs de la colonie).
-function ilunga(k: CiteKit) {
-  const { THREE, mesh, box, sph, cyl, cone, oct, blob, tor, body, glowMat } = k;
-  const suit = extraMat(k, 0xc8a070, { rough: 0.95 }); // combinaison agricole
-  const skin = extraMat(k, 0x8a5a40, { rough: 0.9 });
-  const bone = extraMat(k, 0xe8e0d0, { rough: 0.85 });
-  const root = extraMat(k, 0x4a3040, { rough: 1 });
-  const leaf = extraMat(k, 0xffb0d8, { rough: 0.3, emissive: 0xb85090, opacity: 0.85 });
-  const leaf2 = extraMat(k, 0xc8b0ff, { rough: 0.3, emissive: 0x7050c0, opacity: 0.85 });
-
-  // socle de racines qui la soulève
-  body.add(mesh(cone(1.6, 1.4, 7), root, 0, 0.7, 0));
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    const r = mesh(cyl(0.12, 0.28, 2.2, 5), root, Math.cos(a) * 1.3, 0.5, Math.sin(a) * 1.3, Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
-    body.add(r);
-  }
-  // jambes prises dans les racines, buste droit
-  for (const s of [-1, 1]) body.add(mesh(cyl(0.2, 0.17, 1.2, 6), suit, s * 0.25, 1.9, 0));
-  const torso = mesh(cyl(0.5, 0.42, 1.2, 7), suit, 0, 3.0, 0);
-  torso.scale.set(1, 1, 0.72);
-  body.add(torso);
-  body.add(mesh(box(0.9, 0.5, 0.15), suit, 0, 3.0, -0.32)); // sac à graines
-  body.add(mesh(tor(0.46, 0.06), root, 0, 2.5, 0, Math.PI / 2)); // ceinture
-  for (const s of [-1, 1]) body.add(mesh(box(0.22, 0.14, 0.05), glowMat, s * 0.2, 3.3, 0.34)); // badges de colonie
-  // tête : capuche rabattue, visage tourné vers le haut, des racines lui sortent des tempes
-  body.add(mesh(cyl(0.14, 0.16, 0.3, 6), skin, 0, 3.75, 0.02));
-  const head = mesh(blob(0.32, 61), skin, 0, 4.1, 0.08);
-  head.scale.set(0.85, 1.05, 0.9);
-  body.add(head);
-  body.add(mesh(cyl(0.42, 0.5, 0.25, 7), suit, 0, 3.85, -0.12, -0.5));
-  body.add(mesh(box(0.34, 0.05, 0.05), glowMat, 0, 4.15, 0.36));
-  for (const s of [-1, 1]) body.add(mesh(cone(0.05, 0.9, 4), root, s * 0.32, 4.55, 0, 0, 0, -s * 0.6));
-  // bras ouverts, paumes vers le sol : elle fait pousser
-  for (const s of [-1, 1]) {
-    const a = new THREE.Group();
-    a.position.set(s * 0.6, 3.45, 0);
-    a.add(mesh(cyl(0.11, 0.09, 1.3, 5), suit, s * 0.35, -0.45, 0.15, -0.3, 0, s * 0.9));
-    a.add(mesh(sph(0.13, 5, 4), skin, s * 0.85, -0.85, 0.35));
-    for (let i = 0; i < 3; i++) a.add(mesh(cyl(0.02, 0.05, 1.5, 4), root, s * (0.85 + i * 0.05), -1.6, 0.35 + (i - 1) * 0.08));
-    body.add(a);
-    k.arms.push(a);
-  }
-  // la forêt de mémoire : 7 arbres en couronne, troncs d'os, feuillages de cristal, fruits-souvenirs
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.3;
-    const r = 3.0 + (i % 3) * 0.5;
-    const h = 2.2 + (i % 4) * 0.6;
-    const t = new THREE.Group();
-    t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-    t.rotation.z = Math.sin(i * 2.1) * 0.12;
-    t.add(mesh(cyl(0.12, 0.26, h, 5), bone, 0, h / 2, 0));
-    for (let b = 0; b < 3; b++) {
-      const ba = b * 2.1 + i;
-      t.add(mesh(cyl(0.05, 0.09, 1.1, 4), bone, Math.cos(ba) * 0.35, h * 0.7 + b * 0.25, Math.sin(ba) * 0.35, Math.sin(ba) * 0.8, 0, -Math.cos(ba) * 0.8));
-    }
-    const crown = mesh(ico(k, 0.55 + (i % 3) * 0.15), i % 2 ? leaf : leaf2, 0, h + 0.3, 0);
-    crown.scale.set(1, 0.75, 1);
-    t.add(crown);
-    t.add(mesh(oct(0.16), glowMat, 0.4, h + 0.1, 0.3));
-    body.add(t);
-    if (i % 2 === 0) k.legs.push(t); // les arbres frémissent
-  }
-  // pollen de mémoire en orbite lente
-  const ring = new THREE.Group();
-  ring.position.y = 3.2;
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    ring.add(mesh(sph(0.08, 4, 3), glowMat, Math.cos(a) * 1.6, Math.sin(i * 1.3) * 0.5, Math.sin(a) * 1.6));
-  }
-  k.yspin(ring);
-  k.muzzle.position.set(0, 3.2, 1.2);
-}
-
-function ico(k: CiteKit, r: number) {
-  return k.ico(r, 0);
 }
 
 // ---------------------------------------------------------------------------------------------

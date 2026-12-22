@@ -10,6 +10,7 @@ import { CITE_A, buildCiteEnemyA } from './cite/enemiesA';
 import { buildCiteEnemyB } from './cite/enemiesB';
 import { CITE_BOSSES, buildCiteBoss } from './cite/bosses';
 import { PUITS_BOSSES, buildPuitsBoss } from './puits/bosses';
+import { buildHost } from './hosts';
 
 // Modèles low-poly des ennemis, façon PS1 : textures en gros pixels par zone,
 // silhouettes articulées (humanoïdes, araignées, drones, créatures), sommets calés.
@@ -320,6 +321,69 @@ const LU_BONE = new THREE.Color('#e8e0d0');
 const LU_EMIT = new THREE.Color('#1c1030');
 
 export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossModel?: string): EnemyModel {
+  const m = buildRawModel(kind, zone, elite, bossModel);
+  if (kind === 'boss') stylizeBoss(m);
+  // émission propre de chaque matériau, rétablie après le flash d'impact (enemies.ts)
+  for (const mat of m.materials) mat.userData.emi = mat.emissive.clone();
+  return m;
+}
+
+/**
+ * Socle commun des hôtes (v3.2.3) : rendre chaque boss lisible dans son arène, quelle que soit la zone.
+ * - contour encré : coque inversée (couleur signature assombrie) autour des grandes formes ;
+ * - lueur signature qui respire, plus vive quand l'hôte attaque ;
+ * - corps sombres légèrement relevés par la couleur signature (ils ne disparaissent plus dans le noir).
+ * Les hôtes déjà stylisés à la main (matériaux `keep` : l'Auditeur, Sand) gardent leurs réglages.
+ */
+const RIM_MAX = 48;
+function stylizeBoss(m: EnemyModel) {
+  const handmade = m.materials.some(x => x.userData.keep);
+  const sig = m.glowMat.color.clone();
+  if (!handmade) {
+    // relève des corps sombres ; métal plafonné (sans reflets à renvoyer, le métal sort noir)
+    for (const mat of m.materials) {
+      mat.metalness = Math.min(mat.metalness, 0.2);
+      if (mat.emissiveIntensity === 0) {
+        mat.emissive.copy(sig).multiplyScalar(0.035);
+        mat.emissiveIntensity = 1;
+      } else mat.emissive.add(sig.clone().multiplyScalar(0.035 / mat.emissiveIntensity));
+    }
+    // contour : les plus grandes formes d'abord, au plus RIM_MAX coques
+    const rim = new THREE.MeshBasicMaterial({ color: sig.clone().multiplyScalar(0.5), side: THREE.BackSide });
+    (m.others ??= []).push(rim);
+    m.root.updateMatrixWorld(true);
+    const cand: { o: THREE.Mesh; r: number }[] = [];
+    m.root.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh || (mesh as THREE.InstancedMesh).isInstancedMesh) return;
+      const mat = mesh.material as THREE.Material;
+      if (Array.isArray(mesh.material) || mat === m.glowMat || mat.transparent || (mat as THREE.MeshBasicMaterial).isMeshBasicMaterial) return;
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      const ws = new THREE.Vector3();
+      mesh.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
+      const r = mesh.geometry.boundingSphere!.radius * Math.max(ws.x, ws.y, ws.z);
+      if (r >= 0.3 && r < 12) cand.push({ o: mesh, r });
+    });
+    cand.sort((a, b) => b.r - a.r);
+    for (const { o, r } of cand.slice(0, RIM_MAX)) {
+      const shell = new THREE.Mesh(o.geometry, rim);
+      shell.scale.setScalar(Math.min(1.12, Math.max(1.025, 1 + 0.07 / r)));
+      shell.raycast = () => {};
+      o.add(shell);
+    }
+  }
+  // lueur signature qui respire
+  const base = m.glowMat.color.clone();
+  const prev = m.drive;
+  let t = Math.random() * 6;
+  m.drive = (dt, speed, aim) => {
+    prev?.(dt, speed, aim);
+    t += dt;
+    if (!handmade) m.glowMat.color.copy(base).multiplyScalar((0.8 + 0.3 * Math.sin(t * 2.2)) * (1 + 0.35 * aim));
+  };
+}
+
+function buildRawModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossModel?: string): EnemyModel {
   if (zone.style !== 'puits') return buildBaseModel(kind, zone, elite, bossModel);
   // hôtes provisoires (avant leurs modèles propres) : modèle de leur zone d'origine, teinté
   const src = kind === 'boss'
@@ -337,8 +401,6 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
     mat.color.lerp(LU_BONE, 0.25).lerp(LU_TINT, 0.28);
     mat.emissive.copy(LU_EMIT);
   }
-  // émission propre de chaque matériau, rétablie après le flash d'impact (enemies.ts)
-  for (const mat of m.materials) mat.userData.emi = mat.emissive.clone();
   if (!(elite && kind !== 'boss')) m.glowMat.color.set(kind === 'boss' ? zone.neon2 : zone.neon);
   m.stutter = kind !== 'boss';
   m.emissiveBase = LU_EMIT.clone();
@@ -1263,7 +1325,9 @@ function buildBaseModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossMode
     const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false });
     extra.push(glass);
     muzzle.position.set(0, 3, 1.4);
-    if (PUITS_BOSSES.has(model)) {
+    if (buildHost(model, kit)) {
+      // hôte redessiné (v3.2.3, hosts.ts)
+    } else if (PUITS_BOSSES.has(model)) {
       buildPuitsBoss(model, kit);
     } else if (CITE_BOSSES.has(model)) {
       buildCiteBoss(model, kit);
