@@ -1,0 +1,117 @@
+// Entrées : clavier, manette (Gamepad API) et navigation des menus.
+// Le combat est automatique : les entrées servent aux menus et à la pause.
+
+export type Action = 'pause' | 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabPrev' | 'tabNext' | 'advance' | 'mute';
+
+type Listener = (a: Action) => void;
+
+// Correspondance standard (manette « standard » de la Gamepad API).
+const PAD_BUTTONS: Record<number, Action> = {
+  0: 'confirm', // A / Croix
+  1: 'back', // B / Rond
+  3: 'advance', // Y / Triangle : Avancer / Farmer
+  4: 'tabPrev', // LB / L1
+  5: 'tabNext', // RB / R1
+  8: 'mute', // Select / Partage
+  9: 'pause', // Start / Options
+  12: 'up',
+  13: 'down',
+  14: 'left',
+  15: 'right',
+};
+
+export class Input {
+  private listeners: Listener[] = [];
+  private prevPad = new Map<number, boolean>();
+  private axisHeld: Action | null = null;
+  private axisRepeat = 0;
+
+  constructor() {
+    window.addEventListener('keydown', (e) => {
+      const a = this.keyAction(e);
+      if (!a) return;
+      // Laisser Entrée/Espace aux boutons focalisés (clic natif).
+      if (a === 'confirm' && document.activeElement instanceof HTMLButtonElement) return;
+      e.preventDefault();
+      this.emit(a);
+    });
+  }
+
+  on(fn: Listener): void {
+    this.listeners.push(fn);
+  }
+
+  private emit(a: Action): void {
+    for (const fn of this.listeners) fn(a);
+  }
+
+  private keyAction(e: KeyboardEvent): Action | null {
+    if (e.repeat && (e.key === 'Escape' || e.key === 'p' || e.key === 'P')) return null;
+    switch (e.key) {
+      case 'Escape':
+      case 'p':
+      case 'P':
+        return 'pause';
+      case 'ArrowUp':
+        return 'up';
+      case 'ArrowDown':
+        return 'down';
+      case 'ArrowLeft':
+        return 'left';
+      case 'ArrowRight':
+        return 'right';
+      case 'Enter':
+      case ' ':
+        return 'confirm';
+      case 'Backspace':
+        return 'back';
+      default:
+        return null;
+    }
+  }
+
+  /** Interroge les manettes ; à appeler à chaque image. */
+  pollGamepads(dt: number): void {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let axis: Action | null = null;
+    for (const pad of pads) {
+      if (!pad) continue;
+      for (const [idx, action] of Object.entries(PAD_BUTTONS)) {
+        const i = Number(idx);
+        const pressed = !!pad.buttons[i]?.pressed;
+        const key = pad.index * 100 + i;
+        if (pressed && !this.prevPad.get(key)) this.emit(action);
+        this.prevPad.set(key, pressed);
+      }
+      const x = pad.axes[0] ?? 0;
+      const y = pad.axes[1] ?? 0;
+      if (y < -0.6) axis = 'up';
+      else if (y > 0.6) axis = 'down';
+      else if (x < -0.6) axis = 'left';
+      else if (x > 0.6) axis = 'right';
+    }
+    // Stick analogique : première impulsion immédiate puis répétition.
+    if (axis !== this.axisHeld) {
+      this.axisHeld = axis;
+      this.axisRepeat = 0.4;
+      if (axis) this.emit(axis);
+    } else if (axis) {
+      this.axisRepeat -= dt;
+      if (this.axisRepeat <= 0) {
+        this.axisRepeat = 0.15;
+        this.emit(axis);
+      }
+    }
+  }
+}
+
+/** Déplace le focus parmi les boutons visibles d'un conteneur (clavier / manette). */
+export function moveFocus(container: HTMLElement, dir: 1 | -1): void {
+  const items = Array.from(container.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), a[href]')).filter(
+    (el) => el.offsetParent !== null,
+  );
+  if (!items.length) return;
+  const i = items.indexOf(document.activeElement as HTMLElement);
+  const next = i < 0 ? 0 : (i + dir + items.length) % items.length;
+  items[next].focus();
+}

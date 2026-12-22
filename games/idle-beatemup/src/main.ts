@@ -1,0 +1,792 @@
+// Point d'entrée : moteur Babylon, boucle à pas de temps plafonné, états
+// titre → jeu → pause, sauvegarde auto, son coupé par défaut.
+
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { Scene } from '@babylonjs/core/scene';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Stage } from './render/stage';
+import { Hero, type HeroAction } from './render/hero';
+import { Audio } from './core/audio';
+import { Input, moveFocus, type Action } from './core/input';
+import { loadSave, writeSave } from './core/save';
+import { Combat } from './game/combat';
+import { POSTES, stageLabel, WAVES_PER_STAGE } from './game/waves';
+import { Fx } from './ui/fx';
+import { Shop } from './ui/shop';
+import { ComboEditor } from './ui/combos';
+import { GearPanel } from './ui/gear';
+import { StarTree } from './ui/stars';
+import { NODE_BY_ID, PRESTIGE_LINES, PRESTIGE_MIN_STAGE, effects, starsFor } from './game/prestige';
+import type { Rule } from './game/rules';
+import { INVENTORY_SIZE, KNIVES, RARITY, SLOTS, applyGear, makeItem, power, rollDrop, sellValue, totals, type GearSlot, type Item } from './game/gear';
+import { DEFAULT_LOOK, type HeroLook } from './render/hero';
+import { MOVES } from './game/moves';
+import { DROP_CHANCE, ingredientName } from './game/waves';
+import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinMul, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
+
+type State = 'title' | 'play' | 'pause' | 'offline' | 'stars';
+
+/** Le héros pivote légèrement vers la caméra (lecture de trois quarts). */
+const HERO_YAW = -0.35;
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const canvas = $<HTMLCanvasElement>('game');
+const ui = {
+  title: $('title'),
+  pause: $('pause'),
+  hud: $('hud'),
+  play: $<HTMLButtonElement>('playBtn'),
+  resume: $<HTMLButtonElement>('resumeBtn'),
+  quit: $<HTMLButtonElement>('quitBtn'),
+  pauseBtn: $<HTMLButtonElement>('pauseBtn'),
+  muteBtn: $<HTMLButtonElement>('muteBtn'),
+  record: $('titleRecord'),
+  offline: $('offline'),
+  offlineNote: $('offlineNote'),
+  offlineCoins: $('offlineCoins'),
+  offlineTime: $('offlineTime'),
+  offlineBtn: $<HTMLButtonElement>('offlineBtn'),
+  stars: $('stars'),
+  starsHave: $('starsHave'),
+  starsTotal: $('starsTotal'),
+  prestigeInfo: $('prestigeInfo'),
+  prestigeBtn: $<HTMLButtonElement>('prestigeBtn'),
+  starsClose: $<HTMLButtonElement>('starsClose'),
+};
+
+// Pas d'anticipation d'anticrénelage ni de ratio de pixels : on veut un rendu
+// basse résolution agrandi (esthétique low-poly début 2000).
+const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
+const scene = new Scene(engine);
+const stage = new Stage(scene);
+const hero = new Hero(scene);
+hero.root.rotation.y = HERO_YAW;
+
+// Debug : ?anim=taille rejoue une action en boucle (captures de contrôle).
+const debugAnim = new URLSearchParams(location.search).get('anim') as HeroAction | null;
+
+const params = new URLSearchParams(location.search);
+const gallery = params.has('galerie');
+const fx = new Fx($('fx'), scene, stage.camera, canvas);
+const enc = new Combat(scene, hero, stage, fx);
+const hud = {
+  zone: $('hudZone'),
+  stage: $('hudStage'),
+  wave: $('hudWave'),
+  advance: $<HTMLButtonElement>('advanceBtn'),
+  hpFill: $('heroHpFill'),
+  hpText: $('heroHpText'),
+  bossBar: $('bossBar'),
+  bossName: $('bossName'),
+  bossFill: $('bossFill'),
+  toast: $('toast'),
+  coins: $('hudCoins'),
+  purse: $('purse'),
+  shop: $('shop'),
+  starsBtn: $<HTMLButtonElement>('starsBtn'),
+};
+
+const save = loadSave();
+// Debug : ?stage=3 démarre au stage 3.
+if (params.has('stage')) save.stage = Math.max(1, Number(params.get('stage')) || 1);
+// Debug : ?pieces=5000 crédite des pièces ; ?absence=3600 simule une absence (s).
+if (params.has('pieces')) save.coins += Number(params.get('pieces')) || 0;
+if (params.has('absence')) {
+  save.lastSeen = Date.now() - (Number(params.get('absence')) || 0) * 1000;
+  if (save.coinRate <= 0) save.coinRate = 3;
+  if (save.killRate <= 0) save.killRate = 0.5;
+}
+// --- Équipement : stats finales et apparence ---
+function wornItems(eq: Partial<Record<GearSlot, number>> = save.equipped): Item[] {
+  return SLOTS.map((sl) => save.items.find((i) => i.id === eq[sl])).filter((i): i is Item => !!i);
+}
+
+let gearCoinMul = 1;
+function refreshStats(): void {
+  const t = totals(wornItems());
+  const fx3 = effects(save.tree);
+  gearCoinMul = (1 + t.coins) * fx3.coins;
+  const st = applyGear(statsFrom(save.levels), t);
+  st.atk *= fx3.atk;
+  st.maxHp = Math.round(st.maxHp * fx3.hp);
+  st.rate *= fx3.rate;
+  // Debug : ?force=50 multiplie l'attaque et les PV de Gaspard.
+  const force = Number(params.get('force')) || 1;
+  st.atk *= force;
+  st.maxHp = Math.round(st.maxHp * force);
+  enc.setStats(st);
+  enc.setRules(save.rules.slice(0, fx3.ruleSlots).filter((r): r is Rule => !!r));
+  const look: HeroLook = { ...DEFAULT_LOOK };
+  for (const it of wornItems()) {
+    if (it.slot === 'couteau') {
+      look.blade = it.color;
+      look.handle = KNIVES[it.base].handle;
+      look.shape = KNIVES[it.base].shape;
+    } else if (it.slot === 'bandana') look.bandana = it.color;
+    else look.apron = it.color;
+  }
+  hero.setLook(look);
+}
+
+/** Puissance avec un équipement donné. */
+function powerWith(eq: Partial<Record<GearSlot, number>>): number {
+  const t = totals(wornItems(eq));
+  return power(applyGear(statsFrom(save.levels), t), coinMul(save.levels) * (1 + t.coins));
+}
+
+function gearDelta(it: Item): number {
+  return powerWith({ ...save.equipped, [it.slot]: it.id }) / powerWith(save.equipped) - 1;
+}
+
+const itemPrice = (it: Item) => sellValue(it, (st) => coinsFor('sbire', st, save.levels));
+
+function sellItem(id: number): void {
+  const it = save.items.find((i) => i.id === id);
+  if (!it || Object.values(save.equipped).includes(id)) return;
+  save.coins += itemPrice(it);
+  save.items = save.items.filter((i) => i.id !== id);
+  updateCoins();
+}
+
+// Debug : ?etoiles=30 crédite des étoiles ; ?runbest=20 simule le stage atteint.
+if (params.has('etoiles')) save.stars += Number(params.get('etoiles')) || 0;
+if (params.has('runbest')) save.runBest = Number(params.get('runbest')) || 1;
+// Debug : ?butin donne des objets de chaque rareté.
+if (params.has('butin')) {
+  for (let i = 0; i < 9; i++) save.items.push(makeItem(SLOTS[i % 3], Math.min(4, Math.floor(i / 2)), 3, save.nextItemId++));
+}
+refreshStats();
+enc.setChain(save.chain);
+// Debug : ?garde-manger remplit le garde-manger (test des recettes).
+if (params.has('garde-manger')) for (const id of ['carotte', 'radis', 'panais', 'betterave', 'celeri', 'big-ruta']) save.ingredients[id] = 99;
+
+// --- Économie ---
+let rateCoins = 0;
+let rateKills = 0;
+let rateTime = 0;
+let shopTimer = 0;
+const shop = new Shop(
+  hud.shop,
+  () => save.coins,
+  () => save.levels,
+  (id: UpgradeId, n: number, price: number) => {
+    save.coins -= price;
+    save.levels[id] += n;
+    refreshStats();
+    audio.buy();
+    updateCoins();
+    persist();
+  },
+);
+
+// --- Éditeur de combos et onglets du panneau ---
+const comboPanel = $('comboPanel');
+const comboBadge = $('comboBadge');
+const editor = new ComboEditor(comboPanel, {
+  get: () => ({
+    chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins,
+    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots,
+  }),
+  setRule: (i, r) => {
+    while (save.rules.length <= i) save.rules.push(null);
+    save.rules[i] = r;
+    refreshStats();
+    audio.blip(1.1);
+    persist();
+  },
+  setChain: (chain) => {
+    save.chain = chain;
+    enc.setChain(chain);
+    audio.blip(1.1);
+    persist();
+  },
+  cook: (r) => {
+    for (const [id, n] of Object.entries(r.needs)) save.ingredients[id] -= n;
+    save.moves.push(r.move);
+    toast(`Nouveau coup : ${MOVES[r.move].name}`);
+    audio.buy();
+    persist();
+  },
+  buySlot: (price) => {
+    save.coins -= price;
+    save.slots++;
+    save.chain.push('taille');
+    enc.setChain(save.chain);
+    updateCoins();
+    toast(`Emplacement ${save.slots} débloqué`);
+    audio.buy();
+    persist();
+  },
+});
+
+const gearBadge = $('gearBadge');
+const gearPanel = new GearPanel($('gearPanel'), {
+  items: () => save.items,
+  equipped: () => save.equipped,
+  delta: gearDelta,
+  price: itemPrice,
+  equip: (id) => {
+    const it = save.items.find((i) => i.id === id);
+    if (!it) return;
+    save.equipped[it.slot] = id;
+    refreshStats();
+    audio.blip(1.3);
+    persist();
+  },
+  sell: (id) => {
+    sellItem(id);
+    audio.blip(0.9);
+    persist();
+  },
+  sellCommons: () => {
+    for (const it of [...save.items]) if (it.rarity === 0) sellItem(it.id);
+    audio.blip(0.9);
+    persist();
+  },
+  equipBest: () => {
+    // Glouton par emplacement : garde ce qui augmente la puissance globale.
+    for (const sl of SLOTS) {
+      let best = save.equipped[sl];
+      let bestP = powerWith(save.equipped);
+      for (const it of save.items.filter((i) => i.slot === sl)) {
+        const p = powerWith({ ...save.equipped, [sl]: it.id });
+        if (p > bestP * 1.0001) {
+          bestP = p;
+          best = it.id;
+        }
+      }
+      if (best !== undefined) save.equipped[sl] = best;
+    }
+    refreshStats();
+    audio.blip(1.3);
+    persist();
+  },
+});
+
+/** Ajoute un objet tombé ; inventaire plein : on revend le moins utile. */
+function gainItem(it: Item): void {
+  save.items.push(it);
+  const worn = new Set(Object.values(save.equipped));
+  const bag = save.items.filter((i) => !worn.has(i.id));
+  if (bag.length > INVENTORY_SIZE) {
+    const worst = bag.sort((a, b) => gearDelta(a) - gearDelta(b) || a.rarity - b.rarity)[0];
+    sellItem(worst.id);
+  }
+  if (save.items.includes(it)) {
+    audio.loot(it.rarity);
+    fx.number(enc.lastKillPos.add(new Vector3(0, 1.2, 0)), it.name, 'loot', RARITY[it.rarity].color);
+    if (tab !== 'gear') gearBadge.hidden = false;
+    if (it.rarity >= 3) toast(`${RARITY[it.rarity].name} : ${it.name}`);
+  }
+}
+
+let tab: 'up' | 'combo' | 'gear' = 'up';
+function setTab(t: 'up' | 'combo' | 'gear'): void {
+  if (tab === 'gear' && t !== 'gear') for (const it of save.items) it.isNew = false;
+  tab = t;
+  for (const b of hud.shop.querySelectorAll<HTMLElement>('.tab')) {
+    const on = b.dataset.tab === t;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  }
+  for (const p of hud.shop.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== t;
+  hud.shop.classList.toggle('tab-combo', t === 'combo');
+  hud.shop.classList.toggle('tab-gear', t === 'gear');
+  if (t === 'combo') {
+    editor.refresh(true);
+    comboBadge.hidden = true;
+  }
+  if (t === 'gear') {
+    gearPanel.refresh(true);
+    gearBadge.hidden = true;
+  }
+}
+for (const b of hud.shop.querySelectorAll<HTMLElement>('.tab')) {
+  b.addEventListener('click', () => {
+    setTab(b.dataset.tab as 'up' | 'combo' | 'gear');
+    hud.shop.classList.add('open');
+  });
+}
+
+/** Une recette devient réalisable : pastille sur l'onglet Combos. */
+function checkRecipesReady(): void {
+  if (tab === 'combo') return;
+  const ready = document.querySelector('#comboPanel .cook.can') !== null;
+  if (ready) comboBadge.hidden = false;
+}
+
+function updateCoins(): void {
+  hud.coins.textContent = fmt(save.coins);
+}
+
+function bumpPurse(): void {
+  hud.purse.classList.remove('bump');
+  void hud.purse.offsetWidth;
+  hud.purse.classList.add('bump');
+}
+
+/** Mesure du rythme réel (moyenne glissante sur des fenêtres de 10 s de jeu). */
+function trackRates(dt: number): void {
+  rateTime += dt;
+  if (rateTime < 10) return;
+  const c = rateCoins / rateTime;
+  const k = rateKills / rateTime;
+  save.coinRate = save.coinRate > 0 ? save.coinRate * 0.7 + c * 0.3 : c;
+  save.killRate = save.killRate > 0 ? save.killRate * 0.7 + k * 0.3 : k;
+  rateCoins = 0;
+  rateKills = 0;
+  rateTime = 0;
+}
+
+let toastTimer = 0;
+function toast(text: string, kind: 'good' | 'bad' = 'good'): void {
+  hud.toast.textContent = text;
+  hud.toast.className = `toast ${kind}`;
+  hud.toast.hidden = false;
+  toastTimer = 2.6;
+}
+
+function syncAdvance(): void {
+  hud.advance.textContent = enc.autoAdvance ? '▶ Avancer' : '⟳ Farmer';
+  hud.advance.setAttribute('aria-pressed', String(enc.autoAdvance));
+  hud.advance.title = enc.autoAdvance
+    ? 'Avance de stage en stage et affronte les caïds. Cliquer pour farmer le stage actuel.'
+    : "Boucle sur le stage actuel sans affronter le caïd. Cliquer pour avancer.";
+}
+
+/** « Les Pelures » → « des Pelures », « La Bergerie » → « de la Bergerie »… */
+function ofGang(g: string): string {
+  return g.replace(/^Les /, 'des ').replace(/^Le /, 'du ').replace(/^La /, 'de la ').replace(/^Tout /, 'de tout ');
+}
+
+enc.events = {
+  onWave: (st, wave, family, boss) => {
+    hud.zone.textContent = POSTES[family.poste];
+    stage.setTheme(family.poste);
+    hud.stage.textContent = `Stage ${stageLabel(st)} · ${family.name}`;
+    hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : ' · farm'}`;
+    hud.bossName.textContent = boss ? `${boss.name} — caïd ${ofGang(family.gang)}` : '';
+  },
+  onStageClear: (st) => {
+    toast(`Stage ${stageLabel(st)} libéré !`);
+    audio.stageClear();
+    save.bestStage = Math.max(save.bestStage, st);
+    save.stage = st + 1;
+    save.runBest = Math.max(save.runBest, st + 1);
+    syncStarsChip();
+    persist();
+  },
+  onFailure: (from, back) => {
+    audio.failure();
+    toast(back < from ? `Repli au stage ${stageLabel(back)} · mode farm` : 'On reprend le stage · mode farm', 'bad');
+    save.stage = back;
+    persist();
+  },
+  onKill: (def, st) => {
+    const gain = coinsFor(def.role, st, save.levels) * gearCoinMul;
+    const drop = rollDrop(def.role, st, save.nextItemId, effects(save.tree).itemChance);
+    if (drop) {
+      save.nextItemId++;
+      gainItem(drop);
+    }
+    save.coins += gain;
+    save.totalCoins += gain;
+    save.totalKills++;
+    rateCoins += gain;
+    rateKills++;
+    // Ingrédient lâché (recettes-coups).
+    const expected = DROP_CHANCE[def.role] * effects(save.tree).ingredientMul;
+    const got = Math.floor(expected) + (Math.random() < expected % 1 ? 1 : 0);
+    if (got > 0) {
+      save.ingredients[def.id] = (save.ingredients[def.id] ?? 0) + got;
+      fx.number(enc.lastKillPos.add(new Vector3(0, 0.8, 0)), `+${got} ${ingredientName(def.id)}`, 'loot');
+    }
+    const n = def.role === 'caid' ? 6 : def.role === 'costaud' ? 3 : 1;
+    fx.coins(enc.lastKillPos, n, hud.purse, () => {
+      updateCoins();
+      bumpPurse();
+      audio.coin();
+    });
+  },
+  onAutoAdvance: (on) => {
+    save.autoAdvance = on;
+    syncAdvance();
+  },
+};
+hud.advance.addEventListener('click', () => {
+  audio.blip();
+  enc.setAutoAdvance(!enc.autoAdvance);
+  persist();
+});
+
+function startRun(): void {
+  save.runBest = Math.max(save.runBest, save.stage);
+  syncStarsChip();
+  enc.startStage(save.stage);
+  enc.setAutoAdvance(save.autoAdvance);
+  // Debug : ?vague=10 démarre directement à la vague du caïd.
+  if (params.has('vague')) enc.wave = Math.min(WAVES_PER_STAGE, Math.max(1, Number(params.get('vague')) || 1));
+  hud.stage.textContent = `Stage ${stageLabel(save.stage)}`;
+  hud.wave.textContent = 'En route…';
+}
+
+function updateHud(dt: number): void {
+  const ratio = enc.heroHp / enc.stats.maxHp;
+  hud.hpFill.style.width = `${ratio * 100}%`;
+  hud.hpFill.classList.toggle('low', ratio < 0.3);
+  hud.hpText.textContent = `${fmt(Math.ceil(enc.heroHp))} / ${fmt(enc.stats.maxHp)}`;
+  const boss = enc.boss;
+  hud.bossBar.hidden = !boss;
+  if (boss) hud.bossFill.style.width = `${enc.bossRatio * 100}%`;
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) hud.toast.hidden = true;
+  }
+}
+
+const audio = new Audio(save.muted);
+enc.sfx = audio;
+const input = new Input();
+
+let state: State = 'title';
+let saveTimer = 0;
+
+/** Hauteur interne visée : ~420 lignes, agrandies au plus proche. */
+const TARGET_LINES = 420;
+function resize(): void {
+  const h = canvas.clientHeight || window.innerHeight;
+  engine.setHardwareScalingLevel(Math.max(1, h / TARGET_LINES));
+  engine.resize();
+}
+window.addEventListener('resize', resize);
+resize();
+
+function setState(next: State): void {
+  state = next;
+  ui.title.hidden = next !== 'title';
+  ui.pause.hidden = next !== 'pause';
+  ui.offline.hidden = next !== 'offline';
+  ui.stars.hidden = next !== 'stars';
+  ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars';
+  ui.pauseBtn.hidden = next !== 'play';
+  if (next === 'title') {
+    refreshRecord();
+    ui.play.focus({ preventScroll: true });
+  } else if (next === 'pause') {
+    ui.resume.focus({ preventScroll: true });
+    persist();
+  } else if (next === 'stars') {
+    renderStars();
+    ui.starsClose.focus({ preventScroll: true });
+  } else if (next === 'offline') {
+    ui.offlineBtn.focus({ preventScroll: true });
+  } else {
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+}
+
+function refreshRecord(): void {
+  ui.record.textContent =
+    save.bestStage > 0 ? `Record : stage ${save.bestStage}${save.prestiges ? ` · ${save.prestiges} réouverture(s)` : ''}` : '';
+}
+
+function persist(): void {
+  writeSave(save);
+}
+
+function syncMute(): void {
+  ui.muteBtn.setAttribute('aria-pressed', String(save.muted));
+  ui.muteBtn.setAttribute('aria-label', save.muted ? 'Activer le son' : 'Couper le son');
+}
+
+// --- Prestige : carte du chef ---
+const starTree = new StarTree($('tree'), () => ({ tree: save.tree, stars: save.stars }), (id) => {
+  const l = save.tree[id] ?? 0;
+  save.stars -= NODE_BY_ID[id].cost(l);
+  save.tree[id] = l + 1;
+  refreshStats();
+  audio.buy();
+  persist();
+  renderStars();
+  syncStarsChip();
+});
+let prestigeArmed = false;
+
+function syncStarsChip(): void {
+  const gain = starsFor(save.runBest);
+  hud.starsBtn.textContent = gain > 0 ? `★ Fermer : +${gain}` : `★ ${save.stars}`;
+  hud.starsBtn.classList.toggle('ready', gain > 0);
+}
+
+function renderStars(): void {
+  starTree.render();
+  ui.starsHave.textContent = String(save.stars);
+  ui.starsTotal.textContent = save.prestiges ? `· ${save.starsTotal} gagnées en ${save.prestiges} fermeture${save.prestiges > 1 ? 's' : ''}` : '';
+  const gain = starsFor(save.runBest);
+  const restart = effects(save.tree).startStage;
+  prestigeArmed = false;
+  ui.prestigeBtn.textContent = gain > 0 ? `Fermer le restaurant (+${gain} ★)` : 'Fermer le restaurant';
+  ui.prestigeBtn.setAttribute('aria-disabled', String(gain <= 0));
+  ui.prestigeBtn.classList.toggle('off', gain <= 0);
+  ui.prestigeInfo.innerHTML =
+    gain > 0
+      ? `Meilleur stage de cette partie : <b>${stageLabel(save.runBest)}</b>. Tu repars du stage ${stageLabel(restart)} sans pièces ni améliorations. Tu gardes les coups, la chaîne, l'équipement, les ingrédients et la carte du chef.`
+      : `Atteins le stage ${stageLabel(PRESTIGE_MIN_STAGE)} pour gagner tes premières étoiles (actuel : ${stageLabel(save.runBest)}). Plus tu vas loin, plus tu en gagnes.`;
+}
+
+function doPrestige(): void {
+  const gain = starsFor(save.runBest);
+  if (gain <= 0) return;
+  save.stars += gain;
+  save.starsTotal += gain;
+  save.prestiges++;
+  save.coins = 0;
+  save.levels = { affutage: 0, endurance: 0, cadence: 0, oeil: 0, recup: 0, pourboire: 0 };
+  save.stage = effects(save.tree).startStage;
+  save.runBest = save.stage;
+  save.autoAdvance = true;
+  refreshStats();
+  enc.startStage(save.stage);
+  enc.setAutoAdvance(true);
+  fx.clear();
+  updateCoins();
+  syncStarsChip();
+  persist();
+  setState('play');
+  audio.prestige();
+  toast(`Réouverture · +${gain} ★`);
+  setTimeout(() => fx.say(PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)], () => new Vector3(enc.heroX + 0.1, 2.45, enc.heroZ), 3.5), 900);
+}
+
+hud.starsBtn.addEventListener('click', () => {
+  audio.blip();
+  setState('stars');
+});
+ui.starsClose.addEventListener('click', () => {
+  audio.blip(0.8);
+  setState('play');
+});
+ui.prestigeBtn.addEventListener('click', () => {
+  if (starsFor(save.runBest) <= 0) return;
+  if (!prestigeArmed) {
+    // Deux temps : on demande confirmation sur le bouton lui-même.
+    prestigeArmed = true;
+    ui.prestigeBtn.textContent = 'Sûr ? Toucher encore pour fermer';
+    audio.blip(0.7);
+    return;
+  }
+  doPrestige();
+});
+
+// --- Gains hors ligne ---
+let offlineGain = 0;
+let afterOffline: State = 'title';
+const OFFLINE_NOTES = [
+  "Pendant ton absence, j'ai découpé {k} légumes. Personne n'a dit merci.",
+  "{k} ennemis en julienne. Toi, tu faisais quoi ? Non, ne dis rien.",
+  "J'ai tenu la cuisine tout seul. {k} KO. Je ne demande pas de médaille. Enfin si, un peu.",
+];
+
+/** Affiche le récap si l'absence dépasse une minute. */
+function offerOffline(seconds: number, back: State): boolean {
+  if (seconds < 60 || save.coinRate <= 0) return false;
+  const tf = effects(save.tree);
+  const cap = OFFLINE_CAP_S * (tf.offlineCapH / 12);
+  const eff = OFFLINE_EFFICIENCY * (tf.offlineEff / 0.6);
+  const s = Math.min(seconds, cap);
+  offlineGain = save.coinRate * s * eff;
+  const kills = Math.max(1, Math.round(save.killRate * s * eff));
+  const note = OFFLINE_NOTES[Math.floor(Math.random() * OFFLINE_NOTES.length)].replace('{k}', fmt(kills));
+  ui.offlineNote.textContent = `« ${note} »`;
+  ui.offlineCoins.textContent = fmt(offlineGain);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  ui.offlineTime.textContent = `Absence : ${h ? `${h} h ` : ''}${m} min${seconds > cap ? ` (plafond ${tf.offlineCapH} h)` : ''} · rendement ${Math.round(eff * 100)} %`;
+  afterOffline = back;
+  save.totalKills += kills;
+  setState('offline');
+  return true;
+}
+
+ui.offlineBtn.addEventListener('click', () => {
+  audio.blip(1.2);
+  save.coins += offlineGain;
+  save.totalCoins += offlineGain;
+  offlineGain = 0;
+  updateCoins();
+  persist();
+  setState(afterOffline);
+});
+
+// --- Interactions ---
+// Le contexte audio ne peut naître qu'après un geste de l'utilisateur.
+for (const ev of ['pointerdown', 'keydown'] as const) {
+  window.addEventListener(ev, () => audio.unlock(), { capture: true });
+}
+
+ui.play.addEventListener('click', () => {
+  audio.blip();
+  audio.startMusic();
+  if (!gallery) startRun();
+  setState('play');
+});
+ui.resume.addEventListener('click', () => {
+  audio.blip();
+  setState('play');
+});
+ui.quit.addEventListener('click', () => {
+  audio.blip(0.8);
+  audio.stopMusic();
+  if (!gallery) enc.startStage(save.stage);
+  fx.clear();
+  setState('title');
+});
+ui.pauseBtn.addEventListener('click', () => {
+  audio.blip(0.8);
+  setState('pause');
+});
+function toggleMute(): void {
+  save.muted = !save.muted;
+  audio.unlock();
+  audio.setMuted(save.muted);
+  audio.blip();
+  syncMute();
+  persist();
+}
+ui.muteBtn.addEventListener('click', toggleMute);
+
+/** Onglet précédent / suivant (LB / RB). */
+function cycleTab(dir: 1 | -1): void {
+  const order = ['up', 'combo', 'gear'] as const;
+  setTab(order[(order.indexOf(tab) + dir + order.length) % order.length]);
+  hud.shop.classList.add('open');
+  hud.shop.querySelector<HTMLElement>('.tab.active')?.focus({ preventScroll: true });
+}
+
+input.on((a: Action) => {
+  if (a === 'mute') {
+    toggleMute();
+    return;
+  }
+  if (state === 'offline') {
+    if (a === 'confirm') ui.offlineBtn.click();
+    return;
+  }
+  if (a === 'pause') {
+    if (state === 'play') setState('pause');
+    else if (state === 'pause' || state === 'stars') setState('play');
+    return;
+  }
+  if (a === 'tabPrev' || a === 'tabNext' || a === 'advance') {
+    if (state !== 'play') return;
+    if (a === 'advance') hud.advance.click();
+    else cycleTab(a === 'tabNext' ? 1 : -1);
+    return;
+  }
+  // En jeu, tout le HUD est navigable : Avancer/Farmer, étoiles, onglets, panneau.
+  const menu = state === 'title' ? ui.title : state === 'pause' ? ui.pause : state === 'stars' ? ui.stars : state === 'play' ? ui.hud : null;
+  if (!menu) return;
+  const el = document.activeElement;
+  // Liste déroulante (règles de cuisine) : gauche / droite change le choix.
+  if (el instanceof HTMLSelectElement && menu.contains(el) && (a === 'left' || a === 'right')) {
+    const n = el.options.length;
+    el.selectedIndex = (el.selectedIndex + (a === 'right' ? 1 : -1) + n) % n;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
+  if (a === 'up' || a === 'left') moveFocus(menu, -1);
+  else if (a === 'down' || a === 'right') moveFocus(menu, 1);
+  else if (a === 'confirm') {
+    if (el instanceof HTMLElement && menu.contains(el)) el.click();
+    else moveFocus(menu, 1);
+  } else if (a === 'back' && (state === 'pause' || state === 'stars')) setState('play');
+});
+
+// Raccourcis d'achat : 1 à 6, M pour la quantité.
+window.addEventListener('keydown', (e) => {
+  if (state !== 'play' || e.repeat) return;
+  if (e.key >= '1' && e.key <= '6') shop.buyIndex(Number(e.key) - 1);
+  else if (e.key === 'm' || e.key === 'M') shop.cycleMode();
+  else if (e.key === 'c' || e.key === 'C') setTab(tab === 'combo' ? 'up' : 'combo');
+  else if (e.key === 'e' || e.key === 'E') setTab(tab === 'gear' ? 'up' : 'gear');
+});
+
+// Onglet caché : pause automatique, audio suspendu, sauvegarde.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    if (state === 'play') setState('pause');
+    audio.suspend();
+    persist();
+  } else {
+    audio.resume();
+    if (hiddenAt && state !== 'offline') offerOffline((Date.now() - hiddenAt) / 1000, state);
+    hiddenAt = 0;
+  }
+});
+window.addEventListener('pagehide', persist);
+
+// --- Boucle ---
+let titleIdle = 0;
+function update(dt: number, realDt: number): void {
+  input.pollGamepads(realDt);
+  const playing = state === 'play';
+  if (state !== 'pause') enc.update(dt, playing && !gallery, realDt);
+  if (playing) {
+    updateHud(realDt);
+    trackRates(realDt);
+    shopTimer -= realDt;
+    if (shopTimer <= 0) {
+      shopTimer = 0.25;
+      shop.refresh();
+      editor.refresh();
+      if (tab === 'gear') gearPanel.refresh();
+      checkRecipesReady();
+    }
+    saveTimer += realDt;
+    if (saveTimer >= 10) {
+      saveTimer = 0;
+      persist();
+    }
+  } else if (state === 'title') {
+    // Écran titre : Gaspard attend, couteau sur l'épaule, et s'essuie la lame de temps en temps.
+    hero.walk += (0 - hero.walk) * Math.min(1, dt * 6);
+    hero.combat += (0 - hero.combat) * Math.min(1, dt * 4);
+    titleIdle += dt;
+    if (titleIdle > 7 && !hero.busy && !debugAnim) {
+      titleIdle = 0;
+      hero.play(Math.random() < 0.7 ? 'wipe' : 'shrug');
+    }
+  }
+  hero.root.position.set(enc.heroX, 0, enc.heroZ);
+  if (debugAnim) {
+    hero.combat = ['taille', 'eclair', 'pied', 'epaule', 'hit'].includes(debugAnim) ? 1 : 0;
+    if (!hero.busy) hero.play(debugAnim);
+  }
+  hero.update(state === 'pause' ? 0 : dt);
+  fx.update(state === 'pause' ? 0 : realDt);
+  if (playing) audio.setMusicIntensity(enc.boss ? 1 : 0);
+  // Écran titre en paysage : le héros se décale à droite, à côté du titre.
+  const titleShift = state === 'title' && window.innerWidth > 600 ? -4.6 : 0;
+  const panel = state === 'play' || state === 'pause' ? (hud.shop.classList.contains('open') ? 'open' : 'closed') : 'none';
+  stage.update(realDt, gallery ? enc.heroX + 3.2 : enc.heroX + titleShift, false, panel);
+}
+
+syncMute();
+syncAdvance();
+updateCoins();
+syncStarsChip();
+// Debug : ?galerie aligne le bestiaire (?galerie&stage=N pour la famille du stage N).
+if (gallery) stage.setTheme(enc.gallery(save.stage).poste);
+setState('title');
+offerOffline((Date.now() - save.lastSeen) / 1000, 'title');
+stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : gallery ? 3.2 : 0), true);
+
+engine.runRenderLoop(() => {
+  // Pas de temps plafonné : pas de saut énorme après un ralentissement.
+  const realDt = Math.min(engine.getDeltaTime() / 1000, 0.1);
+  update(realDt * enc.timeScale, realDt);
+  scene.render();
+});
