@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1d1410">
+  <title>Cuisine en guerre</title>
+  <meta name="description" content="Idle beat them all en 3D low-poly : Chef Gaspard « Julienne » reprend sa cuisine, couteau XL en main.">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Cuisine en guerre, vue du combat"></canvas>
+
+  <a class="back" href="../../">← Jeux</a>
+  <div class="corner">
+    <button id="muteBtn" class="icon-btn" type="button" aria-label="Activer le son" aria-pressed="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+        <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path class="cross" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause" hidden>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="6" y="5" width="4" height="14" fill="currentColor"/><rect x="14" y="5" width="4" height="14" fill="currentColor"/></svg>
+    </button>
+  </div>
+
+  <div id="hud" class="hud" hidden>
+    <div class="ticket">
+      <span id="hudZone">Zone 1 · Le Frigo</span>
+      <b id="hudStage">Stage 1-1</b>
+      <span id="hudWave">Vague 1 / 10</span>
+    </div>
+    <div class="purse"><span>Pièces</span><b id="hudCoins">0</b></div>
+  </div>
+
+  <section id="title" class="overlay title" aria-labelledby="titleName">
+    <div class="card">
+      <p class="kicker">Idle beat them all</p>
+      <h1 id="titleName">Cuisine<br>en guerre</h1>
+      <p class="pitch">La cuisine s'est révoltée. Chef Gaspard « Julienne » reprend la sienne, couteau XL en main.</p>
+      <button id="playBtn" class="btn primary" type="button">Ouvrir le service</button>
+      <p id="titleRecord" class="record"></p>
+      <p class="hint">Combat automatique · Échap / P : pause · manette : Start</p>
+    </div>
+  </section>
+
+  <section id="pause" class="overlay" aria-labelledby="pauseName" hidden>
+    <div class="card">
+      <h2 id="pauseName">Pause</h2>
+      <p class="quip">« Cinq minutes. Le temps que la carotte réfléchisse à ses choix. »</p>
+      <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
+      <button id="quitBtn" class="btn" type="button">Retour au titre</button>
+    </div>
+  </section>
+
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
