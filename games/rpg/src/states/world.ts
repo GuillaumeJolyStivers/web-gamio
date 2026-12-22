@@ -224,6 +224,7 @@ export class WorldState extends State {
   private tickAmbient = (dt: number): void => {
     this.t += dt;
     this.banner += dt;
+    this.map.prefetch(this.cam.x, this.cam.y, this.c.display.w, this.c.display.h, 0, 0, 6);
   };
 
   /** Effets de jeu déclenchés par les dialogues. */
@@ -484,7 +485,9 @@ export class WorldState extends State {
 
     this.cam.setView(this.c.display.w, this.c.display.h);
     this.cam.update(dt, this.x, this.y - 16, this.moving ? ax : 0, this.moving ? ay : 0);
-    this.map.prefetch(this.cam.x, this.cam.y, this.c.display.w, this.c.display.h);
+    // part du temps laissée au préchargement : ce qui reste d'une image à 60 i/s après le rendu
+    const budget = Math.max(0.5, Math.min(this.moving ? 4 : 8, 12 - this.renderMs));
+    this.map.prefetch(this.cam.x, this.cam.y, this.c.display.w, this.c.display.h, this.moving ? ax : 0, this.moving ? ay : 0, budget);
   }
 
   /** Ce que le héros a devant lui (PNJ d'abord, puis objets). */
@@ -616,7 +619,16 @@ export class WorldState extends State {
     return this.ambientIdx === 0 ? this.map.def.ambient : EXTRA_AMBIENTS[this.ambientIdx - 1].a;
   }
 
+  /** Durée du dernier rendu (ms, moyenne glissante). */
+  private renderMs = 8;
+
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
+    const t0 = performance.now();
+    this.draw(ctx, alpha);
+    this.renderMs = this.renderMs * 0.9 + (performance.now() - t0) * 0.1;
+  }
+
+  private draw(ctx: CanvasRenderingContext2D, alpha: number): void {
     const { w, h, ui } = this.c.display;
     const { x: camX, y: camY } = this.cam.view(alpha);
     const def = this.map.def;
@@ -744,7 +756,7 @@ export class WorldState extends State {
     }
 
     // 6) Interface
-    if (this.banner < 3.6) {
+    if (this.banner < 3.6 && this.c.game.top === this) {
       const a = Math.min(1, this.banner / 0.4, (3.6 - this.banner) / 0.6);
       ctx.globalAlpha = a;
       const bw = Math.min(w - 16 * ui, 260 * ui);
@@ -831,7 +843,7 @@ function lanternMenu(name: string, mapId: string, village: boolean): Dialogue {
       ],
       choices: [
         { text: 'Se reposer', next: 'repos' },
-        ...(dests.length ? [{ text: 'Voyager vers une autre Lanterne', next: 'voyage' }] : []),
+        ...(dests.length ? [{ text: 'Voyager…', next: 'voyage' }] : []),
         { text: 'Rien', next: 'rien' },
       ],
     },

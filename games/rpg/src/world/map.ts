@@ -10,7 +10,7 @@ import {
 } from '../gfx/objects';
 import { check, type Cond } from '../game/flags';
 import { hash2 } from '../gfx/pixel';
-import { CHUNK, type GroundSource, renderGroundChunk, type Shadow, Ter } from '../gfx/terrain';
+import { CHUNK, type GroundSource, groundChunkSteps, type Shadow, Ter } from '../gfx/terrain';
 
 /**
  * Format de carte (une zone) : une lettre par tuile + dictionnaires (maisons, PNJ, panneaux),
@@ -65,6 +65,8 @@ export interface LanternDef {
   spawn: string;
   /** Lanterne-repos même éteinte (celle du village). */
   always?: boolean;
+  /** Sans drapeau propre : paraît allumée quand cette condition est vraie. */
+  glow?: Cond;
   /** Dialogue joué juste après l'avoir allumée. */
   story?: string;
 }
@@ -458,7 +460,7 @@ export class WorldMap implements GroundSource {
           break;
         }
         case 'lantern': {
-          const lit = !!d.flag && check(d.flag);
+          const lit = d.flag ? check(d.flag) : !!d.lantern?.glow && check(d.lantern.glow);
           o.sprite = greatLantern(lit);
           if (o.light) {
             o.light.r = lit ? 90 : 36;
@@ -485,7 +487,7 @@ export class WorldMap implements GroundSource {
     // porte : point d'arrivée devant, et sortie vers l'intérieur si elle existe
     const doorX = fx + spr.door[0] - spr.ax;
     const doorTx = Math.floor(doorX / TILE);
-    this.spawns.set(`door:${c}`, { x: doorTx, y: y + hs.h, facing: 'down', px: doorX, py: fy + TILE - 6 });
+    if (hs.interior) this.spawns.set(`door:${c}`, { x: doorTx, y: y + hs.h, facing: 'down', px: doorX, py: fy + TILE - 6 });
     if (hs.interior) this.exits.push({ x: doorX - 10, y: fy, w: 20, h: 14, to: hs.interior, spawn: 'entry', dir: 'up' });
     else {
       o.interact = DIALOGUES.porte_fermee;
@@ -538,6 +540,29 @@ export class WorldMap implements GroundSource {
 
   // ------------------------------------------------------------ Sol en morceaux
 
+  /** Morceau en cours de génération (préchargement étalé sur plusieurs images). */
+  private job: { key: string; it: Generator<void, HTMLCanvasElement, void> } | null = null;
+
+  private store(key: string, c: HTMLCanvasElement): void {
+    this.chunks.set(key, c);
+    if (this.chunks.size > 128) this.chunks.delete(this.chunks.keys().next().value!);
+  }
+
+  /** Termine le travail en cours ; renvoie le morceau s'il est fini. */
+  private advance(budgetMs: number): void {
+    if (!this.job) return;
+    const t0 = performance.now();
+    for (;;) {
+      const r = this.job.it.next();
+      if (r.done) {
+        this.store(this.job.key, r.value);
+        this.job = null;
+        return;
+      }
+      if (performance.now() - t0 > budgetMs) return;
+    }
+  }
+
   private chunk(cx: number, cy: number): HTMLCanvasElement {
     const key = `${cx},${cy}`;
     let c = this.chunks.get(key);
@@ -546,26 +571,37 @@ export class WorldMap implements GroundSource {
       this.chunks.set(key, c);
       return c;
     }
-    c = renderGroundChunk(this, cx, cy);
-    this.chunks.set(key, c);
-    if (this.chunks.size > 96) this.chunks.delete(this.chunks.keys().next().value!);
-    return c;
+    // visible mais pas prêt : on le finit tout de suite (c'est le seul cas bloquant)
+    if (this.job?.key !== key) this.job = { key, it: groundChunkSteps(this, cx, cy) };
+    this.advance(Infinity);
+    return this.chunks.get(key)!;
   }
 
-  /** Génère à l'avance un morceau voisin de la vue (un par appel, pour lisser le coût). */
-  prefetch(camX: number, camY: number, w: number, h: number): void {
-    const c0 = Math.floor((camX - CHUNK) / CHUNK);
-    const r0 = Math.floor((camY - CHUNK) / CHUNK);
-    const c1 = Math.floor((camX + w + CHUNK) / CHUNK);
-    const r1 = Math.floor((camY + h + CHUNK) / CHUNK);
-    for (let cy = r0; cy <= r1; cy++)
-      for (let cx = c0; cx <= c1; cx++) {
-        if (cx < 0 || cy < 0 || cx * CHUNK >= this.width || cy * CHUNK >= this.height) continue;
-        if (!this.chunks.has(`${cx},${cy}`)) {
-          this.chunk(cx, cy);
-          return;
+  /**
+   * Précharge le sol de toute la carte, le plus proche du point visé d'abord (devant le
+   * héros quand il marche), par tranches de quelques millisecondes par image.
+   */
+  prefetch(camX: number, camY: number, w: number, h: number, dirX = 0, dirY = 0, budgetMs = 4): void {
+    if (!this.job) {
+      // toute la carte, la plus proche d'abord : une fois prête, plus aucun calcul de sol
+      const c0 = 0;
+      const r0 = 0;
+      const c1 = Math.ceil(this.width / CHUNK) - 1;
+      const r1 = Math.ceil(this.height / CHUNK) - 1;
+      const fx = camX + w / 2 + dirX * w * 0.6;
+      const fy = camY + h / 2 + dirY * h * 0.6;
+      let best: [number, number] | null = null;
+      let bestD = Infinity;
+      for (let cy = r0; cy <= r1; cy++)
+        for (let cx = c0; cx <= c1; cx++) {
+          if (this.chunks.has(`${cx},${cy}`)) continue;
+          const d = Math.hypot((cx + 0.5) * CHUNK - fx, (cy + 0.5) * CHUNK - fy);
+          if (d < bestD) [bestD, best] = [d, [cx, cy]];
         }
-      }
+      if (!best) return;
+      this.job = { key: `${best[0]},${best[1]}`, it: groundChunkSteps(this, best[0], best[1]) };
+    }
+    this.advance(budgetMs);
   }
 
   drawGround(ctx: CanvasRenderingContext2D, camX: number, camY: number, w: number, h: number): void {

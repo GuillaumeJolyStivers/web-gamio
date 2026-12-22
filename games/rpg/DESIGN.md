@@ -81,7 +81,7 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
    `tracks.json`, import depuis les options, mute.
 8. ✅ **Contenu** : la région, les villages, les 3 donjons, les boss, la trame et les quêtes,
    avec équilibrage.
-9. **Finition et QA** : juice, menus tactiles, tests Playwright (bureau et 390×844),
+9. ✅ **Finition et QA** : juice, menus tactiles, tests Playwright (bureau et 390×844),
    zéro erreur console, `thumb.png`, poids < 20 Mo.
 
 Chaque étape sera commitée et poussée sur `claude/game-rpg`, avec un jeu jouable dès
@@ -209,3 +209,23 @@ Les boss sont gagnés à coup sûr en jouant bien, rarement en attaquant à l'av
 **Tests.** `node tests/story.mjs http://localhost:4173/jeu/ <dossier>` : route fermée,
 quête d'Odon, recrutement, mur de brume, coffre, levier, Lanterne (allumage, repos, voyage),
 quête de Pipo, journal, écran de fin.
+
+## Finitions et QA (étape 9)
+
+- **Tout vérifier** : `npm test` (compile, puis contrôle des données et les huit parcours
+  Playwright sur `vite preview`).
+- **Contrôle des données** (`tools/check-data.ts`, sans navigateur) : dialogues (nœuds,
+  suites, orateurs, actions), sorties et points d'arrivée, PNJ, coffres, leviers, panneaux,
+  Lanternes, boutiques, butins, compétences ennemies, arbres et journal.
+- **QA des zones** (`tests/qa.mjs`) : les 16 zones, chaque point d'arrivée libre, chaque
+  sortie franchie à pied dans le vrai jeu. A corrigé une caisse qui bloquait la sortie de
+  l'échoppe du village.
+- **Mobile** : en-tête de boutique qui s'agrandit (l'or ne chevauche plus la réplique ni
+  le bouton « Partir »), menus de choix limités à la largeur de la boîte, bannière de zone
+  masquée sous les dialogues, générique sans croix directionnelle et passable au toucher.
+- **Performance** : le sol est généré par tranches de quelques millisecondes par image
+  (générateur interruptible), le plus proche du regard d'abord, puis toute la carte en
+  tâche de fond. Plus de gel en marchant ; 60 i/s sur ordinateur ; carte lue une fois
+  par morceau dans une grille. Build : environ 370 Ko.
+- La Lanterne du hameau se ranime dès que la première des trois brûle.
+- Vignette `public/thumb.png` tirée du jeu (Lanterne de la Grotte des Échos).

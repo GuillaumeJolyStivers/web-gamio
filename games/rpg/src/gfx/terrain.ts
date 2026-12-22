@@ -84,7 +84,20 @@ const WALLS: Record<string, { top: RGB[]; face: RGB[]; trim: RGB[] }> = {
 /** Terrain « visuel » : le pré fleuri est de l'herbe. */
 const vis = (t: number) => (t === Ter.Meadow ? Ter.Grass : t);
 
+/** Génère un morceau de sol d'un coup. */
 export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): HTMLCanvasElement {
+  const it = groundChunkSteps(src, ccx, ccy);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * Même génération, interruptible : le générateur rend la main après chaque ligne de
+ * pixels, ce qui permet d'étaler le travail sur plusieurs images (préchargement).
+ */
+export function* groundChunkSteps(src: GroundSource, ccx: number, ccy: number): Generator<void, HTMLCanvasElement, void> {
   const ox = ccx * CHUNK;
   const oy = ccy * CHUNK;
   const img = new ImageData(CHUNK, CHUNK);
@@ -92,10 +105,46 @@ export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): 
   const seed = src.seed;
   const mapW = src.cols * TILE;
   const mapH = src.rows * TILE;
+  // Terrain visible des tuiles autour du morceau, lu une fois (la déformation va jusqu'à ~30 px)
+  const M = 3;
+  const tx0 = Math.floor(ox / TILE) - M;
+  const ty0 = Math.floor(oy / TILE) - M;
+  const TW = CHUNK / TILE + M * 2;
+  const tgrid = new Uint8Array(TW * TW);
+  for (let j = 0; j < TW; j++)
+    for (let i = 0; i < TW; i++) {
+      const tx = Math.min(src.cols - 1, Math.max(0, tx0 + i));
+      const ty = Math.min(src.rows - 1, Math.max(0, ty0 + j));
+      tgrid[j * TW + i] = vis(src.terrainAt(tx, ty));
+    }
   const tAt = (x: number, y: number) => {
-    const tx = Math.min(src.cols - 1, Math.max(0, Math.floor(x / TILE)));
-    const ty = Math.min(src.rows - 1, Math.max(0, Math.floor(y / TILE)));
-    return vis(src.terrainAt(tx, ty));
+    const i = Math.min(TW - 1, Math.max(0, Math.floor(x / TILE) - tx0));
+    const j = Math.min(TW - 1, Math.max(0, Math.floor(y / TILE) - ty0));
+    return tgrid[j * TW + i];
+  };
+
+  // Déformation basse fréquence calculée sur une grille de 4 px puis interpolée
+  // (deux bruits fractals par pixel coûtaient l'essentiel de la génération).
+  const G = 4;
+  const GN = CHUNK / G + 1;
+  const gwx = new Float32Array(GN * GN);
+  const gwy = new Float32Array(GN * GN);
+  for (let gy = 0; gy < GN; gy++)
+    for (let gx = 0; gx < GN; gx++) {
+      const x = (ox + gx * G) * 0.028;
+      const y = (oy + gy * G) * 0.028;
+      gwx[gy * GN + gx] = (fbm(x, y, seed + 1, 3) - 0.5) * 44;
+      gwy[gy * GN + gx] = (fbm(x, y, seed + 2, 3) - 0.5) * 44;
+    }
+  const lerpGrid = (arr: Float32Array, px: number, py: number) => {
+    const gx = px >> 2;
+    const gy = py >> 2;
+    const fx = (px & 3) / G;
+    const fy = (py & 3) / G;
+    const i = gy * GN + gx;
+    const top = arr[i] + (arr[i + 1] - arr[i]) * fx;
+    const bot = arr[i + GN] + (arr[i + GN + 1] - arr[i + GN]) * fx;
+    return top + (bot - top) * fy;
   };
 
   for (let py = 0; py < CHUNK; py++) {
@@ -108,8 +157,8 @@ export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): 
         continue;
       }
       // Déformation des frontières
-      const warpX = (fbm(wx * 0.028, wy * 0.028, seed + 1, 3) - 0.5) * 44 + (vnoise(wx * 0.2, wy * 0.2, seed + 3) - 0.5) * 4;
-      const warpY = (fbm(wx * 0.028, wy * 0.028, seed + 2, 3) - 0.5) * 44 + (vnoise(wx * 0.2, wy * 0.2, seed + 4) - 0.5) * 4;
+      const warpX = lerpGrid(gwx, px, py) + (vnoise(wx * 0.2, wy * 0.2, seed + 3) - 0.5) * 4;
+      const warpY = lerpGrid(gwy, px, py) + (vnoise(wx * 0.2, wy * 0.2, seed + 4) - 0.5) * 4;
       const tu = tAt(wx, wy);
       const sx = wx + warpX;
       const sy = wy + warpY;
@@ -197,6 +246,7 @@ export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): 
       d[i + 2] = c[2];
       d[i + 3] = a;
     }
+    yield;
   }
 
   const [canvas, g] = makeCanvas(CHUNK, CHUNK);

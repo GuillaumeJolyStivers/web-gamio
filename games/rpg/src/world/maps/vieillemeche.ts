@@ -25,6 +25,8 @@ export const VIEILLE_MECHE: MapDef = {
     '4': { speaker: 'faline', dialogue: 'faline', behavior: 'wander', radius: 3, speed: 28 },
     '5': { speaker: 'pipo', dialogue: 'pipo', behavior: 'wander', radius: 5, speed: 70 },
   },
+  // la Lanterne du hameau se ranime dès que la première des trois brûle
+  lanterns: { '30,21': { name: 'Vieille-Mèche', spawn: 'lantern', glow: 'lanterne_grotte' } },
   exits: [{ x: 63, y: 22, w: 1, h: 2, to: 'lisiere', spawn: 'west', dir: 'right', if: 'groupe:taille>=4', deny: 'sortie_village' }],
   spawns: { east: { x: 62, y: 22, facing: 'left' } },
   ambient: { color: '#1a1f5c', dark: 0.32 },

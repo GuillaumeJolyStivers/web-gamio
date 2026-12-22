@@ -48,12 +48,18 @@ export class EndingState extends State {
 
   enter(): void {
     music.play('titre', 2);
+    document.body.classList.add('in-menu'); // pas de croix directionnelle sur le générique
+  }
+
+  exit(): void {
+    document.body.classList.remove('in-menu');
   }
 
   update(dt: number): void {
     this.t += dt;
     const inp = this.c.input;
-    if (this.t > 6 && (inp.pressed('confirm') || inp.pressed('cancel') || inp.pressed('pause')) && !this.leaving) {
+    if (this.t > 6 && (inp.pressed('confirm') || inp.pressed('cancel') || inp.pressed('pause') || inp.tap) && !this.leaving) {
+      if (inp.tap) inp.consumeTap();
       inp.consume('confirm');
       inp.consume('cancel');
       inp.consume('pause');
@@ -113,9 +119,9 @@ export class EndingState extends State {
       lines.forEach((l, i) =>
         drawText(ctx, l, w / 2, h * 0.38 + i * 16 * ui, { scale: ui, align: 'center', color: i === 2 && this.record ? PAL.gold : '#dfe4ff', alpha: a }),
       );
-      drawText(ctx, 'Valider : retour au titre', w / 2, h * 0.38 + 60 * ui, { scale: ui, align: 'center', color: PAL.dim, alpha: a * (0.6 + 0.4 * Math.sin(this.t * 3)) });
+      drawText(ctx, this.c.input.device === 'touch' ? 'Toucher : retour au titre' : 'Valider : retour au titre', w / 2, h * 0.38 + 60 * ui, { scale: ui, align: 'center', color: PAL.dim, alpha: a * (0.6 + 0.4 * Math.sin(this.t * 3)) });
     } else if (this.t > 6) {
-      drawText(ctx, 'Valider : passer', w - 8 * ui, h - 14 * ui, { scale: ui, align: 'right', color: PAL.dim, alpha: 0.6 });
+      drawText(ctx, this.c.input.device === 'touch' ? 'Toucher : passer' : 'Valider : passer', w - 8 * ui, 34 * ui, { scale: ui, align: 'right', color: PAL.dim, alpha: 0.6 });
     }
   }
 }

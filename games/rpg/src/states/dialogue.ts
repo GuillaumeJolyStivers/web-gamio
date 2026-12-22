@@ -228,7 +228,7 @@ export class DialogueState extends State {
       const mw = Math.min(bw, 260 * ui);
       const est = this.choices.length * 16 * ui + 18 * ui;
       const my = touch ? by + boxH + 6 * ui : by - est - (sp ? 20 : 6) * ui;
-      this.menu.render(ctx, { x: bx + bw - mw, y: my, minW: mw });
+      this.menu.render(ctx, { x: bx + bw - mw, y: my, minW: mw, maxW: mw });
     }
   }
 }

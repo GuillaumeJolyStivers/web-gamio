@@ -147,16 +147,20 @@ export class ShopState extends State {
 
     // en-tête : portrait, nom de la boutique, or
     const hw = w - pad * 2;
-    const hh = PORTRAIT * ui + 12 * ui;
+    const tx = pad + (PORTRAIT + 14) * ui;
+    const greet = this.mode === 'sell' ? `${keeper.name} : « Montrez-moi ça. »` : `${keeper.name} : « Prenez votre temps, la brume attendra. »`;
+    const greetLines = wrap(greet, hw - (tx - pad) - 8 * ui, ui);
+    // l'en-tête grandit si la réplique prend plusieurs lignes (écran étroit) : l'or reste dessous
+    const touchPad = this.c.input.device === 'touch' ? 14 * ui : 0; // rangée du bouton « Partir »
+    const hh = Math.max(PORTRAIT * ui + 12 * ui, 32 * ui + greetLines.length * 12 * ui + 16 * ui + touchPad);
     drawWindow(ctx, pad, top, hw, hh);
     const frames = portrait(keeper.spec);
     ctx.drawImage(frames[this.t % 3.4 > 3.25 ? 1 : 0], pad + 6 * ui, top + 6 * ui, PORTRAIT * ui, PORTRAIT * ui);
-    const tx = pad + (PORTRAIT + 14) * ui;
     drawText(ctx, this.shop.name, tx, top + 10 * ui, { scale: fitScale(this.shop.name, hw - (tx - pad) - 8 * ui, ui * (P ? 1 : 2)), color: PAL.gold });
-    const greet = this.mode === 'sell' ? `${keeper.name} : « Montrez-moi ça. »` : `${keeper.name} : « Prenez votre temps, la brume attendra. »`;
-    wrap(greet, hw - (tx - pad) - 8 * ui, ui).forEach((l, i) => drawText(ctx, l, tx, top + 32 * ui + i * 12 * ui, { scale: ui, color: PAL.mist }));
+    greetLines.forEach((l, i) => drawText(ctx, l, tx, top + 32 * ui + i * 12 * ui, { scale: ui, color: PAL.mist }));
     const gold = `${party.gold} pièces`;
-    drawText(ctx, gold, pad + hw - 8 * ui, top + hh - 14 * ui, { scale: ui, align: 'right', color: PAL.gold });
+    // sous la réplique, à gauche : le coin droit accueille le bouton tactile « Partir »
+    drawText(ctx, gold, tx, top + 36 * ui + greetLines.length * 12 * ui, { scale: ui, color: PAL.gold });
 
     // liste
     const ly = top + hh + pad;
