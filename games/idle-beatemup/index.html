@@ -60,6 +60,37 @@
       <span id="bossName"></span>
       <div class="bar"><i id="bossFill"></i></div>
     </div>
+    <div id="abilities" class="abilities" role="group" aria-label="Capacités">
+      <button class="ability" type="button" data-ability="feu">
+        <span class="ab-face">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6 0 2 .8 3 2 3 0-3-1-6 1-9z"/></svg>
+          <span class="ab-name">Feu</span>
+        </span>
+        <kbd>F</kbd><span class="ab-time"></span>
+      </button>
+      <button class="ability" type="button" data-ability="cafe">
+        <span class="ab-face">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M17 11h1a2.5 2.5 0 0 1 0 5h-1.5M8 3v3.5M12 3v3.5"/></svg>
+          <span class="ab-name">Café</span>
+        </span>
+        <kbd>G</kbd><span class="ab-time"></span>
+      </button>
+      <button class="ability" type="button" data-ability="flambe">
+        <span class="ab-face">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 14h13v1a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM16 14h6v2.2h-6zM9.5 3c.5 2.5 3.5 3.5 3.5 6a3.5 3.5 0 0 1-7 0c0-1.5 1-2.5 1.7-3 0 1 .4 1.5 1 1.5 0-1.5-.4-3 .8-4.5z"/></svg>
+          <span class="ab-name">Flambé</span>
+        </span>
+        <kbd>H</kbd><span class="ab-time"></span>
+      </button>
+      <button class="ability ult-btn" type="button" data-ability="service">
+        <span class="ab-face">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 5h2v2.1a8 8 0 0 1 7 7.9H4a8 8 0 0 1 7-7.9zM2 17h20v2.5H2z"/></svg>
+          <span class="ab-name">Service</span>
+        </span>
+        <kbd>J</kbd><span class="ab-time"></span>
+      </button>
+      <button id="autoBtn" class="ab-auto" type="button" aria-pressed="false" title="Lancer les capacités automatiquement (touche K)">Auto</button>
+    </div>
     <div class="heropanel">
       <span>Gaspard</span>
       <div class="bar"><i id="heroHpFill"></i></div>
@@ -75,7 +106,7 @@
       <p class="pitch">La cuisine s'est révoltée. Chef Gaspard « Julienne » reprend la sienne, couteau XL en main.</p>
       <button id="playBtn" class="btn primary" type="button">Ouvrir le service</button>
       <p id="titleRecord" class="record"></p>
-      <p class="hint">Combat automatique · améliorations : souris, touches 1-6, M pour la quantité, C les combos, E l'équipement · Échap / P : pause · manette : Start (pause), LB / RB (onglets), Y (avancer), Select (son)</p>
+      <p class="hint">Combat automatique, capacités à toi · améliorations : souris, touches 1-6, M pour la quantité, C les combos, E l'équipement · capacités : F Coup de feu, G Pause café, H Flambé, J Service !, K lancement auto · Échap / P : pause · manette : Start (pause), LB / RB (onglets), Y (avancer), Select (son), LT / X / RT / R3 (capacités), L3 (auto)</p>
     </div>
   </section>
 

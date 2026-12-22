@@ -10,6 +10,8 @@ import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
 import { loadSave, writeSave } from './core/save';
 import { Combat } from './game/combat';
+import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
+import { AbilityBar } from './ui/abilities';
 import { POSTES, stageLabel, WAVES_PER_STAGE } from './game/waves';
 import { Fx } from './ui/fx';
 import { Shop } from './ui/shop';
@@ -20,8 +22,10 @@ import { NODE_BY_ID, PRESTIGE_LINES, PRESTIGE_MIN_STAGE, effects, starsFor } fro
 import type { Rule } from './game/rules';
 import { INVENTORY_SIZE, KNIVES, RARITY, SLOTS, applyGear, makeItem, power, rollDrop, sellValue, totals, type GearSlot, type Item } from './game/gear';
 import { DEFAULT_LOOK, type HeroLook } from './render/hero';
-import { MOVES } from './game/moves';
-import { DROP_CHANCE, ingredientName } from './game/waves';
+import { ALL_MOVES, MOVES, type AttackMove } from './game/moves';
+import { ING_COLOR, ING_NAME, ING_TYPES, rollIngredients } from './game/ingredients';
+import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
+import { cook, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
 import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinMul, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline' | 'stars';
@@ -55,9 +59,8 @@ const ui = {
   starsClose: $<HTMLButtonElement>('starsClose'),
 };
 
-// Pas d'anticipation d'anticrénelage ni de ratio de pixels : on veut un rendu
-// basse résolution agrandi (esthétique low-poly début 2000).
-const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
+// Pleine résolution avec anticrénelage ; le ratio de pixels est plafonné à 2 (perfs mobiles).
+const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
 const scene = new Scene(engine);
 const stage = new Stage(scene);
 const hero = new Hero(scene);
@@ -159,7 +162,23 @@ if (params.has('butin')) {
 refreshStats();
 enc.setChain(save.chain);
 // Debug : ?garde-manger remplit le garde-manger (test des recettes).
-if (params.has('garde-manger')) for (const id of ['carotte', 'radis', 'panais', 'betterave', 'celeri', 'big-ruta']) save.ingredients[id] = 99;
+if (params.has('garde-manger')) for (const t of ING_TYPES) save.ingredients[t] = 999;
+// Debug : ?fiches donne toutes les fiches-recettes.
+if (params.has('fiches')) save.sheets = [...ALL_MOVES];
+enc.masteryLevel = (m) => masteryOf(save.mastery[m] ?? 0).level;
+
+/** Niveau de maîtrise gagné : on le dit, avec l'effet de palier s'il y en a un. */
+function announceLevel(up: LevelUp): void {
+  const perk = PERK_LEVELS.indexOf(up.level);
+  toast(`${MOVES[up.move].name} : maîtrise ${up.level}${perk >= 0 ? ` · ${perkLabels(up.move)[perk]}` : ''}`);
+  audio.loot(2);
+}
+
+function announceSheet(m: AttackMove): void {
+  toast(`Fiche-recette : ${MOVES[m].name}`);
+  audio.loot(3);
+  if (tab !== 'combo') comboBadge.hidden = false;
+}
 
 // --- Économie ---
 let rateCoins = 0;
@@ -186,7 +205,7 @@ const comboBadge = $('comboBadge');
 const editor = new ComboEditor(comboPanel, {
   get: () => ({
     chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins,
-    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots,
+    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery,
   }),
   setRule: (i, r) => {
     while (save.rules.length <= i) save.rules.push(null);
@@ -201,17 +220,25 @@ const editor = new ComboEditor(comboPanel, {
     audio.blip(1.1);
     persist();
   },
-  cook: (r) => {
-    for (const [id, n] of Object.entries(r.needs)) save.ingredients[id] -= n;
-    save.moves.push(r.move);
-    toast(`Nouveau coup : ${MOVES[r.move].name}`);
+  cook: (m) => {
+    if (!cook(save, m)) return;
+    toast(`Nouveau coup : ${MOVES[m].name}`);
     audio.buy();
+    persist();
+  },
+  lesson: (m) => {
+    const up = lesson(save, m);
+    if (up === false) return;
+    if (up) announceLevel(up);
+    else audio.blip(1.4);
     persist();
   },
   buySlot: (price) => {
     save.coins -= price;
     save.slots++;
-    save.chain.push('taille');
+    // Le nouvel emplacement prend un coup encore inutilisé, s'il y en a un.
+    const spare = spareMove(save.chain, save.moves);
+    if (spare) save.chain.push(spare);
     enc.setChain(save.chain);
     updateCoins();
     toast(`Emplacement ${save.slots} débloqué`);
@@ -377,6 +404,11 @@ enc.events = {
     syncStarsChip();
     persist();
   },
+  onImpact: (move, xp) => {
+    if (!save.moves.includes(move)) return;
+    const up = gainXp(save, move, xp);
+    if (up) announceLevel(up);
+  },
   onFailure: (from, back) => {
     audio.failure();
     toast(back < from ? `Repli au stage ${stageLabel(back)} · mode farm` : 'On reprend le stage · mode farm', 'bad');
@@ -395,12 +427,15 @@ enc.events = {
     save.totalKills++;
     rateCoins += gain;
     rateKills++;
-    // Ingrédient lâché (recettes-coups).
-    const expected = DROP_CHANCE[def.role] * effects(save.tree).ingredientMul;
-    const got = Math.floor(expected) + (Math.random() < expected % 1 ? 1 : 0);
-    if (got > 0) {
-      save.ingredients[def.id] = (save.ingredients[def.id] ?? 0) + got;
-      fx.number(enc.lastKillPos.add(new Vector3(0, 0.8, 0)), `+${got} ${ingredientName(def.id)}`, 'loot');
+    // Ingrédients lâchés, par type (recettes-coups), et fiches-recettes.
+    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul).forEach(([t, got], i) => {
+      save.ingredients[t] += got;
+      fx.number(enc.lastKillPos.add(new Vector3(0, 0.8 + i * 0.35, 0)), `+${got} ${ING_NAME[t]}`, 'loot', ING_COLOR[t]);
+    });
+    // La fiche d'un caïd s'annonce après le « Stage libéré ».
+    for (const m of sheetsOnKill(save, def.role, def.family, save.totalKills)) {
+      if (def.role === 'caid') setTimeout(() => announceSheet(m), 2700);
+      else announceSheet(m);
     }
     const n = def.role === 'caid' ? 6 : def.role === 'costaud' ? 3 : 1;
     fx.coins(enc.lastKillPos, n, hud.purse, () => {
@@ -447,16 +482,32 @@ function updateHud(dt: number): void {
 
 const audio = new Audio(save.muted);
 enc.sfx = audio;
+
+// --- Capacités activables ---
+const abilities = new Abilities({
+  enc,
+  audio,
+  scene,
+  reached: () => Math.max(save.bestStage + 1, enc.stage),
+  banner: (text) => fx.combo(`${text} !`),
+  notify: (text) => toast(text),
+});
+enc.abilities = abilities;
+/** Déclenchement par le joueur (bouton, clavier ou manette). */
+function useAbility(id: AbilityId): void {
+  if (state !== 'play' || gallery) return;
+  if (!abilities.use(id)) audio.blip(0.5);
+  abilityBar.refresh();
+}
+const abilityBar = new AbilityBar($('abilities'), abilities, useAbility);
 const input = new Input();
 
 let state: State = 'title';
 let saveTimer = 0;
 
-/** Hauteur interne visée : ~420 lignes, agrandies au plus proche. */
-const TARGET_LINES = 420;
+const MAX_DPR = 2;
 function resize(): void {
-  const h = canvas.clientHeight || window.innerHeight;
-  engine.setHardwareScalingLevel(Math.max(1, h / TARGET_LINES));
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, MAX_DPR));
   engine.resize();
 }
 window.addEventListener('resize', resize);
@@ -678,6 +729,15 @@ input.on((a: Action) => {
     else if (state === 'pause' || state === 'stars') setState('play');
     return;
   }
+  if (a === 'ability1' || a === 'ability2' || a === 'ability3' || a === 'ability4') {
+    useAbility(ABILITIES[Number(a.slice(-1)) - 1].id);
+    return;
+  }
+  if (a === 'autoAbility') {
+    if (state === 'play') abilities.toggleAuto();
+    abilityBar.refresh();
+    return;
+  }
   if (a === 'tabPrev' || a === 'tabNext' || a === 'advance') {
     if (state !== 'play') return;
     if (a === 'advance') hud.advance.click();
@@ -736,6 +796,7 @@ function update(dt: number, realDt: number): void {
   if (state !== 'pause') enc.update(dt, playing && !gallery, realDt);
   if (playing) {
     updateHud(realDt);
+    abilityBar.refresh();
     trackRates(realDt);
     shopTimer -= realDt;
     if (shopTimer <= 0) {

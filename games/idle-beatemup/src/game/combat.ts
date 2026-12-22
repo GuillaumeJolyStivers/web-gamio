@@ -5,7 +5,9 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Hero, CUT_OF } from '../render/hero';
+import type { Hero } from '../render/hero';
+import { cutOf, moveAnim } from './moveAnim';
+import { tuned } from './mastery';
 import { EnemyView } from '../render/enemy';
 import { Pieces } from '../render/pieces';
 import { Shape, vertexColorMaterial } from '../render/lowpoly';
@@ -19,6 +21,7 @@ import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, 
 import { LINES, pick } from './lines';
 import { fmt } from './economy';
 import { RULE_COOLDOWN, check, type Rule, type RuleContext } from './rules';
+import type { Abilities } from './abilities';
 
 export { fmt };
 
@@ -60,6 +63,8 @@ interface Enemy {
   burrowT: number;
   sink: number;
   stun: number;
+  /** Brûlure en cours (chalumeau) : durée restante, dégâts par seconde, prochain affichage. */
+  burn?: { t: number; dps: number; tick: number };
 }
 
 interface Shot {
@@ -76,6 +81,8 @@ export interface CombatEvents {
   onFailure?: (stage: number, back: number) => void;
   onKill?: (def: EnemyDef, stage: number) => void;
   onAutoAdvance?: (on: boolean) => void;
+  /** Un impact d'un coup a touché : expérience de maîtrise (`xp` = fraction d'impacts réels). */
+  onImpact?: (move: AttackMove, xp: number) => void;
 }
 
 const HERO_Z = -0.4;
@@ -91,8 +98,15 @@ export class Combat {
   heroHp = BASE_STATS.maxHp;
   chain: AttackMove[] = [...DEFAULT_CHAIN];
   events: CombatEvents = {};
+  /** Niveau de maîtrise d'un coup (fourni par la sauvegarde). */
+  masteryLevel: (move: AttackMove) => number = () => 1;
   /** Bruitages du combat (null : silencieux). */
   sfx: Audio | null = null;
+  /** Capacités activables (null : aucune). */
+  abilities: Abilities | null = null;
+  /** « Coup de feu » : multiplicateurs de dégâts et de vitesse. */
+  private rageDmg = 1;
+  private rageRate = 1;
   /** Ralenti restant (s réelles) après le coup fatal d'un caïd. */
   private slowMo = 0;
   /** Règles de cuisine actives (« si… alors… »). */
@@ -150,6 +164,7 @@ export class Combat {
   /** Démarre (ou redémarre) un stage à la vague 1. */
   startStage(stage: number): void {
     this.clearField();
+    this.abilities?.clear();
     this.stage = Math.max(1, stage);
     this.family = familyOf(this.stage);
     this.wave = 1;
@@ -174,7 +189,8 @@ export class Combat {
 
   /** Nouvelle chaîne de combo (éditeur) : prise en compte au coup suivant. */
   setChain(chain: AttackMove[]): void {
-    if (chain.length) this.chain = [...chain];
+    // Un seul exemplaire de chaque coup.
+    if (chain.length) this.chain = [...new Set(chain)];
   }
 
   setAutoAdvance(on: boolean): void {
@@ -270,7 +286,9 @@ export class Combat {
       return;
     }
 
+    this.abilities?.update(dt);
     this.updateHero(dt);
+    this.updateBurns(dt);
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
     this.separate();
     for (const e of this.enemies) {
@@ -314,7 +332,8 @@ export class Combat {
       }
     }
     const rm = ruleMove as { move: AttackMove; i: number } | null;
-    const move = MOVES[rm ? rm.move : this.chain[this.chainI % this.chain.length]];
+    const moveId = rm ? rm.move : this.chain[this.chainI % this.chain.length];
+    const move = tuned(moveId, this.masteryLevel(moveId));
     const gap = target ? target.x - target.def.radius - this.heroX : Infinity;
     const engaged = target !== null && gap < move.reach - 0.25 && Math.abs(target.z - this.heroZ) < move.width + target.def.radius * 0.5;
     const near = this.enemies.length > 0 && (target ? gap < 8 : true);
@@ -358,8 +377,9 @@ export class Combat {
       } else {
         this.chainI++;
       }
-      hero.rate = st.rate * (this.heroSlow > 0 ? 0.6 : 1);
-      hero.play(move.id, (i) => this.strike(move, i));
+      hero.rate = st.rate * (this.heroSlow > 0 ? 0.6 : 1) * this.rageRate;
+      const anim = moveAnim(move.id);
+      hero.play(anim.action, (i) => this.strike(move, i, anim.hits));
     }
 
     // Vague nettoyée : la suivante arrive.
@@ -396,9 +416,11 @@ export class Combat {
   private curSyn: ReturnType<typeof synergyFor> = null;
 
   /** Impact n° `hit` d'un coup (les coups multiples en ont plusieurs). */
-  private strike(move: MoveDef, hit = 0): void {
+  private strike(move: MoveDef, hit = 0, anims = move.hits, train = true): void {
+    // Si l'animation de repli n'a pas le même nombre d'impacts, on répartit les dégâts.
+    const share = move.hits / anims;
     if (hit === 0) {
-      this.sfx?.slash(move.id);
+      this.sfx?.slash(move.base);
       this.curSyn = this.time - this.prevT < 2.5 ? synergyFor(this.prevMove, move.id) : null;
       this.prevMove = move.id;
       if (move.dash) this.heroX += move.dash;
@@ -409,7 +431,7 @@ export class Combat {
     }
     this.prevT = this.time;
     const syn = this.curSyn;
-    const last = move.ultimate && hit === 3;
+    const last = move.ultimate && hit === anims - 1;
     const hx = this.heroX;
     const hz = this.heroZ;
     const hits = this.enemies
@@ -434,9 +456,11 @@ export class Combat {
       this.sfx?.combo();
     }
 
+    if (train) this.events.onImpact?.(move.id, share);
     let killed = false;
     let critical = false;
     for (const e of hits) {
+      if (!this.enemies.includes(e)) continue; // emporté avec son caïd
       const s = e.def.scale ?? 1;
       const at = new Vector3(e.x - e.def.radius * 0.4, e.view.centerY() + 0.5 * s, e.z);
       // Le rapide esquive ce qui n'est pas rapide.
@@ -446,8 +470,8 @@ export class Combat {
         this.sfx?.miss();
         continue;
       }
-      let dmg = this.stats.atk * move.dmg * (syn?.mult ?? 1) * (this.heroTears > 0 ? 0.8 : 1);
-      const crit = syn?.crit || (this.heroTears <= 0 && Math.random() < this.stats.crit);
+      let dmg = this.stats.atk * this.rageDmg * move.dmg * share * (syn?.mult ?? 1) * (this.heroTears > 0 ? 0.8 : 1);
+      const crit = syn?.crit || (this.heroTears <= 0 && Math.random() < this.stats.crit + (move.crit ?? 0));
       if (crit) dmg *= this.stats.critMul;
       let kind: 'dmg' | 'crit' | 'guard' = crit ? 'crit' : 'dmg';
       // Les gros gabarits encaissent : seuls les coups lourds brisent leur garde.
@@ -463,14 +487,18 @@ export class Combat {
       else this.sfx?.hit(e.def.matter, !!crit || move.tags.includes('lourd'));
       critical ||= !!crit;
       const boss = e.def.role === 'caid';
-      e.kb += boss ? move.kb * 0.15 : e.def.role === 'costaud' ? move.kb * 0.5 : move.kb;
+      e.kb += share * (boss ? move.kb * 0.15 : e.def.role === 'costaud' ? move.kb * 0.5 : move.kb);
       if (move.stun && e.hp > 0) {
-        e.stun = boss ? move.stun * 0.4 : move.stun;
-        this.fx.number(at.add(new Vector3(0, 0.4, 0)), 'Étourdi', 'miss');
+        if (e.stun <= 0) this.fx.number(at.add(new Vector3(0, 0.4, 0)), 'Étourdi', 'miss');
+        e.stun = Math.max(e.stun, boss ? move.stun * 0.4 : move.stun);
+      }
+      if (move.burn && e.hp > 0) {
+        if (!e.burn) this.fx.number(at.add(new Vector3(0, 0.3, 0)), 'Ça brûle !', 'miss');
+        e.burn = { t: move.burnS ?? 3, dps: this.stats.atk * this.rageDmg * move.burn * share, tick: 0.5 };
       }
       if (e.hp <= 0) {
         killed = true;
-        this.kill(e, CUT_OF[move.id]);
+        this.kill(e, cutOf(move.id));
       } else {
         e.view.hurt(!!crit);
         this.pieces.splash(e.def.juice, new Vector3(e.x - e.def.radius * 0.6, e.view.centerY(), e.z), 1, boss ? 2 : 1);
@@ -480,6 +508,29 @@ export class Combat {
     if (!last) {
       this.hitStop = Math.max(this.hitStop, killed ? 0.09 : move.tags.includes('lourd') ? 0.06 : 0.04);
       this.stageView.shake((killed ? 0.16 : 0.07) + (critical ? 0.14 : 0));
+    }
+  }
+
+  /** Brûlures (chalumeau) : dégâts toutes les demi-secondes, sans garde ni esquive. */
+  private updateBurns(dt: number): void {
+    for (const e of [...this.enemies]) {
+      const b = e.burn;
+      if (!b || e.burrow !== 'none' || !this.enemies.includes(e)) continue;
+      b.t -= dt;
+      b.tick -= dt;
+      if (Math.random() < dt * 7) this.pieces.splash(Math.random() < 0.5 ? '#ff7a2a' : '#ffd34d', new Vector3(e.x, e.view.centerY() + 0.2, e.z), Math.random() < 0.5 ? 1 : -1, 0.8, 1);
+      if (b.tick <= 0) {
+        b.tick += 0.5;
+        const dmg = Math.max(1, Math.round(b.dps * 0.5));
+        e.hp -= dmg;
+        this.fx.number(new Vector3(e.x, e.view.centerY() + 0.5 * (e.def.scale ?? 1), e.z), fmt(dmg), 'dmg', '#ff9a3c');
+        if (e.hp <= 0) {
+          this.kill(e, 'des');
+          continue;
+        }
+        if (e.def.role === 'caid') this.checkPhase(e);
+      }
+      if (b.t <= 0) e.burn = undefined;
     }
   }
 
@@ -532,6 +583,71 @@ export class Combat {
     this.spawnIn = 1.4;
   }
 
+  // --- Points d'accroche des capacités (game/abilities.ts) ---------------------
+
+  get hpRatio(): number {
+    return this.heroHp / this.stats.maxHp;
+  }
+
+  setRage(dmg: number, rate: number): void {
+    this.hero.rate = (this.hero.rate / this.rageRate) * rate;
+    this.rageDmg = dmg;
+    this.rageRate = rate;
+  }
+
+  /** Soin immédiat (fraction des PV max), avec le chiffre affiché. */
+  healHero(frac: number): void {
+    const before = this.heroHp;
+    this.regenHero(frac);
+    this.fx.number(new Vector3(this.heroX, 2.3, this.heroZ), `+${fmt(Math.max(1, Math.round(this.heroHp - before)))}`, 'heal');
+  }
+
+  regenHero(frac: number): void {
+    this.heroHp = Math.min(this.stats.maxHp, this.heroHp + this.stats.maxHp * frac);
+  }
+
+  quip(text: string, dur?: number): void {
+    this.say(text, dur);
+  }
+
+  private inZone(x0: number, x1: number, z: number, halfW: number): Enemy[] {
+    return this.enemies.filter(
+      (e) => e.burrow === 'none' && e.x + e.def.radius > x0 && e.x - e.def.radius < x1 && Math.abs(e.z - z) < halfW + e.def.radius * 0.5,
+    );
+  }
+
+  countIn(x0: number, x1: number, z: number, halfW: number): { n: number; caid: boolean } {
+    const list = this.inZone(x0, x1, z, halfW);
+    return { n: list.length, caid: list.some((e) => e.def.role === 'caid') };
+  }
+
+  /** Dégâts de zone (flammes) : ni esquive, ni garde, ni critique. */
+  damageZone(x0: number, x1: number, z: number, halfW: number, dmg: number): boolean {
+    const hits = this.inZone(x0, x1, z, halfW);
+    for (const e of hits) {
+      if (!this.enemies.includes(e)) continue;
+      const d = Math.max(1, Math.round(dmg * this.rageDmg * (this.shielded(e) ? 0.7 : 1)));
+      e.hp -= d;
+      this.fx.number(new Vector3(e.x, e.view.centerY() + 0.5 * (e.def.scale ?? 1), e.z), fmt(d), 'dmg');
+      if (e.hp <= 0) this.kill(e, 'des');
+      else {
+        e.view.hurt(false);
+        if (e.def.role === 'caid') this.checkPhase(e);
+      }
+    }
+    return hits.length > 0;
+  }
+
+  /** « Service ! » : l'animation et les impacts du coup ultime, sur tout ce qui est à portée. */
+  ultimate(dmg: number[]): boolean {
+    if (this.ko > 0 || this.heroRoot > 0 || this.hero.currentAction === 'service') return false;
+    const base = MOVES.service;
+    this.bossIntro = false;
+    this.hero.rate = this.stats.rate * this.rageRate;
+    this.hero.play('service', (i) => this.strike({ ...base, name: 'Service !', dmg: dmg[i] ?? dmg[0], reach: 5, width: 2.6, targets: 99 }, i, base.hits, false)); // la capacité ne fait pas monter la maîtrise
+    return true;
+  }
+
   // --- Échec : KO, repli d'un stage, mode farm --------------------------------
 
   private heroDamage(dmg: number, shake = 0.06, push = 0): void {
@@ -546,6 +662,7 @@ export class Combat {
     if (this.heroHp <= 0) {
       this.heroHp = 0;
       this.ko = 2.8;
+      this.abilities?.clear();
       this.hero.play('ko');
       this.stageView.shake(0.4);
       this.say(pick(LINES.failure), 2.6);

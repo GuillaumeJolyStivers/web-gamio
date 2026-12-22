@@ -45,7 +45,7 @@ export class Pieces {
 
   private pieceTemplate(def: EnemyDef, cut: Cut): Mesh {
     return this.template(`${def.id}:${cut}`, () => {
-      const s = new Shape();
+      const s = new Shape(false);
       const d = def.sliceD;
       if (cut === 'tranches') {
         s.cyl(0.07, d, d, 7, { color: def.skin, shade: 0 });
@@ -93,7 +93,7 @@ export class Pieces {
     }
     if (def.leaf) {
       const leaf = this.template(`leaf:${def.leaf}`, () =>
-        new Shape().extrude([[0, 0], [0.05, 0.1], [0.04, 0.26], [0, 0.32], [-0.04, 0.26], [-0.05, 0.1]], 0.02, { color: def.leaf!, shade: 0 }),
+        new Shape(false).extrude([[0, 0], [0.05, 0.1], [0.04, 0.26], [0, 0.32], [-0.04, 0.26], [-0.05, 0.1]], 0.02, { color: def.leaf!, shade: 0 }),
       );
       for (let i = 0; i < 3; i++) {
         const p = at.add(new Vector3(0, spreadY * 0.7, 0));
@@ -102,7 +102,7 @@ export class Pieces {
     }
     this.splash(def.juice, at, dir, scale, 16);
     // Tache au sol.
-    const stain = this.template(`stain:${def.juice}`, () => new Shape().cyl(0.01, 1, 1, 9, { color: def.juice, shade: 0 }));
+    const stain = this.template(`stain:${def.juice}`, () => new Shape(false).cyl(0.01, 1, 1, 9, { color: def.juice, shade: 0 }));
     const st = this.spawn(stain, new Vector3(at.x + dir * 0.4, 0.012, at.z), Vector3.Zero(), def.stain ?? 4, (0.6 + Math.random() * 0.3) * scale, 'stain', 0.012);
     st.mesh.rotation.set(0, Math.random() * 6, 0);
     st.spin.setAll(0);
@@ -110,7 +110,7 @@ export class Pieces {
 
   /** Éclaboussure de jus (impact simple ou découpe). */
   splash(color: string, at: Vector3, dir: number, scale = 1, n = 6): void {
-    const drop = this.template(`drop:${color}`, () => new Shape().box(0.07, 0.07, 0.07, { color, shade: 0 }));
+    const drop = this.template(`drop:${color}`, () => new Shape(false).box(0.07, 0.07, 0.07, { color, shade: 0 }));
     for (let i = 0; i < n; i++) {
       const v = new Vector3(dir * (1 + Math.random() * 4), 1.5 + Math.random() * 4, (Math.random() - 0.5) * 3);
       this.spawn(drop, at.add(new Vector3(0, (Math.random() - 0.5) * 0.4 * scale, 0)), v, 0.45 + Math.random() * 0.35, (0.7 + Math.random() * 0.8) * Math.min(2, scale), 'drop', 0.03);
@@ -119,7 +119,7 @@ export class Pieces {
 
   /** Petite poussière au sol sous un pas lourd. */
   dust(at: Vector3, radius: number): void {
-    const tpl = this.template('dust', () => new Shape().box(0.11, 0.07, 0.11, { color: '#cdbfa6', shade: 0 }));
+    const tpl = this.template('dust', () => new Shape(false).box(0.11, 0.07, 0.11, { color: '#cdbfa6', shade: 0 }));
     for (let i = 0; i < 4; i++) {
       const side = i % 2 ? 1 : -1;
       const p = at.add(new Vector3((Math.random() - 0.5) * radius, 0, side * radius * 0.5));

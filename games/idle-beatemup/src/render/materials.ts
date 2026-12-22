@@ -1,5 +1,4 @@
-// Matériaux et textures procédurales basse résolution (filtrage au plus proche),
-// pour l'esthétique 3D low-poly des consoles du début des années 2000.
+// Matériaux et textures procédurales lissées (trilinéaire + mipmaps).
 
 import type { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -50,32 +49,49 @@ function hash(x: number, y: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
+/** Bruit de valeur lissé, périodique sur `n` cellules (raccord sans couture). */
+function smoothNoise(x: number, y: number, n: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const s = (t: number) => t * t * (3 - 2 * t);
+  const fx = s(x - xi);
+  const fy = s(y - yi);
+  const h = (i: number, j: number) => hash((xi + i) % n, (yi + j) % n);
+  return (h(0, 0) * (1 - fx) + h(1, 0) * fx) * (1 - fy) + (h(0, 1) * (1 - fx) + h(1, 1) * fx) * fy;
+}
+
 /**
- * Texture de carrelage : `size` px, carreaux de `tile` px, joints de 1 px.
- * `a` et `b` alternent en damier (même couleur = carrelage uni).
+ * Texture de carrelage : `size` et `tile` en unités logiques (rendues 6 fois plus
+ * fines). `a` et `b` alternent en damier (même couleur = carrelage uni). Joints
+ * adoucis, léger biseau et grain doux.
  */
 export function tileTexture(scene: Scene, size: number, tile: number, a: string, b: string, grout: string, noise = 0.08): Texture {
-  const data = new Uint8Array(size * size * 4);
+  const K = 6;
+  const px = size * K;
+  const tp = tile * K;
+  const data = new Uint8Array(px * px * 4);
   const ca = hexRgb(a);
   const cb = hexRgb(b);
   const cg = hexRgb(grout);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const tx = Math.floor(x / tile);
-      const ty = Math.floor(y / tile);
-      const isGrout = x % tile === 0 || y % tile === 0;
-      const base = isGrout ? cg : (tx + ty) % 2 === 0 ? ca : cb;
-      const n = 1 - noise + hash(x, y) * noise * 2;
-      const i = (y * size + x) * 4;
-      data[i] = Math.min(255, base[0] * n);
-      data[i + 1] = Math.min(255, base[1] * n);
-      data[i + 2] = Math.min(255, base[2] * n);
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  for (let y = 0; y < px; y++) {
+    for (let x = 0; x < px; x++) {
+      const base = (Math.floor(x / tp) + Math.floor(y / tp)) % 2 === 0 ? ca : cb;
+      const lx = (x % tp) + 0.5;
+      const ly = (y % tp) + 0.5;
+      const edge = Math.min(lx, tp - lx, ly, tp - ly);
+      const g = clamp(2 - edge); // joint : ~3 px, bord adouci
+      const bevel = 1 + clamp(1 - (edge - 2) / 4) * (lx + ly < tp ? 0.07 : -0.07);
+      const n = (1 - noise * 0.8 + smoothNoise(x / K, y / K, size) * noise * 1.6) * bevel;
+      const i = (y * px + x) * 4;
+      for (let k = 0; k < 3; k++) data[i + k] = Math.min(255, base[k] * n * (1 - g) + cg[k] * g);
       data[i + 3] = 255;
     }
   }
-  const tex = RawTexture.CreateRGBATexture(data, size, size, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+  const tex = RawTexture.CreateRGBATexture(data, px, px, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   tex.wrapU = Texture.WRAP_ADDRESSMODE;
   tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  tex.anisotropicFilteringLevel = 4;
   return tex;
 }
 
