@@ -16,7 +16,7 @@ export const POISSONS = {
   sbire: mk({
     id: 'saumon', name: 'Tranche de saumon', role: 'sbire', family: 'poissons', matter: MER,
     kind: 'slab', w: 0.66, h: 0.82, d: 0.26, color: '#f0763a', top: '#ff9456', acc: [['bandeau', '#22408a']],
-    limb: '#7a3418', skin: '#f27a3a', flesh: '#ffb080', juice: '#f28a50', hp: 3,
+    limb: '#7a3418', skin: '#e2582a', flesh: '#ff6c40', juice: '#f28a50', hp: 3,
     sculpt: po.saumon,
   }),
   rapide: mk({
@@ -42,7 +42,7 @@ export const POISSONS = {
   }),
   soutien: mk({
     id: 'shiso', name: 'Shiso', role: 'soutien', family: 'poissons', matter: L,
-    kind: 'disc', w: 0.66, h: 0.66, d: 0.08, color: '#3a8a2c', top: '#57a83c', face: { brow: 'blase', mouth: 'moue' },
+    kind: 'disc', w: 0.66, h: 0.66, d: 0.08, color: '#3a8a2c', top: '#57a83c', face: { brow: 'colere', mouth: 'moue', size: 1.02, spread: 0.082, iris: '#c88a20' },
     offhand: po.bouclierShiso,
     limb: '#2a5a20', skin: '#3f8f30', flesh: '#8ac860', juice: '#7ab850', leaf: '#3f8f30', hp: 4,
     sculpt: po.shiso,

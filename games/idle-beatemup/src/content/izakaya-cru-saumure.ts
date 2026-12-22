@@ -3,7 +3,7 @@
 
 import type { Shape } from '../render/lowpoly';
 import type { Body } from './kit';
-import { bille, colonne, derriere, face_, fois, forme, grain, lisse, melange, membre, nappe, pastille, peau, rampe, redresser, rgb, ruban, type RGB, type V3 } from './izakaya-cru-formes';
+import { bille, colonne, derriere, face_, fois, forme, grain, lisse, melange, membre, nappe, puissance, pastille, peau, rampe, decaler, rgb, ruban, type RGB, type V3 } from './izakaya-cru-formes';
 
 export function concombre(s: Shape, b: Body): void {
   const f = forme(b, 2, 0.16, 0.06);
@@ -28,41 +28,65 @@ export function concombre(s: Shape, b: Body): void {
   membre(s, [[0, y + 0.03, 0], [-0.03, y + 0.11, 0.02], [-0.09, y + 0.14, 0.03]], 0.05, 0.028, rgb('#8a9a4a'), { long: 5, tour: 6 });
 }
 
-/** Lamelle de gingembre : ronde, ondulée, translucide, avec ses fibres. */
-function lamelle(s: Shape, c: V3, r: number, rz: number, phase: number, clair = 1, seg = 16): void {
+/**
+ * Pétale de gingembre mariné : lame fine, froissée et déchirée, rose au pied,
+ * presque blanche (translucide) au bord, fibres dans la longueur.
+ */
+function petale(s: Shape, pied: V3, angle: number, long: number, large: number, phase: number, clair = 1): void {
+  const nu = 7;
+  const nv = 5;
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+  const fond = rgb('#ee7c98');
+  const milieu = rgb('#f8b4bc');
+  const bord = rgb('#ffd4d0');
+  nappe(
+    s, nu, nv,
+    (i, j) => {
+      const u = (i / (nu - 1)) * 2 - 1;
+      const v = j / (nv - 1);
+      const w = u * large * Math.sin(Math.PI * (0.12 + 0.76 * v)) * (1 + 0.16 * Math.sin(v * 9 + phase + u * 2));
+      // Bout large et arrondi, un peu froissé.
+      const l = v * long * (1 - 0.26 * u * u * v + 0.05 * Math.sin(u * 5 + phase) * v);
+      const froisse = 0.085 * Math.sin(u * 4 + phase) * v + 0.05 * v * v * Math.sin(phase);
+      return [pied[0] + froisse, pied[1] + ca * l - sa * w, pied[2] + sa * l + ca * w];
+    },
+    (p, i, j) => {
+      const v = j / (nv - 1);
+      const c = v < 0.5 ? melange(fond, milieu, v * 2) : melange(milieu, bord, v * 2 - 1);
+      return fois(c, clair * (i % 2 && j < nv - 1 ? 0.88 : 1.02) * (0.96 + 0.08 * grain(p)));
+    },
+    { double: true, lustre: 0.65, dedans: derriere },
+  );
+}
+
+export function gari(s: Shape, b: Body): void {
+  const r = b.w / 2;
+  // La tranche du milieu, de contour irrégulier, portant le visage.
+  const seg = 22;
+  const k = [0, 0.55, 0.85, 1];
   const fond = rgb('#f48ca4');
-  const bord = rgb('#ffd8d8');
-  const fibre = rgb('#e8607c');
-  const k = seg >= 20 ? [0, 0.5, 0.85, 1] : [0, 0.75, 1];
+  const bord = rgb('#ffe4e0');
   for (const sens of [1, -1]) {
     nappe(
       s, seg, k.length,
       (i, j) => {
         const a = (i / seg) * Math.PI * 2;
-        const d = k[j] * r * (1 + 0.07 * Math.sin(a * 5 + phase) * k[j]);
-        const onde = Math.sin(a * 6 + phase) * 0.028 * k[j] * k[j];
-        return [c[0] + onde + sens * 0.022 * (1 - k[j]), c[1] + Math.cos(a) * d, c[2] + Math.sin(a) * d * rz];
+        const d = k[j] * r * (1 + (0.13 * Math.sin(2 * a + 1) + 0.08 * Math.sin(3 * a + 4) + 0.04 * Math.sin(7 * a)) * k[j]);
+        return [sens * 0.022 * (1 - k[j]) + 0.03 * Math.sin(a * 3 + 2) * k[j] * k[j], r + Math.cos(a) * d, Math.sin(a) * d];
       },
-      (p, i, j) => {
-        let col = melange(fond, bord, k[j] ** 3);
-        if (j > 0 && j < k.length - 1 && (i + j) % 4 === 0) col = melange(col, fibre, 0.55);
-        return fois(col, clair * (0.95 + 0.1 * grain(p)));
-      },
-      { boucle: true, lustre: 0.8, dedans: (p) => [p[0] - sens, p[1], p[2]] },
+      (p, _i, j) => fois(melange(fond, bord, k[j] ** 3), 0.95 + 0.1 * grain(p)),
+      { boucle: true, lustre: 0.82, dedans: (p) => [p[0] - sens, p[1], p[2]] },
     );
   }
-}
-
-export function gari(s: Shape, b: Body): void {
-  const r = b.w / 2;
-  lamelle(s, [-0.1, 0.17, 0.24], 0.21, 0.9, 1, 0.86);
-  lamelle(s, [-0.1, 0.17, -0.24], 0.21, 0.9, 3, 0.86);
-  lamelle(s, [-0.075, 0.4, 0.27], 0.19, 0.85, 5, 0.9);
-  lamelle(s, [-0.075, 0.4, -0.27], 0.19, 0.85, 2, 0.9);
-  lamelle(s, [0, r, 0], r * 1.02, 1, 0, 1, 24);
+  // Pétales en désordre, derrière et autour.
+  for (const [y, z, a, l, w, x, ph] of [
+    [0.3, 0.14, 1.25, 0.27, 0.13, -0.07, 1], [0.22, 0.12, 2.15, 0.25, 0.1, -0.11, 4], [0.42, 0.1, 0.55, 0.3, 0.09, -0.09, 2.4],
+    [0.32, -0.14, -1.45, 0.28, 0.12, -0.08, 5], [0.2, -0.1, -2.35, 0.23, 0.11, -0.12, 0.3], [0.44, -0.08, -0.75, 0.22, 0.08, -0.13, 3.3],
+  ]) petale(s, [x, y, z], a, l, w, ph, 0.95);
   const av: (z: number, y: number, e: number) => V3 = (z, y, e) => [0.028 + e, y, z];
-  // Nervures de la rondelle, sous le visage.
-  for (const [z0, z1] of [[-0.03, -0.2], [0.03, 0.2], [0, 0.02]]) ruban(s, av, [[z0, 0.19], [(z0 + z1) / 2, 0.12], [z1, 0.07]], (t) => 0.014 * (1 - t) + 0.003, 0.006, rgb('#e05c7c'), { pas: 6, lustre: 0.8 });
+  // Fibres dans la longueur, sous le visage.
+  for (const [z0, z1] of [[-0.03, -0.15], [0.02, 0.08], [0.06, 0.19]]) ruban(s, av, [[z0, 0.17], [(z0 + z1) / 2 + 0.02, 0.11], [z1, 0.06]], (t) => 0.012 * (1 - t) + 0.003, 0.006, rgb('#e05c7c'), { pas: 5, lustre: 0.8 });
 }
 
 /** Rides d'un umeboshi : plis profonds, sauf autour du visage. */
@@ -137,7 +161,7 @@ function algue(s: Shape, pts: V3[], l0: number, l1: number, phase: number): void
   const bas = rgb('#0e3a24');
   const haut = rgb('#2c8a4c');
   membre(s, pts, l0, l1, (p, i) => fois(melange(bas, haut, lisse(0, 0.95, p[1])), i === 0 || i === 3 ? 1.45 : 1), {
-    long: 8, tour: 5, aplati: 0.22, lustre: 0.8, plat: [0.3, 0, 1], onde: (t) => 0.72 + 0.42 * Math.abs(Math.sin(t * 15 + phase)),
+    long: 7, tour: 5, aplati: 0.22, lustre: 0.8, plat: [0.3, 0, 1], onde: (t) => 0.72 + 0.42 * Math.abs(Math.sin(t * 15 + phase)),
   });
 }
 
@@ -159,23 +183,37 @@ export function wakame(s: Shape, b: Body): void {
 
 export function bouclierAlgue(s: Shape): void {
   const n = s.taille;
-  // Grande fronde froissée tressée en bouclier.
-  const seg = 24;
-  const k = [0, 0.55, 1];
+  // Plaque de kombu séché : brune et ambrée, nervurée, fleurie de sel. Elle tranche
+  // avec le vert du wakame.
+  const seg = 20;
+  const bord = (i: number, k: number): [number, number] => {
+    const a = (i / seg) * Math.PI * 2;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const d = k * (1 + 0.08 * Math.sin(a * 9) * k);
+    return [puissance(c, 3.2) * 0.25 * d, puissance(sn, 3.2) * 0.17 * d];
+  };
+  const x = (k: number) => 0.13 + 0.045 * (1 - k * k);
   for (const sens of [1, -1]) {
     nappe(
-      s, seg, k.length,
+      s, seg, 3,
       (i, j) => {
-        const a = (i / seg) * Math.PI * 2;
-        const d = k[j] * 0.26 * (1 + 0.1 * Math.sin(a * 9) * k[j]);
-        return [0.12 + sens * 0.045 * (1 - k[j] * k[j]) + Math.sin(a * 7) * 0.035 * k[j] * k[j], 0.05 + Math.cos(a) * d * 1.1, Math.sin(a) * d * 0.9];
+        const k = [0, 0.66, 1][j];
+        const [y, z] = bord(i, k);
+        return [sens > 0 ? x(k) : x(k) - 0.035, y, z];
       },
-      (p, i, j) => fois(melange(rgb('#14482c'), rgb('#54b470'), j / 2), (i % 4 === 0 ? 1.3 : 1) * (0.92 + 0.16 * grain(p))),
-      { boucle: true, lustre: 0.8, dedans: (p) => [p[0] - sens, p[1], p[2]] },
+      (p, i, j) => fois(j === 2 ? rgb('#a87c30') : melange(rgb('#3a2808'), rgb('#6c4c14'), j), (i % 3 === 0 ? 1.2 : 0.95) * (0.9 + 0.2 * grain(p))),
+      { boucle: true, lustre: 0.55, dedans: (p) => [p[0] - sens, p[1], p[2]] },
     );
   }
-  membre(s, [[0.16, -0.22, 0], [0.18, 0.05, 0.02], [0.16, 0.3, 0]], 0.055, 0.02, rgb('#a8e090'), { long: 8, tour: 5, lustre: 0.6 });
-  redresser(s, n, 0.1);
+  const tour: V3[] = Array.from({ length: 11 }, (_, i) => {
+    const [y, z] = bord((i % 10) * 2, 1);
+    return [x(1), y, z];
+  });
+  membre(s, tour, 0.034, 0.034, rgb('#f0d890'), { long: 16, tour: 4, lustre: 0.4 });
+  membre(s, [[x(0.9) + 0.012, -0.23, 0], [x(0) + 0.014, 0, 0.012], [x(0.9) + 0.012, 0.23, 0]], 0.05, 0.02, rgb('#d8b050'), { long: 8, tour: 4, lustre: 0.55 });
+  for (const [y, z] of [[0.12, 0.08], [-0.1, -0.07]]) bille(s, [x(0.6) + 0.012, y, z], 0.01, 0.018, 0.018, rgb('#fffaf0'), 0.8, 6, 3);
+  decaler(s, n, 0.16, -0.03);
 }
 
 export function pereSaumure(s: Shape, b: Body): void {
@@ -204,13 +242,13 @@ export function pereSaumure(s: Shape, b: Body): void {
     { boucle: true, lustre: 0.38, dedans: (p) => (p[1] > 1.79 && Math.hypot(p[0], p[2]) < r * 0.96 ? [p[0], p[1] - 1, p[2]] : [0, p[1], 0]) },
   );
   // Cerclages de bambou tressé.
-  for (const [y, k] of [[0.17, 1.0], [0.4, 1.035], [1.72, 1.0]] as const) {
+  for (const [y, k] of [[0.11, 0.98], [0.31, 1.015], [1.72, 1.0]] as const) {
     const pts: V3[] = [];
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
       pts.push([Math.cos(a) * r * k, y, Math.sin(a) * r * k]);
     }
-    membre(s, [...pts.filter((_p, i) => i % 2 === 0), pts[0]], 0.13, 0.13, (_p, i, j) => ((i + j) % 2 ? rgb('#d8c088') : rgb('#a88c54')), { long: 24, tour: 5, lustre: 0.45, aplati: 0.8, plat: [0, 1, 0] });
+    membre(s, [...pts.filter((_p, i) => i % 2 === 0), pts[0]], 0.11, 0.11, (_p, i, j) => ((i + j) % 2 ? rgb('#d8c088') : rgb('#a88c54')), { long: 24, tour: 5, lustre: 0.45, aplati: 0.8, plat: [0, 1, 0] });
   }
   // Saumure visible sur le bord et légumes qui débordent.
   colonne(s, [{ y: 1.78, x: r * 0.87, z: r * 0.87 }, { y: 1.89, x: r * 0.84, z: r * 0.84 }], 18, (p) => melange(rgb('#8a9a3c'), rgb('#d8d478'), lisse(1.8, 1.9, p[1]) * grain(p, 0.7)), { lustre: 0.85 });

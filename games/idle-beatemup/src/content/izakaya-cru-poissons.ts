@@ -2,7 +2,7 @@
 
 import type { Shape } from '../render/lowpoly';
 import type { Body } from './kit';
-import { bille, colonne, courbe, face_, flanc, fois, forme, grain, irise, lisse, melange, membre, nageoire, nappe, pastille, peau, perle, rampe, rgb, ruban, voile, redresser, type V3 } from './izakaya-cru-formes';
+import { bille, colonne, courbe, face_, flanc, fois, forme, grain, irise, lisse, melange, membre, nageoire, nappe, pastille, peau, perle, rampe, rgb, ruban, voile, decaler, type V3 } from './izakaya-cru-formes';
 
 /** Queue fourchue au sommet d'un poisson debout : deux lobes à rayons. */
 function queue(s: Shape, y: number, k: number, racine: string, bout: string, x = -0.02): void {
@@ -151,62 +151,94 @@ export function thon(s: Shape, b: Body): void {
   }
 }
 
-/** Grande feuille de shiso dentelée, dans le plan (y, z) à l'abscisse x, bombée. */
-function feuille(s: Shape, cy: number, r: number, x: number, ep: number, seg = 28, tendre = 1): void {
-  const sombre = fois(rgb('#1f5c1c'), tendre);
-  const vert = fois(rgb('#3c8c2c'), tendre);
-  const clair = fois(rgb('#74b84a'), tendre);
-  const bord = (a: number) => {
-    // a = 0 : la pointe, en haut ; dents en scie tout autour.
-    const pointe = 1 + 0.42 * Math.exp(-((Math.atan2(Math.sin(a), Math.cos(a)) / 0.3) ** 2));
-    const dent = seg >= 24 ? (Math.round((a / (Math.PI * 2)) * seg) % 2 ? 0.88 : 1.06) : 1;
-    return r * pointe * dent;
+/**
+ * Feuille de shiso dentelée, dans le plan (y, z) à l'abscisse x, bombée. La pointe est
+ * en haut ; `ombre` assombrit le limbe (ombre portée peinte).
+ */
+function feuille(s: Shape, cy: number, r: number, x: number, ep: number, ombre: (p: V3) => number): void {
+  const sombre = rgb('#1d561a');
+  const vert = rgb('#3a8a2a');
+  const clair = rgb('#8cc652');
+  const seg = 28;
+  const bord = (i: number) => {
+    const a = (i / seg) * Math.PI * 2;
+    const pointe = 1 + 0.46 * Math.exp(-((Math.atan2(Math.sin(a), Math.cos(a)) / 0.3) ** 2));
+    // Dents en crocs, franches.
+    return r * pointe * (i % 2 ? 0.82 : 1.1);
   };
+  const ks = [0, 0.42, 0.72, 1];
   for (const [sens, dx] of [[1, ep / 2], [-1, -ep / 2]] as const) {
     nappe(
-      s, seg, 3,
+      s, seg, ks.length,
       (i, j) => {
         const a = (i / seg) * Math.PI * 2;
-        const k = [0, 0.62, 1][j];
-        const d = bord(a) * k;
-        // Limbe en cuvette et froissé entre les nervures.
-        const pli = j === 1 ? 0.022 * Math.sin(a * 9) * sens : 0;
+        const k = ks[j];
+        const d = j === 3 ? bord(i) : bord(i - (i % 2) + 1) * k * 1.12;
+        const pli = j === 1 || j === 2 ? 0.02 * Math.sin(a * 9) * sens : 0;
         return [x + dx * (1 - k * k) + 0.06 * k * k + pli, cy + Math.cos(a) * d, Math.sin(a) * d];
       },
       (p, i, j) => {
-        const c = melange(vert, j === 2 ? clair : sombre, j === 2 ? 0.8 : j === 0 ? 0 : 0.25 * (i % 3));
-        return fois(c, 0.92 + 0.16 * grain(p));
+        const c = j === 3 ? melange(vert, clair, i % 2 ? 0.1 : 0.85) : j === 0 ? melange(vert, clair, 0.3) : melange(vert, sombre, i % 4 < 2 ? 0.6 : 0);
+        return fois(c, (0.92 + 0.16 * grain(p)) * ombre(p));
       },
       { boucle: true, lustre: 0.3, dedans: (p) => [p[0] - sens, p[1], p[2]] },
     );
   }
 }
 
-/** Nervures claires posées à l'abscisse x. */
-function nervures(s: Shape, cy: number, r: number, x: number, cote: number[]): void {
-  const c = rgb('#a8d878');
-  membre(s, [[x, cy - r * 0.98, 0], [x + 0.008, cy - r * 0.5, 0], [x + 0.012, cy - r * 0.3, 0]], 0.04, 0.02, c, { long: 4, tour: 5 });
-  membre(s, [[x + 0.012, cy + r * 0.32, 0], [x + 0.02, cy + r * 0.8, 0], [x + 0.05, cy + r * 1.3, 0]], 0.022, 0.005, c, { long: 5, tour: 5 });
-  for (const a of cote) {
-    for (const k of [-1, 1]) {
-      membre(s, [[x, cy + r * a, k * r * 0.34], [x + 0.014, cy + r * (a + 0.14), k * r * 0.6], [x + 0.035, cy + r * (a + 0.34), k * r * 0.76]], 0.018, 0.004, c, { long: 4, tour: 4 });
-    }
-  }
-}
-
 export function shiso(s: Shape, b: Body): void {
   const r = b.w / 2;
-  feuille(s, r, r, 0, 0.1);
-  nervures(s, r, r, b.front(0.3) + 0.004, [-0.62, -0.2]);
-  membre(s, [[0, 0.04, 0], [-0.02, -0.05, 0.02], [-0.07, -0.09, 0.05]], 0.06, 0.03, rgb('#8ac060'), { long: 5 });
+  // Ombre du bouclier, portée sur le bas de la feuille, côté bouclier.
+  const ombre = (p: V3) => 1 - 0.55 * Math.exp(-(((p[2] - 0.2) / 0.17) ** 2) - ((p[1] - 0.09) / 0.15) ** 2);
+  feuille(s, r, r, 0, 0.1, ombre);
+  const x = b.front(0.3) + 0.006;
+  const c = rgb('#c4e88a');
+  const nerf = (pts: V3[], d0: number, d1: number) => membre(s, pts, d0, d1, (p) => fois(c, ombre(p)), { long: 4, tour: 4 });
+  nerf([[x - 0.01, 0.0, 0], [x + 0.01, r * 0.3, 0], [x, r * 0.62, 0]], 0.05, 0.022);
+  nerf([[x, r * 1.42, 0], [x + 0.02, r * 1.82, 0], [x + 0.02, r * 2.38, 0]], 0.028, 0.006);
+  for (const k of [-1, 1]) {
+    for (const [a, portee] of [[0.3, 0.86], [0.8, 0.94], [1.45, 0.8]]) {
+      const y = r * a;
+      nerf([[x, y, k * 0.02], [x + 0.014, y + 0.04, k * r * 0.55], [0.05, y + 0.13, k * r * portee]], 0.024, 0.004);
+    }
+  }
+  membre(s, [[0, 0.04, 0], [-0.02, -0.05, 0.02], [-0.07, -0.09, 0.05]], 0.06, 0.03, rgb('#8ac060'), { long: 3, tour: 4 });
 }
 
+/** Bouclier : grande feuille ronde de shiso rouge, revers pourpre en avant, liseré clair. */
 export function bouclierShiso(s: Shape): void {
   const n = s.taille;
-  feuille(s, 0, 0.23, 0.13, 0.06, 24, 1.45);
-  nervures(s, 0, 0.23, 0.165, [-0.5, 0.1]);
-  membre(s, [[0.15, -0.22, 0], [0.09, -0.29, 0.02], [0.03, -0.3, 0.03]], 0.05, 0.035, rgb('#8ac060'), { long: 4 });
-  redresser(s, n, 0.17);
+  const seg = 24;
+  // Contour en cœur large, à pointe courte vers le bas : rien à voir avec le corps.
+  const bord = (i: number): [number, number] => {
+    const a = (i / seg) * Math.PI * 2;
+    const k = (i % 2 ? 0.92 : 1.05) * (1 + 0.28 * Math.exp(-((Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI)) / 0.34) ** 2))) * (1 - 0.2 * Math.exp(-((Math.atan2(Math.sin(a), Math.cos(a)) / 0.25) ** 2)));
+    return [Math.cos(a) * 0.19 * k, Math.sin(a) * 0.215 * k];
+  };
+  const x = (k: number) => 0.13 + 0.055 * (1 - k * k);
+  for (const sens of [1, -1]) {
+    nappe(
+      s, seg, 3,
+      (i, j) => {
+        const k = [0, 0.6, 1][j];
+        const [y, z] = bord(i);
+        return [sens > 0 ? x(k) : x(k) - 0.035, y * k, z * k];
+      },
+      (p, i, j) => (sens > 0 ? fois(j === 2 ? rgb('#b03a86') : melange(rgb('#6a1650'), rgb('#94286c'), j), (i % 4 < 2 ? 1 : 0.82) * (0.92 + 0.16 * grain(p))) : rgb('#2f6a24')),
+      { boucle: true, lustre: 0.45, dedans: (p) => [p[0] - sens, p[1], p[2]] },
+    );
+  }
+  const tour: V3[] = Array.from({ length: 13 }, (_, i) => {
+    const [y, z] = bord((i % 12) * 2);
+    return [x(1), y, z];
+  });
+  membre(s, tour, 0.028, 0.028, rgb('#d8f49a'), { long: 20, tour: 4, lustre: 0.5 });
+  const nerf = rgb('#ffc4e4');
+  membre(s, [[x(1) + 0.012, -0.22, 0], [x(0.4) + 0.012, -0.08, 0], [x(0) + 0.014, 0.03, 0], [x(0.8) + 0.012, 0.14, 0]], 0.03, 0.008, nerf, { long: 6, tour: 4 });
+  for (const k of [-1, 1]) {
+    for (const [y, dy] of [[-0.09, 0.05], [0.02, 0.09]]) membre(s, [[x(0.4) + 0.012, y, 0], [x(0.65) + 0.012, y + dy * 0.5, k * 0.09], [x(0.95) + 0.012, y + dy, k * 0.17]], 0.018, 0.004, nerf, { long: 4, tour: 3 });
+  }
+  decaler(s, n, 0.2, -0.03);
 }
 
 export function daurade(s: Shape, b: Body): void {

@@ -3,7 +3,7 @@
 
 import type { Shape } from '../render/lowpoly';
 import type { Body } from './kit';
-import { bille, colonne, courbe, face_, fois, forme, grain, lisse, melange, membre, nageoire, nappe, pastille, peau, perle, rampe, redresser, rgb, ruban, ventouses, voile, type RGB, type V3 } from './izakaya-cru-formes';
+import { bille, colonne, courbe, face_, fois, forme, grain, lisse, melange, membre, nageoire, nappe, pastille, peau, perle, rampe, decaler, rgb, ruban, ventouses, voile, type RGB, type V3 } from './izakaya-cru-formes';
 
 export function crevette(s: Shape, b: Body): void {
   const f = forme(b, 2);
@@ -197,7 +197,7 @@ export function bouclierBol(s: Shape): void {
     { boucle: true, lustre: 0.82, dedans: (p) => [p[0] - 1, p[1], p[2]] },
   );
   perle(s, [0.12, 0.05, 0], 0.045, '#5a8a28', '#c4e878', 0.4);
-  redresser(s, n, 0.1);
+  decaler(s, n, 0.17, -0.02);
 }
 
 export function poulpe(s: Shape, b: Body): void {

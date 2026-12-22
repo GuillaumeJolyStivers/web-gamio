@@ -3,7 +3,8 @@
 
 import type { Shape } from '../render/lowpoly';
 import type { Body } from './kit';
-import { bille, derriere, face_, fois, forme, grain, irise, lisse, melange, membre, nappe, pastille, peau, perle, rampe, redresser, rgb, ruban, type RGB, type V3 } from './izakaya-cru-formes';
+import { seg } from '../render/matiere';
+import { bille, derriere, face_, fois, forme, grain, irise, lisse, melange, membre, nappe, pastille, peau, perle, rampe, decaler, rgb, ruban, type RGB, type V3 } from './izakaya-cru-formes';
 
 interface Valve {
   /** Charnière. */
@@ -18,8 +19,6 @@ interface Valve {
   bombe: number;
   cotes: number;
   relief?: number;
-  /** Bord rocheux : épaisseur et bosses de l’ourlet. */
-  roc?: number;
 }
 
 /** Valve bombée à côtes rayonnantes et stries de croissance, avec son intérieur nacré. */
@@ -37,11 +36,11 @@ function valve(s: Shape, v: Valve, dehors: (rayon: number, a: number, p: V3) => 
   const vers = (sens: number) => (p: V3): V3 => [p[0] - v.dome[0] * sens, p[1] - v.dome[1] * sens, p[2] - v.dome[2] * sens];
   nappe(s, nu, nv, (i, j) => point(i, j, 0.02), (p, i, j) => dehors(j / (nv - 1), i, p), { lustre: 0.35, dedans: vers(1) });
   const nacre = rgb(dedansC);
-  nappe(s, nu, nv, (i, j) => point(i, j, -0.035 * (1 - j / nv)), (p, i, j) => irise(fois(melange(fois(nacre, v.roc ? 0.55 : 0.85), nacre, j / (nv - 1)), i % 2 ? 0.9 : 1.02), p, 0.12, 9), { lustre: 0.55, dedans: vers(-1) });
+  nappe(s, nu, nv, (i, j) => point(i, j, -0.035 * (1 - j / nv)), (p, i, j) => irise(fois(melange(fois(nacre, 0.85), nacre, j / (nv - 1)), i % 2 ? 0.9 : 1.02), p, 0.12, 9), { lustre: 0.55, dedans: vers(-1) });
   // Ourlet épais : le bord de la coquille a du corps.
   const bord: V3[] = Array.from({ length: (nu + 1) / 2 }, (_, i) => point(i * 2, nv - 1, 0));
   const o = rgb(ourlet);
-  membre(s, bord, (v.roc ?? 0.065) * v.r, (v.roc ?? 0.065) * v.r, (p) => fois(o, 0.8 + 0.4 * grain(p)), { long: bord.length + 3, tour: 5, lustre: 0.45, onde: (t) => (0.45 + 0.55 * Math.sin(Math.PI * t) ** 0.4) * (v.roc ? 1 + 0.45 * Math.abs(Math.sin(t * 23)) : 1) });
+  membre(s, bord, 0.065 * v.r, 0.065 * v.r, (p) => fois(o, 0.8 + 0.4 * grain(p)), { long: bord.length + 3, tour: 5, lustre: 0.45, onde: (t) => (0.45 + 0.55 * Math.sin(Math.PI * t) ** 0.4) });
   // La charnière.
   bille(s, v.c, 0.07 * v.r * 2, 0.06 * v.r * 2, 0.09 * v.r * 2, rgb('#4a3020'), 0.4, 8, 4);
 }
@@ -176,7 +175,134 @@ export function bouclierPalourde(s: Shape): void {
   const n = s.taille;
   // Une valve tenue à bout de bras, côté bombé vers l'avant.
   valve(s, { c: [0.11, -0.2, 0], r: 0.4, ouverture: 1.3, axe: [0, 1, 0], cote: [0, 0, 1], dome: [1, 0, 0], bombe: 0.12, cotes: 5, relief: 0.018 }, (k, i, p) => hamaguriTeinte(k, i / 16 * 4, p), '#f4ece8', '#7a4c2a');
-  redresser(s, n, 0.14);
+  decaler(s, n, 0.18, -0.01);
+}
+
+// --- La Mère Huître : deux vraies valves creuses réunies par une charnière arrière ---
+
+/** Axe de la charnière (parallèle à Z) : le couvercle pivote autour de lui. */
+export const CHARNIERE: V3 = [-1.12, 0.42, 0];
+/** Ouverture au repos (radians depuis l'horizontale avant) ; ~0,25 = refermée. */
+export const OUVERTURE = 1.72;
+
+const FOND = -0.21;
+
+/** Contour de la coquille vu de dessus : arrondi devant, en bec vers la charnière. */
+function contour(a: number): [number, number] {
+  const c = Math.cos(a);
+  const irr = 1 + 0.045 * Math.sin(a * 5 + 1) + 0.03 * Math.sin(a * 11);
+  const bec = c < 0 ? 1 - 0.55 * c * c : 1;
+  return [c * (c > 0 ? 1.04 : 1.14) * irr, Math.sin(a) * 0.96 * bec * irr];
+}
+
+/** Hauteur de la lèvre : basse devant (le visage passe), haute à la charnière, ondulée. */
+const levre = (a: number): number => 0.39 - 0.12 * Math.cos(a) + 0.045 * Math.sin(a * 7) + 0.025 * Math.sin(a * 13 + 2);
+
+/** Valve basse : une coupe épaisse, feuilletée dehors, nacrée dedans, avec son jus. */
+function coupe(s: Shape): void {
+  const nu = seg(34, 18);
+  const angle = (i: number) => (i / nu) * Math.PI * 2;
+  const point = (a: number, k: number, y: number): V3 => {
+    const [x, z] = contour(a);
+    return [x * k, y, z * k];
+  };
+  // Dehors : [rayon relatif, hauteur relative] ; chaque strate avance puis rentre.
+  const strates: [number, number, string][] = [
+    [0, 0, '#34312b'], [0.5, 0.01, '#3c3933'], [0.76, 0.17, '#c0baa6'], [0.73, 0.24, '#2e2c26'],
+    [0.91, 0.43, '#cdc7b2'], [0.87, 0.5, '#36332d'], [1.01, 0.72, '#b4ae9a'], [0.98, 0.78, '#3a3731'], [1.08, 1.0, '#85806f'],
+  ];
+  const teintes = strates.map((r) => rgb(r[2]));
+  nappe(
+    s, nu, strates.length,
+    (i, j) => {
+      const a = angle(i);
+      const [k, h] = strates[j];
+      const rugueux = j > 1 && j < 8 ? 1 + 0.035 * Math.sin(a * 17 + j * 2.3) + 0.022 * Math.sin(a * 29 + j) : 1;
+      return point(a, k * rugueux, FOND + (levre(a) - FOND) * h);
+    },
+    (p, _i, j) => fois(teintes[j], 0.86 + 0.28 * grain(p, 0.7)),
+    { boucle: true, lustre: 0.2, dedans: () => [0, 0.9, 0] },
+  );
+  // Lèvre épaisse (d'épaisseur variable) puis creux de nacre : [rayon, hauteur, teinte].
+  const epais = (a: number) => 0.1 + 0.055 * Math.abs(Math.sin(a * 4 + 0.6));
+  const creux: ((a: number) => [number, number])[] = [
+    (a) => [1.08, levre(a)],
+    (a) => [1.05, levre(a) + 0.05],
+    (a) => [1.05 - epais(a) * 0.6, levre(a) + 0.055],
+    (a) => [1.05 - epais(a), levre(a) + 0.005],
+    (a) => [0.82, levre(a) * 0.55],
+    () => [0.66, 0.06],
+    () => [0, 0.02],
+  ];
+  const nacre = ['#6e6a60', '#aca694', '#5a4a5a', '#fff4ee', '#e4d0dc', '#c4b4cc', '#d8ccd4'].map(rgb);
+  nappe(
+    s, nu, creux.length,
+    (i, j) => {
+      const a = angle(i);
+      const [k, y] = creux[j](a);
+      return point(a, k, y);
+    },
+    (p, _i, j) => (j < 3 ? fois(nacre[j], 0.9 + 0.2 * grain(p)) : irise(nacre[j], p, 0.22, 7)),
+    { boucle: true, lustre: 0.72, dedans: (p) => [p[0] * 1.3, p[1] - 0.6, p[2] * 1.3] },
+  );
+  // Le jus : une lame brillante au fond, autour de la chair.
+  nappe(
+    s, nu, 3,
+    (i, j) => point(angle(i), [0.76, 0.6, 0][j], 0.13 + (j === 1 ? 0.012 * Math.sin(i * 1.9) : 0)),
+    (_p, i, j) => (j === 0 ? rgb('#f4ecd8') : fois(rgb('#c8c4a0'), i % 5 === 0 ? 1.2 : 1)),
+    { boucle: true, lustre: 0.93, dedans: (p) => [p[0], p[1] - 1, p[2]] },
+  );
+  // Le manteau frisé, au ras du jus, contre la chair.
+  const frange: V3[] = [];
+  for (let i = 0; i <= 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    frange.push([Math.cos(a) * 0.63, 0.16, Math.sin(a) * 0.57]);
+  }
+  membre(s, frange, 0.13, 0.13, (_p, i, j) => ((i + j) % 2 ? rgb('#4a4654') : rgb('#8a8290')), { long: 32, tour: 5, lustre: 0.8, aplati: 0.6, plat: [0, 1, 0], onde: (t) => 0.7 + 0.6 * Math.abs(Math.sin(t * 44)) });
+}
+
+/**
+ * Valve haute. Tout est modelé dans son repère (a = depuis la charnière, h = bombé,
+ * w = largeur) puis tourné de `ouverture` autour de CHARNIERE : la phase « carapace »
+ * n'a qu'à faire pivoter cette pièce pour la refermer.
+ */
+export function couvercle(s: Shape, ouverture = OUVERTURE): void {
+  const c = Math.cos(ouverture);
+  const sn = Math.sin(ouverture);
+  const L = 2.02;
+  const place = (a: number, h: number, w: number): V3 => [CHARNIERE[0] + c * a - sn * h, CHARNIERE[1] + sn * a + c * h, w];
+  const point = (k: number, v: number, ep: number): V3 => {
+    const large = 1.14 * (0.13 + 0.87 * Math.sin(Math.PI * k * 0.76) ** 0.75) * (1 + 0.05 * Math.sin(k * 17 + v * 3));
+    const long = L * k * (1 - 0.2 * v * v * k) * (1 + 0.035 * Math.sin(v * 11) * k);
+    const bombe = 0.3 * Math.sin(Math.PI * (0.08 + 0.8 * k)) * (1 - 0.65 * v * v);
+    return place(long, bombe + ep, v * large);
+  };
+  const nu = seg(13, 9);
+  const vers = (sens: number) => (p: V3): V3 => [p[0] + sn * sens, p[1] - c * sens, p[2]];
+  // Dehors : écailles en marches d'escalier, gris sombre et clair.
+  const ks = [0, 0.2, 0.36, 0.38, 0.55, 0.57, 0.73, 0.75, 0.89, 0.91, 1];
+  const tons = ['#4a463e', '#8a8476', '#c4beaa', '#4c4941', '#b4ae9c', '#46433c', '#beb8a4', '#4a473f', '#aaa492', '#55524a', '#98927f'].map(rgb);
+  const marche = [0, 0.02, 0.05, 0, 0.05, 0, 0.05, 0, 0.045, 0, 0.02];
+  nappe(
+    s, nu, ks.length,
+    (i, j) => point(ks[j], (i / (nu - 1)) * 2 - 1, 0.07 + marche[j] + (i % 2 ? 0.035 : 0) * ks[j]),
+    (p, i, j) => fois(tons[j], (i % 2 ? 1.08 : 0.9) * (0.86 + 0.28 * grain(p, 0.7))),
+    { lustre: 0.2, dedans: vers(1) },
+  );
+  const nacre = ['#8a7888', '#d8c8d8', '#f4e8ec', '#fff6f0', '#d8d0dc', '#e8dcd4'].map(rgb);
+  const ki = [0, 0.22, 0.45, 0.68, 0.87, 1];
+  nappe(
+    s, nu, ki.length,
+    (i, j) => point(ki[j], (i / (nu - 1)) * 2 - 1, -0.04),
+    (p, i, j) => irise(fois(nacre[j], i % 2 ? 0.92 : 1.02), p, 0.2, 6),
+    { lustre: 0.72, dedans: vers(-1) },
+  );
+  // Tranche épaisse et irrégulière, tout autour.
+  const bord: V3[] = [];
+  for (let i = 1; i <= 5; i++) bord.push(point(i / 5, -1, 0.025));
+  for (let i = -2; i <= 2; i++) bord.push(point(1, i / 3, 0.025));
+  for (let i = 5; i >= 1; i--) bord.push(point(i / 5, 1, 0.025));
+  membre(s, bord, 0.15, 0.15, (p, _i, j) => fois(rgb(j % 3 ? '#8a867a' : '#d8d2c0'), 0.85 + 0.3 * grain(p)), { long: 30, tour: 5, lustre: 0.35, onde: (t) => 0.7 + 0.5 * Math.abs(Math.sin(t * 19 + 0.7)) });
 }
 
 export function mereHuitre(s: Shape, b: Body): void {
@@ -185,32 +311,21 @@ export function mereHuitre(s: Shape, b: Body): void {
   peau(s, f, (_a, t, p) => {
     const marbre = Math.sin(p[1] * 9 + Math.sin(p[2] * 7) * 2);
     const c = melange(chair(t), rgb('#c8b4a8'), lisse(0.5, 1, marbre) * 0.5);
-    return irise(fois(c, 0.96 + 0.08 * grain(p)), p, 0.1, 4);
-  }, { rangs: 14, seg: 26, lustre: 0.74, relief: (a, t) => 1 + 0.02 * Math.sin(a * 7 + t * 9) * lisse(0.9, 0.3, Math.cos(a)) });
-  // Le manteau : un volant sombre et ondulé qui borde la chair.
-  const bordure = rampe([0, '#5a5862'], [1, '#2a2834']);
-  const volant: V3[] = [];
-  for (let i = 0; i <= 12; i++) {
-    const a = -2.3 + (i / 12) * 4.6;
-    volant.push([-0.3 - 0.06 * Math.cos(a), 0.8 + Math.cos(a) * 0.82, Math.sin(a) * 0.95]);
-  }
-  membre(s, volant, 0.2, 0.2, (p) => fois(bordure(grain(p)), 1), { long: 32, tour: 5, lustre: 0.75, onde: (t) => 0.75 + 0.45 * Math.abs(Math.sin(t * 34)), aplati: 0.7 });
-  // Les deux valves rugueuses, feuilletées.
-  const roc = rampe([0, '#3e3c38'], [0.45, '#8a867a'], [0.62, '#5c5a52'], [0.85, '#aaa494'], [1, '#d8d2c0']);
-  const ecorce = (k: number, i: number, p: V3): RGB => {
-    const feuillet = (k * 6.5 + Math.sin(i * 1.7) * 0.22) % 1;
-    return fois(roc(k), (feuillet > 0.72 ? 1.18 : feuillet < 0.2 ? 0.7 : 1) * (0.85 + 0.3 * grain(p, 0.6)));
-  };
-  valve(s, { c: [-0.55, 0.1, 0], r: 2.3, ouverture: 0.95, axe: [-0.1, 0.995, 0], cote: [0, 0, 1], dome: [-0.995, -0.1, 0], bombe: 0.3, cotes: 8, relief: 0.045, roc: 0.08 }, ecorce, '#d8c4cc', '#6a665c', 17, 7);
-  valve(s, { c: [-0.78, 0.14, 0], r: 1.56, ouverture: 1.2, axe: [1, -0.03, 0], cote: [0, 0, 1], dome: [-0.03, -1, 0], bombe: 0.24, cotes: 8, relief: 0.05, roc: 0.08 }, ecorce, '#f0dce0', '#6a665c', 17, 5);
+    // Ombre de la coquille sur le bas de la chair.
+    return irise(fois(c, (0.96 + 0.08 * grain(p)) * (0.78 + 0.22 * lisse(0.12, 0.45, p[1]))), p, 0.1, 4);
+  }, { rangs: 14, seg: 26, lustre: 0.8, relief: (a, t) => 1 + 0.02 * Math.sin(a * 7 + t * 9) * lisse(0.9, 0.3, Math.cos(a)) });
+  coupe(s);
+  couvercle(s);
+  // La charnière : un ligament brun, strié, entre les deux becs.
+  membre(s, [[CHARNIERE[0], 0.42, -0.25], [CHARNIERE[0] - 0.08, 0.42, 0], [CHARNIERE[0], 0.42, 0.25]], 0.2, 0.2, (_p, _i, j) => (j % 2 ? rgb('#3a2414') : rgb('#7a5432')), { long: 8, tour: 6, lustre: 0.55 });
   // Le collier de perles et la grosse perle en diadème.
   for (let i = -6; i <= 6; i++) {
     const u = i / 6;
     const z = u * 0.62;
-    const y = 0.45 - (1 - u * u) * 0.17;
-    perle(s, [face_(f)(z, y, 0.05)[0], y, z], 0.068 + 0.012 * (1 - u * u), '#c8c0e0', '#ffffff', 0.9, 8);
+    const y = 0.47 - (1 - u * u) * 0.14;
+    perle(s, [face_(f)(z, y, 0.06)[0], y, z], 0.068 + 0.012 * (1 - u * u), '#c8c0e0', '#ffffff', 0.9, 8);
   }
-  perle(s, [-0.3, 1.74, 0], 0.2, '#b8b0d8', '#ffffff', 0.93, 16);
-  membre(s, [[-0.18, 1.55, -0.24], [-0.1, 1.6, 0], [-0.18, 1.55, 0.24]], 0.06, 0.06, rgb('#e2b33c'), { long: 8, lustre: 0.85 });
+  perle(s, [-0.24, 1.78, 0], 0.24, '#b8b0d8', '#ffffff', 0.93, 16);
+  membre(s, [[-0.1, 1.55, -0.27], [0, 1.6, 0], [-0.1, 1.55, 0.27]], 0.07, 0.07, rgb('#e2b33c'), { long: 8, lustre: 0.85 });
   pastille(s, face_(f), 0.38, 0.78, 0.035, 0.035, 0.006, rgb('#4a3830'), { bombe: 0.02, lustre: 0.5 });
 }
