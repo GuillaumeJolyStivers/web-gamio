@@ -1,10 +1,98 @@
-// Audio WebAudio synthétisé. Coupé par défaut ; le contexte n'est créé
-// qu'après une interaction de l'utilisateur (politique des navigateurs).
+// Audio WebAudio entièrement synthétisé (aucun fichier son). Coupé par défaut ;
+// le contexte n'est créé qu'après une interaction (politique des navigateurs).
+// Chaîne : bus sfx / bus music -> master -> compresseur -> sortie.
+
+export type SlashKind = 'taille' | 'eclair' | 'pied' | 'epaule' | 'pommeau' | 'brunoise' | 'service';
+export type Matter = 'legume' | 'viande' | 'patisserie';
+
+const MASTER_VOL = 0.6;
+const SFX_VOL = 0.9;
+const MUSIC_VOL = 0.15;
+const MAX_VOICES = 24;
+const MIN_GAP_MS = 30;
+
+// Musique : 8 mesures de 16 doubles croches.
+const BPM = 104;
+const STEP = 60 / BPM / 4;
+const BARS = 8;
+const LOOKAHEAD = 0.12;
+const TICK_MS = 25;
+
+/** [fondamentale de basse, notes de l'accord] en numéros MIDI : Lam7, Ré9, Famaj7, Mi7. */
+const AM: [number, number[]] = [33, [60, 64, 67]];
+const D9: [number, number[]] = [38, [60, 64, 66]];
+const FM: [number, number[]] = [29, [57, 60, 64]];
+const E7: [number, number[]] = [28, [56, 59, 62]];
+const CHORDS: [number, number[]][] = [AM, D9, AM, D9, FM, E7, AM, E7];
+
+/** Ligne de basse : [pas, demi-tons au-dessus de la fondamentale, durée en pas]. */
+const BASS: [number, number, number][] = [[0, 0, 2], [3, 12, 1], [6, 7, 1], [8, 0, 2], [11, 10, 1], [14, 12, 1]];
+
+/** Mélodie originale, mesure par mesure : [pas, note MIDI, durée en pas]. */
+const MELODY: [number, number, number][][] = [
+  [[2, 76, 2], [5, 72, 1], [7, 74, 2], [10, 69, 3]],
+  [[4, 78, 1], [6, 76, 2], [11, 72, 2], [14, 74, 1]],
+  [[0, 76, 3], [7, 79, 1], [9, 76, 2], [12, 72, 3]],
+  [[3, 74, 1], [4, 72, 1], [6, 69, 4]],
+  [[2, 72, 2], [5, 76, 1], [8, 81, 3], [13, 79, 1]],
+  [[0, 80, 2], [4, 76, 1], [6, 74, 2], [10, 71, 3]],
+  [[2, 69, 1], [3, 72, 1], [5, 76, 2], [9, 74, 1], [11, 72, 2]],
+  [[0, 71, 2], [4, 68, 2], [8, 64, 2], [12, 71, 1], [14, 74, 1]],
+];
+
+const hz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
+const vary = (amount = 0.08): number => 1 + (Math.random() * 2 - 1) * amount;
+
+interface ToneOpts {
+  type?: OscillatorType;
+  f: number;
+  /** Fréquence d'arrivée (glissando). */
+  f2?: number;
+  at?: number;
+  dur: number;
+  vol: number;
+  attack?: number;
+  /** Passe-bas optionnel (avec balayage vers lp2). */
+  lp?: number;
+  lp2?: number;
+  q?: number;
+  /** Vibrato : [vitesse en Hz, profondeur en Hz]. */
+  vib?: [number, number];
+}
+
+interface NoiseOpts {
+  filter?: BiquadFilterType;
+  f: number;
+  f2?: number;
+  q?: number;
+  at?: number;
+  dur: number;
+  vol: number;
+  attack?: number;
+}
 
 export class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private sfx: GainNode | null = null;
+  private music: GainNode | null = null;
+  private noiseBuf: AudioBuffer | null = null;
   muted: boolean;
+
+  private voices: number[] = [];
+  private lastPlayed = new Map<string, number>();
+  private paused = false;
+
+  // Destination et instant de référence de la note en cours de construction.
+  private out: AudioNode | null = null;
+  private t0 = 0;
+
+  private musicWanted = false;
+  private intensity = 0;
+  private timer: number | null = null;
+  private run: GainNode | null = null;
+  private step = 0;
+  private nextTime = 0;
 
   constructor(muted: boolean) {
     this.muted = muted;
@@ -12,45 +100,520 @@ export class Audio {
 
   /** À appeler depuis un gestionnaire d'interaction (clic, touche, tap). */
   unlock(): void {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
-      return;
+    try {
+      this.paused = false;
+      if (!this.ctx) this.build();
+      if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {});
+      this.startScheduler();
+    } catch {
+      // Pas de son sur cet appareil : le jeu continue sans.
     }
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
-    this.ctx = new Ctor();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.5;
-    this.master.connect(this.ctx.destination);
   }
 
   setMuted(m: boolean): void {
     this.muted = m;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.5, this.ctx.currentTime, 0.02);
-  }
-
-  /** Petit « tchac » de couteau sur planche, pour l'interface. */
-  blip(pitch = 1): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.master || this.muted) return;
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(520 * pitch, t);
-    osc.frequency.exponentialRampToValueAtTime(180 * pitch, t + 0.07);
-    g.gain.setValueAtTime(0.18, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    osc.connect(g).connect(this.master);
-    osc.start(t);
-    osc.stop(t + 0.1);
+    if (this.master && this.ctx) {
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.setTargetAtTime(m ? 0 : MASTER_VOL, this.ctx.currentTime, 0.02);
+    }
+    if (m) this.stopScheduler();
+    else this.startScheduler();
   }
 
   suspend(): void {
-    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+    this.paused = true;
+    this.stopScheduler();
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend().catch(() => {});
   }
 
   resume(): void {
-    if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume();
+    this.paused = false;
+    if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+    this.startScheduler();
+  }
+
+  // ------------------------------------------------------------------ Bruitages
+
+  /** Petit « tchac » de couteau sur planche, pour l'interface. */
+  blip(pitch = 1): void {
+    this.ui(pitch);
+  }
+
+  /** Clic d'interface. */
+  ui(pitch = 1): void {
+    this.play('ui', 0.1, () => {
+      this.tone({ type: 'square', f: 520 * pitch, f2: 180 * pitch, dur: 0.08, vol: 0.14, lp: 3200 });
+      this.noise({ filter: 'highpass', f: 3500, dur: 0.025, vol: 0.08 });
+    });
+  }
+
+  /** Sifflement de lame ou coup porté, selon le mouvement. */
+  slash(kind: SlashKind): void {
+    this.play(`slash:${kind}`, 0.5, () => {
+      const v = vary();
+      switch (kind) {
+        case 'taille':
+          this.noise({ filter: 'bandpass', f: 500 * v, f2: 2600 * v, q: 2.2, dur: 0.28, attack: 0.09, vol: 0.95 });
+          this.tone({ f: 190 * v, f2: 80, dur: 0.22, attack: 0.05, vol: 0.12 });
+          break;
+        case 'eclair':
+          this.noise({ filter: 'bandpass', f: 3200 * v, f2: 8000 * v, q: 4, dur: 0.09, attack: 0.02, vol: 0.8 });
+          break;
+        case 'pied':
+          this.noise({ filter: 'lowpass', f: 900, f2: 200, dur: 0.14, vol: 0.4 });
+          this.tone({ f: 150 * v, f2: 45, dur: 0.16, vol: 0.55 });
+          break;
+        case 'epaule':
+          this.noise({ filter: 'lowpass', f: 500, f2: 150, dur: 0.2, attack: 0.02, vol: 0.45 });
+          this.tone({ f: 105 * v, f2: 38, dur: 0.24, vol: 0.6 });
+          break;
+        case 'pommeau':
+          this.tone({ type: 'triangle', f: 260 * v, f2: 90, dur: 0.1, vol: 0.5 });
+          this.tone({ f: 880 * v, dur: 0.06, vol: 0.08 });
+          break;
+        case 'brunoise':
+          for (let i = 0; i < 6; i++) {
+            this.noise({ filter: 'bandpass', f: (2200 + i * 450) * v, f2: (4500 + i * 450) * v, q: 3.5, at: i * 0.045, dur: 0.05, attack: 0.01, vol: 0.65 });
+          }
+          break;
+        case 'service':
+          this.noise({ filter: 'bandpass', f: 700 * v, f2: 5200 * v, q: 2.5, dur: 0.4, attack: 0.18, vol: 0.85 });
+          this.tone({ f: 1760, at: 0.24, dur: 0.35, vol: 0.09 });
+          this.tone({ f: 2637, at: 0.27, dur: 0.3, vol: 0.06 });
+          break;
+      }
+    });
+  }
+
+  /** Impact sur un ennemi selon sa matière. */
+  hit(matter: Matter, heavy = false): void {
+    this.play(`hit:${matter}:${heavy}`, 0.3, () => {
+      const v = vary(0.12);
+      const k = heavy ? 1.35 : 1;
+      if (matter === 'legume') {
+        // Tchac croquant puis giclée juteuse.
+        this.noise({ filter: 'highpass', f: 2200 * v, dur: 0.045 * k, vol: 0.45 * k });
+        this.tone({ type: 'triangle', f: 420 * v, f2: 140, dur: 0.07 * k, vol: 0.3 * k });
+        this.noise({ filter: 'bandpass', f: 1400 * v, f2: 600, q: 5, at: 0.03, dur: 0.1 * k, vol: 0.22 });
+      } else if (matter === 'viande') {
+        // Floc charnu et grésillement.
+        this.noise({ filter: 'lowpass', f: 800 * v, f2: 180, q: 4, dur: 0.12 * k, vol: 0.55 * k });
+        this.tone({ f: 170 * v, f2: 60, dur: 0.12 * k, vol: 0.4 * k });
+        for (let i = 0; i < (heavy ? 6 : 4); i++) {
+          this.noise({ filter: 'highpass', f: 5000, at: 0.06 + i * 0.025 + Math.random() * 0.012, dur: 0.018, vol: 0.1 });
+        }
+      } else {
+        // Pouf mou et crémeux.
+        this.noise({ filter: 'lowpass', f: 1300 * v, f2: 250, q: 0.7, dur: 0.17 * k, attack: 0.02, vol: 0.45 * k });
+        this.tone({ f: 260 * v, f2: 110, dur: 0.14 * k, attack: 0.015, vol: 0.28 * k });
+      }
+      if (heavy) this.tone({ f: 90, f2: 38, dur: 0.22, vol: 0.5 });
+    });
+  }
+
+  /** Découpe finale : rafale de micro-tranches puis retombée selon la matière. */
+  cut(matter: Matter): void {
+    this.play(`cut:${matter}`, 0.55, () => {
+      const base = matter === 'legume' ? 3200 : matter === 'viande' ? 1500 : 2000;
+      for (let i = 0; i < 4; i++) {
+        const at = i * 0.042;
+        this.noise({ filter: 'bandpass', f: base * vary(0.2), q: 2, at, dur: 0.04, vol: 0.45 });
+        this.tone({ type: 'triangle', f: (matter === 'viande' ? 220 : 480) * (1 + i * 0.12), f2: 120, at, dur: 0.045, vol: 0.18 });
+      }
+      if (matter === 'legume') {
+        this.noise({ filter: 'bandpass', f: 1800, f2: 500, q: 4, at: 0.17, dur: 0.18, vol: 0.3 });
+      } else if (matter === 'viande') {
+        this.noise({ filter: 'lowpass', f: 700, f2: 150, q: 4, at: 0.17, dur: 0.2, vol: 0.55 });
+        this.noise({ filter: 'highpass', f: 5500, at: 0.2, dur: 0.28, attack: 0.03, vol: 0.09 });
+      } else {
+        this.noise({ filter: 'lowpass', f: 1500, f2: 200, at: 0.17, dur: 0.25, attack: 0.03, vol: 0.45 });
+        this.tone({ f: 330, f2: 660, at: 0.18, dur: 0.12, vol: 0.14 });
+      }
+    });
+  }
+
+  /** Coup encaissé sur la garde : métal sourd. */
+  guard(): void {
+    this.play('guard', 0.35, () => {
+      for (const [f, vol] of [[311, 0.22], [467, 0.14], [829, 0.08]]) {
+        this.tone({ type: 'triangle', f: f * vary(0.03), dur: 0.22, vol, lp: 1800 });
+      }
+      this.noise({ filter: 'lowpass', f: 1200, dur: 0.06, vol: 0.35 });
+    });
+  }
+
+  /** Esquive : petit souffle. */
+  miss(): void {
+    this.play('miss', 0.2, () => {
+      this.noise({ filter: 'bandpass', f: 900 * vary(), f2: 350, q: 1.5, dur: 0.18, attack: 0.07, vol: 0.28 });
+    });
+  }
+
+  /** Gaspard touché : grognement synthétique. */
+  hurt(): void {
+    this.play('hurt', 0.3, () => {
+      const v = vary(0.1);
+      this.tone({ type: 'sawtooth', f: 165 * v, f2: 85 * v, dur: 0.24, attack: 0.02, vol: 0.35, lp: 900, lp2: 350, q: 7, vib: [28, 9] });
+      this.noise({ filter: 'bandpass', f: 650, q: 3, dur: 0.14, vol: 0.18 });
+    });
+  }
+
+  /** Tintement de pièce. */
+  coin(): void {
+    this.play('coin', 0.25, () => {
+      const v = vary(0.07);
+      this.tone({ type: 'square', f: 1568 * v, dur: 0.06, vol: 0.07, lp: 6000 });
+      this.tone({ f: 2349 * v, at: 0.045, dur: 0.2, vol: 0.14 });
+      this.tone({ f: 4699 * v, at: 0.045, dur: 0.1, vol: 0.04 });
+    });
+  }
+
+  /** Achat : deux notes montantes. */
+  buy(): void {
+    this.play('buy', 0.3, () => this.notes([[76, 0, 0.1], [83, 0.085, 0.2]], 'square', 0.12));
+  }
+
+  /** Objet trouvé : arpège d'autant plus long et brillant que la rareté (0..4) est haute. */
+  loot(rarity: number): void {
+    const r = Math.max(0, Math.min(4, Math.round(rarity) || 0));
+    this.play(`loot:${r}`, 1.2, () => {
+      const scale = [72, 76, 79, 84, 88, 91, 96];
+      for (let i = 0; i < 3 + r; i++) {
+        const last = i === 2 + r;
+        this.tone({ type: 'triangle', f: hz(scale[i]), at: i * 0.075, dur: last ? 0.35 + r * 0.1 : 0.16, vol: 0.2 });
+        if (r >= 2) this.tone({ f: hz(scale[i] + 12), at: i * 0.075 + 0.02, dur: 0.2, vol: 0.03 + r * 0.01 });
+      }
+      if (r >= 3) this.noise({ filter: 'highpass', f: 7000, at: 0.2, dur: 0.6, attack: 0.2, vol: 0.06 });
+    }, r >= 3);
+  }
+
+  /** Synergie déclenchée : accord bref. */
+  combo(): void {
+    this.play('combo', 0.4, () => {
+      this.notes([[69, 0, 0.3], [73, 0, 0.3], [76, 0, 0.3], [81, 0.05, 0.3]], 'sawtooth', 0.085, 3200);
+    });
+  }
+
+  /** Arrivée d'un caïd : gong grave puis roulement. */
+  bossIntro(): void {
+    this.play('bossIntro', 1.9, () => {
+      for (const [f, vol] of [[65, 0.45], [97.5, 0.22], [153, 0.14], [211, 0.09], [347, 0.05]]) {
+        this.tone({ f, f2: f * 0.985, dur: 1.6, vol, vib: [5, f * 0.008] });
+      }
+      this.noise({ filter: 'lowpass', f: 2500, f2: 200, dur: 0.6, vol: 0.3 });
+      for (let i = 0; i < 16; i++) {
+        this.noise({ filter: 'bandpass', f: 220, q: 1.2, at: 0.7 + i * 0.055, dur: 0.07, vol: 0.1 + i * 0.025 });
+      }
+    }, true);
+  }
+
+  /** Changement de phase d'un caïd : grondement. */
+  bossPhase(): void {
+    this.play('bossPhase', 1, () => {
+      this.tone({ type: 'sawtooth', f: 48, f2: 82, dur: 0.95, attack: 0.25, vol: 0.45, lp: 220, lp2: 600, q: 5, vib: [13, 6] });
+      this.noise({ filter: 'lowpass', f: 150, f2: 500, q: 3, dur: 0.95, attack: 0.35, vol: 0.5 });
+    }, true);
+  }
+
+  /** Stage terminé : petite fanfare. */
+  stageClear(): void {
+    this.play('stageClear', 1, () => {
+      this.notes([[72, 0, 0.14], [76, 0.12, 0.14], [79, 0.24, 0.14], [76, 0.36, 0.1], [84, 0.47, 0.5]], 'square', 0.11, 3500);
+      this.notes([[48, 0, 0.3], [55, 0.24, 0.2], [60, 0.47, 0.5]], 'triangle', 0.22);
+    }, true);
+  }
+
+  /** Échec : trombone triste descendant. */
+  failure(): void {
+    this.play('failure', 1.9, () => {
+      const notes: [number, number, number][] = [[58, 0, 0.34], [57, 0.38, 0.34], [56, 0.76, 0.34], [55, 1.14, 0.75]];
+      notes.forEach(([n, at, dur], i) => {
+        const last = i === notes.length - 1;
+        this.tone({
+          type: 'sawtooth', f: hz(n), f2: hz(last ? n - 1.5 : n - 0.3), at, dur, attack: 0.05, vol: 0.28,
+          lp: 350, lp2: last ? 700 : 1400, q: 5, vib: last ? [6, 5] : undefined,
+        });
+      });
+    }, true);
+  }
+
+  /** Prestige : grande fanfare. */
+  prestige(): void {
+    this.play('prestige', 2.4, () => {
+      this.notes([
+        [67, 0, 0.14], [72, 0.14, 0.14], [76, 0.28, 0.14], [79, 0.42, 0.34], [76, 0.8, 0.14], [79, 0.94, 0.14],
+        [84, 1.1, 1.1], [88, 1.1, 1.1], [91, 1.16, 1],
+      ], 'square', 0.085, 3800);
+      this.notes([[48, 0, 0.4], [53, 0.42, 0.36], [55, 0.8, 0.28], [48, 1.1, 1.1]], 'triangle', 0.25);
+      this.noise({ filter: 'highpass', f: 6000, at: 1.1, dur: 1.1, vol: 0.12 });
+    }, true);
+  }
+
+  /** Brûlure : grésillement. */
+  burn(): void {
+    this.play('burn', 0.55, () => {
+      this.noise({ filter: 'highpass', f: 4200, dur: 0.5, attack: 0.04, vol: 0.2 });
+      for (let i = 0; i < 8; i++) {
+        this.noise({ filter: 'bandpass', f: 2500 * vary(0.4), q: 6, at: Math.random() * 0.45, dur: 0.02, vol: 0.45 });
+      }
+    });
+  }
+
+  /** Éclaboussure de liquide. */
+  splash(): void {
+    this.play('splash', 0.45, () => {
+      this.noise({ filter: 'bandpass', f: 2400, f2: 400, q: 1.2, dur: 0.35, attack: 0.02, vol: 0.45 });
+      for (let i = 0; i < 4; i++) {
+        const f = 350 * vary(0.35);
+        this.tone({ f, f2: f * 2.4, at: 0.08 + i * 0.07, dur: 0.06, vol: 0.14 });
+      }
+    });
+  }
+
+  /** Onde de choc. */
+  shockwave(): void {
+    this.play('shockwave', 0.65, () => {
+      this.tone({ f: 130, f2: 30, dur: 0.6, vol: 0.7 });
+      this.noise({ filter: 'lowpass', f: 3000, f2: 100, q: 2, dur: 0.55, attack: 0.015, vol: 0.5 });
+    });
+  }
+
+  // ------------------------------------------------------------------- Musique
+
+  startMusic(): void {
+    this.musicWanted = true;
+    this.startScheduler();
+  }
+
+  stopMusic(): void {
+    this.musicWanted = false;
+    this.stopScheduler();
+    this.step = 0;
+  }
+
+  /** 0 : groove normal ; 1 : couche de combat de caïd. */
+  setMusicIntensity(x: number): void {
+    this.intensity = Math.max(0, Math.min(1, x || 0));
+  }
+
+  private startScheduler(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.music || !this.musicWanted || this.muted || this.paused || this.timer !== null) return;
+    try {
+      this.run = ctx.createGain();
+      this.run.connect(this.music);
+      this.nextTime = ctx.currentTime + 0.05;
+      this.tick();
+    } catch {
+      this.stopScheduler();
+    }
+  }
+
+  private stopScheduler(): void {
+    if (this.timer !== null) window.clearTimeout(this.timer);
+    this.timer = null;
+    const run = this.run;
+    this.run = null;
+    if (!run || !this.ctx) return;
+    // Fondu court : les notes déjà planifiées sont coupées avec leur bus.
+    run.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+    window.setTimeout(() => run.disconnect(), 200);
+  }
+
+  private tick = (): void => {
+    const ctx = this.ctx;
+    if (!ctx || !this.run) return;
+    try {
+      // Après un onglet ralenti, on repart du présent au lieu de rattraper.
+      if (this.nextTime < ctx.currentTime) this.nextTime = ctx.currentTime + 0.05;
+      while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
+        this.playStep(this.step, this.nextTime);
+        this.nextTime += STEP;
+        this.step = (this.step + 1) % (BARS * 16);
+      }
+    } catch {
+      // Une note ratée ne doit pas arrêter la boucle.
+    }
+    this.timer = window.setTimeout(this.tick, TICK_MS);
+  };
+
+  private playStep(step: number, time: number): void {
+    const bar = Math.floor(step / 16);
+    const s = step % 16;
+    const [root, chord] = CHORDS[bar];
+    const x = this.intensity;
+    this.out = this.run;
+    // Léger swing sur les doubles croches impaires.
+    this.t0 = time + (s % 2 ? STEP * 0.16 : 0);
+
+    // Batterie.
+    if (s === 0 || s === 7 || s === 10) this.tone({ f: 140, f2: 45, dur: 0.14, vol: s === 7 ? 0.45 : 0.75 });
+    if (s === 4 || s === 12) {
+      this.noise({ filter: 'bandpass', f: 1900, q: 0.8, dur: 0.14, vol: 0.5 });
+      this.tone({ type: 'triangle', f: 210, f2: 150, dur: 0.08, vol: 0.25 });
+    }
+    if (s % 2 === 0) this.noise({ filter: 'highpass', f: 7500, dur: s === 14 ? 0.12 : 0.035, vol: s % 4 === 2 ? 0.22 : 0.13 });
+
+    // Basse.
+    for (const [at, semi, len] of BASS) {
+      if (at !== s) continue;
+      this.tone({ type: 'sawtooth', f: hz(root + semi), dur: len * STEP, vol: 0.38, lp: 900, lp2: 220, q: 3 });
+      this.tone({ f: hz(root + semi), dur: len * STEP, vol: 0.35 });
+      if (x > 0.05) this.tone({ type: 'square', f: hz(root + semi + 12), dur: len * STEP * 0.8, vol: 0.16 * x, lp: 1400 });
+    }
+
+    // Accords d'orgue sur les contretemps.
+    if (s === 2 || s === 10) {
+      for (const n of chord) this.tone({ type: 'triangle', f: hz(n), dur: STEP * 1.3, attack: 0.012, vol: 0.11 });
+    }
+
+    // Piano électrique : fondamentale douce et harmonique brève.
+    for (const [at, note, len] of MELODY[bar]) {
+      if (at !== s) continue;
+      const dur = len * STEP + 0.12;
+      this.tone({ f: hz(note), dur, vol: 0.24, vib: [5.5, 3] });
+      this.tone({ type: 'triangle', f: hz(note) * 2.003, dur: dur * 0.4, vol: 0.07 });
+    }
+
+    // Couche de caïd : charleys serrés, caisse fantôme, grosse caisse et tom.
+    if (x > 0.05) {
+      if (s % 2 === 1) this.noise({ filter: 'highpass', f: 9000, dur: 0.03, vol: 0.18 * x });
+      if (s === 3 || s === 14) this.tone({ f: 130, f2: 45, dur: 0.12, vol: 0.55 * x });
+      if (s === 9 || s === 15) this.noise({ filter: 'bandpass', f: 1600, q: 1, dur: 0.07, vol: 0.3 * x });
+      if (bar % 2 === 1 && s >= 13) this.tone({ f: 220 - (s - 13) * 45, f2: 70, dur: 0.14, vol: 0.45 * x });
+    }
+  }
+
+  // ------------------------------------------------------------------- Interne
+
+  private build(): void {
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    const ctx = new Ctor();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 10;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.18;
+    comp.connect(ctx.destination);
+    const master = ctx.createGain();
+    master.gain.value = this.muted ? 0 : MASTER_VOL;
+    master.connect(comp);
+    const sfx = ctx.createGain();
+    sfx.gain.value = SFX_VOL;
+    sfx.connect(master);
+    const music = ctx.createGain();
+    music.gain.value = MUSIC_VOL;
+    music.connect(master);
+    // Deux secondes de bruit blanc, partagées par tous les sons.
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.ctx = ctx;
+    this.master = master;
+    this.sfx = sfx;
+    this.music = music;
+    this.noiseBuf = buf;
+  }
+
+  /**
+   * Joue un bruitage : ignore un son identique trop rapproché et plafonne le
+   * nombre de voix. `priority` passe outre le plafond (jingles rares).
+   */
+  private play(key: string, length: number, make: () => void, priority = false): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfx || this.muted || this.paused) return;
+    try {
+      const now = performance.now();
+      if (now - (this.lastPlayed.get(key) ?? -Infinity) < MIN_GAP_MS) return;
+      const t = ctx.currentTime;
+      this.voices = this.voices.filter((end) => end > t);
+      if (!priority && this.voices.length >= MAX_VOICES) return;
+      this.lastPlayed.set(key, now);
+      this.voices.push(t + length);
+      this.out = this.sfx;
+      this.t0 = t;
+      make();
+    } catch {
+      // Le son ne doit jamais interrompre le jeu.
+    }
+  }
+
+  private notes(list: [number, number, number][], type: OscillatorType, vol: number, lp?: number): void {
+    for (const [n, at, dur] of list) this.tone({ type, f: hz(n), at, dur, vol, lp });
+  }
+
+  private tone(o: ToneOpts): void {
+    const ctx = this.ctx!;
+    const t = this.t0 + (o.at ?? 0);
+    const end = t + o.dur;
+    const osc = ctx.createOscillator();
+    osc.type = o.type ?? 'sine';
+    osc.frequency.setValueAtTime(o.f, t);
+    if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, end);
+    const nodes: AudioNode[] = [osc];
+    if (o.vib) {
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = o.vib[0];
+      depth.gain.value = o.vib[1];
+      lfo.connect(depth).connect(osc.frequency);
+      lfo.start(t);
+      lfo.stop(end + 0.02);
+      nodes.push(lfo, depth);
+    }
+    let last: AudioNode = osc;
+    if (o.lp) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.value = o.q ?? 1;
+      filter.frequency.setValueAtTime(o.lp, t);
+      if (o.lp2) filter.frequency.exponentialRampToValueAtTime(o.lp2, end);
+      last = last.connect(filter);
+      nodes.push(filter);
+    }
+    this.envelope(osc, last, nodes, t, end, o.vol, o.attack);
+    osc.start(t);
+    osc.stop(end + 0.02);
+  }
+
+  private noise(o: NoiseOpts): void {
+    const ctx = this.ctx!;
+    const t = this.t0 + (o.at ?? 0);
+    const end = t + o.dur;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = o.filter ?? 'bandpass';
+    filter.Q.value = o.q ?? 1;
+    filter.frequency.setValueAtTime(o.f, t);
+    if (o.f2) filter.frequency.exponentialRampToValueAtTime(o.f2, end);
+    this.envelope(src, src.connect(filter), [src, filter], t, end, o.vol, o.attack);
+    src.start(t, Math.random() * 1.5);
+    src.stop(end + 0.02);
+  }
+
+  /** Enveloppe attaque/déclin, branchement sur le bus et libération des nœuds. */
+  private envelope(
+    source: AudioScheduledSourceNode,
+    last: AudioNode,
+    nodes: AudioNode[],
+    t: number,
+    end: number,
+    vol: number,
+    attack = 0.004,
+  ): void {
+    const g = this.ctx!.createGain();
+    g.gain.value = 0;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(attack, (end - t) * 0.8));
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    last.connect(g).connect(this.out!);
+    nodes.push(g);
+    source.onended = () => {
+      for (const n of nodes) n.disconnect();
+    };
   }
 }
