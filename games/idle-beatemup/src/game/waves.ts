@@ -119,9 +119,14 @@ export function stageLabel(stage: number): string {
   return cycle > 0 ? `${base} ·${cycle + 1}` : base;
 }
 
-/** Multiplicateurs de difficulté. Courbe longue (plusieurs jours) : exponentielle douce. */
+/**
+ * Multiplicateurs de difficulté, calés par simulation (DESIGN.md, « Équilibrage V1.1 »).
+ * PV : ×1,75 par stage sur le premier passage de la région (les coups cuisinés, la
+ * maîtrise et les capacités rendent Gaspard bien plus fort), puis ×1,45 par stage.
+ */
 export function enemyHpMul(stage: number, wave: number): number {
-  return 1.55 ** (stage - 1) * (1 + 0.07 * (wave - 1));
+  const first = Math.min(stage, STAGES_PER_CYCLE) - 1;
+  return 1.75 ** first * 1.45 ** Math.max(0, stage - STAGES_PER_CYCLE) * (1 + 0.07 * (wave - 1));
 }
 
 export function enemyDmgMul(stage: number): number {

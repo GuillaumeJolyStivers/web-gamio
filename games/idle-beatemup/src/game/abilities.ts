@@ -30,8 +30,8 @@ export interface AbilityDef {
 
 /** Réglages chiffrés. */
 export const TUNING = {
-  rageDmg: 1.5,
-  rageRate: 1.35,
+  rageDmg: 1.25,
+  rageRate: 1.15,
   cafeHeal: 0.35,
   /** Fraction des PV max rendue par seconde après le café. */
   cafeRegen: 0.03,
@@ -41,9 +41,9 @@ export const TUNING = {
   fireHalfW: 1.5,
   fireTick: 0.5,
   /** Multiplicateur d'attaque par brûlure (10 brûlures). */
-  fireDmg: 0.45,
+  fireDmg: 0.2,
   /** Multiplicateurs d'attaque des 4 impacts de « Service ! ». */
-  serviceDmg: [1.4, 1.4, 1.4, 4.5],
+  serviceDmg: [0.7, 0.7, 0.7, 2.2],
 };
 
 export const ABILITIES: AbilityDef[] = [

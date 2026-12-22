@@ -13,7 +13,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { flat, metal, texturedMat, tileTexture } from './materials';
+import { flat, texturedMat, tileTexture } from './materials';
 import { Shape, vertexColorMaterial } from './lowpoly';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 
@@ -25,14 +25,9 @@ export const FLOOR_Z_MAX = 1.6; // bord arrière (devant le plan de travail)
 const BG = '#1d1410';
 
 interface Mats {
-  floor: StandardMaterial;
-  wall: StandardMaterial;
-  counter: StandardMaterial;
-  steel: StandardMaterial;
-  wood: StandardMaterial;
-  shade: StandardMaterial;
   lampGlow: StandardMaterial;
-  props: StandardMaterial;
+  /** Décor fixe : lumière cuite dans les couleurs par sommet, aucun calcul par pixel. */
+  baked: StandardMaterial;
 }
 
 export class Stage {
@@ -43,6 +38,10 @@ export class Stage {
   private theme = -1;
   private themeMats = new Map<number, { floor: StandardMaterial; wall: StandardMaterial }>();
   private mats: Mats;
+  private hemi: HemisphericLight;
+  private sun: DirectionalLight;
+  private rim: DirectionalLight;
+  private low = false;
   /** Point suivi par la caméra (lissé). */
   private camX = 0;
   private shakeAmt = 0;
@@ -77,22 +76,19 @@ export class Stage {
     rim.diffuse = new Color3(0.55, 0.7, 1);
     rim.specular = new Color3(0.3, 0.35, 0.5);
     rim.intensity = 0.55;
+    this.hemi = hemi;
+    this.sun = sun;
+    this.rim = rim;
 
     this.mats = {
-      floor: texturedMat(scene, 'floor', tileTexture(scene, 32, 8, '#e8dcc4', '#b5452f', '#5b4a3e', 0.07), SEG_LEN / 2, 22 / 2),
-      wall: texturedMat(scene, 'wall', tileTexture(scene, 32, 8, '#f1efe6', '#e4e1d6', '#9b968a', 0.05), SEG_LEN / 2, 6),
-      counter: metal(scene, '#7d858c'),
-      steel: metal(scene, '#a9b0b6'),
-      wood: flat(scene, '#7a5034'),
-      shade: flat(scene, '#2a2522'),
       lampGlow: flat(scene, '#ffd98a'),
-      props: vertexColorMaterial(scene, 'props'),
+      baked: vertexColorMaterial(scene, 'decor'),
     };
+    this.mats.baked.disableLighting = true;
+    this.mats.baked.emissiveColor = Color3.White();
     this.mats.lampGlow.emissiveColor = new Color3(1, 0.8, 0.45);
 
     for (let i = 0; i < SEG_COUNT; i++) this.segments.push(this.buildSegment(i));
-    // Le contre-jour n'éclaire pas le décor fixe : coût de remplissage en moins.
-    for (const seg of this.segments) rim.excludedMeshes.push(...seg.getChildMeshes());
     this.setTheme(0);
   }
 
@@ -104,55 +100,84 @@ export class Stage {
 
     const floor = CreateGround(`floor${i}`, { width: SEG_LEN, height: 22 }, s);
     floor.position.set(SEG_LEN / 2, 0, -8.5);
-    floor.material = m.floor;
     floor.parent = root;
     const part = { floor: floor as unknown as Mesh, wall: null as unknown as Mesh, props: null as Mesh | null };
     this.parts.push(part);
 
     const wall = CreateBox(`wall${i}`, { width: SEG_LEN, height: 6, depth: 0.4 }, s);
     wall.position.set(SEG_LEN / 2, 3, 3.6);
-    wall.material = m.wall;
     wall.parent = root;
     part.wall = wall as unknown as Mesh;
 
-    // Plan de travail en inox le long du mur du fond.
-    const cabinet = CreateBox(`cab${i}`, { width: SEG_LEN, height: 0.95, depth: 1.2 }, s);
-    cabinet.position.set(SEG_LEN / 2, 0.475, 2.8);
-    cabinet.material = m.counter;
-    cabinet.parent = root;
-    const top = CreateBox(`top${i}`, { width: SEG_LEN, height: 0.08, depth: 1.3 }, s);
-    top.position.set(SEG_LEN / 2, 0.99, 2.78);
-    top.material = m.steel;
-    top.parent = root;
+    // Plan de travail en inox le long du mur du fond (un seul maillage).
+    const counter = new Shape(false);
+    counter.box(SEG_LEN, 0.95, 1.2, { color: '#7d858c', pos: [SEG_LEN / 2, 0.475, 2.8], shade: 0 });
+    counter.box(SEG_LEN, 0.08, 1.3, { color: '#a9b0b6', pos: [SEG_LEN / 2, 0.99, 2.78], shade: 0 });
+    counter.bake(this.lightAt).mesh(`cab${i}`, s, m.baked).parent = root;
 
-    // Étagère murale + quelques bocaux, pour la lecture de la profondeur.
-    const shelf = CreateBox(`shelf${i}`, { width: SEG_LEN * 0.6, height: 0.08, depth: 0.45 }, s);
-    shelf.position.set(SEG_LEN * 0.45, 2.3, 3.2);
-    shelf.material = m.wood;
-    shelf.parent = root;
+    // Étagère murale, bocaux (lecture de la profondeur) et suspension au plafond :
+    // tout le mobilier fixe tient dans un maillage.
+    const fix = new Shape(false);
+    fix.box(SEG_LEN * 0.6, 0.08, 0.45, { color: '#7a5034', pos: [SEG_LEN * 0.45, 2.3, 3.2], shade: 0 });
     const jarColors = ['#c94f2c', '#e0b33a', '#6f9a3c', '#d9d2c0'];
     for (let j = 0; j < 4; j++) {
-      const jar = CreateCylinder(`jar${i}_${j}`, { height: 0.42, diameter: 0.3, tessellation: 16 }, s);
-      jar.position.set(SEG_LEN * 0.25 + j * 0.75, 2.55, 3.2);
-      jar.material = flat(s, jarColors[(i + j) % jarColors.length]);
-      jar.parent = root;
+      fix.cyl(0.42, 0.3, 0.3, 16, { color: jarColors[(i + j) % jarColors.length], pos: [SEG_LEN * 0.25 + j * 0.75, 2.55, 3.2], shade: 0 });
     }
+    fix.box(0.04, 2.2, 0.04, { color: '#2a2522', pos: [SEG_LEN / 2, 6.3, 0.8], shade: 0 });
+    fix.cyl(0.35, 0.25, 0.9, 18, { color: '#2a2522', pos: [SEG_LEN / 2, 5.1, 0.8], shade: 0 });
+    fix.bake(this.lightAt).mesh(`fix${i}`, s, m.baked).parent = root;
 
-    // Suspension au plafond (hors champ en haut) qui pend dans l'image.
-    const cord = CreateBox(`cord${i}`, { width: 0.04, height: 2.2, depth: 0.04 }, s);
-    cord.position.set(SEG_LEN / 2, 6.3, 0.8);
-    cord.material = m.shade;
-    cord.parent = root;
-    const shade = CreateCylinder(`lamp${i}`, { height: 0.35, diameterTop: 0.25, diameterBottom: 0.9, tessellation: 18 }, s);
-    shade.position.set(SEG_LEN / 2, 5.1, 0.8);
-    shade.material = m.shade;
-    shade.parent = root;
     const bulb = CreateCylinder(`bulb${i}`, { height: 0.05, diameter: 0.7, tessellation: 18 }, s);
     bulb.position.set(SEG_LEN / 2, 4.92, 0.8);
     bulb.material = m.lampGlow;
     bulb.parent = root;
 
+    this.freeze(root);
     return root;
+  }
+
+  /** Le décor ne bouge que lorsqu'un segment est recyclé : matrices figées. */
+  private freeze(seg: TransformNode): void {
+    seg.computeWorldMatrix(true);
+    for (const mesh of seg.getChildMeshes()) {
+      mesh.unfreezeWorldMatrix();
+      mesh.freezeWorldMatrix();
+      mesh.isPickable = false;
+    }
+  }
+
+  /** Lumière reçue par une surface mate immobile (ciel + lumière principale). */
+  private lightAt = (nx: number, ny: number, nz: number): [number, number, number] => {
+    const n = new Vector3(nx, ny, nz);
+    const up = 0.5 + 0.5 * Vector3.Dot(n, this.hemi.direction.normalizeToNew());
+    const key = Math.max(0, -Vector3.Dot(n, this.sun.direction.normalizeToNew()));
+    const c = Color3.Lerp(this.hemi.groundColor, this.hemi.diffuse, up)
+      .scale(this.hemi.intensity)
+      .add(this.sun.diffuse.scale(key * this.sun.intensity));
+    return [c.r, c.g, c.b];
+  };
+
+  /**
+   * Sol et mur sont plans et mats : leur éclairage est constant. On le calcule une
+   * fois au lieu de le refaire à chaque pixel (la moitié de l'écran au moins).
+   */
+  private bakeLight(mat: StandardMaterial, normal: Vector3): StandardMaterial {
+    mat.emissiveColor = new Color3(...this.lightAt(normal.x, normal.y, normal.z));
+    mat.disableLighting = true;
+    return mat;
+  }
+
+  /** Qualité basse : sans contre-jour, brouillard ni filtrage anisotrope. */
+  setLowDetail(low: boolean): void {
+    if (low === this.low) return;
+    this.low = low;
+    this.rim.setEnabled(!low);
+    this.scene.fogEnabled = !low;
+    for (const mats of this.themeMats.values()) this.filtering(mats);
+  }
+
+  private filtering(mats: { floor: StandardMaterial; wall: StandardMaterial }): void {
+    for (const m of [mats.floor, mats.wall]) m.diffuseTexture!.anisotropicFilteringLevel = this.low ? 1 : 4;
   }
 
   /** Décor du poste : 0 légumes, 1 grill, 2 pâtisserie, 3 la Passe. */
@@ -163,10 +188,13 @@ export class Stage {
     let mats = this.themeMats.get(t);
     if (!mats) {
       const sc = this.scene;
+      const floorTex = tileTexture(sc, 32, 8, th.floor[0], th.floor[1], th.floor[2], 0.07);
+      const wallTex = tileTexture(sc, 32, th.wallTile, th.wall[0], th.wall[1], th.wall[2], 0.06);
       mats = {
-        floor: texturedMat(sc, `floor${t}`, tileTexture(sc, 32, 8, th.floor[0], th.floor[1], th.floor[2], 0.07), SEG_LEN / 2, 22 / 2),
-        wall: texturedMat(sc, `wall${t}`, tileTexture(sc, 32, th.wallTile, th.wall[0], th.wall[1], th.wall[2], 0.06), SEG_LEN / 2, th.wallTile === 8 ? 6 : 3),
+        floor: this.bakeLight(texturedMat(sc, `floor${t}`, floorTex, SEG_LEN / 2, 22 / 2), new Vector3(0, 1, 0)),
+        wall: this.bakeLight(texturedMat(sc, `wall${t}`, wallTex, SEG_LEN / 2, th.wallTile === 8 ? 6 : 3), new Vector3(0, 0, -1)),
       };
+      this.filtering(mats);
       this.themeMats.set(t, mats);
     }
     this.scene.clearColor = Color4.FromHexString(th.bg + 'ff');
@@ -177,8 +205,9 @@ export class Stage {
       p.props?.dispose();
       const sh = new Shape(false);
       th.props(sh, i);
-      p.props = sh.mesh(`props${t}-${i}`, this.scene, this.mats.props);
+      p.props = sh.bake(this.lightAt).mesh(`props${t}-${i}`, this.scene, this.mats.baked);
       p.props.parent = this.segments[i];
+      this.freeze(this.segments[i]);
     });
   }
 
@@ -201,7 +230,8 @@ export class Stage {
     const short = !portrait && this.scene.getEngine().getRenderingCanvas()!.clientHeight <= 520;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3);
     const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) : short && hud === 'open' ? 4.4 : 2.8;
-    const lookY = portrait ? (hud === 'closed' ? 0.9 : -1.6) : 1.2;
+    // Paysage bas : un peu plus haut à l'écran, au-dessus des capacités.
+    const lookY = portrait ? (hud === 'closed' ? 0.9 : -1.6) : short ? 0.7 : 1.2;
     this.lead += (lead - this.lead) * k;
     this.lookY += (lookY - this.lookY) * k;
     this.camX += (targetX + this.lead - this.camX) * k;
@@ -213,7 +243,10 @@ export class Stage {
     this.camera.setTarget(new Vector3(this.camX + ox, this.lookY + oy, 0));
 
     for (const seg of this.segments) {
-      if (seg.position.x + SEG_LEN < this.camX - 14) seg.position.x += SEG_COUNT * SEG_LEN;
+      if (seg.position.x + SEG_LEN < this.camX - 14) {
+        seg.position.x += SEG_COUNT * SEG_LEN;
+        this.freeze(seg);
+      }
     }
   }
 }

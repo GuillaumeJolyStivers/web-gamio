@@ -58,7 +58,8 @@ export class AbilityBar {
         locked ? `${def.name} : verrouillé (${def.lockLabel})` : cd > 0 ? `${def.name} : recharge ${label} s` : def.name,
       );
       el.title = `${def.name} : ${def.desc} Recharge ${def.cooldown} s.`;
-      b.time.textContent = label;
+      // Trait d'union insécable : « Stage 1-3 » ne se coupe qu'entre les deux mots.
+      b.time.textContent = label.replace('-', '\u2011');
     }
     const on = String(this.abilities.auto);
     if (this.auto.getAttribute('aria-pressed') !== on) this.auto.setAttribute('aria-pressed', on);

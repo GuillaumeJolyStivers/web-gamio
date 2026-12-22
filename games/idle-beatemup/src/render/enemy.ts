@@ -5,7 +5,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Shape, vertexColorMaterial } from './lowpoly';
 import { Shadow } from './shadow';
@@ -27,12 +26,19 @@ const ATTACK: Record<EnemyDef['role'], AttackShape> = {
   caid: { dur: 1.25, hitAt: 0.62 },
 };
 
+/** Matériau commun à tous les ennemis (hors éclair d'impact). */
+const shared = new WeakMap<Scene, StandardMaterial>();
+/** Pièces déjà modelées : la géométrie est partagée entre ennemis identiques. */
+const parts = new WeakMap<Scene, Map<string, Mesh>>();
+
 /** Pivot de 3/4 vers la caméra (ennemis tournés vers -X). */
 export const ENEMY_YAW = Math.PI - 0.4;
 
 export class EnemyView {
   readonly root: TransformNode;
-  readonly mat: StandardMaterial;
+  /** Matériau courant : commun, ou propre à l'ennemi pendant le flash blanc. */
+  private mat: StandardMaterial;
+  private flashMat: StandardMaterial | null = null;
   private body: TransformNode;
   private armL: TransformNode;
   private armR: TransformNode;
@@ -69,7 +75,9 @@ export class EnemyView {
     private scene: Scene,
     readonly def: EnemyDef,
   ) {
-    this.mat = vertexColorMaterial(scene, `mat-${def.id}`);
+    let base = shared.get(scene);
+    if (!base) shared.set(scene, (base = vertexColorMaterial(scene, 'ennemi')));
+    this.mat = base;
     const d = def;
     this.root = new TransformNode(d.id, scene);
     this.root.scaling.setAll(d.scale ?? 1);
@@ -78,55 +86,66 @@ export class EnemyView {
     this.body = this.node('body', this.root, 0, d.legLen, 0);
     this.shadow = new Shadow(scene, Math.max(0.7, d.radius * 2.5) * (d.scale ?? 1));
 
-    const body = new Shape();
-    d.body(body);
-    this.attach(body, this.body);
+    this.part('body', this.body, d.body);
 
     const [sx, sy, sz] = d.shoulder;
     this.armR = this.node('armR', this.body, sx, sy, sz);
     this.armL = this.node('armL', this.body, sx, sy, -sz);
     for (const [arm, side] of [[this.armR, -1], [this.armL, 1]] as const) {
-      const s = new Shape();
-      s.ball(d.armW * 1.5, { color: d.limb, pos: [0, 0, 0] }); // épaule
-      s.cyl(d.armLen, d.armW, d.armW * 0.85, 8, { color: d.limb, pos: [0, -d.armLen / 2, 0] });
       // Gants blancs de cartoon : manchette, poing rond et pouce, lisibles de loin.
       const fy = -d.armLen - d.fist * 0.38;
-      s.cyl(d.fist * 0.3, d.fist * 0.72, d.fist * 0.9, 8, { color: '#d9d3c6', pos: [0, -d.armLen + d.fist * 0.04, 0], shade: 0 });
-      s.rbox(d.fist * 1.04, d.fist * 0.92, d.fist * 1.04, d.fist * 0.4, { color: '#e9e4da', top: '#fffdf6', pos: [0.02, fy, 0], shade: 0.15 });
-      s.rbox(d.fist * 0.4, d.fist * 0.52, d.fist * 0.36, d.fist * 0.18, { color: '#ece7dd', top: '#fffdf6', pos: [d.fist * 0.42, fy + d.fist * 0.1, side * d.fist * 0.36], rot: [0, 0, 0.35], shade: 0.1 });
+      this.part(`bras${side}`, arm, (s) => {
+        s.ball(d.armW * 1.5, { color: d.limb, pos: [0, 0, 0] }); // épaule
+        s.cyl(d.armLen, d.armW, d.armW * 0.85, 8, { color: d.limb, pos: [0, -d.armLen / 2, 0] });
+        s.cyl(d.fist * 0.3, d.fist * 0.72, d.fist * 0.9, 8, { color: '#d9d3c6', pos: [0, -d.armLen + d.fist * 0.04, 0], shade: 0 });
+        s.rbox(d.fist * 1.04, d.fist * 0.92, d.fist * 1.04, d.fist * 0.4, { color: '#e9e4da', top: '#fffdf6', pos: [0.02, fy, 0], shade: 0.15 });
+        s.rbox(d.fist * 0.4, d.fist * 0.52, d.fist * 0.36, d.fist * 0.18, { color: '#ece7dd', top: '#fffdf6', pos: [d.fist * 0.42, fy + d.fist * 0.1, side * d.fist * 0.36], rot: [0, 0, 0.35], shade: 0.1 });
+      });
       if (d.fistDeco) {
-        const deco = new Shape();
-        d.fistDeco(deco, side);
-        if (!deco.empty) {
-          const m = deco.mesh(`${d.id}-deco`, this.scene, this.mat);
-          m.parent = arm;
-          m.position.set(0.02, -d.armLen - d.fist * 0.38, 0);
+        const m = this.part(`deco${side}`, arm, (s) => d.fistDeco!(s, side));
+        if (m) {
+          m.position.set(0.02, fy, 0);
           m.scaling.setAll(d.fist / 0.46);
-          this.meshes.push(m);
         }
       }
-      this.attach(s, arm);
     }
     if (d.offhand) {
-      const oh = new Shape();
-      d.offhand(oh);
-      const m = oh.mesh(`${d.id}-offhand`, scene, this.mat);
-      m.parent = this.armL;
-      m.position.set(0.05, -d.armLen - d.fist * 0.4, 0);
-      this.meshes.push(m);
+      const m = this.part('offhand', this.armL, d.offhand);
+      m?.position.set(0.05, -d.armLen - d.fist * 0.4, 0);
     }
 
     this.legR = this.node('legR', this.root, 0, d.legLen, -d.hipSpread);
     this.legL = this.node('legL', this.root, 0, d.legLen, d.hipSpread);
     for (const leg of [this.legR, this.legL]) {
-      const s = new Shape();
-      s.cyl(d.legLen, d.legW, d.legW * 0.85, 8, { color: d.limb, pos: [0, -d.legLen / 2, 0] });
-      // Basket ronde à semelle blanche.
-      const sw = d.legW * 2.6;
-      s.rbox(sw * 1.4, sw * 0.6, sw, sw * 0.28, { color: d.shoe, pos: [sw * 0.25, -d.legLen + sw * 0.3, 0], shade: 0.1 });
-      s.rbox(sw * 1.46, sw * 0.18, sw * 1.06, sw * 0.08, { color: '#f1efe8', pos: [sw * 0.25, -d.legLen + sw * 0.09, 0], shade: 0 });
-      this.attach(s, leg);
+      this.part('jambe', leg, (s) => {
+        s.cyl(d.legLen, d.legW, d.legW * 0.85, 8, { color: d.limb, pos: [0, -d.legLen / 2, 0] });
+        // Basket ronde à semelle blanche.
+        const sw = d.legW * 2.6;
+        s.rbox(sw * 1.4, sw * 0.6, sw, sw * 0.28, { color: d.shoe, pos: [sw * 0.25, -d.legLen + sw * 0.3, 0], shade: 0.1 });
+        s.rbox(sw * 1.46, sw * 0.18, sw * 1.06, sw * 0.08, { color: '#f1efe8', pos: [sw * 0.25, -d.legLen + sw * 0.09, 0], shade: 0 });
+      });
     }
+  }
+
+  /** Pièce du corps : modelée une fois par ennemi, puis clonée (géométrie partagée). */
+  private part(name: string, parent: TransformNode, build: (s: Shape) => void): Mesh | null {
+    let cache = parts.get(this.scene);
+    if (!cache) parts.set(this.scene, (cache = new Map()));
+    const key = `${this.def.id}:${name}`;
+    let tpl = cache.get(key);
+    if (!tpl) {
+      const s = new Shape();
+      build(s);
+      if (s.empty) return null;
+      tpl = s.mesh(`modele-${key}`, this.scene, this.mat);
+      tpl.isPickable = false;
+      tpl.setEnabled(false);
+      cache.set(key, tpl);
+    }
+    const m = tpl.clone(`${parent.name}-m`, parent, true);
+    m.setEnabled(true);
+    this.meshes.push(m);
+    return m;
   }
 
   private node(name: string, parent: TransformNode, x: number, y: number, z: number): TransformNode {
@@ -134,12 +153,6 @@ export class EnemyView {
     n.parent = parent;
     n.position.set(x, y, z);
     return n;
-  }
-
-  private attach(shape: Shape, parent: TransformNode): void {
-    const m = shape.mesh(`${parent.name}-m`, this.scene, this.mat);
-    m.parent = parent;
-    this.meshes.push(m);
   }
 
   get busy(): boolean {
@@ -304,18 +317,26 @@ export class EnemyView {
     this.legL.position.y = d.legLen + Math.max(0, -Math.cos(ph)) * lift;
 
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 7);
-    const f = Math.min(1, this.flash);
-    this.mat.emissiveColor = new Color3(f, f, f);
+    this.setFlash(Math.min(1, this.flash));
 
     const p = this.root.position;
     this.shadow.place(p.x, p.z, p.y);
+  }
+
+  private setFlash(f: number): void {
+    const want = f > 0 ? (this.flashMat ??= vertexColorMaterial(this.scene, 'flash')) : shared.get(this.scene)!;
+    if (want !== this.mat) {
+      this.mat = want;
+      for (const m of this.meshes) m.material = want;
+    }
+    if (f > 0) want.emissiveColor.set(f, f, f);
   }
 
   dispose(): void {
     this.shadow.dispose();
     this.root.dispose(false, false);
     for (const m of this.meshes) m.dispose();
-    this.mat.dispose();
+    this.flashMat?.dispose();
   }
 }
 

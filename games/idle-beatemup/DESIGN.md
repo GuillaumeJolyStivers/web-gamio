@@ -9,22 +9,22 @@
 Des ingrédients OGM devenus conscients ont fondé le **Front de libération de la
 nourriture** et pris d'assaut les cuisines. Chef Gaspard « Julienne » reprend la sienne,
 poste par poste, couteau XL en main, puis part libérer les cuisines du monde entier.
-Le combat est automatique ; le joueur compose les combos, équipe le héros et le fait
-grandir pendant des jours. Le bestiaire est détaillé dans [`ENNEMIS.md`](ENNEMIS.md).
+Gaspard enchaîne seul ses combos ; le joueur les compose, déclenche quelques capacités
+(ou les laisse partir toutes seules), équipe le héros et le fait grandir pendant des jours. Le bestiaire est détaillé dans [`ENNEMIS.md`](ENNEMIS.md).
 
 ## Choix de cadrage (réponses de l'utilisateur)
 
 | Sujet | Choix |
 |---|---|
 | Univers / ton | Cuisine en guerre : légumes, viandes et pâtisseries OGM devenus conscients, organisés par famille, chaque famille avec son caïd. Voyous cartoon, humour. |
-| Idle / action | 100 % automatique. Le joueur ne frappe pas : il **construit** les coups et combos que la brigade exécute seule. |
+| Idle / action | Frappes automatiques : le joueur **construit** les coups et combos que Gaspard exécute seul. Depuis la V1.1, 4 capacités activables à recharge, avec lancement automatique pour rester idle. |
 | Build de combat | **Chaîne de combo par héros** (3 → 6 emplacements, synergies entre coups qui se suivent) **+ règles « si… alors… »** débloquées plus tard (ex. « si boss → super-coup », « si 3+ ennemis → balayage »). |
 | Vue / rendu | 3D low-poly, couloir de beat them all en profondeur. Esthétique des moteurs 3D de l'ère PS2 (référence de style seulement). |
 | Héros | **V1 : un seul héros, Chef Gaspard « Julienne »** (fiche ci-dessous). Après la V1 : équipe à débloquer jusqu'à 4 (rapide, lourd, soutien). |
 | Progression | Améliorations · gains hors ligne · équipement (ustensiles-armes, tabliers, raretés) · prestige « fermer le restaurant » → étoiles de chef · recettes-combos (nouveaux coups débloqués avec des ingrédients lootés). |
 | Structure | **Régions = cuisines du monde** → **zones = postes de la brigade** → **1 stage = 1 famille** (10 vagues, caïd à la 10ᵉ) → boss de région. Région 1 (V1) : le bistrot de Gaspard, 3 postes × 4 familles + la Passe. Si on bloque, on refarme le stage précédent. |
 | Durée | Session de retour 5-15 min ; progression **longue, plusieurs jours** : gros nombres (notation 1.2K, 3.4M, puis aa/ab…), prestiges multiples. |
-| Graphismes / audio | Modèles générés en code, couleurs par sommet, petites textures procédurales, brouillard, rendu basse résolution agrandi. Bruitages et musique synthétisés en WebAudio. Aucun asset externe. |
+| Graphismes / audio | Modèles générés en code, couleurs par sommet, petites textures procédurales, brouillard, rendu net en pleine résolution (V1.1). Bruitages et musique synthétisés en WebAudio. Aucun asset externe. |
 | Contrôles | Souris, tactile, clavier **et manette** (Gamepad API, navigation complète des menus). |
 | Stack | **Babylon.js** (`@babylonjs/core`, imports ciblés pour alléger le bundle) + Vite + TypeScript. UI en DOM par-dessus le canvas. `tier: 3`, `build: "vite"`, `base: './'`. |
 
@@ -104,9 +104,7 @@ d'un boss.
 - **Coups** (`src/game/moves.ts`) : taillade en arc (lourd, multi-cibles), coupe éclair
   (rapide, 2 cibles), coup de pied (corps, projection), coup d'épaule (corps, charge).
 - **Chaîne de départ** : pied → taillade → éclair, jouée en boucle.
-- **Synergies** (coup précédent → coup suivant) : projection → lourd « Écrasé au sol » ×1,6 ;
-  charge → rapide « Ouverture » ×1,4 + critique ; rapide → rapide « Ciseaux » ×1,3 ;
-  lourd → corps « Retour de manche » ×1,25.
+- **Synergies** (coup précédent → coup suivant) : voir « Coups v2 ».
 - **Rôles** : le costaud et le caïd encaissent (seuls les coups lourds brisent leur garde),
   le rapide esquive 30 % des coups non rapides, le tireur reste à distance, le soutien
   soigne (15 %) et protège ses voisins (−30 % de dégâts, barre bleue). 3 ennemis au
@@ -114,8 +112,11 @@ d'un boss.
 - **Caïd** en 2 phases ; Big Ruta : à 50 % il s'enterre et ressurgit sous Gaspard.
 - **Échec** : KO, réplique, repli d'un stage et passage en mode farm (le stage boucle sans
   caïd). Le bouton Avancer / Farmer bascule le mode.
-- **Difficulté** : PV ×1,55 et dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se
-  gagne aux stats de départ ; la suite demandera les améliorations (étape 4).
+- **Difficulté** : PV ×1,75 par stage pendant le premier passage de la région puis ×1,45,
+  dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se gagne aux stats de départ ; la
+  suite demande les améliorations.
+- **Vague qui traîne** : au-delà de 90 s (150 s face à un caïd), c'est un échec (repli et
+  farm). Sans cette limite, un soutien qui soigne plus vite qu'on ne tape bloquait la partie.
 
 ## Contenu de la région 1 (étape 8)
 
@@ -187,24 +188,16 @@ d'un boss.
   comparaison au toucher, Équiper, Vendre, « Équiper le meilleur », « Vendre les
   communs ». Inventaire plein : le moins utile est revendu automatiquement. Touche E.
 
-## Éditeur de combos (étape 5)
+## Éditeur de combos (étape 5, revu en V1.1)
 
 - **Chaîne** : 3 emplacements au départ, puis 4e, 5e, 6e à 400, 12K et 400K pièces.
   Gaspard la joue en boucle ; l'éditeur affiche la synergie entre chaque paire de coups,
-  y compris le retour au début. Les doublons sont permis (éclair → éclair = Ciseaux).
+  y compris le retour au début. **Un seul exemplaire de chaque coup** (poser un coup déjà
+  présent échange les deux emplacements).
 - **Construire** : toucher un emplacement puis un coup (la sélection passe à
   l'emplacement suivant), ou glisser un coup sur un emplacement, ou un emplacement sur
   un autre pour les échanger. Au doigt, on glisse depuis la poignée ⠿ (le reste de la
   carte fait défiler). Défilement automatique près des bords. Touche C : onglet Combos.
-- **Ingrédients** : chaque ennemi lâche le sien (sbire 35 %, rapide 40 %, tireur 50 %,
-  soutien 60 %, costaud et caïd 100 % ; Big Ruta lâche une « Fane de Big Ruta »).
-- **Recettes-coups** :
-  | Coup | Tags | Recette |
-  |---|---|---|
-  | Coup d'épaule | corps, charge | 15 carottes, 4 betteraves |
-  | Coup de pommeau (étourdit 1,6 s) | corps | 10 panais, 10 radis |
-  | Brunoise (3 coups) | rapide | 20 radis, 20 carottes, 6 céleris-raves |
-  | Service ! (ultime, tourbillon + couteau planté, 4 impacts) | lourd, rapide | 3 fanes de Big Ruta, 12 betteraves, 12 céleris-raves |
 - Une pastille signale sur l'onglet Combos qu'une recette est prête.
 
 ## Économie (étape 4)
@@ -220,59 +213,155 @@ d'un boss.
   | Œil du chef | critique +1 % et ×+0,05 (max 42) | 60 × 1,28ⁿ |
   | Récupération | régénération +0,2 %/s (max 40) | 30 × 1,22ⁿ |
   | Pourboires | pièces +10 % | 80 × 1,32ⁿ |
-- **Courbe simulée** (jeu actif, achats gloutons) : région 1 bouclée en ~1 h, stage 17 vers
-  2 h, mur vers le stage 20-23 après 6-10 h : c'est là que le prestige prendra le relais.
+- **Courbe simulée** (jeu actif) : voir « Équilibrage V1.1 ».
 - **Hors ligne** : au retour (chargement ou onglet revenu après plus d'une minute), récap
   avec une note de Gaspard et les pièces gagnées = rythme mesuré en jeu (moyenne
   glissante) × durée (plafond 12 h) × 60 %. Pas d'avancée de stage hors ligne.
 - **Grands nombres** : 1.2K, 3.4M, 5.6B, 7.8T puis aa, ab… jusqu'à zz.
 
-## V1.1 — retours de jeu (à faire)
+## V1.1 — retours de jeu (faite)
 
 Retours : animations lourdes et figées ; acquisition des coups à revoir, et beaucoup
 plus de coups ; éviter l'abus de coups identiques ; capacités activables absentes ;
-rendu trop grossier. Choix validés :
+rendu trop grossier. Choix validés : une seule copie de chaque coup mais des variantes
+proches ; capacités activables avec lancement automatique ; acquisition mixte fiches de
+caïd + cuisine + maîtrise ; ingrédients par type ; rendu net.
 
-- **Coups identiques** : une seule copie de chaque coup dans la chaîne, mais beaucoup
-  de coups existent en variantes proches (taillade montante, descendante, en revers…)
-  pour une chorégraphie variée.
-- **Capacités activables** : 3 à 4 capacités à recharge (ex. « Coup de feu », rage
-  temporaire ; « Flambé », zone de feu ; « Pause café », soin ; « Service ! », ultime),
-  touches 1-4, tactile, manette, avec une option « lancer automatiquement » pour rester
-  idle quand on ne regarde pas et hors ligne. Le jeu n'est donc plus 100 % automatique.
-- **Acquisition des coups (~24 coups)** : chaque caïd vaincu donne la fiche-recette du coup
-  typique de sa famille ; les ingrédients servent à cuisiner puis améliorer les coups ;
-  chaque coup gagne des niveaux de maîtrise à l'usage (dégâts, effets en plus).
-- **Ingrédients par type** (et non plus par ennemi) : chaque ennemi lâche des ingrédients
-  de son type nutritionnel ; les recettes demandent des quantités par type.
-  | Type | Ennemis |
-  |---|---|
-  | Légume | Racines, Bulbes, céleri, courgette, ciboulette, romarin |
-  | Fruit | Légumes d'été (tomate, piment, poivron, aubergine), fruits des tartes et de la charlotte |
-  | Protéine | Bœuf, agneau, volaille, légumineuses |
-  | Glucide | Choux, tartes, gâteaux et viennoiseries, crèmes sucrées |
-  | Lipide | Charcuterie grillée, beurre, peau croustillante, crème, baba |
-  | Épice (rare) | Caïds uniquement : recettes avancées et améliorations de maîtrise |
-  Un ennemi « mixte » lâche son type principal et parfois un second (ex. la Tarte Tatin :
-  glucide, parfois fruit). Le garde-manger affiche six jauges au lieu d'une liste.
-- **Rendu** : pleine résolution avec anti-crénelage, modèles plus détaillés (plus de
-  facettes, ombrage lisse sur les formes rondes), ombres douces au sol, éclairage plus
-  travaillé ; le style low-poly coloré reste, en plus propre.
-- **Fluidité** : transitions plus souples entre poses, anticipation et accompagnement des
-  coups, enchaînement direct d'un coup au suivant sans retour en garde, marche plus
-  souple, réactions des ennemis moins raides.
+Étapes, chacune vérifiée dans Chromium :
+1. ✅ **Rendu net**.
+2. ✅ **Fluidité des animations**.
+3. ✅ **Coups v2**.
+4. ✅ **Capacités activables**.
+5. ✅ **Rééquilibrage** par simulation. Restent à valider en conditions réelles : téléphone,
+   manette physique, vignette.
 
-Plan proposé, par étapes, chacune vérifiée dans Chromium :
-1. **Rendu net** : pleine résolution, anti-crénelage, ombres, lissage des formes rondes,
-   modèles de Gaspard et des ennemis affinés.
-2. **Fluidité des animations** : refonte du lecteur de poses (fondus, courbes, enchaînements),
-   retouche de toutes les actions de Gaspard et des ennemis.
-3. **Coups v2** : ~24 coups (variantes comprises) avec leurs animations, une copie par
-   chaîne, fiches-recettes des caïds, cuisine et maîtrise, éditeur adapté, migration des
-   sauvegardes.
-4. **Capacités activables** : 4 capacités, barre de boutons, recharges, option auto,
-   clavier, tactile, manette, sons.
-5. **Rééquilibrage et QA** : simulation, test mobile et manette, mise à jour de la vignette.
+### Rendu
+
+- Pleine résolution avec anticrénelage (MSAA), ratio de pixels plafonné à 2. Réglage de
+  qualité au menu Pause (Auto, Haute, Moyenne, Basse, `render/quality.ts`) : en Auto le
+  ratio descend (2 → 1,5 → 1 → 0,75) quand le rythme d'images chute ; en qualité basse,
+  ni contre-jour ni filtrage anisotrope.
+- Formes rondes à ombrage lissé, arêtes vives gardées sur les formes plates ; textures
+  procédurales lissées (trilinéaire + mipmaps).
+- Ombres en disque dégradé sous chaque personnage (pas de carte d'ombres).
+- Lumière : ambiance hémisphérique chaude, lumière principale, contre-jour froid venu du
+  fond qui détache les silhouettes ; éclairage du décor cuit dans les couleurs ; brouillard.
+
+### Fluidité
+
+- Lecteur de poses à images clés avec courbes d'accélération : chaque coup a une
+  anticipation, une frappe accélérée, un dépassement et une pose de fin ouverte.
+- **Enchaînement direct** : une action part de la pose affichée, sans repasser par la
+  garde ; sans coup suivant, retour en douceur (0,36 s).
+- Le torse et les jambes mènent le mouvement (35 et 18 ms d'avance), la tête suit (60 ms
+  de retard). Marche avec balancier des hanches et contre-rotation des épaules.
+- Ennemis : armé, frappe sèche et récupération amortie ; recul élastique à l'impact.
+
+### Coups v2 (24 coups, `game/moves.ts`)
+
+| Coup | Tags | Dégâts (×attaque) | Fiche | Cuisine |
+|---|---|---|---|---|
+| Taillade en arc | lourd | 1 | connu au départ | — |
+| Taillade montante | lourd, projection | 0,95 | 80 KO, ou trouvaille sur un ennemi | 80 légume |
+| Taillade fendante | lourd | 1,55 | 300 KO, ou trouvaille sur un ennemi | 200 protéine, 100 légume |
+| Revers du chef | lourd, balayage | 1,15 | Vaincre Mamie Clafoutis | 300 glucide, 120 fruit |
+| Plat de la lame (étourdit) | lourd, corps | 1,05 | Vaincre le Baron Entrecôte | 250 protéine, 60 lipide |
+| Double hachage | lourd | 1 × 2 | Vaincre l’Opéra | 1200 glucide, 900 protéine, 500 lipide |
+| Tournedos | lourd, balayage | 0,7 × 2 | Vaincre la Couronne | 1200 protéine, 450 fruit, 30 épice |
+| Coupe éclair | rapide | 1,35 | connu au départ | — |
+| Éclair ras du sol (étourdit) | rapide, balayage | 1,05 | 500 KO, ou trouvaille sur un ennemi | 250 légume, 100 fruit |
+| Éclair plongeant | rapide, charge | 1,6 | Vaincre la Cœur-de-Bœuf | 70 fruit, 80 légume |
+| Brunoise | rapide | 0,55 × 3 | 800 KO, ou trouvaille sur un ennemi | 500 légume, 180 fruit |
+| Ciseler | rapide | 0,42 × 4 | 2000 KO, ou trouvaille sur un ennemi | 800 légume, 450 fruit, 40 épice |
+| Émincer | rapide | 0,5 × 3 | Vaincre Tonton Oignon | 500 légume, 150 fruit, 6 épice |
+| Embrochage | charge, rapide | 1,45 | Vaincre Madame Magret | 900 protéine, 400 légume, 200 lipide |
+| Coup de pied | corps, projection | 0,7 | connu au départ | — |
+| Pied retourné | corps, projection, balayage | 1,1 | 1200 KO, ou trouvaille sur un ennemi | 600 protéine, 300 fruit |
+| Coup de genou (étourdit) | corps | 0,9 | 30 KO, ou trouvaille sur un ennemi | 20 légume |
+| Balayage de salle (étourdit) | corps, balayage | 0,65 | Vaincre Don Flageolet | 80 protéine |
+| Coup d’épaule | corps, charge | 0,8 | Vaincre Big Ruta | 35 légume |
+| Coup de pommeau (étourdit) | corps | 0,6 | 160 KO, ou trouvaille sur un ennemi | 40 légume, 40 protéine |
+| Saut de crêpe (étourdit) | corps, projection | 1 | Vaincre Saint-Honoré | 120 glucide, 50 lipide |
+| Claquement de torchon (étourdit) | rapide, corps | 0,8 | Vaincre le Vieux Sec | 150 protéine, 90 lipide |
+| Chalumeau à crème (brûle) | feu | 0,7 | Vaincre Lady Charlotte | 500 glucide, 300 lipide, 20 épice |
+| Coup de grâce du chef | lourd, rapide | 1,4 × 4 | Vaincre le Pot-au-feu Suprême | 1200 légume, 2000 protéine, 2000 glucide, 120 épice |
+
+**Synergies** (le coup précédent prépare le suivant ; la première qui convient l'emporte,
+fenêtre de 2,5 s) :
+
+| Synergie | Tags | Effet |
+|---|---|---|
+| Écrasé au sol | projection → lourd | ×1,6 |
+| Embrasement | rapide → feu | ×1,5 |
+| Au tapis | balayage → lourd | ×1,45 |
+| Ouverture | charge → rapide | ×1,4 + critique |
+| Saisi à vif | feu → rapide | ×1,35 |
+| Ciseaux | rapide → rapide | ×1,3 |
+| Élan | corps → charge | ×1,3 |
+| Retour de manche | lourd → corps | ×1,25 |
+
+**Fiches-recettes** : la première victoire sur un caïd donne la fiche du coup de sa
+famille ; les autres s'obtiennent à un nombre de KO (30 à 2000) ou par trouvaille rare.
+Avec la fiche, on cuisine le coup contre des ingrédients. Le « Coup de grâce du chef »
+(id `service`) est le coup ultime de chaîne, distinct de la capacité « Service ! ».
+
+**Ingrédients par type** (`game/ingredients.ts`), six jauges au garde-manger :
+
+| Type | Ennemis |
+|---|---|
+| Légume | Racines, Bulbes, courgette, romarin |
+| Fruit | Légumes d'été, tartes, charlotte |
+| Protéine | Bœuf, agneau, volaille, légumineuses |
+| Glucide | Choux, tartes, gâteaux et viennoiseries, crèmes |
+| Lipide | Charcuterie grillée, beurre, peau croustillante, baba |
+| Épice (rare) | Caïds uniquement |
+
+Quantité moyenne du type principal : sbire 0,5, rapide 0,6, tireur 0,7, soutien 0,9,
+costaud 1,5, caïd 6 ; second type à 35 % de cette quantité ; 1,5 épice par caïd. Le
+nœud « Garde-manger » multiplie le tout.
+
+**Maîtrise** (`game/mastery.ts`) : 1 point d'expérience par coup qui touche (réparti sur ses
+impacts) ; niveau 10 au maximum, `40 × 1,8^(niveau − 1)` points par niveau (9 870 au
+total). +4,5 % de dégâts par niveau, et trois paliers : niveau 3, +1 cible ou portée
++15 % ; niveau 6, étourdissement ou brûlure +50 %, sinon critique +8 % ; niveau 10,
+dégâts +15 % (coups qui étourdissent, ultime) ou étourdissement de 0,5 s.
+
+**Leçons** : un quart du niveau en cours contre `⌈niveau / 2⌉` épices et `15 × niveau`
+ingrédients du type principal de la recette du coup (légume pour les coups de départ).
+
+### Capacités activables (`game/abilities.ts`)
+
+| Capacité | Clavier | Manette | Recharge | Effet | Déblocage | En auto, part quand |
+|---|---|---|---|---|---|---|
+| Coup de feu | F | LT / L2 | 35 s | 8 s : dégâts ×1,25, vitesse ×1,15 | départ | un caïd ou 3 ennemis proches |
+| Pause café | G | X / Carré | 40 s | rend 35 % des PV puis 3 %/s pendant 5 s | départ | PV sous 40 % |
+| Flambé | H | RT / R2 | 28 s | 5 s de flammes devant lui, 10 brûlures à 0,2 × attaque | stage 1-3 | un caïd ou 2 ennemis dans la zone |
+| Service ! | J | clic stick droit (R3) | 60 s | tourbillon sur tout : 3 × 0,7 puis 2,2 × attaque | 1er caïd | un caïd ou 3 ennemis à portée |
+
+**Lancement automatique** : K, clic du stick gauche (L3) ou l'interrupteur de la barre ;
+toutes restent aussi touchables au doigt. Il est coupé par défaut. Recharges et réglage
+sont sauvegardés ; un KO coupe les effets en cours.
+
+### Équilibrage V1.1 (simulation)
+
+Méthode : le vrai code de combat, de capacités, de collection et d'économie, rendu 3D
+remplacé par des bouchons, avec un joueur automatique (achats au meilleur rendement, coups
+cuisinés dès que possible, capacités en auto, prestige après 45 min sans nouveau stage),
+sur 72 h de jeu actif et plusieurs graines. Un joueur humain sera un peu plus lent.
+
+| Jalon (jeu actif) | Résultat |
+|---|---|
+| Stage 1-1 | ~2 min (inchangé) |
+| Premier coup cuisiné (genou) | ~1 min |
+| Nouveaux coups | 2 à 5 en 30 min, puis un toutes les 15-60 min ; ~12 à 3 h, ~19 à 10 h, les derniers vers 20-30 h |
+| Région 1 bouclée (stage 13) | 1 h à 1 h 25 |
+| Premier prestige | 2 h 40 à 4 h 50 (stage 16 à 24) |
+| Mur sans prestige | stage 23 vers 6 h 30 à 8 h 30 |
+| Maîtrise moyenne de la chaîne | ~5 à 1 h, ~8 à 6 h, 10 vers 10-14 h |
+| À 72 h | stage 36 à 40 |
+
+Mesures sur cibles immortelles : maîtrise 10 sur toute la chaîne, **+62 à +69 %** de
+dégâts ; capacités en auto, **+22 %**.
 
 ## Après la V1
 
@@ -321,6 +410,6 @@ en blague pour ne pas avoir à la subir. Humour sec, jamais méchant envers le j
 - Il resserre son bandana avant un boss : le seul moment où il a l'air sérieux.
 - Il ne lâche jamais le torchon : il s'essuie la lame ou le front pendant les temps morts.
 
-**Coup ultime : « Service ! »** (le dernier maillon de combo, débloqué tard). Un tourbillon
-de lame découpe tout l'écran en julienne, puis il plante le couteau au sol en criant
-« Service ! ». Ralenti et tremblement de caméra.
+**Ultime : « Service ! »**. Un tourbillon de lame découpe tout l'écran en julienne, puis il
+plante le couteau au sol. Ralenti et tremblement de caméra. C'est la capacité débloquée au
+premier caïd ; sa version de chaîne, débloquée tard, s'appelle « Coup de grâce du chef ».

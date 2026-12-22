@@ -21,20 +21,6 @@ export function flat(scene: Scene, hex: string): StandardMaterial {
   return m;
 }
 
-/** Matériau métallique simple : un reflet dur, comme les vieux moteurs. */
-export function metal(scene: Scene, hex: string): StandardMaterial {
-  const key = `metal:${hex}`;
-  let m = cache.get(key);
-  if (!m) {
-    m = new StandardMaterial(key, scene);
-    m.diffuseColor = Color3.FromHexString(hex);
-    m.specularColor = new Color3(0.9, 0.9, 0.85);
-    m.specularPower = 24;
-    cache.set(key, m);
-  }
-  return m;
-}
-
 type RGB = [number, number, number];
 
 function hexRgb(hex: string): RGB {

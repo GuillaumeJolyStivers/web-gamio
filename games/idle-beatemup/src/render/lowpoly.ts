@@ -226,6 +226,25 @@ export class Shape {
     return this.add(vd, o);
   }
 
+  /**
+   * Cuit un éclairage fixe dans les couleurs : `light` donne la lumière reçue selon
+   * la normale. Réservé au décor mat et immobile, dessiné ensuite sans éclairage.
+   */
+  bake(light: (nx: number, ny: number, nz: number) => [number, number, number]): this {
+    for (const p of this.parts) {
+      let normals = p.normals;
+      if (!normals) {
+        normals = [];
+        VertexData.ComputeNormals(p.positions, p.indices, normals);
+      }
+      for (let i = 0; i < p.positions.length / 3; i++) {
+        const k = light(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
+        for (let c = 0; c < 3; c++) p.colors[i * 4 + c] *= k[c];
+      }
+    }
+    return this;
+  }
+
   get empty(): boolean {
     return this.parts.length === 0;
   }

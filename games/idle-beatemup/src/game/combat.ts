@@ -81,12 +81,15 @@ export interface CombatEvents {
   onFailure?: (stage: number, back: number) => void;
   onKill?: (def: EnemyDef, stage: number) => void;
   onAutoAdvance?: (on: boolean) => void;
-  /** Un impact d'un coup a touché : expérience de maîtrise (`xp` = fraction d'impacts réels). */
+  /** Un impact d'un coup a touché : expérience de maîtrise (`xp` : 1 par coup entier). */
   onImpact?: (move: AttackMove, xp: number) => void;
 }
 
 const HERO_Z = -0.4;
 const MELEE_TOKENS = 3;
+/** Une vague qui traîne (soutien qui soigne plus vite qu'on ne tape) compte comme un échec. */
+const WAVE_LIMIT = 90;
+const BOSS_LIMIT = 150;
 
 export class Combat {
   heroX = 0;
@@ -129,6 +132,8 @@ export class Combat {
   private prevMove: AttackMove | null = null;
   private prevT = -10;
   private spawnIn = 1.2;
+  /** Durée de la vague en cours (s) : voir `WAVE_LIMIT`. */
+  private waveT = 0;
   private ko = 0;
   private bossIntro = false;
   private family: Family;
@@ -239,6 +244,7 @@ export class Combat {
   }
 
   private spawnWave(): void {
+    this.waveT = 0;
     const roles = waveRoles(this.wave);
     const boss = roles.includes('caid') ? this.family.roster.caid : null;
     this.events.onWave?.(this.stage, this.wave, this.family, boss);
@@ -283,6 +289,14 @@ export class Combat {
       }
       if (this.ko <= 0) this.recover();
       this.fx.endBars();
+      return;
+    }
+
+    this.waveT = this.enemies.length ? this.waveT + dt : 0;
+    if (this.waveT > (this.boss ? BOSS_LIMIT : WAVE_LIMIT)) {
+      this.waveT = 0;
+      this.say(pick(LINES.failure), 2.6);
+      this.recover();
       return;
     }
 
@@ -420,7 +434,7 @@ export class Combat {
     // Si l'animation de repli n'a pas le même nombre d'impacts, on répartit les dégâts.
     const share = move.hits / anims;
     if (hit === 0) {
-      this.sfx?.slash(move.base);
+      this.sfx?.slash(move.id);
       this.curSyn = this.time - this.prevT < 2.5 ? synergyFor(this.prevMove, move.id) : null;
       this.prevMove = move.id;
       if (move.dash) this.heroX += move.dash;
@@ -456,7 +470,7 @@ export class Combat {
       this.sfx?.combo();
     }
 
-    if (train) this.events.onImpact?.(move.id, share);
+    if (train) this.events.onImpact?.(move.id, share / move.hits);
     let killed = false;
     let critical = false;
     for (const e of hits) {

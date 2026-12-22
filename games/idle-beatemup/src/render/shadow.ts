@@ -13,6 +13,20 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 const HEIGHT = 0.022;
 
 const materials = new WeakMap<Scene, StandardMaterial>();
+/** Une seule géométrie de disque, partagée par tous les personnages. */
+const templates = new WeakMap<Scene, Mesh>();
+
+function disc(scene: Scene): Mesh {
+  let t = templates.get(scene);
+  if (!t) {
+    t = CreateGround('ombre-modele', { width: 1, height: 1 }, scene) as unknown as Mesh;
+    t.material = material(scene);
+    t.isPickable = false;
+    t.setEnabled(false);
+    templates.set(scene, t);
+  }
+  return t;
+}
 
 function material(scene: Scene): StandardMaterial {
   let m = materials.get(scene);
@@ -44,9 +58,8 @@ export class Shadow {
     scene: Scene,
     private size: number,
   ) {
-    this.mesh = CreateGround('ombre', { width: 1, height: 1 }, scene) as unknown as Mesh;
-    this.mesh.material = material(scene);
-    this.mesh.isPickable = false;
+    this.mesh = disc(scene).clone('ombre');
+    this.mesh.setEnabled(true);
   }
 
   /** `lift` : hauteur du personnage (l'ombre rétrécit en l'air, disparaît sous terre). */

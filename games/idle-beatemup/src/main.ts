@@ -5,6 +5,7 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Stage } from './render/stage';
+import { Quality, QUALITY_MODES, type QualityMode } from './render/quality';
 import { Hero, type HeroAction } from './render/hero';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
@@ -59,9 +60,12 @@ const ui = {
   starsClose: $<HTMLButtonElement>('starsClose'),
 };
 
-// Pleine résolution avec anticrénelage ; le ratio de pixels est plafonné à 2 (perfs mobiles).
-const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
+// Ratio de pixels et anticrénelage réglés par la qualité graphique (auto par défaut).
+const quality = new Quality();
+const engine = new Engine(canvas, !quality.low, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
 const scene = new Scene(engine);
+// Aucun objet 3D n'est cliquable : inutile de chercher celui sous le pointeur.
+scene.skipPointerMovePicking = true;
 const stage = new Stage(scene);
 const hero = new Hero(scene);
 hero.root.rotation.y = HERO_YAW;
@@ -505,13 +509,40 @@ const input = new Input();
 let state: State = 'title';
 let saveTimer = 0;
 
-const MAX_DPR = 2;
 function resize(): void {
-  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, MAX_DPR));
+  engine.setHardwareScalingLevel(1 / quality.ratio);
   engine.resize();
 }
-window.addEventListener('resize', resize);
-resize();
+window.addEventListener('resize', () => {
+  resize();
+  quality.reset();
+});
+
+// --- Qualité graphique (menu Pause) ---
+const qualityBox = $('quality');
+const qualityInfo = $('qualityInfo');
+function syncQuality(): void {
+  resize();
+  stage.setLowDetail(quality.low);
+  for (const b of qualityBox.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.q === quality.mode));
+  const r = String(Math.round(quality.ratio * 100) / 100).replace('.', ',');
+  qualityInfo.textContent = `Résolution ×${r}${quality.mode === 'auto' ? ', ajustée selon la fluidité' : ''}`;
+}
+for (const { id, label } of QUALITY_MODES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.q = id;
+  b.textContent = label;
+  qualityBox.appendChild(b);
+}
+qualityBox.addEventListener('click', (e) => {
+  const q = (e.target as HTMLElement).closest('button')?.dataset.q as QualityMode | undefined;
+  if (!q) return;
+  audio.blip();
+  quality.setMode(q);
+});
+quality.listen(syncQuality);
+syncQuality();
 
 function setState(next: State): void {
   state = next;
@@ -850,4 +881,5 @@ engine.runRenderLoop(() => {
   const realDt = Math.min(engine.getDeltaTime() / 1000, 0.1);
   update(realDt * enc.timeScale, realDt);
   scene.render();
+  quality.sample(engine.getDeltaTime() / 1000);
 });

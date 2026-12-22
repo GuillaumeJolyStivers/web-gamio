@@ -473,8 +473,9 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 
 /* --- Onglets du panneau --- */
 .shop [data-panel][hidden] { display: none !important; }
-.shop-head { gap: 6px; }
-.tabs { display: flex; gap: 4px; flex: 1; }
+.shop-head { gap: 4px; padding-inline: 7px; }
+.tabs { display: flex; gap: 3px; flex: 1; min-width: 0; }
+.shop-head .shop-mode { flex: none; min-width: 34px; padding-inline: 4px; }
 .tab {
   position: relative;
   border: 0;
@@ -487,22 +488,26 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 2px 4px 3px;
+  padding: 2px 2px 3px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .tab.active { opacity: 1; border-bottom-color: var(--tomato); }
 .tab:focus-visible { outline: 2px solid #f0c674; }
 .badge {
-  display: inline-grid;
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  z-index: 3;
+  display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  margin-left: 2px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   background: #f0c674;
   color: var(--ink);
   font-size: 11px;
-  vertical-align: 1px;
+  letter-spacing: 0;
   animation: bump 0.8s ease-in-out infinite;
 }
 .badge[hidden] { display: none; }
@@ -621,7 +626,7 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 }
 
 /* --- Équipement --- */
-.tab { font-size: 12px; letter-spacing: 0.02em; }
+.tab { font-size: 12px; letter-spacing: 0; }
 .worn, .bag { display: flex; flex-direction: column; gap: 5px; }
 .item {
   display: grid;
@@ -749,6 +754,7 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .card h1 { font-size: 52px; }
   .title .card { gap: 6px; }
   .title { padding: 56px 16px 10px; }
+  .title .hint { display: none; }
 }
 
 /* --- Cibles tactiles d'au moins 40 px --- */
@@ -810,7 +816,8 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 .ability.ult-btn.ready .ab-face { background: radial-gradient(circle at 40% 30%, #f6c85a, #c98a14 55%, #7a4d05); }
 .ability.cooling, .ability.locked { cursor: default; }
 .ability.locked .ab-face { background: #2e2622; }
-.ability.locked svg, .ability.locked .ab-name { opacity: 0.3; }
+.ability.locked svg { opacity: 0.35; width: 17px; height: 17px; margin-bottom: 20px; }
+.ability.locked .ab-name { display: none; }
 .ab-time {
   position: absolute;
   inset: 0;
@@ -821,7 +828,7 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
   pointer-events: none;
 }
-.ability.locked .ab-time { font-size: 10px; text-transform: uppercase; text-align: center; line-height: 1.15; padding: 0 5px; }
+.ability.locked .ab-time { align-content: end; font-size: 9px; text-transform: uppercase; text-align: center; line-height: 1.1; padding: 0 8px 11px; text-shadow: 1px 1px 0 #000; }
 .ability kbd {
   position: absolute;
   top: -5px;
@@ -927,4 +934,41 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 @media (pointer: coarse), (max-width: 600px), (max-height: 520px) {
   .vtab, .fchip, .lesson { min-height: 40px; }
   .fchip { min-width: 40px; }
+}
+
+/* --- Qualité graphique (menu Pause) --- */
+.gfx { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-top: 6px; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+.seg { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.seg button { min-height: 40px; padding: 4px 9px; border: 2px solid rgba(244, 236, 220, 0.35); border-radius: 3px; background: none; color: var(--paper); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.seg button[aria-pressed='true'] { border-color: #f0c674; background: rgba(240, 198, 116, 0.22); }
+.seg button:focus-visible { outline: 3px solid #f0c674; outline-offset: 2px; }
+.gfx .hint { text-transform: none; font-weight: 600; }
+
+/* Capacités verrouillées en petit format (l'emporte sur les tailles d'icône ci-dessus). */
+.hud .ability.locked svg { width: 15px; height: 15px; }
+@media (max-width: 600px) {
+  .hud:has(.shop.open) .ability.locked .ab-time { font-size: 8px; padding: 0 3px 7px; }
+  .hud:has(.shop.open) .ability.locked svg { width: 12px; height: 12px; margin-bottom: 19px; }
+}
+
+/* Téléphones : « Avancer » et les étoiles côte à côte, pour dégager la scène. */
+@media (max-width: 600px), (max-height: 520px) {
+  .left-col { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: start; column-gap: 8px; max-width: 62vw; }
+  .left-col .chip { white-space: nowrap; }
+  .left-col .ticket { grid-column: 1 / -1; justify-self: start; margin-bottom: 8px; }
+}
+@media (max-width: 600px) {
+  .ticket b { font-size: 15px; }
+  .combo { top: 25% !important; }
+}
+/* Paysage : annonces centrées sur la partie libre, à gauche du panneau. */
+@media (max-height: 520px) and (min-width: 601px) {
+  .fx .combo { left: 62% !important; top: 17% !important; font-size: 20px; }
+  .hud .toast { left: 30%; font-size: 18px; }
+  .overlay:not(.title) { padding: 56px 16px 8px; }
+  #pause .card { padding: 10px 22px; gap: 7px; max-height: 100%; overflow-y: auto; }
+  #pause h2 { font-size: 24px; }
+  #pause .quip { display: none; }
+  #pause .btn { padding: 8px 22px; font-size: 15px; }
+  .gfx { margin-top: 0; }
 }

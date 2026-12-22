@@ -71,6 +71,128 @@ interface NoiseOpts {
   attack?: number;
 }
 
+interface Synth {
+  tone(o: ToneOpts): void;
+  noise(o: NoiseOpts): void;
+  /** Légère variation aléatoire de hauteur. */
+  v: number;
+}
+
+/** Sifflement de lame simple : balayage d'un bruit filtré. */
+function swish(s: Synth, f: number, f2: number, dur: number, vol: number, at = 0, q = 2.5): void {
+  s.noise({ filter: 'bandpass', f: f * s.v, f2: f2 * s.v, q, at, dur, attack: dur * 0.3, vol });
+}
+
+/** Choc sourd (corps à corps). */
+function thud(s: Synth, f: number, dur: number, vol: number, at = 0): void {
+  s.tone({ f: f * s.v, f2: f * 0.35, at, dur, vol });
+  s.noise({ filter: 'lowpass', f: f * 6, f2: f * 1.5, at, dur: dur * 0.7, vol: vol * 0.7 });
+}
+
+/**
+ * Sons des variantes de coups. Les coups à plusieurs impacts planifient leurs sons
+ * au rythme de l'animation (le combat n'appelle `slash` qu'au premier impact).
+ */
+const SLASH_VARIANTS: Partial<Record<string, (s: Synth) => void>> = {
+  // Taillade montante : le sifflement grimpe haut.
+  montante: (s) => {
+    swish(s, 350, 4200, 0.3, 0.95);
+    s.tone({ f: 140 * s.v, f2: 420, dur: 0.22, attack: 0.04, vol: 0.14 });
+  },
+  // Fendante : lourde, descendante, qui finit sur la planche.
+  fendante: (s) => {
+    swish(s, 2400, 300, 0.3, 0.95, 0, 1.8);
+    thud(s, 110, 0.22, 0.45, 0.16);
+    s.noise({ filter: 'highpass', f: 2800, at: 0.17, dur: 0.04, vol: 0.3 });
+  },
+  // Revers : deux temps, un retour puis un sifflement plus clair.
+  revers: (s) => {
+    swish(s, 900, 500, 0.1, 0.45);
+    swish(s, 800, 3400, 0.24, 0.9, 0.07);
+  },
+  // Éclair ras du sol : plus grave et plus long que la coupe éclair.
+  eclairBas: (s) => {
+    swish(s, 1500, 3600, 0.16, 0.8, 0, 4);
+    s.noise({ filter: 'highpass', f: 6000, at: 0.05, dur: 0.12, attack: 0.02, vol: 0.16 });
+  },
+  // Éclair plongeant : chute aiguë, puis le métal qui tinte.
+  eclairHaut: (s) => {
+    swish(s, 9000, 2800, 0.14, 0.8, 0, 4);
+    s.tone({ f: 2100 * s.v, at: 0.08, dur: 0.24, vol: 0.07 });
+  },
+  // Pied retourné : souffle de la jambe qui tourne, puis choc.
+  retourne: (s) => {
+    swish(s, 300, 1100, 0.2, 0.55, 0, 1.2);
+    thud(s, 140, 0.18, 0.55, 0.14);
+  },
+  // Genou : coup sourd, très court, sans sifflement.
+  genou: (s) => {
+    s.tone({ f: 95 * s.v, f2: 36, dur: 0.17, vol: 0.75 });
+    s.noise({ filter: 'lowpass', f: 380, f2: 110, dur: 0.1, vol: 0.55 });
+  },
+  // Balayage : long raclement au sol.
+  balayage: (s) => {
+    s.noise({ filter: 'bandpass', f: 350 * s.v, f2: 1300 * s.v, q: 1, dur: 0.36, attack: 0.14, vol: 0.7 });
+    thud(s, 90, 0.16, 0.3, 0.2);
+  },
+  // Saut de crêpe : « hop » montant, puis la retombée à plat.
+  crepe: (s) => {
+    s.tone({ type: 'triangle', f: 280 * s.v, f2: 720 * s.v, dur: 0.16, attack: 0.02, vol: 0.4 });
+    s.noise({ filter: 'lowpass', f: 2000, f2: 250, at: 0.27, dur: 0.11, vol: 0.55 });
+    s.tone({ f: 130 * s.v, f2: 55, at: 0.27, dur: 0.14, vol: 0.5 });
+  },
+  // Double hachage : deux « tchac » sur la planche.
+  hachage: (s) => {
+    for (const at of [0, 0.38]) {
+      swish(s, 700, 2400, 0.1, 0.6, at);
+      s.tone({ type: 'square', f: 260 * s.v, f2: 90, at: at + 0.04, dur: 0.07, vol: 0.2, lp: 1800 });
+    }
+  },
+  // Ciseler : quatre petits coups très aigus.
+  ciseler: (s) => {
+    for (let i = 0; i < 4; i++) swish(s, 4800 + i * 300, 9000, 0.05, 0.6, i * 0.17, 5);
+  },
+  // Émincer : trois lamelles, un peu plus larges.
+  emincer: (s) => {
+    for (let i = 0; i < 3; i++) {
+      swish(s, 1800 + i * 200, 4200 + i * 300, 0.09, 0.65, i * 0.215, 3);
+      s.tone({ type: 'triangle', f: 520 * s.v, f2: 220, at: i * 0.215 + 0.04, dur: 0.04, vol: 0.14 });
+    }
+  },
+  // Chalumeau : souffle de flamme qui s'allume, gronde et crépite.
+  chalumeau: (s) => {
+    s.tone({ type: 'square', f: 1900, f2: 700, dur: 0.025, vol: 0.1 });
+    s.noise({ filter: 'lowpass', f: 250, f2: 2600 * s.v, q: 1.5, at: 0.02, dur: 0.55, attack: 0.12, vol: 0.8 });
+    s.noise({ filter: 'highpass', f: 3800, at: 0.04, dur: 0.5, attack: 0.08, vol: 0.14 });
+    for (let i = 0; i < 6; i++) s.noise({ filter: 'bandpass', f: 2200 + Math.random() * 2500, q: 7, at: 0.1 + i * 0.065, dur: 0.018, vol: 0.4 });
+  },
+  // Torchon : le tissu fouette l'air, puis claque.
+  torchon: (s) => {
+    s.noise({ filter: 'bandpass', f: 600 * s.v, f2: 1700, q: 1.2, dur: 0.12, attack: 0.1, vol: 0.35 });
+    s.noise({ filter: 'highpass', f: 2600 * s.v, at: 0.115, dur: 0.035, attack: 0.001, vol: 1 });
+    s.tone({ type: 'square', f: 1500 * s.v, f2: 300, at: 0.115, dur: 0.028, vol: 0.22 });
+    s.noise({ filter: 'bandpass', f: 1400, q: 1, at: 0.15, dur: 0.1, vol: 0.18 });
+  },
+  // Plat de la lame : grande claque métallique.
+  battoir: (s) => {
+    swish(s, 400, 1400, 0.16, 0.6, 0, 1.5);
+    s.noise({ filter: 'lowpass', f: 2600, f2: 500, at: 0.11, dur: 0.09, vol: 0.75 });
+    for (const [f, vol] of [[390, 0.16], [610, 0.09]]) s.tone({ type: 'triangle', f: f * s.v, at: 0.11, dur: 0.28, vol });
+  },
+  // Embrochage : la charge, puis la pointe qui pique.
+  embrocher: (s) => {
+    s.noise({ filter: 'lowpass', f: 300, f2: 1600, dur: 0.18, attack: 0.12, vol: 0.55 });
+    swish(s, 2600, 7000, 0.08, 0.75, 0.13, 5);
+    s.tone({ f: 120 * s.v, f2: 45, at: 0.17, dur: 0.14, vol: 0.4 });
+  },
+  // Tournedos : deux passages tournoyants.
+  tournedos: (s) => {
+    swish(s, 450, 3000, 0.3, 0.85, 0, 2);
+    swish(s, 550, 3800, 0.3, 0.95, 0.29, 2);
+    s.tone({ f: 170 * s.v, f2: 70, at: 0.29, dur: 0.22, vol: 0.2 });
+  },
+};
+
 export class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -147,10 +269,18 @@ export class Audio {
     });
   }
 
-  /** Sifflement de lame ou coup porté, selon le mouvement. */
-  slash(kind: SlashKind): void {
-    this.play(`slash:${kind}`, 0.5, () => {
+  /**
+   * Sifflement de lame ou coup porté, selon le mouvement : un coup d'origine
+   * (`SlashKind`) ou une variante des coups v2 ; un nom inconnu sonne comme la taillade.
+   */
+  slash(kind: SlashKind | (string & {})): void {
+    this.play(`slash:${kind}`, 0.7, () => {
       const v = vary();
+      const variant = SLASH_VARIANTS[kind];
+      if (variant) {
+        variant({ tone: (o) => this.tone(o), noise: (o) => this.noise(o), v });
+        return;
+      }
       switch (kind) {
         case 'taille':
           this.noise({ filter: 'bandpass', f: 500 * v, f2: 2600 * v, q: 2.2, dur: 0.28, attack: 0.09, vol: 0.95 });
@@ -181,6 +311,8 @@ export class Audio {
           this.tone({ f: 1760, at: 0.24, dur: 0.35, vol: 0.09 });
           this.tone({ f: 2637, at: 0.27, dur: 0.3, vol: 0.06 });
           break;
+        default:
+          this.noise({ filter: 'bandpass', f: 500 * v, f2: 2600 * v, q: 2.2, dur: 0.28, attack: 0.09, vol: 0.95 });
       }
     });
   }

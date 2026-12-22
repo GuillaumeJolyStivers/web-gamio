@@ -1,4 +1,5 @@
-// Maîtrise des coups : chaque impact qui touche donne de l'expérience. Chaque niveau
+// Maîtrise des coups : chaque coup qui touche donne 1 point d'expérience (réparti sur
+// ses impacts, pour que les coups multiples ne montent pas plus vite). Chaque niveau
 // ajoute des dégâts ; les niveaux 3, 6 et 10 ajoutent un effet. Des épices permettent
 // de prendre une « leçon » pour aller plus vite.
 
@@ -7,7 +8,7 @@ import { ING_TYPES, type IngType } from './ingredients';
 
 export const MAX_LEVEL = 10;
 /** Bonus de dégâts par niveau au-delà du premier. */
-export const DMG_PER_LEVEL = 0.06;
+export const DMG_PER_LEVEL = 0.045;
 export const PERK_LEVELS = [3, 6, 10];
 
 export type MasteryXp = Partial<Record<AttackMove, number>>;
@@ -40,8 +41,8 @@ export function perkLabels(m: AttackMove): [string, string, string] {
   const d = MOVES[m];
   return [
     d.targets < 99 ? '+1 cible' : 'Portée +15 %',
-    d.stun ? 'Étourdit 50 % plus longtemps' : d.burn ? 'Brûlure +50 %' : 'Critique +10 %',
-    d.stun || d.ultimate ? 'Dégâts +25 %' : 'Étourdit 0,5 s',
+    d.stun ? 'Étourdit 50 % plus longtemps' : d.burn ? 'Brûlure +50 %' : 'Critique +8 %',
+    d.stun || d.ultimate ? 'Dégâts +15 %' : 'Étourdit 0,5 s',
   ];
 }
 
@@ -56,10 +57,10 @@ export function tuned(m: AttackMove, level: number): MoveDef {
   if (level >= 6) {
     if (d.stun) d.stun *= 1.5;
     else if (d.burn) d.burn *= 1.5;
-    else d.crit = (d.crit ?? 0) + 0.1;
+    else d.crit = (d.crit ?? 0) + 0.08;
   }
   if (level >= 10) {
-    if (MOVES[m].stun || d.ultimate) d.dmg *= 1.25;
+    if (MOVES[m].stun || d.ultimate) d.dmg *= 1.15;
     else d.stun = 0.5;
   }
   return d;
@@ -69,10 +70,10 @@ export function tuned(m: AttackMove, level: number): MoveDef {
 export function lessonCost(m: AttackMove, level: number): Partial<Record<IngType, number>> {
   const needs = RECIPE_BY_MOVE[m]?.needs;
   const main = (needs && ING_TYPES.find((t) => t !== 'epice' && needs[t] === Math.max(...Object.values(needs)))) ?? 'legume';
-  return { epice: Math.ceil(level / 3), [main]: 10 * level };
+  return { epice: Math.ceil(level / 2), [main]: 15 * level };
 }
 
-/** Une leçon apporte la moitié du niveau en cours. */
+/** Une leçon apporte le quart du niveau en cours. */
 export function lessonXp(level: number): number {
-  return Math.ceil(xpToNext(level) * 0.5);
+  return Math.ceil(xpToNext(level) * 0.25);
 }

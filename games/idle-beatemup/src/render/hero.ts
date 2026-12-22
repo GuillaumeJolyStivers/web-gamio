@@ -23,8 +23,8 @@ const C = {
   pants: '#30313a',
   shoes: '#151515',
   sole: '#3b3b3b',
-  skin: '#c98d68',
-  stubble: '#8c6550',
+  skin: '#e0a57c',
+  stubble: '#b07f64',
   hair: '#2b1d16',
   bandana: '#c8321f',
   bandanaDark: '#9b2416',
@@ -290,7 +290,7 @@ const smooth01 = (x: number) => {
 function buildTorso(look: HeroLook): Shape {
   const s = new Shape();
   s.cyl(0.7, 0.64, 0.5, 6, { color: C.jacketShade, top: C.jacket, pos: [0, 0.45, 0], scale: [0.72, 1, 1], shade: 0.1 });
-  s.rbox(0.38, 0.17, 0.8, 0.085, { color: C.jacket, pos: [0, 0.755, 0] }); // carrure
+  s.rbox(0.37, 0.15, 0.74, 0.075, { color: C.jacket, pos: [0, 0.755, 0] }); // carrure
   s.cyl(0.09, 0.3, 0.36, 6, { color: C.jacket, pos: [0, 0.85, 0] });
   // Veste croisée : deux colonnes de boutons.
   for (const y of [0.62, 0.48, 0.34]) {
@@ -342,16 +342,16 @@ function buildHead(look: HeroLook): Shape {
 
 function buildUpperArm(): Shape {
   const s = new Shape();
-  s.ball(0.215, { color: C.jacket, pos: [0, -0.035, 0] });
-  s.cyl(0.3, 0.21, 0.18, 6, { color: C.jacketShade, top: C.jacket, pos: [0, -0.15, 0] });
+  s.ball(0.18, { color: C.jacket, pos: [0, -0.03, 0] });
+  s.cyl(0.3, 0.175, 0.16, 8, { color: C.jacketShade, top: C.jacket, pos: [0, -0.15, 0] });
   return s;
 }
 
 /** `side` : +1 main gauche, -1 main droite (côté du pouce). */
 function buildForearm(burn: boolean, side: 1 | -1): Shape {
   const s = new Shape();
-  s.cyl(0.09, 0.2, 0.2, 8, { color: C.jacket, pos: [0, -0.02, 0], shade: 0.05 }); // manche retroussée
-  s.ball(0.17, { color: C.jacket, pos: [0, 0.01, 0], shade: 0.05 });
+  s.cyl(0.075, 0.175, 0.18, 8, { color: C.jacket, pos: [0, -0.02, 0], shade: 0.05 }); // manche retroussée
+  s.ball(0.155, { color: C.jacket, pos: [0, 0.01, 0], shade: 0.05 });
   s.cyl(0.26, 0.15, 0.11, 8, { color: C.skin, pos: [0, -0.17, 0], shade: 0.08 });
   // Main : paume, rangée de doigts repliés et pouce.
   s.rbox(0.12, 0.13, 0.12, 0.045, { color: C.skin, pos: [0, -0.34, 0], shade: 0.1 });
@@ -406,6 +406,9 @@ function buildKnife(look: HeroLook): Shape {
   }
   return s;
 }
+
+/** Tête légèrement agrandie : le visage se lit à la distance de jeu. */
+const HEAD_SCALE = 1.16;
 
 // --- Gaspard -----------------------------------------------------------------
 
@@ -488,6 +491,7 @@ export class Hero {
     this.attach(buildShin(), this.kneeL);
     this.torsoMesh = this.attach(buildTorso(this.look), this.torso);
     this.headMesh = this.attach(buildHead(this.look), this.head);
+    this.headMesh.scaling.setAll(HEAD_SCALE);
     this.attach(buildUpperArm(), this.shR);
     this.attach(buildUpperArm(), this.shL);
     this.attach(buildForearm(true, -1), this.elR);
@@ -520,6 +524,7 @@ export class Hero {
     this.knifeMesh.dispose();
     this.torsoMesh = this.attach(buildTorso(this.look), this.torso);
     this.headMesh = this.attach(buildHead(this.look), this.head);
+    this.headMesh.scaling.setAll(HEAD_SCALE);
     this.knifeMesh = this.attach(buildKnife(this.look), this.grip);
     this.knifeMesh.material = this.knifeMat;
     this.knifeMesh.position.y = -0.08;
@@ -674,8 +679,8 @@ export class Hero {
     if (this.flash > 0) {
       this.flash = Math.max(0, this.flash - dt * 6);
     }
-    this.mat.emissiveColor = new Color3(this.flash * 0.8, this.flash * 0.5, this.flash * 0.45);
-    this.knifeMat.emissiveColor = this.mat.emissiveColor;
+    this.mat.emissiveColor.set(this.flash * 0.8, this.flash * 0.5, this.flash * 0.45);
+    this.knifeMat.emissiveColor.copyFrom(this.mat.emissiveColor);
 
     this.body.computeWorldMatrix(true);
     const at = this.body.getAbsolutePosition();
