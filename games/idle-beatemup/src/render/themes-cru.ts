@@ -67,14 +67,14 @@ export function papier(s: Shape, g: Shape, p: V3, k: number, coeur: string, bord
   const c = rgb(coeur);
   const b = rgb(bord);
   const profil: [number, number][] = [];
-  for (let j = 0; j <= 10; j++) {
-    const u = j / 10;
+  for (let j = 0; j <= 8; j++) {
+    const u = j / 8;
     const ventre = 0.17 + 0.16 * Math.sin(Math.PI * (0.08 + u * 0.84));
     profil.push([ventre * k * (j % 2 ? 1 : 0.95), (u - 0.5) * 0.74 * k]);
   }
-  tourPeint(g, p, profil, 12, (q, i, j) => {
+  tourPeint(g, p, profil, 10, (q, i, j) => {
     const haut = Math.abs((q[1] - p[1]) / (0.37 * k));
-    const cote = Math.abs(Math.sin((i / 12) * Math.PI * 2 + 0.4));
+    const cote = Math.abs(Math.sin((i / 10) * Math.PI * 2 + 0.4));
     const lum = Math.min(1, haut * 0.75 + (1 - cote) * 0.3);
     return fois(melange(c, b, lum), j % 2 ? 1 : 0.84);
   });
@@ -124,17 +124,17 @@ export function rideaux(d: Deco, x: number, y: number, z: number, n: number, tis
       const px = (k - (n - 1) / 2) * w;
       const pli = (u: number, v: number) => Math.sin(u * Math.PI * 3 + k * 1.3) * 0.05 * (0.25 + 0.75 * v);
       // Rangs serrés autour de la bande imprimée, pour un bord net.
-      const vs = [0, 0.14, 0.3, 0.5, 0.66, 0.69, 0.79, 0.82, 0.87, 0.89, 0.93, 1];
+      const vs = [0, 0.3, 0.66, 0.69, 0.79, 0.82, 0.87, 0.89, 0.93, 1];
       nappe(
-        s, 7, vs.length,
+        s, 5, vs.length,
         (i, j) => {
-          const u = i / 6;
+          const u = i / 4;
           const v = vs[j];
           return [px + (u - 0.5) * (w - 0.04) * (0.95 + 0.05 * v), -v * h - (j === vs.length - 1 ? Math.sin(u * Math.PI) * 0.035 : 0), pli(u, v)];
         },
         (_p, i, j) => {
-          const bande = j === 5 || j === 6 || j === 8 || j === 9;
-          const creux = Math.sin((i / 6) * Math.PI * 3 + k * 1.3);
+          const bande = j === 3 || j === 4 || j === 6 || j === 7;
+          const creux = Math.sin((i / 4) * Math.PI * 3 + k * 1.3);
           return fois(bande ? m : c, (0.95 - creux * 0.22) * (1.14 - 0.26 * vs[j]));
         },
         { double: true, dedans: (p) => [p[0], p[1], p[2] + 1] },
@@ -199,7 +199,7 @@ function comptoir(s: Shape): void {
     bloc(s, [0.2 + k * 0.4, 0.5, 2.25], 0.24, 0.72, 0.09, { color: k % 3 ? '#6e4424' : '#7a4c2a', top: '#96643a', c: 0.028, lustre: 0.3 });
   }
   bloc(s, [4, 0.87, 2.2], 8, 0.07, 0.14, { color: '#1c3054', top: '#34548a', lustre: 0.75 });
-  plateau(s, 0, LEN, 1.02, 2.07, 3.36, 0.11, { tons: BLOND, lustre: 0.45 });
+  plateau(s, 0, LEN, 1.02, 2.07, 3.36, 0.11, { tons: ['#b88c58', '#caa06c', '#a07444'], lustre: 0.45 });
 }
 
 /** Poisson sculpté (vers +X), peint dos foncé et ventre clair. */
@@ -314,6 +314,30 @@ function crevette(s: Shape, x: number, y: number, z: number): void {
   s.extrude([[0, 0], [0.09, -0.02], [0.05, -0.09]], 0.03, { color: '#e8502a', pos: pts[3], shade: 0 });
 }
 
+/** Flotteurs de verre dans leur filet, pendus à la cloison. */
+function flotteurs(s: Shape, x: number, y: number): void {
+  for (const [dx, dy, r] of [[0, 0, 0.22], [0.34, -0.3, 0.16], [-0.3, -0.38, 0.14]]) {
+    const cx = x + dx;
+    const cy = y + dy;
+    tour(s, [cx, cy, 3.2], [[0.001, -r, '#0e3a34'], [r * 0.75, -r * 0.66, '#1c6a5a'], [r, 0, '#3a9a80'], [r * 0.72, r * 0.7, '#62c0a0'], [r * 0.2, r, '#2a5a48']], 12, { lustre: 0.85 });
+    for (const q of [-0.55, 0.3]) tour(s, [cx, cy + r * q, 3.2], [[Math.sqrt(1 - q * q) * r + 0.012, -0.01, '#a88a54'], [Math.sqrt(1 - q * q) * r + 0.012, 0.01, '#c8a870']], 12);
+    tube(s, [cx, cy + r, 3.2], [x, y + 0.6, 3.34], 0.012, '#a88a54', 0.1, 4);
+  }
+  s.ball(0.08, { color: '#5a3a1c', pos: [x, y + 0.6, 3.34] });
+}
+
+/** Grosses bouteilles de grès à bouchon de tissu, sur une planchette. */
+export function bouteilles(s: Shape, x: number, y: number, n: number, tons: string[] = ['#3a5a48', '#c8b490', '#24406a', '#7a3a24']): void {
+  plateau(s, x - n * 0.19, x + n * 0.19, y, 3.0, MUR, 0.08, { tons: BOIS, lustre: 0.35, lame: 5 });
+  for (let k = 0; k < n; k++) {
+    const c = tons[k % tons.length];
+    const h = 0.46 + (k % 3) * 0.05;
+    const px = x + (k - (n - 1) / 2) * 0.34;
+    tour(s, [px, y, 3.18], [[0.1, 0, c], [0.13, h * 0.2, c], [0.135, h * 0.55, c], [0.055, h * 0.76, c], [0.045, h * 0.92, c], [0.062, h, '#e8dcc0'], [0.001, h + 0.02, '#e8dcc0']], 9, { lustre: 0.65 });
+    tour(s, [px, y + h * 0.3, 3.18], [[0.14, 0, '#e0d4b4'], [0.14, h * 0.2, '#f0e8cc']], 9);
+  }
+}
+
 /** Vitrine réfrigérée : bac laqué, glace pilée, marée du jour, vitre à montants. */
 function vitrine(d: Deco, x: number): void {
   const s = d.s;
@@ -386,7 +410,7 @@ export const cru: Theme = {
   wallTile: 8,
   bg: '#101c2c',
   flatWall: false,
-  ambiance: { brume: '#5a4c48', ton: '#fff6ea', haut: 0.45, sol: 0.88 },
+  ambiance: { brume: '#5a4c48', ton: '#fff6ea', haut: 0.5, sol: 0.88, fondu: 0.16, desat: 0.2 },
   build(d, i) {
     const s = d.s;
     cloison(s);
@@ -394,21 +418,24 @@ export const cru: Theme = {
     poutre(s, 3.74, 0.22, 3.14, BOIS);
     // Poteau à la jointure des segments, et imposte à claire-voie au-dessus.
     bloc(s, [0.11, 2.4, 3.24], 0.22, 2.7, 0.22, { color: '#5a341a', top: '#8a5a30', c: 0.045, lustre: 0.35 });
-    enduit(s, 0, LEN, 3.84, 6, MUR - 0.01, (x, y) => fois(rgb('#c8b898'), 0.86 + bruit(x * 2, y * 2) * 0.14), 0.7);
-    for (let k = 0; k < 24; k++) bloc(s, [0.17 + k * 0.333, 4.35, 3.32], 0.07, 1.0, 0.07, { color: '#6a4022', top: '#8a5a30', c: 0.016 });
+    enduit(s, 0, LEN, 3.84, 6, MUR - 0.01, (x, y) => fois(rgb('#b09878'), 0.86 + bruit(x * 2, y * 2) * 0.14), 0.7);
+    for (let k = 0; k < 16; k++) bloc(s, [0.25 + k * 0.5, 4.35, 3.32], 0.07, 1.0, 0.07, { color: '#8a6238', top: '#a07444', c: 0.016 });
     bloc(s, [4, 4.92, 3.28], 8, 0.14, 0.18, { color: '#5a341a', top: '#8a5a30', lustre: 0.3 });
     const v = i % 3;
     if (v === 1) {
       vivier(d, 4);
       tonnelet(s, 0.95, 1.02, 2.66, 0.3);
       tonnelet(s, 7.15, 1.02, 2.7, 0.24);
+      flotteurs(s, 1.15, 2.85);
       rideaux(d, 7.0, 3.55, 2.95, 3, '#24406a', '#e0e8ee', 0.8);
     } else if (v === 2) {
       rideaux(d, 4, 3.55, 2.95, 9, '#24406a', '#e0e8ee', 0.92);
       vitrine(d, 4);
       // Étagère et grands bols aux extrémités.
-      bol(s, 0.95, 1.02, 2.68, 0.62, '#b8302a', '#2a1410', 3, '#1c1416');
-      bol(s, 7.1, 1.02, 2.62, 0.56, '#24406a', '#e0e8ee', 2, '#e8e0cc');
+      bol(s, 0.95, 1.02, 2.68, 0.68, '#b8302a', '#2a1410', 3, '#1c1416');
+      bol(s, 7.1, 1.02, 2.62, 0.62, '#24406a', '#e0e8ee', 3, '#e8e0cc');
+      bouteilles(s, 1.1, 2.05, 4);
+      flotteurs(s, 6.85, 2.3);
     } else {
       rideaux(d, 1.6, 3.55, 2.95, 4, '#24406a', '#e0e8ee');
       for (const y of [1.88, 2.68]) {
@@ -423,6 +450,7 @@ export const cru: Theme = {
         if (k % 3 !== 1) bol(s, 4.1 + k * 0.56, 2.72, 3.16, 0.38, c2, l2, 1 + ((k + 1) % 2), d2);
       }
       atelier(s, 1.5);
+      bouteilles(s, 2.2, 1.9, 4);
       lanternes(d, [[7.62, 3.05, 2.1, 0.85]], '#ffe4a8', '#d89050', '#ffb850');
     }
     if (v === 0) {

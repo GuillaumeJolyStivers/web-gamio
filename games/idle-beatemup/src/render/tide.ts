@@ -41,8 +41,8 @@ const ROWS = 24;
  */
 const PROFILE: [number, number, string, number][] = [
   [0.02, 0.0, '#c9761c', 0.85],
-  [0.26, 0.09, '#8e420c', 0.74],
-  [0.36, 0.3, '#a9540e', 0.6],
+  [0.26, 0.09, '#76320a', 0.84],
+  [0.36, 0.3, '#94460a', 0.74],
   [0.28, 0.52, '#e58a1c', 0.5],
   [0.07, 0.65, '#ffbe45', 0.68],
   [-0.13, 0.68, '#fff6df', 0.97],
@@ -54,6 +54,8 @@ const PROFILE: [number, number, string, number][] = [
   [2.25, 0.12, '#b86a18', 0.34],
   [2.85, 0.01, '#b06418', 0],
 ];
+/** Hauteur de la vague (la lèvre culmine vers 1,2 m : les sbires restent lisibles à travers). */
+const RISE = 1.22;
 /** Coupe lissée, calculée une fois : x, y, couleur et opacité de chaque rang. */
 const SECTION = Array.from({ length: ROWS }, (_, i) => {
   const u = i / (ROWS - 1);
@@ -62,7 +64,7 @@ const SECTION = Array.from({ length: ROWS }, (_, i) => {
   const k = Math.min(PROFILE.length - 2, Math.floor(at));
   const a = PROFILE[k];
   const b = PROFILE[k + 1];
-  return { u, x, y: Math.max(0, y), c: melange(rgb(a[2]), rgb(b[2]), at - k), a: a[3] + (b[3] - a[3]) * (at - k) };
+  return { u, x, y: Math.max(0, y) * RISE, c: melange(rgb(a[2]), rgb(b[2]), at - k), a: a[3] + (b[3] - a[3]) * (at - k) };
 });
 const FOAM: RGB = [1, 0.98, 0.92];
 const CUT = rgb('#ffd27a');
@@ -125,7 +127,7 @@ export class Tide {
     this.water = mat('maree-bouillon', 1);
     this.opaque = mat('maree-ecume', 1);
     this.decal = mat('maree-trace', 0.9);
-    this.mist = mat('maree-vapeur', 0.6);
+    this.mist = mat('maree-vapeur', 0.9);
     this.body = this.buildBody();
     this.buildFoam();
     this.buildToppings();
@@ -246,10 +248,10 @@ export class Tide {
     this.steam.forEach((m, i) => {
       const u = (k * 0.55 + i / this.steam.length) % 1;
       const z = Z0 + 0.5 + ((i * 1.9) % (Z1 - Z0 - 0.7));
-      m.position.set(this.x + 0.4 + u * 1.1 + 0.12 * Math.sin(k * 2 + i), 0.85 * swell + u * 1.25, z);
-      const size = (0.45 + u * 0.95) * (0.5 + 0.5 * h);
+      m.position.set(this.x + 0.4 + u * 1.1 + 0.12 * Math.sin(k * 2 + i), 1.05 * swell + u * 1.15, z);
+      const size = (0.7 + u * 1.1) * (0.5 + 0.5 * h);
       m.scaling.set(size, size * 1.2, size);
-      m.visibility = Math.min(1, Math.sin(Math.PI * u) * 1.5) * Math.min(1, h * 1.3);
+      m.visibility = Math.min(1, Math.sin(Math.PI * u) * 2.2) * Math.min(1, h * 1.3);
     });
   }
 
@@ -362,11 +364,11 @@ export class Tide {
       const s = new Shape(false);
       for (let j = half; j < 32; j += 2) {
         const z = Z0 + 0.06 + ((Z1 - Z0 - 0.12) * j) / 31;
-        const y = crest(z);
+        const y = crest(z) * RISE;
         const w = wobble(z);
         const n = ((j * 7) % 5) / 5;
         // Grappe au bout de la lèvre : une grosse bulle et ses filles.
-        this.bubble(s, 0.14 + n * 0.09, [-0.05 + w, 0.8 * y, z], '#f6e2b4');
+        this.bubble(s, 0.17 + n * 0.09, [-0.05 + w, 0.8 * y, z], '#f6e2b4');
         this.bubble(s, 0.09 + n * 0.04, [-0.15 + w, 0.7 * y - n * 0.06, z + 0.09], '#f4dca8');
         this.bubble(s, 0.1, [0.14 + w, 0.92 * y, z - 0.07], '#f8e8c0', 0.7);
         if (j % 4 < 2) this.bubble(s, 0.05, [-0.2 + w - n * 0.12, 0.56 * y - n * 0.2, z - 0.05], '#fff2d0');
@@ -478,9 +480,9 @@ export class Tide {
     // Chevron pointé vers -X, à plat : un boudin effilé, liseré sombre dessous.
     const chevron = (s: Shape, z: number): void => {
       const pts: V3[] = [[0.3, 0, z - 0.42], [0.02, 0, z - 0.17], [-0.24, 0, z], [0.02, 0, z + 0.17], [0.3, 0, z + 0.42]];
-      for (const [w, y, color] of [[0.13, 0.014, '#6a3408'], [0.075, 0.03, '#fff1d0']] as const) {
+      for (const [w, y, color] of [[0.18, 0.014, '#5a2604'], [0.11, 0.035, '#fff1d0']] as const) {
         const taper = (t: number): [number, number] => [w * (0.35 + 0.65 * Math.sin(Math.PI * t)), 0.008];
-        tube(s, pts.map((q) => [q[0], y, q[2]] as V3), taper, 12, 6, rgb(color), { plat: [1, 0, 0] });
+        tube(s, pts.map((q) => [q[0], y, q[2]] as V3), taper, 14, 6, rgb(color), { plat: [1, 0, 0] });
       }
       this.bubble(s, 0.09, [-0.4, 0.03, z + 0.1], '#f6e2b4', 0.5);
     };
