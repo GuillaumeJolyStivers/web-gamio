@@ -29,6 +29,20 @@ saturé** que les personnages : on lit d'abord la mêlée.
 Papier de ticket, ardoise, inox, rouge tomate. Icônes et portraits dans le trait du portrait de
 la barre de vie. Morceaux coupés, jus et projectiles : mêmes matières que l'ennemi.
 
+### Une barre de vie par monde (demande de l'utilisateur)
+
+Chaque région livre **son habillage de barre de vie**, débloqué en battant son boss de région et
+choisi dans le Vestiaire. Règle permanente : pas de nouvelle région sans sa barre.
+
+| Monde | Barre | Idée | Déblocage |
+|---|---|---|---|
+| (départ) | La lame du chef | couteau | de base |
+| Bistrot | L'ardoise du bistrot | nappe à carreaux, ardoise à la craie, baguette qui se grignote | Pot-au-feu Suprême |
+| Izakaya | La planche à sushis | planche de bois, rangée de sushis qui disparaissent, baguettes, lanterne | Le Bol Sans Fond |
+| Régions suivantes | à définir avec la région | | boss de région |
+
+« Le ticket de commande » et « La casserole en cuivre » se gagnent autrement (paliers de KO, fermeture).
+
 ## Budgets (mobile)
 
 Sbire, rapide, tireur, soutien ≤ 3 000 triangles ; costaud ≤ 4 000 ; caïd ≤ 8 000. Scène entière
