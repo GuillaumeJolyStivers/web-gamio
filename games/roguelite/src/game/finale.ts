@@ -443,6 +443,8 @@ export class Finale {
     const model = buildEnemyModel('boss', g.zone, false, 'sand');
     model.root.rotation.x = 0.12;
     model.glowMat.color.set('#4a3a70');
+    // corps vaincu : ses lueurs s'éteignent presque (le halo ne tourne plus : pas d'animation ici)
+    for (const m of model.materials) if (m.userData.glow) m.emissiveIntensity = (m.userData.glow as number) * 0.2;
     group.add(model.root);
     // les deux repères au sol : harnais de prélèvement (bleu Corporation) et charge de Pell (ambre)
     const marks = new THREE.Group();

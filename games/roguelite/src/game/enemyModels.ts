@@ -75,6 +75,8 @@ export interface CiteKit {
   yspin(g: THREE.Group): void;
   add(o: THREE.Object3D, parent?: THREE.Object3D): THREE.Object3D;
   elite: boolean;
+  /** Animation propre au modèle (lueurs qui respirent…), appelée à chaque image : voir EnemyModel.drive. */
+  drive?: EnemyModel['drive'];
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -330,9 +332,13 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
       : buildBaseModel(kind, zoneById(src), elite, bossModel);
   // souvenir mal recopié : couleurs lavées vers l'os et le violet, lueur violette, gestes saccadés
   for (const mat of m.materials) {
+    // hôtes stylisés (v3.2.2) : leurs matériaux gardent couleurs et lueurs propres
+    if (mat.userData.keep) continue;
     mat.color.lerp(LU_BONE, 0.25).lerp(LU_TINT, 0.28);
     mat.emissive.copy(LU_EMIT);
   }
+  // émission propre de chaque matériau, rétablie après le flash d'impact (enemies.ts)
+  for (const mat of m.materials) mat.userData.emi = mat.emissive.clone();
   if (!(elite && kind !== 'boss')) m.glowMat.color.set(kind === 'boss' ? zone.neon2 : zone.neon);
   m.stutter = kind !== 'boss';
   m.emissiveBase = LU_EMIT.clone();
@@ -1611,7 +1617,7 @@ function buildBaseModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossMode
   // matériaux supplémentaires : seuls les matériaux standard (canal émissif) clignotent à l'impact
   const std = extra.filter((m): m is THREE.MeshStandardMaterial => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial === true);
   const others = extra.filter(m => !std.includes(m as THREE.MeshStandardMaterial));
-  return { root, body, legs, arms, spinners, muzzle, materials: [mat, dark, trim, ...std.map(m => ps1(m) as THREE.MeshStandardMaterial)], others: others.map(m => ps1(m)), glowMat };
+  return { root, body, legs, arms, spinners, muzzle, materials: [mat, dark, trim, ...std.map(m => ps1(m) as THREE.MeshStandardMaterial)], others: others.map(m => ps1(m)), glowMat, drive: kit.drive };
 }
 
 export function disposeEnemyModel(m: EnemyModel) {
