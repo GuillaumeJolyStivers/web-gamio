@@ -79,6 +79,21 @@ export class Shape {
     return this;
   }
 
+  /** Pivote tout ce qui est déjà empilé autour de l'axe vertical (+X vers +Z si angle < 0). */
+  turn(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    for (const p of this.parts) {
+      for (let i = 0; i < p.positions.length; i += 3) {
+        const x = p.positions[i];
+        const z = p.positions[i + 2];
+        p.positions[i] = x * c + z * s;
+        p.positions[i + 2] = -x * s + z * c;
+      }
+    }
+    return this;
+  }
+
   box(w: number, h: number, d: number, o: PartOpts): this {
     return this.add(CreateBoxVertexData({ width: w, height: h, depth: d }), o);
   }

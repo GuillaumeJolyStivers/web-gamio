@@ -322,7 +322,7 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 
 @media (max-width: 600px) {
   .bossbar {
-    top: calc(max(10px, env(safe-area-inset-top)) + 200px);
+    top: 47%; /* sous la mêlée : un grand caïd monte jusqu'au HUD */
     width: 76vw;
     font-size: 11px;
   }

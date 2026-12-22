@@ -10,7 +10,7 @@ import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
 import { loadSave, writeSave } from './core/save';
 import { Combat } from './game/combat';
-import { stageLabel, WAVES_PER_STAGE } from './game/waves';
+import { POSTES, stageLabel, WAVES_PER_STAGE } from './game/waves';
 import { Fx } from './ui/fx';
 import { Shop } from './ui/shop';
 import { ComboEditor } from './ui/combos';
@@ -111,6 +111,10 @@ function refreshStats(): void {
   st.atk *= fx3.atk;
   st.maxHp = Math.round(st.maxHp * fx3.hp);
   st.rate *= fx3.rate;
+  // Debug : ?force=50 multiplie l'attaque et les PV de Gaspard.
+  const force = Number(params.get('force')) || 1;
+  st.atk *= force;
+  st.maxHp = Math.round(st.maxHp * force);
   enc.setStats(st);
   enc.setRules(save.rules.slice(0, fx3.ruleSlots).filter((r): r is Rule => !!r));
   const look: HeroLook = { ...DEFAULT_LOOK };
@@ -350,12 +354,18 @@ function syncAdvance(): void {
     : "Boucle sur le stage actuel sans affronter le caïd. Cliquer pour avancer.";
 }
 
+/** « Les Pelures » → « des Pelures », « La Bergerie » → « de la Bergerie »… */
+function ofGang(g: string): string {
+  return g.replace(/^Les /, 'des ').replace(/^Le /, 'du ').replace(/^La /, 'de la ').replace(/^Tout /, 'de tout ');
+}
+
 enc.events = {
   onWave: (st, wave, family, boss) => {
-    hud.zone.textContent = family.poste;
+    hud.zone.textContent = POSTES[family.poste];
+    stage.setTheme(family.poste);
     hud.stage.textContent = `Stage ${stageLabel(st)} · ${family.name}`;
     hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : ' · farm'}`;
-    hud.bossName.textContent = boss ? `${boss.name} — caïd des ${family.gang.replace(/^Les /, '')}` : '';
+    hud.bossName.textContent = boss ? `${boss.name} — caïd ${ofGang(family.gang)}` : '';
   },
   onStageClear: (st) => {
     toast(`Stage ${stageLabel(st)} libéré !`);
@@ -732,7 +742,8 @@ syncMute();
 syncAdvance();
 updateCoins();
 syncStarsChip();
-if (gallery) enc.gallery();
+// Debug : ?galerie aligne le bestiaire (?galerie&stage=N pour la famille du stage N).
+if (gallery) stage.setTheme(enc.gallery(save.stage).poste);
 setState('title');
 offerOffline((Date.now() - save.lastSeen) / 1000, 'title');
 stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : gallery ? 3.2 : 0), true);

@@ -107,6 +107,37 @@ d'un boss.
 - **Difficulté** : PV ×1,55 et dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se
   gagne aux stats de départ ; la suite demandera les améliorations (étape 4).
 
+## Contenu de la région 1 (étape 8)
+
+- **13 stages par cycle** : les 12 familles d'ENNEMIS.md (stages « 1-1 » à « 3-4 »), puis
+  « La Passe » (ennemis de toutes les familles et le Pot-au-feu Suprême). Au-delà, la
+  région boucle (« 1-1 ·2 », « 1-1 ·3 »…) avec la difficulté qui continue de monter, en
+  attendant la région 2.
+- **Fabrique d'ennemis** (`src/content/kit.ts`) : chaque ennemi est une fiche de données
+  (forme du corps, couleurs, visage, accessoires de voyou : chapeau, casquette à
+  l'envers, chaîne en or, béret, bandana…) ; le squelette dépend du rôle.
+- **Phases des caïds** (sous 50 % de PV ; le Pot-au-feu en a trois, à 70, 45 et 20 %) :
+  | Caïd | Phase | Effet |
+  |---|---|---|
+  | Big Ruta | s'enterre | ressurgit sous Gaspard |
+  | Don Flageolet | renforts | appelle la famille |
+  | La Cœur-de-Bœuf | inondation | sol glissant, Gaspard frappe 40 % moins vite |
+  | Tonton Oignon | perd une couche | plus petit, plus rapide, frappe plus souvent |
+  | Le Baron Entrecôte | flambé | aura de feu |
+  | La Couronne | scie | traverse Gaspard en tournant |
+  | Madame Magret, Mamie Clafoutis | rafale | 5 projectiles en éventail |
+  | Le Vieux Sec | fouet | frappe de loin et attire Gaspard |
+  | Saint-Honoré | caramel | Gaspard piégé, ne frappe plus 1,6 s |
+  | Lady Charlotte | garde | renforts |
+  | L'Opéra | aria | onde de choc qui repousse |
+  | Pot-au-feu Suprême | renforts, puis feu, puis rafale | reprend les trois postes |
+- **Gaz lacrymal** : chez les Bulbes, l'oignon (soutien) fait pleurer Gaspard au lieu de
+  soigner : pas de critique et −20 % de dégâts pendant 4 s.
+- **Décors par poste** : légumes (carrelage crème et terracotta, cagettes), grill (briques
+  sombres, ardoise, grilles à braises, chapelets de saucisses), pâtisserie (pastels,
+  présentoirs à gâteaux, sacs de farine), la Passe (inox, lampes chauffantes, assiettes,
+  rail à tickets).
+
 ## Prestige et règles (étape 7)
 
 - **Fermer le restaurant** (bouton ★ sous Avancer, ou Carte du chef) : possible dès le

@@ -15,6 +15,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { flat, metal, texturedMat, tileTexture } from './materials';
 import { Shape, vertexColorMaterial } from './lowpoly';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 
 export const SEG_LEN = 8; // longueur d'un segment de couloir (X)
 const SEG_COUNT = 6;
@@ -37,6 +38,10 @@ interface Mats {
 export class Stage {
   readonly camera: FreeCamera;
   private segments: TransformNode[] = [];
+  /** Par segment : sol, mur, accessoires du poste (changent avec le thème). */
+  private parts: { floor: Mesh; wall: Mesh; props: Mesh | null }[] = [];
+  private theme = -1;
+  private themeMats = new Map<number, { floor: StandardMaterial; wall: StandardMaterial }>();
   private mats: Mats;
   /** Point suivi par la caméra (lissé). */
   private camX = 0;
@@ -77,6 +82,7 @@ export class Stage {
     this.mats.lampGlow.emissiveColor = new Color3(1, 0.8, 0.45);
 
     for (let i = 0; i < SEG_COUNT; i++) this.segments.push(this.buildSegment(i));
+    this.setTheme(0);
   }
 
   private buildSegment(i: number): TransformNode {
@@ -89,11 +95,14 @@ export class Stage {
     floor.position.set(SEG_LEN / 2, 0, -8.5);
     floor.material = m.floor;
     floor.parent = root;
+    const part = { floor: floor as unknown as Mesh, wall: null as unknown as Mesh, props: null as Mesh | null };
+    this.parts.push(part);
 
     const wall = CreateBox(`wall${i}`, { width: SEG_LEN, height: 6, depth: 0.4 }, s);
     wall.position.set(SEG_LEN / 2, 3, 3.6);
     wall.material = m.wall;
     wall.parent = root;
+    part.wall = wall as unknown as Mesh;
 
     // Plan de travail en inox le long du mur du fond.
     const cabinet = CreateBox(`cab${i}`, { width: SEG_LEN, height: 0.95, depth: 1.2 }, s);
@@ -132,18 +141,34 @@ export class Stage {
     bulb.material = m.lampGlow;
     bulb.parent = root;
 
-    // Poste légumes : cagettes sur le plan de travail et au sol, planche à découper.
-    const props = new Shape();
-    crate(props, SEG_LEN * 0.2, 1.03, 2.75, i);
-    crate(props, SEG_LEN * 0.72, 1.03, 2.7, i + 2);
-    crate(props, SEG_LEN * 0.88, 0, 1.95, i + 1);
-    crate(props, SEG_LEN * 0.88, 0.34, 1.95, i + 3);
-    props.box(0.9, 0.05, 0.55, { color: '#b88a55', top: '#d1a46c', pos: [SEG_LEN * 0.46, 1.055, 2.6], shade: 0 });
-    props.box(0.5, 0.02, 0.08, { color: '#d9a05a', pos: [SEG_LEN * 0.46, 1.09, 2.55], rot: [0, 0.4, 0], shade: 0 });
-    const pm = props.mesh(`props${i}`, s, m.props);
-    pm.parent = root;
-
     return root;
+  }
+
+  /** Décor du poste : 0 légumes, 1 grill, 2 pâtisserie, 3 la Passe. */
+  setTheme(t: number): void {
+    if (t === this.theme) return;
+    this.theme = t;
+    const th = THEMES[t] ?? THEMES[0];
+    let mats = this.themeMats.get(t);
+    if (!mats) {
+      const sc = this.scene;
+      mats = {
+        floor: texturedMat(sc, `floor${t}`, tileTexture(sc, 32, 8, th.floor[0], th.floor[1], th.floor[2], 0.07), SEG_LEN / 2, 22 / 2),
+        wall: texturedMat(sc, `wall${t}`, tileTexture(sc, 32, th.wallTile, th.wall[0], th.wall[1], th.wall[2], 0.06), SEG_LEN / 2, th.wallTile === 8 ? 6 : 3),
+      };
+      this.themeMats.set(t, mats);
+    }
+    this.scene.clearColor = Color4.FromHexString(th.bg + 'ff');
+    this.scene.fogColor = Color3.FromHexString(th.bg);
+    this.parts.forEach((p, i) => {
+      p.floor.material = mats.floor;
+      p.wall.material = mats.wall;
+      p.props?.dispose();
+      const sh = new Shape();
+      th.props(sh, i);
+      p.props = sh.mesh(`props${t}-${i}`, this.scene, this.mats.props);
+      p.props.parent = this.segments[i];
+    });
   }
 
   /** Tremblement de caméra (s'additionne, plafonné). */
@@ -207,3 +232,99 @@ function crate(s: Shape, x: number, y: number, z: number, seed: number): void {
     else s.ball(0.17, { color: c, top, pos: [px, py, pz] }, 0);
   }
 }
+
+// --- Thèmes des postes ------------------------------------------------------------
+
+interface Theme {
+  floor: [string, string, string];
+  wall: [string, string, string];
+  wallTile: number;
+  bg: string;
+  props: (s: Shape, i: number) => void;
+}
+
+/** Grille de cuisson avec braises. */
+function grill(s: Shape, x: number, z: number): void {
+  s.box(1.4, 0.12, 0.9, { color: '#1c1c1e', pos: [x, 1.08, z], shade: 0 });
+  for (let k = 0; k < 6; k++) s.box(0.04, 0.03, 0.86, { color: '#3a3a3e', pos: [x - 0.6 + k * 0.24, 1.16, z], shade: 0 });
+  for (let k = 0; k < 7; k++) s.box(0.12, 0.05, 0.12, { color: k % 2 ? '#ff7a2a' : '#ffb43a', pos: [x - 0.55 + k * 0.18, 1.12, z + ((k * 37) % 5) * 0.12 - 0.25], shade: 0 });
+}
+
+/** Chapelet de saucisses suspendu. */
+function sausages(s: Shape, x: number): void {
+  s.box(1.2, 0.04, 0.04, { color: '#5a4030', pos: [x, 4.3, 3.1], shade: 0 });
+  for (let k = 0; k < 5; k++) s.cyl(0.5, 0.12, 0.12, 6, { color: '#a8483a', top: '#c8685a', pos: [x - 0.45 + k * 0.22, 3.98, 3.1] });
+}
+
+/** Présentoir à gâteau. */
+function cakeStand(s: Shape, x: number, z: number, c: string, top: string): void {
+  s.cyl(0.04, 0.7, 0.7, 10, { color: '#f4f1e8', pos: [x, 1.3, z], shade: 0 });
+  s.cyl(0.3, 0.06, 0.12, 6, { color: '#e8e4dc', pos: [x, 1.15, z] });
+  s.cyl(0.35, 0.55, 0.55, 10, { color: c, top, pos: [x, 1.5, z] });
+  s.ball(0.12, { color: '#c01a2a', pos: [x, 1.72, z] }, 0);
+}
+
+function flourSack(s: Shape, x: number, z: number): void {
+  s.cyl(0.8, 0.55, 0.7, 7, { color: '#e8e0cc', top: '#f4efe0', pos: [x, 0.4, z] });
+  s.box(0.05, 0.3, 0.4, { color: '#b8302a', pos: [x - 0.33, 0.45, z], shade: 0 });
+}
+
+/** Lampe chauffante de la Passe. */
+function heatLamp(s: Shape, x: number): void {
+  s.box(0.05, 1.2, 0.05, { color: '#5a6068', pos: [x, 4.2, 2.6], shade: 0 });
+  s.cyl(0.3, 0.2, 0.6, 8, { color: '#7d858c', pos: [x, 3.5, 2.6] });
+  s.cyl(0.04, 0.5, 0.5, 8, { color: '#ff6a2a', pos: [x, 3.34, 2.6], shade: 0 });
+}
+
+function plates(s: Shape, x: number, z: number): void {
+  for (let k = 0; k < 5; k++) s.cyl(0.04, 0.5, 0.42, 10, { color: '#f8f6f0', pos: [x, 1.06 + k * 0.045, z], shade: 0 });
+}
+
+const THEMES: Theme[] = [
+  {
+    floor: ['#e8dcc4', '#b5452f', '#5b4a3e'], wall: ['#f1efe6', '#e4e1d6', '#9b968a'], wallTile: 8, bg: '#1d1410',
+    props: (s, i) => {
+      crate(s, SEG_LEN * 0.2, 1.03, 2.75, i);
+      crate(s, SEG_LEN * 0.72, 1.03, 2.7, i + 2);
+      crate(s, SEG_LEN * 0.88, 0, 1.95, i + 1);
+      crate(s, SEG_LEN * 0.88, 0.34, 1.95, i + 3);
+      s.box(0.9, 0.05, 0.55, { color: '#b88a55', top: '#d1a46c', pos: [SEG_LEN * 0.46, 1.055, 2.6], shade: 0 });
+      s.box(0.5, 0.02, 0.08, { color: '#d9a05a', pos: [SEG_LEN * 0.46, 1.09, 2.55], rot: [0, 0.4, 0], shade: 0 });
+    },
+  },
+  {
+    // Poste grill : briques sombres, ardoise, braises et chapelets de saucisses.
+    floor: ['#3a3836', '#55302a', '#1e1a18'], wall: ['#7a2e22', '#8a3a2a', '#3a1a14'], wallTile: 16, bg: '#140c0a',
+    props: (s, i) => {
+      grill(s, SEG_LEN * 0.25, 2.7);
+      grill(s, SEG_LEN * 0.7, 2.7);
+      sausages(s, SEG_LEN * (0.45 + (i % 2) * 0.1));
+      s.cyl(0.9, 0.6, 0.6, 8, { color: '#5a3a24', top: '#7a5034', pos: [SEG_LEN * 0.9, 0.45, 1.9] }); // billot
+      s.box(0.5, 0.04, 0.12, { color: '#9aa2a8', pos: [SEG_LEN * 0.9, 0.93, 1.9], rot: [0, 0.6, 0.1], shade: 0 });
+    },
+  },
+  {
+    // Poste pâtisserie : tons pastel, présentoirs, sacs de farine.
+    floor: ['#f4dce4', '#cfe8ec', '#b8a8ac'], wall: ['#fff4e8', '#f6e6d8', '#d8c4b4'], wallTile: 8, bg: '#2a1a20',
+    props: (s, i) => {
+      cakeStand(s, SEG_LEN * 0.2, 2.75, '#f4c8d8', '#ffffff');
+      cakeStand(s, SEG_LEN * 0.62, 2.75, '#5a2e1a', '#f0d8a0');
+      flourSack(s, SEG_LEN * 0.88, 1.95);
+      if (i % 2) flourSack(s, SEG_LEN * 0.95, 2.4);
+      s.cyl(0.35, 0.7, 0.5, 9, { color: '#c0c8ce', pos: [SEG_LEN * 0.42, 1.2, 2.7] }); // cul-de-poule
+      s.ball(0.5, { color: '#ffffff', pos: [SEG_LEN * 0.42, 1.38, 2.7], scale: [1, 0.5, 1] }, 1);
+    },
+  },
+  {
+    // La Passe : inox, lampes chauffantes, piles d'assiettes, tickets.
+    floor: ['#9aa2a8', '#c0c8ce', '#5a6068'], wall: ['#c8ced4', '#b8c0c6', '#7d858c'], wallTile: 8, bg: '#101418',
+    props: (s, i) => {
+      heatLamp(s, SEG_LEN * 0.3);
+      heatLamp(s, SEG_LEN * 0.7);
+      plates(s, SEG_LEN * 0.15, 2.7);
+      plates(s, SEG_LEN * 0.55, 2.75);
+      s.box(SEG_LEN * 0.8, 0.04, 0.04, { color: '#7d858c', pos: [SEG_LEN * 0.5, 2.6, 3.35], shade: 0 }); // rail à tickets
+      for (let k = 0; k < 4; k++) s.box(0.22, 0.32, 0.01, { color: '#fffaf0', pos: [SEG_LEN * (0.2 + k * 0.18) + (i % 3) * 0.1, 2.42, 3.34], rot: [0, 0, (k % 2 ? 0.05 : -0.04)], shade: 0 });
+    },
+  },
+];

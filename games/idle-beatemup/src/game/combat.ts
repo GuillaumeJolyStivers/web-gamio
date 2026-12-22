@@ -14,7 +14,7 @@ import { FLOOR_Z_MAX, FLOOR_Z_MIN } from '../render/stage';
 import type { EnemyDef } from '../content/types';
 import type { Fx } from '../ui/fx';
 import { DEFAULT_CHAIN, MOVES, synergyFor, type AttackMove, type MoveDef } from './moves';
-import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyHpMul, familyOf, waveRoles, type Family } from './waves';
+import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
 import { LINES, pick } from './lines';
 import { fmt } from './economy';
 import { RULE_COOLDOWN, check, type Rule, type RuleContext } from './rules';
@@ -49,10 +49,14 @@ interface Enemy {
   dmg: number;
   cd: number;
   kb: number;
-  phase: 1 | 2;
+  phase: number;
+  /** Comportement spécial en cours (caïd), son temps de recharge, ses modificateurs. */
+  special: Phase2 | null;
+  specialCd: number;
+  spdMul: number;
+  dash: number;
   burrow: Burrow;
   burrowT: number;
-  burrowCd: number;
   sink: number;
   stun: number;
 }
@@ -89,6 +93,10 @@ export class Combat {
   /** Règles de cuisine actives (« si… alors… »). */
   rules: Rule[] = [];
   private ruleCd: number[] = [];
+  /** Effets subis par Gaspard : sol glissant (lent), caramel (ne frappe plus), larmes (oignon). */
+  private heroSlow = 0;
+  private heroRoot = 0;
+  private heroTears = 0;
 
   private enemies: Enemy[] = [];
   private shots: Shot[] = [];
@@ -177,8 +185,9 @@ export class Combat {
     this.bossIntro = false;
   }
 
-  /** Galerie : bestiaire aligné, immobile (captures). */
-  gallery(): void {
+  /** Galerie : bestiaire de la famille du stage, aligné et immobile (captures). */
+  gallery(stage = 1): Family {
+    this.startStage(stage);
     const r = this.family.roster;
     let x = this.heroX + 1.6;
     for (const def of [r.sbire, r.rapide, r.tireur, r.costaud, r.soutien, r.caid]) {
@@ -191,6 +200,7 @@ export class Combat {
       e.cd = 1e9;
       this.enemies.push(e);
     }
+    return this.family;
   }
 
   private makeEnemy(def: EnemyDef, x: number, z: number): Enemy {
@@ -200,8 +210,8 @@ export class Combat {
     return {
       id: this.nextId++, view, def, x, z, hp: maxHp, maxHp,
       dmg: ROLE_DMG[def.role] * enemyDmgMul(this.stage),
-      cd: 1 + Math.random(), kb: 0, phase: 1,
-      burrow: 'none', burrowT: 0, burrowCd: 0, sink: 0, stun: 0,
+      cd: 1 + Math.random(), kb: 0, phase: 1, special: null, specialCd: 0, spdMul: 1, dash: 0,
+      burrow: 'none', burrowT: 0, sink: 0, stun: 0,
     };
   }
 
@@ -210,7 +220,7 @@ export class Combat {
     const boss = roles.includes('caid') ? this.family.roster.caid : null;
     this.events.onWave?.(this.stage, this.wave, this.family, boss);
     roles.forEach((role, i) => {
-      const def = this.family.roster[role];
+      const def = enemyFor(this.family, role);
       const z = Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.3, HERO_Z + (Math.random() - 0.5) * 3));
       const e = this.makeEnemy(def, this.heroX + 10.5 + i * 1.2 + (role === 'caid' ? 1.6 : 0), z);
       this.enemies.push(e);
@@ -325,7 +335,10 @@ export class Combat {
     }
     hero.walk += ((walking ? 1 : 0) - hero.walk) * Math.min(1, dt * 8);
 
-    if (engaged && target && !hero.busy) {
+    this.heroSlow = Math.max(0, this.heroSlow - dt);
+    this.heroRoot = Math.max(0, this.heroRoot - dt);
+    this.heroTears = Math.max(0, this.heroTears - dt);
+    if (engaged && target && !hero.busy && this.heroRoot <= 0) {
       if (rm) {
         // Le coup imposé par une règle remplace le coup suivant, sans faire avancer la chaîne.
         this.ruleCd[rm.i] = RULE_COOLDOWN;
@@ -333,7 +346,7 @@ export class Combat {
       } else {
         this.chainI++;
       }
-      hero.rate = st.rate;
+      hero.rate = st.rate * (this.heroSlow > 0 ? 0.6 : 1);
       hero.play(move.id, (i) => this.strike(move, i));
     }
 
@@ -389,8 +402,8 @@ export class Combat {
     const hits = this.enemies
       .filter((e) => {
         if (e.burrow !== 'none') return false;
-        const dx = e.x - e.def.radius - hx;
-        return dx > -0.7 && dx < move.reach && Math.abs(e.z - hz) < move.width + e.def.radius * 0.5;
+        // Un gros gabarit collé à Gaspard reste touchable : seul son centre compte derrière.
+        return e.x - hx > -0.7 && e.x - e.def.radius - hx < move.reach && Math.abs(e.z - hz) < move.width + e.def.radius * 0.5;
       })
       .sort((a, b) => a.x - b.x)
       .slice(0, move.targets);
@@ -413,8 +426,8 @@ export class Combat {
         e.kb += 0.8;
         continue;
       }
-      let dmg = this.stats.atk * move.dmg * (syn?.mult ?? 1);
-      const crit = syn?.crit || Math.random() < this.stats.crit;
+      let dmg = this.stats.atk * move.dmg * (syn?.mult ?? 1) * (this.heroTears > 0 ? 0.8 : 1);
+      const crit = syn?.crit || (this.heroTears <= 0 && Math.random() < this.stats.crit);
       if (crit) dmg *= this.stats.critMul;
       let kind: 'dmg' | 'crit' | 'guard' = crit ? 'crit' : 'dmg';
       // Les gros gabarits encaissent : seuls les coups lourds brisent leur garde.
@@ -438,7 +451,7 @@ export class Combat {
       } else {
         e.view.hurt();
         this.pieces.splash(e.def.juice, new Vector3(e.x - e.def.radius * 0.6, e.view.centerY(), e.z), 1, boss ? 2 : 1);
-        if (boss && e.phase === 1 && e.hp < e.maxHp / 2) this.enterPhase2(e);
+        if (boss) this.checkPhase(e);
       }
     }
     if (!last) {
@@ -558,11 +571,11 @@ export class Combat {
       if (e.stun <= 0) e.view.root.rotation.z = 0;
       return;
     }
-    if (e.phase === 2 && this.family.phase2 === 'burrow') {
-      e.burrowCd -= dt;
-      if (e.burrowCd <= 0 && !v.busy) {
-        e.burrow = 'down';
-        e.burrowT = 0;
+    if (e.special) {
+      if (this.updateSpecial(e, dt)) {
+        this.place(e);
+        v.update(dt);
+        return;
       }
     }
 
@@ -598,10 +611,15 @@ export class Combat {
     const dz = wantZ - e.z;
     // Au contact, la mêlée ne recule pas devant Gaspard (sauf le rapide, qui harcèle).
     const engagedMelee = melee && d.role !== 'rapide' && e.x - d.radius - this.heroX < d.reach + 0.7;
-    if (engagedMelee && dx > 0) dx = 0;
+    // … sauf s'il le chevauche ou s'est retrouvé derrière : il reprend sa place devant.
+    if (engagedMelee && dx > 0 && e.x - d.radius - this.heroX > 0.1) dx = 0;
+    // Tireurs et soutiens cessent de fuir quand Gaspard est sur eux : sinon il frappe
+    // toujours dans le vide et la vague ne finit jamais.
+    const gapNow = e.x - d.radius - this.heroX;
+    if (!melee && dx > 0 && gapNow > 0.1 && gapNow < 3) dx = 0;
     const dist = Math.hypot(dx, dz);
     if (!v.attacking && e.kb <= 0 && dist > 0.12) {
-      const sp = d.speed * Math.min(1, dist + 0.3);
+      const sp = d.speed * e.spdMul * Math.min(1, dist + 0.3);
       e.x += (dx / dist) * sp * dt;
       e.z += (dz / dist) * sp * dt;
       v.moving = Math.min(1, sp / Math.max(0.5, d.speed));
@@ -625,6 +643,15 @@ export class Combat {
       this.fire(e);
       return;
     }
+    if (d.role === 'soutien' && this.family.gas) {
+      // Gaz lacrymal : Gaspard pleure, frappe moins fort et ne fait plus de critique.
+      if (Math.abs(e.x - this.heroX) < 5) {
+        if (this.heroTears <= 0) this.fx.number(new Vector3(this.heroX, 2.4, this.heroZ), 'Larmes !', 'miss');
+        this.heroTears = 4;
+        this.pieces.splash('#d8e8b0', new Vector3(this.heroX, 1.9, this.heroZ), -1, 1.4, 8);
+      }
+      return;
+    }
     if (d.role === 'soutien') {
       // Soigne les alliés proches.
       for (const o of this.enemies) {
@@ -643,13 +670,125 @@ export class Combat {
     }
   }
 
-  // --- Caïd, phase 2 : il s'enterre et ressurgit sous Gaspard ------------------
+  // --- Caïds : phases spéciales ------------------------------------------------
 
-  private enterPhase2(e: Enemy): void {
-    e.phase = 2;
-    e.burrowCd = 0.6;
+  /** Passe à la phase suivante quand les PV franchissent un seuil (50 %, ou 66 % et 33 %). */
+  private checkPhase(e: Enemy): void {
+    const phases = this.family.phases;
+    const th = phases.length === 1 ? [0.5] : phases.length === 2 ? [0.6, 0.3] : [0.7, 0.45, 0.2];
+    const k = e.phase - 1;
+    if (k >= phases.length || e.hp >= e.maxHp * th[k]) return;
+    e.phase++;
+    e.special = phases[k];
+    e.specialCd = 0.8;
     this.fx.combo(`${e.def.name} s'énerve !`);
     this.stageView.shake(0.3);
+    if (e.special === 'shrink') {
+      // Une couche de moins : plus petit, plus rapide.
+      e.view.root.scaling.scaleInPlace(0.8);
+      e.spdMul = 1.7;
+      e.def = { ...e.def, cooldown: e.def.cooldown * 0.6, scale: (e.def.scale ?? 1) * 0.8 };
+      this.pieces.splash('#c9842e', new Vector3(e.x, 1.5, e.z), 1, 2.5, 16);
+    }
+  }
+
+  /** Comportement spécial du caïd. Renvoie true s'il remplace le comportement normal. */
+  private updateSpecial(e: Enemy, dt: number): boolean {
+    e.specialCd -= dt;
+    const dx = e.x - this.heroX;
+    const near = (r: number) => Math.abs(dx) < r && Math.abs(e.z - this.heroZ) < 1.6;
+    const at = new Vector3(this.heroX, 2.4, this.heroZ);
+    switch (e.special) {
+      case 'burrow':
+        if (e.specialCd <= 0 && !e.view.busy) {
+          e.burrow = 'down';
+          e.burrowT = 0;
+          e.specialCd = 7;
+        }
+        return false;
+      case 'summon':
+        if (e.specialCd <= 0 && this.enemies.length < 6) {
+          e.specialCd = 7;
+          this.fx.number(new Vector3(e.x, 3, e.z), 'Renforts !', 'miss');
+          for (let i = 0; i < 2; i++) {
+            const add = this.makeEnemy(enemyFor(this.family.mixed ? familyOf(1) : this.family, i ? 'rapide' : 'sbire'), e.x + 1.5 + i, e.z + (i ? 0.8 : -0.8));
+            this.enemies.push(add);
+          }
+        }
+        return false;
+      case 'puddle':
+        if (e.specialCd <= 0) {
+          e.specialCd = 8;
+          this.heroSlow = 5;
+          this.fx.number(at, 'Sol glissant !', 'miss');
+          this.pieces.splash(e.def.juice, new Vector3(this.heroX + 0.5, 0.3, this.heroZ), -1, 3, 22);
+          this.stageView.shake(0.3);
+        }
+        return false;
+      case 'burn':
+        // Aura de feu : brûle Gaspard s'il reste collé.
+        if (Math.random() < dt * 8) this.pieces.splash(Math.random() < 0.5 ? '#ff7a2a' : '#ffd34d', new Vector3(e.x + (Math.random() - 0.5) * 2, 0.5 + Math.random() * 2, e.z), Math.random() < 0.5 ? 1 : -1, 1, 1);
+        if (e.specialCd <= 0) {
+          e.specialCd = 1;
+          if (near(3)) this.heroDamage(e.dmg * 0.25, 0.03);
+        }
+        return false;
+      case 'spin':
+        // La couronne tourne comme une scie et traverse Gaspard.
+        if (e.dash > 0) {
+          e.dash -= dt;
+          e.x -= 7 * dt;
+          e.view.root.rotation.y += dt * 25;
+          if (e.specialCd > 4 && near(1.2)) {
+            e.specialCd = 4;
+            this.heroDamage(e.dmg * 1.2, 0.4, 1.2);
+          }
+          if (e.dash <= 0) {
+            e.view.root.rotation.y = Math.PI - 0.85;
+            e.kb += 3;
+          }
+          return true;
+        }
+        if (e.specialCd <= 0) {
+          e.specialCd = 6.5;
+          e.dash = 0.7;
+          this.fx.number(new Vector3(e.x, 3, e.z), 'Scie !', 'miss');
+        }
+        return false;
+      case 'volley':
+        if (e.specialCd <= 0) {
+          e.specialCd = 5;
+          for (let i = 0; i < 5; i++) setTimeout(() => this.enemies.includes(e) && this.fire(e, (i - 2) * 0.45), i * 140);
+        }
+        return false;
+      case 'whip':
+        if (e.specialCd <= 0 && near(5.5)) {
+          e.specialCd = 5;
+          this.fx.number(at, 'Fouetté !', 'miss');
+          this.heroDamage(e.dmg * 0.8, 0.25);
+          this.heroX += Math.min(1, Math.max(0, dx - 2));
+        }
+        return false;
+      case 'root':
+        if (e.specialCd <= 0 && near(6)) {
+          e.specialCd = 7;
+          this.heroRoot = 1.6;
+          this.fx.number(at, 'Pris dans le caramel !', 'miss');
+          this.pieces.splash('#c07a2a', new Vector3(this.heroX, 0.3, this.heroZ), 1, 2, 14);
+        }
+        return false;
+      case 'shockwave':
+        if (e.specialCd <= 0) {
+          e.specialCd = 6;
+          this.stageView.shake(0.5);
+          this.fx.number(new Vector3(e.x, 3.2, e.z), '♪ AAAAH ♪', 'miss');
+          for (let i = 0; i < 12; i++) this.pieces.splash('#e2b33c', new Vector3(e.x - i * 0.35, 0.3, e.z), -1, 1, 1);
+          if (near(4.5)) this.heroDamage(e.dmg * 0.9, 0.3, 1.8);
+        }
+        return false;
+      default:
+        return false;
+    }
   }
 
   private updateBurrow(e: Enemy, dt: number): void {
@@ -680,7 +819,6 @@ export class Combat {
       e.sink = Math.max(0, 1 - e.burrowT / 0.35);
       if (e.sink <= 0) {
         e.burrow = 'none';
-        e.burrowCd = 7;
         e.kb += 1.5; // il reprend ses distances
       }
     }
@@ -688,13 +826,15 @@ export class Combat {
 
   // --- Projectiles --------------------------------------------------------------
 
-  private fire(e: Enemy): void {
+  private fire(e: Enemy, zOff = 0): void {
     const d = e.def;
-    if (!d.projectile) return;
+    // Le caïd emprunte le projectile du tireur de sa famille.
+    const proj = d.projectile ?? this.family.roster.tireur.projectile;
+    if (!proj) return;
     let tpl = this.shotTpl.get(d.id);
     if (!tpl) {
       const s = new Shape();
-      d.projectile(s);
+      proj(s);
       tpl = s.mesh(`shot-${d.id}`, this.scene, this.shotMat);
       tpl.setEnabled(false);
       this.shotTpl.set(d.id, tpl);
@@ -702,7 +842,7 @@ export class Combat {
     const mesh = tpl.clone('shot', null, true) as Mesh;
     mesh.setEnabled(true);
     const from = new Vector3(e.x - 0.3, d.legLen + d.shoulder[1] + 0.2, e.z);
-    const to = new Vector3(this.heroX + 0.1, 1.3, this.heroZ);
+    const to = new Vector3(this.heroX + 0.1, 1.3, this.heroZ + zOff);
     const T = 0.7;
     const vel = new Vector3((to.x - from.x) / T, (to.y - from.y) / T + 0.5 * 9 * T, (to.z - from.z) / T);
     mesh.position.copyFrom(from);
