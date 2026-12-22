@@ -16,6 +16,13 @@ export type Cond = string | string[];
 
 const flags = new Map<string, FlagVal>();
 
+/** Valeurs calculées hors drapeaux (ex. `item:herbe_lune>=3`), branchées par le jeu. */
+let resolver: ((key: string) => FlagVal | undefined) | null = null;
+export function setResolver(fn: (key: string) => FlagVal | undefined): void {
+  resolver = fn;
+}
+const val = (k: string): FlagVal | undefined => (k.includes(':') && resolver ? resolver(k) ?? flags.get(k) : flags.get(k));
+
 export function getFlag(k: string): FlagVal | undefined {
   return flags.get(k);
 }
@@ -35,11 +42,11 @@ export function check(cond?: Cond | null): boolean {
   if (c.startsWith('!')) return !check(c.slice(1));
   const m = /^([\w:.-]+)\s*(>=|<=|==|!=|>|<)\s*(.+)$/.exec(c);
   if (!m) {
-    const v = flags.get(c);
+    const v = val(c);
     return v !== undefined && v !== false && v !== 0 && v !== '';
   }
   const [, k, op, raw] = m;
-  const v = flags.get(k);
+  const v = val(k);
   const num = Number(raw);
   if (!Number.isNaN(num)) {
     const n = Number(v) || 0;

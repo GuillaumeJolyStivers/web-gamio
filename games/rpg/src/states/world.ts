@@ -1,10 +1,11 @@
 import { DEBUG, TILE } from '../config';
 import { audio } from '../core/audio';
 import { State, type Ctx } from '../core/state';
-import { type Dialogue, DIALOGUES } from '../data/dialogues';
+import { type Dialogue, type DNode, DIALOGUES, narration } from '../data/dialogues';
+import { LANTERN_NET } from '../data/lanterns';
 import { SPEAKERS } from '../data/speakers';
 import { check, resetFlags, setFlags } from '../game/flags';
-import { newParty, party } from '../game/party';
+import { nameOf, newParty, party } from '../game/party';
 import { flipped } from '../gfx/monsters';
 import { Foe } from '../world/foe';
 import { BattleState, type Surprise } from './battle';
@@ -25,6 +26,8 @@ import { Camera } from '../world/camera';
 import { type WorldObject, WorldMap } from '../world/map';
 import { MAPS, START_MAP } from '../world/maps';
 import { Npc } from '../world/npc';
+import type { NpcSpawn } from '../world/map';
+import { EndingState } from './ending';
 import { DialogueState } from './dialogue';
 import { GameOverState } from './gameover';
 import { PauseState } from './pause';
@@ -117,8 +120,11 @@ export class WorldState extends State {
       this.maps.set(id, m);
     }
     this.map = m;
-    this.npcs = m.npcs.map((s) => new Npc(s));
-    this.foes = m.foes.filter((f) => !(f.def.flag && check(f.def.flag))).map((f) => new Foe(f.def, f.x, f.y));
+    m.refresh();
+    this.npcBySpawn.clear();
+    this.npcs = [];
+    this.syncNpcs();
+    this.foes = m.foes.filter((f) => !(f.def.flag && check(f.def.flag)) && check(f.def.if)).map((f) => new Foe(f.def, f.x, f.y));
     this.safe = 1;
     const sp = m.spawns.get(spawnName) ?? m.spawns.get('start') ?? m.spawns.get('entry') ?? [...m.spawns.values()][0];
     this.x = this.prevX = sp?.px ?? m.width / 2;
@@ -131,6 +137,26 @@ export class WorldState extends State {
     this.walkT = 0;
     this.focus = null;
     music.play(m.def.music ?? 'village');
+  }
+
+  private npcBySpawn = new Map<NpcSpawn, Npc>();
+
+  /** PNJ présents selon les drapeaux (un compagnon recruté quitte la place, etc.). */
+  private syncNpcs(): void {
+    for (const sp of this.map.npcs) {
+      const on = check(sp.def.if);
+      const cur = this.npcBySpawn.get(sp);
+      if (on && !cur) this.npcBySpawn.set(sp, new Npc(sp));
+      else if (!on && cur) this.npcBySpawn.delete(sp);
+    }
+    this.npcs = [...this.npcBySpawn.values()];
+  }
+
+  /** Après un changement de drapeaux : décor et PNJ à jour. */
+  private refreshWorld(): void {
+    this.map.refresh();
+    this.syncNpcs();
+    this.foes = this.foes.filter((f) => check(f.def.if));
   }
 
   enter(): void {
@@ -203,19 +229,84 @@ export class WorldState extends State {
   /** Effets de jeu déclenchés par les dialogues. */
   private afterDialogue: (() => void) | null = null;
 
-  private onAction = (name: string): void => {
-    if (name.startsWith('shop:')) {
-      const id = name.slice(5);
-      this.afterDialogue = () => this.c.game.push(new ShopState(this.c, id));
-      return;
-    }
-    if (name === 'repos') {
-      party.restore();
-      audio.sfx('heal');
-      this.showToast('Le groupe est revigoré : PV et Lueur au maximum.');
-      this.autosave();
-    }
+  private onAction = (all: string): void => {
+    for (const name of all.split(';').map((x) => x.trim()).filter(Boolean)) this.runAction(name);
   };
+
+  private queueAfter(fn: () => void): void {
+    const prev = this.afterDialogue;
+    this.afterDialogue = () => {
+      prev?.();
+      fn();
+    };
+  }
+
+  /**
+   * Effets de jeu des dialogues : `shop:id` · `repos` · `join:héros` · `give:objet:n` ·
+   * `take:objet:n` · `gold:n` (négatif = payer) · `xp:n` · `warp:zone:arrivée` ·
+   * `voyage:lanterne` · `auberge` · `fin`.
+   */
+  runAction(name: string): void {
+    const [cmd, a, b] = name.split(':');
+    switch (cmd) {
+      case 'shop':
+        this.queueAfter(() => this.c.game.push(new ShopState(this.c, a)));
+        break;
+      case 'repos':
+      case 'auberge':
+        party.restore();
+        audio.sfx('heal');
+        this.showToast(cmd === 'auberge' ? 'Une nuit au chaud : le groupe est en pleine forme.' : 'Le groupe est revigoré : PV et Lueur au maximum.');
+        this.queueAfter(() => this.autosave());
+        break;
+      case 'join': {
+        const h = party.recruit(a);
+        if (h) {
+          audio.sfx('join');
+          this.showToast(`${h.name} rejoint le groupe !`);
+        }
+        break;
+      }
+      case 'give': {
+        const n = Number(b) || 1;
+        party.addItem(a, n);
+        audio.sfx('chest');
+        this.showToast(`Reçu : ${nameOf(a)}${n > 1 ? ` ×${n}` : ''}.`);
+        break;
+      }
+      case 'take':
+        party.take(a, Number(b) || 1);
+        break;
+      case 'gold': {
+        const n = Number(a) || 0;
+        party.gold = Math.max(0, party.gold + n);
+        if (n > 0) {
+          audio.sfx('chest');
+          this.showToast(`Reçu : ${n} pièces.`);
+        }
+        break;
+      }
+      case 'xp': {
+        const n = Number(a) || 0;
+        let up = false;
+        for (const h of party.heroes) up = h.gainXp(n).levels > 0 || up;
+        audio.sfx(up ? 'levelup' : 'confirm');
+        this.showToast(`Le groupe gagne ${n} points d'expérience${up ? ' et monte de niveau !' : '.'}`);
+        break;
+      }
+      case 'warp':
+        this.queueAfter(() => this.warp(a, b ?? 'start'));
+        break;
+      case 'voyage': {
+        const n = LANTERN_NET.find((l) => l.id === a);
+        if (n) this.queueAfter(() => this.warp(n.map, n.spawn, true));
+        break;
+      }
+      case 'fin':
+        this.queueAfter(() => this.c.game.fadeTo(() => this.c.game.set(new EndingState(this.c)), 2));
+        break;
+    }
+  }
 
   startDialogue(dlg: Dialogue, npc?: Npc, onEnd?: () => void): void {
     if (npc) {
@@ -230,6 +321,7 @@ export class WorldState extends State {
         dlg,
         () => {
           if (npc) npc.talking = false;
+          this.refreshWorld();
           onEnd?.();
           const after = this.afterDialogue;
           this.afterDialogue = null;
@@ -270,6 +362,7 @@ export class WorldState extends State {
         if (r === 'win') {
           this.foes = this.foes.filter((f) => f !== foe);
           if (foe.def.flag) setFlags({ [foe.def.flag]: true });
+          this.refreshWorld();
           this.safe = 1.2;
           updateBest();
           if (foe.def.boss) this.autosave();
@@ -281,10 +374,10 @@ export class WorldState extends State {
     );
   }
 
-  private warp(to: string, spawn: string): void {
+  private warp(to: string, spawn: string, magic = false): void {
     if (this.warping) return;
     this.warping = true;
-    audio.sfx('door');
+    audio.sfx(magic ? 'magic' : 'door');
     this.c.game.fadeTo(() => {
       this.loadMap(to, spawn);
       this.warping = false;
@@ -358,6 +451,18 @@ export class WorldState extends State {
       for (const e of this.map.exits) {
         const inside = this.x >= e.x && this.x < e.x + e.w && this.y - 4 >= e.y && this.y - 4 < e.y + e.h;
         if (inside && (!e.dir || e.dir === this.facing)) {
+          if (!check(e.if)) {
+            // passage fermé : on recule et on explique pourquoi
+            this.x = this.prevX;
+            this.y = this.prevY;
+            const back = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] }[this.facing];
+            if (!this.blocked(this.x + back[0] * 6, this.y + back[1] * 6)) {
+              this.x += back[0] * 6;
+              this.y += back[1] * 6;
+            }
+            if (e.deny) this.startDialogue(DIALOGUES[e.deny] ?? narration(e.deny));
+            return;
+          }
           this.warp(e.to, e.spawn);
           return;
         }
@@ -373,7 +478,8 @@ export class WorldState extends State {
         const go = () => this.startBattle(f.foe, 'none');
         if (f.foe.def.intro) this.startDialogue(DIALOGUES[f.foe.def.intro], undefined, go);
         else go();
-      } else if (f.obj.interact) this.startDialogue(f.obj.interact);
+      } else if (f.obj.dyn) this.useDyn(f.obj);
+      else if (f.obj.interact) this.startDialogue(f.obj.interact);
     }
 
     this.cam.setView(this.c.display.w, this.c.display.h);
@@ -403,11 +509,77 @@ export class WorldState extends State {
     }
     if (best) return best.f;
     for (const o of this.map.objects) {
-      if (!o.interact) continue;
+      if (o.hidden || !this.canUse(o)) continue;
       const d = Math.hypot(fx - (o.ix ?? o.x), fy - (o.iy ?? o.y - 6));
       if (d < 24 && (!best || d < best.d)) best = { d, f: { kind: 'obj', obj: o } };
     }
     return best?.f ?? null;
+  }
+
+  /** L'objet réagit-il quand on le regarde ? */
+  private canUse(o: WorldObject): boolean {
+    const d = o.dyn;
+    if (!d) return !!o.interact;
+    if (d.kind === 'chest' || d.kind === 'lever') return !check(d.flag);
+    return true;
+  }
+
+  /** Coffres, leviers, obstacles, Lanternes. */
+  private useDyn(o: WorldObject): void {
+    const d = o.dyn!;
+    switch (d.kind) {
+      case 'chest': {
+        const c = d.chest ?? {};
+        setFlags({ [d.flag!]: true });
+        const got: string[] = [];
+        if (c.item) {
+          party.addItem(c.item, c.n ?? 1);
+          got.push(`${nameOf(c.item)}${(c.n ?? 1) > 1 ? ` ×${c.n}` : ''}`);
+        }
+        if (c.gold) {
+          party.gold += c.gold;
+          got.push(`${c.gold} pièces`);
+        }
+        audio.sfx('chest');
+        this.showToast(`Coffre ouvert : ${got.join(' et ') || 'il est vide'}.`);
+        this.map.refresh();
+        break;
+      }
+      case 'lever':
+        setFlags({ [d.flag!]: true });
+        audio.sfx('lever');
+        this.showToast('Le levier bascule. Quelque part, un mécanisme grince.');
+        this.map.refresh();
+        break;
+      case 'blocker':
+        this.startDialogue(DIALOGUES[d.blocker!.text] ?? narration(d.blocker!.text));
+        break;
+      case 'lantern':
+        this.useLantern(o);
+        break;
+    }
+  }
+
+  private useLantern(o: WorldObject): void {
+    const ld = o.dyn!.lantern!;
+    const lit = !ld.flag || check(ld.flag);
+    if (!lit) {
+      if (!check(ld.requires)) {
+        this.startDialogue(
+          narration('@ Une grande Lanterne, éteinte. La brume colle à son verre ; quelque chose, tout près, étouffe sa braise.'),
+        );
+        return;
+      }
+      setFlags({ [ld.flag!]: true });
+      this.map.refresh();
+      audio.sfx('lantern');
+      this.showToast(`La Lanterne de ${ld.name} brûle à nouveau !`);
+      const story = ld.story ? DIALOGUES[ld.story] : null;
+      if (story) this.startDialogue(story, undefined, () => this.autosave());
+      else this.autosave();
+      return;
+    }
+    this.startDialogue(lanternMenu(ld.name, this.map.def.id, !ld.flag));
   }
 
   private blocked(x: number, y: number): boolean {
@@ -451,7 +623,7 @@ export class WorldState extends State {
     const amb = this.ambient();
 
     // 1) Fond : eau animée dehors, vide dedans
-    if (def.indoor) {
+    if (def.indoor && !this.map.hasWater) {
       ctx.fillStyle = '#07060d';
       ctx.fillRect(0, 0, w, h);
     } else {
@@ -461,8 +633,17 @@ export class WorldState extends State {
       for (let y = oy; y < h; y += WATER_TILE) for (let x = ox; x < w; x += WATER_TILE) ctx.drawImage(wf, x, y);
     }
 
-    // 2) Sol
+    // 2) Sol (en intérieur avec de l'eau : le dehors de la carte reste noir)
     this.map.drawGround(ctx, camX, camY, w, h);
+    if (def.indoor && this.map.hasWater) {
+      ctx.fillStyle = '#07060d';
+      const mw = this.map.width - camX;
+      const mh = this.map.height - camY;
+      if (camX < 0) ctx.fillRect(0, 0, -camX, h);
+      if (camY < 0) ctx.fillRect(0, 0, w, -camY);
+      if (mw < w) ctx.fillRect(mw, 0, w - mw, h);
+      if (mh < h) ctx.fillRect(0, mh, w, h - mh);
+    }
 
     // 3) Objets et personnages triés par profondeur
     const hx = Math.round(this.prevX + (this.x - this.prevX) * alpha);
@@ -471,6 +652,7 @@ export class WorldState extends State {
     const items: Array<{ y: number; draw: () => void }> = [];
     const fire = fireFrames();
     for (const o of this.map.objects) {
+      if (o.hidden) continue;
       const s = o.sprite;
       const left = o.x - s.ax - camX;
       const top = o.y - s.ay - camY;
@@ -635,4 +817,31 @@ function bubble(): HTMLCanvasElement {
   for (const x of [4, 7, 10]) p.set(x, 4, ink);
   bubbleC = p.toCanvas();
   return bubbleC;
+}
+
+/** Menu d'une Lanterne allumée : repos, voyage vers les autres Lanternes, rien. */
+function lanternMenu(name: string, mapId: string, village: boolean): Dialogue {
+  const dests = LANTERN_NET.filter((l) => l.map !== mapId && (!l.flag || check(l.flag)));
+  const nodes: Record<string, DNode> = {
+    menu: {
+      lines: [
+        village
+          ? '@ La Lanterne du hameau. Sa braise palpite, patiente, comme un cœur qui attend les autres.'
+          : `@ La Lanterne de ${name} brûle haut et clair. La brume recule à distance respectueuse.`,
+      ],
+      choices: [
+        { text: 'Se reposer', next: 'repos' },
+        ...(dests.length ? [{ text: 'Voyager vers une autre Lanterne', next: 'voyage' }] : []),
+        { text: 'Rien', next: 'rien' },
+      ],
+    },
+    repos: { lines: ['@ Sa chaleur te gagne. Le groupe reprend des forces.'], action: 'repos' },
+    rien: { lines: [] },
+    voyage: {
+      lines: ['@ Les flammes des autres Lanternes dansent dans le verre. Laquelle rejoindre ?'],
+      choices: [...dests.map((d) => ({ text: d.name, next: `go_${d.id}` })), { text: 'Rester ici', next: 'rien' }],
+    },
+  };
+  for (const d of dests) nodes[`go_${d.id}`] = { lines: [], action: `voyage:${d.id}` };
+  return { start: [[null, 'menu']], nodes };
 }

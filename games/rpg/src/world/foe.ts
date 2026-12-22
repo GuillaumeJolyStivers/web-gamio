@@ -4,6 +4,7 @@ import type { BackdropKind } from '../gfx/backdrop';
 import { monsterFrames } from '../gfx/monsters';
 import type { Sprite } from '../gfx/objects';
 import type { WorldMap } from './map';
+import type { Cond } from '../game/flags';
 
 /** Groupe d'ennemis visible sur la carte. */
 export interface FoeDef {
@@ -17,6 +18,8 @@ export interface FoeDef {
   /** Drapeau posé après la victoire (le groupe ne réapparaît plus). */
   flag?: string;
   bg?: BackdropKind;
+  /** Présent seulement si la condition est vraie. */
+  if?: Cond;
 }
 
 const HIT = 12;
@@ -44,7 +47,7 @@ export class Foe {
 
   constructor(def: FoeDef, x: number, y: number) {
     this.def = def;
-    this.frames = monsterFrames(ENEMIES[def.troop[0]].sprite);
+    this.frames = monsterFrames(ENEMIES[def.troop[0]].sprite, ENEMIES[def.troop[0]].tint);
     this.x = this.prevX = this.homeX = x;
     this.y = this.prevY = this.homeY = y;
     this.seed = Math.round(x * 7 + y * 13);

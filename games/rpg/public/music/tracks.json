@@ -1,9 +1,12 @@
 {
-  "_aide": "Associez un moment du jeu à un fichier .mid de ce dossier, par exemple \"village\": \"ma-valse.mid\". null = composition intégrée. Moments : titre, village, lisiere, interieur, combat, boss, victoire, gameover.",
+  "_aide": "Associez un moment du jeu à un fichier .mid de ce dossier, par exemple \"village\": \"ma-valse.mid\". null = composition intégrée. Moments : titre, village, lisiere, interieur, donjon, marais, cote, combat, boss, victoire, gameover.",
   "titre": null,
   "village": null,
   "lisiere": null,
   "interieur": null,
+  "donjon": null,
+  "marais": null,
+  "cote": null,
   "combat": null,
   "boss": null,
   "victoire": null,

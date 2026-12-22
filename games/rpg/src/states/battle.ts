@@ -667,7 +667,7 @@ export class BattleState extends State {
 
   private spriteH(c: Combatant): number {
     if (c.side === 'hero') return FRAME_H * this.S - 8;
-    const fr = monsterFrames(c.enemy!.sprite)[0];
+    const fr = monsterFrames(c.enemy!.sprite, c.enemy!.tint)[0];
     return fr.ay * this.S;
   }
 
@@ -788,7 +788,7 @@ export class BattleState extends State {
       }
     } else {
       if (v.fade >= 1) return;
-      const frames = monsterFrames(c.enemy!.sprite);
+      const frames = monsterFrames(c.enemy!.sprite, c.enemy!.tint);
       const fr = frames[Math.floor(this.t * 2.2 + c.slot) % 2];
       const x = v.x + lunge + shakeX;
       const y = v.y;

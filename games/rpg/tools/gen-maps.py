@@ -100,6 +100,8 @@ for c, x, y in [
     ('b', 9, 26), ('r', 40, 10), ('T', 31, 6),
     # ennemis (voir foes dans lisiere.ts) et Gardien du cercle
     ('e', 24, 11), ('g', 20, 20), ('k', 13, 10), ('q', 39, 15), ('j', 8, 19), ('Z', 30, 13),
+    # étape 8 : mur de brume (levé par le Gardien), coffre de la toupie
+    ('M', 44, 15), ('M', 44, 16), ('$', 4, 3),
 ]:
     put(x, y, c)
 dump(g, 'LISIERE_ROWS', 'src/world/maps/lisiere-rows.ts', W)

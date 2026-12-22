@@ -92,6 +92,26 @@ export const SKILLS: Record<string, SkillDef> = {
   poing_pierre: { id: 'poing_pierre', name: 'Poing de pierre', desc: '', cost: 0, target: 'enemy', kind: 'phys', power: 1.3, status: { id: 'sonne', chance: 0.25 } },
   eboulis: { id: 'eboulis', name: 'Éboulis', desc: '', cost: 0, target: 'allEnemies', kind: 'phys', power: 0.7 },
   mousse: { id: 'mousse', name: 'Mousse ancienne', desc: '', cost: 0, target: 'self', kind: 'heal', selfHeal: 0.12 },
+  // Ennemis (étape 8)
+  cri_echo: { id: 'cri_echo', name: 'Cri en écho', desc: '', cost: 0, target: 'allEnemies', kind: 'mag', power: 0.6, element: 'brume', status: { id: 'sonne', chance: 0.1 } },
+  roule: { id: 'roule', name: 'Roulé-boulé', desc: '', cost: 0, target: 'enemy', kind: 'phys', power: 1.4, status: { id: 'sonne', chance: 0.2 } },
+  givre_souffle: { id: 'givre_souffle', name: 'Souffle de givre', desc: '', cost: 0, target: 'enemy', kind: 'mag', power: 1.1, element: 'givre', status: { id: 'gel', chance: 0.15 } },
+  griffe_ombre: { id: 'griffe_ombre', name: 'Griffe d’ombre', desc: '', cost: 0, target: 'enemy', kind: 'phys', power: 1.3, status: { id: 'saignement', chance: 0.3 } },
+  silence_sommeil: { id: 'silence_sommeil', name: 'Grand silence', desc: '', cost: 0, target: 'allEnemies', kind: 'mag', power: 0.4, element: 'brume', status: { id: 'sommeil', chance: 0.25 } },
+  langue: { id: 'langue', name: 'Coup de langue', desc: '', cost: 0, target: 'enemy', kind: 'phys', power: 1.25 },
+  crachat: { id: 'crachat', name: 'Crachat de vase', desc: '', cost: 0, target: 'enemy', kind: 'mag', power: 0.9, status: { id: 'poison', chance: 0.45 } },
+  engluer: { id: 'engluer', name: 'Engluement', desc: '', cost: 0, target: 'enemy', kind: 'mag', power: 0.8, element: 'brume', status: { id: 'sonne', chance: 0.2 } },
+  coassement: { id: 'coassement', name: 'Coassement royal', desc: '', cost: 0, target: 'allEnemies', kind: 'mag', power: 0.7, element: 'brume', status: { id: 'sonne', chance: 0.12 } },
+  gonfle: { id: 'gonfle', name: 'Se gonfler', desc: '', cost: 0, target: 'self', kind: 'buff', status: { id: 'atk_up', chance: 1 } },
+  coup_lance: { id: 'coup_lance', name: 'Coup de lance', desc: '', cost: 0, target: 'enemy', kind: 'phys', power: 1.4 },
+  vague: { id: 'vague', name: 'Vague froide', desc: '', cost: 0, target: 'allEnemies', kind: 'mag', power: 0.6, element: 'givre', status: { id: 'gel', chance: 0.08 } },
+  etreinte: { id: 'etreinte', name: 'Étreinte noyée', desc: '', cost: 0, target: 'enemy', kind: 'mag', power: 1.2, element: 'brume', status: { id: 'sommeil', chance: 0.2 } },
+  maree_haute: { id: 'maree_haute', name: 'Marée haute', desc: '', cost: 0, target: 'self', kind: 'buff', status: { id: 'def_up', chance: 1 } },
+  ancre: { id: 'ancre', name: 'Coup d’ancre', desc: '', cost: 0, target: 'allEnemies', kind: 'phys', power: 0.8, status: { id: 'sonne', chance: 0.15 } },
+  cristallise: { id: 'cristallise', name: 'Cristallisation', desc: '', cost: 0, target: 'self', kind: 'heal', selfHeal: 0.1 },
+  souffle_abime: { id: 'souffle_abime', name: 'Souffle de l’abîme', desc: '', cost: 0, target: 'allEnemies', kind: 'mag', power: 0.75, element: 'brume' },
+  fil_brume: { id: 'fil_brume', name: 'Fil de brume', desc: '', cost: 0, target: 'enemy', kind: 'phys', power: 1.4, status: { id: 'saignement', chance: 0.35 } },
+  reconstitue: { id: 'reconstitue', name: 'La brume se referme', desc: '', cost: 0, target: 'self', kind: 'heal', selfHeal: 0.07 },
 };
 
 export interface ItemDef {
@@ -99,6 +119,8 @@ export interface ItemDef {
   name: string;
   desc: string;
   price: number;
+  /** Objet de quête : ni utilisable ni vendable. */
+  key?: boolean;
   target: TargetKind;
   heal?: number;
   /** Lueur rendue. */
@@ -115,4 +137,10 @@ export const ITEMS: Record<string, ItemDef> = {
   braise_flacon: { id: 'braise_flacon', name: 'Braise en flacon', desc: 'Inflige 45 dégâts de braise.', price: 40, target: 'enemy', damage: { power: 45, element: 'braise' } },
   eau_vive: { id: 'eau_vive', name: 'Eau vive', desc: 'Rend 25 points de Lueur.', price: 60, target: 'ally', mp: 25 },
   grande_rosee: { id: 'grande_rosee', name: 'Grande rosée', desc: 'Rend 150 PV.', price: 70, target: 'ally', heal: 150 },
+  elixir: { id: 'elixir', name: 'Élixir de lanterne', desc: 'Rend tous les PV et la Lueur.', price: 300, target: 'ally', heal: 9999, mp: 999 },
+  // Objets de quête
+  toupie: { id: 'toupie', name: 'Toupie de Pipo', desc: 'Une toupie en bois peint, un peu ébréchée.', price: 0, target: 'self', key: true },
+  herbe_lune: { id: 'herbe_lune', name: 'Herbe de lune', desc: 'Pousse dans les marais, luit faiblement la nuit.', price: 0, target: 'self', key: true },
+  roue: { id: 'roue', name: 'Roue de carriole', desc: 'Une roue cerclée de fer. Orrin la cherche.', price: 0, target: 'self', key: true },
+  huile: { id: 'huile', name: 'Huile de phare', desc: 'Une jarre d’huile claire, scellée à la cire.', price: 0, target: 'self', key: true },
 };

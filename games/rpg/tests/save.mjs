@@ -24,6 +24,7 @@ console.log('titre sans sauvegarde — désactivés :', titleItems);
 if (!titleItems[1] || !titleItems[2]) fail('Continuer/Charger devraient être grisés sans sauvegarde');
 await key('Enter');
 await p.waitForFunction(() => window.__rpg.game.top.id === 'world');
+await p.evaluate(() => { for (const id of ['sarn', 'ilore', 'vesperin']) window.__rpg.party.recruit(id); window.__rpg.setFlags({ quete_lanternes: true }); });
 await p.waitForTimeout(900);
 
 // 1) État de partie particulier
@@ -49,7 +50,7 @@ await p.screenshot({ path: `${out}/save-auto.png` });
 // 3) Sauvegarde manuelle dans l'emplacement 1 depuis le menu du groupe
 await p.evaluate(() => { const w = window.__rpg.game.top; w.x = w.prevX = 8 * 32 + 16; w.y = w.prevY = 22 * 32 + 28; w.cam.snap(w.x, w.y); w.safe = 99; });
 await key('Tab');
-await p.evaluate(() => { window.__rpg.game.top.root.index = 5; });
+await p.evaluate(() => { const r = window.__rpg.game.top.root; r.index = r.items.findIndex((x) => x.label === 'Sauvegarder'); });
 await key('Enter');
 if ((await top()) !== 'savemenu') fail('le menu de sauvegarde ne s’ouvre pas');
 await key('Enter'); // emplacement 1

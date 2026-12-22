@@ -20,10 +20,14 @@ export const Ter = {
   Wall: 8,
   Rug: 9,
   Void: 10,
+  Mud: 11,
+  Cave: 12,
+  Tiles: 13,
+  Marble: 14,
 } as const;
 
 /** Terrains d'intérieur : bords nets, pas de déformation. */
-const indoor = (t: number) => t >= Ter.Wood;
+const indoor = (t: number) => t >= Ter.Wood && t !== Ter.Mud;
 export type TerrainId = (typeof Ter)[keyof typeof Ter];
 
 export interface Shadow {
@@ -41,6 +45,8 @@ export interface GroundSource {
   /** Tuile occupée par un objet (pas de décor au sol). */
   occupied(tx: number, ty: number): boolean;
   shadowsIn(x0: number, y0: number, x1: number, y1: number): Shadow[];
+  /** Thème des murs d'intérieur : maison, grotte, tour, sanctuaire. */
+  theme?: string;
 }
 
 export const CHUNK = 256; // 8×8 tuiles
@@ -60,6 +66,19 @@ const R = {
   panel: ramp('#7a4f30', 4, 0.4),
   rug: ramp('#8e2f3c', 4, 0.36),
   rugGold: ramp('#d8a63a', 3, 0.3),
+  mud: ramp('#6a6a3c', 5, 0.4),
+  puddle: ramp('#3f5a52', 3, 0.3),
+  cave: ramp('#5e5048', 5, 0.42),
+  tiles: ramp('#6f8a8c', 5, 0.42),
+  marble: ramp('#d8d0e4', 5, 0.3),
+};
+
+/** Palettes des murs selon le thème. */
+const WALLS: Record<string, { top: RGB[]; face: RGB[]; trim: RGB[] }> = {
+  maison: { top: R.wallTop, face: R.plaster, trim: R.panel },
+  grotte: { top: ramp('#2e2622', 3, 0.3), face: ramp('#6e6052', 5, 0.42), trim: ramp('#4a3f36', 4, 0.4) },
+  tour: { top: ramp('#1e2c34', 3, 0.3), face: ramp('#4f6e70', 5, 0.42), trim: ramp('#3b5a3a', 4, 0.4) },
+  sanctuaire: { top: ramp('#2a2040', 3, 0.3), face: ramp('#cfc6dc', 5, 0.3), trim: ramp('#c9a24a', 4, 0.4) },
 };
 
 /** Terrain « visuel » : le pré fleuri est de l'herbe. */
@@ -150,10 +169,20 @@ export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): 
             c = R.sand[ditherIndex(v, 5, wx, wy)];
             break;
           }
+          case Ter.Mud: {
+            const v = fbm(wx * 0.05, wy * 0.05, seed + 91, 2) * 0.6 + vnoise(wx * 0.3, wy * 0.3, seed + 93) * 0.25;
+            const pud = fbm(wx * 0.025, wy * 0.025, seed + 95, 2);
+            c = pud > 0.62 ? R.puddle[ditherIndex((pud - 0.62) * 4 + (hash2(wx, wy, 97) < 0.03 ? 0.6 : 0), 3, wx, wy)] : R.mud[ditherIndex(v, 5, wx, wy)];
+            if (nearWater) c = R.bank[ditherIndex(v, 3, wx, wy)];
+            break;
+          }
           case Ter.Wood:
           case Ter.Wall:
           case Ter.Rug:
           case Ter.Void:
+          case Ter.Cave:
+          case Ter.Tiles:
+          case Ter.Marble:
             c = indoorPixel(src, t, wx, wy, seed);
             break;
           case Ter.Stone:
@@ -217,28 +246,65 @@ function indoorPixel(src: GroundSource, t: number, wx: number, wy: number, seed:
   const at = (dx: number, dy: number) => src.terrainAt(tx + dx, ty + dy);
   if (t === Ter.Void) return [7, 6, 13];
   if (t === Ter.Wall) {
+    const th = src.theme ?? 'maison';
+    const P = WALLS[th] ?? WALLS.maison;
     const below = at(0, 1);
     if (below !== Ter.Wall && below !== Ter.Void) {
-      // façade : corniche, enduit, lambris, plinthe
-      if (ly < 2) return R.panel[ly === 0 ? 3 : 1];
-      if (ly < 17) {
-        const v = 0.6 + (vnoise(wx * 0.4, wy * 0.4, seed + 81) - 0.5) * 0.2 - (ly < 5 ? 0.15 : 0);
-        return R.plaster[ditherIndex(v, 4, wx, wy)];
+      if (th === 'maison') {
+        // façade : corniche, enduit, lambris, plinthe
+        if (ly < 2) return R.panel[ly === 0 ? 3 : 1];
+        if (ly < 17) {
+          const v = 0.6 + (vnoise(wx * 0.4, wy * 0.4, seed + 81) - 0.5) * 0.2 - (ly < 5 ? 0.15 : 0);
+          return R.plaster[ditherIndex(v, 4, wx, wy)];
+        }
+        if (ly === 17) return R.panel[3];
+        if (ly >= TILE - 2) return R.panel[0];
+        const px = wx % 16;
+        let v = 0.5 + (px === 0 ? -0.4 : px === 1 ? 0.3 : 0) + (vnoise(wx * 0.15, wy * 0.6, seed + 83) - 0.5) * 0.2;
+        if (ly === 18) v += 0.2;
+        return R.panel[ditherIndex(v, 4, wx, wy)];
       }
-      if (ly === 17) return R.panel[3];
-      if (ly >= TILE - 2) return R.panel[0];
-      const px = (wx % 16);
-      let v = 0.5 + (px === 0 ? -0.4 : px === 1 ? 0.3 : 0) + (vnoise(wx * 0.15, wy * 0.6, seed + 83) - 0.5) * 0.2;
-      if (ly === 18) v += 0.2;
-      return R.panel[ditherIndex(v, 4, wx, wy)];
+      if (th === 'grotte') {
+        // roche brute : facettes, fissures, ombre au pied
+        const f = vnoise(wx * 0.18, wy * 0.12, seed + 71);
+        let v = 0.35 + f * 0.5 - (ly / TILE) * 0.25 + (ly < 3 ? 0.2 : 0);
+        if (Math.abs(vnoise(wx * 0.09, wy * 0.3, seed + 73) - 0.5) < 0.03) v -= 0.35;
+        return P.face[ditherIndex(v, 5, wx, wy)];
+      }
+      // tour et sanctuaire : blocs appareillés
+      const row = Math.floor(ly / 8);
+      const bx = (wx + (row % 2) * 8) % 16;
+      let v = 0.55 + (hash2(Math.floor((wx + (row % 2) * 8) / 16), Math.floor(wy / 8), seed + 75) - 0.5) * 0.25;
+      if (ly % 8 === 0 || bx === 0) v -= 0.35;
+      else if (ly % 8 === 1 || bx === 1) v += 0.15;
+      if (th === 'tour' && ly > TILE - 9 && hash2(wx, wy >> 1, seed + 77) < 0.5) return P.trim[ditherIndex(v, 4, wx, wy)]; // mousse
+      if (th === 'sanctuaire' && (ly === 2 || ly === 3)) return P.trim[ly === 2 ? 3 : 1]; // liseré doré
+      return P.face[ditherIndex(v, 5, wx, wy)];
     }
     // dessus du mur
     const v = 0.5 + (hash2(wx >> 2, wy >> 2, seed + 85) - 0.5) * 0.3;
     const edgeBelow = ly >= TILE - 2 && below !== Ter.Wall;
-    return edgeBelow ? R.wallTop[2] : R.wallTop[ditherIndex(v, 3, wx, wy)];
+    return edgeBelow ? P.top[2] : P.top[ditherIndex(v, 3, wx, wy)];
   }
   let c: RGB;
-  if (t === Ter.Rug) {
+  if (t === Ter.Cave) {
+    let v = 0.45 + fbm(wx * 0.06, wy * 0.06, seed + 61, 2) * 0.35 + (vnoise(wx * 0.4, wy * 0.4, seed + 63) - 0.5) * 0.15;
+    if (hash2(wx, wy, seed + 65) < 0.015) v += 0.35;
+    if (hash2(wx, wy - 1, seed + 65) < 0.015) v -= 0.3;
+    c = R.cave[ditherIndex(v, 5, wx, wy)];
+  } else if (t === Ter.Tiles || t === Ter.Marble) {
+    const P2 = t === Ter.Tiles ? R.tiles : R.marble;
+    const lx16 = wx % 16;
+    const ly16 = wy % 16;
+    let v = 0.55 + (hash2(wx >> 4, wy >> 4, seed + 67) - 0.5) * 0.2;
+    if (t === Ter.Marble) {
+      v += ((wx >> 4) + (wy >> 4)) % 2 ? -0.08 : 0.05;
+      if (Math.abs(vnoise(wx * 0.12, wy * 0.05, seed + 69) - 0.5) < 0.02) v -= 0.3; // veines
+    } else v += (vnoise(wx * 0.3, wy * 0.3, seed + 70) - 0.5) * 0.2;
+    if (lx16 === 0 || ly16 === 0) v -= 0.35;
+    else if (lx16 === 1 || ly16 === 1) v += 0.15;
+    c = P2[ditherIndex(v, 5, wx, wy)];
+  } else if (t === Ter.Rug) {
     // bordure dorée là où le tapis touche autre chose
     const border = (dx: number, dy: number, d: number) => at(dx, dy) !== Ter.Rug && d < 4;
     const b = border(-1, 0, lx) || border(1, 0, TILE - 1 - lx) || border(0, -1, ly) || border(0, 1, TILE - 1 - ly);

@@ -5,9 +5,10 @@ import type { BackdropKind } from '../gfx/backdrop';
 import type { Ambient, Light } from '../gfx/light';
 import type { FoeDef } from './foe';
 import {
-  barrel, bed, bookshelf, bush, crate, doorway, fence, greatLantern, hearth, house, type HouseStyle, oak, pine, plant,
-  rock, sign, type Sprite, stool, table, well,
+  barrel, bed, blocker, boat, bookshelf, brazier, bush, chest, crate, crystal, doorway, fence, greatLantern, hearth, house,
+  type HouseStyle, lever, oak, pillar, pine, plant, reeds, rock, sign, type Sprite, stool, table, well,
 } from '../gfx/objects';
+import { check, type Cond } from '../game/flags';
 import { hash2 } from '../gfx/pixel';
 import { CHUNK, type GroundSource, renderGroundChunk, type Shadow, Ter } from '../gfx/terrain';
 
@@ -17,12 +18,15 @@ import { CHUNK, type GroundSource, renderGroundChunk, type Shadow, Ter } from '.
  *
  * Terrain : `~` eau · `s` sable · `.` herbe · `:` chemin · `#` pavés · `f` sous-bois ·
  *   `F` forêt dense (arbres auto, infranchissable) · `m` pré fleuri ·
- *   `,` parquet · `X` mur · `u` tapis · `v` vide.
+ *   `,` parquet · `X` mur · `u` tapis · `v` vide · `w` vase · `a` sol de grotte ·
+ *   `i` dalles · `l` marbre.
  * Objets : `T` chêne · `P` pin · `b` buisson · `r`/`R` rocher · `L` Lanterne · `W` puits ·
  *   `n` panneau · `=` clôture · `x` caisse · `o` tonneau · `S` bibliothèque · `h` âtre ·
  *   `B` lit (2 tuiles de haut) · `t` table · `c` tabouret · `p` plante · `_` porte de sortie ·
  *   `A`–`E` maisons (coin haut-gauche, si déclarées) · `1`–`9` PNJ · `@` départ ·
- *   ennemis : les lettres déclarées dans `foes` (par convention `e g j k q Z`).
+ *   ennemis : les lettres déclarées dans `foes` (par convention `e g j k q Z`) ·
+ *   `$` coffre · `Q` levier · `I` pilier · `y` cristal · `%` brasero · `z` roseaux · `O` barque ·
+ *   obstacles : les lettres déclarées dans `blockers` (grille, brume, éboulis).
  */
 
 export interface HouseDef extends HouseStyle {
@@ -40,6 +44,37 @@ export interface NpcDef {
   radius?: number;
   speed?: number;
   facing?: Dir;
+  /** Présent seulement si la condition est vraie. */
+  if?: Cond;
+}
+
+export interface ChestDef {
+  item?: string;
+  n?: number;
+  gold?: number;
+}
+
+export interface LanternDef {
+  /** Nom affiché dans le menu de voyage. */
+  name: string;
+  /** Drapeau « allumée » ; absent = Lanterne-repos toujours active (village). */
+  flag?: string;
+  /** Condition pour pouvoir l'allumer (boss vaincu…). */
+  requires?: Cond;
+  /** Point d'arrivée quand on voyage jusqu'ici. */
+  spawn: string;
+  /** Lanterne-repos même éteinte (celle du village). */
+  always?: boolean;
+  /** Dialogue joué juste après l'avoir allumée. */
+  story?: string;
+}
+
+export interface BlockerDef {
+  kind: 'grille' | 'brume' | 'eboulis';
+  /** L'obstacle disparaît quand ce drapeau est vrai. */
+  flag: string;
+  /** Réplique quand on s'y heurte. */
+  text: string;
 }
 
 export interface ExitDef {
@@ -52,6 +87,9 @@ export interface ExitDef {
   spawn: string;
   /** Direction de marche requise (évite les sorties accidentelles). */
   dir?: Dir;
+  /** Sortie ouverte seulement si la condition est vraie ; sinon dialogue `deny`. */
+  if?: Cond;
+  deny?: string;
 }
 
 export interface SpawnDef {
@@ -79,6 +117,15 @@ export interface MapDef {
   battleBg?: BackdropKind;
   /** Contexte musical (voir src/audio/songs.ts). */
   music?: string;
+  /** Thème des murs (maison, grotte, tour, sanctuaire). */
+  theme?: string;
+  chests?: Record<string, ChestDef>;
+  levers?: Record<string, { flag: string }>;
+  blockers?: Record<string, BlockerDef>;
+  lanterns?: Record<string, LanternDef>;
+  /** Couleur des piliers et cristaux. */
+  stoneColor?: string;
+  crystalColor?: string;
   ambient: Ambient;
   fog: number;
   clouds: number;
@@ -97,6 +144,20 @@ export interface WorldObject {
   iy?: number;
   /** Flammes animées (âtre) : position relative au pied. */
   fire?: { dx: number; dy: number };
+  /** Objet dont l'état dépend des drapeaux (voir `refresh`). */
+  dyn?: {
+    kind: 'chest' | 'lever' | 'blocker' | 'lantern';
+    key: string;
+    tx: number;
+    ty: number;
+    chest?: ChestDef;
+    flag?: string;
+    blocker?: BlockerDef;
+    lantern?: LanternDef;
+  };
+  hidden?: boolean;
+  /** Lumière liée (Lanterne allumée). */
+  light?: Light;
 }
 
 export interface NpcSpawn {
@@ -114,11 +175,13 @@ export interface Exit {
   to: string;
   spawn: string;
   dir?: Dir;
+  if?: Cond;
+  deny?: string;
 }
 
 const TERRAIN: Record<string, number> = {
   '~': Ter.Water, s: Ter.Sand, '.': Ter.Grass, ':': Ter.Dirt, '#': Ter.Stone, f: Ter.Forest, F: Ter.Forest, m: Ter.Meadow,
-  ',': Ter.Wood, X: Ter.Wall, u: Ter.Rug, v: Ter.Void,
+  ',': Ter.Wood, X: Ter.Wall, u: Ter.Rug, v: Ter.Void, w: Ter.Mud, a: Ter.Cave, i: Ter.Tiles, l: Ter.Marble,
 };
 
 /** Objets posés sur un terrain déterminé (sinon : vote des voisins). */
@@ -128,6 +191,9 @@ export class WorldMap implements GroundSource {
   readonly cols: number;
   readonly rows: number;
   readonly seed: number;
+  readonly theme?: string;
+  /** La carte contient de l'eau (dessinée sous le sol, même en intérieur). */
+  hasWater = false;
   readonly terrain: Uint8Array;
   readonly solid: Uint8Array;
   private occ: Uint8Array;
@@ -137,6 +203,8 @@ export class WorldMap implements GroundSource {
   readonly lights: Light[] = [];
   readonly shadows: Shadow[] = [];
   readonly exits: Exit[] = [];
+  /** Objets dont l'état dépend des drapeaux. */
+  readonly dyns: WorldObject[] = [];
   readonly spawns = new Map<string, SpawnDef & { px: number; py: number }>();
   private outside: number;
   private chunks = new Map<string, HTMLCanvasElement>();
@@ -146,6 +214,7 @@ export class WorldMap implements GroundSource {
     this.rows = rows.length;
     this.cols = rows[0].length;
     this.seed = def.seed;
+    this.theme = def.theme;
     this.outside = def.indoor ? Ter.Void : Ter.Forest;
     const n = this.cols * this.rows;
     this.terrain = new Uint8Array(n);
@@ -172,6 +241,7 @@ export class WorldMap implements GroundSource {
           if (t === Ter.Water) t = Ter.Sand;
         }
         this.terrain[y * this.cols + x] = t;
+        if (t === Ter.Water) this.hasWater = true;
         if (t === Ter.Water || t === Ter.Wall || t === Ter.Void) this.solid[y * this.cols + x] = 1;
       }
 
@@ -199,6 +269,13 @@ export class WorldMap implements GroundSource {
         const npc = npcs[c];
         if (npc) {
           this.npcs.push({ def: npc, x: cx(x), y: foot(y) });
+          continue;
+        }
+        const bl = def.blockers?.[c];
+        if (bl) {
+          const o = this.add(blocker(bl.kind), cx(x), foot(y), bl.kind === 'brume');
+          o.dyn = { kind: 'blocker', key: `${x},${y}`, tx: x, ty: y, flag: bl.flag, blocker: bl };
+          this.dyns.push(o);
           continue;
         }
         switch (c) {
@@ -238,12 +315,57 @@ export class WorldMap implements GroundSource {
             block(x + 1, y);
             break;
           case 'L': {
+            const key = `${x},${y}`;
+            const ld: LanternDef = def.lanterns?.[key] ?? { name: def.name, spawn: 'lantern' };
             const o = this.add(greatLantern(false), cx(x), foot(y), true, { rx: 13, ry: 4 });
-            o.interact = DIALOGUES.lanterne;
-            this.lights.push({ x: cx(x), y: foot(y) - 55, r: 36, color: '#ff8a3c', glow: 0.5, flicker: 0.5, seed: x * 7 + y });
+            o.dyn = { kind: 'lantern', key, tx: x, ty: y, flag: ld.flag, lantern: ld };
+            o.light = { x: cx(x), y: foot(y) - 55, r: 36, color: '#ff8a3c', glow: 0.5, flicker: 0.5, seed: x * 7 + y };
+            this.lights.push(o.light);
+            this.spawnAt(ld.spawn, x, y + 1, 'up');
+            this.dyns.push(o);
             block();
             break;
           }
+          case '$': {
+            const key = `${x},${y}`;
+            const o = this.add(chest(false), cx(x), foot(y), false, { rx: 12, ry: 3 });
+            o.dyn = { kind: 'chest', key, tx: x, ty: y, flag: `coffre:${def.id}:${key}`, chest: def.chests?.[key] ?? { gold: 20 } };
+            this.dyns.push(o);
+            block();
+            break;
+          }
+          case 'Q': {
+            const key = `${x},${y}`;
+            const o = this.add(lever(false), cx(x), foot(y), false, { rx: 8, ry: 3 });
+            o.dyn = { kind: 'lever', key, tx: x, ty: y, flag: def.levers?.[key]?.flag ?? `levier:${def.id}:${key}` };
+            this.dyns.push(o);
+            block();
+            break;
+          }
+          case 'I':
+            this.add(pillar(def.stoneColor ?? '#a8a4b4'), cx(x), foot(y) + 2, true, { rx: 12, ry: 4 });
+            block();
+            break;
+          case 'y':
+            this.add(crystal(def.crystalColor ?? '#8fd0ff', v % 2), cx(x), foot(y), false, { rx: 10, ry: 3 });
+            this.lights.push({ x: cx(x), y: foot(y) - 14, r: 34, color: def.crystalColor ?? '#8fd0ff', glow: 0.45, flicker: 0.05, seed: x + y });
+            block();
+            break;
+          case '%': {
+            const o = this.add(brazier(), cx(x), foot(y), false, { rx: 9, ry: 3 });
+            o.fire = { dx: -8, dy: -36 };
+            this.lights.push({ x: cx(x), y: foot(y) - 28, r: 70, color: '#ff8a3c', glow: 0.6, flicker: 0.3, seed: x * 5 + y });
+            block();
+            break;
+          }
+          case 'z':
+            this.add(reeds(v % 3), cx(x) + (hash2(x, y, 3) - 0.5) * 10, foot(y), false);
+            break;
+          case 'O':
+            this.add(boat(), cx(x) + TILE / 2, foot(y), false);
+            block();
+            block(x + 1, y);
+            break;
           case 'W': {
             const o = this.add(well(), cx(x), foot(y), true, { rx: 20, ry: 6 });
             o.interact = DIALOGUES.puits;
@@ -313,7 +435,40 @@ export class WorldMap implements GroundSource {
       }
 
     for (const e of def.exits ?? []) this.exits.push({ ...e, x: e.x * TILE, y: e.y * TILE, w: e.w * TILE, h: e.h * TILE });
+    this.refresh();
     for (const [k, s] of Object.entries(def.spawns ?? {})) this.spawnAt(k, s.x, s.y, s.facing);
+  }
+
+  /** Met à jour coffres, leviers, obstacles et Lanternes selon les drapeaux. */
+  refresh(): void {
+    for (const o of this.dyns) {
+      const d = o.dyn!;
+      const idx = d.ty * this.cols + d.tx;
+      switch (d.kind) {
+        case 'chest':
+          o.sprite = chest(check(d.flag));
+          break;
+        case 'lever':
+          o.sprite = lever(check(d.flag));
+          break;
+        case 'blocker': {
+          const open = check(d.flag);
+          o.hidden = open;
+          this.solid[idx] = open ? 0 : 1;
+          break;
+        }
+        case 'lantern': {
+          const lit = !!d.flag && check(d.flag);
+          o.sprite = greatLantern(lit);
+          if (o.light) {
+            o.light.r = lit ? 90 : 36;
+            o.light.glow = lit ? 0.9 : 0.5;
+            o.light.color = lit ? '#ffc46a' : '#ff8a3c';
+          }
+          break;
+        }
+      }
+    }
   }
 
   private spawnAt(name: string, tx: number, ty: number, facing: Dir): void {

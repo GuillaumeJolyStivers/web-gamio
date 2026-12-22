@@ -689,3 +689,183 @@ export function doorway(): Sprite {
     return { c: p.toCanvas(), ax: 16, ay: 33 };
   });
 }
+
+// ---------------------------------------------------------------- Donjons et contenu (étape 8)
+
+/** Coffre en bois cerclé de fer, fermé ou ouvert. */
+export function chest(open: boolean): Sprite {
+  return cached(`chest${open}`, () => {
+    const W = 28;
+    const H = 26;
+    const p = new Painter(W, H);
+    const WD = ramp('#8a5a30', 5, 0.42);
+    const IR = ramp('#c9a24a', 4, 0.42);
+    // caisse
+    for (let y = 11; y < 24; y++)
+      for (let x = 2; x < 26; x++) {
+        let v = 0.55 - (x - 2) / 24 * 0.25 + ((x - 2) % 6 === 0 ? -0.2 : 0);
+        if (y === 23) v -= 0.3;
+        p.set(x, y, WD[ditherIndex(v, 5, x, y)]);
+      }
+    if (open) {
+      // intérieur sombre et couvercle relevé
+      p.rect(4, 9, 20, 4, [30, 18, 14]);
+      for (let y = 1; y < 9; y++) for (let x = 3; x < 25; x++) p.set(x, y, WD[ditherIndex(0.35 + (y - 1) / 8 * 0.3, 5, x, y)]);
+      p.rect(3, 1, 22, 1, WD[4]);
+    } else {
+      for (let y = 4; y < 12; y++)
+        for (let x = 2; x < 26; x++) {
+          const k = (y - 4) / 8;
+          const v = 0.8 - k * 0.3 - (x - 2) / 24 * 0.2;
+          if (y === 4 && (x < 4 || x > 23)) continue;
+          p.set(x, y, WD[ditherIndex(v, 5, x, y)]);
+        }
+      p.rect(12, 10, 4, 5, IR[2]); // serrure
+      p.set(13, 12, [30, 20, 10]);
+    }
+    for (const x of [5, 21]) for (let y = open ? 11 : 4; y < 24; y++) p.set(x, y, IR[y % 3 === 0 ? 3 : 1]);
+    p.rect(2, 11, 24, 1, IR[2]);
+    p.outline(0.42);
+    return { c: p.toCanvas(), ax: 14, ay: 23 };
+  });
+}
+
+/** Levier mural (relevé / abaissé). */
+export function lever(on: boolean): Sprite {
+  return cached(`lever${on}`, () => {
+    const p = new Painter(22, 30);
+    const ST = ramp('#7c7888', 4, 0.42);
+    const WD = ramp('#7a4f30', 3, 0.4);
+    p.shadedColumn(5, 16, 12, 12, ST, { tex: 0.15 });
+    p.rect(5, 16, 12, 2, ST[3]);
+    // manche
+    const tipX = on ? 18 : 4;
+    p.line(11, 18, tipX, 4, WD[1]);
+    p.line(12, 18, tipX + 1, 4, WD[2]);
+    p.shadedEllipse(tipX + 0.5, 4, 3, 3, ramp(on ? '#8ef0b0' : '#ff6b7a', 3, 0.3), { bias: 0.15 });
+    p.outline(0.45);
+    return { c: p.toCanvas(), ax: 11, ay: 28 };
+  });
+}
+
+/** Obstacle : grille de fer, mur de brume dense ou éboulis. */
+export function blocker(kind: 'grille' | 'brume' | 'eboulis'): Sprite {
+  return cached(`block${kind}`, () => {
+    const W = TILE;
+    const H = kind === 'grille' ? 44 : 40;
+    const p = new Painter(W, H);
+    if (kind === 'grille') {
+      const IR = ramp('#5a5e70', 4, 0.45);
+      for (let x = 3; x < W; x += 6) p.shadedColumn(x, 4, 3, H - 6, IR, { bias: 0.1 });
+      for (const y of [8, 22, 36]) p.rect(1, y, W - 2, 3, IR[2]);
+      for (let x = 3; x < W; x += 6) p.polygon([[x, 4], [x + 3, 4], [x + 1.5, 0]], IR[3]);
+    } else if (kind === 'eboulis') {
+      const S = ramp('#8a847a', 5, 0.44);
+      for (let k = 0; k < 7; k++) {
+        const x = 5 + (k * 9) % 24;
+        const y = 16 + ((k * 7) % 3) * 7;
+        p.shadedEllipse(x, y, 6 + (k % 3), 5 + (k % 2), S, { tex: 0.2, seed: k });
+      }
+    } else {
+      // brume dense : nappe tramée claire
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const v = vnoiseLite(x * 3, y * 2) * 0.6 + (1 - Math.abs(y - H * 0.55) / (H * 0.55)) * 0.6;
+          if (v < 0.45 || bayer(x, y) > v) continue;
+          p.set(x, y, mix([200, 210, 245], [150, 160, 210], 1 - v), 210);
+        }
+      return { c: p.toCanvas(), ax: TILE / 2, ay: H - 4 };
+    }
+    p.outline(0.42);
+    return { c: p.toCanvas(), ax: TILE / 2, ay: H - 4 };
+  });
+}
+
+export function pillar(color: string): Sprite {
+  return cached(`pillar${color}`, () => {
+    const p = new Painter(24, 70);
+    const S = ramp(color, 5, 0.42);
+    p.shadedColumn(2, 60, 20, 8, S, { bias: 0.05 });
+    p.shadedColumn(5, 10, 14, 50, S, { tex: 0.12 });
+    for (let x = 7; x < 18; x += 3) for (let y = 12; y < 58; y++) if (x % 2) p.set(x, y, S[1]);
+    p.shadedColumn(1, 4, 22, 7, S, { bias: 0.1 });
+    p.rect(1, 4, 22, 1, S[4]);
+    p.outline(0.4);
+    return { c: p.toCanvas(), ax: 12, ay: 67 };
+  });
+}
+
+export function crystal(color: string, variant = 0): Sprite {
+  return cached(`crystal${color}${variant}`, () => {
+    const p = new Painter(26, 34);
+    const C = ramp(color, 5, 0.46);
+    const shards: Array<[number, number, number]> = [
+      [13, 30, 22],
+      [7, 30, 14],
+      [19, 30, 16 + variant * 3],
+    ];
+    for (const [cx, base, hgt] of shards) {
+      for (let y = base - hgt; y < base; y++) {
+        const k = (y - (base - hgt)) / hgt;
+        const hw = 1 + k * 3.5;
+        for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x++) {
+          const v = 0.95 - (x - (cx - hw)) / (hw * 2) * 0.6 - k * 0.2;
+          p.set(x, y, C[Math.max(0, Math.min(4, Math.floor(v * 5)))]);
+        }
+      }
+      p.set(cx - 1, base - hgt + 3, [255, 255, 255]);
+    }
+    p.outline(0.4);
+    return { c: p.toCanvas(), ax: 13, ay: 31 };
+  });
+}
+
+/** Brasero de pierre (les flammes sont animées à part, comme l'âtre). */
+export function brazier(): Sprite {
+  return cached('brazier', () => {
+    const p = new Painter(24, 30);
+    const S = ramp('#6a6672', 4, 0.42);
+    p.shadedColumn(9, 14, 6, 14, S);
+    p.polygon([[2, 8], [22, 8], [18, 16], [6, 16]], S[2]);
+    p.rect(2, 8, 20, 2, S[3]);
+    p.rect(5, 6, 14, 3, [60, 24, 14]);
+    p.outline(0.42);
+    return { c: p.toCanvas(), ax: 12, ay: 28 };
+  });
+}
+
+export function reeds(variant = 0): Sprite {
+  return cached(`reeds${variant}`, () => {
+    const p = new Painter(18, 28);
+    const G = ramp('#7a8a3a', 4, 0.42);
+    const B = ramp('#6a4a2a', 3, 0.4);
+    for (let k = 0; k < 6; k++) {
+      const x0 = 3 + k * 2.4;
+      const lean = (hash2(k, variant) - 0.5) * 5;
+      const h = 14 + Math.floor(hash2(k, variant + 3) * 10);
+      for (let y = 0; y < h; y++) p.set(Math.round(x0 + (lean * y) / h), 27 - y, G[1 + (y > h * 0.6 ? 1 : 0)]);
+      if (k % 2 === 0) p.rect(Math.round(x0 + lean) - 1, 27 - h - 3, 2, 4, B[1]);
+    }
+    return { c: p.toCanvas(), ax: 9, ay: 27 };
+  });
+}
+
+/** Barque amarrée (décor du port). */
+export function boat(): Sprite {
+  return cached('boat', () => {
+    const p = new Painter(70, 30);
+    const WD = ramp('#7a5434', 5, 0.42);
+    for (let y = 8; y < 26; y++) {
+      const k = (y - 8) / 18;
+      const inset = Math.round(k * k * 14);
+      for (let x = 2 + inset; x < 68 - inset; x++) {
+        let v = 0.6 - k * 0.35 + ((y - 8) % 5 === 0 ? -0.15 : 0);
+        if (y < 12 && x > 6 + inset && x < 64 - inset) v = 0.2; // intérieur
+        p.set(x, y, WD[ditherIndex(v, 5, x, y)]);
+      }
+    }
+    p.rect(30, 10, 10, 2, WD[3]); // banc
+    p.outline(0.42);
+    return { c: p.toCanvas(), ax: 35, ay: 26 };
+  });
+}

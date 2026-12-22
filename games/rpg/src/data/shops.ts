@@ -26,9 +26,22 @@ export const SHOPS: Record<string, ShopDef> = {
       { id: 'grande_rosee' }, { id: 'eau_vive' },
       { id: 'plume_vent' }, { id: 'cloche_eveil' }, { id: 'larme_brume' }, { id: 'braise_scellee' },
       { id: 'harnois' },
-      // la vraie marchandise, une fois le cercle de pierres libéré
-      { id: 'lame_aube', if: 'gardien_vaincu' }, { id: 'crocs_brume', if: 'gardien_vaincu' },
-      { id: 'sceptre_aube', if: 'gardien_vaincu' }, { id: 'cristal_chant', if: 'gardien_vaincu' },
+      // la vraie marchandise, une fois la carriole réparée
+      { id: 'lame_aube', if: 'orrin_roue' }, { id: 'crocs_brume', if: 'orrin_roue' },
+      { id: 'sceptre_aube', if: 'orrin_roue' }, { id: 'cristal_chant', if: 'orrin_roue' },
+    ],
+  },
+  pilotis: {
+    name: 'Le comptoir de Margolle',
+    keeper: 'margolle',
+    stock: [{ id: 'rosee' }, { id: 'grande_rosee' }, { id: 'sel_clair' }, { id: 'eau_vive' }, { id: 'meche' }, { id: 'braise_flacon' }],
+  },
+  sel: {
+    name: 'Échoppe du Sel',
+    keeper: 'salome',
+    stock: [
+      { id: 'grande_rosee' }, { id: 'eau_vive' }, { id: 'meche' }, { id: 'sel_clair' }, { id: 'elixir' },
+      { id: 'conque_chant' }, { id: 'cuirasse_sel' }, { id: 'manteau_ecume' }, { id: 'voile_nacre' }, { id: 'coeur_lanterne' },
     ],
   },
 };

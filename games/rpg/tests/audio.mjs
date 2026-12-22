@@ -65,6 +65,7 @@ console.log('titre →', await playing());
 if ((await playing()) !== 'titre') fail('pas de musique au titre');
 await p.keyboard.press('Enter');
 await p.waitForFunction(() => window.__rpg.game.top.id === 'world');
+await p.evaluate(() => { for (const id of ['sarn', 'ilore', 'vesperin']) window.__rpg.party.recruit(id); window.__rpg.setFlags({ quete_lanternes: true }); });
 await p.waitForTimeout(1200);
 console.log('village →', await playing());
 if ((await playing()) !== 'village') fail('pas de musique au village');
@@ -99,6 +100,7 @@ if (midiFile) {
   if ((await p.evaluate(() => window.__rpg.game.top.id)) !== 'musicoptions') fail('écran Musiques absent');
   await p.evaluate(() => { window.__rpg.game.top.menu.index = 2; }); // Lisière
   await p.keyboard.press('Enter');
+  await p.waitForTimeout(250);
   await p.evaluate(() => { window.__rpg.game.top.sub.index = 1; }); // Importer
   const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press('Enter')]);
   await chooser.setFiles(midiFile);

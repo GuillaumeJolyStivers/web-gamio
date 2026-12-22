@@ -2,6 +2,7 @@ import { audio } from '../core/audio';
 import { State, type Ctx } from '../core/state';
 import { EQUIP_SLOTS, EQUIPMENT, type EquipSlot, SLOT_NAMES, canEquip, slotOf } from '../data/equipment';
 import { PASSIVES } from '../data/passives';
+import { questLog } from '../data/quests';
 import { ITEMS, SKILLS } from '../data/skills';
 import type { TreeNode } from '../data/trees';
 import { type Hero, party, STAT_NAMES, xpForLevel } from '../game/party';
@@ -12,7 +13,7 @@ import type { Position } from '../game/save';
 import { SaveMenuState } from './savemenu';
 import { fmtStat, heroCard, heroTabs, type Rect, statDiff } from '../ui/widgets';
 
-type Section = 'root' | 'status' | 'items' | 'useOn' | 'equip' | 'equipPick' | 'tree' | 'passives';
+type Section = 'root' | 'status' | 'items' | 'useOn' | 'equip' | 'equipPick' | 'tree' | 'passives' | 'quests';
 
 /**
  * Menu du groupe (Tab / M / bouton ≡) : état des héros, objets, équipement avec
@@ -42,6 +43,7 @@ export class PartyMenuState extends State {
       { label: 'Équipement', onSelect: () => this.go('equip') },
       { label: 'Compétences', onSelect: () => this.go('tree') },
       { label: 'Passifs', onSelect: () => this.go('passives') },
+      { label: 'Quêtes', onSelect: () => this.go('quests') },
       { label: 'Sauvegarder', onSelect: () => this.openSave() },
       { label: 'Fermer', onSelect: () => this.close() },
     ]);
@@ -104,6 +106,7 @@ export class PartyMenuState extends State {
         this.buildUseOn();
       },
     }));
+    for (const [id, n] of party.keyItems()) items.push({ label: `◆ ${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`, disabled: true });
     if (!items.length) items.push({ label: '(aucun objet)', disabled: true });
     this.sub = new Menu(this.c, items);
     this.sub.onCancel = () => this.back();
@@ -279,6 +282,20 @@ export class PartyMenuState extends State {
       case 'root':
         this.root.update(dt);
         break;
+      case 'quests':
+        if (inp.tap) {
+          // toucher : moitié haute / basse de l'écran pour faire défiler
+          this.questScroll = Math.max(0, this.questScroll + (inp.tap.y > this.c.display.h / 2 ? 1 : -1));
+          inp.consumeTap();
+        }
+        if (inp.repeat('up')) this.questScroll = Math.max(0, this.questScroll - 1);
+        if (inp.repeat('down')) this.questScroll++;
+        if (inp.pressed('cancel') || inp.pressed('confirm')) {
+          inp.consume('cancel');
+          inp.consume('confirm');
+          this.back();
+        }
+        break;
       case 'status':
         if (inp.repeat('left') || inp.repeat('up')) this.switchHero(-1);
         if (inp.repeat('right') || inp.repeat('down')) this.switchHero(1);
@@ -391,12 +408,15 @@ export class PartyMenuState extends State {
       case 'passives':
         this.drawPassives(ctx, inner);
         break;
+      case 'quests':
+        this.drawQuests(ctx, inner);
+        break;
     }
 
     // listes d'objets au-dessus du panneau
     if (this.section === 'items' || this.section === 'useOn') {
       const box = this.sub!.render(ctx, { x: px + 20 * ui, y: py + 20 * ui, minW: Math.min(pw - 40 * ui, 260 * ui), maxH: ph - 70 * ui });
-      const id = this.section === 'items' ? party.consumables()[this.sub!.index]?.[0] : this.pendingItem;
+      const id = this.section === 'items' ? [...party.consumables(), ...party.keyItems()][this.sub!.index]?.[0] : this.pendingItem;
       const desc = id ? ITEMS[id].desc + (ITEMS[id].damage ? ' (en combat seulement)' : '') : '';
       if (desc) {
         drawWindow(ctx, box.x, box.y + box.h + 4 * ui, box.w, 20 * ui);
@@ -418,6 +438,45 @@ export class PartyMenuState extends State {
       drawText(ctx, this.note.text, w / 2, h - 27 * ui, { scale: fitScale(this.note.text, nw - 16 * ui, ui), align: 'center', color: PAL.gold });
       ctx.globalAlpha = 1;
     }
+  }
+
+  private questScroll = 0;
+
+  /** Journal : quête principale et quêtes secondaires, avec l'étape en cours. */
+  private drawQuests(ctx: CanvasRenderingContext2D, r: Rect): void {
+    const { ui } = this.c.display;
+    const log = questLog();
+    const blocks = log.map((q) => ({ q, lines: wrap(q.step, r.w - 14 * ui, ui) }));
+    const blockH = (b: (typeof blocks)[number]) => 13 * ui + b.lines.length * 11 * ui + 6 * ui;
+    // défilement : on ne dépasse pas la dernière quête
+    let maxScroll = 0;
+    for (let i = blocks.length - 1, acc = 0; i >= 0; i--) {
+      acc += blockH(blocks[i]);
+      if (acc > r.h - 14 * ui) {
+        maxScroll = i + 1;
+        break;
+      }
+    }
+    this.questScroll = Math.min(this.questScroll, maxScroll);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(r.x, r.y, r.w, r.h);
+    ctx.clip();
+    let y = r.y;
+    for (const b of blocks.slice(this.questScroll)) {
+      const { q } = b;
+      const col = q.done ? PAL.dim : q.def.main ? PAL.gold : '#dfe4ff';
+      drawText(ctx, `${q.def.main ? '★' : '◆'} ${q.def.title}`, r.x, y, { scale: fitScale(q.def.title, r.w - 14 * ui, ui), color: col });
+      y += 13 * ui;
+      for (const l of b.lines) {
+        drawText(ctx, l, r.x + 12 * ui, y, { scale: ui, color: q.done ? PAL.dim : PAL.mist });
+        y += 11 * ui;
+      }
+      y += 6 * ui;
+    }
+    ctx.restore();
+    if (this.questScroll > 0) drawText(ctx, '▲', r.x + r.w - 6 * ui, r.y, { scale: ui, color: PAL.dim });
+    if (this.questScroll < maxScroll) drawText(ctx, '▼', r.x + r.w - 6 * ui, r.y + r.h - 8 * ui, { scale: ui, color: PAL.dim });
   }
 
   private drawOverview(ctx: CanvasRenderingContext2D, r: Rect): void {

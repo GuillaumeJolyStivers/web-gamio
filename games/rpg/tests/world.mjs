@@ -45,7 +45,8 @@ if (!st?.menu) fail('pas de choix dans l’énigme');
 await p.screenshot({ path: `${out}/dlg-choix.png` });
 await press('ArrowDown'); // « Une flamme. »
 await press('Enter');
-await advance();
+// sans la quête d'Odon, Vesperin ne propose que « Merci pour l'énigme. »
+if ((await advance())?.menu) { await press('Enter'); await advance(); }
 await p.waitForTimeout(400);
 if ((await top()) !== 'world') fail('le dialogue ne se ferme pas');
 const flag = await p.evaluate(() => window.__rpg.flags?.vesperin_enigme);
@@ -66,6 +67,8 @@ if (wz.map !== 'vieillemeche') fail(`pas ressorti (${wz.map})`);
 console.log('retour devant la porte', wz);
 
 // 3) Vers la Lisière par la route de l'est
+// seul et sans quête, la route est fermée : on recrute d'abord le groupe
+await p.evaluate(() => { for (const id of ['sarn', 'ilore', 'vesperin']) window.__rpg.party.recruit(id); window.__rpg.setFlags({ quete_lanternes: true }); });
 await tp(61, 22, 'right');
 await hold('ArrowRight', 900);
 await p.waitForTimeout(900);

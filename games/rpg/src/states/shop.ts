@@ -51,7 +51,7 @@ export class ShopState extends State {
   private rootMenu(): Menu {
     const m = new Menu(this.c, [
       { label: 'Acheter', onSelect: () => this.openBuy() },
-      { label: 'Vendre', onSelect: () => this.openSell(), disabled: () => party.items.size === 0 },
+      { label: 'Vendre', onSelect: () => this.openSell(), disabled: () => ![...party.items.keys()].some((id) => !ITEMS[id]?.key) },
       { label: 'Partir', onSelect: () => this.c.game.pop() },
     ]);
     m.onCancel = () => this.c.game.pop();
@@ -75,7 +75,7 @@ export class ShopState extends State {
 
   private openSell(): void {
     this.mode = 'sell';
-    this.list = [...party.items.keys()];
+    this.list = [...party.items.keys()].filter((id) => !ITEMS[id]?.key);
     if (!this.list.length) {
       this.menu = this.rootMenu();
       return;

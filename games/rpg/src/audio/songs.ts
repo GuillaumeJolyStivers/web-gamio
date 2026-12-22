@@ -144,6 +144,68 @@ const boss: SongDef = {
   ],
 };
 
+// ------------------------------------------------------------ Donjons : « Les salles sans écho »
+const D_CH = 'Dm Dm Bb A Gm Gm A A';
+const donjon: SongDef = {
+  id: 'donjon',
+  name: 'Les salles sans écho',
+  bpm: 76,
+  loop: true,
+  parts: [
+    {
+      inst: 'bell',
+      vel: 0.7,
+      notes: `D5:8 r:4 F5:4 | E5:12 r:4 | D5:4 C5:4 Bb4:8 | A4:12 r:4 |
+        G4:6 A4:2 Bb4:8 | D5:8 C5:4 Bb4:4 | A4:4 C#5:4 E5:8 | D5:16`,
+    },
+    { inst: 'pad', vel: 0.65, notes: pads(D_CH, 3) },
+    { inst: 'bass', vel: 0.6, notes: bassLine(D_CH, 'root', 2) },
+    { inst: 'arp', vel: 0.3, pan: 0.35, notes: arp(D_CH, [0, 2, 1, 2], 4, 3) },
+    { inst: 'drums', vel: 0.3, notes: times('k:8 h~:4 r:4', 8) },
+  ],
+};
+
+// ------------------------------------------------------------ Marais : « Pieds dans l'eau »
+const M_CH = 'Gm Eb F D Gm Eb Cm D';
+const marais: SongDef = {
+  id: 'marais',
+  name: 'Pieds dans l’eau',
+  bpm: 96,
+  loop: true,
+  parts: [
+    {
+      inst: 'lead2',
+      vel: 0.7,
+      notes: `G4:3 Bb4:3 D5:2 C5:4 Bb4:4 | G4:4 Eb5:6 D5:2 C5:4 | A4:3 C5:3 F5:2 Eb5:4 D5:4 | F#4:8 A4:4 D5:4 |
+        G5:3 F5:3 D5:2 Bb4:8 | Eb5:4 D5:4 C5:4 Bb4:4 | C5:3 Eb5:3 G5:2 F5:4 Eb5:4 | D5:12 r:4`,
+    },
+    { inst: 'arp', vel: 0.4, pan: -0.3, notes: arp(M_CH, [0, 1, 2, 1, 0, 1, 2, 3], 2, 3) },
+    { inst: 'bass', vel: 0.7, notes: bassLine(M_CH, 'fifth', 2) },
+    { inst: 'drums', vel: 0.4, notes: times('k:3 h~:3 h~:2 s:4 h~:4', 8) },
+  ],
+};
+
+// ------------------------------------------------------------ Côte : « Le chant de Port-Sel » (valse marine)
+const S_CH = 'D G D A D G A D';
+const cote: SongDef = {
+  id: 'cote',
+  name: 'Le chant de Port-Sel',
+  bpm: 108,
+  loop: true,
+  parts: [
+    {
+      inst: 'lead2',
+      vel: 0.8,
+      notes: `A4:4 D5:4 F#5:4 | G5:6 F#5:2 E5:4 | F#5:4 D5:4 A4:4 | E5:12 |
+        F#5:4 A5:4 F#5:4 | G5:4 B5:4 G5:4 | A5:6 G5:2 E5:4 | D5:12`,
+    },
+    { inst: 'bass', vel: 0.75, notes: bassLine(S_CH, 'waltz', 2, 12).replace(/:12/g, ':4 r:8') },
+    { inst: 'arp', vel: 0.45, pan: 0.25, notes: waltzChords(S_CH, 4) },
+    { inst: 'bell', vel: 0.22, pan: -0.4, notes: times('r:8 A5:4', 8) },
+    { inst: 'drums', vel: 0.45, notes: times('k:4 h~:4 h~:4', 8) },
+  ],
+};
+
 // ------------------------------------------------------------ Jingles
 const victoire: SongDef = {
   id: 'victoire',
@@ -170,7 +232,7 @@ const gameover: SongDef = {
   ],
 };
 
-export const SONGS: Record<string, SongDef> = { titre, village, lisiere, interieur, combat, boss, victoire, gameover };
+export const SONGS: Record<string, SongDef> = { titre, village, lisiere, interieur, donjon, marais, cote, combat, boss, victoire, gameover };
 
 /** Contextes musicaux et leur nom affiché (menu Options). */
 export const MUSIC_CONTEXTS: Array<{ id: string; name: string }> = [
@@ -178,6 +240,9 @@ export const MUSIC_CONTEXTS: Array<{ id: string; name: string }> = [
   { id: 'village', name: 'Village' },
   { id: 'lisiere', name: 'Lisière' },
   { id: 'interieur', name: 'Intérieurs' },
+  { id: 'donjon', name: 'Donjons' },
+  { id: 'marais', name: 'Marais' },
+  { id: 'cote', name: 'Côte' },
   { id: 'combat', name: 'Combat' },
   { id: 'boss', name: 'Boss' },
   { id: 'victoire', name: 'Victoire' },

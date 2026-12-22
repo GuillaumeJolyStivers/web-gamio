@@ -75,6 +75,16 @@ export const EQUIPMENT: Record<string, EquipDef> = {
   cloche_eveil: { id: 'cloche_eveil', name: 'Clochette d’éveil', slot: 'talisman', price: 140, stats: {}, immune: ['sommeil'], desc: 'Immunise contre le sommeil.' },
   larme_brume: { id: 'larme_brume', name: 'Larme de brume', slot: 'talisman', price: 130, stats: { mp: 12 }, desc: 'Lueur +12.' },
   braise_scellee: { id: 'braise_scellee', name: 'Braise scellée', slot: 'talisman', price: 150, stats: { atk: 2, mag: 2 }, immune: ['gel'], desc: 'Immunise contre le gel. ATQ et MAG +2.' },
+  // Trouvailles de l'archipel (coffres des donjons, Port-Sel)
+  marteau_phare: { id: 'marteau_phare', name: 'Marteau du phare', slot: 'arme', price: 720, classes: V, stats: { atk: 19, def: 3 }, desc: 'Lourd comme une nuit de tempête.' },
+  lames_maree: { id: 'lames_maree', name: 'Lames de marée', slot: 'arme', price: 700, classes: L, stats: { atk: 16, spd: 4, crit: 0.05 }, element: 'givre', desc: 'Froides comme le large. Critique +5 %.' },
+  baton_corail: { id: 'baton_corail', name: 'Bâton de corail', slot: 'arme', price: 680, classes: T, stats: { mag: 15, mp: 14 }, healBonus: 0.3, desc: 'Soins +30 %.' },
+  conque_chant: { id: 'conque_chant', name: 'Conque chantante', slot: 'arme', price: 700, classes: C, stats: { mag: 18, mp: 16 }, desc: 'On y entend la mer, et autre chose.' },
+  cuirasse_sel: { id: 'cuirasse_sel', name: 'Cuirasse de sel', slot: 'armure', price: 520, classes: V, stats: { def: 16, hp: 45 }, desc: 'Le sel l’a rendue dure comme la pierre.' },
+  manteau_ecume: { id: 'manteau_ecume', name: 'Manteau d’écume', slot: 'armure', price: 460, classes: ['lamevent', 'veilleur'], stats: { def: 10, spd: 4, res: 4 }, desc: 'Léger, il sèche en un instant.' },
+  voile_nacre: { id: 'voile_nacre', name: 'Voile de nacre', slot: 'armure', price: 480, classes: ['tisseuse', 'chantebrume'], stats: { def: 7, res: 13, mp: 12 }, desc: 'Irisé comme l’intérieur d’un coquillage.' },
+  coeur_lanterne: { id: 'coeur_lanterne', name: 'Cœur de lanterne', slot: 'talisman', price: 360, stats: { hp: 50, res: 5 }, desc: 'Une braise tiède enfermée dans du verre.' },
+  oeil_maree: { id: 'oeil_maree', name: 'Œil de marée', slot: 'talisman', price: 340, stats: { spd: 4, crit: 0.06 }, desc: 'Vitesse +4, critique +6 %.' },
 };
 
 export function canEquip(def: EquipDef, cls: ClassKey): boolean {

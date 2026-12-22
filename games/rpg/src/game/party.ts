@@ -4,6 +4,7 @@ import { type Element, ITEMS, type StatusId } from '../data/skills';
 import { type TreeNode, TREES } from '../data/trees';
 import type { CharSpec } from '../gfx/characters';
 import { CLASS_SPECS } from '../gfx/characters';
+import { setResolver } from './flags';
 
 /**
  * Le groupe : quatre héros (classe, niveau, arbre de compétences, passifs équipés,
@@ -295,9 +296,12 @@ export class Hero {
 }
 
 export class Party {
-  heroes: Hero[];
+  /** Les quatre héros, recrutés ou non. */
+  roster: Hero[];
+  /** Membres actifs, dans l'ordre de la formation. */
+  members: string[] = ['bram'];
   gold = 60;
-  /** Inventaire commun : consommables et équipement non porté. */
+  /** Inventaire commun : consommables, objets de quête et équipement non porté. */
   items = new Map<string, number>([
     ['rosee', 4],
     ['sel_clair', 2],
@@ -306,12 +310,34 @@ export class Party {
   ]);
 
   constructor() {
-    this.heroes = [
+    this.roster = [
       new Hero('bram', 'Bram', 'veilleur'),
       new Hero('sarn', 'Sarn', 'lamevent'),
       new Hero('ilore', 'Ilore', 'tisseuse'),
       new Hero('vesperin', 'Vesperin', 'chantebrume'),
     ];
+  }
+
+  /** Membres actifs (combat, menus). */
+  get heroes(): Hero[] {
+    return this.members.map((id) => this.roster.find((h) => h.id === id)!).filter(Boolean);
+  }
+
+  /** Recrute un héros : il rejoint au niveau du meneur, avec ses points et sa santé. */
+  recruit(id: string): Hero | null {
+    if (this.members.includes(id)) return null;
+    const h = this.roster.find((x) => x.id === id);
+    if (!h) return null;
+    const lead = this.heroes[0];
+    if (lead && h.level < lead.level) {
+      h.xp = Math.max(h.xp, lead.xp);
+      h.gainXp(0);
+    }
+    h.hp = h.maxHp;
+    h.mp = h.maxMp;
+    this.members.push(id);
+    this.members.sort((a, b) => this.roster.findIndex((x) => x.id === a) - this.roster.findIndex((x) => x.id === b));
+    return h;
   }
 
   get alive(): Hero[] {
@@ -334,9 +360,20 @@ export class Party {
     return true;
   }
 
-  /** Consommables seulement (pour les menus de combat et d'objets). */
+  /** Consommables utilisables (menus de combat et d'objets) : pas les objets de quête. */
   consumables(): Array<[string, number]> {
-    return [...this.items.entries()].filter(([id]) => !!ITEMS[id]);
+    return [...this.items.entries()].filter(([id]) => !!ITEMS[id] && !ITEMS[id].key);
+  }
+
+  /** Objets de quête. */
+  keyItems(): Array<[string, number]> {
+    return [...this.items.entries()].filter(([id]) => !!ITEMS[id]?.key);
+  }
+
+  take(id: string, n = 1): boolean {
+    if (this.count(id) < n) return false;
+    for (let i = 0; i < n; i++) this.useItem(id);
+    return true;
   }
 
   /** Équipement non porté. */
@@ -346,7 +383,7 @@ export class Party {
 
   /** Repos complet (Lanterne, auberge…). */
   restore(): void {
-    for (const h of this.heroes) {
+    for (const h of this.roster) {
       h.hp = h.maxHp;
       h.mp = h.maxMp;
       h.status.clear();
@@ -369,3 +406,13 @@ export function priceOf(id: string): number {
 export function nameOf(id: string): string {
   return ITEMS[id]?.name ?? EQUIPMENT[id]?.name ?? id;
 }
+
+// Conditions de dialogue sur l'inventaire et le groupe : `item:herbe_lune>=3`, `groupe:taille>=4`.
+setResolver((k) => {
+  if (k.startsWith('item:')) return party.count(k.slice(5));
+  if (k === 'groupe:taille') return party.members.length;
+  if (k === 'groupe:or') return party.gold;
+  if (k === 'groupe:niveau') return party.heroes[0]?.level ?? 1;
+  if (k.startsWith('groupe:')) return party.members.includes(k.slice(7));
+  return undefined;
+});

@@ -79,7 +79,7 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
 6. ✅ **Sauvegardes** : emplacements, sauvegarde auto, reprise après game over.
 7. ✅ **Audio** : synthé chiptune et bruitages, lecteur MIDI (parseur `.mid` maison),
    `tracks.json`, import depuis les options, mute.
-8. **Contenu** : la région, les villages, les 3 donjons, les boss, la trame et les quêtes,
+8. ✅ **Contenu** : la région, les villages, les 3 donjons, les boss, la trame et les quêtes,
    avec équilibrage.
 9. **Finition et QA** : juice, menus tactiles, tests Playwright (bureau et 390×844),
    zéro erreur console, `thumb.png`, poids < 20 Mo.
@@ -162,3 +162,50 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
   (fichiers dans `public/music/`) > composition intégrée.
 - Test : `node tests/audio.mjs http://localhost:4173/jeu/ <fichier.mid> <dossier>`
   (rendu hors-ligne de chaque morceau : niveau, crêtes, absence de silence ; import/export).
+
+## Contenu (étape 8)
+
+**Trame.** Bram commence seul. Odon le scribe donne la quête des trois Lanternes ; Sarn et
+Ilore rejoignent sur la place, Vesperin après son énigme (les recrues quittent la place).
+La route de l'est s'ouvre quand le groupe est complet. Le Gardien moussu lève le mur de
+brume de la Lisière ; chaque Lanterne rallumée dissipe la brume qui barre la zone suivante.
+La dernière Lanterne lance l'épilogue et le générique (`EndingState` : temps de jeu,
+meilleur temps dans `web-gamio:rpg:best`).
+
+**Monde** (lignes générées par `tools/gen-world.py`, qui vérifie aussi que tout coffre,
+levier, PNJ et sortie est accessible) :
+
+| Zone | Contenu | Niveau visé |
+|---|---|---|
+| Vieille-Mèche, Lisière | départ, recrutement, Gardien moussu | 1 → 4 |
+| Bois des Murmures | carrefour, stèle, roue d'Orrin | 5-6 |
+| Grotte des Échos (2 salles) | levier et grille, Écho-sans-voix, Lanterne 1 | 7 |
+| Marais des Pilotis | hameau et auberge, herbes de lune, Crapaud-roi (optionnel) | 8-9 |
+| Tour Engloutie (2 salles) | deux leviers, deux herses, Capitaine noyé, Lanterne 2 | 10 |
+| Côte des Brisants, Port-Sel | échoppe, phare, passeur | 11 |
+| Île du Silence, Sanctuaire Muet | grille, Colosse de sel (optionnel), Cœur de la Brume Muette, Lanterne 3 | 12-13 |
+
+**Moteur.**
+- Objets dynamiques (`map.ts`, `refresh()`) : coffres `$` (drapeau `coffre:<zone>:<x,y>`),
+  leviers `Q`, obstacles (grille, brume, éboulis) liés à un drapeau, Lanternes `L`
+  configurables (drapeau, condition d'allumage, dialogue d'histoire, point d'arrivée).
+- Lanterne allumée : se reposer ou voyager vers une autre Lanterne allumée (`data/lanterns.ts`).
+- Conditions `if` sur les PNJ, les ennemis et les sorties (sortie fermée : dialogue `deny`).
+- Actions de dialogue, enchaînables avec `;` : `join:héros`, `give:objet:n`, `take:objet:n`,
+  `gold:n`, `xp:n`, `warp:zone:arrivée`, `voyage:lanterne`, `auberge`, `shop:id`, `repos`, `fin`.
+- Conditions calculées : `item:x>=n`, `groupe:taille`, `groupe:<héros>`, `groupe:or`.
+- Journal de quêtes (menu du groupe → Quêtes, `data/quests.ts`) : quête principale et
+  six quêtes secondaires (toupie de Pipo, herbes de Brunelle, roue d'Orrin, stèles d'Odon,
+  Crapaud-roi, huile du phare).
+- 19 nouvelles créatures (6 nouveaux gabarits de sprites et des variantes de teinte),
+  5 décors de combat (grotte, marais, tour, côte, sanctuaire), 9 équipements de fin de jeu,
+  3 musiques (donjons, marais, côte), 8 nouveaux personnages.
+
+**Équilibrage.** `tools/balance.ts` simule chaque étape (niveau et équipement attendus),
+en jeu « réfléchi » et en attaque simple seulement :
+`npx esbuild tools/balance.ts --bundle --platform=node --outfile=/tmp/b.cjs && node /tmp/b.cjs`.
+Les boss sont gagnés à coup sûr en jouant bien, rarement en attaquant à l'aveugle.
+
+**Tests.** `node tests/story.mjs http://localhost:4173/jeu/ <dossier>` : route fermée,
+quête d'Odon, recrutement, mur de brume, coffre, levier, Lanterne (allumage, repos, voyage),
+quête de Pipo, journal, écran de fin.

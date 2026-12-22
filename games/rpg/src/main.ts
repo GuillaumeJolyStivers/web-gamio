@@ -8,7 +8,7 @@ import { settings } from './core/storage';
 import { setupTouch } from './core/touch';
 import { charSheet, CLASS_SPECS } from './gfx/characters';
 import { drawText } from './gfx/font';
-import { exportFlags } from './game/flags';
+import { exportFlags, setFlags } from './game/flags';
 import * as partyMod from './game/party';
 import { TitleState } from './states/title';
 import { session } from './game/session';
@@ -77,6 +77,7 @@ const hook = {
   input,
   display,
   music,
+  setFlags,
   ...(DEBUG ? { gfx: { charSheet, CLASS_SPECS }, audioLab: { compile, SONGS, Synth } } : {}),
 };
 Object.defineProperty(hook, 'flags', { get: exportFlags });

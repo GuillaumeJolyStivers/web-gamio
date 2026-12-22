@@ -44,6 +44,8 @@ export interface SaveData {
   gold: number;
   items: Array<[string, number]>;
   heroes: HeroSave[];
+  /** Membres actifs du groupe (absent dans les anciennes sauvegardes : tous). */
+  members?: string[];
 }
 
 export interface Position {
@@ -69,7 +71,8 @@ export function snapshot(pos: Position): SaveData {
     flags: exportFlags(),
     gold: party.gold,
     items: [...party.items.entries()],
-    heroes: party.heroes.map((h) => ({
+    members: [...party.members],
+    heroes: party.roster.map((h) => ({
       id: h.id,
       level: h.level,
       xp: h.xp,
@@ -130,7 +133,7 @@ export function apply(d: SaveData): Position {
   party.items.clear();
   for (const [id, n] of d.items ?? []) if ((ITEMS[id] || EQUIPMENT[id]) && n > 0) party.items.set(id, Math.min(99, Math.round(n)));
   for (const hs of d.heroes ?? []) {
-    const h = party.heroes.find((x) => x.id === hs.id);
+    const h = party.roster.find((x) => x.id === hs.id);
     if (!h) continue;
     h.level = Math.round(num(hs.level, 1, 30, 1));
     h.xp = Math.round(num(hs.xp, 0, 1e7, 0));
@@ -146,6 +149,10 @@ export function apply(d: SaveData): Position {
     h.hp = Math.round(num(hs.hp, 0, h.maxHp, h.maxHp));
     h.mp = Math.round(num(hs.mp, 0, h.maxMp, h.maxMp));
   }
+  const ids = party.roster.map((h) => h.id);
+  const members = Array.isArray(d.members) ? d.members.filter((m) => ids.includes(m)) : ids;
+  party.members = members.length ? [...new Set(members)] : ['bram'];
+  if (!party.members.includes('bram')) party.members.unshift('bram');
   // si tout le groupe était à terre (sauvegarde étrange), on relève le meneur
   if (party.heroes.every((h) => h.hp <= 0)) party.heroes[0].hp = 1;
   const map = MAPS[d.map] ? d.map : 'vieillemeche';

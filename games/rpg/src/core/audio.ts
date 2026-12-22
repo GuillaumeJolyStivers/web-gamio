@@ -1,6 +1,6 @@
 import { settings, saveSettings } from './storage';
 
-export type Sfx = 'move' | 'confirm' | 'cancel' | 'denied' | 'open' | 'step' | 'door' | 'hit' | 'crit' | 'magic' | 'heal' | 'ko' | 'victory' | 'flee' | 'encounter' | 'levelup';
+export type Sfx = 'move' | 'confirm' | 'cancel' | 'denied' | 'open' | 'step' | 'door' | 'hit' | 'crit' | 'magic' | 'heal' | 'ko' | 'victory' | 'flee' | 'encounter' | 'levelup' | 'chest' | 'lever' | 'lantern' | 'join';
 
 /**
  * Audio WebAudio : bus musique/effets, coupé par défaut, contexte créé seulement
@@ -153,6 +153,21 @@ class AudioEngine {
       case 'encounter':
         blip(110, 0, 0.3, 'sawtooth', 0.1, 220);
         blip(165, 0.08, 0.3, 'square', 0.06, 330);
+        break;
+      case 'chest':
+        [392, 523, 659, 1047].forEach((f, i) => blip(f, i * 0.07, i === 3 ? 0.3 : 0.1, 'triangle', 0.11));
+        break;
+      case 'lever':
+        blip(160, 0, 0.08, 'square', 0.08, -60);
+        blip(240, 0.1, 0.14, 'sawtooth', 0.05, -120);
+        blip(60, 0.18, 0.4, 'triangle', 0.16, -20);
+        break;
+      case 'lantern':
+        blip(110, 0, 0.9, 'sawtooth', 0.04, 330);
+        [523, 659, 784, 1047, 1319].forEach((f, i) => blip(f, 0.25 + i * 0.09, 0.5, 'sine', 0.08));
+        break;
+      case 'join':
+        [392, 523, 659, 784, 659, 784].forEach((f, i) => blip(f, i * 0.08, i === 5 ? 0.4 : 0.1, 'square', 0.06));
         break;
       case 'door':
         blip(180, 0, 0.12, 'sawtooth', 0.05, -80);

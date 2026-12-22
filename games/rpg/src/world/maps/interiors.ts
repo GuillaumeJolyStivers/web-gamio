@@ -64,3 +64,46 @@ export const ECHOPPE: MapDef = {
   npcs: { '1': { speaker: 'tobiel', dialogue: 'tobiel', facing: 'down' } },
   doorExit: { to: 'vieillemeche', spawn: 'door:C' },
 };
+
+/** L'auberge des Pilotis (marais) : Margolle y sert la soupe et les rumeurs. */
+export const AUBERGE_PILOTIS: MapDef = {
+  ...INDOOR,
+  id: 'auberge_pilotis',
+  name: 'Auberge des Pilotis',
+  seed: 504,
+  rows: [
+    'XXXXXXXXXXXXX',
+    'XXXXXXXXXXXXX',
+    'XBoBo,h,,xSSX',
+    'X,,,,,,,,1,,X',
+    'X,,,,,,,,t,,X',
+    'X,c,,,,,,,,,X',
+    'X,t,,uuuu,c,X',
+    'X,c,,uuuu,t,X',
+    'Xp,,,,@,,,,oX',
+    'XXXXXX_XXXXXX',
+  ],
+  npcs: { '1': { speaker: 'margolle', dialogue: 'margolle', facing: 'down' } },
+  doorExit: { to: 'marais', spawn: 'door:A' },
+};
+
+/** Échoppe du sel (Port-Sel) : Salomé vend ce que la mer rapporte. */
+export const ECHOPPE_SEL: MapDef = {
+  ...INDOOR,
+  id: 'echoppe_sel',
+  name: 'Échoppe du Sel',
+  seed: 505,
+  rows: [
+    'XXXXXXXXXXX',
+    'XXXXXXXXXXX',
+    'XSxSo,,oSxX',
+    'X,,,,1,,,,X',
+    'X,,,,t,,,,X',
+    'Xx,,,,,,,pX',
+    'X,,uuuuu,,X',
+    'Xo,uu@uu,xX',
+    'XXXXX_XXXXX',
+  ],
+  npcs: { '1': { speaker: 'salome', dialogue: 'salome', facing: 'down' } },
+  doorExit: { to: 'cote', spawn: 'door:A' },
+};
