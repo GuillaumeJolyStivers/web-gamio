@@ -411,7 +411,7 @@ capacités). Les durées sont en secondes de jeu.
   coups `balayage`, les synergies et les capacités ne ratent jamais.
 - Écran : 3 ou 4 taches sur les bords (DOM), opacité 0,7 qui fond, centre toujours libre.
 - Ensuite, 4 s d'immunité (pas d'enchaînement). Nettoyée par la marée, « Pause café »,
-  « Claquement de torchon » et « Coup d'essorage ».
+  « Claquement de torchon » et « Mille entailles ».
 
 ### Nouilles qui attachent
 - Sources : projectiles des `FICELEURS` (Ramen frisé), Maître Pelote, boss.
