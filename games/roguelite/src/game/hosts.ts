@@ -662,11 +662,38 @@ export function touchUp(model: string, k: CiteKit) {
       body.add(mesh(cyl(0.18, 0.18, 0.1, 8), glowMat, s * 1.1, 2.9, 1.22, Math.PI / 2));
     }
   } else if (model === 'driller') {
-    // la Foreuse-Mère : pointe chauffée à blanc, anneaux de chaleur, coutures incandescentes sur le châssis
+    // la Foreuse-Mère : de face, le foret ne doit pas être un simple disque jaune. Goujures en spirale qui
+    // tournent avec lui, couronne de dents à sa base, pointe chauffée à blanc (petite), fissures incandescentes
+    // le long des goujures ; vérins et phares autour du collier ; coutures incandescentes sur le châssis.
     const heat = xm(k, 0xffe0a0, { emissive: 0xff8a20, ei: 2.0 });
-    body.add(mesh(cone(0.45, 1.1, 10), heat, 0, 2.0, 4.0, Math.PI / 2));
-    for (const z of [2.2, 2.75]) body.add(mesh(tor(0.95 - (z - 2.2) * 0.6, 0.06), heat, 0, 2.0, z));
-    for (const s of [-1, 1]) body.add(mesh(box(0.06, 1.2, 2.6), glowMat, s * 1.22, 1.9, -0.2));
+    const drill = k.spinners.find(o => Math.abs(o.position.z - 3.0) < 0.05 && Math.abs(o.position.y - 2.0) < 0.05);
+    if (drill) {
+      // repère du foret : axe = y local, pointe en +1,3, base en −1,3, rayon 0,9 à la base
+      const H = 2.6, R = 0.9;
+      for (let f = 0; f < 4; f++) {
+        for (let i = 0; i < 11; i++) {
+          const y = -1.2 + i * 0.22;
+          const r = (R * (H / 2 - y)) / H + 0.04;
+          const a = f * (Math.PI / 2) + y * 2.6;
+          const fl = mesh(box(0.1, 0.26, 0.16), i % 4 === 2 ? heat : dark, Math.cos(a) * r, y, Math.sin(a) * r);
+          fl.rotation.set(0, -a, 0.45);
+          drill.add(fl);
+        }
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        drill.add(mesh(cone(0.09, 0.45, 4), trim, Math.cos(a) * 0.95, -1.15, Math.sin(a) * 0.95, 0, -a, -Math.PI / 2 + 0.6));
+      }
+      drill.add(mesh(cone(0.18, 0.5, 8), heat, 0, 1.08, 0));
+    }
+    // vérins autour du collier, phares sur le collier
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      body.add(mesh(cyl(0.07, 0.07, 1.1, 5), trim, Math.cos(a) * 1.05, 2.0 + Math.sin(a) * 1.05, 2.1, Math.PI / 2));
+      body.add(mesh(cyl(0.11, 0.11, 0.3, 5), dark, Math.cos(a) * 1.05, 2.0 + Math.sin(a) * 1.05, 1.6, Math.PI / 2));
+    }
+    for (const sd of [-1, 1]) body.add(mesh(cyl(0.14, 0.14, 0.08, 8), glowMat, sd * 0.85, 2.85, 1.85, Math.PI / 2));
+    for (const sd of [-1, 1]) body.add(mesh(box(0.06, 1.2, 2.6), glowMat, sd * 1.22, 1.9, -0.2));
   } else if (model === 'beacon') {
     // le Relais Phare : un vrai faisceau qui balaie l'arène depuis la parabole, anneaux d'émission
     const dish = spinnerAt(k, 5.9);
