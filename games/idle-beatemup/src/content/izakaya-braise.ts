@@ -1,7 +1,7 @@
 // Région 2, poste 3 : friture et braise (tempura, brochettes, riz, mochis et
 // desserts).
 
-import { mk, shield, shot, strip, type Body } from './kit';
+import { mk, shield, shot, strip } from './kit';
 import type { Shape, V3 } from '../render/lowpoly';
 import { fin, puffs, strand, tube } from './izakaya-formes';
 
@@ -12,17 +12,6 @@ const P = 'patisserie' as const;
 const PANURE = '#e8a830';
 const DORE = '#f8d070';
 const BOIS = '#d8b070';
-
-/** Éclats de pâte à frire tout autour (silhouette hérissée de la friture). */
-function crumbs(s: Shape, b: Body, n: number, r: number, d: number, color = DORE): void {
-  for (let i = 0; i < n; i++) {
-    const a = 0.75 + (i / (n - 1)) * (Math.PI * 2 - 1.5);
-    const y = b.h * 0.5 + Math.cos(a) * b.h * 0.52;
-    const z = Math.sin(a) * r;
-    s.ball(d * (i % 2 ? 1 : 0.72), { color: PANURE, top: color, pos: [-0.04, y, z], shade: 0.1 });
-    s.ball(d * 0.45, { color, pos: [0, y + d * 0.45, z * 1.14], shade: 0 });
-  }
-}
 
 /** Pique de bois qui traverse de bas en haut. */
 function skewer(s: Shape, y0: number, y1: number, x = -0.02): void {
@@ -35,10 +24,19 @@ function skewer(s: Shape, y0: number, y1: number, x = -0.02): void {
 export const FRITURE = {
   sbire: mk({
     id: 'tempura-patate', name: 'Tempura de patate douce', role: 'sbire', family: 'friture', matter: P,
-    kind: 'disc', w: 0.66, h: 0.66, d: 0.18, color: PANURE, top: '#ffc840', acc: [],
-    extra: (s, b) => {
-      s.cyl(0.1, 0.77, 0.77, 16, { color: '#8a1e6a', pos: [-0.05, 0.33, 0], rot: [0, 0, Math.PI / 2], shade: 0 }); // peau violette
-      crumbs(s, b, 11, 0.34, 0.17);
+    kind: 'disc', w: 0.66, h: 0.66, d: 0.18, color: '#f8b818', top: '#ffd850', acc: [],
+    extra: (s) => {
+      // Tranche en biais : ovale dressé, chair jaune franche, peau violette bien large.
+      const oval = (x: number, d: number, depth: number, color: string, top: string, tall: number) =>
+        s.cyl(depth, d, d, 20, { color, top, pos: [x, 0.42, 0], rot: [0, 0, Math.PI / 2], scale: [tall, 1, 1], shade: 0.06 });
+      oval(-0.05, 0.86, 0.14, '#7a1868', '#a83090', 1.22);
+      oval(0.025, 0.66, 0.09, '#f0d068', '#fff0a8', 1.26);
+      // Queue de la racine et quelques ailes de pâte à frire, irrégulières.
+      s.cyl(0.26, 0, 0.2, 6, { color: '#8a2070', pos: [-0.06, 1.01, -0.05], rot: [-0.35, 0, 0] });
+      for (const [y, z, a] of [[0.86, 0.3, 0.8], [0.3, 0.45, 1.9], [0.06, -0.3, -2.5], [0.62, -0.44, -1.4]]) {
+        s.cyl(0.2, 0, 0.17, 4, { color: '#f4d890', top: '#fff0c0', pos: [-0.09, y, z], rot: [a, 0, 0], shade: 0 });
+        s.ball(0.11, { color: '#f4d890', pos: [-0.09, y + 0.09, z * 0.92], shade: 0 });
+      }
     },
     limb: '#8a5a1a', skin: '#e8a830', flesh: '#ffc840', juice: '#f0c050', hp: 3,
   }),
@@ -78,24 +76,34 @@ export const FRITURE = {
   }),
   costaud: mk({
     id: 'tonkatsu', name: 'Tonkatsu', role: 'costaud', family: 'friture', matter: V,
-    kind: 'slab', w: 1.25, h: 1.45, d: 0.45, color: '#b87018', top: '#e8a030', acc: [['chaine', '#e2b33c'], ['bandana', '#2a5a2a']],
+    kind: 'slab', w: 1.3, h: 1.05, d: 0.45, color: '#b87018', top: '#e8a030', acc: [['chaine', '#e2b33c'], ['bandana', '#2a5a2a']],
     face: { mouth: 'dents' },
     extra: (s, b) => {
-      // Panure grumeleuse et entailles de découpe (la chair apparaît).
-      for (let i = 0; i < 20; i++) {
-        const y = 0.12 + ((i * 7) % 13) * 0.1;
-        const z = (i % 2 ? 1 : -1) * (0.46 + ((i * 3) % 4) * 0.05);
-        s.ball(0.13, { color: '#c88020', top: DORE, pos: [b.front(y) - 0.02, y, z], shade: 0.1 });
+      // Le haut est tranché en lanières écartées, coupe vers la salle : croûte, chair
+      // pâle et cœur rosé.
+      for (let i = 0; i < 5; i++) {
+        const z = (i - 2) * 0.27;
+        const y = b.y1 + 0.2 - Math.abs(i - 2) * 0.08;
+        const rx = (i - 2) * 0.16;
+        const at = (x: number, h: number): V3 => [x, y + Math.cos(rx) * h, z + Math.sin(rx) * h];
+        s.rbox(0.3, 0.48, 0.23, 0.06, { color: '#b86818', top: DORE, pos: at(-0.06, 0), rot: [rx, 0, 0] });
+        s.box(0.03, 0.4, 0.17, { color: '#fbe8d0', pos: at(0.095, 0), rot: [rx, 0, 0], shade: 0 });
+        s.box(0.035, 0.24, 0.07, { color: '#e87880', pos: at(0.1, -0.02), rot: [rx, 0, 0], shade: 0 });
       }
-      for (const y of [0.18, 0.38]) s.box(0.03, 0.07, 1.0, { color: '#f0c8a8', pos: [b.front(y) + 0.008, y, 0], shade: 0 });
-      for (const z of [-0.36, 0.36]) {
-        s.box(0.03, 1.3, 0.085, { color: '#f4dcc0', pos: [b.front(0.7) + 0.035, 0.74, z], shade: 0 });
-        s.box(0.035, 1.3, 0.025, { color: '#d87868', pos: [b.front(0.7) + 0.04, 0.74, z], shade: 0 });
+      // Grumeaux de panure sur les bords.
+      for (let i = 0; i < 16; i++) {
+        const y = 0.12 + ((i * 7) % 9) * 0.1;
+        const z = (i % 2 ? 1 : -1) * (0.52 + ((i * 3) % 4) * 0.045);
+        s.ball(0.14, { color: '#c88020', top: DORE, pos: [b.front(y) - 0.03, y, z], shade: 0.1 });
       }
-      // Coulée de sauce sombre sur l'épaule.
-      strand(s, [[0.2, b.y1 + 0.02, -0.35], [0.26, b.y1 - 0.1, -0.05], [0.24, b.y1 + 0.02, 0.3], [0.26, b.y1 - 0.24, 0.45]], 0.13, '#3a1608');
+      // Sauce brune en zigzag sous le menton et lit de chou émincé.
+      strand(s, [-0.5, -0.3, -0.1, 0.1, 0.3, 0.5].map((z, i): V3 => [b.front(0.2) + 0.025, i % 2 ? 0.3 : 0.14, z]), 0.085, '#3a1608');
+      for (let i = 0; i < 18; i++) {
+        const z = -0.72 + i * 0.085;
+        strand(s, [[0.16 + (i % 3) * 0.08, -0.04, z], [0.24 + (i % 2) * 0.1, 0.12 + (i % 4) * 0.02, z + (i % 2 ? 0.1 : -0.1)]], 0.045, '#b8dc80', '#e8f8c0');
+      }
     },
-    limb: '#6a3a10', skin: '#c88020', flesh: '#f4dcc0', juice: '#a86830', stain: 6, hp: 7,
+    limb: '#6a3a10', radius: 0.62, skin: '#c88020', flesh: '#f4dcc0', juice: '#a86830', stain: 6, hp: 7,
   }),
   soutien: mk({
     id: 'tentsuyu', name: 'Bol de tentsuyu', role: 'soutien', family: 'friture', matter: L,

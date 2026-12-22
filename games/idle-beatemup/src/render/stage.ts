@@ -35,7 +35,8 @@ interface Mover {
   mesh: Mesh;
   kind: Motion | 'steam';
   phase: number;
-  /** Hauteur de départ et taille (vapeur). */
+  /** Position de départ et amplitude (vapeur, bulles, poissons). */
+  x: number;
   y: number;
   size: number;
 }
@@ -187,8 +188,8 @@ export class Stage {
     let mats = this.themeMats.get(t);
     if (!mats) {
       const sc = this.scene;
-      const floorTex = tileTexture(sc, 32, 8, th.floor[0], th.floor[1], th.floor[2], 0.07);
-      const wallTex = tileTexture(sc, 32, th.wallTile, th.wall[0], th.wall[1], th.wall[2], 0.06);
+      const floorTex = th.floorMap?.(sc) ?? tileTexture(sc, 32, 8, th.floor[0], th.floor[1], th.floor[2], 0.07);
+      const wallTex = th.wallMap?.(sc) ?? tileTexture(sc, 32, th.wallTile, th.wall[0], th.wall[1], th.wall[2], 0.06);
       mats = {
         floor: this.bakeLight(texturedMat(sc, `floor${t}`, floorTex, SEG_LEN / 2, 22 / 2), new Vector3(0, 1, 0)),
         wall: this.bakeLight(texturedMat(sc, `wall${t}`, wallTex, SEG_LEN / 2, th.wallTile === 8 ? 6 : 3), new Vector3(0, 0, -1)),
@@ -216,20 +217,20 @@ export class Stage {
     p.movers = [];
     const s = new Shape(false);
     const g = new Shape(false);
-    const add = (mesh: Mesh, kind: Mover['kind'], y: number, size = 1) => {
+    const add = (mesh: Mesh, kind: Mover['kind'], x: number, y: number, size = 1) => {
       mesh.parent = root;
-      p.movers.push({ mesh, kind, y, size, phase: i * 1.7 + p.movers.length * 2.3 });
+      p.movers.push({ mesh, kind, x, y, size, phase: i * 1.7 + p.movers.length * 2.3 });
     };
     const deco: Deco = {
       s,
       g,
-      move: (kind, at, build) => {
+      move: (kind, at, build, size = 1) => {
         const ms = new Shape(false);
         const mg = new Shape(false);
         build(ms, mg);
         const mesh = ms.bake(this.lightAt).append(mg).mesh(`anim${t}-${i}`, scene, this.mats.baked);
         mesh.position.set(...at);
-        add(mesh, kind, at[1]);
+        add(mesh, kind, at[0], at[1], size);
       },
       steam: (x, y, z, size = 1) => {
         if (!this.puff) {
@@ -239,7 +240,7 @@ export class Stage {
         for (let k = 0; k < 3; k++) {
           const mesh = this.puff.clone(`vapeur${i}`, null, true);
           mesh.position.set(x, y, z);
-          add(mesh, 'steam', y, size);
+          add(mesh, 'steam', x, y, size);
           p.movers[p.movers.length - 1].phase = k / 3 + i * 0.21;
           mesh.setEnabled(!this.low);
         }
@@ -266,6 +267,33 @@ export class Stage {
             break;
           case 'flicker':
             mesh.scaling.y = 1 + 0.2 * Math.sin(t * 11 + m.phase) + 0.12 * Math.sin(t * 23 + m.phase * 2);
+            break;
+          case 'flap':
+            mesh.rotation.x = Math.sin(t * 1.7 + m.phase) * 0.09 + Math.sin(t * 2.9 + m.phase * 3) * 0.035;
+            break;
+          case 'bubble': {
+            const u = (t * 0.45 + m.phase * 0.37) % 1;
+            mesh.position.y = m.y + u * m.size;
+            mesh.scaling.setAll(Math.min(1, Math.sin(Math.PI * u) * 2.5));
+            break;
+          }
+          case 'swim': {
+            const a = t * 0.55 + m.phase;
+            mesh.position.x = m.x + Math.sin(a) * m.size;
+            mesh.rotation.y = Math.cos(a) >= 0 ? 0 : Math.PI;
+            break;
+          }
+          case 'pulse':
+            mesh.visibility = 0.55 + 0.3 * Math.sin(t * 2.6 + m.phase) + 0.15 * Math.sin(t * 7.3 + m.phase * 2);
+            break;
+          case 'rattle': {
+            const k = Math.max(0, Math.sin(t * 1.9 + m.phase)) ** 6;
+            mesh.position.y = m.y + k * Math.abs(Math.sin(t * 26)) * 0.09;
+            mesh.rotation.z = k * Math.sin(t * 19) * 0.06;
+            break;
+          }
+          case 'flutter':
+            mesh.rotation.x = -Math.abs(Math.sin(t * 2.3 + m.phase) * Math.sin(t * 0.9 + m.phase)) * 0.45;
             break;
           case 'steam': {
             const u = (t * 0.32 + m.phase) % 1;

@@ -2,7 +2,7 @@
 // céphalopodes, algues et légumes marinés).
 
 import { mk, shield, shot, strip, type Body } from './kit';
-import type { Shape } from '../render/lowpoly';
+import type { Shape, V3 } from '../render/lowpoly';
 import { MER, claw, dots, fin, scallop, strand, tail, tentacle, tube } from './izakaya-formes';
 
 const L = 'legume' as const;
@@ -10,6 +10,26 @@ const L = 'legume' as const;
 /** Stries blanches du saumon, sous la bouche et au-dessus des sourcils. */
 function marbling(s: Shape, b: Body, color: string, ys: number[]): void {
   for (const y of ys) s.box(0.02, 0.035, b.half(y) * 1.7, { color, pos: [b.front(y) + 0.008, y, 0], rot: [0.28, 0, 0], shade: 0 });
+}
+
+/** Valve de palourde : disque bombé à côtes rayonnantes et bord festonné, incliné de `tilt`. */
+function valve(s: Shape, c: V3, tilt: number): void {
+  const [x, y, z] = c;
+  const cos = Math.cos(tilt);
+  const sin = Math.sin(tilt);
+  const R = 0.47;
+  // Point de la valve : u vers l'avant, v vers le haut (dans son repère), w de côté.
+  const at = (u: number, v: number, w: number): V3 => [x + u * cos - v * sin, y + u * sin + v * cos, z + w];
+  s.ball(2 * R, { color: '#8a5a3a', top: '#c89868', pos: c, rot: [0, 0, tilt], scale: [0.85, 0.3, 1.1] });
+  for (let i = -3; i <= 3; i++) {
+    const a = i * 0.42;
+    strand(s, [at(-0.34, 0.08, 0), at(-0.05, 0.16, Math.sin(a) * 0.3), at(Math.cos(a) * 0.37, 0.05, Math.sin(a) * 0.5)], 0.05, i % 2 ? '#f4dcb0' : '#6a4028');
+  }
+  for (let i = -4; i <= 4; i++) {
+    const a = i * 0.36;
+    s.ball(0.14, { color: '#d8b080', top: '#f8e4c0', pos: at(Math.cos(a) * R * 0.83, 0, Math.sin(a) * R * 1.07), rot: [0, -a, 0], scale: [1.1, 0.55, 1.1], shade: 0 });
+  }
+  s.ball(0.2, { color: '#6a4028', pos: at(-0.4, 0.07, 0) });
 }
 
 // --- 1. Poissons : « Les Écailleux » ---------------------------------------------
@@ -48,14 +68,21 @@ export const POISSONS = {
   }),
   costaud: mk({
     id: 'thon', name: 'Pavé de thon', role: 'costaud', family: 'poissons', matter: MER,
-    kind: 'stick', w: 0.7, h: 1.35, d: 1.05, color: '#8a1224', top: '#c0283a', acc: [['chaine', '#e2b33c'], ['bandana', '#1d1d1f']],
+    kind: 'stick', w: 0.7, h: 1.35, d: 1.05, color: '#c0203a', top: '#f0606a', acc: [['chaine', '#e2b33c'], ['bandana', '#1d1d1f']],
     face: { mouth: 'dents', skinDark: '#1a0408' },
     extra: (s, b) => {
-      for (const y of [0.14, 0.3]) s.box(0.02, 0.04, 0.9, { color: '#e8808a', pos: [b.front(y) + 0.008, y, 0], rot: [0.08, 0, 0], shade: 0 });
-      // Peau sombre sur le flanc, ailerons jaunes du thon.
-      s.box(0.72, 1.36, 0.12, { color: '#1a2438', top: '#3a5070', pos: [0, 0.68, 0.52] });
-      s.box(0.72, 1.36, 0.12, { color: '#1a2438', top: '#3a5070', pos: [0, 0.68, -0.52] });
-      for (let i = 0; i < 4; i++) fin(s, [[-0.09, 0], [0.09, 0], [0, 0.16]], [-0.1, b.y1 - 0.02, -0.34 + i * 0.22], '#f2c230');
+      // Veines claires en chevrons (le grain du thon).
+      for (const y of [0.13, 0.33, 1.2]) {
+        for (const k of [-1, 1]) s.box(0.02, 0.05, 0.56, { color: '#ffc0c4', pos: [b.front(y) + 0.008, y - 0.04, k * 0.24], rot: [k * 0.3, 0, 0], shade: 0 });
+      }
+      // Flancs de peau : dos bleu nuit, ventre argenté, grande nageoire latérale.
+      for (const k of [-1, 1]) {
+        s.box(0.72, 1.36, 0.12, { color: '#b8ccd8', top: '#2a4a80', pos: [0, 0.68, k * 0.52] });
+        fin(s, [[0, 0.16], [k * 0.46, -0.2], [k * 0.1, -0.14]], [0, 0.7, k * 0.57], '#f2c230', '#ffe060');
+      }
+      // Queue en croissant et crête de petites nageoires jaunes.
+      for (const k of [-1, 1]) fin(s, [[0, 0], [k * 0.66, 0.66], [k * 0.26, 0.42], [0, 0.2]], [-0.22, b.y1 - 0.02, 0], '#2a4a80', '#6a9ac8');
+      for (let i = 0; i < 4; i++) fin(s, [[-0.09, 0], [0.09, 0], [0, 0.18]], [0.18, b.y1 - 0.02, -0.34 + i * 0.22], '#f2c230');
     },
     limb: '#2a1018', radius: 0.55, skin: '#1a2438', flesh: '#c0283a', juice: '#d04858', stain: 6, hp: 7,
   }),
@@ -112,16 +139,13 @@ export const POISSONS = {
 export const COQUILLAGES = {
   sbire: mk({
     id: 'palourde', name: 'Palourde', role: 'sbire', family: 'coquillages', matter: MER,
-    kind: 'ball', w: 0.86, h: 0.62, d: 0.46, color: '#d8c098', top: '#f0dcb8', acc: [['casquette', '#3a5a8a']],
-    extra: (s, b) => {
-      // Bandes de croissance brunes et charnière, lèvre entrouverte sur les côtés.
-      for (const y of [0.04, 0.11, 0.18]) s.box(0.02, 0.035, b.half(y) * 2, { color: '#6a4630', pos: [b.front(y) + 0.008, y, 0], shade: 0 });
-      for (const k of [-1, 1]) {
-        fin(s, [[0, 0], [k * 0.2, 0.02], [k * 0.26, 0.26], [k * 0.06, 0.46]], [-0.06, 0.08, k * 0.3], '#8a6440', '#c8a070');
-        for (const a of [0.5, 1.0]) tube(s, [-0.01, 0.1, k * 0.3], [-0.01, 0.1 + Math.cos(a) * 0.36, k * (0.3 + Math.sin(a) * 0.24)], 0.035, '#5a3a24');
-      }
+    kind: 'ball', w: 0.6, h: 0.52, d: 0.56, color: '#f09a88', top: '#ffd0b8', acc: [],
+    extra: (s) => {
+      // Coquille ouverte : la chair rose au milieu, une valve en couvercle, une en cuvette.
+      valve(s, [-0.16, 0.7, 0], 0.48);
+      valve(s, [-0.04, 0.03, 0], -0.08);
     },
-    limb: '#5a4636', skin: '#a8927a', flesh: '#f0e0c8', juice: '#d8d0b8', hp: 3,
+    limb: '#5a4636', radius: 0.43, skin: '#a8927a', flesh: '#f0e0c8', juice: '#d8d0b8', hp: 3,
   }),
   rapide: mk({
     id: 'saint-jacques', name: 'Saint-Jacques', role: 'rapide', family: 'coquillages', matter: MER,

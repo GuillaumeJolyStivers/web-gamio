@@ -6,15 +6,23 @@
 // meubles du fond z ∈ [2.1 ; 3.4], mur à z = 3.4. Premier plan : z = FORE_Z, bas
 // (moins de 0,75) pour ne jamais masquer Gaspard ni la mêlée.
 
+import type { Scene } from '@babylonjs/core/scene';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Shape, V3 } from './lowpoly';
+import { IZAKAYA_THEMES } from './themes-izakaya';
 
 export const SEG_LEN = 8;
 const FORE_Z = -3.95;
 /** Face visible du mur du fond. */
 const WALL = 3.38;
 
-/** Mouvement d'un élément : lampe qui oscille, broche qui tourne, flammes. */
-export type Motion = 'sway' | 'spin' | 'flicker';
+/**
+ * Mouvement d'un élément : lampe qui oscille, broche qui tourne, flammes, rideau qui
+ * ondule en profondeur (flap), bulle ou étincelle qui monte de `size` (bubble), poisson
+ * qui va et vient de ± `size` (swim), lueur qui palpite (pulse), couvercle qui
+ * tressaute (rattle), bon de commande qui volette (flutter).
+ */
+export type Motion = 'sway' | 'spin' | 'flicker' | 'flap' | 'bubble' | 'swim' | 'pulse' | 'rattle' | 'flutter';
 
 /** Ce dont dispose une fonction de décor. */
 export interface Deco {
@@ -23,7 +31,7 @@ export interface Deco {
   /** Géométrie fixe lumineuse (flammes, vitres de four, ciel) : couleurs pures. */
   g: Shape;
   /** Élément mobile, modelé autour de son pivot `at` (`s` éclairé, `g` lumineux). */
-  move(motion: Motion, at: V3, build: (s: Shape, g: Shape) => void): void;
+  move(motion: Motion, at: V3, build: (s: Shape, g: Shape) => void, size?: number): void;
   /** Panache de vapeur (masqué en bas détail). */
   steam(x: number, y: number, z: number, size?: number): void;
 }
@@ -37,6 +45,9 @@ export interface Theme {
   bg: string;
   /** `false` : le thème construit son propre mur (ouvertures). */
   flatWall?: boolean;
+  /** Textures sur mesure (planches, briques), 2 m sur 2 m, à la place du carrelage. */
+  floorMap?: (scene: Scene) => Texture;
+  wallMap?: (scene: Scene) => Texture;
   build: (d: Deco, seg: number) => void;
 }
 
@@ -547,5 +558,8 @@ const passe: Theme = {
   },
 };
 
-/** Index = poste (0 légumes, 1 grill, 2 pâtisserie, 3 la Passe). */
-export const THEMES: Theme[] = [legumes, grill, patisserie, passe];
+/**
+ * Index = poste. Bistrot : 0 légumes, 1 grill, 2 pâtisserie, 3 la Passe. Izakaya
+ * (themes-izakaya.ts) : 4 comptoir cru, 5 bouillons, 6 friture et braise, 7 la Passe.
+ */
+export const THEMES: Theme[] = [legumes, grill, patisserie, passe, ...IZAKAYA_THEMES];

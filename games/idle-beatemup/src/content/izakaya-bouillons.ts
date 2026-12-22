@@ -30,6 +30,16 @@ function loop(s: Shape, c: V3, r: number, d: number, color: string, top: string)
   strand(s, pts, d, color, top);
 }
 
+/** Anneau de fil horizontal. */
+function ring(s: Shape, y: number, r: number, d: number): void {
+  const pts: V3[] = [];
+  for (let i = 0; i <= 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    pts.push([Math.cos(a) * r, y + Math.sin(a) * 0.025, Math.sin(a) * r]);
+  }
+  strand(s, pts, d, '#d8ece8', '#ffffff');
+}
+
 // --- 5. Nouilles : « Les Fils Emmêlés » ------------------------------------------
 
 export const NOUILLES = {
@@ -95,21 +105,17 @@ export const NOUILLES = {
   }),
   soutien: mk({
     id: 'shirataki', name: 'Nœud de shirataki', role: 'soutien', family: 'nouilles', matter: L,
-    kind: 'ball', w: 0.66, h: 0.66, color: '#c8d0cc', top: '#eef4f0', acc: [['beret', '#3a5a5a']],
+    kind: 'drum', w: 0.56, h: 0.66, color: '#b8ccc8', top: '#e8f6f4', acc: [],
     face: { brow: 'blase', mouth: 'moue' },
-    extra: (s) => {
-      loop(s, [-0.02, 0.76, 0.12], 0.2, 0.1, '#d8e0dc', '#f8fffc');
-      loop(s, [-0.06, 0.76, -0.12], 0.2, 0.1, '#c8d4d0', '#eef8f4');
-      for (const y of [0.1, 0.18]) {
-        const pts: V3[] = [];
-        for (let i = 0; i <= 14; i++) {
-          const a = (i / 14) * Math.PI * 2;
-          const r = y > 0.15 ? 0.3 : 0.26;
-          pts.push([Math.cos(a) * r, y + Math.sin(a) * 0.04, Math.sin(a) * r]);
-        }
-        strand(s, pts, 0.075, '#d8e0dc', '#f8fffc');
+    extra: (s, b) => {
+      // Corps en fils enroulés (anneaux empilés), sous le visage et au-dessus.
+      for (const y of [0.04, 0.13, 0.55, 0.64]) ring(s, y, 0.29, 0.1);
+      // Grand nœud plat au sommet : deux boucles dressées face à la salle et un lien.
+      for (const k of [-1, 1]) {
+        loop(s, [0, b.y1 + 0.24, k * 0.24], 0.23, 0.13, '#d8ece8', '#ffffff');
+        strand(s, [[0.05, b.y1 + 0.08, k * 0.04], [0.14, b.y1 - 0.03, k * 0.3], [0.1, b.y1 + 0.02, k * 0.5]], 0.11, '#d8ece8', '#ffffff');
       }
-      for (const k of [-1, 1]) strand(s, [[-0.1, 0.66, k * 0.24], [-0.1, 0.42, k * 0.44], [-0.1, 0.18, k * 0.4]], 0.08, '#d8e0dc');
+      s.ball(0.24, { color: '#2e8a7a', top: '#5ac0a8', pos: [0.02, b.y1 + 0.16, 0] });
     },
     offhand: (s) => {
       for (let i = 0; i < 3; i++) {
@@ -119,7 +125,7 @@ export const NOUILLES = {
         strand(s, pts, 0.07, '#d8e0dc', '#f8fffc');
       }
     },
-    limb: '#6a7a74', skin: '#dce4e0', flesh: '#f8fffc', juice: '#d8ece4', hp: 4,
+    limb: '#c8dcd8', skin: '#dce4e0', flesh: '#f8fffc', juice: '#d8ece4', hp: 4,
   }),
   caid: mk({
     id: 'maitre-pelote', name: 'Maître Pelote', role: 'caid', family: 'nouilles', matter: P, ingredient: 'Maître-fil',
@@ -162,17 +168,20 @@ export const SOJA = {
   }),
   rapide: mk({
     id: 'natto', name: 'Natto', role: 'rapide', family: 'soja', matter: L,
-    kind: 'bean', w: 0.4, h: 0.62, color: '#a8702a', top: '#c89048', acc: [],
+    kind: 'drum', w: 0.5, h: 0.38, color: '#e8e4d8', top: '#fffaf0', acc: [],
     face: { brow: 'sournois', mouth: 'dents' },
-    extra: (s) => {
-      // Grains collants et fils qui s'étirent.
-      for (const [y, z] of [[0.5, 0.2], [0.55, -0.18], [0.3, 0.24], [0.26, -0.24], [0.66, 0.04], [0.08, 0.1]]) s.ball(0.2, { color: '#b87a30', top: '#d8a058', pos: [-0.04, y, z], scale: [0.85, 1.15, 1] });
-      for (const k of [-1, 1]) {
-        s.ball(0.19, { color: '#b87a30', top: '#d8a058', pos: [-0.05, 0.12, k * 0.48], scale: [0.85, 1.15, 1] });
-        for (const [y0, sag] of [[0.55, 0.24], [0.38, 0.06]]) strand(s, [[0, y0, k * 0.17], [0, sag, k * 0.33], [-0.05, 0.16, k * 0.47]], 0.022, '#f4ecd0');
-      }
+    extra: (s, b) => {
+      // Bol blanc liseré de bleu, grains bien séparés en tas, fils qui s'étirent.
+      s.cyl(0.07, 0.6, 0.56, 14, { color: '#2a4a8a', pos: [0, b.y1, 0], shade: 0 });
+      const beans: V3[] = [[0.12, 0.46, -0.14], [0.14, 0.46, 0.13], [-0.1, 0.47, -0.2], [-0.12, 0.47, 0.18], [0.0, 0.55, 0.0], [0.03, 0.6, -0.14], [-0.04, 0.6, 0.15], [-0.03, 0.69, 0.01]];
+      beans.forEach((p, i) => s.ball(0.17, { color: i % 3 ? '#b87428' : '#8a4e18', top: i % 3 ? '#f0b860' : '#c88a40', pos: p, rot: [i * 0.8, i, 0], scale: [0.85, 0.75, 1.2] }));
+      // Deux baguettes soulèvent des grains : les fils restent accrochés au tas.
+      for (const [y, x] of [[1.06, 0.02], [0.96, 0.08]]) tube(s, [x, y - 0.02, -0.1], [x - 0.04, y + 0.16, 0.66], 0.045, '#8a2a1c', '#c85030');
+      for (const [y, z] of [[1.0, -0.06], [1.04, 0.08]]) s.ball(0.15, { color: '#b87428', top: '#f0b860', pos: [0.05, y, z], scale: [0.85, 0.75, 1.2] });
+      for (const [z0, z1] of [[-0.1, -0.16], [-0.02, -0.01], [0.07, 0.12], [0.12, 0.2]]) strand(s, [[0.05, 0.99, z0], [0.04, 0.68, z1]], 0.022, '#fff8dc');
+      for (const k of [-1, 1]) strand(s, [[0.04, 0.5, k * 0.24], [0.04, 0.24, k * 0.35], [0, 0.4, k * 0.4]], 0.022, '#fff8dc');
     },
-    limb: '#6a4a1a', skin: '#b87a30', flesh: '#e8c080', juice: '#d8b870', hp: 2,
+    limb: '#6a4a1a', radius: 0.28, skin: '#b87a30', flesh: '#e8c080', juice: '#d8b870', hp: 2,
   }),
   tireur: mk({
     id: 'miso', name: 'Miso', role: 'tireur', family: 'soja', matter: P,
@@ -414,13 +423,28 @@ export const GARNIS = {
   }),
   soutien: mk({
     id: 'nori', name: 'Nori', role: 'soutien', family: 'garnis', matter: L,
-    kind: 'stick', w: 0.08, h: 1.05, d: 0.72, color: '#10241a', top: '#1c3c2a', acc: [['beret', '#c8321f']],
-    face: { brow: 'blase', mouth: 'moue', skinDark: '#8ab89a' },
+    kind: 'stick', w: 0.08, h: 1.05, d: 0.72, color: '#14382a', top: '#2a6a48', acc: [['beret', '#c8321f']],
+    face: { brow: 'blase', mouth: 'moue', skinDark: '#a8e0b8' },
     extra: (s, b) => {
-      for (const [y, z] of [[0.12, -0.2], [0.24, 0.18], [0.9, -0.22], [0.96, 0.24], [0.35, -0.28]]) s.box(0.02, 0.05, 0.09, { color: '#3a6a4a', pos: [b.front(y) + 0.006, y, z], rot: [0.6, 0, 0], shade: 0 });
+      // Bords déchiquetés clairs : on lit une feuille et non un bloc.
+      for (let i = 0; i < 9; i++) {
+        const y = 0.06 + i * 0.12;
+        for (const k of [-1, 1]) s.extrude([[0, -0.07], [k * (0.06 + (i % 3) * 0.02), 0], [0, 0.07]], 0.05, { color: '#4a9a5a', top: '#7ac878', pos: [0, y, k * 0.36], rot: [0, Math.PI / 2, 0], shade: 0 });
+      }
+      for (let i = 0; i < 7; i++) s.cyl(0.09 + (i % 2) * 0.05, 0, 0.11, 4, { color: '#5aaa62', top: '#8ad088', pos: [0, b.y1 + 0.03, -0.3 + i * 0.1], shade: 0 });
+      // Zone du visage éclaircie : les yeux ne se perdent pas dans l'algue sombre.
+      s.ball(0.5, { color: '#3f8a60', top: '#5aaa78', pos: [b.front(0.62) - 0.008, 0.63, 0], scale: [0.06, 0.72, 1.05], shade: 0 });
+      // Reflet en biais et points de sésame.
+      s.box(0.012, 0.05, 0.5, { color: '#5a9a78', pos: [b.front(0.2) + 0.006, 0.2, 0], rot: [0.5, 0, 0], shade: 0 });
+      for (const [y, z] of [[0.1, -0.2], [0.34, 0.24], [0.92, -0.22], [0.97, 0.2], [0.12, 0.22]]) s.ball(0.04, { color: '#e8e0b8', pos: [b.front(y) + 0.008, y, z], scale: [0.3, 1, 1], shade: 0 });
+      // Coin supérieur enroulé vers l'avant.
+      s.cyl(0.3, 0.12, 0.12, 10, { color: '#3a8a52', top: '#7ac878', pos: [0.07, b.y1 - 0.02, 0.25], rot: [Math.PI / 2 - 0.5, 0, 0], shade: 0 });
     },
-    offhand: (s) => s.box(0.07, 0.78, 0.56, { color: '#10241a', top: '#2a5238', pos: [0.14, 0.08, 0] }),
-    limb: '#10241a', radius: 0.36, skin: '#14301f', flesh: '#3a6a4a', juice: '#2a4a34', hp: 4,
+    offhand: (s) => {
+      s.box(0.05, 0.58, 0.44, { color: '#14382a', top: '#2a6a48', pos: [0.14, 0, 0] });
+      for (const k of [-1, 1]) s.box(0.07, 0.6, 0.045, { color: '#5aaa62', pos: [0.14, 0, k * 0.23], shade: 0 });
+    },
+    limb: '#3a7a4a', radius: 0.36, skin: '#14301f', flesh: '#3a6a4a', juice: '#2a4a34', hp: 4,
   }),
   caid: mk({
     id: 'dame-kinchaku', name: 'Dame Kinchaku', role: 'caid', family: 'garnis', matter: P, ingredient: 'Cordon de Dame Kinchaku',
