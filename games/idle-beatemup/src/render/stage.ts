@@ -17,6 +17,7 @@ import { Shape, vertexColorMaterial } from './lowpoly';
 import { AMBIANCE, eclairer, empreintes, Voile, type Ambiance } from './decor-lumiere';
 import { reglerDetail, teinte } from './decor-outils';
 import { carrelage } from './decor-textures';
+import { Vapeur } from './decor-vapeur';
 import { DECOR_QUALITE } from './quality';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
@@ -33,7 +34,6 @@ const BG = '#1d1410';
 interface Mats {
   /** Décor : lumière cuite dans les couleurs par sommet, aucun calcul par pixel. */
   baked: StandardMaterial;
-  steam: StandardMaterial;
 }
 
 /** Élément animé d'un segment. */
@@ -63,8 +63,7 @@ export class Stage {
   private parts: Segment[] = [];
   private theme = -1;
   private time = 0;
-  /** Boule de vapeur, modelée une fois puis clonée. */
-  private puff: Mesh | null = null;
+  private vapeur: Vapeur | null = null;
   private themeMats = new Map<number, { floor: StandardMaterial; wall: StandardMaterial }>();
   private mats: Mats;
   private hemi: HemisphericLight;
@@ -112,13 +111,9 @@ export class Stage {
 
     this.mats = {
       baked: vertexColorMaterial(scene, 'decor'),
-      steam: vertexColorMaterial(scene, 'vapeur'),
     };
-    for (const m of [this.mats.baked, this.mats.steam]) {
-      m.disableLighting = true;
-      m.emissiveColor = Color3.White();
-    }
-    this.mats.steam.alpha = 0.24;
+    this.mats.baked.disableLighting = true;
+    this.mats.baked.emissiveColor = Color3.White();
 
     this.addVignette();
     for (let i = 0; i < SEG_COUNT; i++) this.segments.push(this.buildSegment(i));
@@ -194,7 +189,7 @@ export class Stage {
     this.scene.fogEnabled = !low;
     for (const mats of this.themeMats.values()) this.filtering(mats);
     if (this.vignette) this.vignette.hidden = low;
-    // Décor reconstruit : volumes allégés, sans voile ni vapeur.
+    // Décor reconstruit : volumes allégés, sans voile, vapeur réduite.
     const t = this.theme;
     this.theme = -1;
     this.setTheme(t);
@@ -276,18 +271,15 @@ export class Stage {
         add(mesh, kind, at[0], at[1], size);
       },
       steam: (x, y, z, size = 1) => {
-        if (!this.puff) {
-          this.puff = new Shape(false).ball(0.5, { color: '#ffffff', shade: 0.1 }).mesh('bouffee', scene, this.mats.steam);
-          this.puff.isVisible = false;
-          this.puff.isPickable = false;
-        }
-        for (let k = 0; k < 3; k++) {
-          // Des instances : toute la vapeur de l'écran en un seul appel de dessin.
-          const mesh = this.puff.createInstance(`vapeur${i}`);
-          mesh.position.set(x, y, z);
-          add(mesh, 'steam', x, y, size);
-          p.movers[p.movers.length - 1].phase = k / 3 + i * 0.21;
-          mesh.setEnabled(!this.low);
+        this.vapeur ??= new Vapeur(scene);
+        // Deux volutes croisées (une seule en qualité basse).
+        for (let k = 0; k < (this.low ? 1 : 2); k++) {
+          const mesh = this.vapeur.ruban.createInstance(`vapeur${i}`);
+          const taille = size * (k ? 0.72 : 1);
+          const px = x + (k ? 0.09 * size : 0);
+          mesh.position.set(px, y - 0.06, z - k * 0.03);
+          mesh.scaling.set((k ? -1.1 : 1.1) * taille, 1.25 * taille, 1);
+          add(mesh, 'steam', px, y, taille);
         }
       },
     };
@@ -344,12 +336,10 @@ export class Stage {
           case 'flutter':
             mesh.rotation.x = -Math.abs(Math.sin(t * 2.3 + m.phase) * Math.sin(t * 0.9 + m.phase)) * 0.45;
             break;
-          case 'steam': {
-            const u = (t * 0.32 + m.phase) % 1;
-            mesh.position.y = m.y + u * 1.1 * m.size;
-            mesh.scaling.setAll(Math.sin(Math.PI * u) * (0.5 + u) * m.size);
+          case 'steam':
+            mesh.rotation.z = Math.sin(t * 0.8 + m.phase) * 0.09;
+            mesh.scaling.y = (1.25 + 0.12 * Math.sin(t * 1.3 + m.phase * 2)) * m.size;
             break;
-          }
         }
       }
     }
@@ -386,10 +376,10 @@ export class Stage {
     this.camera.position.set(this.camX + ox, 1.2 + dist * 0.29 + oy, -dist);
     this.camera.setTarget(new Vector3(this.camX + ox, this.lookY + oy, 0));
 
-    if (!this.low) {
-      this.time += dt;
-      this.animate();
-    }
+    this.time += dt;
+    // La vapeur monte même en qualité basse : ce n'est qu'un décalage de texture.
+    this.vapeur?.animer(this.time);
+    if (!this.low) this.animate();
 
     for (const seg of this.segments) {
       if (seg.position.x + SEG_LEN < this.camX - 14) {

@@ -3,7 +3,7 @@
 // Trois segments : l'étal sous son auvent, la fenêtre sur le potager, la chambre froide.
 
 import {
-  AVANT, MUR, bloc, brosse, bruit, carreaux, div, drape, enduit, facade, lambris, melange, panneau, plateau, teinte, tour, tube, type RGB,
+  MUR, bloc, brosse, bruit, carreaux, div, drape, enduit, facade, lambris, melange, panneau, plateau, teinte, tour, tube, type RGB,
 } from './decor-outils';
 import type { Shape, V3 } from './lowpoly';
 import type { Deco, Theme } from './themes';
@@ -170,6 +170,32 @@ function panier(s: Shape, x: number, y: number, z: number, r: number, seed: numb
   for (let k = 0; k < 3; k++) LEGUMES[seed % LEGUMES.length](s, x + Math.cos(k * 1.7) * r * 0.45, y + r * 0.72 + (k === 2 ? 0.08 : 0), z + Math.sin(k * 1.7) * r * 0.35, seed + k);
 }
 
+/** Balance de marché : socle en fonte, fléau et plateaux de laiton, poids. */
+function balance(s: Shape, x: number, z: number): void {
+  bloc(s, [x, 0.06, z], 0.46, 0.12, 0.26, { color: '#35463c', lustre: 0.6 });
+  tour(s, [x, 0.12, z], [[0.06, 0, '#35463c'], [0.028, 0.14, '#4a6052'], [0.045, 0.24, '#35463c']], 8, { lustre: 0.6 });
+  tube(s, [x - 0.24, 0.35, z], [x + 0.24, 0.35, z], 0.016, '#dcb060', 0.85);
+  for (const k of [-1, 1]) {
+    tour(s, [x + k * 0.23, 0.36, z], [[0.02, 0, '#a87a30'], [0.13, 0.045, '#d8a850'], [0.15, 0.06, '#f0cc80'], [0.004, 0.045, '#b8883c']], 10, { lustre: 0.85 });
+  }
+  boule(s, x - 0.23, 0.48, z, 0.07, '#c83420', 0.7);
+  for (const [dx, h] of [[0.2, 0.09], [0.27, 0.06]]) tour(s, [x + dx, 0.41, z], [[0.035, 0, '#8a6a2c'], [0.035, h, '#c89c4c'], [0.012, h + 0.03, '#e0bc70']], 6, { lustre: 0.85 });
+}
+
+/** Diable chargé de deux cagettes, poignées appuyées au meuble. */
+function diable(s: Shape, x: number, z: number, seed: number): void {
+  for (const k of [-1, 1]) {
+    const px = x + k * 0.34;
+    tube(s, [px, 0.1, z + 0.14], [px, 0.98, z + 0.26], 0.025, '#b8402e', 0.6);
+    tube(s, [px, 0.98, z + 0.26], [px, 1.1, z + 0.2], 0.035, '#2a2422', 0.3);
+    tour(s, [x + k * 0.43, 0.11, z + 0.17], [[0.003, 0, '#8a8e94'], [0.06, 0.005, '#8a8e94'], [0.11, 0.012, '#201c1c'], [0.11, 0.062, '#2c2828'], [0.003, 0.07, '#201c1c']], 10, { rot: [0, 0, Math.PI / 2], lustre: 0.3 });
+  }
+  tube(s, [x - 0.34, 0.72, z + 0.22], [x + 0.34, 0.72, z + 0.22], 0.018, '#b8402e', 0.6);
+  bloc(s, [x, 0.035, z - 0.04], 0.62, 0.04, 0.4, { color: '#6a707a', lustre: 0.75 });
+  cagette(s, x, 0.05, z - 0.04, seed + 1, 0.6);
+  cagette(s, x + 0.03, 0.36, z - 0.02, seed + 3, 0.56);
+}
+
 // --- Murs et meubles ------------------------------------------------------------------
 
 /** Enduit chaud au-dessus de la crédence, patiné, éclairci autour des sources. */
@@ -189,14 +215,17 @@ function mur(s: Shape, sources: [number, number, number][]): void {
   }, 0.7);
   // Poutre et ses consoles.
   lambris(s, 0, 8, 4.34, 4.62, 3.2, { tons: BOIS_FONCE });
-  bloc(s, [4, 4.64, 3.26], 8, 0.07, 0.24, { color: '#9c6c40', top: '#bc8c58', lustre: 0.3 });
+  bloc(s, [4, 4.64, 3.26], 8.1, 0.07, 0.24, { color: '#9c6c40', top: '#bc8c58', lustre: 0.3 });
   bloc(s, [0.12, 4.22, 3.28], 0.22, 0.26, 0.18, { color: '#5c3a22' });
 }
 
 /** Crédence en carreaux vert bouteille et sa cimaise. */
 function credence(s: Shape, x0: number, x1: number): void {
   carreaux(s, x0, x1, 1.02, 2.1, MUR - 0.02, { tw: 0.4, th: 0.18, colors: ['#4c7862', '#578870', '#426a58', '#5e8c70'], joint: '#a89c80', quinconce: true, lustre: 0.55 });
-  bloc(s, [(x0 + x1) / 2, 2.14, 3.32], x1 - x0, 0.09, 0.12, { color: '#8e5a30', top: '#c08a50', lustre: 0.3 });
+  // Aux bords du segment, la cimaise déborde chez le voisin : son chanfrein disparaît.
+  const g = x0 === 0 ? -0.05 : x0;
+  const d = x1 === 8 ? 8.05 : x1;
+  bloc(s, [(g + d) / 2, 2.14, 3.32], d - g, 0.09, 0.12, { color: '#8e5a30', top: '#c08a50', lustre: 0.3 });
 }
 
 /** Meuble bas de x0 à x1 : plateau de billot, portes moulurées, poignées en laiton. */
@@ -204,7 +233,9 @@ function meuble(d: Deco, x0: number, x1: number): void {
   const s = d.s;
   const w = x1 - x0;
   lambris(s, x0, x1, 0.12, 0.92, 2.27, { tons: ['#5a3c2a', '#4a3022', '#66442e'] });
-  bloc(s, [(x0 + x1) / 2, 0.065, 2.36], w, 0.13, 0.1, { color: '#2e1c14' });
+  const g = x0 === 0 ? -0.05 : x0;
+  const dr = x1 === 8 ? 8.05 : x1;
+  bloc(s, [(g + dr) / 2, 0.065, 2.36], dr - g, 0.13, 0.1, { color: '#2e1c14' });
   const n = Math.max(1, Math.round(w / 1.55));
   const pas = w / n;
   for (let k = 0; k < n; k++) {
@@ -214,10 +245,14 @@ function meuble(d: Deco, x0: number, x1: number): void {
     facade(s, x, 0.385, pas - 0.2, 0.5, 2.235, '#6e4a34', 0.25);
     tube(s, [x - 0.17, 0.78, 2.15], [x + 0.17, 0.78, 2.15], 0.022, LAITON, 0.82);
     boule(s, x + (pas - 0.45) / 2, 0.47, 2.18, 0.04, '#dcb060', 0.85);
-    // Montant entre deux portes.
-    bloc(s, [x0 + k * pas + 0.05, 0.52, 2.22], 0.09, 0.8, 0.07, { color: '#64401f' });
   }
-  bloc(s, [x1 - 0.05, 0.52, 2.22], 0.09, 0.8, 0.07, { color: '#64401f' });
+  // Montants entre les portes. Aux bords du segment, centrés sur la jonction : les deux
+  // voisins posent le même, confondu.
+  for (let k = 0; k <= n; k++) {
+    const x = x0 + k * pas;
+    const cx = x === 0 || Math.abs(x - 8) < 1e-6 ? x : x + (k === 0 ? 0.05 : k === n ? -0.05 : 0);
+    bloc(s, [cx, 0.52, 2.22], 0.1, 0.8, 0.07, { color: '#64401f' });
+  }
   // Ombre sous le plateau, puis le plateau.
   panneau(s, (x0 + x1) / 2, 0.895, 2.196, w, 0.06, teinte('#24140c'));
   plateau(s, x0, x1, 1.04, 2.1, MUR - 0.02, 0.12, { tons: BOIS, lustre: 0.35 });
@@ -284,11 +319,13 @@ function etal(d: Deco, seg: number): void {
   aromate(s, 7.35, 1.04, 2.55, seg + 1);
   bouquets(d, 7.1, 3.35);
   torchon(s, 6.9, 0.7, 2.12);
-  // Au sol, devant le meuble.
-  sac(s, 6.95, 0, 1.92, 0.55);
-  sac(s, 7.5, 0, 1.98, 0.42);
-  // Premier plan (bas).
-  cagette(s, 2.3, 0, AVANT, seg + 5, 0.8);
+  // Au sol, adossée au meuble : la pesée du matin.
+  sac(s, 7.45, 0, 1.94, 0.52);
+  cagette(s, 6.68, 0, 1.89, seg + 1, 0.64);
+  balance(s, 6.0, 1.86);
+  tomate(s, 6.33, 0.08, 1.68, 0);
+  courge(s, 7.12, 0.1, 1.72, 1);
+  d.ombre(6.75, 1.9, 1.2, 0.42, 0.35);
 }
 
 // --- Segment 1 : la fenêtre sur le potager ----------------------------------------------
@@ -395,15 +432,17 @@ function chambreFroide(d: Deco, seg: number): void {
   for (let k = 0; k < 4; k++) LEGUMES[k](s, 0.85 + (k % 2) * 0.26, 1.48, 2.54 + Math.floor(k / 2) * 0.2, k + 3);
   d.steam(1.0, 1.55, 2.65, 0.75);
   cagette(s, 2.55, 1.04, 2.62, seg + 2);
-  torchon(s, 2.55, 0.7, 2.12);
+  torchon(s, 1.0, 0.7, 2.12);
   // À droite : étagère, cuivres et billot garni.
   etagere(s, 7.05, 2.62, 1.5, seg + 1);
   casseroles(d, 7.0, 3.72, 1.6);
   cagette(s, 7.05, 1.04, 2.62, seg + 5);
-  // Cagettes empilées près de la porte, caisse au premier plan.
-  cagette(s, 2.95, 0, 1.92, seg + 3, 0.62);
+  // La livraison, restée sur son diable près de la porte.
+  diable(s, 2.6, 1.9, seg);
+  carotte(s, 3.18, 0.05, 1.7, 7);
+  chou(s, 2.02, 0.1, 1.76, 3);
   sac(s, 6.3, 0, 1.95, 0.5);
-  panier(s, 5.6, 0, AVANT, 0.3, seg + 1);
+  d.ombre(2.6, 1.92, 0.85, 0.42, 0.35);
 }
 
 export const legumes: Theme = {

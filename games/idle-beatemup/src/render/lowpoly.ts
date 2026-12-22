@@ -325,6 +325,15 @@ export class Shape {
     return this;
   }
 
+  /** Ajoute une forme mise à l'échelle `k` puis placée en `pos` (un seul maillage). */
+  greffer(other: Shape, pos: V3, k = 1): this {
+    for (const p of other.parts) {
+      const positions = p.positions.map((v, i) => v * k + pos[i % 3]);
+      this.parts.push({ ...p, positions });
+    }
+    return this;
+  }
+
   get empty(): boolean {
     return this.parts.length === 0;
   }

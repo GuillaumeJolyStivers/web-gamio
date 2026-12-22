@@ -69,7 +69,7 @@ export interface Deco {
   g: Shape;
   /** Élément mobile, modelé autour de son pivot `at` (`s` éclairé, `g` lumineux). */
   move(motion: Motion, at: V3, build: (s: Shape, g: Shape) => void, size?: number): void;
-  /** Panache de vapeur (masqué en bas détail). */
+  /** Volutes de vapeur montant de la source (réduites en bas détail). */
   steam(x: number, y: number, z: number, size?: number): void;
   /** Ombre de contact au sol, ellipse de demi-axes rx, rz (masquée en bas détail). */
   ombre(x: number, z: number, rx: number, rz: number, force?: number): void;

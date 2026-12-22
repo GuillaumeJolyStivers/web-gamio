@@ -5,7 +5,7 @@
 
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { fois, melange, nappe, rgb, type RGB, type Teinte } from './hero-forme';
+import { fois, lisse, melange, nappe, rgb, type RGB, type Teinte } from './hero-forme';
 import type { Shape, V3 } from './lowpoly';
 
 export { fois, melange, nappe, rgb, type RGB, type Teinte };
@@ -191,6 +191,14 @@ export interface OptsBois {
   lame?: number;
 }
 
+/**
+ * Rend `f(x)` périodique sur un segment (8 m) : le dernier mètre se fond dans le début,
+ * pour que deux segments voisins se raccordent sans marque.
+ */
+function raccord(x: number, f: (x: number) => RGB): RGB {
+  return x <= 7 ? f(x) : melange(f(x), f(x - 8), lisse(7, 8, x));
+}
+
 /** Couleur d'un bois veiné au point (le long du fil, en travers). */
 export function veine(tons: RGB[], long: number, travers: number): RGB {
   const onde = travers * 11 + bruit(long * 0.9, travers * 3) * 5 + bruit(long * 3.1, travers * 7);
@@ -211,15 +219,16 @@ export function plateau(s: Shape, x0: number, x1: number, y: number, z0: number,
   const prof: [number, number, number][] = [[y - h, z0 + c, 0.5], [y - h + c, z0, 0.74], [y - c, z0, 0.9], [y, z0 + c, 1.32]];
   const nz = div((z1 - z0) * 5, 3);
   for (let k = 1; k <= nz; k++) prof.push([y, z0 + c + ((z1 - z0 - c) * k) / nz, 1.04 - 0.16 * (k / nz)]);
-  const lame = o.lame ?? 1.7;
+  // Un nombre entier de lames par segment.
+  const lame = 8 / Math.round(8 / (o.lame ?? 1.7));
   nappe(
     s, nx, prof.length,
     (i, j) => [x0 + ((x1 - x0) * i) / (nx - 1), prof[j][0], prof[j][1]],
     (p, _i, j) => {
       const rang = Math.floor((p[2] - z0) / 0.3);
-      const v = veine(tons, p[0] + rang * 3.7, p[2] + p[1] * 0.6);
+      const v = raccord(p[0], (x) => fois(veine(tons, x + rang * 3.7, p[2] + p[1] * 0.6), 0.93 + bruit(x * 1.7 + rang * 9, rang) * 0.14));
       const joint = Math.abs(((p[0] + rang * 0.83) % lame) - lame / 2) > lame / 2 - 0.06 ? 0.72 : 1;
-      return fois(v, prof[j][2] * joint * (0.93 + bruit(p[0] * 1.7 + rang * 9, rang) * 0.14));
+      return fois(v, prof[j][2] * joint);
     },
     { lustre: o.lustre ?? 0.3, dedans: (p) => [p[0], y - h, z1] },
   );
@@ -233,7 +242,7 @@ export function lambris(s: Shape, x0: number, x1: number, y0: number, y1: number
   nappe(
     s, nx, ny,
     (i, j) => [x0 + ((x1 - x0) * i) / (nx - 1), y0 + ((y1 - y0) * j) / (ny - 1), z],
-    (p) => fois(veine(tons, p[0], p[1]), 0.82 + 0.22 * ((p[1] - y0) / (y1 - y0))),
+    (p) => fois(raccord(p[0], (x) => veine(tons, x, p[1])), 0.82 + 0.22 * ((p[1] - y0) / (y1 - y0))),
     { lustre: o.lustre ?? 0.2, dedans: (p) => [p[0], p[1], z + 1] },
   );
 }
@@ -290,14 +299,21 @@ export function carreaux(s: Shape, x0: number, x1: number, y0: number, y1: numbe
   const h = (y1 - y0) / rangs;
   for (let r = 0; r < rangs; r++) {
     const dec = o.quinconce && r % 2 ? o.tw / 2 : 0;
-    for (let k = -1; x0 + k * o.tw + dec < x1; k++) {
-      const a = Math.max(x0, x0 + k * o.tw + dec) + j;
-      const b = Math.min(x1, x0 + (k + 1) * o.tw + dec) - j;
-      if (b <= a) continue;
-      const t = bruit(k * 7.3 + x0 * 3.1, r * 5.9);
+    // Grille commune à tous les segments, comptée depuis x = 0.
+    for (let k = Math.floor((x0 - dec) / o.tw); k * o.tw + dec < x1 - 1e-6; k++) {
+      const g = k * o.tw + dec;
+      // Carreau à cheval sur deux segments : pas de joint au bord, et même couleur.
+      const a = g < -1e-6 && x0 === 0 ? 0 : Math.max(x0, g) + j;
+      const b = g + o.tw > 8 + 1e-6 && x1 === 8 ? 8 : Math.min(x1, g + o.tw) - j;
+      if (b - a < 0.005) continue;
+      const t = bruit((((Math.round(g * 100) % 800) + 800) % 800) * 0.173, r * 5.9);
       const c = fois(cols[Math.floor(t * 97) % cols.length], 0.93 + t * 0.12);
       const bas = y0 + r * h + j;
-      f.push({ p: [[a, bas, z], [b, bas, z], [b, bas + h - 2 * j, z], [a, bas + h - 2 * j, z]], c: [fois(c, 0.84), fois(c, 0.92), fois(c, 1.14), fois(c, 1.02)] });
+      // Dégradé compté sur le carreau entier : un carreau coupé garde sa continuité.
+      const u = (x: number) => Math.min(1, Math.max(0, (x - g - j) / (o.tw - 2 * j)));
+      const ombre = (x: number) => fois(c, 0.84 + 0.08 * u(x));
+      const clair = (x: number) => fois(c, 1.02 + 0.12 * u(x));
+      f.push({ p: [[a, bas, z], [b, bas, z], [b, bas + h - 2 * j, z], [a, bas + h - 2 * j, z]], c: [ombre(a), ombre(b), clair(b), clair(a)] });
     }
   }
   faces(s, f, o.lustre ?? 0.5, [x0, y0, z + 1]);
