@@ -12,6 +12,7 @@ import { createRng } from '../sim/dmath';
 import {
   BLADE_NAMES, SIGN_NAMES, STOREFRONT_VARIANTS, billboardAtlas, pavementTexture, signAtlas, signUV, storefrontAtlas,
 } from './cityTextures';
+import type { Ambience } from './dayCycle';
 import { buildSky } from './environment';
 import { buildAsphalt, buildBacking, buildLampPools, buildSidewalks, roadSurfaceY } from './ground';
 import {
@@ -31,6 +32,8 @@ export interface CityVisual {
   groundRepeat: number;
   /** Anime les feux tricolores. */
   update(time: number): void;
+  /** Ciel, lampadaires, fenêtres et enseignes selon l'heure. */
+  setAmbience(a: Ambience): void;
 }
 
 // ---------------------------------------------------------------------------
@@ -139,22 +142,33 @@ export function buildCity(city: CityLayout): CityVisual {
   root.add(buildMarkings(city));
 
   // ---- Immeubles ----
-  root.add(buildBuildings(city));
+  const buildings = buildBuildings(city);
+  root.add(buildings.group);
 
   // ---- Mobilier urbain ----
   const props = buildProps(city);
   root.add(props.group);
 
   // ---- Décor lointain et ciel ----
-  root.add(buildDistantSkyline(city));
-  root.add(buildSky());
+  const skyline = buildDistantSkyline(city);
+  root.add(skyline.group);
+  const sky = buildSky();
+  root.add(sky.mesh);
 
   const wetMask = asphaltTextures().roughness;
   wetMask.repeat.set(1, 1);
   const wetGeometry = new THREE.BufferGeometry();
   wetGeometry.setAttribute('position', new THREE.Float32BufferAttribute(flatQuads, 3));
+  wetGeometry.setAttribute('fade', new THREE.Float32BufferAttribute(surface.fade, 1));
   wetGeometry.computeVertexNormals();
-  return { group: root, asphaltRoughness: wetMask, wetGeometry, groundSize, groundRepeat, update: props.update };
+  return { group: root, asphaltRoughness: wetMask, wetGeometry, groundSize, groundRepeat, update: props.update,
+    setAmbience(a) {
+      sky.apply(a);
+      buildings.setLights(a.num.windows, a.num.lamps);
+      skyline.setLights(a.num.windows);
+      props.setLights(a.num.lamps);
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -348,7 +362,7 @@ function buildHighway(city: CityLayout, pave: THREE.Texture): THREE.Group {
 
 // ---------------------------------------------------------------------------
 
-function buildBuildings(city: CityLayout): THREE.Group {
+function buildBuildings(city: CityLayout): { group: THREE.Group; setLights: (windows: number, lamps: number) => void } {
   const group = new THREE.Group();
   const styles: FacadeStyle[] = ['office', 'brick', 'concrete'];
   const buckets: THREE.BufferGeometry[][] = [[], [], []];
@@ -462,12 +476,14 @@ function buildBuildings(city: CityLayout): THREE.Group {
     }
   }
 
+  const facades: THREE.MeshStandardMaterial[] = [];
   buckets.forEach((geos, i) => {
     if (!geos.length) return;
     const tex = facadeTextures(styles[i], 100 + i);
     const mat = new THREE.MeshStandardMaterial({
       map: tex.map, roughness: 0.85, emissive: 0xffffff, emissiveMap: tex.emissive, emissiveIntensity: 1.2,
     });
+    facades.push(mat);
     const mesh = new THREE.Mesh(mergeGeometries(geos), mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -476,10 +492,11 @@ function buildBuildings(city: CityLayout): THREE.Group {
   group.add(new THREE.Mesh(mergeGeometries(roofGeos), new THREE.MeshStandardMaterial({ color: 0x2b2d33, roughness: 0.9 })));
 
   const store = storefrontAtlas();
-  group.add(new THREE.Mesh(stores.build(), new THREE.MeshStandardMaterial({
+  const storeMat = new THREE.MeshStandardMaterial({
     map: store.map, emissive: 0xffffff, emissiveMap: store.emissive, emissiveIntensity: 0.85, roughness: 0.4,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  })));
+  });
+  group.add(new THREE.Mesh(stores.build(), storeMat));
   if (awnings.length) {
     const aw = new THREE.Mesh(mergeGeometries(awnings), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
     aw.castShadow = true;
@@ -498,7 +515,12 @@ function buildBuildings(city: CityLayout): THREE.Group {
   if (!boards.empty) {
     group.add(new THREE.Mesh(boards.build(), new THREE.MeshBasicMaterial({ map: billboardAtlas(), color: new THREE.Color(1.15, 1.15, 1.15), side: THREE.DoubleSide })));
   }
-  return group;
+  const setLights = (windows: number, lamps: number) => {
+    for (const m of facades) m.emissiveIntensity = 1.5 * windows;
+    storeMat.emissiveIntensity = 0.3 + 0.55 * lamps;
+    signMat.color.setScalar(0.55 + 0.6 * lamps);
+  };
+  return { group, setLights };
 }
 
 // ---------------------------------------------------------------------------
@@ -533,7 +555,7 @@ function chunkedInstances(
   return out;
 }
 
-function buildProps(city: CityLayout): { group: THREE.Group; update: (t: number) => void } {
+function buildProps(city: CityLayout): { group: THREE.Group; update: (t: number) => void; setLights: (lamps: number) => void } {
   const group = new THREE.Group();
   const byKind = (k: Prop['kind']) => city.props.filter((p) => p.kind === k);
   const m = new THREE.Matrix4();
@@ -576,7 +598,8 @@ function buildProps(city: CityLayout): { group: THREE.Group; update: (t: number)
   };
   for (const mesh of chunkedInstances(lampGeo, poleMat, lamps, lampMatrix)) { mesh.castShadow = true; group.add(mesh); }
   for (const mesh of chunkedInstances(lens, lensMat, lamps, lampMatrix)) group.add(mesh);
-  for (const mesh of chunkedInstances(beam, beamMat, lamps, lampMatrix)) { mesh.renderOrder = 3; group.add(mesh); }
+  const beams = chunkedInstances(beam, beamMat, lamps, lampMatrix);
+  for (const mesh of beams) { mesh.renderOrder = 3; group.add(mesh); }
   const pools = new THREE.Mesh(buildLampPools(city, 15), poolMat);
   pools.renderOrder = 1;
   group.add(pools);
@@ -691,13 +714,20 @@ function buildProps(city: CityLayout): { group: THREE.Group; update: (t: number)
     group.add(basin, water, ring, jet);
   }
 
-  return { group, update };
+  const setLights = (k: number) => {
+    lensMat.emissiveIntensity = 7 * k;
+    beamMat.color.copy(SODIUM).multiplyScalar(0.05 * k);
+    poolMat.color.copy(SODIUM).multiplyScalar(0.5 * k);
+    pools.visible = k > 0.01;
+    for (const b of beams) b.visible = k > 0.01;
+  };
+  return { group, update, setLights };
 }
 
 // ---------------------------------------------------------------------------
 
 /** Silhouettes d'immeubles au-delà du quartier (profondeur, sans détail). */
-function buildDistantSkyline(city: CityLayout): THREE.Group {
+function buildDistantSkyline(city: CityLayout): { group: THREE.Group; setLights: (windows: number) => void } {
   const group = new THREE.Group();
   const rnd = createRng(city.seed + 7);
   const geos: THREE.BufferGeometry[] = [];
@@ -718,8 +748,9 @@ function buildDistantSkyline(city: CityLayout): THREE.Group {
     geos.push(g);
   }
   const tex = facadeTextures('office', 909);
-  group.add(new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     map: tex.map, emissive: 0xffffff, emissiveMap: tex.emissive, emissiveIntensity: 0.9, roughness: 0.9,
-  })));
-  return group;
+  });
+  group.add(new THREE.Mesh(mergeGeometries(geos), mat));
+  return { group, setLights: (w) => { mat.emissiveIntensity = 1.1 * w; } };
 }

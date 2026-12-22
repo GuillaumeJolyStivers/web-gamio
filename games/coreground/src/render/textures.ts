@@ -167,9 +167,11 @@ export function facadeTextures(style: FacadeStyle, seed: number): { map: THREE.T
           if (rnd() < 0.5) for (let yy = wy + 3; yy < wy + wh; yy += 5) ctx.fillRect(wx, yy, ww, 1.5);
           else { ctx.fillRect(wx, wy, ww * 0.22, wh); ctx.fillRect(wx + ww * 0.78, wy, ww * 0.22, wh); }
         };
-        draw(g, 1);
+        // La pièce éclairée n'est que dans la couche lumineuse (nuit) ; de jour, on voit la vitre.
+        draw(g, 0);
         draw(eg, 1);
-      } else {
+      }
+      {
         const grd = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
         grd.addColorStop(0, '#1a2236');
         grd.addColorStop(0.5, '#0c111c');

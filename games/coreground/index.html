@@ -38,6 +38,7 @@
       <div><span>Glisse</span><b id="driftTotal">0</b></div>
       <div><span>Record chaîne</span><b id="bestChain">0</b></div>
       <div><span>Crédits</span><b id="hudMoney">0</b></div>
+      <div><span>Heure</span><b id="hudClock">--:--</b></div>
     </div>
     <div id="chain" class="chain" hidden>
       <span id="chainMult" class="mult">x1</span>
@@ -64,7 +65,7 @@
     <div class="panel">
       <p class="kicker">Street-racing nocturne</p>
       <h1>CORE<span>GROUND</span></h1>
-      <p class="sub">Centre-ville, la nuit. Roule librement, gagne des crédits en épreuves et en glisse, puis prépare tes voitures au garage.</p>
+      <p class="sub">Centre-ville, de jour comme de nuit. Roule librement, gagne des crédits en épreuves et en glisse, puis prépare tes voitures au garage.</p>
       <p class="driving"><span id="titleCar"></span> · <b id="titleMoney"></b></p>
       <div class="title-actions">
         <button id="startBtn" class="btn primary" type="button">Rouler</button>
@@ -125,6 +126,10 @@
         <label class="set-row" for="musicVol"><span>Volume de la musique</span><input id="musicVol" type="range" min="0" max="100" step="5"></label>
         <label class="set-row" for="sfxVol"><span>Volume des effets</span><input id="sfxVol" type="range" min="0" max="100" step="5"></label>
         <div class="set-row"><span>Radio</span><span class="radio-now"><b id="radioTitle">—</b><button id="nextTrack" class="opt" type="button">Morceau suivant</button></span></div>
+        <div class="quality set-row" data-time>
+          <span>Heure de la journée</span>
+          <div class="seg"><button type="button" data-t="cycle">Cycle</button><button type="button" data-t="jour">Jour</button><button type="button" data-t="soir">Soir</button><button type="button" data-t="nuit">Nuit</button></div>
+        </div>
         <div class="quality set-row" data-quality>
           <span>Qualité graphique</span>
           <div class="seg"><button type="button" data-q="bas">Bas</button><button type="button" data-q="moyen">Moyen</button><button type="button" data-q="haut">Haut</button></div>

@@ -6,6 +6,7 @@ import { GameAudio } from '../audio/audio';
 import { STATION } from '../audio/music';
 import { InputManager } from '../input/input';
 import { LocalTransport } from '../net/transport';
+import { FIXED_HOURS, clockText, hourRate, type TimeMode } from '../render/dayCycle';
 import { GameView, QUALITY_KEY, defaultQuality } from '../render/view';
 import { chainMultiplier, forwardSpeed } from '../sim/car';
 import { CAR_CATALOG, carById, carRatings } from '../sim/cars';
@@ -711,6 +712,54 @@ function minimapOverlay() {
   return { route: route ? { x: route.x, z: route.z, loop: route.loop, color: sim.eventDef ? KIND_COLORS[sim.eventDef.kind] : '#fff' } : null, dots };
 }
 
+// ---- Heure de la journée ----
+const TIME_KEY = 'web-gamio:coreground:time';
+let timeMode: TimeMode = 'cycle';
+/** Première partie : en fin de journée, pour voir la ville s'allumer. */
+let hour = 18.2;
+try {
+  const raw = JSON.parse(localStorage.getItem(TIME_KEY) ?? '{}');
+  if (raw.mode === 'cycle' || raw.mode in FIXED_HOURS) timeMode = raw.mode;
+  if (Number.isFinite(raw.hour)) hour = ((raw.hour % 24) + 24) % 24;
+} catch {
+  /* réglage par défaut */
+}
+function saveTime(): void {
+  try {
+    localStorage.setItem(TIME_KEY, JSON.stringify({ mode: timeMode, hour: Math.round(hour * 100) / 100 }));
+  } catch {
+    /* ignoré */
+  }
+}
+const timeButtons = document.querySelectorAll<HTMLButtonElement>('[data-time] button');
+function applyTime(): void {
+  if (timeMode !== 'cycle') hour = FIXED_HOURS[timeMode];
+  view.setHour(hour);
+  $('hudClock').textContent = clockText(hour);
+  timeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === timeMode)));
+}
+timeButtons.forEach((b) => b.addEventListener('click', () => {
+  timeMode = b.dataset.t as TimeMode;
+  applyTime();
+  saveTime();
+}));
+applyTime();
+let shownClock = '';
+let savedHour = Math.floor(hour);
+/** L'heure avance en roulant et sur l'écran titre, pas dans les menus ni en pause. */
+function advanceTime(dt: number): void {
+  if (timeMode !== 'cycle' || (mode !== 'play' && mode !== 'title')) return;
+  hour = (hour + hourRate(hour) * dt) % 24;
+  view.setHour(hour);
+  const text = clockText(hour);
+  if (text !== shownClock) $('hudClock').textContent = shownClock = text;
+  if (Math.floor(hour) !== savedHour) {
+    savedHour = Math.floor(hour);
+    saveTime();
+  }
+}
+addEventListener('pagehide', saveTime);
+
 // ---- Réglages ----
 let settingsFrom: Mode = 'title';
 const musicToggle = $<HTMLButtonElement>('musicToggle');
@@ -799,6 +848,7 @@ function frame(now: number): void {
     input.sample();
   }
 
+  advanceTime(dt);
   const car = sim.cars[0].state;
   const vf = forwardSpeed(car);
   const braking = mode === 'play' && ((lastInput.brake > 0 && vf > 0.5) || (lastInput.buttons & BTN_HANDBRAKE) !== 0) ? 1 : 0;
@@ -892,6 +942,9 @@ setTimeout(() => loading.remove(), 500);
   car: () => ({ ...sim.cars[0].state }),
   snapshot: () => sim.snapshot(),
   view,
+  /** Règle l'heure (tests, captures). */
+  setHour: (h: number) => { hour = h; view.setHour(h); },
+  get hour() { return hour; },
   /** Points de route (tests automatisés) : nom, point et tangente à une fraction de la longueur. */
   roadAt: (name: string, f: number) => {
     const r = sim.city.roads.find((k) => k.name === name)!;

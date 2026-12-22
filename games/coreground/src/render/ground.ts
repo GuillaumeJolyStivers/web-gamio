@@ -40,16 +40,23 @@ export interface Asphalt {
   geometry: THREE.BufferGeometry;
   /** Parties planes au niveau 0, dans le plan (x, -z) : support des reflets. */
   flat: number[];
+  /** Force du reflet par sommet : s'efface à l'approche d'une pente. */
+  fade: number[];
 }
 
 export function buildAsphalt(city: CityLayout, tile: number): Asphalt {
-  const pos: number[] = [], uv: number[] = [], flat: number[] = [];
+  const pos: number[] = [], uv: number[] = [], flat: number[] = [], fade: number[] = [];
+  const level = (x: number, z: number): number => {
+    let m = 0;
+    for (const [dx, dz] of [[14, 0], [-14, 0], [0, 14], [0, -14], [7, 7], [-7, 7], [7, -7], [-7, -7]]) m = Math.max(m, Math.abs(city.terrain(x + dx, z + dz)));
+    return Math.max(0, 1 - m / 0.25);
+  };
   const tri = (a: V3, b: V3, c: V3) => {
     // Face vers le haut.
     const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
     const pts = up >= 0 ? [a, b, c] : [a, c, b];
     for (const p of pts) { pos.push(...p); uv.push(p[0] / tile, p[2] / tile); }
-    if (pts.every((p) => Math.abs(p[1]) < 0.01)) for (const p of pts) flat.push(p[0], -p[2], 0);
+    if (pts.every((p) => Math.abs(p[1]) < 0.01)) for (const p of pts) { flat.push(p[0], -p[2], 0); fade.push(level(p[0], p[2])); }
   };
   const quad = (a: V3, b: V3, c: V3, d: V3) => { tri(a, b, c); tri(a, c, d); };
 
@@ -89,7 +96,7 @@ export function buildAsphalt(city: CityLayout, tile: number): Asphalt {
   const nrm = new Float32Array(pos.length);
   for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  return { geometry: g, flat };
+  return { geometry: g, flat, fade };
 }
 
 /** Trottoirs et terrain (tout ce qui n'est pas chaussée), et bordures sur le contour. */
