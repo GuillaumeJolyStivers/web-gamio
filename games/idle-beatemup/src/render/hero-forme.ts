@@ -170,9 +170,11 @@ export function tube(
   o: OptsNappe & { plat?: V3; ferme?: boolean } = {},
 ): void {
   const ferme = o.ferme ?? false;
-  const chemin = ferme ? [...pts, pts[0]] : pts;
+  // Boucle : on répète les voisins pour que la courbe n'ait pas de cassure au raccord.
+  const n = pts.length;
+  const chemin = ferme ? [pts[n - 1], ...pts, pts[0], pts[1]] : pts;
   const centres: V3[] = [];
-  for (let j = 0; j <= segLong; j++) centres.push(courbe(chemin, j / segLong));
+  for (let j = 0; j <= segLong; j++) centres.push(courbe(chemin, ferme ? (1 + (j / segLong) * n) / (n + 2) : j / segLong));
   const reperes: [V3, V3][] = [];
   let u: V3 = unite(o.plat ?? [0, 0, 1]);
   for (let j = 0; j <= segLong; j++) {

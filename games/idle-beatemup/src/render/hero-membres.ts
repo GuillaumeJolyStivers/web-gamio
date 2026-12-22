@@ -1,7 +1,7 @@
 // Mains et chaussures.
 
 import type { Shape, V3 } from './lowpoly';
-import { type RGB, colonne, fois, melange, nappe, puissance, rgb, table, tube } from './hero-forme';
+import { type RGB, fois, melange, nappe, puissance, rgb, table, tube } from './hero-forme';
 
 /**
  * Main fermée, centrée sur ce qu'elle serre : le manche suit l'axe Y (lame vers
@@ -29,7 +29,7 @@ export function main(s: Shape, peau: RGB, cote: 1 | -1): void {
     tube(s, arc, (t) => {
       const k = gros * (1 - 0.34 * t) * (1 + 0.1 * Math.cos(t * 16));
       return [k, k * 0.86];
-    }, 6, 6, (q) => melange(peau, rose, q[0] > 0.04 ? 0.7 : 0), { ...o, plat: [0, 1, 0] });
+    }, 5, 6, (q) => melange(peau, rose, q[0] > 0.04 ? 0.7 : 0), { ...o, plat: [0, 1, 0] });
   }
   // Pouce : part du talon de la main et revient se poser sur les doigts.
   tube(s, [p(-0.07, 0.028, -0.014), p(-0.044, 0.064, -0.048), p(0.002, 0.07, -0.064), p(0.042, 0.052, -0.05)], (t) => {
@@ -87,6 +87,4 @@ export function chaussure(s: Shape, cuir: RGB, semelle: RGB, couture: RGB): void
     const [x, w, haut] = PIED[j];
     return [x, -0.482 + (haut + 0.482) * puissance(Math.sin(a), 2.5), puissance(Math.cos(a), 2.5) * w];
   }, fois(cuir, 0.9), { lustre: 0.4, dedans: () => [0.06, -0.46, 0] });
-  // Ouverture : un col de cuir autour de la cheville.
-  colonne(s, [{ y: -0.43, x: 0.089, z: 0.093, cx: -0.02 }, { y: -0.395, x: 0.083, z: 0.087, cx: -0.014 }], 12, fois(cuir, 0.8), { lustre: 0.45 });
 }

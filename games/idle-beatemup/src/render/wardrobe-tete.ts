@@ -5,7 +5,7 @@
 
 import { Shape, type V3 } from './lowpoly';
 import { type HeroLook, HAIR, SKIN } from './wardrobe';
-import { type RGB, fois, melange, nappe, pastille, rgb, ruban, tube, colonne } from './hero-forme';
+import { type RGB, fois, lisse, melange, nappe, pastille, rgb, ruban, tube, colonne } from './hero-forme';
 import { MENTON, SOMMET, coque, crane, face, limite, visage } from './hero-tete';
 
 const RAD = Math.PI / 180;
@@ -98,7 +98,13 @@ function cheveux(s: Shape, id: string, poil: RGB, coiffe: string): void {
   const bord = BORDS[coiffe] ?? BORDS.bandana;
   const ras = id === 'rasee';
   const base = ras ? melange(rgb(SKIN), poil, 0.45) : poil;
-  const teinte = (a: number, y: number): RGB => fois(base, 0.92 + (ras ? 0.04 : 0.2) * Math.sin(a * 17 + y * 30) * Math.sin(a * 5) + (y - 0.3) * 0.55);
+  const gris = rgb('#b4ada6');
+  const teinte = (a: number, y: number): RGB => {
+    const d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / RAD;
+    // Poivre et sel aux tempes.
+    const sel = lisse(48, 64, d) * lisse(104, 86, d) * lisse(0.43, 0.37, y);
+    return fois(melange(base, gris, sel * (ras ? 0.3 : 0.45)), 0.92 + (ras ? 0.04 : 0.2) * Math.sin(a * 17 + y * 30) * Math.sin(a * 5) + (y - 0.3) * 0.55);
+  };
   const volume = id === 'courte' ? 0.015 : id === 'milong' ? 0.022 : id === 'epis' ? 0.014 : id === 'catogan' || id === 'banane' ? 0.011 : 0.002;
   coque(
     s, (a) => limite(LIGNE, a), ouvert ? () => SOMMET : (a) => limite(bord, a) + 0.022,
@@ -109,8 +115,8 @@ function cheveux(s: Shape, id: string, poil: RGB, coiffe: string): void {
 
   // Ce qui dépasse sous la coiffe : mèches des tempes et de la nuque.
   for (const c of [-1, 1]) {
-    meche(s, [pt(64 * c, 0.385, 0.008), pt(74 * c, 0.345, 0.022), pt(72 * c, 0.29, 0.014)], 0.022, poil);
-    meche(s, [pt(74 * c, 0.37, 0.008), pt(82 * c, 0.33, 0.018), pt(83 * c, 0.262, 0.01)], 0.017, poil);
+    meche(s, [pt(64 * c, 0.385, 0.008), pt(74 * c, 0.345, 0.022), pt(72 * c, 0.29, 0.014)], 0.022, melange(poil, gris, 0.28));
+    meche(s, [pt(74 * c, 0.37, 0.008), pt(82 * c, 0.33, 0.018), pt(83 * c, 0.262, 0.01)], 0.017, melange(poil, gris, 0.55));
   }
   if (id !== 'catogan' && id !== 'milong') {
     for (const [d, y] of [[142, 0.215], [161, 0.198], [180, 0.19], [199, 0.198], [218, 0.215]]) {
@@ -171,12 +177,12 @@ function cheveux(s: Shape, id: string, poil: RGB, coiffe: string): void {
 }
 
 /** Liseré roulé le long du bord d'une coiffe. */
-function ourlet(s: Shape, bord: number[][], e: number, r: number, couleur: RGB, haut = 0, seg = 22): void {
+function ourlet(s: Shape, bord: number[][], e: number, r: number, couleur: RGB, haut = 0, seg = 18): void {
   const pts = Array.from({ length: 16 }, (_, i) => {
     const a = (i / 16) * Math.PI * 2;
     return crane(a, limite(bord, a) + haut, e);
   });
-  tube(s, pts, () => [r, r * 0.8], seg, 5, couleur, { ferme: true, plat: [0, 1, 0] });
+  tube(s, pts, () => [r, r * 0.8], seg, 4, couleur, { ferme: true, plat: [0, 1, 0] });
 }
 
 /** Deux pans d'étoffe qui pendent du nœud. */
@@ -302,10 +308,12 @@ function hat(s: Shape, id: string, color: string): void {
         const [r, y, pli] = j ? [0.165, 0.418, 0] : [0.3, 0.397, -0.012];
         return [Math.cos(a) * r * 1.06, y + Math.cos(a) * 0.012 + pli * Math.cos(a * 2), Math.sin(a) * r];
       }, fois(c, 0.62), { boucle: true, dedans: (p) => [p[0], p[1] + 0.1, p[2]] });
-      tube(s, Array.from({ length: 10 }, (_, i): V3 => {
-        const a = (i / 10) * Math.PI * 2;
-        return [Math.cos(a) * 0.169, 0.458 + Math.cos(a) * 0.012, Math.sin(a) * 0.159];
-      }), () => [0.022, 0.006], 24, 5, rgb('#7a2418'), { ferme: true, plat: [0, 1, 0] });
+      // Ruban : une bande nette qui épouse la calotte.
+      nappe(s, 24, 3, (i, j) => {
+        const a = (i / 24) * Math.PI * 2;
+        const [r, y] = [[0.1685, 0.431], [0.167, 0.457], [0.1575, 0.483]][j];
+        return [Math.cos(a) * r * 1.06, y + Math.cos(a) * 0.012, Math.sin(a) * r];
+      }, (p) => fois(rgb('#7a2418'), 0.85 + (p[1] - 0.43) * 5), { boucle: true, dedans: (p) => [0, p[1], 0] });
       break;
     }
     case 'serretete': {

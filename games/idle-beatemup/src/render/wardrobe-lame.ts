@@ -87,7 +87,7 @@ export function buildKnife(look: HeroLook): Shape {
     s.cyl(0.42, 0.085, 0.095, 8, { color: look.handle, pos: [0, 0.0, 0], shade: 0.1 });
     s.ball(0.11, { color: STEEL, pos: [0, -0.21, 0], scale: [1, 0.6, 1] }); // pommeau
     if (k.handle === 'corde') {
-      for (let y = -0.15; y <= 0.16; y += 0.06) s.cyl(0.028, 0.108, 0.108, 8, { color: '#c9a86a', pos: [0, y, 0], rot: [0, 0, 0.18], shade: 0 });
+      for (let y = -0.14; y <= 0.15; y += 0.07) s.cyl(0.028, 0.099, 0.099, 8, { color: '#c9a86a', pos: [0, y, 0], rot: [0, 0, 0.18], shade: 0 });
     } else for (const y of [-0.1, 0.03, 0.15]) s.box(0.1, 0.02, 0.02, { color: STEEL, pos: [0, y, 0], shade: 0 });
     s.rbox(0.13, 0.055, 0.075, 0.022, { color: STEEL, pos: [0.005, 0.23, 0] }); // mitre
   }
