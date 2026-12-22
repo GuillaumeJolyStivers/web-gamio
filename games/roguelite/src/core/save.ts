@@ -63,7 +63,7 @@ export interface Settings {
   aimAssist: number; // 0..1, tactile
   threats: boolean;
   aimToggle: boolean; // visée à la mire : basculer au lieu de maintenir
-  retro: boolean; // style PS1 : tremblement des sommets et tramage
+  retro: boolean; // tramage rétro en fin d'image (le tremblement des sommets : gfx.snap)
   musicCalm: string; // piste d'exploration choisie (« auto » = rotation par zone)
   musicCombat: string; // piste de combat choisie
   ziplines: boolean; // tyroliennes extérieures à la place de certains couloirs (station)
@@ -94,7 +94,12 @@ export interface GfxSettings {
   renderScale: number;
   /** Distance d'affichage (× la distance de la zone). */
   viewDistance: number;
-  fxaa: boolean;
+  /** Anticrénelage : aucun, FXAA (flou léger, peu coûteux) ou multi-échantillonnage ×2, ×4, ×8. */
+  aa: 'non' | 'fxaa' | 'x2' | 'x4' | 'x8';
+  /** Sommets calés sur une grille d'écran (tremblement PS1) : coupé par défaut depuis la v3.3. */
+  snap: boolean;
+  /** Relève des ennemis lointains (forme et couleurs visibles dans l'ombre). */
+  readable: boolean;
   bloom: boolean;
   bloomStrength: number;
   reflections: boolean;
@@ -109,7 +114,7 @@ export interface GfxSettings {
 }
 
 export const DEFAULT_GFX: GfxSettings = {
-  vsync: true, fpsCap: 0, renderScale: 1, viewDistance: 1, fxaa: false, bloom: true, bloomStrength: 1,
+  vsync: true, fpsCap: 0, renderScale: 1, viewDistance: 1, aa: 'x4', snap: false, readable: true, bloom: true, bloomStrength: 1,
   reflections: true, contactShadows: true, ambientOcclusion: true, lightShafts: true, grading: true, grain: true,
   particles: 1, showFps: false,
 };

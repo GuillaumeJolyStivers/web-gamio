@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-// Style PS1 « léger » : sommets calés sur une grille d'écran (léger tremblement des
-// modèles), textures en gros pixels nets, tramage ordonné discret en fin d'image.
+// Style rétro « net » (v3.3) : textures en gros pixels, tramage ordonné discret en fin d'image. Le calage des
+// sommets sur une grille d'écran (tremblement PS1) est devenu une option, coupée par défaut : de loin, un
+// ennemi n'occupait plus que quelques cases et sa silhouette changeait à chaque pas.
 
 /** Grille de calage des sommets, en cellules par demi-écran ; (0, 0) = désactivé. */
 export const RETRO = {
@@ -38,9 +39,67 @@ export function ps1<T extends THREE.Material>(m: T): T {
   return m;
 }
 
+// --- Texels nets anticrénelés -----------------------------------------------------------------------
+// Le filtrage « nearest » garde des pixels nets de près, mais leurs bords scintillent et changent de largeur
+// selon l'angle. On échantillonne donc en linéaire, en ramenant la coordonnée vers le centre du texel, sauf
+// sur une bande d'un pixel d'écran à la jonction : même dessin, bords lissés, stable en mouvement.
+const CRISP_MAP = `#ifdef USE_MAP
+  vec2 cSize = vec2(textureSize(map, 0));
+  vec2 cP = vMapUv * cSize;
+  vec2 cSeam = floor(cP + 0.5);
+  vec2 cUv = (cSeam + clamp((cP - cSeam) / max(fwidth(cP), vec2(1e-5)), -0.5, 0.5)) / cSize;
+  vec4 sampledDiffuseColor = textureGrad(map, cUv, dFdx(vMapUv), dFdy(vMapUv));
+  diffuseColor *= sampledDiffuseColor;
+#endif`;
+
+/** Marque une texture en gros pixels : tout matériau qui l'utilise comme `map` lisse les bords des texels. */
+export function crispTexture<T extends THREE.Texture>(t: T): T {
+  t.userData.crisp = true;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = 8; // plafonné par le GPU ; sols et murs restent lisibles en vue rasante
+  return t;
+}
+const isCrisp = (m: THREE.Material) => (m as THREE.MeshStandardMaterial).map?.userData.crisp === true;
+// Crochet par défaut de tous les matériaux (ceux qui ont leur propre onBeforeCompile l'appellent, voir ps1).
+THREE.Material.prototype.onBeforeCompile = function (this: THREE.Material, shader) {
+  if (isCrisp(this)) shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', CRISP_MAP);
+};
+THREE.Material.prototype.customProgramCacheKey = function (this: THREE.Material) {
+  return this.onBeforeCompile.toString() + (isCrisp(this) ? '|crisp' : '');
+};
+
+// --- Ennemis lisibles au loin ------------------------------------------------------------------------
+/** Force de la relève (0 = désactivée) ; option « Ennemis plus lisibles au loin ». */
+export const READABLE = { value: 1 };
+/**
+ * Relève des corps selon la distance : un peu de leur propre couleur est ajouté à l'éclairage (rien de près,
+ * plein effet vers 25 m) et le brouillard les efface moins. Sans elle, un ennemi lointain se réduisait à ses lueurs.
+ */
+export function readable<T extends THREE.Material>(m: T): T {
+  if (m.userData.readable || !(m as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial) return m;
+  m.userData.readable = true;
+  const prev = m.onBeforeCompile;
+  const key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (shader, renderer) => {
+    prev.call(m, shader, renderer);
+    shader.uniforms.uReadable = READABLE;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uReadable;')
+      .replace('#include <opaque_fragment>', `float farK = uReadable * smoothstep(5.0, 25.0, vViewPosition.z);
+        outgoingLight += (diffuseColor.rgb * 0.22 + 0.006) * farK;
+        #include <opaque_fragment>`)
+      .replace('#include <fog_fragment>', `vec3 preFog = gl_FragColor.rgb;
+        #include <fog_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, preFog, 0.35 * farK);`);
+  };
+  m.customProgramCacheKey = () => `${key()}|readable`;
+  return m;
+}
+
 export type Painter = (g: CanvasRenderingContext2D, s: number, rnd: () => number) => void;
 
-/** Texture en gros pixels nets (filtrage « nearest » au grossissement). */
+/** Texture en gros pixels nets (bords des texels lissés, voir crispTexture). */
 export function pixelTexture(size: number, paint: Painter, seed = 1, repeat = 1): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -54,11 +113,8 @@ export function pixelTexture(size: number, paint: Painter, seed = 1, repeat = 1)
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat, repeat);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 2;
-  return t;
+  return crispTexture(t);
 }
 
 /** Grain : quelques pixels plus clairs / plus sombres. */
@@ -142,14 +198,16 @@ export const GRADES: Record<'station' | 'colonie' | 'ruche' | 'cite' | 'puits', 
 export const GradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
-    levels: { value: 40.0 },
+    levels: { value: 72.0 },
+    /** Côté d'un point du tramage, en pixels de rendu. */
+    block: { value: 1.0 },
     dither: { value: 1.0 },
     lift: { value: new THREE.Vector3(0, 0, 0) },
     gain: { value: new THREE.Vector3(1, 1, 1) },
     contrast: { value: 1.0 },
     saturation: { value: 1.0 },
     vignette: { value: 0.4 },
-    grain: { value: 0.035 },
+    grain: { value: 0.02 },
     time: { value: 0 },
   },
   vertexShader: /* glsl */ `
@@ -158,6 +216,7 @@ export const GradeShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float levels;
+    uniform float block;
     uniform float dither;
     uniform vec3 lift;
     uniform vec3 gain;
@@ -188,8 +247,8 @@ export const GradeShader = {
       // grain très léger, surtout dans les ombres
       c += (hash(gl_FragCoord.xy + fract(time) * 97.0) - 0.5) * grain * (1.0 - l);
       c = clamp(c, 0.0, 1.0);
-      // tramage rétro calé sur des blocs de 2 px
-      float b = bayer(floor(gl_FragCoord.xy / 2.0)) * dither;
+      // tramage rétro : un point ≈ un pixel CSS (plus fin qu'avant la v3.3 : il brouillait les objets lointains)
+      float b = bayer(floor(gl_FragCoord.xy / block)) * dither;
       vec3 q = floor(c * levels + 0.5 + b) / levels;
       gl_FragColor = vec4(mix(c, q, dither), 1.0);
     }`,

@@ -4,7 +4,7 @@ import type { WeaponDef } from './classes';
 export const SECONDARY_WEAPONS: WeaponDef[] = [
   {
     id: 'pompe', name: 'Brise-Coque', kind: 'shotgun', damage: 11, pellets: 9, rpm: 85, mag: 6, reload: 2.2,
-    spread: 0.085, range: 32, auto: true, recoil: 0.07, chain: 0, reserve: 5, color: '#ff8a3d',
+    spread: 0.085, range: 32, auto: true, recoil: 0.07, feel: 'pompeLourd', chain: 0, reserve: 5, color: '#ff8a3d',
     desc: 'Fusil à pompe : 9 plombs dévastateurs à courte portée.',
   },
   {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
+import { crispTexture } from '../core/retro';
 
 // Textures procédurales dessinées sur canvas (aucun fichier externe).
 
@@ -14,10 +15,8 @@ function toTexture(c: HTMLCanvasElement, repeat = 1): THREE.CanvasTexture {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat, repeat);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  // style PS1 : gros pixels nets au grossissement, filtrage normal au loin
-  t.magFilter = THREE.NearestFilter;
-  return t;
+  // gros pixels nets au grossissement (bords lissés), filtrage normal au loin
+  return crispTexture(t);
 }
 
 function noise(g: CanvasRenderingContext2D, size: number, rng: Rng, amount: number) {

@@ -1223,15 +1223,19 @@ export class Menus {
         <h1>${tr('Graphismes')}</h1>
         <h3>${tr('Préréglage et résolution')}</h3>
         <label class="opt">${tr('Qualité')} <select id="g-q">${[['auto', tr("Auto (s'adapte aux performances)")], ['bas', tr('Basse (sans post-traitement)')], ['moyen', tr('Moyenne')], ['haut', tr('Haute')]].map(([v, n]) => `<option value="${v}" ${v === s.quality ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label class="opt">${tr('Échelle de rendu')} <input type="range" id="g-scale" min="0.5" max="1" step="0.05" value="${g.renderScale}"><output>${Math.round(g.renderScale * 100)} %</output></label>
+        <label class="opt">${tr('Échelle de rendu')} <input type="range" id="g-scale" min="0.5" max="2" step="0.05" value="${g.renderScale}"><output>${Math.round(g.renderScale * 100)} %</output></label>
+        <p class="gfx-note">${tr('Plus de 100 % : image calculée en plus grand puis réduite, plus fine mais plus lourde.')}</p>
+        <label class="opt">${tr('Anticrénelage')} <select id="g-aa">${[['non', tr('Aucun')], ['fxaa', tr('FXAA (rapide, un peu flou)')], ['x2', '×2'], ['x4', tr('×4 (conseillé)')], ['x8', '×8']].map(([v, n]) => `<option value="${v}" ${v === g.aa ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <p class="gfx-note">${tr('Lisse le contour des objets : ils restent reconnaissables de loin. En qualité basse, le changement prend effet au prochain lancement.')}</p>
         <label class="opt">${tr("Distance d'affichage")} <input type="range" id="g-dist" min="0.7" max="1.5" step="0.05" value="${g.viewDistance}"><output>${Math.round(g.viewDistance * 100)} %</output></label>
         <h3>${tr('Images par seconde')}</h3>
         ${chk('g-vsync', tr('Synchronisation verticale'), g.vsync, tr("Activée : une image par rafraîchissement de l'écran. Désactivée : le jeu calcule sans attendre l'écran (latence un peu plus faible, plus de chauffe) ; le navigateur affiche toujours à la fréquence de l'écran, sans déchirure."))}
         <label class="opt">${tr("Limiteur d'images")} <select id="g-cap">${caps.map(c => `<option value="${c}" ${c === g.fpsCap ? 'selected' : ''}>${c ? tr('{n} i/s', { n: c }) : tr('Illimité')}</option>`).join('')}</select></label>
         ${chk('g-fps', tr("Afficher le compteur d'images"), g.showFps)}
         <h3>${tr('Effets')}</h3>
-        ${chk('g-retro', tr('Style rétro PS1 (tramage, sommets tremblants)'), s.retro)}
-        ${chk('g-fxaa', tr('Anticrénelage FXAA'), g.fxaa, tr('Adoucit les arêtes ; estompe un peu les textures en gros pixels.'))}
+        ${chk('g-retro', tr('Tramage rétro (dégradés en points)'), s.retro)}
+        ${chk('g-read', tr('Ennemis plus lisibles au loin'), g.readable, tr('Leur forme et leurs couleurs restent visibles dans l\'ombre et le brouillard.'))}
+        ${chk('g-snap', tr('Sommets tremblants façon PS1'), g.snap, tr('Déforme les ennemis et les armes, surtout de loin.'))}
         ${chk('g-bloom', tr('Halo lumineux (bloom)'), g.bloom)}
         <label class="opt">${tr('Intensité du halo')} <input type="range" id="g-bloomk" min="0.3" max="1.6" step="0.05" value="${g.bloomStrength}"><output>${Math.round(g.bloomStrength * 100)} %</output></label>
         ${chk('g-refl', tr('Reflets des métaux et sols'), g.reflections)}
@@ -1241,7 +1245,7 @@ export class Menus {
         ${chk('g-grade', tr('Étalonnage des couleurs par zone et vignette'), g.grading)}
         ${chk('g-grain', tr('Grain de pellicule'), g.grain)}
         <label class="opt">${tr('Densité des particules')} <input type="range" id="g-part" min="0.25" max="1" step="0.05" value="${g.particles}"><output>${Math.round(g.particles * 100)} %</output></label>
-        <p class="hint">${tr("Les réglages s'appliquent immédiatement. Qualité basse : sans post-traitement (ni halo, ni FXAA, ni étalonnage).")}</p>
+        <p class="hint">${tr("Les réglages s'appliquent immédiatement. Qualité basse : sans post-traitement (ni halo, ni étalonnage).")}</p>
         <div class="row end">
           <button class="btn small" id="g-reset">${tr('Valeurs par défaut')}</button>
           <button class="btn primary" id="b-back">${tr('Retour')}</button>
@@ -1251,7 +1255,7 @@ export class Menus {
     const val = (id: string) => document.getElementById(id) as HTMLInputElement;
     const upd = (e: Event) => {
       const id = (e.target as HTMLElement).id;
-      const before = { q: s.quality, scale: g.renderScale, fxaa: g.fxaa, retro: s.retro, k: g.bloomStrength, vsync: g.vsync, cap: g.fpsCap };
+      const before = { q: s.quality, scale: g.renderScale, aa: g.aa, snap: g.snap, retro: s.retro, k: g.bloomStrength, vsync: g.vsync, cap: g.fpsCap };
       s.quality = (document.getElementById('g-q') as HTMLSelectElement).value as typeof s.quality;
       g.renderScale = Number(val('g-scale').value);
       g.viewDistance = Number(val('g-dist').value);
@@ -1259,7 +1263,9 @@ export class Menus {
       g.fpsCap = Number((document.getElementById('g-cap') as HTMLSelectElement).value);
       g.showFps = val('g-fps').checked;
       s.retro = val('g-retro').checked;
-      g.fxaa = val('g-fxaa').checked;
+      g.aa = (document.getElementById('g-aa') as HTMLSelectElement).value as typeof g.aa;
+      g.snap = val('g-snap').checked;
+      g.readable = val('g-read').checked;
       g.bloom = val('g-bloom').checked;
       g.bloomStrength = Number(val('g-bloomk').value);
       g.reflections = val('g-refl').checked;
@@ -1276,7 +1282,7 @@ export class Menus {
       });
       saveMeta(meta);
       // le post-traitement n'est reconstruit que si nécessaire
-      const rebuild = before.q !== s.quality || before.scale !== g.renderScale || before.fxaa !== g.fxaa || before.retro !== s.retro;
+      const rebuild = before.q !== s.quality || before.scale !== g.renderScale || before.aa !== g.aa || before.snap !== g.snap || before.retro !== s.retro;
       if (rebuild && (e.type === 'change' || id !== 'g-scale')) this.game.applyQuality();
       else this.game.applyGfx();
       if (before.vsync !== g.vsync || before.cap !== g.fpsCap) this.game.startLoop();

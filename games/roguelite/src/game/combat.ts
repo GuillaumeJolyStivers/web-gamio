@@ -1,4 +1,5 @@
 import { CELL, ceilingAt } from '../world/levelgen';
+import { recoilOf, type RecoilFeel } from '../data/recoil';
 import * as THREE from 'three';
 import { feature, testCheats } from '../core/features';
 import type { Game } from './game';
@@ -10,6 +11,9 @@ import { laboOpen } from '../data/labo';
 import { lineOfSight, raycastWorld, raySphere } from '../world/physics';
 import type { WeaponDef } from '../data/classes';
 import { tr } from '../core/i18n';
+
+/** Part du recul qui relève encore la vue (le reste part vers l'arrière). */
+const KICK_UP = 0.35;
 
 // Combat : tir du joueur, dégâts infligés et reçus, éliminations, explosions.
 export class Combat {
@@ -78,14 +82,17 @@ export class Combat {
     g.camera.updateMatrixWorld();
     g.camera.localToWorld(muzzle);
     const heavy = w.kind === 'rail' || w.kind === 'shotgun' || w.kind === 'launcher';
-    g.viewModel!.fire(w.kind === 'rail' ? 1.5 : w.kind === 'shotgun' ? 1.35 : w.kind === 'launcher' ? 1.1 : w.kind === 'plasma' ? 0.08 : w.kind === 'minigun' ? 0.28 : 0.5);
+    const feel = recoilOf(w);
+    const mul = w.recoilMul ?? 1;
+    g.viewModel!.fire(feel, mul);
+    g.player.shove(feel, mul);
     if (w.kind !== 'plasma') g.muzzleLight.intensity = (heavy ? 60 : 25) * (g.meta.settings.reduceFlashes ? 0.3 : 1);
-    // recul plus marqué : relèvement, dérive latérale, secousse
-    p.kick += w.recoil * (0.9 + Math.random() * 0.5) * (1 - 0.4 * g.player.aimK);
+    // recul vers l'arrière (v3.3) : la vue ne se relève presque plus d'un coup ; il reste la dérive de visée
+    p.kick += w.recoil * KICK_UP * (0.9 + Math.random() * 0.5) * (1 - 0.4 * g.player.aimK);
     p.pitch += w.recoil * 0.24 * (1 - 0.35 * g.player.aimK);
     p.yaw += (Math.random() - 0.5) * w.recoil * 0.8;
-    g.trauma = Math.min(1, g.trauma + (heavy ? 0.32 : 0.08));
-    g.input.pad.rumble(heavy ? 0.55 : 0.12, heavy ? 140 : 50);
+    g.trauma = Math.min(1, g.trauma + feel.shake);
+    g.input.pad.rumble(feel.rumble[0], feel.rumble[1]);
     audio.play(w.kind);
     this.alertNearby(origin, 18);
 
@@ -166,7 +173,7 @@ export class Combat {
     p.spreadBloom = Math.min(cap, p.spreadBloom + w.spread * 0.05 * s.bloom * bullets * (cross ? 0.6 : 1));
     const origin = g.camera.position.clone();
     g.camera.updateMatrixWorld();
-    const vm = g.viewModel as unknown as { muzzle: THREE.Object3D; muzzleLeft?: THREE.Object3D | null; fire(strength: number, side?: number): void };
+    const vm = g.viewModel as unknown as { muzzle: THREE.Object3D; muzzleLeft?: THREE.Object3D | null; fire(feel: RecoilFeel, mul?: number, side?: number): void };
     const bonus = p.bonusShotT > 0 ? 2 : 1;
     p.bonusShotT = 0;
     const dmg = w.damage * s.damage * bonus * g.arsenal.dmgMult * (1 + (airborne ? s.moveDamage : 0));
@@ -174,6 +181,8 @@ export class Combat {
     const muzzle = new THREE.Vector3();
     let anyHit = false;
     let firstHit: Enemy | null = null;
+    const feel = recoilOf(w);
+    const mul = w.recoilMul ?? 1;
     for (let k = 0; k < bullets; k++) {
       const side = cross ? (k as 0 | 1) : this.akSide;
       if (!cross) this.akSide = side === 0 ? 1 : 0;
@@ -186,7 +195,8 @@ export class Combat {
         loc.x = -loc.x;
         muzzle.copy(g.camera.localToWorld(loc));
       }
-      vm.fire(0.5, side);
+      vm.fire(feel, mul, side);
+      g.player.shove(feel, mul);
       const dir = this.aimDir(spread);
       const r = this.hitscan(origin, dir, w.range, 1 + s.pierce, dmg, false);
       if (r.first) {
@@ -203,11 +213,11 @@ export class Combat {
     }
     g.muzzleLight.intensity = 22 * (g.meta.settings.reduceFlashes ? 0.3 : 1);
     // recul léger mais continu
-    p.kick += w.recoil * bullets * (0.9 + Math.random() * 0.5);
+    p.kick += w.recoil * KICK_UP * bullets * (0.9 + Math.random() * 0.5);
     p.pitch += w.recoil * 0.24 * bullets;
     p.yaw += (Math.random() - 0.5) * w.recoil * 0.8 * bullets;
-    g.trauma = Math.min(1, g.trauma + 0.02 * bullets);
-    g.input.pad.rumble(0.1, 40);
+    g.trauma = Math.min(1, g.trauma + feel.shake * bullets);
+    g.input.pad.rumble(feel.rumble[0], feel.rumble[1]);
     this.alertNearby(origin, 18);
     if (anyHit) run.stats.hits++;
     if (firstHit && s.chainChance > 0 && Math.random() < s.chainChance / 2) this.chainFrom(firstHit, dmg * 0.6, 1);
@@ -235,7 +245,7 @@ export class Combat {
     const cone = Math.cos(w.cone ?? 0.8);
     const color = new THREE.Color(g.weaponGlow(w));
     const guest = g.coop.isGuest && g.coop.active;
-    g.viewModel!.fire(w.radius ? 1 : 0.6);
+    g.viewModel!.swing();
     audio.play('melee');
     this.alertNearby(origin, 12);
     const before = run.stats.damageDealt;

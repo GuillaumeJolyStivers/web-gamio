@@ -4,6 +4,7 @@ import { glowSprite } from '../world/textures';
 import { edgeWear, grain, pixelTexture, ps1 } from '../core/retro';
 import { audio } from '../core/audio';
 import type { ModSlot } from '../data/weaponMods';
+import { RECOIL, springKick, springStep, type RecoilFeel } from '../data/recoil';
 import { buildPart, canonDelta, type Anchor, type PartInfo, type PartKit, type PartMat } from './weaponParts';
 
 // Arme en vue subjective : modèles low-poly façon PS1 (profils extrudés biseautés,
@@ -210,7 +211,6 @@ export class ViewModel {
   private sightZ = -0.12;
   /** Arme à lunette : en visée complète, la vue passe « dans la lunette » (calque plein écran). */
   hasScope = false;
-  private aimK = 0;
   private hip = new THREE.Vector3(0.19, -0.1, -0.36);
   private ads = new THREE.Vector3();
   // --- rechargement animé
@@ -258,8 +258,12 @@ export class ViewModel {
   private freePos = new THREE.Vector3(0.08, -0.55, 0.08);
   private freeRot = new THREE.Euler(-0.25, 0, 0);
   private leftK = 0;
+  /** Recul : course vers l'arrière (m) et relevé du canon (rad), ressorts amortis ; voir data/recoil.ts. */
+  private back = { x: 0, v: 0 };
+  private climb = { x: 0, v: 0 };
+  private feel: RecoilFeel = RECOIL.fusil;
+  /** Course relative (0–1) : fait travailler les poignets et les bras. */
   private kick = 0;
-  private kickV = 0;
   private pumpT = 0;
   private pumpBeat = false;
   private inspectT = 0;
@@ -1130,28 +1134,32 @@ export class ViewModel {
     this.coil = [];
   }
 
-  /** Tir : `strength` = puissance du recul ; `side` 1 = arme de la main gauche (akimbo). */
-  fire(strength: number, side: 0 | 1 = 0): void {
+  /** Coup de mêlée. */
+  swing(): void {
+    this.swingT = this.swingMax;
+    this.kickRoll = (Math.random() - 0.5) * 0.1;
+    this.meleeCount++;
+  }
+
+  /** Tir : ressenti du recul de l'arme, multiplicateur des pièces ; `side` 1 = arme de la main gauche (akimbo). */
+  fire(feel: RecoilFeel, mul = 1, side: 0 | 1 = 0): void {
     if (side === 1 && this.twin) {
-      this.twin.fire(strength, 0);
-      return;
-    }
-    if (this.kind === 'melee') {
-      this.swingT = this.swingMax;
-      this.kickRoll = (Math.random() - 0.5) * 0.1;
-      this.meleeCount++;
+      this.twin.fire(feel, mul, 0);
       return;
     }
     this.fireCount++;
-    // recul : impulsion dans un ressort amorti (l'arme recule, se relève, revient en rebondissant)
-    this.kickV += Math.min(2.4, strength) * 17;
-    if (this.kick > 1.3) this.kickV *= 0.4;
+    // recul : impulsion vers l'arrière dans l'axe du canon ; `push` est la course exacte d'un tir isolé.
+    // En rafale, chaque coup repart de la position courante : l'arme reste calée en arrière et vibre.
+    this.feel = feel;
+    const room = Math.max(0.35, 1 - Math.max(0, this.back.x) / (feel.push * 2.2 + 0.02));
+    this.back.v += springKick(feel.push * mul * (0.92 + Math.random() * 0.16), feel.snap, feel.damp) * room;
+    this.climb.v += springKick(feel.rise * mul, feel.snap * 0.8, feel.damp) * room;
     if (this.ks === 'shotgun' && this.rp.pump && this.reloadT <= 0) {
       this.pumpT = 0.46;
       this.pumpBeat = false;
     }
-    this.recoil = Math.min(1.8, this.recoil + strength);
-    this.kickRoll = (Math.random() - 0.5) * strength * 0.18;
+    this.recoil = 1; // avance du barillet
+    this.kickRoll = (Math.random() - 0.5) * (0.006 + feel.push * 0.35) * mul;
     this.flashT = 0.05;
     this.flash.visible = true;
     this.flash.material.rotation = Math.random() * Math.PI;
@@ -1485,7 +1493,6 @@ export class ViewModel {
   }
 
   update(dt: number, moveSpeed: number, look: { x: number; y: number }, ready: number, sprint = false, aim = 0) {
-    this.aimK = aim;
     const calm = 1 - 0.85 * aim;
     const k = aim * aim * (3 - 2 * aim);
     if (!this.slave) {
@@ -1493,16 +1500,11 @@ export class ViewModel {
       // à la hanche, l'arme est légèrement tournée vers le centre : on voit son flanc
       this.root.rotation.set(0.04 * (1 - k), 0.1 * (1 - k), 0.03 * (1 - k));
     }
-    // ressort du recul (position kick, vitesse kickV) : recule, se relève et rebondit un peu
-    {
-      let h = Math.min(dt, 0.05);
-      while (h > 0) {
-        const st = Math.min(h, 0.012);
-        this.kickV += (-170 * this.kick - 15 * this.kickV) * st;
-        this.kick += this.kickV * st;
-        h -= st;
-      }
-    }
+    springStep(this.back, this.feel.snap, this.feel.damp, dt);
+    springStep(this.climb, this.feel.snap * 0.8, this.feel.damp, dt);
+    // à la mire, l'arme est épaulée : course réduite, mire toujours dans l'axe
+    const travel = Math.min(this.back.x, 0.2) * (1 - 0.45 * aim);
+    this.kick = travel / 0.12;
     this.raiseT = Math.max(0, this.raiseT - dt);
     const raise = Math.pow(this.raiseT / 0.35, 2);
     this.spinner.rotation.z += dt * this.spinSpeed * 40;
@@ -1555,12 +1557,11 @@ export class ViewModel {
     this.gun.position.set(
       Math.sin(this.bobT) * bobA * (1 + this.sprintK) + this.sway.x - this.sprintK * 0.06,
       Math.abs(Math.cos(this.bobT)) * bobA + P.y + this.sway.y - this.sprintK * 0.08 - cast * 0.22 - raise * 0.45,
-      this.recoil * (0.12 - 0.06 * this.aimK) + this.sprintK * 0.04 + P.z,
+      this.sprintK * 0.04 + P.z,
     );
-    const kr = (this.kick / (1 + 0.4 * Math.abs(this.kick))) * (1 - 0.45 * this.aimK);
     this.gun.position.x += P.x + sx;
-    this.gun.position.y += sy + kr * 0.025;
-    this.gun.position.z += sz + kr * 0.3;
+    this.gun.position.y += sy;
+    this.gun.position.z += sz + travel / S;
     this.kickRoll *= Math.max(0, 1 - dt * 10);
     // inspection : l'arme se retourne devant la caméra
     let ix = 0, iy = 0, iz = 0, ib = 0;
@@ -1575,7 +1576,7 @@ export class ViewModel {
       this.gun.position.x -= 0.12 * ib;
       this.gun.position.y += 0.05 * ib;
     }
-    this.gun.rotation.set(this.recoil * (0.32 - 0.22 * this.aimK) + kr * 0.55 + P.rx - this.sprintK * 0.35 + cast * 0.5 - raise * 0.8 + srx + ix, this.sprintK * 0.7 + P.ry + this.kickRoll * 0.5 + this.kick * 0.04 + sry + iy, P.rz + this.sprintK * 0.25 + this.kickRoll + kr * 0.05 + srz + iz);
+    this.gun.rotation.set(this.climb.x * (1 - 0.75 * aim) + P.rx - this.sprintK * 0.35 + cast * 0.5 - raise * 0.8 + srx + ix, this.sprintK * 0.7 + P.ry + this.kickRoll * 0.5 * calm + sry + iy, P.rz + this.sprintK * 0.25 + this.kickRoll + srz + iz);
     // pompe du fusil à pompe : elle recule puis revient après le coup
     if (this.pumpT > 0 && this.reloadT <= 0) {
       this.pumpT = Math.max(0, this.pumpT - dt);

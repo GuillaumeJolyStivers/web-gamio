@@ -1,3 +1,4 @@
+import type { RecoilId } from './recoil';
 import { pctText, decimal } from '../core/fmt';
 import { applyFit, type ArmorySave, type Fit } from './weaponMods';
 import type { Stats, StatFn } from '../core/stats';
@@ -17,6 +18,10 @@ export interface WeaponDef {
   range: number;
   auto: boolean;
   recoil: number;
+  /** Ressenti du recul (data/recoil.ts) ; à défaut, celui du type d'arme. */
+  feel?: RecoilId;
+  /** Multiplicateur de recul des pièces montées (applyFit). */
+  recoilMul?: number;
   chain: number; // rebonds d'arc intégrés
   id?: string;
   pellets?: number; // fusil à pompe
@@ -273,7 +278,7 @@ export const CLASSES: ClassDef[] = [
     },
     alt: { level: 12, weapon: {
       name: 'Fusil à fléchettes Écho', kind: 'rail', damage: 30, rpm: 240, mag: 12, reload: 1.6,
-      spread: 0.004, range: 100, auto: true, recoil: 0.025, chain: 0,
+      spread: 0.004, range: 100, auto: true, recoil: 0.025, feel: 'flechette', chain: 0,
     } },
     ability: {
       id: 'dash', name: 'Saut phasique', cooldown: 6,
@@ -469,7 +474,7 @@ export const CLASSES: ClassDef[] = [
     },
     alt: { level: 12, weapon: {
       name: 'Jumeaux Grondin-4', kind: 'smg', akimbo: true, damage: 9.5, rpm: 900, mag: 40, reload: 1.7,
-      spread: 0.022, range: 55, auto: true, recoil: 0.01, chain: 0, moveSlow: 0,
+      spread: 0.022, range: 55, auto: true, recoil: 0.01, feel: 'smgLourd', chain: 0, moveSlow: 0,
       desc: 'Calibre plus lourd : cadence moindre, balles plus franches, dispersion plus sage.',
     } },
     ability: {

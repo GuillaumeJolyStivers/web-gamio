@@ -324,9 +324,26 @@ DOM + CSS uniquement ; le HUD n'écrit dans le DOM que lorsqu'une valeur change 
 
 ## Direction artistique
 Low-poly sombre + néons, façon PS1 « léger » : textures en gros pixels nets (canvas
-procéduraux, filtrage « nearest »), armes en profils extrudés biseautés, sommets des
-armes et des ennemis calés sur une grille d'écran (léger tremblement), tramage ordonné
-4×4 discret en fin d'image. Option « Style rétro » pour désactiver tremblement et tramage.
+procéduraux), armes en profils extrudés biseautés, tramage ordonné 4×4 discret en fin d'image.
+
+**Netteté et lisibilité (v3.3)** : un objet doit rester reconnaissable à toute distance et sous tout angle.
+- *Silhouettes stables* : le calage des sommets sur une grille de 3 px (tremblement PS1) déformait les ennemis
+  lointains ; il est devenu une option, coupée par défaut (`gfx.snap`).
+- *Anticrénelage* : multi-échantillonnage ×4 par défaut (`gfx.aa` : aucun, FXAA, ×2, ×4, ×8), sur la seule cible
+  du post-traitement où la scène est dessinée ; en qualité basse, celui du canvas (fixé au lancement).
+- *Texels nets anticrénelés* (`crispTexture`, `core/retro.ts`) : même dessin en gros pixels, mais le bord de
+  chaque texel est lissé sur un pixel d'écran ; plus de scintillement selon l'angle. Anisotropie ×8.
+- *Ennemis lisibles au loin* (`readable`, option) : de 5 à 25 m, un peu de la couleur propre du corps s'ajoute à
+  l'éclairage et le brouillard l'efface moins (35 % au plus).
+- *Résolution* : densité d'écran jusqu'à ×1,5 en qualité moyenne (×1,25 avant), ×1 en basse (0,8 avant) ;
+  échelle de rendu de 50 à 200 %.
+- *Qualité adaptative* calme : six paliers (anticrénelage, puis résolution et halo ; jamais sous 60 %), baisse
+  après 4 s lentes, remontée après 8 s fluides, jamais vers un palier qui vient d'échouer. Avant, la résolution
+  montait et descendait toutes les 2 s, jusqu'à 50 %.
+- *Tramage* plus fin (un point par pixel CSS, 72 niveaux au lieu de 40) et grain réduit : ils brouillaient les
+  objets sombres.
+- Mesuré à résolution égale contre un rendu suréchantillonné (×4), quatre ennemis à 18 et 35 m : écart divisé par
+  3 à 4, scintillement en mouvement par 2,3 à 3,6.
 
 Rendu (passe graphique v1.6) :
 - **Reflets** : carte d'environnement procédurale par zone (pièce aux couleurs de la zone,
@@ -343,14 +360,14 @@ Rendu (passe graphique v1.6) :
 - Coût mesuré : environ +6 appels de dessin par image (OA, faisceaux, ombres de contact).
 
 **Options → Graphismes…** (sous-menu, appliqué à chaud, mémorisé) : préréglage de qualité,
-échelle de rendu (50–100 %), distance d'affichage (70–150 %) ; synchronisation verticale
+échelle de rendu (50–200 %), anticrénelage, distance d'affichage (70–150 %) ; synchronisation verticale
 (activée : boucle calée sur l'écran ; désactivée : boucle découplée, le navigateur affiche
 toujours à sa fréquence, sans déchirure) ; limiteur 30/60/90/120/144/165/240 i/s ou illimité ;
-compteur d'images ; style rétro, FXAA, halo (et son intensité), reflets, ombres de contact,
+compteur d'images ; tramage rétro, ennemis lisibles au loin, sommets tremblants, halo (et son intensité), reflets, ombres de contact,
 occlusion ambiante, faisceaux, étalonnage et vignette, grain, densité des particules.
 Sur téléphone et tablette, le premier lancement règle automatiquement la qualité sur « bas » et le
 limiteur sur 30 i/s (évite les surchauffes) ; le joueur peut les changer ensuite. La qualité « auto »
-cale ses seuils d'adaptation sur la cadence visée, pour ne pas prendre le limiteur pour un ralentissement.
+(et « bas », sans descendre sous 0,8) cale ses seuils d'adaptation sur la cadence visée, pour ne pas prendre le limiteur pour un ralentissement.
 
 ## Station orbitale
 Baies vitrées et couloirs d'observation sur Thessa-IV en orbite basse : planète, nuages,
@@ -616,6 +633,29 @@ espagnol, allemand, italien, portugais (Brésil).
   Atelier : « Voix : distribution », « Casting… », « Essayer les voix ».
 - Licences : eSpeak/meSpeak sous GPL (voir `THIRD_PARTY.md`), Kokoro Apache 2.0, Piper MIT (voix sous leurs
   licences propres).
+
+## Recul des armes (v3.3, `data/recoil.ts`)
+L'arme part **vers l'arrière, dans l'axe du canon**, puis revient ; le canon ne se relève plus que de 2° au plus
+(12 à 37° avant). Chaque arme a son ressenti (`RECOIL`, `feel` dans sa fiche) : course, raideur et amortissement du
+retour, bourrade dans l'épaule (la vue recule, selon le réglage de secousse), secousse, vibration de la manette.
+
+| Arme | Course (un tir) | Retour en ligne | Vue |
+|---|---|---|---|
+| Halo-0, Halo (plasma) | 0,3 cm | — (poussée continue) | — |
+| Ohm-3 (arc) | 1,1 cm | 90 ms | 0,1 cm |
+| Rafale-2 | 2,1 cm | 75 ms | 0,1 cm |
+| Moulin | 2,5 cm | 80 ms | 0,3 cm |
+| Grondin-4 | 4 cm | ≈ 100 ms | 0,3 cm |
+| Marteau-K | 5 cm | 120 ms | 0,7 cm |
+| Écho | 7 cm | 175 ms | 1,2 cm |
+| Fléau | 11 cm | 275 ms | 4 cm |
+| Aiguille | 11 cm | 360 ms | 4 cm |
+| Brise-Coque | 14 cm | 320 ms | 5,5 cm |
+| Pilon | 13 cm | 470 ms | 6 cm |
+
+En rafale, chaque coup repart de la position courante : l'arme reste calée en arrière et vibre. À la mire, la course
+est réduite de 45 % et la mire reste dans l'axe. Les pièces d'armurerie qui changent le recul agissent sur tout
+(`recoilMul`). L'à-coup de la vue vers le haut est réduit à 35 % ; la dérive de visée en tir prolongé est inchangée.
 
 ## Juice
 Recul + secousse caméra (trauma²), flash de bouche, traceurs, étincelles, flash blanc des

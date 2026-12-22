@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { GRADES, GradeShader, setRetroResolution } from '../core/retro';
+import { GRADES, GradeShader, setRetroResolution, READABLE } from '../core/retro';
 import { ENV_INTENSITY, zoneEnvironment } from '../world/envmap';
 import { ContactShadows } from './blobs';
 import { Cinematics } from './cinematic';
@@ -46,6 +46,18 @@ import { Hud, transmitVoice } from '../ui/hud';
 import { Rng } from '../core/rng';
 
 const ELEVATOR_TIME = 2.2;
+/** Qualité adaptative : échelle de résolution, échantillons d'anticrénelage au plus, halo. */
+interface AdaptStep { res: number; aa: number; bloom: boolean }
+const ADAPT_STEPS: AdaptStep[] = [
+  { res: 1, aa: 8, bloom: true },
+  { res: 1, aa: 2, bloom: true },
+  { res: 0.85, aa: 2, bloom: true },
+  { res: 0.85, aa: 2, bloom: false },
+  { res: 0.7, aa: 2, bloom: false },
+  { res: 0.6, aa: 0, bloom: false },
+];
+/** Qualité « bas » (sans post-traitement) : jamais sous 0,8, la résolution d'avant la v3.3. */
+const ADAPT_LOW: AdaptStep[] = [{ res: 1, aa: 8, bloom: false }, { res: 0.9, aa: 8, bloom: false }, { res: 0.8, aa: 8, bloom: false }];
 
 export type GameState = 'menu' | 'playing' | 'paused' | 'choice' | 'transition' | 'dead' | 'overlay' | 'cinematic';
 
@@ -263,6 +275,8 @@ export class Game {
   cullDist = 60;
   maxRatio = 1;
   autoQuality = false;
+  /** Qualité adaptative : palier courant, mesures lentes et fluides de suite, meilleur palier permis. */
+  private adapt = { step: 0, bad: 0, good: 0, best: 0, since: 99 };
   perfT = 0;
   perfFrames = 0;
   arriveT = 0;
@@ -311,7 +325,10 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, meta: MetaSave, events: GameEvents) {
     this.meta = meta;
     this.events = events;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: true });
+    // qualité « bas » (sans post-traitement) : l'anticrénelage est celui du canvas, fixé à la création
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    const low = meta.settings.quality === 'bas' || (!!touch && (meta.settings.quality === 'auto' || !meta.settings.mobileDefaults));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: low && meta.settings.gfx.aa !== 'non', powerPreference: 'high-performance', stencil: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
@@ -420,7 +437,7 @@ export class Game {
       u.saturation.value = 1;
       u.vignette.value = 0;
     }
-    u.grain.value = gfx.grain ? 0.035 : 0;
+    u.grain.value = gfx.grain ? 0.02 : 0;
   }
 
   // ---------- Réglages
@@ -430,10 +447,13 @@ export class Game {
     if (q === 'auto') q = this.input.touchMode ? 'bas' : 'moyen';
     const dpr = window.devicePixelRatio || 1;
     const gfx = s.gfx;
-    const ratio = (q === 'bas' ? Math.min(dpr, 1) * 0.8 : q === 'moyen' ? Math.min(dpr, 1.25) : Math.min(dpr, 2)) * gfx.renderScale;
+    const ratio = Math.min(3, (q === 'bas' ? Math.min(dpr, 1) : q === 'moyen' ? Math.min(dpr, 1.5) : Math.min(dpr, 2)) * gfx.renderScale);
     this.renderer.setPixelRatio(ratio);
     this.maxRatio = ratio;
-    this.autoQuality = s.quality === 'auto';
+    // « bas » s'adapte aussi, sans descendre sous l'ancienne résolution (0,8)
+    this.autoQuality = s.quality === 'auto' || q === 'bas';
+    this.adapt = { step: 0, bad: 0, good: 0, best: 0, since: 99 };
+    this.perfT = this.perfFrames = 0;
     this.composer?.dispose();
     this.bloomBase = q === 'haut' ? 0.6 : 0.5;
     if (q === 'bas') {
@@ -444,6 +464,8 @@ export class Game {
     } else {
       // le stencil sert aux baies vitrées de la station (vue sur l'extérieur)
       this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true }));
+      // multi-échantillonnage : seule la cible où la scène est dessinée en a besoin (la 2, lue par les passes)
+      this.composer.renderTarget2.samples = this.msaa();
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       // seuil relevé : seules les vraies sources (néons, tirs, explosions) fleurissent
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), this.bloomBase * gfx.bloomStrength, 0.45, 0.82);
@@ -455,8 +477,8 @@ export class Game {
       vmPass.clearDepth = true;
       this.composer.addPass(vmPass);
       this.composer.addPass(new OutputPass());
-      // anticrénelage FXAA (optionnel : il adoucit aussi le grain des textures en gros pixels)
-      this.fxaa = gfx.fxaa ? new ShaderPass(FXAAShader) : null;
+      // anticrénelage FXAA (au choix à la place du multi-échantillonnage)
+      this.fxaa = gfx.aa === 'fxaa' ? new ShaderPass(FXAAShader) : null;
       if (this.fxaa) this.composer.addPass(this.fxaa);
       // passe finale : étalonnage par zone, vignette, grain et tramage PS1 (si activé)
       this.grade = new ShaderPass(GradeShader);
@@ -495,7 +517,8 @@ export class Game {
     this.vmCamera.aspect = w / h;
     this.vmCamera.updateProjectionMatrix();
     this.particles.setScale(h * this.renderer.getPixelRatio());
-    setRetroResolution(w, h, this.meta.settings.retro);
+    setRetroResolution(w, h, this.meta.settings.gfx.snap);
+    if (this.grade) this.grade.uniforms.block.value = Math.max(1, Math.round(this.renderer.getPixelRatio()));
   }
 
   bindTouchButtons() {
@@ -1321,6 +1344,7 @@ export class Game {
     const gfx = this.meta.settings.gfx;
     this.blobs.mesh.visible = gfx.contactShadows;
     this.particles.density = gfx.particles;
+    READABLE.value = gfx.readable ? 1 : 0;
     this.visuals?.group.traverse(o => {
       if (o.name === 'gfx-ao') o.visible = gfx.ambientOcclusion;
       if (o.name === 'gfx-shafts') o.visible = gfx.lightShafts;
@@ -1336,7 +1360,7 @@ export class Game {
       }
     }
     if (this.bloom) {
-      this.bloom.enabled = gfx.bloom && gfx.bloomStrength > 0;
+      this.bloom.enabled = gfx.bloom && gfx.bloomStrength > 0 && this.adaptSteps()[this.adapt.step].bloom;
       this.bloom.strength = this.bloomBase * gfx.bloomStrength;
     }
     this.applyGrade();
@@ -1616,23 +1640,60 @@ export class Game {
     if (t > ELEVATOR_TIME - 0.9) this.fadeEl.classList.add('on');
   }
 
-  /** Qualité adaptative (réglage « auto ») : ajuste la résolution selon les FPS mesurés. */
+  /** Échantillons de l'anticrénelage, réduits par la qualité adaptative. */
+  private msaa() {
+    const n = ({ x2: 2, x4: 4, x8: 8 } as Record<string, number>)[this.meta.settings.gfx.aa] ?? 0;
+    return Math.min(n, this.adaptSteps()[this.adapt.step]?.aa ?? 8);
+  }
+
+  /** Paliers de la qualité adaptative : d'abord ce qui se voit le moins, la résolution en dernier. */
+  private adaptSteps() {
+    return this.composer ? ADAPT_STEPS : ADAPT_LOW;
+  }
+
+  /**
+   * Qualité adaptative (« auto » et « bas »). Avant la v3.3, la résolution montait et descendait toutes les
+   * deux secondes, jusqu'à 50 %. Désormais : par paliers, après deux mesures lentes de suite (un accroc ne
+   * compte pas) ; on ne remonte qu'après 8 s fluides, et plus jamais à un palier qui vient d'échouer.
+   */
   adaptQuality(realDt: number) {
-    if (!this.autoQuality) return;
+    if (!this.autoQuality || realDt > 0.25) return;
     this.perfT += realDt;
     this.perfFrames++;
     if (this.perfT < 2) return;
     const fps = this.perfFrames / this.perfT;
     this.perfT = 0;
     this.perfFrames = 0;
-    let r = this.renderer.getPixelRatio();
     // seuils relatifs à la cadence visée : avec un limiteur à 30 i/s, 30 i/s n'est pas un ralentissement
     const cap = this.meta.settings.gfx.fpsCap;
     const target = cap > 0 ? Math.min(cap, 60) : 60;
-    if (fps < target * 0.7 && r > 0.5) r = Math.max(0.5, r * 0.85);
-    else if (fps < target * 0.7 && this.bloom?.enabled) this.bloom.enabled = false;
-    else if (fps > target * 0.95 && r < this.maxRatio) r = Math.min(this.maxRatio, r * 1.1);
-    else return;
+    const a = this.adapt;
+    const steps = this.adaptSteps();
+    a.since += 2;
+    a.bad = fps < target * 0.75 ? a.bad + (fps < target * 0.5 ? 2 : 1) : 0;
+    a.good = fps > target * 0.82 ? a.good + 1 : 0;
+    if (a.bad >= 2 && a.step < steps.length - 1) {
+      // on venait de remonter : ce palier est trop lourd, on n'y reviendra pas
+      if (a.since <= 10) a.best = a.step + 1;
+      this.setAdaptStep(a.step + 1);
+    } else if (a.good >= 4 && a.step > a.best) {
+      this.setAdaptStep(a.step - 1);
+      a.since = 0;
+    }
+  }
+
+  private setAdaptStep(step: number) {
+    const a = this.adapt;
+    a.step = step;
+    a.bad = a.good = 0;
+    a.since = 99;
+    const st = this.adaptSteps()[step];
+    const r = Math.max(Math.min(0.6, this.maxRatio), this.maxRatio * st.res);
+    if (this.composer && this.composer.renderTarget2.samples !== this.msaa()) {
+      this.composer.renderTarget2.samples = this.msaa();
+      this.composer.renderTarget2.dispose(); // recréée à la prochaine image avec le bon nombre d'échantillons
+    }
+    this.applyGfx();
     if (Math.abs(r - this.renderer.getPixelRatio()) > 0.01) {
       this.renderer.setPixelRatio(r);
       this.composer?.setPixelRatio(r);
