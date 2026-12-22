@@ -243,6 +243,18 @@ rendu trop grossier. Choix validés :
 - **Acquisition des coups (~24 coups)** : chaque caïd vaincu donne la fiche-recette du coup
   typique de sa famille ; les ingrédients servent à cuisiner puis améliorer les coups ;
   chaque coup gagne des niveaux de maîtrise à l'usage (dégâts, effets en plus).
+- **Ingrédients par type** (et non plus par ennemi) : chaque ennemi lâche des ingrédients
+  de son type nutritionnel ; les recettes demandent des quantités par type.
+  | Type | Ennemis |
+  |---|---|
+  | Légume | Racines, Bulbes, céleri, courgette, ciboulette, romarin |
+  | Fruit | Légumes d'été (tomate, piment, poivron, aubergine), fruits des tartes et de la charlotte |
+  | Protéine | Bœuf, agneau, volaille, légumineuses |
+  | Glucide | Choux, tartes, gâteaux et viennoiseries, crèmes sucrées |
+  | Lipide | Charcuterie grillée, beurre, peau croustillante, crème, baba |
+  | Épice (rare) | Caïds uniquement : recettes avancées et améliorations de maîtrise |
+  Un ennemi « mixte » lâche son type principal et parfois un second (ex. la Tarte Tatin :
+  glucide, parfois fruit). Le garde-manger affiche six jauges au lieu d'une liste.
 - **Rendu** : pleine résolution avec anti-crénelage, modèles plus détaillés (plus de
   facettes, ombrage lisse sur les formes rondes), ombres douces au sol, éclairage plus
   travaillé ; le style low-poly coloré reste, en plus propre.
