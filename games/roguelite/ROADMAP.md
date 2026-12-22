@@ -949,6 +949,16 @@ Retours de l'utilisateur : les voix HD fonctionnent, mais « il y a un freeze av
   par personnage et curseur « Jeu d'acteur » dans le casting.
 - [x] Vérifié avec les vrais modèles (session dédiée) : plus de gel (Piper 1,4 s → 0, Kokoro 13,7 s → 0), découpage sans perte d'intelligibilité (whisper), pauses et intensité corrigées. Rendu à confirmer à l'oreille.
 
+### v3.2.2 — Chara-design des deux derniers hôtes · *en ligne*
+Demande de l'utilisateur : rendre plus stylisés l'Auditeur et Sand. Captures de l'existant (deux masses de
+blobs violet sombre, sans silhouette ni point focal), propositions, choix « oreille-cathédrale » et
+« marionnettiste sur son trône ».
+- [x] Socle commun : palette limitée, grandes formes, contour encré, lueurs qui respirent.
+- [x] L'Auditeur : pavillon d'écoute géant, tympan lumineux au fond (point faible), coquille enroulée.
+- [x] Sand : torse humain agrandi et flottant, halo qui tourne, couronne NX-7 lisible, bras-câbles.
+- [x] Zones de touche ajustées (tympan de l'Auditeur, tête de Sand à 6,7 m) ; corps vaincu de Sand éteint.
+- [ ] Bonus proposés, non faits : couleur par phase (Sand du violet au rouge-blanc).
+
 ---
 
 ## 3. Décisions déjà prises

@@ -1,3 +1,4 @@
+import { Mesh, type Material, type MeshStandardMaterial, type Vector3 } from 'three';
 import type { CiteKit } from '../enemyModels';
 
 // Le Puits (v3.0) — trois des hôtes, bâtis avec le kit des boss de la Cité (la Première, R-0001,
@@ -15,19 +16,65 @@ export function buildPuitsBoss(model: string, k: CiteKit) {
   else auditeur(k);
 }
 
-function extraMat(k: CiteKit, color: number, opts: { rough?: number; emissive?: number; opacity?: number } = {}) {
+function extraMat(k: CiteKit, color: number, opts: { rough?: number; emissive?: number; opacity?: number; keep?: boolean; metal?: number; ei?: number } = {}) {
   const m = new k.THREE.MeshStandardMaterial({
     color,
     roughness: opts.rough ?? 0.8,
-    metalness: 0.05,
+    metalness: opts.metal ?? 0.05,
     flatShading: true,
     emissive: opts.emissive ?? 0x000000,
-    emissiveIntensity: opts.emissive ? 0.6 : 0,
+    emissiveIntensity: opts.emissive ? (opts.ei ?? 0.6) : 0,
     transparent: opts.opacity !== undefined,
     opacity: opts.opacity ?? 1,
   });
+  // keep : couleurs propres, non lavées vers l'os et le violet (enemyModels.ts, hôtes stylisés)
+  if (opts.keep) m.userData.keep = true;
   k.extra.push(m);
   return m;
+}
+
+// --- outils des hôtes stylisés (v3.2.2 : l'Auditeur et Sand) ---------------------------------------
+// Direction artistique : palette limitée (corps presque noirs, une couleur signature lumineuse, blanc d'os
+// pour ce qui reste humain), grandes formes simples à facettes larges, contour lumineux (coque inversée)
+// pour détacher la silhouette du noir du puits, lueurs qui respirent (kit.drive).
+
+/** Lueur : matériau standard noir à forte émission (clignote à l'impact, respire avec `breathe`). */
+function glowM(k: CiteKit, color: number, intensity: number) {
+  const m = extraMat(k, 0x000000, { rough: 0.4, emissive: color, ei: intensity, keep: true });
+  m.userData.glow = intensity;
+  return m;
+}
+/** Contour : coque inversée légèrement agrandie, couleur pleine (style « encré »). */
+function rimMat(k: CiteKit, color: number) {
+  const m = new k.THREE.MeshBasicMaterial({ color, side: k.THREE.BackSide });
+  k.extra.push(m);
+  return m;
+}
+function addRim(o: Mesh, m: Material, thick = 0.05) {
+  const r = new Mesh(o.geometry, m);
+  r.scale.setScalar(1 + thick);
+  o.add(r);
+  return r;
+}
+/** Segment tronconique entre deux points (carapaces, tentacules, colonne). */
+function seg(k: CiteKit, a: Vector3, b: Vector3, r0: number, r1: number, m: Material, sides = 6) {
+  const { THREE } = k;
+  const d = new THREE.Vector3().subVectors(b, a);
+  const o = new THREE.Mesh(k.cyl(+r1.toFixed(2), +r0.toFixed(2), +d.length().toFixed(2), sides), m);
+  o.position.copy(a).addScaledVector(d, 0.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return o;
+}
+/** Respiration des lueurs : intensité de base × (1 ± amp), plus vive quand l'hôte vise. */
+function breathe(k: CiteKit, mats: { m: MeshStandardMaterial; speed: number; amp: number; phase?: number }[]) {
+  let t = 0;
+  k.drive = (dt, _speed, aim) => {
+    t += dt;
+    for (const x of mats) {
+      const base = (x.m.userData.glow as number | undefined) ?? (x.m.userData.ei0 ??= x.m.emissiveIntensity);
+      x.m.emissiveIntensity = base * (1 + x.amp * Math.sin(t * x.speed + (x.phase ?? 0))) * (1 + 0.35 * aim);
+    }
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -188,67 +235,109 @@ function chantre(k: CiteKit) {
 // Ce qui reste de l'Auditeur — une bête de nerfs et de cristal, enchaînée au fond par des câbles.
 // Pas de visage : un « pavillon » d'écoute en spirale, des faisceaux de nerfs qui fouettent l'air.
 function auditeur(k: CiteKit) {
-  const { THREE, mesh, box, sph, cyl, cone, oct, blob, tor, body, glowMat } = k;
-  const nerve = extraMat(k, 0xd8a0b8, { rough: 0.6, emissive: 0x803060 });
-  const flesh = extraMat(k, 0x5a3050, { rough: 0.9 });
-  const crystal = extraMat(k, 0x1a1028, { rough: 0.2, emissive: 0x5040a0, opacity: 0.92 });
-  const cable = extraMat(k, 0x2a1c30, { rough: 0.7 });
-  // masse centrale palpitante
-  const core = mesh(blob(1.9, 91), flesh, 0, 3.2, 0);
-  core.scale.set(1.15, 0.95, 1.0);
-  body.add(core);
-  for (let i = 0; i < 9; i++) {
-    const a = i * 0.7;
-    const b = mesh(blob(0.7 + (i % 3) * 0.2, 92 + i), i % 2 ? flesh : nerve, Math.cos(a) * 1.6, 2.4 + Math.sin(i * 1.9) * 1.2, Math.sin(a) * 1.4);
-    body.add(b);
-  }
-  // le pavillon : une spirale d'écoute ouverte vers l'avant, le point faible au fond
-  const ear = new THREE.Group();
-  ear.position.set(0, 3.6, 1.5);
-  for (let i = 0; i < 6; i++) ear.add(mesh(tor(0.25 + i * 0.22, 0.09, Math.PI * 1.6), i % 2 ? nerve : flesh, 0, 0, -i * 0.12, 0, 0, i * 0.5));
-  ear.add(mesh(sph(0.45, 8, 6), glowMat, 0, 0, -0.5));
-  body.add(ear);
-  // aiguilles de cristal noir hérissées sur le dos
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    const tilt = 0.5 + (i % 3) * 0.25;
-    body.add(mesh(cone(0.22, 1.6 + (i % 4) * 0.5, 4), crystal, Math.cos(a) * 1.4, 4.2 + Math.sin(i) * 0.4, Math.sin(a) * 1.2 - 0.4, Math.sin(a) * tilt, 0, -Math.cos(a) * tilt));
-  }
-  body.add(mesh(oct(0.7), crystal, 0, 5.6, -0.3));
-  // faisceaux de nerfs : six « membres » qui fouettent (animés)
+  // v3.2.2 — « l'oreille-cathédrale » : tout l'hôte est un immense pavillon d'écoute en spirale, ouvert
+  // vers le joueur ; le point faible luit au fond de la cloche. Carapace presque noire, côtes magenta qui
+  // s'allument par vagues quand il écoute, lèvre et rotules d'os, longues tentacules lentes. Les chaînes de
+  // câbles qui le retiennent au fond du puits restent (c'est Sand qui le tient).
+  const { THREE, mesh, cone, oct, ico, tor, body } = k;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const shell = extraMat(k, 0x15101c, { rough: 0.55, keep: true });
+  const shell2 = extraMat(k, 0x261b33, { rough: 0.6, keep: true });
+  const inner = extraMat(k, 0x5a1c3c, { rough: 0.5, emissive: 0x7a1450, ei: 0.5, keep: true });
+  const bone = extraMat(k, 0xe8dccb, { rough: 0.7, keep: true });
+  const crystal = extraMat(k, 0x150c22, { rough: 0.15, emissive: 0x8a4cff, ei: 0.7, keep: true });
+  const cableM = extraMat(k, 0x120c18, { rough: 0.7, keep: true });
+  const rib = glowM(k, 0xff3d9a, 1.5);
+  const ribB = glowM(k, 0xff3d9a, 1.5);
+  const core = glowM(k, 0xffd6ee, 2.4);
+  const rim = rimMat(k, 0xa02468);
+
+  // --- la cloche : un pavillon tourné (axe +z), carapace dehors, chair rose dedans
+  const bell = new THREE.Group();
+  bell.position.set(0, 3.9, 2.0);
+  const prof = [[2.55, 0], [2.3, 0.2], [1.8, 0.65], [1.3, 1.25], [0.9, 1.95], [0.62, 2.7]].map(([r, y]) => new THREE.Vector2(r, y));
+  const lathe = new THREE.LatheGeometry(prof, 12);
+  const outer = new THREE.Mesh(lathe, shell);
+  outer.rotation.x = -Math.PI / 2;
+  bell.add(outer);
+  addRim(outer, rim, 0.04);
+  const innerM = inner.clone();
+  innerM.side = THREE.BackSide;
+  k.extra.push(innerM);
+  const inside = new THREE.Mesh(lathe, innerM);
+  inside.rotation.x = -Math.PI / 2;
+  inside.scale.set(0.95, 1, 0.95);
+  bell.add(inside);
+  // lèvre d'os et côtes lumineuses le long du pavillon
+  bell.add(mesh(tor(2.55, 0.17), bone, 0, 0, 0.02));
+  const ribs: [number, number][] = [[2.05, -0.45], [1.55, -0.95], [1.1, -1.6], [0.78, -2.3]];
+  ribs.forEach(([r, z], i) => bell.add(mesh(tor(r, 0.06), i % 2 ? ribB : rib, 0, 0, z)));
+  // le point faible : le tympan, entouré de pétales d'os tournés vers lui
+  bell.add(mesh(ico(0.55, 1), core, 0, 0, -1.1));
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.4;
+    const a = (i / 6) * Math.PI * 2;
+    bell.add(mesh(cone(0.16, 0.7, 4), bone, Math.cos(a) * 0.95, Math.sin(a) * 0.95, -1.0, 0, 0, a + Math.PI / 2));
+  }
+  body.add(bell);
+
+  // --- la coquille : la gorge du pavillon s'enroule vers l'arrière et par-dessus (nautile segmenté)
+  const path = [V(0, 3.9, -0.7), V(0, 3.95, -1.6), V(0, 4.35, -2.5), V(0, 5.2, -3.05), V(0, 6.2, -2.85), V(0, 6.9, -2.1), V(0, 7.05, -1.15), V(0, 6.7, -0.45), V(0, 6.15, -0.35), V(0, 5.85, -0.8)];
+  for (let i = 0; i < path.length - 1; i++) {
+    const r0 = 0.62 * Math.pow(0.84, i);
+    const r1 = 0.62 * Math.pow(0.84, i + 1);
+    const s0 = seg(k, path[i], path[i + 1], r0, r1, i % 2 ? shell2 : shell, 7);
+    body.add(s0);
+    if (i < 6) addRim(s0, rim, 0.05);
+    // rotule d'os à chaque articulation, une sur deux lumineuse
+    const ring = mesh(tor(r1 + 0.03, 0.05), i % 2 ? bone : rib, path[i + 1].x, path[i + 1].y, path[i + 1].z);
+    ring.lookAt(path[i + 1].clone().add(new THREE.Vector3().subVectors(path[i + 1], path[i])));
+    body.add(ring);
+  }
+  // couronne de lames de cristal qui s'ouvre derrière la coquille (silhouette)
+  for (let i = 0; i < 5; i++) {
+    const a = (i - 2) * 0.42;
+    body.add(mesh(cone(0.32, 3.4 - Math.abs(i - 2) * 0.5, 4), crystal, Math.sin(a) * 1.1, 6.6 + Math.cos(a) * 0.6, -3.0, -0.55, 0, -a * 1.1));
+  }
+  body.add(mesh(oct(0.55), crystal, 0, 8.6, -2.6));
+
+  // --- l'assise : deux grandes masses lisses sous la cloche
+  const base = mesh(ico(1.9, 1), shell, 0, 1.25, -1.3);
+  base.scale.set(1.45, 0.75, 1.25);
+  body.add(base);
+  addRim(base, rim, 0.04);
+  const base2 = mesh(ico(1.2, 1), shell2, 0, 0.7, 0.2);
+  base2.scale.set(1.6, 0.5, 1.1);
+  body.add(base2);
+
+  // --- six longues tentacules segmentées, lentes, bout lumineux (animées)
+  // aucune devant la cloche (on doit voir le tympan) : réparties sur les côtés et l'arrière
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI / 2 + 0.75 + (i / 5) * (Math.PI * 2 - 1.5);
     const g = new THREE.Group();
-    g.position.set(Math.cos(a) * 1.5, 2.2, Math.sin(a) * 1.5);
+    g.position.set(Math.cos(a) * 1.9, 1.7, Math.sin(a) * 1.6);
     g.rotation.y = -a + Math.PI / 2;
-    let y = 0;
-    let z = 0;
-    for (let s = 0; s < 4; s++) {
-      g.add(mesh(cyl(0.16 - s * 0.03, 0.2 - s * 0.03, 1.1, 5), s % 2 ? nerve : flesh, 0, y - 0.3, z + 0.5, 0.9 + s * 0.15));
-      y -= 0.45;
-      z += 0.9;
-    }
-    g.add(mesh(sph(0.1, 4, 3), glowMat, 0, y, z + 0.3));
+    const pts = [V(0, 0, 0), V(0, 0.75, 1.1), V(0, 0.6, 2.4), V(0, -0.2, 3.5), V(0, -1.5, 4.3), V(0, -1.75, 5.1)];
+    for (let s = 0; s < pts.length - 1; s++) g.add(seg(k, pts[s], pts[s + 1], 0.3 - s * 0.05, 0.25 - s * 0.05, s % 2 ? shell2 : shell, 5));
+    g.add(mesh(tor(0.27, 0.05), rib, pts[1].x, pts[1].y, pts[1].z, 0.9));
+    g.add(mesh(oct(0.14), core, pts[5].x, pts[5].y, pts[5].z));
     body.add(g);
     k.legs.push(g);
   }
-  // les chaînes : câbles de Cortex qui la tiennent depuis le fond du puits
+
+  // --- les chaînes : câbles de Cortex qui le tiennent depuis le fond du puits, colliers lumineux où ils mordent
   for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + 0.2;
-    const pts = [
-      new THREE.Vector3(Math.cos(a) * 1.2, 2.6, Math.sin(a) * 1.2),
-      new THREE.Vector3(Math.cos(a) * 5, 0.6, Math.sin(a) * 5),
-      new THREE.Vector3(Math.cos(a) * 12, -6, Math.sin(a) * 12),
-      new THREE.Vector3(Math.cos(a) * 16, -26, Math.sin(a) * 16),
-    ];
-    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.28, 5, false);
-    body.add(new THREE.Mesh(tube, cable));
-    // colliers de cristal là où le câble mord la chair
-    body.add(mesh(tor(0.45, 0.12), crystal, Math.cos(a) * 1.6, 2.5, Math.sin(a) * 1.6, Math.PI / 2));
+    const a = Math.PI / 2 + 0.9 + (i / 4) * (Math.PI * 2 - 1.8);
+    const pts = [V(Math.cos(a) * 1.3, 2.4, Math.sin(a) * 1.1), V(Math.cos(a) * 5, 0.6, Math.sin(a) * 5), V(Math.cos(a) * 12, -6, Math.sin(a) * 12), V(Math.cos(a) * 16, -26, Math.sin(a) * 16)];
+    body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.26, 5, false), cableM));
+    body.add(mesh(tor(0.42, 0.1), crystal, pts[0].x, pts[0].y, pts[0].z, Math.PI / 2));
   }
-  void box;
-  void sph;
-  k.muzzle.position.set(0, 3.6, 2.0);
+  breathe(k, [
+    { m: rib, speed: 2.1, amp: 0.45 },
+    { m: ribB, speed: 2.1, amp: 0.45, phase: 1.6 },
+    { m: core, speed: 3.2, amp: 0.25 },
+    { m: inner, speed: 1.1, amp: 0.5 },
+  ]);
+  k.muzzle.position.set(0, 3.9, 2.3);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -256,76 +345,130 @@ function auditeur(k: CiteKit) {
 // cristal, l'interface NX-7 incrustée dans le front ; des dizaines de câbles organiques jaillissent
 // du sol et plongent dans le puits : ce sont ses bras.
 function sand(k: CiteKit) {
-  const { THREE, mesh, box, sph, cyl, cone, oct, blob, tor, body, glowMat } = k;
-  const flesh = extraMat(k, 0x4a2a44, { rough: 0.9 });
-  const tissue = extraMat(k, 0x7a4a6a, { rough: 0.7 });
-  const skin = extraMat(k, 0xc8a898, { rough: 0.8 });
-  const crystal = extraMat(k, 0x1a1028, { rough: 0.2, emissive: 0x6050c0, opacity: 0.92 });
-  const metal = extraMat(k, 0x8a90a0, { rough: 0.35 });
-  const cableM = extraMat(k, 0x2a1c30, { rough: 0.7 });
-  const vein = extraMat(k, 0xffa8d0, { rough: 0.4, emissive: 0xc05090 });
-  // la masse : socle de tissu et de cristal, fondu dans l'îlot
-  const base = mesh(blob(2.4, 111), flesh, 0, 1.0, 0);
-  base.scale.set(1.25, 0.6, 1.2);
-  body.add(base);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    body.add(mesh(blob(0.9 + (i % 3) * 0.25, 112 + i), i % 2 ? tissue : flesh, Math.cos(a) * 2.2, 1.2 + (i % 2) * 0.5, Math.sin(a) * 2.0));
+  // v3.2.2 — « le marionnettiste sur son trône » : l'homme est le sujet. Un torse humain, grand et pâle,
+  // flotte au-dessus d'un dôme organique noir veiné de lumière, dans un halo de cristal qui tourne ; la
+  // couronne NX-7 lui ceint la tête, ses bras ouverts se prolongent en câbles qui deviennent l'anneau de
+  // ses bras ; une colonne de câbles le relie encore au dôme. Peau d'os, masse noire, lumière violet-blanc.
+  const { THREE, mesh, box, sph, cyl, cone, oct, blob, tor, body } = k;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const skin = extraMat(k, 0xeee2d4, { rough: 0.75, emissive: 0x5a5048, ei: 1.0, keep: true });
+  const dome = extraMat(k, 0x0f0b15, { rough: 0.45, keep: true });
+  const dome2 = extraMat(k, 0x1d1528, { rough: 0.55, keep: true });
+  const metal = extraMat(k, 0xa8aec0, { rough: 0.3, metal: 0.6, keep: true });
+  const cableM = extraMat(k, 0x2a1d3c, { rough: 0.6, keep: true });
+  const crystal = extraMat(k, 0x120a20, { rough: 0.15, emissive: 0x9d86ff, ei: 0.8, keep: true });
+  const vein = glowM(k, 0xb9a4ff, 1.6);
+  const halo = glowM(k, 0xe0d6ff, 2.0);
+  const eyes = glowM(k, 0xffffff, 2.6);
+  const rim = rimMat(k, 0x4b3a8a);
+  const rimSkin = rimMat(k, 0x8a7aff);
+
+  // --- le dôme : socle lisse, une moitié de sphère à larges facettes, méridiens de lumière
+  const d = new THREE.Group();
+  d.position.set(0, 0.1, -0.2);
+  d.scale.set(1, 0.85, 1);
+  const hemi = new THREE.Mesh(new THREE.SphereGeometry(2.9, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), dome);
+  d.add(hemi);
+  addRim(hemi, rim, 0.03);
+  for (let i = 0; i < 10; i++) d.add(mesh(tor(2.93, 0.035, Math.PI / 2), vein, 0, 0, 0, 0, (i / 10) * Math.PI * 2 + 0.31, 0));
+  d.add(mesh(tor(2.55, 0.04), vein, 0, 1.35, 0, Math.PI / 2));
+  d.add(mesh(tor(1.5, 0.05), vein, 0, 2.45, 0, Math.PI / 2));
+  body.add(d);
+  // bourrelets à la base, fondus dans l'îlot
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.2;
+    const b = mesh(blob(0.85, 140 + i), dome2, Math.cos(a) * 2.7, 0.35, Math.sin(a) * 2.6 - 0.2);
+    b.scale.set(1.3, 0.55, 1.1);
+    body.add(b);
   }
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + 0.2;
-    body.add(mesh(cone(0.3, 2.0 + (i % 3) * 0.8, 4), crystal, Math.cos(a) * 2.6, 2.0, Math.sin(a) * 2.4 - 0.3, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5));
+  // le dossier du trône : six lames de cristal en éventail derrière lui
+  for (let i = 0; i < 6; i++) {
+    const a = (i - 2.5) * 0.36;
+    body.add(mesh(cone(0.38, 3.6 - Math.abs(i - 2.5) * 0.45, 4), crystal, Math.sin(a) * 2.0, 3.6 + Math.cos(a) * 0.7, -2.0, -0.4, 0, -a * 1.2));
   }
-  // le torse humain, émergeant de la masse, bras pris dans les câbles
-  const torso = mesh(cyl(0.48, 0.42, 1.3, 7), skin, 0, 3.1, 0.4);
-  torso.scale.set(1, 1, 0.7);
+
+  // --- la colonne : faisceau de câbles et vertèbres d'os entre le dôme et le bassin
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    body.add(seg(k, V(Math.cos(a) * 0.55, 2.1, Math.sin(a) * 0.45 - 0.1), V(Math.cos(a + 0.8) * 0.2, 3.7, Math.sin(a + 0.8) * 0.18 + 0.1), 0.14, 0.09, i % 2 ? cableM : vein, 5));
+  }
+  for (let i = 0; i < 3; i++) body.add(mesh(box(0.5 - i * 0.08, 0.12, 0.3), skin, 0, 2.55 + i * 0.38, 0.05));
+
+  // --- l'homme : torse grand et pâle, flottant (2,4× l'ancien), côtes de lumière
+  body.add(mesh(cyl(0.5, 0.42, 0.55, 7), skin, 0, 3.95, 0.15));
+  const torso = mesh(cyl(0.95, 0.58, 1.75, 7), skin, 0, 5.0, 0.15);
+  torso.scale.set(1, 1, 0.62);
   body.add(torso);
-  body.add(mesh(box(1.1, 0.25, 0.5), skin, 0, 3.75, 0.4));
-  for (let i = 0; i < 4; i++) body.add(mesh(box(0.7, 0.04, 0.05), vein, 0, 2.7 + i * 0.18, 0.72, 0, 0, (i % 2 ? 1 : -1) * 0.2));
-  body.add(mesh(cyl(0.14, 0.16, 0.3, 6), skin, 0, 4.0, 0.42));
-  const head = mesh(blob(0.34, 121), skin, 0, 4.4, 0.48);
-  head.scale.set(0.85, 1.05, 0.95);
+  addRim(torso, rimSkin, 0.04);
+  for (let i = 0; i < 4; i++) body.add(mesh(box(1.25 - i * 0.12, 0.05, 0.05), vein, 0, 4.55 + i * 0.26, 0.72 - i * 0.02, 0, 0, (i % 2 ? 1 : -1) * 0.12));
+  body.add(mesh(box(2.3, 0.36, 0.7), skin, 0, 5.85, 0.15));
+  body.add(mesh(cyl(0.24, 0.3, 0.45, 6), skin, 0, 6.2, 0.2));
+  const head = mesh(blob(0.55, 151), skin, 0, 6.72, 0.3);
+  head.scale.set(0.82, 1.08, 0.92);
   body.add(head);
-  // l'interface NX-7 : couronne de métal et d'électrodes incrustée dans le front, qui luit
-  body.add(mesh(tor(0.3, 0.05, Math.PI * 1.2), metal, 0, 4.62, 0.5, 0.2, 0, Math.PI * -0.1));
-  body.add(mesh(box(0.34, 0.08, 0.08), glowMat, 0, 4.58, 0.8));
-  for (let i = 0; i < 5; i++) body.add(mesh(cyl(0.015, 0.015, 0.6, 3), metal, (i - 2) * 0.1, 4.95, 0.4 - Math.abs(i - 2) * 0.04, -0.4, 0, (i - 2) * 0.2));
-  // yeux fermés, une larme de lumière
-  body.add(mesh(box(0.22, 0.03, 0.03), crystal, 0, 4.42, 0.8));
-  // bras : avalés par des câbles à hauteur des coudes (animés : ils se tendent)
+  addRim(head, rimSkin, 0.05);
+  // les yeux : un bandeau de lumière blanche (il ne regarde plus avec ses yeux)
+  body.add(mesh(box(0.72, 0.1, 0.12), eyes, 0, 6.7, 0.78));
+  // la couronne NX-7 : anneau de métal, électrodes en éventail aux pointes lumineuses
+  body.add(mesh(tor(0.6, 0.07), metal, 0, 7.0, 0.3, Math.PI / 2));
+  for (let i = 0; i < 7; i++) {
+    const a = (i - 3) * 0.42;
+    const e = new THREE.Group();
+    e.position.set(Math.sin(a) * 0.6, 7.0, 0.3 - Math.abs(Math.sin(a)) * 0.15);
+    e.rotation.set(-0.25, 0, -a * 0.9);
+    e.add(mesh(cyl(0.03, 0.05, 0.9, 4), metal, 0, 0.45, 0));
+    e.add(mesh(sph(0.08, 5, 4), eyes, 0, 0.92, 0));
+    body.add(e);
+  }
+
+  // --- le halo : anneau de cristal qui tourne derrière lui, éclats en orbite (spinners)
+  const hg = new THREE.Group();
+  hg.position.set(0, 5.7, -0.75);
+  hg.add(mesh(tor(2.0, 0.07), halo, 0, 0, 0));
+  hg.add(mesh(tor(2.35, 0.025), vein, 0, 0, 0));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    hg.add(mesh(oct(i % 3 ? 0.12 : 0.22), crystal, Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0, 0, 0, a));
+  }
+  body.add(hg);
+  k.spinners.push(hg);
+
+  // --- les bras : ouverts, la peau cède au câble au coude ; le câble plonge et rejoint l'anneau (animés)
   for (const s of [-1, 1]) {
     const a = new THREE.Group();
-    a.position.set(s * 0.6, 3.6, 0.4);
-    a.add(mesh(cyl(0.11, 0.1, 0.9, 5), skin, s * 0.3, -0.25, 0.1, 0, 0, s * 1.0));
-    a.add(mesh(cyl(0.16, 0.28, 2.6, 5), cableM, s * 1.6, -0.9, 0.4, 0.3, 0, s * 1.2));
-    a.add(mesh(sph(0.12, 4, 3), vein, s * 0.75, -0.45, 0.2));
+    a.position.set(s * 1.15, 5.8, 0.15);
+    a.add(seg(k, V(0, 0, 0), V(s * 1.1, -0.35, 0.2), 0.24, 0.19, skin, 6));
+    a.add(mesh(sph(0.19, 6, 4), vein, s * 1.1, -0.35, 0.2));
+    const pts = [V(s * 1.1, -0.35, 0.2), V(s * 2.3, -0.5, 0.55), V(s * 3.6, -1.4, 1.0), V(s * 4.6, -3.6, 1.2), V(s * 5.1, -6.2, 0.9)];
+    a.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.2, 6, false), cableM));
+    a.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => p.clone().add(V(0, 0.16, 0.12)))), 18, 0.045, 4, false), vein));
     body.add(a);
     k.arms.push(a);
   }
-  // les câbles : quatorze faisceaux fins qui jaillissent de la masse, ras du sol, et plongent vers le
-  // vide ; aucun devant le torse (on doit voir l'homme) (animés)
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + 0.31;
-    if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.5) continue;
+
+  // --- l'anneau de câbles : faisceaux épais et bas qui jaillissent du dôme et plongent dans le vide ; aucun
+  // devant l'homme (animés)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
+    if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.7) continue;
     const g = new THREE.Group();
-    g.position.set(Math.cos(a) * 2.2, 0.9, Math.sin(a) * 2.0);
+    g.position.set(Math.cos(a) * 2.6, 0.6, Math.sin(a) * 2.4 - 0.2);
     g.rotation.y = -a + Math.PI / 2;
-    const up = 0.9 + (i % 3) * 0.6;
-    const pts = [
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, up, 1.2),
-      new THREE.Vector3(0, up * 0.5, 3.0),
-      new THREE.Vector3(0, -1.2, 6.5),
-      new THREE.Vector3(0, -16, 10),
-    ];
-    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 22, 0.1 + (i % 3) * 0.05, 5, false);
-    g.add(new THREE.Mesh(tube, i % 4 === 0 ? vein : cableM));
-    g.add(mesh(oct(0.1), glowMat, 0, up * 0.9, 1.4));
+    // bas et rampants : l'anneau reste sous l'homme, il ne doit pas faire « pattes d'araignée »
+    const up = 0.35 + (i % 3) * 0.2;
+    const pts = [V(0, 0, 0), V(0, up, 1.2), V(0, up * 0.4, 3.0), V(0, -1.0, 6.2), V(0, -16, 10)];
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 22, 0.26, 6, false), cableM));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => p.clone().add(V(0, 0.24, 0)))), 22, 0.05, 4, false), vein));
+    g.add(mesh(oct(0.16), eyes, 0, up * 0.9 + 0.3, 1.3));
     body.add(g);
     if (i % 2 === 0) k.legs.push(g);
   }
-  void tor;
-  k.muzzle.position.set(0, 3.6, 1.5);
+  breathe(k, [
+    { m: vein, speed: 1.6, amp: 0.4 },
+    { m: halo, speed: 0.9, amp: 0.3 },
+    { m: eyes, speed: 2.6, amp: 0.15 },
+  ]);
+  k.muzzle.position.set(0, 5.1, 1.0);
 }
 
 // Câble de l'Auditeur (phase 3 de la finale) : un faisceau de nerfs qui sort du vide et tient la bête.

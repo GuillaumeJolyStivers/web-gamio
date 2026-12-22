@@ -684,11 +684,25 @@ en ligne) :
     - *Le Chantre* (15) : Bâtisseur aux bras levés, couronne de 64 glyphes. Il **frappe sur le temps** (il
       attend l'impulsion du signal, 0,7 s au plus) et son **chant** lance une onde du signal depuis lui
       (42 m : bouclier coupé, Lus renforcés), avec un anneau de projectiles.
-    - *Ce qui reste de l'Auditeur* (20) : bête de nerfs et de cristal, pavillon d'écoute en spirale (point
-      faible), **enchaînée** à l'îlot par cinq câbles qui plongent dans le puits (immobile). **Salves
+    - *Ce qui reste de l'Auditeur* (20) : « l'oreille-cathédrale » (v3.2.2) : un immense pavillon d'écoute
+      ouvert vers le joueur, carapace presque noire et chair rose dedans, côtes magenta qui s'allument par
+      vagues, lèvre d'os ; le tympan blanc luit au fond de la cloche (point faible). La gorge s'enroule en
+      coquille segmentée par-dessus le dos, couronne de lames de cristal ; six tentacules lentes sur les côtés
+      et l'arrière (aucune devant le tympan) ; **enchaîné** à l'îlot par cinq câbles qui plongent dans le
+      puits (immobile). **Salves
       aveugles** : impacts au hasard tout autour (Lus compris) et un sur le joueur, puis un silence de 3 à
       4,6 s.
-    - *Le Dr Sand* (25) : la finale, ci-dessous.
+    - *Le Dr Sand* (25) : la finale, ci-dessous. Modèle (v3.2.2) : « le marionnettiste sur son trône » : un
+      torse humain grand et pâle (2,4× l'ancien) flotte au-dessus d'un dôme noir veiné de méridiens de
+      lumière, dans un halo de cristal qui tourne ; couronne NX-7 (anneau et sept électrodes aux pointes
+      lumineuses), bandeau de lumière à la place des yeux ; bras ouverts dont la peau cède au câble au coude ;
+      colonne de câbles et vertèbres entre le dôme et le bassin ; dossier de six lames de cristal ; anneau
+      de câbles bas et rampants (aucun devant lui). Point faible : la tête (6,7 m).
+    - *Style des deux derniers hôtes* (v3.2.2) : palette limitée (corps presque noirs, une couleur
+      signature, blanc d'os pour ce qui reste humain), grandes formes à facettes larges, contour encré
+      (coque inversée), lueurs qui respirent (`kit.drive`, plus vives quand l'hôte vise). Leurs matériaux
+      échappent au lavis « souvenir » des Lus (`userData.keep`) ; chaque matériau retrouve sa propre émission
+      après le flash d'impact (`userData.emi`). Captures avant/après : atelier de test, étages 20 et 25.
   - **La finale** (`game/finale.ts`) :
     - *Arrivée* : le paquetage révèle la charge de Pell (« au cas où — P. ») ; à 34 m de l'îlot, Sand parle
       (« Encore une. Ils impriment plus vite que je ne lis. »).

@@ -91,8 +91,8 @@ const BOSS_FIT: Record<string, Partial<KindDef>> = {
   premiere: { bodyY: 2.1, bodyR: 0.8, headY: 3.5, headR: 0.45, headF: 0.1, radius: 1.0 },
   ilunga: { bodyY: 3.0, bodyR: 0.9, headY: 4.1, headR: 0.4, headF: 0.1, radius: 1.6 },
   chantre: { bodyY: 3.6, bodyR: 1.1, headY: 6.35, headR: 0.55, headF: 0.3, radius: 1.8 },
-  auditeur: { bodyY: 3.2, bodyR: 2.3, headY: 3.6, headR: 0.8, headF: 1.4, radius: 2.4 },
-  sand: { bodyY: 3.1, bodyR: 1.3, headY: 4.4, headR: 0.42, headF: 0.5, radius: 2.6 },
+  auditeur: { bodyY: 3.2, bodyR: 2.4, headY: 3.9, headR: 0.75, headF: 0.9, radius: 2.6 },
+  sand: { bodyY: 3.8, bodyR: 2.2, headY: 6.72, headR: 0.55, headF: 0.3, radius: 2.8 },
 };
 
 export type Affix = 'blinde' | 'rapide' | 'volatile' | 'regen' | 'miroir';
@@ -452,7 +452,8 @@ export class Enemy {
       const on = this.flashT > 0;
       const f = on ? Enemy.flashStrength : 0;
       for (const mat of m.materials) {
-        if (m.emissiveBase && f === 0) mat.emissive.copy(m.emissiveBase);
+        if (f === 0 && mat.userData.emi) mat.emissive.copy(mat.userData.emi as THREE.Color);
+        else if (m.emissiveBase && f === 0) mat.emissive.copy(m.emissiveBase);
         else mat.emissive.setRGB(f, f, f);
       }
     }
@@ -539,7 +540,8 @@ export class Enemy {
       this.flashT -= dt;
       const f = this.flashT > 0 ? Enemy.flashStrength : 0;
       for (const mat of m.materials) {
-        if (m.emissiveBase && f === 0) mat.emissive.copy(m.emissiveBase);
+        if (f === 0 && mat.userData.emi) mat.emissive.copy(mat.userData.emi as THREE.Color);
+        else if (m.emissiveBase && f === 0) mat.emissive.copy(m.emissiveBase);
         else mat.emissive.setRGB(f, f, f);
       }
     }
