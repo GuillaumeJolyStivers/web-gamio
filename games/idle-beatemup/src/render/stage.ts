@@ -134,7 +134,9 @@ export class Stage {
   private buildSegment(i: number): TransformNode {
     const s = this.scene;
     const root = new TransformNode(`seg${i}`, s);
-    root.position.x = (i - 1) * SEG_LEN;
+    // Deux segments derrière le départ (l'écran titre regarde loin à gauche), dans le
+    // même ordre : la variante au départ du héros ne change pas.
+    root.position.x = (((i + 1) % SEG_COUNT) - 2) * SEG_LEN;
 
     const floor = CreateGround(`floor${i}`, { width: SEG_LEN, height: 22 }, s);
     floor.position.set(SEG_LEN / 2, 0, -8.5);

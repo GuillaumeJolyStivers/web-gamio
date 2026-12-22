@@ -6,6 +6,7 @@ import {
   MUR, bloc, brosse, bruit, carreaux, div, drape, enduit, facade, lambris, melange, panneau, plateau, teinte, tour, tube, type RGB,
 } from './decor-outils';
 import type { Shape, V3 } from './lowpoly';
+import { plafond } from './themes-grill';
 import type { Deco, Theme } from './themes';
 
 const BOIS = ['#a87648', '#8c5c36', '#bc8c58'];
@@ -217,6 +218,9 @@ function mur(s: Shape, sources: [number, number, number][]): void {
   lambris(s, 0, 8, 4.34, 4.62, 3.2, { tons: BOIS_FONCE });
   bloc(s, [4, 4.64, 3.26], 8.1, 0.07, 0.24, { color: '#9c6c40', top: '#bc8c58', lustre: 0.3 });
   bloc(s, [0.12, 4.22, 3.28], 0.22, 0.26, 0.18, { color: '#5c3a22' });
+  // Plafond de planches (vu en portrait), porté par des potelets posés sur la poutre.
+  plafond(s, ['#4a2e1c', '#86603e'], ['#765238', '#4c3626']);
+  for (let k = 0; k < 3; k++) bloc(s, [0.667 + k * 2.667, 5.31, 3.29], 0.2, 1.28, 0.16, { color: '#4a2e1c', top: '#76502f', c: 0.04 });
 }
 
 /** Crédence en carreaux vert bouteille et sa cimaise. */
@@ -232,7 +236,8 @@ function credence(s: Shape, x0: number, x1: number): void {
 function meuble(d: Deco, x0: number, x1: number): void {
   const s = d.s;
   const w = x1 - x0;
-  lambris(s, x0, x1, 0.12, 0.92, 2.27, { tons: ['#5a3c2a', '#4a3022', '#66442e'] });
+  // Fond du caisson : les façades et les montants le couvrent presque entièrement.
+  panneau(s, (x0 + x1) / 2, 0.52, 2.27, w, 0.8, teinte('#4a3022'), teinte('#62422c'));
   const g = x0 === 0 ? -0.05 : x0;
   const dr = x1 === 8 ? 8.05 : x1;
   bloc(s, [(g + dr) / 2, 0.065, 2.36], dr - g, 0.13, 0.1, { color: '#2e1c14' });
