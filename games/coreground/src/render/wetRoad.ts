@@ -23,10 +23,13 @@ const WetShader = {
     uniform mat4 textureMatrix;
     uniform float groundSize;
     uniform float groundRepeat;
+    attribute float fade;
+    varying float vFade;
     varying vec4 vUv;
     varying vec2 vGroundUv;
     varying float vDepth;
     void main() {
+      vFade = fade;
       vUv = textureMatrix * vec4(position, 1.0);
       vGroundUv = (position.xy / groundSize + 0.5) * groundRepeat;
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -39,6 +42,7 @@ const WetShader = {
     uniform float strength;
     uniform float fogDensity;
     uniform vec2 texel;
+    varying float vFade;
     varying vec4 vUv;
     varying vec2 vGroundUv;
     varying float vDepth;
@@ -57,7 +61,7 @@ const WetShader = {
       refl += texture2D(tDiffuse, uv + vec2(0.0, texel.y * 4.0) * blur).rgb * 0.16;
       refl += texture2D(tDiffuse, uv + vec2(0.0, -texel.y * 4.0) * blur).rgb * 0.16;
       float fog = exp(-fogDensity * fogDensity * vDepth * vDepth);
-      gl_FragColor = vec4(refl * strength * mix(0.045, 0.45, wet) * fog, 1.0);
+      gl_FragColor = vec4(refl * strength * mix(0.045, 0.45, wet) * fog * vFade, 1.0);
     }`,
 };
 
@@ -89,6 +93,13 @@ export class WetRoad {
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.position.y = 0.006;
     this.mesh.renderOrder = 0;
+  }
+
+  /** Force des reflets et densité de brume selon l'heure. */
+  setAmbience(strength: number, fogDensity: number): void {
+    const u = (this.mesh.material as THREE.ShaderMaterial).uniforms;
+    u.strength.value = strength;
+    u.fogDensity.value = fogDensity;
   }
 
   resize(): void {

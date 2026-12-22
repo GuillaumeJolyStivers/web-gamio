@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import type { Simulation } from '../sim/simulation';
 import type { CarState } from '../sim/types';
 import { buildCity, type CityVisual } from './city';
-import { buildNightEnvironment } from './environment';
+import { Ambience } from './dayCycle';
+import { EnvironmentMap } from './environment';
 import { PostFX } from './post';
 import { WetRoad } from './wetRoad';
 import { ChaseCamera } from './chaseCamera';
@@ -68,7 +69,13 @@ function lerpAngle(a: number, b: number, t: number): number {
   return a + d * t;
 }
 
+/** Demi-côté de la zone d'ombres (m). */
+const SHADOW_HALF = 60;
+
 export class GameView {
+  private readonly tmp = new THREE.Vector3();
+  private readonly tmpA = new THREE.Vector3();
+  private readonly tmpB = new THREE.Vector3();
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
@@ -92,6 +99,12 @@ export class GameView {
   private readonly hemi: THREE.HemisphereLight;
   private readonly garage = new GarageRoom();
   private garageCar: CarVisual | null = null;
+  readonly ambience = new Ambience();
+  private readonly fog = new THREE.FogExp2(0x191630, 0.0035);
+  private readonly envMap: EnvironmentMap;
+  private readonly nightEnv: THREE.Texture;
+  private cityEnv: THREE.Texture | null = null;
+  private envStep = '';
   /** Atelier affiché à la place de la ville. */
   garageMode = false;
   /** Angle de caméra autour de la voiture dans l'atelier (glisser pour tourner). */
@@ -119,11 +132,12 @@ export class GameView {
     this.renderer.shadowMap.enabled = quality.shadowMapSize > 0;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    const fogColor = new THREE.Color('#191630');
-    this.scene.background = fogColor;
-    this.scene.fog = new THREE.FogExp2(fogColor, 0.0035);
-    this.scene.environment = buildNightEnvironment(this.renderer);
-    this.scene.environmentIntensity = 0.55;
+    this.envMap = new EnvironmentMap(this.renderer);
+    this.ambience.set(23);
+    // Reflets de nuit : gardés pour l'atelier, éclairé au néon à toute heure.
+    this.nightEnv = this.envMap.build(this.ambience, true);
+    this.scene.background = this.fog.color;
+    this.scene.fog = this.fog;
 
     this.hemi = new THREE.HemisphereLight('#4a5a9a', '#1a1220', 0.9);
     this.scene.add(this.hemi);
@@ -131,12 +145,12 @@ export class GameView {
     this.moon.castShadow = quality.shadowMapSize > 0;
     this.moon.shadow.mapSize.set(Math.max(256, quality.shadowMapSize), Math.max(256, quality.shadowMapSize));
     const sc = this.moon.shadow.camera;
-    sc.left = sc.bottom = -40;
-    sc.right = sc.top = 40;
+    sc.left = sc.bottom = -SHADOW_HALF;
+    sc.right = sc.top = SHADOW_HALF;
     sc.near = 1;
-    sc.far = 160;
+    sc.far = 340;
     this.moon.shadow.bias = -0.0005;
-    this.moon.shadow.normalBias = 0.03;
+    this.moon.shadow.normalBias = 0.06;
     this.scene.add(this.moon, this.moon.target);
 
     this.city = buildCity(sim.city);
@@ -154,6 +168,7 @@ export class GameView {
     this.scene.add(this.smoke.points, this.sparks.points, this.skids.mesh);
     this.scene.add(this.garage.group);
     this.chase = new ChaseCamera(this.camera);
+    this.applyAmbience();
     this.resize();
   }
 
@@ -163,6 +178,40 @@ export class GameView {
     if (old) disposeCarVisual(old);
     this.looks[i] = look;
     this.attachCarVisual(i, carId);
+  }
+
+  /** Heure du jour (0..24) : ciel, lumières, brume et reflets. */
+  setHour(hour: number): void {
+    this.ambience.set(hour);
+    if (!this.garageMode) this.applyAmbience();
+  }
+
+  private applyAmbience(): void {
+    const { color: c, num: n } = this.ambience;
+    this.fog.color.copy(c.fog);
+    this.fog.density = n.fogD;
+    this.hemi.color.copy(c.hemi);
+    this.hemi.groundColor.copy(c.ground);
+    this.hemi.intensity = n.hemiI;
+    this.moon.color.copy(c.light);
+    this.moon.intensity = n.lightI;
+    this.renderer.toneMappingExposure = n.exposure;
+    this.scene.environmentIntensity = n.env;
+    // Reflets : recalculés tous les quarts d'heure de jeu, seulement s'ils changent.
+    const step = `${Math.round(n.lamps * 12)}/${Math.round(this.ambience.color.mid.g * 30)}/${Math.round(n.lightI * 3)}`;
+    if (step !== this.envStep) {
+      this.envStep = step;
+      this.cityEnv = this.envMap.build(this.ambience);
+    }
+    this.scene.environment = this.cityEnv;
+    this.city.setAmbience(this.ambience);
+    this.trafficView.setLights(n.lamps);
+    this.markers.setDay(1 - n.lamps);
+    this.wet?.setAmbience(n.wet, n.fogD);
+    if (this.post) {
+      this.post.bloom.strength = n.bloom;
+      this.post.bloom.threshold = n.threshold;
+    }
   }
 
   /** Bascule entre la ville et l'atelier (lumières et décor). */
@@ -184,13 +233,13 @@ export class GameView {
       this.moon.color.set('#fff1e0');
       this.moon.intensity = 2.4;
       this.scene.fog = null;
+      this.scene.environment = this.nightEnv;
+      this.scene.environmentIntensity = 0.55;
+      this.renderer.toneMappingExposure = 1.15;
+      if (this.post) { this.post.bloom.strength = 0.6; this.post.bloom.threshold = 0.9; }
     } else {
-      this.hemi.color.set('#4a5a9a');
-      this.hemi.groundColor.set('#1a1220');
-      this.hemi.intensity = 0.9;
-      this.moon.color.set('#9fb4ff');
-      this.moon.intensity = 1.3;
-      this.scene.fog = new THREE.FogExp2(this.scene.background as THREE.Color, 0.0035);
+      this.scene.fog = this.fog;
+      this.applyAmbience();
     }
   }
 
@@ -310,7 +359,10 @@ export class GameView {
 
       const target = i === 0 ? braking : 0;
       this.brakeLevel[i] += (target - this.brakeLevel[i]) * Math.min(1, dt * 14);
-      vis.brakeLights.emissiveIntensity = 1.4 + this.brakeLevel[i] * 5;
+      const lamps = this.ambience.num.lamps;
+      vis.brakeLights.emissiveIntensity = 0.5 + 0.9 * lamps + this.brakeLevel[i] * 5;
+      vis.lamps.emissiveIntensity = 0.3 + 5.7 * lamps;
+      if (i === 0) vis.headlight.intensity = 100 * lamps;
     });
 
     this.time += dt;
@@ -353,10 +405,19 @@ export class GameView {
       this.chase.update(player.position, player.rotation.y, ps, dt);
     }
 
-    // L'ombre de la lune suit la voiture.
+    // Les ombres suivent la voiture, décalées vers ce que voit la caméra, par pas
+    // d'un pixel d'ombre pour qu'elles ne tremblent pas.
     if (!this.garageMode) {
-      this.moon.position.set(player.position.x + 30, 60, player.position.z - 20);
-      this.moon.target.position.copy(player.position);
+      const f = this.camera.getWorldDirection(this.tmp).setY(0).normalize().multiplyScalar(this.showcase ? 0 : SHADOW_HALF * 0.55);
+      const d = this.ambience.lightDir;
+      const side = this.tmpA.set(d.z, 0, -d.x).normalize();
+      const up = this.tmpB.crossVectors(d, side);
+      const texel = (2 * SHADOW_HALF) / this.moon.shadow.mapSize.x;
+      const p = f.add(player.position);
+      const a = Math.round(p.dot(side) / texel) * texel, b = Math.round(p.dot(up) / texel) * texel, c = p.dot(d);
+      const t0 = this.moon.target.position;
+      t0.set(0, 0, 0).addScaledVector(side, a).addScaledVector(up, b).addScaledVector(d, c);
+      this.moon.position.copy(t0).addScaledVector(d, 170);
     }
 
     if (this.post) {

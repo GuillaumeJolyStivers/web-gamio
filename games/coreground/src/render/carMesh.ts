@@ -17,6 +17,8 @@ export interface CarVisual {
   wheelSpins: THREE.Group[];
   brakeLights: THREE.MeshStandardMaterial;
   headlight: THREE.SpotLight;
+  /** Optiques des phares (éteintes le jour). */
+  lamps: THREE.MeshStandardMaterial;
   /** Sorties d'échappement (repère de la caisse), pour les flammes de nitro. */
   exhausts: THREE.Vector3[];
   /** Position des roues arrière (repère de la voiture) : traces et fumée. */
@@ -409,7 +411,7 @@ export function createCarVisual(design: CarDesign = COUPE_DESIGN, look: CarLook 
   // Repère pour les tests : nombre de triangles du modèle.
   root.userData.bodyTriangles = geo.geometry.index!.count / 3;
   const rearWheels = [-1, 1].map((side) => new THREE.Vector3(side * d.track, 0, d.rearAxle));
-  return { root, body, frontWheels, wheelSpins, brakeLights, headlight, exhausts, rearWheels };
+  return { root, body, frontWheels, wheelSpins, brakeLights, headlight, lamps: lampMat, exhausts, rearWheels };
 }
 
 /** Libère les ressources propres à un modèle (pas celles partagées des roues). */

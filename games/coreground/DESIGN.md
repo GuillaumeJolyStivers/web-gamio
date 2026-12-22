@@ -65,7 +65,8 @@ se fait dans ce style.**
 
 ## Avancement de la version 1
 
-Choix validés le 19/12/2026 : premier quartier = **centre-ville néon, de nuit permanente**,
+Choix validés le 19/12/2026 : premier quartier = **centre-ville néon** (de nuit permanente
+jusqu'au 22/12/2026, cycle jour / nuit depuis),
 avec un **trafic civil léger** (piétons et police plus tard). Depuis l'étape 7,
 `index.html` est le jeu (l'ancienne page d'attente et `play.html` ont été retirés).
 
@@ -150,8 +151,13 @@ avec un **trafic civil léger** (piétons et police plus tard). Depuis l'étape 
 
 ### À faire ensuite (demandes de l'utilisateur, hors version 1 sauf mention)
 
-- [ ] **Cycle jour / nuit** (demandé le 19/12/2026) : soleil et ciel qui tournent, éclairage,
-  fenêtres et néons qui s'allument à la tombée de la nuit, lampadaires, reflets adaptés.
+- [x] **Cycle jour / nuit** (demandé le 19/12/2026, fait le 22/12/2026) : `render/dayCycle.ts`
+  interpole des ambiances clés selon l'heure (nuit, aube, matin, midi, après-midi, heure dorée,
+  crépuscule) et pilote ciel, soleil, lune, étoiles, nuages, brume, ombres, reflets, halo,
+  lampadaires, fenêtres, enseignes et phares. Une journée dure environ 12 minutes (4 de jour,
+  3 d'aube et de soir, 5 de nuit). Purement visuel : la simulation n'en dépend pas. Heure
+  affichée, réglage Cycle / Jour / Soir / Nuit (`web-gamio:coreground:time`). L'atelier garde
+  son éclairage au néon.
 
 ## Architecture
 

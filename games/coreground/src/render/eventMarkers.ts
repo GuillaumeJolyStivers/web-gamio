@@ -165,9 +165,15 @@ export class EventMarkers {
     this.course.add(mesh);
   }
 
+  private day = 0;
+  /** De jour, les balises sont renforcées pour rester visibles. */
+  setDay(day: number): void {
+    this.day = day;
+  }
+
   /** Pulsation des balises. */
   update(time: number): void {
     const p = 0.7 + Math.sin(time * 2.4) * 0.2;
-    for (const m of this.beaconMats) m.opacity = p;
+    for (const m of this.beaconMats) m.opacity = p * (1 + this.day * 0.9);
   }
 }

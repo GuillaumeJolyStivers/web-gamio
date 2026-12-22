@@ -57,6 +57,8 @@ function shapes(): Shape[] {
 export class TrafficView {
   readonly group = new THREE.Group();
   private readonly roots: THREE.Group[] = [];
+  private headMat!: THREE.MeshStandardMaterial;
+  private tailMat!: THREE.MeshStandardMaterial;
   private prev: { x: number; z: number; y: number; h: number }[] = [];
 
   constructor(private readonly count: number, private readonly terrain: (x: number, z: number) => number) {
@@ -67,6 +69,8 @@ export class TrafficView {
     const glassMat = new THREE.MeshStandardMaterial({ color: '#0b0f18', roughness: 0.08, metalness: 0.6, envMapIntensity: 1.4 });
     const headMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff2d6', emissiveIntensity: 3.2 });
     const tailMat = new THREE.MeshStandardMaterial({ color: '#400', emissive: '#ff2030', emissiveIntensity: 2.2 });
+    this.headMat = headMat;
+    this.tailMat = tailMat;
     const lampGeo = new THREE.PlaneGeometry(0.4, 0.14);
     const paints = PAINTS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.45 }));
     const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false });
@@ -111,6 +115,12 @@ export class TrafficView {
     const blob = new THREE.Mesh(p.blobGeo, p.blobMat);
     blob.position.y = 0.03;
     root.add(blob);
+  }
+
+  /** Phares allumés la nuit (0..1). */
+  setLights(k: number): void {
+    this.headMat.emissiveIntensity = 0.25 + 2.95 * k;
+    this.tailMat.emissiveIntensity = 0.5 + 1.7 * k;
   }
 
   capture(traffic: readonly TrafficCar[]): void {
