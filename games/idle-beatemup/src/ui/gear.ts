@@ -16,6 +16,9 @@ export interface GearHooks {
   equipBest: () => void;
 }
 
+/** Noms et descriptions viennent de la sauvegarde (importable) : jamais bruts dans le HTML. */
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export class GearPanel {
   private selected: number | null = null;
   private sig = '';
@@ -51,12 +54,12 @@ export class GearPanel {
     const sel = this.selected === it.id;
     let html =
       `<button type="button" class="item${sel ? ' selected' : ''}" data-item="${it.id}" data-key="item${it.id}" aria-expanded="${sel}" style="--rc:${r.color}">` +
-      `<span class="swatch" style="background:${it.color}"></span>` +
-      `<span class="iname">${it.isNew ? '<i class="new">nouveau</i> ' : ''}${it.name}</span>` +
+      `<span class="swatch" style="background:${esc(it.color)}"></span>` +
+      `<span class="iname">${it.isNew ? '<i class="new">nouveau</i> ' : ''}${esc(it.name)}</span>` +
       `<span class="imeta">${SLOT_LABEL[it.slot]} · ${r.name} · niv. ${it.ilvl}</span>${delta}</button>`;
     if (sel) {
       html +=
-        `<div class="idetail" style="--rc:${r.color}"><p class="idesc">« ${it.desc} »</p><ul>` +
+        `<div class="idetail" style="--rc:${r.color}"><p class="idesc">« ${esc(it.desc)} »</p><ul>` +
         it.affixes.map((a, i) => `<li${i === 0 ? ' class="main"' : ''}><span>${AFFIX_LABEL[a.k]}</span><b>${affixText(a)}</b></li>`).join('') +
         '</ul><div class="iact">' +
         (equipped ? '' : `<button type="button" class="ibtn primary" data-equip="${it.id}" data-key="equip${it.id}">Équiper</button>`) +

@@ -1,0 +1,173 @@
+// Prise en main progressive : les systèmes apparaissent un par un, au moment où ils
+// servent, avec une courte présentation de Gaspard. Jamais deux explications à la
+// fois, le combat continue, et la carte s'efface seule : un joueur qui ne touche à
+// rien n'est jamais bloqué. L'affichage est dans `ui/guide.ts`.
+
+export type StepId =
+  | 'bienvenue' | 'boutique' | 'capacites' | 'avancer' | 'vitesse' | 'chaine'
+  | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles';
+
+export interface GuideState {
+  /** Présentations déjà faites : l'élément correspondant est affiché. */
+  seen: StepId[];
+  /** Tout passé (ou partie déjà avancée) : tout est affiché, plus d'explications. */
+  off: boolean;
+}
+
+/** Ce que le jeu observe pour choisir le bon moment. */
+export interface GuideContext {
+  coins: number;
+  wave: number;
+  hpRatio: number;
+  farming: boolean;
+  runBest: number;
+  bestStage: number;
+  recipeReady: boolean;
+  slotAffordable: boolean;
+  masteryUp: boolean;
+  items: number;
+  stars: number;
+  prestiges: number;
+  ruleSlots: number;
+}
+
+export interface Step {
+  id: StepId;
+  title: string;
+  /** La réplique de Gaspard. */
+  line: string;
+  /** Ce qu'il faut faire. */
+  todo: string;
+  /** Présentations qui doivent avoir eu lieu avant. */
+  needs?: StepId[];
+  when: (c: GuideContext) => boolean;
+}
+
+/** Dans l'ordre de priorité quand plusieurs sont prêtes. */
+export const STEPS: Step[] = [
+  {
+    id: 'bienvenue', title: 'Le service',
+    line: 'Je frappe tout seul. Toi, tu gères le reste. C’est à peu près l’inverse d’un vrai restaurant.',
+    todo: 'Regarde la mêlée : le reste arrive au fur et à mesure.',
+    when: () => true,
+  },
+  {
+    id: 'boutique', title: 'Améliorations', needs: ['bienvenue'],
+    line: 'De la monnaie sur des carottes. J’ai arrêté de chercher à comprendre.',
+    todo: 'Achète l’Affûtage dans « Améliorer » (touche 1) pour frapper plus fort.',
+    when: (c) => c.coins >= 10,
+  },
+  {
+    id: 'capacites', title: 'Capacités', needs: ['bienvenue'],
+    line: 'Quand ça déborde, j’ai deux ou trois trucs. Aucun n’est homologué.',
+    todo: 'Touche une capacité prête (F, G), ou passe sur « Auto » (K).',
+    when: (c) => c.wave >= 4 || c.hpRatio < 0.6 || c.runBest >= 2,
+  },
+  {
+    id: 'avancer', title: 'Avancer ou farmer', needs: ['bienvenue'],
+    line: 'On peut avancer, ou tourner en rond pour les pourboires. J’ai fait les deux toute ma carrière.',
+    todo: '« Avancer » affronte le caïd ; « Farmer » rejoue le stage sans lui. Un échec passe en farm : touche le bouton pour repartir.',
+    when: (c) => c.farming || c.runBest >= 2,
+  },
+  {
+    id: 'chaine', title: 'Combos', needs: ['boutique'],
+    line: 'Mes enchaînements se préparent à l’avance. Comme la sauce. Comme les regrets.',
+    todo: 'Ouvre « Combos » (C) : touche un emplacement, puis un coup. L’ordre crée des synergies.',
+    when: (c) => c.recipeReady || c.slotAffordable,
+  },
+  {
+    id: 'cuisine', title: 'Cuisine', needs: ['chaine'],
+    line: 'J’ai une fiche et de quoi la cuisiner. Oui, ici on apprend à frapper en cuisinant.',
+    todo: 'Dans « Combos », ouvre « Cuisine » et appuie sur « Cuisiner ».',
+    when: (c) => c.recipeReady,
+  },
+  {
+    id: 'equipement', title: 'Équipement', needs: ['boutique'],
+    line: 'Un légume portait du matériel. Il n’en aura plus l’usage.',
+    todo: 'Ouvre « Équipement » (E), touche l’objet, puis « Équiper ».',
+    when: (c) => c.items > 0,
+  },
+  {
+    id: 'vitesse', title: 'Vitesse ×2', needs: ['bienvenue'],
+    line: 'Il existe un mode « samedi soir ». Tout va deux fois plus vite, sauf ma paie.',
+    todo: 'Touche « ×1 » pour accélérer le combat (touche V, B à la manette).',
+    when: (c) => c.bestStage >= 1,
+  },
+  {
+    id: 'maitrise', title: 'Maîtrise', needs: ['chaine'],
+    line: 'À force de répéter le même geste, on devient bon. Ou fou. Moi, les deux.',
+    todo: 'Chaque coup monte en maîtrise ; les épices des caïds paient une « Leçon » pour aller plus vite.',
+    when: (c) => c.masteryUp,
+  },
+  {
+    id: 'etoiles', title: 'Carte du chef', needs: ['bienvenue'],
+    line: 'Un jour, on fermera pour rouvrir mieux. Le plan est nul, mais c’est le mien.',
+    todo: 'La « Carte du chef » (★) : à partir du stage 3-2, fermer le restaurant rapporte des étoiles permanentes.',
+    when: (c) => c.runBest >= 8 || c.stars > 0 || c.prestiges > 0,
+  },
+  {
+    id: 'regles', title: 'Règles de cuisine', needs: ['chaine'],
+    line: 'Je sais même suivre des consignes. Profite, ça ne se verra qu’ici.',
+    todo: 'En bas de « Combos », compose tes règles « si… alors… ».',
+    when: (c) => c.ruleSlots > 0,
+  },
+];
+
+export const STEP_IDS = STEPS.map((s) => s.id);
+
+/** La carte s'efface seule après ce temps de jeu (s). */
+export const CARD_SECONDS = 20;
+/** Respiration entre deux présentations (s). */
+const GAP_SECONDS = 4;
+
+export class Guide {
+  current: Step | null = null;
+  /** Temps restant avant que la carte s'efface. */
+  left = 0;
+  private gap = 1.5;
+
+  constructor(
+    private state: () => GuideState,
+    private onChange: () => void,
+  ) {}
+
+  unlocked(id: StepId): boolean {
+    const s = this.state();
+    return s.off || s.seen.includes(id);
+  }
+
+  /** `dt` : temps réel passé en jeu (la vitesse ×2 ne presse pas la lecture). */
+  update(dt: number, ctx: GuideContext): void {
+    const s = this.state();
+    if (s.off) return;
+    if (this.current) {
+      this.left -= dt;
+      if (this.left <= 0) this.dismiss();
+      return;
+    }
+    this.gap -= dt;
+    if (this.gap > 0) return;
+    const next = STEPS.find((x) => !s.seen.includes(x.id) && (x.needs ?? []).every((n) => s.seen.includes(n)) && x.when(ctx));
+    if (!next) {
+      this.gap = 0.5;
+      return;
+    }
+    s.seen.push(next.id);
+    this.current = next;
+    this.left = CARD_SECONDS;
+    this.onChange();
+  }
+
+  dismiss(): void {
+    if (!this.current) return;
+    this.current = null;
+    this.gap = GAP_SECONDS;
+    this.onChange();
+  }
+
+  skipAll(): void {
+    this.state().off = true;
+    this.current = null;
+    this.onChange();
+  }
+}

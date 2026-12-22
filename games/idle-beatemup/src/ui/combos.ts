@@ -127,7 +127,7 @@ export class ComboEditor {
       `<button type="button" class="vtab${this.view === v ? ' active' : ''}" data-view="${v}" data-key="view-${v}" aria-pressed="${this.view === v}">${label}</button>`;
     return (
       `<div class="views">${view('chain', 'Chaîne')}${view('kitchen', `Cuisine${ready ? ` <span class="vcount">${ready}</span>` : todo.length ? ` (${todo.length})` : ''}`)}</div>` +
-      `<div${this.view === 'chain' ? '' : ' hidden'}>${this.renderChain(st)}${this.renderRules(st)}${this.renderMoves(st)}</div>` +
+      `<div${this.view === 'chain' ? '' : ' hidden'}>${this.renderChain(st)}<div class="rules-sec${st.ruleSlots > 0 ? '' : ' none'}">${this.renderRules(st)}</div>${this.renderMoves(st)}</div>` +
       `<div${this.view === 'kitchen' ? '' : ' hidden'}>${this.renderKitchen(st, todo)}</div>`
     );
   }

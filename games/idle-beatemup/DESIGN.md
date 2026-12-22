@@ -91,7 +91,7 @@ d'un boss.
 
 ## Finition (étape 9)
 
-- **Manette** : A valider, B retour, Start pause, croix / stick focus (tout le HUD ;
+- **Manette** : A valider, B retour (en jeu : vitesse ×2), Start pause, croix / stick focus (tout le HUD ;
   gauche / droite change une liste de règle), LB / RB onglets, Y Avancer / Farmer,
   Select son.
 - **Mobile** : en portrait, l'action descend quand le tiroir est fermé ; en paysage
@@ -381,6 +381,20 @@ dégâts ; capacités en auto, **+22 %**.
    rejouer le bistrot). Carte du monde et grand prestige.
 3. **V2.1** : objectifs, succès, bestiaire commenté par Gaspard.
 4. **V3** : deuxième cuistot, **Iris « Ravigote »**, la saucière aux deux pistolets (voir plus bas).
+
+### V1.2, corrections, prise en main et confort (faite)
+
+- **Ennemis et décors** : sourcils remis dans le bon sens (colère, sournois, blasé), épaules
+  posées sur la surface du corps et bras coudés qui le contournent ; quatre décors propres
+  (`render/themes.ts` : une fiche `Theme` et sa fonction `build` par poste).
+- **Découverte progressive** (`game/guide.ts`) : chaque système apparaît au moment où il sert,
+  présenté par Gaspard (onze cartes non bloquantes, une à la fois, effacées après 20 s).
+  « Tout passer » sur la carte ; relecture dans Pause > Aide. Les parties avancées voient tout.
+- **Vitesse ×2** (bouton, V, B à la manette) : deux pas de simulation par image ;
+  temporisations du combat en temps de jeu (`enc.after`) ; rythme hors ligne en temps ×1.
+- **Volumes** musique et bruitages séparés.
+- **Sauvegarde v3** : export et import (texte ou fichier) avec validation stricte et
+  confirmation, effacement en double confirmation. Un import ne donne pas de gains hors ligne.
 
 ### Le Vestiaire (V1.3, menu des personnages)
 

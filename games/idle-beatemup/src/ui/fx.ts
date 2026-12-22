@@ -171,10 +171,11 @@ export class Fx {
     this.ultEl.hidden = true;
   }
 
-  update(dt: number): void {
+  /** `speed` : en ×2 les chiffres défilent deux fois plus vite ; les répliques, non. */
+  update(dt: number, speed = 1): void {
     for (let i = this.floaters.length - 1; i >= 0; i--) {
       const f = this.floaters[i];
-      f.t += dt;
+      f.t += dt * speed;
       const k = f.t / f.life;
       if (k >= 1) {
         f.el.remove();

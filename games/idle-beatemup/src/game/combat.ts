@@ -132,6 +132,8 @@ export class Combat {
   private prevMove: AttackMove | null = null;
   private prevT = -10;
   private spawnIn = 1.2;
+  /** Temporisations en temps de jeu (elles suivent la pause, le gel d'impact et la vitesse ×2). */
+  private timers: { t: number; fn: () => void }[] = [];
   /** Durée de la vague en cours (s) : voir `WAVE_LIMIT`. */
   private waveT = 0;
   private ko = 0;
@@ -208,6 +210,7 @@ export class Combat {
     this.enemies = [];
     for (const s of this.shots) s.mesh.dispose();
     this.shots = [];
+    this.timers = [];
     this.bossIntro = false;
     this.hitStop = 0;
     this.slowMo = 0;
@@ -279,6 +282,7 @@ export class Combat {
       return;
     }
     this.updateShots(dt);
+    this.updateTimers(dt);
 
     if (this.ko > 0) {
       this.ko -= dt;
@@ -311,6 +315,22 @@ export class Combat {
       this.fx.bar(e, head, e.burrow === 'none' ? e.hp / e.maxHp : 1, this.shielded(e) ? 'shield' : 'enemy');
     }
     this.fx.endBars();
+  }
+
+  /** Exécute `fn` après `s` secondes de jeu (abandonné au changement de stage). */
+  after(s: number, fn: () => void): void {
+    this.timers.push({ t: s, fn });
+  }
+
+  private updateTimers(dt: number): void {
+    const due: (() => void)[] = [];
+    this.timers = this.timers.filter((x) => {
+      x.t -= dt;
+      if (x.t > 0) return true;
+      due.push(x.fn);
+      return false;
+    });
+    for (const fn of due) fn();
   }
 
   private updateHero(dt: number): void {
@@ -586,9 +606,9 @@ export class Combat {
       this.spawnIn = 3;
       return;
     }
-    setTimeout(() => {
+    this.after(0.45, () => {
       if (!this.hero.busy && this.enemies.length === 0 && this.ko <= 0) this.hero.play('shrug');
-    }, 450);
+    });
     if (this.wave >= WAVES_PER_STAGE - 1 && !this.autoAdvance) {
       this.wave = 1; // farm : on boucle sur le stage sans affronter le caïd
     } else {
@@ -693,7 +713,7 @@ export class Combat {
     this.hero.stop();
     this.startStage(back);
     this.hero.play('shrug');
-    if (back !== from) setTimeout(() => this.say(pick(LINES.farm), 2.4), 1200);
+    if (back !== from) this.after(1.2, () => this.say(pick(LINES.farm), 2.4));
   }
 
   // --- Ennemis ----------------------------------------------------------------
@@ -923,7 +943,7 @@ export class Combat {
       case 'volley':
         if (e.specialCd <= 0) {
           e.specialCd = 5;
-          for (let i = 0; i < 5; i++) setTimeout(() => this.enemies.includes(e) && this.fire(e, (i - 2) * 0.45), i * 140);
+          for (let i = 0; i < 5; i++) this.after(i * 0.14, () => this.enemies.includes(e) && this.fire(e, (i - 2) * 0.45));
         }
         return false;
       case 'whip':

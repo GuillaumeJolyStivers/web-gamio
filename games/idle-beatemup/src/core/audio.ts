@@ -200,6 +200,9 @@ export class Audio {
   private music: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   muted: boolean;
+  /** Volumes réglés au menu Pause (0 à 1). */
+  private sfxLevel = 1;
+  private musicLevel = 1;
 
   private voices: number[] = [];
   private lastPlayed = new Map<string, number>();
@@ -240,6 +243,15 @@ export class Audio {
     }
     if (m) this.stopScheduler();
     else this.startScheduler();
+  }
+
+  setVolumes(sfx: number, music: number): void {
+    this.sfxLevel = sfx;
+    this.musicLevel = music;
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.sfx?.gain.setTargetAtTime(SFX_VOL * sfx, now, 0.02);
+    this.music?.gain.setTargetAtTime(MUSIC_VOL * music, now, 0.02);
   }
 
   suspend(): void {
@@ -633,10 +645,10 @@ export class Audio {
     master.gain.value = this.muted ? 0 : MASTER_VOL;
     master.connect(comp);
     const sfx = ctx.createGain();
-    sfx.gain.value = SFX_VOL;
+    sfx.gain.value = SFX_VOL * this.sfxLevel;
     sfx.connect(master);
     const music = ctx.createGain();
-    music.gain.value = MUSIC_VOL;
+    music.gain.value = MUSIC_VOL * this.musicLevel;
     music.connect(master);
     // Deux secondes de bruit blanc, partagées par tous les sons.
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);

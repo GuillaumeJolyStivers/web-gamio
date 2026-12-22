@@ -28,6 +28,16 @@
   <div id="fx" class="fx" aria-hidden="true"></div>
 
   <div id="hud" class="hud" hidden>
+    <aside id="guide" class="guide" role="status" aria-labelledby="guideTitle" hidden>
+      <p class="g-head"><b>Gaspard</b> <span id="guideTitle" class="g-title"></span></p>
+      <p class="g-line"></p>
+      <p class="g-todo"></p>
+      <div class="g-actions">
+        <button type="button" class="ibtn primary g-ok">Compris</button>
+        <button type="button" class="ibtn g-skip">Tout passer</button>
+      </div>
+      <i class="g-time" aria-hidden="true"></i>
+    </aside>
     <div class="hud-top">
       <div class="left-col">
         <div class="ticket">
@@ -36,6 +46,7 @@
           <span id="hudWave">Vague 1 / 10</span>
         </div>
         <button id="advanceBtn" class="chip" type="button" aria-pressed="true">▶ Avancer</button>
+        <button id="speedBtn" class="chip speed-chip" type="button" aria-pressed="false">×1</button>
         <button id="starsBtn" class="chip stars-chip" type="button">★ Carte du chef</button>
       </div>
       <div class="right-col">
@@ -106,7 +117,7 @@
       <p class="pitch">La cuisine s'est révoltée. Chef Gaspard « Julienne » reprend la sienne, couteau XL en main.</p>
       <button id="playBtn" class="btn primary" type="button">Ouvrir le service</button>
       <p id="titleRecord" class="record"></p>
-      <p class="hint">Combat automatique, capacités à toi · améliorations : souris, touches 1-6, M pour la quantité, C les combos, E l'équipement · capacités : F Coup de feu, G Pause café, H Flambé, J Service !, K lancement auto · Échap / P : pause · manette : Start (pause), LB / RB (onglets), Y (avancer), Select (son), LT / X / RT / R3 (capacités), L3 (auto)</p>
+      <p class="hint">Combat automatique, capacités à toi · améliorations : souris, touches 1-6, M pour la quantité, C les combos, E l'équipement · capacités : F Coup de feu, G Pause café, H Flambé, J Service !, K lancement auto, V vitesse ×2 · Échap / P : pause · manette : Start (pause), LB / RB (onglets), Y (avancer), Select (son), B (vitesse), LT / X / RT / R3 (capacités), L3 (auto)</p>
     </div>
   </section>
 
@@ -136,15 +147,73 @@
   </section>
 
   <section id="pause" class="overlay" aria-labelledby="pauseName" hidden>
-    <div class="card">
-      <h2 id="pauseName">Pause</h2>
-      <p class="quip">« Cinq minutes. Le temps que la carotte réfléchisse à ses choix. »</p>
-      <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
-      <button id="quitBtn" class="btn" type="button">Retour au titre</button>
-      <div class="gfx">
-        <span id="qualityLabel">Qualité :</span>
-        <div id="quality" class="seg" role="group" aria-labelledby="qualityLabel"></div>
-        <p id="qualityInfo" class="hint"></p>
+    <div class="card pause-card">
+      <div class="p-main">
+        <h2 id="pauseName">Pause</h2>
+        <p class="quip">« Cinq minutes. Le temps que la carotte réfléchisse à ses choix. »</p>
+        <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
+        <button id="quitBtn" class="btn" type="button">Retour au titre</button>
+      </div>
+      <div class="p-side">
+        <div class="p-tabs" role="tablist">
+          <button type="button" role="tab" data-ptab="reglages" aria-selected="true">Réglages</button>
+          <button type="button" role="tab" data-ptab="aide" aria-selected="false">Aide</button>
+          <button type="button" role="tab" data-ptab="sauvegarde" aria-selected="false">Sauvegarde</button>
+        </div>
+        <div id="pauseBody" class="p-body">
+          <div data-ppanel="reglages" role="tabpanel">
+            <button id="muteToggle" class="ibtn" type="button">Son coupé — activer</button>
+            <label class="vol"><span>Bruitages</span><input id="volSfx" type="range" min="0" max="100" step="5" value="100"><output id="volSfxOut">100 %</output></label>
+            <label class="vol"><span>Musique</span><input id="volMusic" type="range" min="0" max="100" step="5" value="100"><output id="volMusicOut">100 %</output></label>
+            <div class="gfx">
+              <span id="qualityLabel">Qualité :</span>
+              <div id="quality" class="seg" role="group" aria-labelledby="qualityLabel"></div>
+              <p id="qualityInfo" class="hint"></p>
+            </div>
+          </div>
+          <div data-ppanel="aide" role="tabpanel" hidden>
+            <div id="helpList" class="help"></div>
+            <p id="helpLeft" class="hint"></p>
+            <button id="guideSkipAll" class="ibtn" type="button">Tout débloquer maintenant</button>
+          </div>
+          <div data-ppanel="sauvegarde" role="tabpanel" hidden>
+            <div class="p-row">
+              <button id="copyBtn" class="ibtn" type="button">Copier</button>
+              <button id="downloadBtn" class="ibtn" type="button">Télécharger</button>
+            </div>
+            <textarea id="saveText" rows="3" spellcheck="false" autocomplete="off" aria-label="Texte de la sauvegarde" placeholder="Colle ici une sauvegarde à importer"></textarea>
+            <div class="p-row">
+              <button id="importBtn" class="ibtn primary" type="button">Importer ce texte</button>
+              <button id="fileBtn" class="ibtn" type="button">Choisir un fichier</button>
+              <input id="saveFile" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+            </div>
+            <p id="saveMsg" class="p-msg" role="status"></p>
+            <div id="importConfirm" class="p-confirm" hidden>
+              <p id="importSum"></p>
+              <div class="p-row">
+                <button id="importNo" class="ibtn" type="button">Annuler</button>
+                <button id="importYes" class="ibtn primary" type="button">Remplacer ma partie</button>
+              </div>
+            </div>
+            <div class="p-wipe">
+              <button id="wipeBtn" class="ibtn" type="button">Effacer la partie</button>
+              <div id="wipe1" class="p-confirm" hidden>
+                <p>Tout effacer ? Pièces, stages, équipement, étoiles.</p>
+                <div class="p-row">
+                  <button class="ibtn wipe-no" type="button">Annuler</button>
+                  <button id="wipeNext" class="ibtn" type="button">Oui, effacer</button>
+                </div>
+              </div>
+              <div id="wipe2" class="p-confirm" hidden>
+                <p>Dernière chance. Aucun retour possible sans export.</p>
+                <div class="p-row">
+                  <button id="wipeYes" class="ibtn primary" type="button">Effacer définitivement</button>
+                  <button class="ibtn wipe-no" type="button">Annuler</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
