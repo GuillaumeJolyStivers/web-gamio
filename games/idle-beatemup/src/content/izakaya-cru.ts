@@ -35,8 +35,8 @@ export const POISSONS = {
   }),
   costaud: mk({
     id: 'thon', name: 'Pavé de thon', role: 'costaud', family: 'poissons', matter: MER,
-    kind: 'stick', w: 0.7, h: 1.35, d: 1.05, color: '#b81c3a', top: '#d83c50', acc: [['chaine', '#e2b33c'], ['bandana', '#1d1d1f']],
-    face: { mouth: 'dents', skinDark: '#1a0408' },
+    kind: 'stick', w: 0.7, h: 1.35, d: 1.05, color: '#b81c3a', top: '#d83c50', acc: [['chaine', '#e2b33c']],
+    face: { mouth: 'dents', skinDark: '#1a0408', size: 1.2, spread: 0.095 },
     limb: '#2a1018', radius: 0.55, skin: '#1a2438', flesh: '#c0283a', juice: '#d04858', stain: 6, hp: 7,
     sculpt: po.thon,
   }),

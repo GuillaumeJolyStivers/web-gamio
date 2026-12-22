@@ -217,3 +217,22 @@ export function nageoire(racine: string, bout: string): (u: number, v: number, c
   const b = rgb(bout);
   return (_u, v, creux) => fois(melange(a, b, v), creux ? 1.08 : 0.84);
 }
+
+/**
+ * Redresse un bouclier modelé face à +X : le bras tendu du soutien bascule le repère
+ * de la main, la face doit alors regarder -Y (l'avant) et le haut vers +X. `bas`
+ * descend le bouclier pour laisser voir le visage.
+ */
+export function redresser(s: Shape, depuis: number, bas: number, avant = 0.04): void {
+  const pieces = (s as unknown as { parts: { positions: number[]; normals: number[] | null }[] }).parts;
+  for (const piece of pieces.slice(depuis)) {
+    for (const [a, dx, dy] of [[piece.positions, -bas, -avant], [piece.normals, 0, 0]] as const) {
+      if (!a) continue;
+      for (let i = 0; i < a.length; i += 3) {
+        const x = a[i];
+        a[i] = a[i + 1] + dx;
+        a[i + 1] = -x + 0.13 * (a === piece.positions ? 1 : 0) + dy;
+      }
+    }
+  }
+}

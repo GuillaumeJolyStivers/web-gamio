@@ -2,7 +2,7 @@
 
 import type { Shape } from '../render/lowpoly';
 import type { Body } from './kit';
-import { bille, courbe, face_, flanc, fois, forme, grain, irise, lisse, melange, membre, nageoire, nappe, pastille, peau, perle, rampe, rgb, ruban, voile, type V3 } from './izakaya-cru-formes';
+import { bille, colonne, courbe, face_, flanc, fois, forme, grain, irise, lisse, melange, membre, nageoire, nappe, pastille, peau, perle, rampe, rgb, ruban, voile, redresser, type V3 } from './izakaya-cru-formes';
 
 /** Queue fourchue au sommet d'un poisson debout : deux lobes à rayons. */
 function queue(s: Shape, y: number, k: number, racine: string, bout: string, x = -0.02): void {
@@ -28,13 +28,13 @@ export function saumon(s: Shape, b: Body): void {
     const c = fois(chair(t), 0.95 + 0.1 * grain(p));
     const cuir = irise(melange(peauArg, dos, lisse(0.3, 0.9, t)), p, 0.25, 9);
     return melange(c, fois(cuir, grain(p, 2) > 0.8 ? 0.8 : 1), arriere);
-  }, { rangs: 14, seg: 22, lustre: 0.5 });
+  }, { rangs: 10, seg: 18, lustre: 0.5 });
   // Persillé : chevrons de gras courbes, qui passent sous la bouche et au-dessus des yeux.
   const av = face_(f);
   const gras = rgb('#ffd4bc');
   for (const [y, l] of [[0.07, 0.03], [0.15, 0.036], [0.235, 0.028], [0.66, 0.03], [0.74, 0.022]] as const) {
     const w = f.z(y) * 0.9;
-    ruban(s, av, [[-w, y + 0.075], [-w * 0.45, y + 0.012], [0, y - 0.012], [w * 0.45, y + 0.012], [w, y + 0.075]], (t) => l * (0.25 + Math.sin(Math.PI * t)), 0.004, gras, { pas: 12, lustre: 0.55 });
+    ruban(s, av, [[-w, y + 0.075], [-w * 0.45, y + 0.012], [0, y - 0.012], [w * 0.45, y + 0.012], [w, y + 0.075]], (t) => l * (0.25 + Math.sin(Math.PI * t)), 0.004, gras, { pas: 8, lustre: 0.55 });
   }
   // Le trait de gras brun entre chair et peau, sur les flancs.
   for (const side of [-1, 1] as const) {
@@ -54,7 +54,7 @@ export function sardine(s: Shape, b: Body): void {
     c = melange(c, dos, lisse(0.78, 0.97, t) * 0.8);
     const ecaille = Math.sin(p[1] * 70) * Math.sin(a * 16 + p[1] * 20);
     return irise(fois(c, 1 + 0.09 * ecaille), p, 0.22, 11);
-  }, { rangs: 18, seg: 24, lustre: 0.78 });
+  }, { rangs: 11, seg: 18, lustre: 0.78 });
   const av = face_(f);
   // Ouïes, bande latérale et chapelet de points.
   for (const k of [-1, 1]) {
@@ -69,7 +69,7 @@ export function sardine(s: Shape, b: Body): void {
 }
 
 /** Œuf de saumon : bille translucide, noyau sombre et deux reflets. */
-function oeuf(s: Shape, c: V3, r: number, seg = 10): void {
+function oeuf(s: Shape, c: V3, r: number, seg = 10, rangs = 6): void {
   const bas = rgb('#c83808');
   const milieu = rgb('#f86818');
   const clair = rgb('#ffbc48');
@@ -78,8 +78,8 @@ function oeuf(s: Shape, c: V3, r: number, seg = 10): void {
     // La lumière traverse : le bas opposé à la lampe s'éclaire.
     const travers = lisse(0.2, 1, -h * 0.7 + (p[2] - c[2]) / r);
     return melange(melange(bas, milieu, lisse(-0.8, 0.4, h)), clair, Math.max(travers * 0.8, lisse(0.75, 1, h)));
-  }, 0.9, seg, 6);
-  bille(s, [c[0] + r * 0.62, c[1] + r * 0.45, c[2] - r * 0.52], r * 0.17, r * 0.17, r * 0.17, rgb('#fff0d0'), 0.95, 6, 3);
+  }, 0.9, seg, rangs);
+  bille(s, [c[0] + r * 0.62, c[1] + r * 0.45, c[2] - r * 0.52], r * 0.17, r * 0.17, r * 0.17, rgb('#fff0d0'), 0.95, 5, 3);
 }
 
 export function ikura(s: Shape, b: Body): void {
@@ -88,7 +88,7 @@ export function ikura(s: Shape, b: Body): void {
   peau(s, f, (a, t, p) => {
     const travers = lisse(0.2, 0.9, Math.sin(a)) * lisse(0.55, 0.1, t);
     return melange(fois(c(t), 0.97 + 0.06 * grain(p)), rgb('#ffa838'), travers);
-  }, { rangs: 14, seg: 24, lustre: 0.88 });
+  }, { rangs: 10, seg: 18, lustre: 0.88 });
   // Le noyau, deviné sous la peau, et le grand reflet.
   const av = face_(f);
   pastille(s, av, 0.13, 0.13, 0.075, 0.06, 0.003, rgb('#d03c06'), { lustre: 0.85 });
@@ -96,9 +96,9 @@ export function ikura(s: Shape, b: Body): void {
   // La grappe autour du meneur, posée sur une petite feuille.
   const eggs: [number, number, number, number][] = [
     [-0.05, 0.66, 0.02, 0.12], [-0.02, 0.54, 0.27, 0.12], [-0.02, 0.54, -0.27, 0.11], [-0.12, 0.33, 0.33, 0.13],
-    [-0.12, 0.3, -0.33, 0.12], [-0.3, 0.5, 0.1, 0.14], [-0.04, 0.82, 0.1, 0.08], [-0.02, 0.1, 0.27, 0.1], [-0.02, 0.09, -0.27, 0.095],
+    [-0.12, 0.3, -0.33, 0.12], [-0.3, 0.5, 0.1, 0.14], [-0.04, 0.82, 0.1, 0.08],
   ];
-  for (const [x, y, z, r] of eggs) oeuf(s, [x, y, z], r, 9);
+  for (const [x, y, z, r] of eggs) oeuf(s, [x, y, z], r, 9, 5);
 }
 
 export function oeufLance(s: Shape): void {
@@ -116,61 +116,65 @@ export function thon(s: Shape, b: Body): void {
     const c = fois(chair(t), 0.93 + 0.14 * grain(p));
     const cuir = irise(melange(argent, dos, lisse(0.16, 0.5, t + 0.04 * Math.sin(p[2] * 14))), p, 0.2, 6);
     return melange(c, cuir, arriere);
-  }, { rangs: 18, seg: 28, lustre: 0.55 });
+  }, { rangs: 8, seg: 18, lustre: 0.55 });
+  // Bandana noué autour du haut du pavé, qui suit sa section carrée.
+  const tour = [[b.y1 - 0.2, 0.004], [b.y1 - 0.18, 0.018], [b.y1 - 0.1, 0.018], [b.y1 - 0.075, 0.004]];
+  colonne(s, tour.map(([y, e]) => ({ y, x: f.x(y) + e, z: f.z(y) + e })), 24, (p) => (p[1] > b.y1 - 0.12 ? rgb('#3a3a40') : rgb('#1d1d1f')), { n: 6, lustre: 0.15 });
+  for (const k of [-1, 1]) membre(s, [[-0.36, b.y1 - 0.13, 0.04 * k], [-0.48, b.y1 - 0.18, 0.1 * k], [-0.52, b.y1 - 0.34, 0.16 * k]], 0.1, 0.04, rgb('#26262a'), { long: 4, tour: 5, aplati: 0.35 });
   const av = face_(f);
   // Persillé : nappes de gras en arcs, avec de fines ramifications.
   const gras = rgb('#f4a8a4');
   const fin = rgb('#e8828a');
   const z = 0.47;
   for (const [y, l] of [[0.12, 0.03], [0.25, 0.022], [0.4, 0.03], [1.06, 0.018], [1.17, 0.03], [1.27, 0.018]] as const) {
-    ruban(s, av, [[-z, y - 0.09], [-z * 0.5, y - 0.01], [0, y + 0.025], [z * 0.5, y - 0.02], [z, y - 0.1]], (t) => l * (0.2 + Math.sin(Math.PI * t) * (0.8 + 0.3 * Math.sin(t * 17))), 0.004, gras, { pas: 16, lustre: 0.6 });
+    ruban(s, av, [[-z, y - 0.09], [-z * 0.5, y - 0.01], [0, y + 0.025], [z * 0.5, y - 0.02], [z, y - 0.1]], (t) => l * (0.2 + Math.sin(Math.PI * t) * (0.8 + 0.3 * Math.sin(t * 17))), 0.004, gras, { pas: 8, lustre: 0.6 });
   }
-  for (const [pz, py, dz, dy] of [[-0.3, 0.17, 0.16, 0.05], [0.14, 0.3, 0.2, 0.04], [-0.12, 0.46, -0.18, 0.04], [0.24, 0.08, 0.14, 0.04], [0.28, 1.22, -0.14, 0.05], [-0.26, 1.1, -0.15, 0.04]]) {
+  for (const [pz, py, dz, dy] of [[-0.3, 0.17, 0.16, 0.05], [0.14, 0.3, 0.2, 0.04], [-0.12, 0.46, -0.18, 0.04], [-0.26, 1.1, -0.15, 0.04]]) {
     ruban(s, av, [[pz, py], [pz + dz * 0.5, py + dy * 0.8], [pz + dz, py + dy]], (t) => 0.012 * (1 - t) + 0.003, 0.004, fin, { pas: 6, lustre: 0.55 });
   }
   for (const k of [-1, 1] as const) {
     const fl = flanc(f, k);
     // Flancs : la peau remonte en liseré sur la chair et porte la pectorale dorée.
-    for (const y of [0.3, 0.55, 1.12]) ruban(s, fl, [[-0.08, y - 0.04], [0.08, y], [0.25, y - 0.05]], (t) => 0.006 + 0.022 * Math.sin(Math.PI * t), 0.004, gras, { pas: 8, lustre: 0.55 });
-    voile(s, [[-0.1, 0.86, k * 0.53], [-0.1, 0.66, k * 0.53]], [[-0.22, 0.78, k * 0.8], [-0.34, 0.52, k * 0.94], [-0.24, 0.52, k * 0.72], [-0.14, 0.6, k * 0.56]], 4, nageoire('#c89018', '#ffe468'), { bombe: [0, 0, k * 0.04] });
+    for (const y of [0.3, 0.55]) ruban(s, fl, [[-0.08, y - 0.04], [0.08, y], [0.25, y - 0.05]], (t) => 0.006 + 0.022 * Math.sin(Math.PI * t), 0.004, gras, { pas: 8, lustre: 0.55 });
+    voile(s, [[-0.1, 0.86, k * 0.53], [-0.1, 0.66, k * 0.53]], [[-0.22, 0.78, k * 0.8], [-0.34, 0.52, k * 0.94], [-0.24, 0.52, k * 0.72], [-0.14, 0.6, k * 0.56]], 3, nageoire('#c89018', '#ffe468'), { bombe: [0, 0, k * 0.04] });
     // Queue en croissant.
     voile(
       s, [[-0.24, b.y1 - 0.06, 0], [-0.24, b.y1 + 0.1, k * 0.03]],
       [[-0.26, b.y1 + 0.02, k * 0.36], [-0.27, b.y1 + 0.26, k * 0.6], [-0.28, b.y1 + 0.66, k * 0.7], [-0.27, b.y1 + 0.36, k * 0.34], [-0.25, b.y1 + 0.24, 0]],
-      5, nageoire('#142a50', '#5a90c8'), { bombe: [0.03, 0, 0], feston: 0.08 },
+      4, nageoire('#142a50', '#5a90c8'), { bombe: [0.03, 0, 0], feston: 0.08 },
     );
   }
   // Pinnules jaunes en dents de scie sur l'arête du dessus.
-  for (let i = 0; i < 5; i++) {
-    const pz = -0.34 + i * 0.17;
+  for (let i = 0; i < 4; i++) {
+    const pz = -0.3 + i * 0.2;
     voile(s, [[0.12, b.y1 - 0.04, pz - 0.06], [0.12, b.y1 - 0.04, pz + 0.06]], [[0.11, b.y1 + 0.02, pz - 0.05], [0.07, b.y1 + 0.17, pz + 0.05], [0.11, b.y1 + 0.01, pz + 0.07]], 1, nageoire('#c89018', '#ffe468'));
   }
 }
 
 /** Grande feuille de shiso dentelée, dans le plan (y, z) à l'abscisse x, bombée. */
-function feuille(s: Shape, cy: number, r: number, x: number, ep: number, seg = 40): void {
-  const sombre = rgb('#1f5c1c');
-  const vert = rgb('#3c8c2c');
-  const clair = rgb('#74b84a');
+function feuille(s: Shape, cy: number, r: number, x: number, ep: number, seg = 28, tendre = 1): void {
+  const sombre = fois(rgb('#1f5c1c'), tendre);
+  const vert = fois(rgb('#3c8c2c'), tendre);
+  const clair = fois(rgb('#74b84a'), tendre);
   const bord = (a: number) => {
     // a = 0 : la pointe, en haut ; dents en scie tout autour.
     const pointe = 1 + 0.42 * Math.exp(-((Math.atan2(Math.sin(a), Math.cos(a)) / 0.3) ** 2));
-    const dent = seg >= 30 ? (Math.round((a / (Math.PI * 2)) * seg) % 2 ? 0.88 : 1.06) : 1;
+    const dent = seg >= 24 ? (Math.round((a / (Math.PI * 2)) * seg) % 2 ? 0.88 : 1.06) : 1;
     return r * pointe * dent;
   };
   for (const [sens, dx] of [[1, ep / 2], [-1, -ep / 2]] as const) {
     nappe(
-      s, seg, 4,
+      s, seg, 3,
       (i, j) => {
         const a = (i / seg) * Math.PI * 2;
-        const k = [0, 0.45, 0.78, 1][j];
+        const k = [0, 0.62, 1][j];
         const d = bord(a) * k;
         // Limbe en cuvette et froissé entre les nervures.
-        const pli = j === 1 || j === 2 ? 0.022 * Math.sin(a * 9) * sens : 0;
+        const pli = j === 1 ? 0.022 * Math.sin(a * 9) * sens : 0;
         return [x + dx * (1 - k * k) + 0.06 * k * k + pli, cy + Math.cos(a) * d, Math.sin(a) * d];
       },
       (p, i, j) => {
-        const c = melange(vert, j === 3 ? clair : sombre, j === 3 ? 0.8 : j === 0 ? 0 : 0.25 * (i % 3));
+        const c = melange(vert, j === 2 ? clair : sombre, j === 2 ? 0.8 : j === 0 ? 0 : 0.25 * (i % 3));
         return fois(c, 0.92 + 0.16 * grain(p));
       },
       { boucle: true, lustre: 0.3, dedans: (p) => [p[0] - sens, p[1], p[2]] },
@@ -193,14 +197,16 @@ function nervures(s: Shape, cy: number, r: number, x: number, cote: number[]): v
 export function shiso(s: Shape, b: Body): void {
   const r = b.w / 2;
   feuille(s, r, r, 0, 0.1);
-  nervures(s, r, r, b.front(0.3) + 0.004, [-0.62, -0.2, 0.2]);
+  nervures(s, r, r, b.front(0.3) + 0.004, [-0.62, -0.2]);
   membre(s, [[0, 0.04, 0], [-0.02, -0.05, 0.02], [-0.07, -0.09, 0.05]], 0.06, 0.03, rgb('#8ac060'), { long: 5 });
 }
 
 export function bouclierShiso(s: Shape): void {
-  feuille(s, 0.06, 0.36, 0.14, 0.07, 30);
-  nervures(s, 0.06, 0.36, 0.18, [-0.6, -0.15, 0.3]);
-  membre(s, [[0.17, -0.3, 0], [0.1, -0.4, 0.02], [0.04, -0.42, 0.03]], 0.05, 0.035, rgb('#8ac060'), { long: 4 });
+  const n = s.taille;
+  feuille(s, 0, 0.23, 0.13, 0.06, 24, 1.45);
+  nervures(s, 0, 0.23, 0.165, [-0.5, 0.1]);
+  membre(s, [[0.15, -0.22, 0], [0.09, -0.29, 0.02], [0.03, -0.3, 0.03]], 0.05, 0.035, rgb('#8ac060'), { long: 4 });
+  redresser(s, n, 0.17);
 }
 
 export function daurade(s: Shape, b: Body): void {
@@ -216,7 +222,7 @@ export function daurade(s: Shape, b: Body): void {
     c = melange(c, dos, lisse(0.72, 0.96, t) * 0.75);
     c = melange(c, or, Math.exp(-(((t - 0.7) / 0.04) ** 2)) * lisse(0.2, 0.8, cote) * 0.85);
     return irise(fois(c, 0.95 + 0.1 * grain(p)), p, 0.14, 3.4);
-  }, { rangs: 28, seg: 40, lustre: 0.66 });
+  }, { rangs: 16, seg: 28, lustre: 0.66 });
   const av = face_(f);
   // Écailles : croissants en quinconce, hors du visage.
   const clair = rgb('#ffd0d0');
@@ -232,7 +238,7 @@ export function daurade(s: Shape, b: Body): void {
       // Visage, lèvres et cache-œil restent nets.
       if (y > 0.8 && y < 1.95 && Math.abs(z) < 0.6) continue;
       ruban(s, av, [[z - 0.085, y + 0.05], [z, y - 0.02], [z + 0.085, y + 0.05]], (t) => 0.006 + 0.022 * Math.sin(Math.PI * t), 0.006, n++ % 3 ? sombre : clair, { pas: 4, lustre: 0.75 });
-      if (j % 2 && i % 2) ruban(s, arriere, [[z - 0.1, y + 0.06], [z, y - 0.02], [z + 0.1, y + 0.06]], () => 0.03, 0.006, clair, { pas: 3, lustre: 0.7 });
+      if (j === 3 && i % 2) ruban(s, arriere, [[z - 0.1, y + 0.06], [z, y - 0.02], [z + 0.1, y + 0.06]], () => 0.03, 0.006, clair, { pas: 3, lustre: 0.7 });
     }
   }
   // Points bleus.
@@ -265,8 +271,8 @@ export function daurade(s: Shape, b: Body): void {
     [[-0.6, 2.74, 0], [-1.14, 2.34, 0], [-1.3, 1.72, 0], [-1.22, 1.12, 0], [-0.82, 0.55, 0]],
     7, (_u, v, creux) => fois(melange(rgb('#a82c4c'), rgb('#ffcc60'), v * v), creux ? 1.05 : 0.82), { feston: 0.24 },
   );
-  for (let i = 0; i < 8; i++) {
-    const u = i / 7;
+  for (let i = 0; i < 6; i++) {
+    const u = i / 5;
     const p0 = courbe([[-0.42, 2.26, 0], [-0.7, 1.7, 0], [-0.74, 1.0, 0], [-0.6, 0.6, 0]], u);
     const p1 = courbe([[-0.6, 2.74, 0], [-1.14, 2.34, 0], [-1.3, 1.72, 0], [-1.22, 1.12, 0], [-0.82, 0.55, 0]], u);
     membre(s, [p0, [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0], p1], 0.07, 0.008, rgb('#f8d8a0'), { long: 4, tour: 5, lustre: 0.6 });
@@ -280,7 +286,7 @@ export function daurade(s: Shape, b: Body): void {
   ruban(s, av, sangle, () => 0.055, 0.03, rgb('#1a120c'), { pas: 10, lustre: 0.45 });
   ruban(s, av, [[-0.1, 1.67], [0.3, 1.8], [0.8, 1.9]], () => 0.055, 0.03, rgb('#1a120c'), { pas: 10, lustre: 0.45 });
   // Ventre : trois plis d'embonpoint sous la chaîne.
-  for (const y of [0.2, 0.34]) ruban(s, av, [[-0.35, y + 0.08], [0, y], [0.35, y + 0.08]], (t) => 0.006 + 0.02 * Math.sin(Math.PI * t), 0.008, rgb('#c87878'), { pas: 8, lustre: 0.5 });
+  for (const y of [0.24]) ruban(s, av, [[-0.35, y + 0.08], [0, y], [0.35, y + 0.08]], (t) => 0.006 + 0.02 * Math.sin(Math.PI * t), 0.008, rgb('#c87878'), { pas: 8, lustre: 0.5 });
   perle(s, [b.front(0.64) + 0.1, 0.62, 0], 0.09, '#b87818', '#ffe888', 0.85);
 }
 
