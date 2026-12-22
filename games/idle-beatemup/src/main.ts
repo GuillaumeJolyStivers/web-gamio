@@ -10,6 +10,11 @@ import { Hero, type HeroAction } from './render/hero';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
 import { loadSave, writeSave } from './core/save';
+import { Guide, type GuideContext } from './game/guide';
+import { GuideCard } from './ui/guide';
+import { PauseMenu } from './ui/pause';
+import { RECIPES, SLOT_COSTS } from './game/moves';
+import { canAfford } from './game/collection';
 import { Combat } from './game/combat';
 import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
 import { AbilityBar } from './ui/abilities';
@@ -92,6 +97,8 @@ const hud = {
   purse: $('purse'),
   shop: $('shop'),
   starsBtn: $<HTMLButtonElement>('starsBtn'),
+  speed: $<HTMLButtonElement>('speedBtn'),
+  abilities: $('abilities'),
 };
 
 const save = loadSave();
@@ -357,7 +364,10 @@ function bumpPurse(): void {
   hud.purse.classList.add('bump');
 }
 
-/** Mesure du rythme réel (moyenne glissante sur des fenêtres de 10 s de jeu). */
+/**
+ * Mesure du rythme réel (moyenne glissante sur des fenêtres de 10 s de jeu). `dt` compte
+ * le temps à vitesse ×1 : en ×2 il défile double, les gains hors ligne ne doublent pas.
+ */
 function trackRates(dt: number): void {
   rateTime += dt;
   if (rateTime < 10) return;
@@ -383,7 +393,9 @@ function syncAdvance(): void {
   hud.advance.setAttribute('aria-pressed', String(enc.autoAdvance));
   hud.advance.title = enc.autoAdvance
     ? 'Avance de stage en stage et affronte les caïds. Cliquer pour farmer le stage actuel.'
-    : "Boucle sur le stage actuel sans affronter le caïd. Cliquer pour avancer.";
+    : enc.retrying
+      ? 'Gaspard se refait, puis retentera sa chance tout seul. Cliquer pour y retourner tout de suite.'
+      : 'Boucle sur le stage actuel sans affronter le caïd. Cliquer pour avancer.';
 }
 
 /** « Les Pelures » → « des Pelures », « La Bergerie » → « de la Bergerie »… */
@@ -396,7 +408,7 @@ enc.events = {
     hud.zone.textContent = POSTES[family.poste];
     stage.setTheme(family.poste);
     hud.stage.textContent = `Stage ${stageLabel(st)} · ${family.name}`;
-    hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : ' · farm'}`;
+    hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : enc.retrying ? ' · farm, puis revanche' : ' · farm'}`;
     hud.bossName.textContent = boss ? `${boss.name} — caïd ${ofGang(family.gang)}` : '';
   },
   onStageClear: (st) => {
@@ -415,7 +427,7 @@ enc.events = {
   },
   onFailure: (from, back) => {
     audio.failure();
-    toast(back < from ? `Repli au stage ${stageLabel(back)} · mode farm` : 'On reprend le stage · mode farm', 'bad');
+    toast(back < from ? `Repli au stage ${stageLabel(back)} · farm, puis revanche` : 'On farme un peu, puis revanche', 'bad');
     save.stage = back;
     persist();
   },
@@ -438,7 +450,7 @@ enc.events = {
     });
     // La fiche d'un caïd s'annonce après le « Stage libéré ».
     for (const m of sheetsOnKill(save, def.role, def.family, save.totalKills)) {
-      if (def.role === 'caid') setTimeout(() => announceSheet(m), 2700);
+      if (def.role === 'caid') enc.after(2.7, () => announceSheet(m));
       else announceSheet(m);
     }
     const n = def.role === 'caid' ? 6 : def.role === 'costaud' ? 3 : 1;
@@ -449,7 +461,7 @@ enc.events = {
     });
   },
   onAutoAdvance: (on) => {
-    save.autoAdvance = on;
+    save.autoAdvance = on || enc.retrying; // un farm imposé n'est pas un choix : on repart en avant au chargement
     syncAdvance();
   },
 };
@@ -485,6 +497,7 @@ function updateHud(dt: number): void {
 }
 
 const audio = new Audio(save.muted);
+audio.setVolumes(save.volSfx, save.volMusic);
 enc.sfx = audio;
 
 // --- Capacités activables ---
@@ -499,12 +512,70 @@ const abilities = new Abilities({
 enc.abilities = abilities;
 /** Déclenchement par le joueur (bouton, clavier ou manette). */
 function useAbility(id: AbilityId): void {
-  if (state !== 'play' || gallery) return;
+  if (state !== 'play' || gallery || !guide.unlocked('capacites')) return;
   if (!abilities.use(id)) audio.blip(0.5);
   abilityBar.refresh();
 }
 const abilityBar = new AbilityBar($('abilities'), abilities, useAbility);
 const input = new Input();
+
+// --- Prise en main progressive ---
+// Debug : ?guide=off affiche tout sans présentations.
+if (params.get('guide') === 'off') save.guide.off = true;
+const guide = new Guide(() => save.guide, syncGuide);
+const guideCard = new GuideCard($('guide'), guide, () => audio.blip(1.2));
+
+/** N'affiche que ce que Gaspard a déjà présenté. */
+function syncGuide(): void {
+  const u = (id: Parameters<Guide['unlocked']>[0]) => guide.unlocked(id);
+  hud.shop.hidden = !u('boutique');
+  hud.shop.querySelector<HTMLElement>('[data-tab="combo"]')!.hidden = !u('chaine');
+  hud.shop.querySelector<HTMLElement>('[data-tab="gear"]')!.hidden = !u('equipement');
+  hud.abilities.hidden = !u('capacites');
+  hud.advance.hidden = !u('avancer');
+  hud.speed.hidden = !u('vitesse');
+  hud.starsBtn.hidden = !u('etoiles');
+  comboPanel.classList.toggle('no-kitchen', !u('cuisine'));
+  comboPanel.classList.toggle('no-mastery', !u('maitrise'));
+  comboPanel.classList.toggle('no-rules', !save.guide.off);
+  guideCard.sync();
+}
+
+function guideContext(): GuideContext {
+  return {
+    coins: save.coins,
+    wave: enc.wave,
+    hpRatio: enc.hpRatio,
+    farming: !enc.autoAdvance,
+    runBest: save.runBest,
+    bestStage: save.bestStage,
+    recipeReady: RECIPES.some((r) => save.sheets.includes(r.move) && !save.moves.includes(r.move) && canAfford(save.ingredients, r.needs)),
+    slotAffordable: save.slots - 3 < SLOT_COSTS.length && save.coins >= SLOT_COSTS[save.slots - 3],
+    masteryUp: save.moves.some((m) => masteryOf(save.mastery[m] ?? 0).level >= 2),
+    items: save.items.length,
+    stars: save.stars,
+    prestiges: save.prestiges,
+    ruleSlots: effects(save.tree).ruleSlots,
+  };
+}
+
+// --- Vitesse ×2 (le combat seulement) ---
+function syncSpeed(): void {
+  hud.speed.textContent = `×${save.speed}`;
+  hud.speed.setAttribute('aria-pressed', String(save.speed === 2));
+  hud.speed.setAttribute('aria-label', save.speed === 2 ? 'Vitesse ×2 (revenir à ×1)' : 'Vitesse ×1 (passer à ×2)');
+  hud.speed.title = 'Vitesse du combat (touche V, B à la manette)';
+}
+function toggleSpeed(): void {
+  if (state !== 'play' || !guide.unlocked('vitesse')) return;
+  save.speed = save.speed === 2 ? 1 : 2;
+  audio.blip(save.speed === 2 ? 1.4 : 0.9);
+  syncSpeed();
+  persist();
+}
+hud.speed.addEventListener('click', () => {
+  toggleSpeed();
+});
 
 let state: State = 'title';
 let saveTimer = 0;
@@ -556,6 +627,7 @@ function setState(next: State): void {
     refreshRecord();
     ui.play.focus({ preventScroll: true });
   } else if (next === 'pause') {
+    pauseMenu.open();
     ui.resume.focus({ preventScroll: true });
     persist();
   } else if (next === 'stars') {
@@ -638,7 +710,7 @@ function doPrestige(): void {
   setState('play');
   audio.prestige();
   toast(`Réouverture · +${gain} ★`);
-  setTimeout(() => fx.say(PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)], () => new Vector3(enc.heroX + 0.1, 2.45, enc.heroZ), 3.5), 900);
+  enc.after(0.9, () => fx.say(PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)], () => new Vector3(enc.heroX + 0.1, 2.45, enc.heroZ), 3.5));
 }
 
 hud.starsBtn.addEventListener('click', () => {
@@ -736,11 +808,36 @@ function toggleMute(): void {
   syncMute();
   persist();
 }
-ui.muteBtn.addEventListener('click', toggleMute);
+ui.muteBtn.addEventListener('click', () => {
+  toggleMute();
+  pauseMenu.sync();
+});
+
+const pauseMenu = new PauseMenu({
+  save: () => save,
+  persist: () => {
+    persist();
+    abilities.persist();
+  },
+  halt: () => engine.stopRenderLoop(),
+  setVolumes: (sfx, music) => {
+    save.volSfx = sfx;
+    save.volMusic = music;
+    audio.setVolumes(sfx, music);
+    persist();
+  },
+  toggleMute,
+  skipGuide: () => {
+    guide.skipAll();
+    persist();
+  },
+  blip: (p) => audio.blip(p),
+});
 
 /** Onglet précédent / suivant (LB / RB). */
 function cycleTab(dir: 1 | -1): void {
-  const order = ['up', 'combo', 'gear'] as const;
+  if (!guide.unlocked('boutique')) return;
+  const order = (['up', 'combo', 'gear'] as const).filter((t) => t === 'up' || guide.unlocked(t === 'combo' ? 'chaine' : 'equipement'));
   setTab(order[(order.indexOf(tab) + dir + order.length) % order.length]);
   hud.shop.classList.add('open');
   hud.shop.querySelector<HTMLElement>('.tab.active')?.focus({ preventScroll: true });
@@ -749,6 +846,7 @@ function cycleTab(dir: 1 | -1): void {
 input.on((a: Action) => {
   if (a === 'mute') {
     toggleMute();
+    pauseMenu.sync();
     return;
   }
   if (state === 'offline') {
@@ -764,14 +862,21 @@ input.on((a: Action) => {
     useAbility(ABILITIES[Number(a.slice(-1)) - 1].id);
     return;
   }
+  if (a === 'speed') {
+    toggleSpeed();
+    return;
+  }
   if (a === 'autoAbility') {
-    if (state === 'play') abilities.toggleAuto();
+    if (state === 'play' && guide.unlocked('capacites')) abilities.toggleAuto();
     abilityBar.refresh();
     return;
   }
   if (a === 'tabPrev' || a === 'tabNext' || a === 'advance') {
+    if (state === 'pause' && a !== 'advance') pauseMenu.cycle(a === 'tabNext' ? 1 : -1);
     if (state !== 'play') return;
-    if (a === 'advance') hud.advance.click();
+    if (a === 'advance') {
+      if (guide.unlocked('avancer')) hud.advance.click();
+    }
     else cycleTab(a === 'tabNext' ? 1 : -1);
     return;
   }
@@ -786,21 +891,37 @@ input.on((a: Action) => {
     el.dispatchEvent(new Event('change', { bubbles: true }));
     return;
   }
+  // Curseurs de volume : gauche / droite par pas de 10 %.
+  if (el instanceof HTMLInputElement && el.type === 'range' && menu.contains(el) && (a === 'left' || a === 'right')) {
+    if (a === 'right') el.stepUp(2);
+    else el.stepDown(2);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
+  // Présentation de Gaspard : « retour » la ferme, « valider » aussi si rien n'est choisi.
+  if (state === 'play' && guideCard.open && (a === 'back' || (a === 'confirm' && !(el instanceof HTMLButtonElement && menu.contains(el))))) {
+    guide.dismiss();
+    return;
+  }
   if (a === 'up' || a === 'left') moveFocus(menu, -1);
   else if (a === 'down' || a === 'right') moveFocus(menu, 1);
   else if (a === 'confirm') {
     if (el instanceof HTMLElement && menu.contains(el)) el.click();
     else moveFocus(menu, 1);
-  } else if (a === 'back' && (state === 'pause' || state === 'stars')) setState('play');
+  } else if (a === 'back') {
+    if (state === 'play') toggleSpeed();
+    else if (state === 'stars' || (state === 'pause' && !pauseMenu.back())) setState('play');
+  }
 });
 
 // Raccourcis d'achat : 1 à 6, M pour la quantité.
 window.addEventListener('keydown', (e) => {
-  if (state !== 'play' || e.repeat) return;
+  if (state !== 'play' || e.repeat || !guide.unlocked('boutique')) return;
   if (e.key >= '1' && e.key <= '6') shop.buyIndex(Number(e.key) - 1);
   else if (e.key === 'm' || e.key === 'M') shop.cycleMode();
-  else if (e.key === 'c' || e.key === 'C') setTab(tab === 'combo' ? 'up' : 'combo');
-  else if (e.key === 'e' || e.key === 'E') setTab(tab === 'gear' ? 'up' : 'gear');
+  else if ((e.key === 'c' || e.key === 'C') && guide.unlocked('chaine')) setTab(tab === 'combo' ? 'up' : 'combo');
+  else if ((e.key === 'e' || e.key === 'E') && guide.unlocked('equipement')) setTab(tab === 'gear' ? 'up' : 'gear');
 });
 
 // Onglet caché : pause automatique, audio suspendu, sauvegarde.
@@ -821,28 +942,12 @@ window.addEventListener('pagehide', persist);
 
 // --- Boucle ---
 let titleIdle = 0;
-function update(dt: number, realDt: number): void {
-  input.pollGamepads(realDt);
+/** Un pas de simulation (combat et animation de Gaspard). */
+function step(realDt: number): void {
+  const dt = realDt * enc.timeScale;
   const playing = state === 'play';
   if (state !== 'pause') enc.update(dt, playing && !gallery, realDt);
-  if (playing) {
-    updateHud(realDt);
-    abilityBar.refresh();
-    trackRates(realDt);
-    shopTimer -= realDt;
-    if (shopTimer <= 0) {
-      shopTimer = 0.25;
-      shop.refresh();
-      editor.refresh();
-      if (tab === 'gear') gearPanel.refresh();
-      checkRecipesReady();
-    }
-    saveTimer += realDt;
-    if (saveTimer >= 10) {
-      saveTimer = 0;
-      persist();
-    }
-  } else if (state === 'title') {
+  if (state === 'title') {
     // Écran titre : Gaspard attend, couteau sur l'épaule, et s'essuie la lame de temps en temps.
     hero.walk += (0 - hero.walk) * Math.min(1, dt * 6);
     hero.combat += (0 - hero.combat) * Math.min(1, dt * 4);
@@ -858,7 +963,37 @@ function update(dt: number, realDt: number): void {
     if (!hero.busy) hero.play(debugAnim);
   }
   hero.update(state === 'pause' ? 0 : dt);
-  fx.update(state === 'pause' ? 0 : realDt);
+}
+
+function update(realDt: number): void {
+  input.pollGamepads(realDt);
+  const playing = state === 'play';
+  // ×2 : deux pas ordinaires plutôt qu'un pas doublé (impacts et collisions identiques).
+  const speed = playing ? save.speed : 1;
+  for (let i = 0; i < speed; i++) step(realDt);
+  if (playing) {
+    updateHud(realDt);
+    abilityBar.refresh();
+    trackRates(realDt * speed);
+    if (!gallery && !debugAnim) {
+      guide.update(realDt, guideContext());
+      guideCard.tick();
+    }
+    shopTimer -= realDt;
+    if (shopTimer <= 0) {
+      shopTimer = 0.25;
+      shop.refresh();
+      editor.refresh();
+      if (tab === 'gear') gearPanel.refresh();
+      checkRecipesReady();
+    }
+    saveTimer += realDt;
+    if (saveTimer >= 10) {
+      saveTimer = 0;
+      persist();
+    }
+  }
+  fx.update(state === 'pause' ? 0 : realDt, speed);
   if (playing) audio.setMusicIntensity(enc.boss ? 1 : 0);
   // Écran titre en paysage : le héros se décale à droite, à côté du titre.
   const titleShift = state === 'title' && window.innerWidth > 600 ? -4.6 : 0;
@@ -868,6 +1003,8 @@ function update(dt: number, realDt: number): void {
 
 syncMute();
 syncAdvance();
+syncSpeed();
+syncGuide();
 updateCoins();
 syncStarsChip();
 // Debug : ?galerie aligne le bestiaire (?galerie&stage=N pour la famille du stage N).
@@ -879,7 +1016,7 @@ stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : galler
 engine.runRenderLoop(() => {
   // Pas de temps plafonné : pas de saut énorme après un ralentissement.
   const realDt = Math.min(engine.getDeltaTime() / 1000, 0.1);
-  update(realDt * enc.timeScale, realDt);
+  update(realDt);
   scene.render();
   quality.sample(engine.getDeltaTime() / 1000);
 });

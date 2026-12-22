@@ -97,6 +97,10 @@ export class Combat {
   stage = 1;
   wave = 1;
   autoAdvance = true;
+  /** Tours de farm restants avant la revanche automatique (0 : farm choisi par le joueur, ou avance). */
+  private retryIn = 0;
+  /** Échecs d'affilée depuis le dernier caïd battu : on farme un peu plus longtemps à chaque fois. */
+  private failures = 0;
   stats: HeroStats = { ...BASE_STATS };
   heroHp = BASE_STATS.maxHp;
   chain: AttackMove[] = [...DEFAULT_CHAIN];
@@ -132,6 +136,8 @@ export class Combat {
   private prevMove: AttackMove | null = null;
   private prevT = -10;
   private spawnIn = 1.2;
+  /** Temporisations en temps de jeu (elles suivent la pause, le gel d'impact et la vitesse ×2). */
+  private timers: { t: number; fn: () => void }[] = [];
   /** Durée de la vague en cours (s) : voir `WAVE_LIMIT`. */
   private waveT = 0;
   private ko = 0;
@@ -198,8 +204,14 @@ export class Combat {
     if (chain.length) this.chain = [...new Set(chain)];
   }
 
-  setAutoAdvance(on: boolean): void {
+  /** Farm imposé par un échec : l'avance reprendra d'elle-même. */
+  get retrying(): boolean {
+    return !this.autoAdvance && this.retryIn > 0;
+  }
+
+  setAutoAdvance(on: boolean, retryIn = 0): void {
     this.autoAdvance = on;
+    this.retryIn = retryIn;
     this.events.onAutoAdvance?.(on);
   }
 
@@ -208,6 +220,7 @@ export class Combat {
     this.enemies = [];
     for (const s of this.shots) s.mesh.dispose();
     this.shots = [];
+    this.timers = [];
     this.bossIntro = false;
     this.hitStop = 0;
     this.slowMo = 0;
@@ -279,6 +292,7 @@ export class Combat {
       return;
     }
     this.updateShots(dt);
+    this.updateTimers(dt);
 
     if (this.ko > 0) {
       this.ko -= dt;
@@ -311,6 +325,22 @@ export class Combat {
       this.fx.bar(e, head, e.burrow === 'none' ? e.hp / e.maxHp : 1, this.shielded(e) ? 'shield' : 'enemy');
     }
     this.fx.endBars();
+  }
+
+  /** Exécute `fn` après `s` secondes de jeu (abandonné au changement de stage). */
+  after(s: number, fn: () => void): void {
+    this.timers.push({ t: s, fn });
+  }
+
+  private updateTimers(dt: number): void {
+    const due: (() => void)[] = [];
+    this.timers = this.timers.filter((x) => {
+      x.t -= dt;
+      if (x.t > 0) return true;
+      due.push(x.fn);
+      return false;
+    });
+    for (const fn of due) fn();
   }
 
   private updateHero(dt: number): void {
@@ -577,6 +607,7 @@ export class Combat {
   private waveCleared(boss: boolean): void {
     if (boss) {
       const done = this.stage;
+      this.failures = 0;
       this.events.onStageClear?.(done);
       this.say(pick(LINES.stageClear));
       this.stage++;
@@ -586,11 +617,12 @@ export class Combat {
       this.spawnIn = 3;
       return;
     }
-    setTimeout(() => {
+    this.after(0.45, () => {
       if (!this.hero.busy && this.enemies.length === 0 && this.ko <= 0) this.hero.play('shrug');
-    }, 450);
+    });
     if (this.wave >= WAVES_PER_STAGE - 1 && !this.autoAdvance) {
       this.wave = 1; // farm : on boucle sur le stage sans affronter le caïd
+      if (this.retryIn > 0 && --this.retryIn === 0) this.setAutoAdvance(true); // assez farmé : revanche
     } else {
       this.wave++;
     }
@@ -689,11 +721,14 @@ export class Combat {
     const from = this.stage;
     const back = Math.max(1, this.stage - 1);
     this.events.onFailure?.(from, back);
-    this.setAutoAdvance(false);
+    this.failures++;
+    // Un farm choisi par le joueur reste un farm.
+    const chosen = !this.autoAdvance && !this.retrying;
+    this.setAutoAdvance(false, chosen ? 0 : Math.min(4, this.failures));
     this.hero.stop();
     this.startStage(back);
     this.hero.play('shrug');
-    if (back !== from) setTimeout(() => this.say(pick(LINES.farm), 2.4), 1200);
+    if (back !== from) this.after(1.2, () => this.say(pick(LINES.farm), 2.4));
   }
 
   // --- Ennemis ----------------------------------------------------------------
@@ -923,7 +958,7 @@ export class Combat {
       case 'volley':
         if (e.specialCd <= 0) {
           e.specialCd = 5;
-          for (let i = 0; i < 5; i++) setTimeout(() => this.enemies.includes(e) && this.fire(e, (i - 2) * 0.45), i * 140);
+          for (let i = 0; i < 5; i++) this.after(i * 0.14, () => this.enemies.includes(e) && this.fire(e, (i - 2) * 0.45));
         }
         return false;
       case 'whip':

@@ -5,6 +5,20 @@ import type { Shape } from '../render/lowpoly';
 export type Role = 'sbire' | 'costaud' | 'tireur' | 'rapide' | 'soutien' | 'caid';
 export type Matter = 'legume' | 'viande' | 'patisserie';
 
+/**
+ * Encombrement du corps, pour que les bras le contournent : demi-profondeur (x) et
+ * demi-largeur (z) à la hauteur y, dans le repère du corps avant son pivot `turn`.
+ */
+export interface Hull {
+  y0: number;
+  y1: number;
+  turn: number;
+  /** Section rectangulaire (boîtes) plutôt qu'ovale. */
+  box?: boolean;
+  rx: (y: number) => number;
+  rz: (y: number) => number;
+}
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -21,8 +35,11 @@ export interface EnemyDef {
   armLen: number;
   armW: number;
   fist: number;
-  /** Position de l'épaule droite (z < 0) ; la gauche est symétrique. */
+  /** Position de l'épaule droite (z < 0) ; la gauche est symétrique, sauf `shoulderL`. */
   shoulder: [number, number, number];
+  /** Épaule gauche quand le corps est pivoté. */
+  shoulderL?: [number, number, number];
+  hull?: Hull;
   hipSpread: number;
   limb: string;
   shoe: string;

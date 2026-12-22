@@ -245,6 +245,12 @@ export class Shape {
     return this;
   }
 
+  /** Ajoute les pièces d'une autre forme (ex. parties lumineuses, après `bake`). */
+  append(other: Shape): this {
+    for (const p of other.parts) this.parts.push(p);
+    return this;
+  }
+
   get empty(): boolean {
     return this.parts.length === 0;
   }

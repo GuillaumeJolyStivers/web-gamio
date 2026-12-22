@@ -11,6 +11,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Combat } from './combat';
 import { pick } from './lines';
 import type { Audio } from '../core/audio';
+import { savesFrozen } from '../core/save';
 
 export type AbilityId = 'feu' | 'cafe' | 'flambe' | 'service';
 
@@ -344,6 +345,7 @@ export class Abilities {
   }
 
   persist(): void {
+    if (savesFrozen()) return;
     for (const a of ABILITIES) this.store.cd[a.id] = Math.round(this.cd[a.id] * 10) / 10;
     try {
       window.localStorage.setItem(KEY, JSON.stringify(this.store));

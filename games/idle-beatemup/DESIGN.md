@@ -91,7 +91,7 @@ d'un boss.
 
 ## Finition (étape 9)
 
-- **Manette** : A valider, B retour, Start pause, croix / stick focus (tout le HUD ;
+- **Manette** : A valider, B retour (en jeu : vitesse ×2), Start pause, croix / stick focus (tout le HUD ;
   gauche / droite change une liste de règle), LB / RB onglets, Y Avancer / Farmer,
   Select son.
 - **Mobile** : en portrait, l'action descend quand le tiroir est fermé ; en paysage
@@ -111,7 +111,9 @@ d'un boss.
   contact au maximum, les autres tournent autour.
 - **Caïd** en 2 phases ; Big Ruta : à 50 % il s'enterre et ressurgit sous Gaspard.
 - **Échec** : KO, réplique, repli d'un stage et passage en mode farm (le stage boucle sans
-  caïd). Le bouton Avancer / Farmer bascule le mode.
+  caïd). Le bouton Avancer / Farmer bascule le mode. Après un échec, l'avance reprend
+  seule au bout de 1 à 4 tours de farm (un de plus par échec d'affilée) ; un farm choisi au
+  bouton, lui, dure jusqu'à ce qu'on reclique.
 - **Difficulté** : PV ×1,75 par stage pendant le premier passage de la région puis ×1,45,
   dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se gagne aux stats de départ ; la
   suite demande les améliorations.
@@ -362,6 +364,129 @@ sur 72 h de jeu actif et plusieurs graines. Un joueur humain sera un peu plus le
 
 Mesures sur cibles immortelles : maîtrise 10 sur toute la chaîne, **+62 à +69 %** de
 dégâts ; capacités en auto, **+22 %**.
+
+## Feuille de route validée (V1.2 → V3)
+
+1. **V1.2, corrections et prise en main** : bras des caïds qui traversent le corps, sourcils
+   inclinés à l'envers (ennemis tristes au lieu de menaçants) ; décors distincts par poste
+   (fonds, premier plan, éléments animés) ; découverte progressive des systèmes, présentée
+   par Gaspard ; confort (vitesse ×2, volumes musique et bruitages, export / import de la
+   sauvegarde).
+   Puis **V1.3, le Vestiaire** : menu de personnalisation des personnages (voir plus bas),
+   avec Gaspard seul d'abord mais prévu pour plusieurs héros.
+2. **V2, région 2 : l'izakaya** (taverne japonaise générique, aucun lieu réel). 3 postes de
+   4 familles (comptoir cru, bouillons, friture et braise) puis le boss de région **Le Bol
+   Sans Fond**, un ramen géant : 13 stages. Mécanique propre : la **marée de bouillon**,
+   vague annoncée qui traverse le couloir et bouscule tout le monde. Comportements
+   nouveaux : carapace à briser au coup lourd, encre qui aveugle, nouilles qui attachent.
+   8 à 10 nouveaux coups. Le stage 14 devient le premier stage de l'izakaya (au lieu de
+   rejouer le bistrot). Carte du monde et grand prestige.
+3. **V2.1** : objectifs, succès, bestiaire commenté par Gaspard.
+4. **V3** : deuxième cuistot, **Iris « Ravigote »**, la saucière aux deux pistolets (voir plus bas).
+
+### V1.2, corrections, prise en main et confort (faite)
+
+- **Ennemis et décors** : sourcils remis dans le bon sens (colère, sournois, blasé), épaules
+  posées sur la surface du corps et bras coudés qui le contournent ; quatre décors propres
+  (`render/themes.ts` : une fiche `Theme` et sa fonction `build` par poste).
+- **Découverte progressive** (`game/guide.ts`) : chaque système apparaît au moment où il sert,
+  présenté par Gaspard (onze cartes non bloquantes, une à la fois, effacées après 20 s).
+  « Tout passer » sur la carte ; relecture dans Pause > Aide. Les parties avancées voient tout.
+- **Vitesse ×2** (bouton, V, B à la manette) : deux pas de simulation par image ;
+  temporisations du combat en temps de jeu (`enc.after`) ; rythme hors ligne en temps ×1.
+- **Volumes** musique et bruitages séparés.
+- **Sauvegarde v3** : export et import (texte ou fichier) avec validation stricte et
+  confirmation, effacement en double confirmation. Un import ne donne pas de gains hors ligne.
+
+### Le Vestiaire (V1.3, menu des personnages)
+
+**Choix validés par l'utilisateur** : build complet, apparence, talents par personnage,
+attitudes et répliques ; looks débloqués **en jouant** ; **3 emplacements de sauvegarde de
+build** par personnage ; à faire juste après la V1.2.
+
+**Écran plein**, ouvert depuis le HUD ou la Pause (le jeu continue derrière, au ralenti de
+rendu) : le personnage en 3D qu'on fait tourner au doigt, à la souris ou au stick, un
+sélecteur de héros en haut (Gaspard, puis Iris), les réglages à droite (en bas en portrait).
+Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au Vestiaire.
+
+| Onglet | Contenu |
+|---|---|
+| **Build** | chaîne (coups ou sauces), équipement, capacités, règles « si… alors… », statistiques détaillées avec leur origine (« Attaque 240 : base 70, couteau +45 %… »), 3 emplacements renommables : enregistrer, charger, comparer |
+| **Talents** | un arbre propre au personnage, trois spécialisations, redistribution gratuite |
+| **Apparence** | coiffe, tenue, arme, coiffure, couleurs : indépendants des bonus de l'équipement |
+| **Attitude** | pose de victoire, provocation avant un caïd, animation de repos, ton des bulles |
+
+- **Builds** : un emplacement retient chaîne, équipement, règles et talents. Si un objet
+  enregistré a été vendu, l'emplacement le signale et garde l'objet porté. Un objet utilisé
+  par un build ne part jamais dans une vente groupée ou automatique.
+- **Talents** (à ne pas confondre avec la Carte du chef, globale et payée en étoiles) : ils
+  changent la **façon de jouer**, pas seulement les chiffres. Points gagnés à la première
+  victoire sur chaque caïd et à certains paliers de maîtrise ; conservés à la fermeture.
+  - Gaspard : **Boucher** (coups lourds, garde brisée, gros critiques), **Émincer** (coups
+    rapides, multi-impacts, synergies en série), **Bagarreur** (corps, charge, étourdissement,
+    encaissement).
+  - Iris (V3) : **Pyromane** (feu, caramélisation), **Acidulée** (corrosion, effervescence),
+    **Liante** (contrôle, émulsion, soutien de Gaspard).
+- **Apparence** : tout objet trouvé débloque son look pour toujours, même vendu. Tenues
+  spéciales données par les caïds, les régions et les fermetures ; les pièces manquantes
+  s'affichent en silhouette avec leur condition. Par défaut, le look suit l'équipement.
+- **Sauvegarde** : migration de la partie en cours vers « Gaspard, build 1 », et des looks
+  des objets déjà possédés.
+
+### Iris « Ravigote », la saucière (V3)
+
+**Choix validés par l'utilisateur** : attaque à distance avec deux pistolets à sauce,
+effets inspirés de la chimie ; **chaîne de sauces** (3 à 6 tirs, l'ordre déclenche les
+réactions) ; jeune chimiste exaltée ; look pistolero de cuisine ; violet et citron vert ;
+ultime « Réaction en chaîne ! » ; combat **en même temps** que Gaspard ; rejoint l'équipe
+**à la fin du bistrot**, après le Pot-au-feu Suprême, avant l'izakaya.
+
+**Identité.** 25 ans, passionnée de cuisine moléculaire. Elle s'émerveille de chaque
+explosion et prend des notes en plein combat. Gaspard soupire ; elle prend ça pour un
+encouragement. Répliques enthousiastes et précises : « Fascinant ! Il fond ! »
+
+**Look.** Long tablier façon cache-poussière **violet**, foulard et doublure **citron
+vert**, holsters à la ceinture, flacons souples de sauce en cartouchière. Clin d'œil : le
+violet du jus de chou rouge, indicateur de pH, vire au rose dans l'acide et au vert dans une
+base. L'embout des pistolets et la cartouchière prennent la couleur de la sauce tirée.
+
+**Combat.** Elle reste en retrait derrière Gaspard et alterne pistolet gauche et droit. Sa
+chaîne se construit dans l'éditeur, comme celle de Gaspard (une seule copie de chaque
+sauce). Chaque tir pose sa sauce sur la cible ; si la cible porte déjà une sauce compatible,
+elles **réagissent** et sont consommées.
+
+| Sauce | Effet posé | Principe réel |
+|---|---|---|
+| Piquante | Brûlure : dégâts dans la durée | la capsaïcine déclenche la sensation de brûlure |
+| Acide (vinaigre, citron) | Corrosion : la garde et l'armure fondent | l'acide attaque et dénature les protéines |
+| Grasse (beurre, huile) | Glissant : dérape, et devient inflammable | les graisses lubrifient et brûlent |
+| Sucrée (caramel) | Collant : ralentit | un sirop concentré est visqueux |
+| Salée (soja, saumure) | Desséché : soins et résistance réduits | le sel tire l'eau par osmose |
+| Mousse au bicarbonate | Gonflé : repoussé plus loin | une base, qui réagit avec les acides |
+
+| Réaction (première → seconde) | Effet | Principe réel |
+|---|---|---|
+| Grasse → piquante : **huile pimentée** | brûlure forte et longue, qui s'étend | la capsaïcine se dissout dans le gras |
+| Sucrée → piquante : **caramélisation** | durcit sur place, casse au coup lourd | le sucre chauffé caramélise et durcit |
+| Mousse → acide : **effervescence** | explosion de mousse en zone | acide et base libèrent du CO₂ |
+| Acide → grasse : **émulsion** | les deux effets passent aux voisins | la vinaigrette disperse l'un dans l'autre |
+| Salée → acide : **marinade** | attendri : dégâts subis en hausse | sel et acide attendrissent les chairs |
+
+Dans l'ordre inverse, la réaction a lieu mais à moitié : l'ordre compte, sans jamais punir.
+
+**Sensibilités par type d'ingrédient** : l'acide marque davantage les protéines, le sel les
+légumes (il les fait dégorger), le feu les lipides, la caramélisation les glucides.
+
+**Duo avec Gaspard.** Elle prépare la cible de loin, il la tranche : un ennemi caramélisé
+éclate sous un coup lourd, un ennemi mariné prend plus de critiques, un ennemi glissant
+part plus loin sous une projection.
+
+**Ultime : « Réaction en chaîne ! »** Elle vide ses deux pistolets en tournoyant : toutes
+les sauces déjà posées sur les ennemis réagissent d'un coup.
+
+**À trancher au moment de la V3** : la façon d'obtenir les sauces (proposition : une par
+caïd de l'izakaya, cuisinées avec les ingrédients par type), son équipement propre, et le
+rééquilibrage, puisque deux héros frappent en même temps.
 
 ## Après la V1
 

@@ -966,9 +966,110 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .fx .combo { left: 62% !important; top: 17% !important; font-size: 20px; }
   .hud .toast { left: 30%; font-size: 18px; }
   .overlay:not(.title) { padding: 56px 16px 8px; }
-  #pause .card { padding: 10px 22px; gap: 7px; max-height: 100%; overflow-y: auto; }
-  #pause h2 { font-size: 24px; }
-  #pause .quip { display: none; }
-  #pause .btn { padding: 8px 22px; font-size: 15px; }
+}
+
+/* L'attribut `hidden` l'emporte toujours (éléments pas encore découverts). */
+[hidden] { display: none !important; }
+
+/* --- Vitesse --- */
+.chip.speed-chip { min-width: 46px; background: #4a3a30; }
+.chip.speed-chip[aria-pressed='true'] { background: var(--tomato); }
+
+/* --- Prise en main : systèmes pas encore présentés --- */
+.no-kitchen .views { display: none; }
+.no-mastery .mast, .no-mastery .perk, .no-mastery .slot .lv { display: none; }
+.no-rules .rules-sec.none { display: none; }
+
+/* --- Présentation de Gaspard (non bloquante) --- */
+.guide {
+  position: absolute;
+  z-index: 5;
+  left: max(12px, env(safe-area-inset-left));
+  top: 250px;
+  width: 310px;
+  padding: 10px 12px 13px;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 4px;
+  border-left: 6px solid var(--tomato);
+  box-shadow: 4px 4px 0 var(--shadow);
+  animation: guideIn 0.3s ease-out;
+}
+@keyframes guideIn { from { opacity: 0; transform: translateY(10px); } }
+.guide p { margin: 0 0 6px; font-size: 13px; line-height: 1.35; }
+.guide .g-head { text-transform: uppercase; font-weight: 900; font-size: 11px; letter-spacing: 0.08em; }
+.guide .g-head b { color: var(--tomato); margin-right: 6px; }
+.guide .g-line { font-style: italic; }
+.guide .g-todo { font-weight: 800; }
+.g-actions { display: flex; gap: 8px; }
+.guide .ibtn { min-height: 40px; border-color: var(--ink); color: var(--ink); }
+.guide .ibtn.primary { border-color: var(--tomato); color: var(--paper); }
+.g-time { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--tomato); opacity: 0.6; }
+.guide-hl { outline: 3px solid #ffd34d !important; outline-offset: 3px; animation: guideHl 0.8s ease-in-out infinite alternate !important; }
+@keyframes guideHl { from { box-shadow: 0 0 4px 1px rgba(255, 211, 77, 0.5); } to { box-shadow: 0 0 18px 7px rgba(255, 211, 77, 0.95); } }
+.abilities.guide-hl { border-radius: 40px; }
+.tab.guide-hl { opacity: 1; outline-offset: 0; }
+
+/* --- Menu Pause --- */
+.overlay:not(.title) .card.pause-card { max-width: 440px; max-height: 100%; min-height: 0; overflow: hidden; align-items: stretch; padding: 18px 18px 14px; gap: 10px; }
+#pause { grid-template-rows: minmax(0, 1fr); align-items: center; }
+.p-main { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
+.p-main .quip { margin: 0; font-size: 14px; }
+.p-main .btn { padding: 9px 22px; font-size: 15px; }
+.p-side { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; width: 100%; }
+.p-tabs { display: flex; gap: 4px; border-bottom: 2px solid rgba(244, 236, 220, 0.2); }
+.p-tabs button { flex: 1; min-height: 40px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--paper); font: inherit; font-size: 12px; font-weight: 900; text-transform: uppercase; opacity: 0.6; cursor: pointer; }
+.p-tabs button[aria-selected='true'] { opacity: 1; border-bottom-color: var(--tomato); }
+.p-body { overflow-y: auto; min-height: 0; height: 290px; flex: 0 1 auto; padding: 10px 4px 4px; }
+.p-body [role='tabpanel'] { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.p-body .ibtn { min-height: 40px; }
+.p-body button:focus-visible, .p-tabs button:focus-visible, .p-body input:focus-visible, .p-body textarea:focus-visible { outline: 3px solid #f0c674; outline-offset: 1px; }
+.p-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.vol { display: grid; grid-template-columns: 82px 1fr 46px; align-items: center; gap: 8px; width: 100%; font-size: 13px; font-weight: 800; text-align: left; }
+.vol input { width: 100%; height: 40px; margin: 0; accent-color: var(--tomato); }
+.vol output { text-align: right; font-size: 12px; }
+.help { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; }
+.help article { padding-left: 8px; border-left: 3px solid var(--tomato); }
+.help h3 { margin: 0 0 2px; font-size: 12px; text-transform: uppercase; color: #f0c674; }
+.help p { margin: 0; font-size: 12px; line-height: 1.35; max-width: none; }
+#saveText { width: 100%; flex: none; resize: none; padding: 6px; border: 1px solid rgba(244, 236, 220, 0.4); border-radius: 3px; background: #2a201b; color: var(--paper); font: 11px/1.3 monospace; user-select: text; -webkit-user-select: text; }
+.p-msg { margin: 0; font-size: 12px; color: #9ee08f; }
+.p-msg:empty { display: none; }
+.p-msg.bad { color: #ff9a7c; }
+.p-confirm { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 8px; border: 2px solid var(--tomato); border-radius: 4px; }
+.p-confirm p { margin: 0; font-size: 12px; }
+.p-wipe { width: 100%; display: flex; flex-direction: column; align-items: center; margin-top: 6px; padding-top: 10px; border-top: 2px dashed rgba(244, 236, 220, 0.25); }
+
+/* Téléphone : « Avancer », vitesse et étoiles passent à la ligne si besoin. */
+@media (max-width: 600px), (max-height: 520px) {
+  .left-col { display: flex; flex-flow: row wrap; max-width: 62vw; }
+  .left-col .ticket { order: 0; }
+  .left-col::after { content: ''; order: 1; flex-basis: 100%; height: 0; margin-top: -8px; }
+  .left-col .chip { order: 2; }
+}
+@media (max-width: 600px) {
+  .btn { width: 100%; }
+  .guide { left: 10px; right: 10px; width: auto; top: 236px; }
+  /* Boutique fermée : sous la mêlée, au-dessus des capacités. */
+  .hud:not(:has(.shop.open)) .guide { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 170px); }
+  .overlay#pause { padding: 58px 10px 10px; }
+  .p-main .quip { display: none; }
+}
+/* Paysage bas : Pause en deux colonnes. */
+@media (max-height: 520px) and (min-width: 601px) {
+  .overlay#pause { padding: 8px 16px; }
+  #pause .card.pause-card { flex-direction: row; max-width: 700px; gap: 16px; padding: 56px 16px 10px; height: 100%; }
+  .p-main { width: 220px; justify-content: center; }
+  .p-main .btn { min-width: 0; width: 100%; }
+  .p-main h2 { font-size: 24px; }
+  .p-main .quip { display: none; }
+  .p-side { flex: 1; }
+  .p-body { height: auto; flex: 1 1 0; }
   .gfx { margin-top: 0; }
+  /* En bas à droite : « Avancer », la vitesse et les capacités restent dégagés. */
+  .guide { top: auto; left: auto; right: 12px; bottom: 10px; width: 300px; padding: 7px 10px 9px; }
+  .hud:has(.shop.open) .guide { right: 360px; }
+  .guide p { font-size: 12px; margin-bottom: 4px; }
 }

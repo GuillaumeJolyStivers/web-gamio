@@ -6,7 +6,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Shape, vertexColorMaterial } from './lowpoly';
+import { Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Shape, vertexColorMaterial, type V3 } from './lowpoly';
 import { Shadow } from './shadow';
 import type { EnemyDef } from '../content/types';
 
@@ -30,6 +31,21 @@ const ATTACK: Record<EnemyDef['role'], AttackShape> = {
 const shared = new WeakMap<Scene, StandardMaterial>();
 /** Pièces déjà modelées : la géométrie est partagée entre ennemis identiques. */
 const parts = new WeakMap<Scene, Map<string, Mesh>>();
+
+const qSwing = new Quaternion();
+const qSplay = new Quaternion();
+
+/** Segment de membre : cylindre tendu entre deux points. */
+function limbSegment(s: Shape, a: V3, b: V3, width: number, color: string): void {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const dz = b[2] - a[2];
+  const len = Math.hypot(dx, dy, dz);
+  // Rotation du cylindre (axe Y) : autour de X puis de Z.
+  const rx = Math.atan2(-dz, -dy);
+  const rz = Math.asin(Math.max(-1, Math.min(1, dx / len)));
+  s.cyl(len, width, width * 0.9, 8, { color, pos: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], rot: [rx, 0, rz] });
+}
 
 /** Pivot de 3/4 vers la caméra (ennemis tournés vers -X). */
 export const ENEMY_YAW = Math.PI - 0.4;
@@ -63,6 +79,8 @@ export class EnemyView {
   private readonly lean0 = (Math.random() - 0.5) * 0.08;
   private phase = Math.random() * Math.PI * 2;
   private walkW = 0;
+  /** Écartement courant de chaque bras (contournement du corps). */
+  private splay: [number, number] = [0.24, 0.24];
   /** Angles lissés (évite les à-coups quand une attaque est interrompue). */
   private cur = { armR: 0.9, armL: 0.7, lean: 0.05, lunge: 0 };
   /** Vrai à l'image où un gros gabarit repose un pied. */
@@ -90,13 +108,19 @@ export class EnemyView {
 
     const [sx, sy, sz] = d.shoulder;
     this.armR = this.node('armR', this.body, sx, sy, sz);
-    this.armL = this.node('armL', this.body, sx, sy, -sz);
+    this.armL = this.node('armL', this.body, ...(d.shoulderL ?? [sx, sy, -sz]));
+    this.armR.rotationQuaternion = new Quaternion();
+    this.armL.rotationQuaternion = new Quaternion();
     for (const [arm, side] of [[this.armR, -1], [this.armL, 1]] as const) {
       // Gants blancs de cartoon : manchette, poing rond et pouce, lisibles de loin.
       const fy = -d.armLen - d.fist * 0.38;
       this.part(`bras${side}`, arm, (s) => {
-        s.ball(d.armW * 1.5, { color: d.limb, pos: [0, 0, 0] }); // épaule
-        s.cyl(d.armLen, d.armW, d.armW * 0.85, 8, { color: d.limb, pos: [0, -d.armLen / 2, 0] });
+        // Bras coudé, arqué vers l'extérieur : il contourne le corps au lieu de le couper.
+        const bow = side * d.armW * 0.8;
+        s.ball(d.armW * 1.7, { color: d.limb, pos: [0, 0, 0] }); // épaule
+        limbSegment(s, [0, 0, 0], [-d.armW * 0.25, -d.armLen * 0.48, bow], d.armW, d.limb);
+        s.ball(d.armW * 1.06, { color: d.limb, pos: [-d.armW * 0.25, -d.armLen * 0.48, bow] }); // coude
+        limbSegment(s, [-d.armW * 0.25, -d.armLen * 0.48, bow], [0, -d.armLen, 0], d.armW * 0.92, d.limb);
         s.cyl(d.fist * 0.3, d.fist * 0.72, d.fist * 0.9, 8, { color: '#d9d3c6', pos: [0, -d.armLen + d.fist * 0.04, 0], shade: 0 });
         s.rbox(d.fist * 1.04, d.fist * 0.92, d.fist * 1.04, d.fist * 0.4, { color: '#e9e4da', top: '#fffdf6', pos: [0.02, fy, 0], shade: 0.15 });
         s.rbox(d.fist * 0.4, d.fist * 0.52, d.fist * 0.36, d.fist * 0.18, { color: '#ece7dd', top: '#fffdf6', pos: [d.fist * 0.42, fy + d.fist * 0.1, side * d.fist * 0.36], rot: [0, 0, 0.35], shade: 0.1 });
@@ -269,7 +293,8 @@ export class EnemyView {
           case 'caid':
             armR += 2.2 * wind - 0.3 * s;
             armL += 2.45 * wind - 0.2 * s;
-            lean += -0.34 * wind + 0.5 * s;
+            // Les caïds, énormes, se penchent moins : leur visage reste lisible.
+            lean += (-0.34 * wind + 0.5 * s) * (d.role === 'caid' ? 0.55 : 1);
             bodyY += 0.16 * wind - 0.13 * s;
             lungeX = -0.12 * wind + 0.3 * s;
             break;
@@ -305,10 +330,8 @@ export class EnemyView {
     this.body.position.set(c.lunge - this.tilt * 0.3 + tremble, bodyY - total * 0.12, 0);
     this.body.rotation.set(roll, yaw, -(c.lean - this.tilt));
     this.body.scaling.set(1 + 0.75 * total, 1 - total, 1 + 0.75 * total);
-    this.armR.rotation.z = c.armR - this.tilt * 1.8;
-    this.armL.rotation.z = c.armL - this.tilt * 1.5;
-    this.armR.rotation.x = -0.25 - roll * 0.8 - this.squash;
-    this.armL.rotation.x = 0.25 - roll * 0.8 + this.squash;
+    this.poseArm(this.armR, 0, -1, c.armR - this.tilt * 1.8, roll * 0.5 + this.squash, dt);
+    this.poseArm(this.armL, 1, 1, c.armL - this.tilt * 1.5, -roll * 0.5 + this.squash, dt);
     this.legR.rotation.z = legSw - this.tilt * 0.25;
     this.legL.rotation.z = -legSw - this.tilt * 0.25;
     // La jambe qui avance se lève.
@@ -321,6 +344,39 @@ export class EnemyView {
 
     const p = this.root.position;
     this.shadow.place(p.x, p.z, p.y);
+  }
+
+  /**
+   * Oriente un bras : balancement `swing` (avant/arrière), puis écartement calculé
+   * pour que le coude et le gant restent hors du corps, quelle que soit la pose.
+   */
+  private poseArm(arm: TransformNode, i: 0 | 1, side: 1 | -1, swing: number, extra: number, dt: number): void {
+    const d = this.def;
+    const hand = d.armLen + d.fist * 0.38;
+    let want = 0.24 + Math.max(-0.1, extra);
+    while (want < 1.4 && (this.blocked(arm, side, swing, want, hand, d.fist * 0.5) || this.blocked(arm, side, swing, want, d.armLen * 0.55, d.armW * 0.5))) want += 0.1;
+    // S'écarte vite (pour ne pas traverser), se referme en douceur.
+    const prev = this.splay[i];
+    const s = (this.splay[i] = prev + (want - prev) * Math.min(1, dt * (want > prev ? 30 : 7)));
+    Quaternion.RotationYawPitchRollToRef(0, 0, swing, qSwing);
+    Quaternion.RotationYawPitchRollToRef(0, -side * s, 0, qSplay);
+    qSwing.multiplyToRef(qSplay, arm.rotationQuaternion!);
+  }
+
+  /** Le point du bras à la distance `len` de l'épaule est-il dans le corps (marge `r`) ? */
+  private blocked(arm: TransformNode, side: 1 | -1, swing: number, splay: number, len: number, r: number): boolean {
+    const h = this.def.hull;
+    if (!h) return false;
+    const x = arm.position.x + len * Math.cos(splay) * Math.sin(swing);
+    const y = arm.position.y - len * Math.cos(splay) * Math.cos(swing);
+    const z = arm.position.z + side * len * Math.sin(splay);
+    if (y < h.y0 - r * 0.5 || y > h.y1 + r) return false;
+    // Retour dans le repère du corps avant son pivot.
+    const c = Math.cos(h.turn);
+    const sn = Math.sin(h.turn);
+    const u = Math.abs(x * c - z * sn) / (h.rx(y) + r);
+    const v = Math.abs(x * sn + z * c) / (h.rz(y) + r);
+    return h.box ? Math.max(u, v) < 1 : u * u + v * v < 1;
   }
 
   private setFlash(f: number): void {

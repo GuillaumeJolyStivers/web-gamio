@@ -4,11 +4,13 @@
 export type Action =
   | 'pause' | 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabPrev' | 'tabNext' | 'advance' | 'mute'
   /** Capacités, dans l'ordre de la barre ; `autoAbility` : lancement automatique. */
-  | 'ability1' | 'ability2' | 'ability3' | 'ability4' | 'autoAbility';
+  | 'ability1' | 'ability2' | 'ability3' | 'ability4' | 'autoAbility'
+  /** Vitesse ×1 / ×2. */
+  | 'speed';
 
 // Capacités au clavier : rangée de repos, mêmes lettres en AZERTY et en QWERTY, libres
-// (1-6, M, C, E et P sont déjà pris).
-const ABILITY_KEYS: Record<string, Action> = { f: 'ability1', g: 'ability2', h: 'ability3', j: 'ability4', k: 'autoAbility' };
+// (1-6, M, C, E et P sont déjà pris). V : vitesse.
+const ABILITY_KEYS: Record<string, Action> = { f: 'ability1', g: 'ability2', h: 'ability3', j: 'ability4', k: 'autoAbility', v: 'speed' };
 
 type Listener = (a: Action) => void;
 
@@ -58,6 +60,8 @@ export class Input {
   }
 
   private keyAction(e: KeyboardEvent): Action | null {
+    // Saisie d'une sauvegarde : le champ garde ses touches, Échap ferme la pause.
+    if (e.target instanceof HTMLTextAreaElement && e.key !== 'Escape') return null;
     if (e.repeat && (e.key === 'Escape' || e.key === 'p' || e.key === 'P')) return null;
     switch (e.key) {
       case 'Escape':
@@ -123,7 +127,7 @@ export class Input {
 
 /** Déplace le focus parmi les boutons visibles d'un conteneur (clavier / manette). */
 export function moveFocus(container: HTMLElement, dir: 1 | -1): void {
-  const items = Array.from(container.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), a[href]')).filter(
+  const items = Array.from(container.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([type=file]), textarea, a[href]')).filter(
     (el) => el.offsetParent !== null,
   );
   if (!items.length) return;

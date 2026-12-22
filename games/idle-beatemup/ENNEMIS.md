@@ -187,3 +187,282 @@ Chaque matière a son propre son de coupe.
 mijoté ensemble : un colosse de bouillon, avec un os à moelle en guise de massue. Il a
 trois phases, et chacune reprend les attaques d'un poste : légumes, grill, puis pâtisserie.
 Le vaincre ouvre la région suivante.
+
+---
+
+# Région 2 : l'izakaya
+
+> Modèles prêts dans `src/content/izakaya*.ts`, **pas encore branchés** sur le jeu.
+> Taverne japonaise générique, aucun lieu réel. Noms et designs originaux.
+
+Le Front a des cousins au comptoir : une taverne japonaise où les plats ont pris le
+pouvoir. 3 postes de 4 familles puis la Passe (stages 14 à 26).
+
+| Poste | Stages (familles) |
+|---|---|
+| 1. Comptoir cru | Poissons · Coquillages · Crustacés et céphalopodes · Algues et marinés |
+| 2. Bouillons | Nouilles · Tofu et soja · Champignons · Raviolis et garnitures |
+| 3. Friture et braise | Friture · Brochettes grillées · Riz · Mochis et desserts |
+| 4. La Passe | **Le Bol Sans Fond**, boss de région |
+
+PV de base par rôle : identiques à la région 1 (sbire 3, rapide 2, tireur 2, costaud 7,
+soutien 4, caïd 14, boss 30).
+
+**Matières.** Une matière `mer` est proposée pour les poissons, coquillages, crustacés et
+céphalopodes. En attendant, leurs fiches utilisent la constante `MER = 'legume'`
+(`izakaya-formes.ts`). Elle demanderait : `'mer'` dans `Matter` (`content/types.ts`),
+une branche dans `Audio.hit` et `Audio.cut` (`core/audio.ts`) : impact mouillé (bruit
+filtré passe-bas, 700 Hz, 60 ms), découpe « chlac » suivie de deux gouttes, et un
+claquement sec et aigu (craquement de coquille, 2,5 kHz) pour les ennemis à carapace.
+La découpe visuelle n'a besoin de rien : les couleurs `skin`, `flesh`, `juice` suffisent.
+
+Types : P = protéine, G = glucide, L = lipide, lég = légume, fr = fruit (type principal,
+puis second ; table complète dans `TYPES_IZAKAYA`).
+
+## Comptoir cru
+
+**1. Poissons — « Les Écailleux »**
+- Sbire : **Tranche de saumon**, pavé orange strié de blanc, bandeau. P/L · mer.
+- Rapide : **Sardine**, debout sur la queue, dos bleu. P/L · mer.
+- Tireur : **Ikura**, grappe d'œufs de saumon qui lance les siens. P/L · mer.
+- Costaud : **Pavé de thon**, bloc rouge sombre à ailerons jaunes. P · mer.
+- Soutien : **Shiso**, feuille dentelée qui porte une feuille en bouclier. lég · légume.
+- Caïd : **Capitaine Daurade**, daurade servie entière : cache-œil, grosses lèvres, queue
+  en panache, chaîne en or. P · mer. Phase 2 (`whip`) : coup de queue qui fouette et
+  attire Gaspard.
+  - « Capitaine Daurade. Un œil en moins, et il me regarde de travers. »
+  - « Servi entier, avec la tête. Ça tombe bien, je viens pour la tête. »
+
+**2. Coquillages — « Les Coquilles Closes »**
+- Sbire : **Palourde**, coquille à bandes brunes, casquette. P · mer.
+- Rapide : **Saint-Jacques**, noix devant son éventail rose. P · mer.
+- Tireur : **Bulot**, coquille en spirale pointue. P · mer.
+- Costaud : **Sazae**, coquillage turban à épines (carapace 3 crans). P · mer.
+- Soutien : **Hamaguri**, grosse palourde à valve-bouclier (carapace 2 crans). P · mer.
+- Caïd : **La Mère Huître**, huître ouverte comme un trône, collier de perles.
+  P/L · mer. Phase 2 (`shell`) : elle se referme.
+  - « La Mère Huître. Fermée comme mon banquier. »
+  - « Une perle. Non, pas vous, madame. Le caillou. »
+
+**3. Crustacés et céphalopodes — « Les Pinces »**
+- Sbire : **Crevette**, antennes et queue en éventail. P · mer.
+- Rapide : **Calmar luciole**, petit, violet, points lumineux. P · mer.
+- Tireur : **Encornet**, manteau pointu, crache de l'encre. P · mer.
+- Costaud : **Crabe**, large, pinces dressées (carapace 3 crans). P/L · mer.
+- Soutien : **Tako-wasa**, coupelle de poulpe au wasabi. P/lég · mer.
+- Caïd : **Maître Poulpe**, huit bras, pinceau derrière l'oreille. P · mer.
+  Phase 2 (`ink`) : jets d'encre.
+  - « Maître Poulpe. Huit bras, et pas un pour faire la plonge. »
+  - « S'il me tache la veste, je facture. »
+
+**4. Algues et marinés — « La Saumure »**
+- Sbire : **Concombre battu**, fendu et cabossé. lég · légume.
+- Rapide : **Gari**, gingembre mariné en lamelles roses. lég · légume.
+- Tireur : **Umeboshi**, prune salée fripée, lance des prunes. fr · légume.
+- Costaud : **Takuan**, radis mariné jaune, fanes en crête. lég/G · légume.
+- Soutien : **Wakame**, chevelure d'algues. lég · légume.
+- Caïd : **Le Père Saumure**, tonneau à marinade avec sa pierre de presse sur la tête,
+  moustache de sel. lég/fr · légume. Phase 2 (`puddle`) : la saumure déborde.
+  - « Le Père Saumure. Il marine depuis avant mon CAP. »
+  - « Une pierre sur la tête toute la journée. Je comprends l'humeur. »
+
+## Bouillons
+
+**5. Nouilles — « Les Fils Emmêlés »**
+- Sbire : **Udon**, grosses nouilles blanches en perruque. G · pâtisserie (pâte).
+- Rapide : **Soba**, botte brune liée d'un ruban. G/P · pâtisserie.
+- Tireur : **Ramen frisé**, bloc jaune ondulé, ses brins attachent. G · pâtisserie.
+- Costaud : **Nabeyaki udon**, marmite en terre qui déborde. G/P · pâtisserie.
+- Soutien : **Nœud de shirataki**, fils translucides noués. lég · légume.
+- Caïd : **Maître Pelote**, pelote géante, longues baguettes en chignon. G · pâtisserie.
+  Phase 2 (`tangle`) : il ficelle Gaspard.
+  - « Maître Pelote. Personne n'a jamais trouvé le bout. »
+  - « Trop cuit, pas assez cuit… On va dire : trop bavard. »
+
+**6. Tofu et soja — « Le Clan Caillé »**
+- Sbire : **Hiyayakko**, cube de tofu froid, gingembre et bonite. P/lég · pâtisserie.
+- Rapide : **Natto**, grains collants à fils. P · légume.
+- Tireur : **Miso**, pot de grès et cuillère. P/G · pâtisserie.
+- Costaud : **Atsuage**, bloc de tofu frit (carapace 2 crans). P/L · pâtisserie.
+- Soutien : **Yuba**, voile de tofu plissé en cape. P/L · pâtisserie.
+- Caïd : **Colonel Caillé**, bloc dans sa presse en bois, képi, épaulettes. P/L ·
+  pâtisserie. Phase 2 (`shrink`) : coupé en deux, plus petit et plus rapide.
+  - « Colonel Caillé. Ferme à l'extérieur, ferme à l'intérieur. »
+  - « Un officier en tofu. Au premier coup, il y aura deux soldats. »
+
+**7. Champignons — « Les Chapeaux »**
+- Sbire : **Shiitake**, chapeau brun entaillé en croix. lég · légume.
+- Rapide : **Enoki**, gerbe de tiges à minuscules chapeaux. lég · légume.
+- Tireur : **Shimeji**, trio serré. lég · légume.
+- Costaud : **Eryngii**, pied énorme, petit chapeau plat. lég/P · légume.
+- Soutien : **Kikurage**, oreille de bois aux bords frisés. lég · légume.
+- Caïd : **Marquis Matsutake**, grand chapeau, jabot, moustache et canne. lég/fr ·
+  légume. Phase 2 (`summon`) : ses spores font pousser des renforts.
+  - « Marquis Matsutake. Hors de prix, et il le sait. »
+  - « Au poids, il vaut plus que mon fonds de commerce. »
+
+**8. Raviolis et garnitures — « Les Garnis »**
+- Sbire : **Gyoza**, demi-lune plissée à fond doré. G/P · pâtisserie.
+- Rapide : **Narutomaki**, rondelle crantée à spirale rose. P/G · pâtisserie.
+- Tireur : **Ajitama**, œuf mariné, jaune sur la tête. P/L · pâtisserie.
+- Costaud : **Chashu**, porc roulé et ficelé. L/P · viande.
+- Soutien : **Nori**, feuille d'algue debout. lég · légume.
+- Caïd : **Dame Kinchaku**, aumônière de tofu frit nouée d'un cordon. L/G · pâtisserie.
+  Phase 2 (`volley`) : elle vide son sac sur Gaspard.
+  - « Dame Kinchaku. Un sac à surprises. Je déteste les surprises. »
+  - « Elle a tout sur elle. Comme ma poche de tablier. »
+
+## Friture et braise
+
+**9. Friture — « La Grande Friture »**
+- Sbire : **Tempura de patate douce**, rondelle hérissée à peau violette. G/L · pâtisserie.
+- Rapide : **Renkon**, rondelle de lotus à trous. lég/L · légume.
+- Tireur : **Kakiage**, beignet hérissé de bâtonnets. L/lég · pâtisserie.
+- Costaud : **Tonkatsu**, escalope panée tranchée (carapace 3 crans). P/L · viande.
+- Soutien : **Bol de tentsuyu**, sauce et radis râpé. lég · légume.
+- Caïd : **Le Duc Croustillant**, crevette tempura géante à panache rouge. L/P ·
+  pâtisserie. Phase 2 (`spin`) : il charge en toupie.
+  - « Le Duc Croustillant. Beaucoup de panure pour une petite crevette. »
+  - « Sous la croûte, il y a un noble. Sous le noble, il y a un apéritif. »
+
+**10. Brochettes grillées — « Les Piques »**
+- Sbire : **Negima**, poulet et poireau alternés. P/lég · viande.
+- Rapide : **Tsukune**, boulette laquée et jaune d'œuf. P/L · viande.
+- Tireur : **Ginnan**, trois noix de ginkgo enfilées. fr · légume.
+- Costaud : **Maïs grillé**, épi à grains. G/lég · légume.
+- Soutien : **Pot de tare**, sauce, pinceau et éventail à braises. G · légume.
+- Caïd : **Le Père Binchotan**, bûche de charbon à braises, deux brochettes en épées.
+  P/L · viande. Phase 2 (`burn`).
+  - « Le Père Binchotan. Trois heures qu'il chauffe. Moi, trois ans. »
+  - « Du charbon qui parle. J'ai connu des chefs comme ça. »
+
+**11. Riz — « Les Grains de Folie »**
+- Sbire : **Onigiri**, triangle blanc et nori. G · pâtisserie.
+- Rapide : **Maki**, rouleau coupé, cœur visible. G/P · pâtisserie.
+- Tireur : **Senbei**, galette craquelée lancée en disque. G · pâtisserie.
+- Costaud : **Yaki onigiri**, gros triangle grillé (carapace 2 crans). G · pâtisserie.
+- Soutien : **Ochazuke**, bol de riz au thé fumant. G/lég · légume.
+- Caïd : **Maman Kamameshi**, marmite en fonte au couvercle soulevé. G/P · pâtisserie.
+  Phase 2 (`shockwave`) : le couvercle claque.
+  - « Maman Kamameshi. Elle soulève son couvercle. Mauvais signe. »
+  - « Surtout, ne pas racler le fond. Surtout le racler. »
+
+**12. Mochis et desserts — « Les Douceurs Amères »**
+- Sbire : **Dango**, trois boules en brochette. G · pâtisserie.
+- Rapide : **Warabimochi**, cubes poudrés de soja grillé. G · pâtisserie.
+- Tireur : **Taiyaki**, gâteau poisson, crache du haricot rouge. G/fr · pâtisserie.
+- Costaud : **Dorayaki**, deux galettes et haricot rouge. G/fr · pâtisserie.
+- Soutien : **Glace matcha**, coupe à deux boules. L/G · pâtisserie.
+- Caïd : **Dame Daifuku**, mochi géant coiffé d'une fraise, lunettes noires. G/fr ·
+  pâtisserie. Phase 2 (`root`, message « Pris dans le mochi ! »).
+  - « Dame Daifuku. Douce au toucher. Je ne toucherai pas. »
+  - « Le mochi, ça colle. Le reste de ma soirée aussi. »
+
+## La Passe — boss de région
+
+**Le Bol Sans Fond.** Un bol de ramen géant : nouilles soulevées par des baguettes,
+œufs, chashu, nori dressé, vapeur. P/G · viande. Trois phases (70, 45, 20 %) :
+`tangle`, `summon`, puis `tide`.
+- « Le Bol Sans Fond. J'ai vu des additions moins profondes. »
+- « Tout le monde a mijoté là-dedans. Je ne goûterai pas pour rectifier. »
+
+## Mécaniques (fiche pour le code)
+
+Règle générale : tout reste automatique, chaque effet est annoncé par un texte et une
+image, ne tue jamais à lui seul, et se contre par la composition (tags, règles,
+capacités). Les durées sont en secondes de jeu.
+
+### Marée de bouillon
+- **Quand** : stages de la région 2, toutes les 30 s au comptoir cru, 22 s aux
+  bouillons, 26 s à la friture, 18 s à la Passe (± 3 s). Le compteur n'avance que s'il y
+  a des ennemis et que Gaspard est debout ; il est conservé d'une vague à l'autre et
+  remis à zéro à chaque stage. Première marée : 15 s.
+- **Annonce (2 s)** : « Marée ! » en grand, grondement montant, le bouillon gonfle au
+  bord droit, flèches d'écume au sol.
+- **Passage (1,6 s)** : front d'écume de `heroX + 12` à `heroX − 4`, à 10 m/s, sur toute
+  la profondeur du couloir. Chaque personnage est touché quand le front l'atteint.
+- **Sur Gaspard** : 8 % des PV max (jamais sous 1 PV), recul 1,4 m, aucun nouveau coup
+  pendant 0,8 s. La chaîne ne perd pas sa place et la fenêtre de synergie est prolongée
+  (`prevT = time` à la fin). La marée **lave** l'encre et les nouilles.
+- **Sur les ennemis** : 10 % de leurs PV max (caïd et boss : 3 %), étourdis 0,6 s,
+  emportés de 2,5 m vers Gaspard (jamais en deçà de `heroX + radius + 0,3`). Les tireurs
+  et soutiens arrivent ainsi au contact : c'est le premier avantage. Les brûlures
+  s'éteignent.
+- **Ressac** : pendant 3 s après la marée, le premier coup `lourd` compte comme après une
+  `projection` (synergie « Écrasé au sol » ×1,6).
+- **Surfer** : si le coup en cours de Gaspard a le tag `charge` au passage du front, ou
+  si « Coup de feu » est actif, il ne prend ni dégâts ni recul ; avec `charge`, le coup
+  suivant fait ×1,5 (« Il surfe ! »).
+- **Règle** : nouvelle condition « la marée arrive » (vraie pendant l'annonce).
+
+### Carapace à briser
+- Données : `CARAPACES[id]` (crans) ; segments gris sous la barre de vie.
+- Carapace debout : coups sans le tag `lourd` ×0,25 (« Clac ! », son de garde) ; coups
+  `lourd` ×0,6 et −1 cran par impact (−2 sur critique ou « Plat de la lame »). Brûlures
+  ×0,5. Ni esquive ni garde de costaud en plus (le multiplicateur de carapace remplace).
+- Brisée : « Carapace brisée ! », éclats, étourdi 2 s, dégâts reçus ×1,3 pendant 4 s,
+  puis plus de carapace.
+- Anti-blocage : −1 cran toutes les 4 s au contact (elle s'use). « Service ! » retire
+  tous les crans, « Flambé » 1 cran par seconde.
+
+### Encre qui aveugle
+- Sources : projectiles des `ENCREURS` (Encornet), Maître Poulpe.
+- Effet 3 s : 30 % des impacts de Gaspard ratent (« Raté ! ») et aucun critique. Les
+  coups `balayage`, les synergies et les capacités ne ratent jamais.
+- Écran : 3 ou 4 taches sur les bords (DOM), opacité 0,7 qui fond, centre toujours libre.
+- Ensuite, 4 s d'immunité (pas d'enchaînement). Nettoyée par la marée, « Pause café »,
+  « Claquement de torchon » et « Coup d'essorage ».
+
+### Nouilles qui attachent
+- Sources : projectiles des `FICELEURS` (Ramen frisé), Maître Pelote, boss.
+- 1 lien par touche, 3 au maximum, 5 s (rafraîchies) : vitesse des coups −15 % par lien ;
+  à 3 liens Gaspard ne peut plus avancer (il frappe toujours). Anneaux jaunes autour de
+  ses jambes, un par lien.
+- Un coup `rapide` qui touche tranche un lien (« Tranché ! »). « Flambé » et la marée les
+  enlèvent tous.
+
+### Phases des caïds (seuil de 50 %, sauf mention)
+| Caïd | Phase | Réglage |
+|---|---|---|
+| Capitaine Daurade | `whip` | existante, message « Coup de queue ! » |
+| La Mère Huître | `shell` (neuve) | 5 crans ; fermée : n'attaque pas, +1 % PV/s (plafond 50 %) ; brisée : étourdie 3 s, ×1,5 pendant 5 s ; se referme après 9 s |
+| Maître Poulpe | `ink` (neuve) | toutes les 7 s, jet annoncé 0,8 s (« Encre ! »), aveugle 3 s et 0,5 × ses dégâts |
+| Le Père Saumure | `puddle` | existante, « La saumure déborde ! » |
+| Maître Pelote | `tangle` (neuve) | toutes les 6 s, 2 liens d'un coup si Gaspard est à moins de 6 m |
+| Colonel Caillé | `shrink` | existante |
+| Marquis Matsutake | `summon` | existante, « Spores ! » |
+| Dame Kinchaku | `volley` | existante, 5 projectiles (ceux de l'Ajitama) |
+| Le Duc Croustillant | `spin` | existante, « Toupie ! » |
+| Le Père Binchotan | `burn` | existante |
+| Maman Kamameshi | `shockwave` | existante, « CLAC ! » à la place de « AAAAH » (le texte et la couleur doivent devenir des paramètres) |
+| Dame Daifuku | `root` | existante, « Pris dans le mochi ! », éclaboussure rose pâle |
+| Le Bol Sans Fond | `tangle` (70 %), `summon` (45 %), `tide` (20 %, neuve) | `tide` : sa propre marée toutes les 10 s, annonce 1,5 s, annulée si Gaspard l'a étourdi pendant l'annonce |
+
+Quatre phases neuves : `shell`, `ink`, `tangle`, `tide`.
+
+## Nouveaux coups (10)
+
+| Id | Nom | Tags | Effet | Gaspard | Fiche |
+|---|---|---|---|---|---|
+| `louche` | Coup de louche | lourd, projection | 1,2 × att., 4 cibles, recul 1,4 ; ×1,5 pendant le ressac | « Une louche. La grande. Celle qui ne sert jamais à servir. » | Le Père Saumure |
+| `couteauHuitre` | Ouvre-huître | corps, charge | 0,9 × att., 1 cible, retire 3 crans, charge 0,8 m | « La pointe dans la charnière. Et on tourne. Sans les doigts. » | La Mère Huître |
+| `essorage` | Coup d'essorage | corps, balayage | 0,7 × att., tous, étourdit 0,6 s, nettoie l'encre et les liens | « Je m'essuie les yeux. Fort. Sur eux. » | Maître Poulpe |
+| `julienneFil` | Julienne au fil | rapide, balayage | 0,45 × att. × 3, 5 cibles, tranche tous les liens | « Le fil de la lame contre le fil de la nouille. Devinez. » | Maître Pelote |
+| `surf` | Glissade sur plateau | charge, rapide | 1,3 × att., tous sur 3 m, charge 2,5 m, surfe la marée | « J'ai été serveur trois semaines. Voilà ce qui m'en reste. » | Capitaine Daurade |
+| `pilonMochi` | Pilon à mochi | lourd, corps | 1,8 × att., 2 cibles, étourdit 1,4 s, 2 crans | « On pile en rythme. Le rythme, c'est moi. » | Dame Daifuku |
+| `saisie` | Saisie sur braise | feu, lourd | 1,1 × att., 3 cibles, brûle 0,3 att./s pendant 3 s | « La lame sur les braises, trois secondes. Pas quatre. » | Le Père Binchotan |
+| `souffle` | Souffle sur les braises | feu, balayage | 0,5 × att., tous, brûle 0,2 att./s pendant 4 s, enlève les liens | « Un coup d'éventail et tout le monde a chaud. » | Maman Kamameshi |
+| `baguettes` | Prise aux baguettes | rapide, charge | 1,0 × att., vise l'ennemi le plus lointain à moins de 5 m et le ramène | « Viens ici. On ne joue pas avec la nourriture, sauf là. » | Le Duc Croustillant |
+| `dernierBol` | Fond de bol | lourd, balayage | 1,6 × att. × 3, tous, déclenche une petite marée qui ne touche que les ennemis (recharge 20 s dans la chaîne) | « Je bois le bouillon jusqu'au bout. Puis je le leur rends. » | Le Bol Sans Fond |
+
+Fiches non attribuées : Colonel Caillé, Marquis Matsutake et Dame Kinchaku donnent une
+leçon de maîtrise gratuite (ou de futurs équipements).
+
+## Décors (4)
+
+| Décor | Palette | Fond | Accessoires | Animé |
+|---|---|---|---|---|
+| **Comptoir cru** | bois clair `#d8b684`, bois foncé `#7a5230`, indigo `#24406a`, glace `#cfeaf2`, rouge laque `#b8302a` | cloison de planches claires, rideaux courts indigo à pans, étagère de bols | long comptoir, vitrine réfrigérée sur lit de glace (coquillages, feuilles), planche et natte à rouler, seaux, aquarium | rideaux qui ondulent, bulles de l'aquarium, buée froide de la vitrine |
+| **Bouillons** | brun fumé `#4a3428`, cuivre `#b8703a`, crème `#f0e2c0`, vert sombre `#2e4a3a`, orange lanterne `#f29a3a` | mur carrelé vert sombre, hotte en cuivre, lucarnes embuées | grandes marmites, louches et passoires pendues, piles de bols, sacs de champignons, cagettes | vapeur des marmites, couvercles qui tressautent, lanternes qui se balancent ; la marée monte par la droite |
+| **Friture et braise** | charbon `#24201e`, brique `#8a3a26`, braise `#ff7a2a`, laiton `#d8a840`, papier `#f4e4c0` | briques noircies, menu en lamelles de bois (sans texte lisible) | gril long à braises, bac à friture, égouttoirs, caisses de charbon, tabourets, tonnelets | braises qui palpitent, huile qui grésille, fumée, éclaboussures |
+| **La Passe** | inox `#aab4ba`, noir laqué `#171416`, rouge `#c22a22`, ambre `#f2b040`, bleu nuit `#1c2a44` | passe-plat en inox, lanternes rouges unies, nuit par la porte coulissante | rail à bons, plateaux empilés, bols géants vides, baguettes plantées dans un pot de service (jamais dans un bol de riz) | bons qui volettent, lampes chauffantes, vaguelettes de bouillon au sol avant chaque marée |

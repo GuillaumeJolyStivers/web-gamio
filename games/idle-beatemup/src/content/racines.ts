@@ -3,8 +3,9 @@
 // avant = +X, côté caméra = -Z).
 
 import type { Shape } from '../render/lowpoly';
-import type { EnemyDef } from './types';
+import type { EnemyDef, Hull } from './types';
 import { face } from './face';
+import { mounts, necklace } from './kit';
 
 const GREEN = '#4f8f2e';
 const GREEN_TOP = '#7cb342';
@@ -26,21 +27,49 @@ function leaf(s: Shape, pos: [number, number, number], rot: [number, number, num
   );
 }
 
-/** Chaîne en or sur le devant d'un corps sphérique. */
-function chain(s: Shape, cx: number, cy: number, r: number, drop: number, width: number, link: number): void {
-  for (let i = -6; i <= 6; i++) {
-    const u = i / 6;
-    const z = u * width;
-    const y = cy + 0.12 * r - (1 - u * u) * drop;
-    const x = Math.sqrt(Math.max(0.01, r * r - (y - cy) ** 2 - z * z)) + cx + 0.01;
-    // Maillons arrondis et serrés, alternés : une vraie chaîne.
-    s.rbox(link * 0.6, link * (i % 2 ? 0.5 : 0.75), link * 0.85, link * 0.22, { color: GOLD, top: '#f6dc7a', pos: [x, y, z], rot: [0.2 * i, 0, 0], shade: 0 });
+/** Encombrement d'un corps de révolution (cône, boule), pour les épaules et les bras. */
+function round(y0: number, y1: number, radius: (y: number) => number): Hull {
+  const r = (y: number) => radius(Math.min(y1 - (y1 - y0) * 0.12, Math.max(y0 + (y1 - y0) * 0.12, y)));
+  return { y0, y1, turn: 0, rx: r, rz: r };
+}
+
+/** Rayon d'une boule de rayon `r` centrée en hauteur `cy`, à la hauteur y. */
+const ballAt = (r: number, cy: number) => (y: number) => Math.sqrt(Math.max(0, r * r - (y - cy) ** 2));
+
+/** Épaules et encombrement d'un coup. */
+function rig(hull: Hull, y: number, armW: number): Pick<EnemyDef, 'shoulder' | 'shoulderL' | 'hull'> {
+  return { ...mounts(hull, y, armW), hull };
+}
+
+/**
+ * Col de fanes de Big Ruta : fourrure et feuilles posées SUR la boule, au-dessus des
+ * sourcils, pour que rien ne disparaisse à l'intérieur.
+ */
+function collar(s: Shape, cy: number, r: number, y: number): void {
+  const rr = ballAt(r, cy)(y);
+  const n = 18;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    // Touffe de fourrure à cheval sur la surface.
+    s.ball(0.4, { color: '#2f5e22', top: '#4f8a34', pos: [c * (rr + 0.04), y, sn * (rr + 0.04)], scale: [1, 0.75, 1], shade: 0.2 });
+    // Feuille rabattue vers l'extérieur ; plus courte devant, pour dégager le visage.
+    const front = c > 0.55;
+    const len = front ? 0.24 : 0.42 + (i % 3) * 0.1;
+    const lift = front ? 0.3 : -0.25 + (i % 2) * 0.55;
+    const out = rr + 0.1 + (Math.cos(lift) * len) / 2;
+    s.cyl(len, 0.0, 0.24, 4, {
+      color: '#3d7a2b', top: '#6aa84a',
+      pos: [c * out, y + (Math.sin(lift) * len) / 2 + 0.05, sn * out],
+      rot: [Math.atan2(sn * Math.cos(lift), Math.sin(lift)), 0, -Math.asin(c * Math.cos(lift))],
+    });
   }
 }
 
 export const CAROTTE: EnemyDef = {
   id: 'carotte', name: 'Carotte', role: 'sbire', family: 'racines', matter: 'legume',
-  legLen: 0.32, legW: 0.07, armLen: 0.3, armW: 0.06, fist: 0.12, shoulder: [0, 0.45, -0.2], hipSpread: 0.1,
+  legLen: 0.32, legW: 0.07, armLen: 0.3, armW: 0.06, fist: 0.12, ...rig(round(0, 0.9, (y) => 0.07 + y * 0.19), 0.45, 0.06), hipSpread: 0.1,
   limb: '#3f6d22', shoe: '#2b2b2b',
   body: (s) => {
     s.cyl(1.0, 0.44, 0.1, 7, { color: '#d9651a', top: '#f08a2a', pos: [0, 0.38, 0], shade: 0.15 });
@@ -59,7 +88,7 @@ export const CAROTTE: EnemyDef = {
 
 export const RADIS: EnemyDef = {
   id: 'radis', name: 'Radis', role: 'rapide', family: 'racines', matter: 'legume',
-  legLen: 0.26, legW: 0.06, armLen: 0.22, armW: 0.05, fist: 0.1, shoulder: [0, 0.3, -0.26], hipSpread: 0.11,
+  legLen: 0.26, legW: 0.06, armLen: 0.22, armW: 0.05, fist: 0.1, ...rig(round(0, 0.59, ballAt(0.29, 0.3)), 0.3, 0.05), hipSpread: 0.11,
   limb: '#3f6d22', shoe: '#e8e8e8',
   body: (s) => {
     s.ball(0.58, { color: '#b5172f', top: '#e2344b', pos: [0, 0.3, 0], shade: 0.1 });
@@ -69,7 +98,7 @@ export const RADIS: EnemyDef = {
     // Casquette à l'envers.
     s.cyl(0.12, 0.34, 0.4, 7, { color: '#22408a', top: '#2f56b0', pos: [0, 0.55, 0] });
     s.box(0.24, 0.03, 0.26, { color: '#1b3270', pos: [-0.27, 0.52, 0] });
-    face(s, { x: 0.29, y: 0.34, spread: 0.08, size: 0.85, brow: 'sournois', mouth: 'dents' });
+    face(s, { x: 0.29, y: 0.34, spread: 0.08, size: 0.85, brow: 'sournois', mouth: 'dents', lid: '#c01e36' });
   },
   skin: '#d02840', flesh: '#f4f1ee', juice: '#f2c3cc', sliceD: 0.42, leaf: GREEN,
   hp: 2, speed: 3.2, reach: 1.0, cooldown: 1.1, radius: 0.3,
@@ -77,7 +106,7 @@ export const RADIS: EnemyDef = {
 
 export const PANAIS: EnemyDef = {
   id: 'panais', name: 'Panais', role: 'tireur', family: 'racines', matter: 'legume',
-  legLen: 0.32, legW: 0.065, armLen: 0.3, armW: 0.055, fist: 0.11, shoulder: [0, 0.52, -0.17], hipSpread: 0.1,
+  legLen: 0.32, legW: 0.065, armLen: 0.3, armW: 0.055, fist: 0.11, ...rig(round(0, 1.0, (y) => 0.05 + y * 0.17), 0.52, 0.055), hipSpread: 0.1,
   limb: '#6d6a3a', shoe: '#4a3426',
   body: (s) => {
     s.cyl(1.15, 0.46, 0.06, 7, { color: '#cbbd8c', top: '#e9dfb8', pos: [0, 0.45, 0], shade: 0.15 });
@@ -85,7 +114,7 @@ export const PANAIS: EnemyDef = {
     // Bonnet gris à pompon.
     s.cyl(0.22, 0.3, 0.46, 7, { color: '#555a62', top: '#6b7079', pos: [0, 1.0, 0] });
     s.ball(0.12, { color: '#d9d4c8', pos: [0, 1.14, 0] });
-    face(s, { x: 0.17, y: 0.66, spread: 0.07, size: 0.85, brow: 'sournois', mouth: 'moue', toothpick: true });
+    face(s, { x: 0.17, y: 0.66, spread: 0.07, size: 0.85, brow: 'sournois', mouth: 'moue', toothpick: true, lid: '#d8ca98' });
   },
   projectile: (s) => {
     s.extrude([[0, 0], [0.12, 0.02], [0.16, 0.1], [0.06, 0.14], [-0.04, 0.08]], 0.02, { color: '#efe6c6', top: '#d6c99a', shade: 0 });
@@ -96,7 +125,7 @@ export const PANAIS: EnemyDef = {
 
 export const BETTERAVE: EnemyDef = {
   id: 'betterave', name: 'Betterave', role: 'costaud', family: 'racines', matter: 'legume',
-  legLen: 0.5, legW: 0.14, armLen: 0.52, armW: 0.16, fist: 0.28, shoulder: [0, 0.78, -0.62], hipSpread: 0.25,
+  legLen: 0.5, legW: 0.14, armLen: 0.6, armW: 0.16, fist: 0.28, ...rig(round(0, 1.29, ballAt(0.65, 0.64)), 0.72, 0.16), hipSpread: 0.25,
   limb: '#5a1a33', shoe: '#1b1b1b',
   body: (s) => {
     s.ball(1.3, { color: '#4f0d2b', top: '#8c1c4e', pos: [0, 0.64, 0], shade: 0.15 });
@@ -105,7 +134,11 @@ export const BETTERAVE: EnemyDef = {
       s.cyl(0.42, 0.05, 0.07, 5, { color: '#a3214f', pos: [0, 1.42, z], rot: [r, 0, 0] });
       leaf(s, [0, 1.6, z * 1.8], [r * 1.6, 0, 0.1], 0.6, '#3d5e2a', '#5f8a3a');
     }
-    chain(s, 0, 0.64, 0.65, 0.28, 0.42, 0.09);
+    necklace(s, 0.085, (u) => {
+      const y = 0.72 - (1 - u * u) * 0.28;
+      const r = ballAt(0.65, 0.64)(y) + 0.035;
+      return [r * Math.cos(u * 1.6), y, r * Math.sin(u * 1.6)];
+    });
     face(s, { x: 0.645, y: 0.82, spread: 0.16, size: 1.45, brow: 'colere', mouth: 'dents', skinDark: '#240414' });
   },
   skin: '#7a1641', flesh: '#a3205a', juice: '#8b0f3e', sliceD: 0.8, leaf: '#3d5e2a', stain: 9,
@@ -114,7 +147,7 @@ export const BETTERAVE: EnemyDef = {
 
 export const CELERI: EnemyDef = {
   id: 'celeri', name: 'Céleri-rave', role: 'soutien', family: 'racines', matter: 'legume',
-  legLen: 0.34, legW: 0.08, armLen: 0.32, armW: 0.075, fist: 0.13, shoulder: [0, 0.45, -0.38], hipSpread: 0.14,
+  legLen: 0.34, legW: 0.08, armLen: 0.32, armW: 0.075, fist: 0.13, ...rig(round(0, 0.86, ballAt(0.43, 0.43)), 0.26, 0.075), hipSpread: 0.14,
   limb: '#6b6044', shoe: '#3b2f22',
   body: (s) => {
     s.ball(0.86, { color: '#a99c6a', top: '#cfc495', pos: [0, 0.43, 0], shade: 0.15 });
@@ -128,7 +161,7 @@ export const CELERI: EnemyDef = {
     // Casquette plate de vieux briscard.
     s.cyl(0.07, 0.46, 0.5, 8, { color: '#454a36', top: '#5a6046', pos: [0, 0.82, 0] });
     s.box(0.16, 0.03, 0.4, { color: '#3c4030', pos: [0.28, 0.8, 0] });
-    face(s, { x: 0.435, y: 0.5, spread: 0.11, size: 1.0, brow: 'blase', mouth: 'moue' });
+    face(s, { x: 0.435, y: 0.5, spread: 0.11, size: 1.0, brow: 'blase', lid: '#b9ac7a', mouth: 'moue' });
   },
   // Bouclier de radicelles tressées.
   offhand: (s) => {
@@ -142,20 +175,19 @@ export const CELERI: EnemyDef = {
 
 export const BIG_RUTA: EnemyDef = {
   id: 'big-ruta', name: 'Big Ruta', role: 'caid', family: 'racines', matter: 'legume', ingredient: 'Fane de Big Ruta',
-  legLen: 0.72, legW: 0.19, armLen: 0.85, armW: 0.24, fist: 0.38, shoulder: [0, 1.3, -1.12], hipSpread: 0.45,
+  legLen: 0.72, legW: 0.19, armLen: 1.02, armW: 0.24, fist: 0.38, ...rig(round(0, 2.34, ballAt(1.175, 1.17)), 1.18, 0.24), hipSpread: 0.45,
   limb: '#4a3a1c', shoe: '#121212',
   body: (s) => {
     s.ball(2.35, { color: '#d9ae45', top: '#6d2f6c', pos: [0, 1.17, 0], shade: 0.12 });
     s.cyl(0.5, 0.3, 0.0, 5, { color: '#b38d36', pos: [0, -0.1, 0] });
     s.cyl(0.4, 0.22, 0.4, 6, { color: '#5a2a5a', pos: [0, 2.42, 0] });
-    // Manteau de fanes : col de fourrure verte posé sur les « épaules ».
-    s.cyl(0.32, 1.85, 2.4, 10, { color: '#2f5e22', top: '#4f8a34', pos: [-0.15, 1.9, 0], scale: [0.95, 1, 1] });
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      if (Math.cos(a) > 0.6) continue; // dégagé devant le visage
-      s.cyl(0.3 + (i % 3) * 0.08, 0.0, 0.26, 4, { color: '#3d7a2b', top: '#6aa84a', pos: [Math.cos(a) * 1.0 - 0.15, 2.14, Math.sin(a) * 1.05], rot: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5] });
-    }
-    chain(s, 0, 1.17, 1.18, 0.45, 0.7, 0.16);
+    // Manteau de fanes : col de fourrure verte posé sur le haut de la boule.
+    collar(s, 1.17, 1.175, 1.94);
+    necklace(s, 0.13, (u) => {
+      const y = 1.3 - (1 - u * u) * 0.46;
+      const r = ballAt(1.175, 1.17)(y) + 0.05;
+      return [r * Math.cos(u * 1.65), y, r * Math.sin(u * 1.65)];
+    });
     face(s, { x: 1.175, y: 1.42, spread: 0.26, size: 2.3, brow: 'colere', mouth: 'rictus', shades: true, toothpick: true, skinDark: '#2a1530' });
   },
   // Chevalières en or.
