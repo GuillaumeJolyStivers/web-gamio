@@ -10,6 +10,7 @@ import { CITE_A, buildCiteEnemyA } from './cite/enemiesA';
 import { buildCiteEnemyB } from './cite/enemiesB';
 import { CITE_BOSSES, buildCiteBoss } from './cite/bosses';
 import { PUITS_BOSSES, buildPuitsBoss } from './puits/bosses';
+import { buildHost } from './hosts';
 
 // Modèles low-poly des ennemis, façon PS1 : textures en gros pixels par zone,
 // silhouettes articulées (humanoïdes, araignées, drones, créatures), sommets calés.
@@ -1324,7 +1325,9 @@ function buildBaseModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossMode
     const glass = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false });
     extra.push(glass);
     muzzle.position.set(0, 3, 1.4);
-    if (PUITS_BOSSES.has(model)) {
+    if (buildHost(model, kit)) {
+      // hôte redessiné (v3.2.3, hosts.ts)
+    } else if (PUITS_BOSSES.has(model)) {
       buildPuitsBoss(model, kit);
     } else if (CITE_BOSSES.has(model)) {
       buildCiteBoss(model, kit);
