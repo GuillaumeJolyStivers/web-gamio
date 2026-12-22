@@ -959,7 +959,7 @@ blobs violet sombre, sans silhouette ni point focal), propositions, choix « ore
 - [x] Zones de touche ajustées (tympan de l'Auditeur, tête de Sand à 6,7 m) ; corps vaincu de Sand éteint.
 - [ ] Bonus proposés, non faits : couleur par phase (Sand du violet au rouge-blanc).
 
-### v3.2.3 — Chara-design de tous les hôtes
+### v3.2.3 — Chara-design de tous les hôtes · *en ligne*
 Demande de l'utilisateur : analyser les 25 boss comme l'Auditeur et Sand. Planches par zone (4 angles + arène) :
 beaucoup disparaissaient dans leur arène (corps noirs, une seule lueur).
 - [x] Socle commun de lisibilité sur tous les hôtes (contour, lueur qui respire, relève, métal plafonné).
