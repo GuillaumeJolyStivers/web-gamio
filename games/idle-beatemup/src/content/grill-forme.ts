@@ -3,7 +3,7 @@
 // Lustre : mat (farine), satiné (croûte, os), brillant (jus, graisse, peau laquée).
 
 import {
-  colonne, fois, melange, nappe, puissance, rgb, ruban, table, tube, lisse, pastille,
+  colonne, fois, melange, nappe, puissance, rgb, ruban, table, tube as tubeBrut, lisse, pastille,
   type Anneau, type RGB, type Surface,
 } from '../render/hero-forme';
 import type { Shape, V3 } from '../render/lowpoly';
@@ -12,15 +12,60 @@ import { profilTable } from './forme-corps';
 import { seg as fin } from '../render/matiere';
 import type { EnemyDef } from './types';
 
-export { fois, melange, rgb, tube, nappe, ruban, pastille, lisse, type RGB, type V3, type Surface };
+export { fois, melange, rgb, nappe, ruban, pastille, lisse, type RGB, type V3, type Surface };
+
+/** Tube allégé (budget de triangles, mode bas compris). */
+export const tube: typeof tubeBrut = (s, pts, rayon, segLong, segTour, teinte, o) =>
+  tubeBrut(s, pts, rayon, fin(Math.ceil(segLong * 0.7), 3), fin(Math.ceil(segTour * 0.7), 4), teinte, o);
+
+/** Petite boule ou ellipsoïde très économe (grains, maillons, têtes d'os). `d` = diamètres. */
+export function bille(s: Shape, c: V3, d: V3, color: string, lustre = 0.4, n = 7): void {
+  const k = rgb(color);
+  const lats = [-1, -0.62, 0.05, 0.68, 1];
+  nappe(
+    s, fin(n, 5), lats.length,
+    (i, j) => {
+      const a = (i / fin(n, 5)) * Math.PI * 2;
+      const r = Math.sqrt(Math.max(0, 1 - lats[j] ** 2));
+      return [c[0] + (Math.cos(a) * r * d[0]) / 2, c[1] + (lats[j] * d[1]) / 2, c[2] + (Math.sin(a) * r * d[2]) / 2];
+    },
+    (_p, _i, j) => fois(k, 0.72 + 0.11 * j),
+    { boucle: true, lustre, dedans: () => c },
+  );
+}
+
+/** Chaîne en or légère, au même endroit que celle de l'atelier. */
+export function chaine(s: Shape, b: Body, plat: boolean): void {
+  const cy = b.y0 + b.h * 0.42;
+  const size = 0.042 * (b.w + 0.4);
+  const at = (u: number): V3 => {
+    const y = cy - (1 - u * u) * b.h * 0.12;
+    const out = 0.02 + size * 0.2;
+    if (plat) return [b.front(y) + out, y, u * b.half(y) * 0.86];
+    const a = u * 1.75;
+    return [(b.front(y) + out) * Math.cos(a), y, (b.half(y) + out) * Math.sin(a)];
+  };
+  let prev = at(-1);
+  let run = 0;
+  let i = 0;
+  for (let k = 0; k <= 160; k++) {
+    const p = at(-1 + k / 80);
+    run += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
+    prev = p;
+    if (k && run < size * 0.9) continue;
+    run = 0;
+    const g = i++ % 2 === 0 ? 1.15 : 0.8;
+    bille(s, p, [size * g, size * g, size * g], '#e8b840', 0.85, 6);
+  }
+}
 
 export const IVOIRE = '#efe4c8';
 export const GRAS = '#f2dcae';
 export const GRIL = '#2e1208';
 
-/** Bruit fixe, doux, entre -1 et 1. */
+/** Bruit fixe, doux, entre -1 et 1 (fréquences basses : pas de rayures entre sommets). */
 export const bruit = (a: number, b: number, c = 0): number =>
-  Math.sin(a * 12.7 + b * 5.3 + c * 3.1) * 0.5 + Math.sin(a * 4.1 - b * 17.9 + c * 9.7) * 0.3 + Math.sin(a * 29 + b * 23 - c * 13) * 0.2;
+  Math.sin(a * 3.1 + b * 1.7 + c * 2.3) * 0.45 + Math.sin(a * 1.9 - b * 4.3 + c * 3.7) * 0.35 + Math.sin(a * 5.3 + b * 2.9 - c * 4.1) * 0.2;
 
 export interface Teint {
   /** Couleur du bas et du haut. */
@@ -61,8 +106,8 @@ export function bloc(s: Shape, o: OptsBloc): Bloc {
   const y0 = t[0][0];
   const y1 = t[t.length - 1][0];
   const n = o.n ?? 2.6;
-  const seg = fin(o.seg ?? 26, 10);
-  const rangs = fin(o.rangs ?? 14, 6);
+  const seg = fin((o.seg ?? 26) * 0.7, 10);
+  const rangs = fin((o.rangs ?? 14) * 0.66, 6);
   const bosse = o.bosse ?? (() => 1);
   const at = (y: number) => {
     const [rx, rz, cx, cz] = table(t, Math.min(y1, Math.max(y0, y)));
@@ -128,7 +173,7 @@ export function bloc(s: Shape, o: OptsBloc): Bloc {
 /** Trait posé sur la face avant, effilé aux deux bouts : marque de gril, veine, incision. */
 export function trait(s: Shape, surf: Surface, pts: [number, number][], large: number, color: string, lustre = 0.3, ecart = 0.006): void {
   const c = rgb(color);
-  ruban(s, surf, pts, (t) => large * (0.15 + 0.85 * Math.sin(Math.PI * Math.min(0.94, Math.max(0.06, t)))), ecart, c, { lustre, pas: 6 });
+  ruban(s, surf, pts, (t) => large * (0.15 + 0.85 * Math.sin(Math.PI * Math.min(0.94, Math.max(0.06, t)))), ecart, c, { lustre, pas: fin(4, 3) });
 }
 
 /** Marque de gril : barre carbonisée aux bords roussis, au centre (z, y). */
@@ -155,7 +200,7 @@ export function persille(s: Shape, surf: Surface, z0: number, y0: number, z1: nu
 export function cordon(s: Shape, pts: V3[], rayon: (t: number) => number, color = GRAS, roussi = '#c8843a', seg = 18, ferme = false): void {
   const a = rgb(color);
   const b = rgb(roussi);
-  tube(s, pts, (t) => [rayon(t), rayon(t) * 0.8], seg, 8, (p) => melange(a, b, lisse(0.2, 0.9, bruit(p[1] * 1.7, p[2] * 2.1, p[0]) + 0.15)), { lustre: 0.55, ferme, plat: [0, 0, 1] });
+  tube(s, pts, (t) => [rayon(t), rayon(t) * 0.8], seg, 7, (p) => melange(a, b, lisse(0.2, 0.9, bruit(p[1] * 1.7, p[2] * 2.1, p[0]) + 0.15)), { lustre: 0.55, ferme, plat: [0, 0, 1] });
 }
 
 /** Os : fût galbé et tête à deux bosses au bout libre. */
@@ -165,7 +210,7 @@ export function os(s: Shape, pts: V3[], r: number, tete = true): void {
   tube(s, pts, (t) => {
     const k = r * (0.82 + 0.45 * t ** 3 + 0.3 * (1 - t) ** 3);
     return [k, k * 0.85];
-  }, 8, 8, (p, _i, j) => melange(creux, clair, lisse(0, 4, j) + bruit(p[1] * 2, p[2] * 3) * 0.1), { lustre: 0.5 });
+  }, 7, 8, (p, _i, j) => melange(creux, clair, lisse(0, 4, j) + bruit(p[1] * 2, p[2] * 3) * 0.1), { lustre: 0.5 });
   if (!tete) return;
   const a = pts[pts.length - 2];
   const b = pts[pts.length - 1];
@@ -173,11 +218,9 @@ export function os(s: Shape, pts: V3[], r: number, tete = true): void {
   const l = Math.hypot(d[0], d[1], d[2]) || 1;
   // Perpendiculaire au fût, dans le plan vu de face.
   const p = [0, -d[2] / l, d[1] / l];
-  const n = s.taille;
   for (const k of [-1, 1]) {
-    s.ball(r * 2.3, { color: '#e6d6b0', top: '#fbf4e0', pos: [b[0] + (d[0] / l) * r * 0.3, b[1] + (d[1] / l) * r * 0.3 + p[1] * k * r * 0.85, b[2] + (d[2] / l) * r * 0.3 + p[2] * k * r * 0.85], shade: 0.15 });
+    bille(s, [b[0] + (d[0] / l) * r * 0.3, b[1] + (d[1] / l) * r * 0.3 + p[1] * k * r * 0.85, b[2] + (d[2] / l) * r * 0.3 + p[2] * k * r * 0.85], [r * 2.3, r * 2.3, r * 2.3], '#efe2c0', 0.5, 6);
   }
-  s.lustrer(0.5, n);
 }
 
 /** Papillote de papier blanc à franges au bout d'un os, axe `dir`. */
@@ -191,7 +234,7 @@ export function papillote(s: Shape, p: V3, dir: V3, r: number, h: number): void 
   const a2: V3 = [u[1] * a1[2] - u[2] * a1[1], u[2] * a1[0] - u[0] * a1[2], u[0] * a1[1] - u[1] * a1[0]];
   const blanc = rgb('#e9e2d0');
   const ombre = rgb('#b9ab92');
-  const seg = 16;
+  const seg = fin(10, 8);
   nappe(
     s, seg, 4,
     (i, j) => {
@@ -203,12 +246,12 @@ export function papillote(s: Shape, p: V3, dir: V3, r: number, h: number): void 
       return [0, 1, 2].map((d) => p[d] + u[d] * y + (a1[d] * c + a2[d] * sn) * k) as V3;
     },
     (_p, i, j) => melange(ombre, blanc, (j / 3) * 0.8 + (i % 2 ? 0.35 : 0)),
-    { boucle: true, double: true, lustre: 0.1, dedans: (q) => [p[0], q[1], p[2]] },
+    { boucle: true, lustre: 0.1, dedans: (q) => [p[0], q[1], p[2]] },
   );
 }
 
 /** Tour de ficelle autour d'un bloc, à la hauteur y (penché de `pente`). */
-export function ficelle(s: Shape, b: Bloc, y: number, r: number, pente = 0, seg = 20): void {
+export function ficelle(s: Shape, b: Bloc, y: number, r: number, pente = 0, seg = 18): void {
   const pts: V3[] = [];
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;

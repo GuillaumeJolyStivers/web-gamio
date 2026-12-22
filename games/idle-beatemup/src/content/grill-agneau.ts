@@ -3,7 +3,7 @@
 
 import {
   bloc, cordon, feuille, ficelle, gril, os, papillote, perles, persille, trait, viande,
-  lisse, melange, rgb, bruit, fois, tube, type V3,
+  lisse, melange, rgb, bruit, fois, tube, type V3, bille, chaine,
 } from './grill-forme';
 import type { Shape } from '../render/lowpoly';
 
@@ -81,7 +81,7 @@ export const AGNEAU = {
       profil: [[0, 0.05, 0.05], [0.06, 0.09, 0.09], [0.3, 0.085, 0.085], [0.6, 0.09, 0.09], [0.92, 0.09, 0.09], [1.12, 0.075, 0.075], [1.3, 0.03, 0.03]],
       n: 2, seg: 16, rangs: 14, lustre: 0.2,
       bosse: (a, y) => 1 + 0.08 * Math.sin(a * 6 + y * 4) + 0.04 * Math.sin(y * 23),
-      teint: (p, a) => melange(rgb('#57432a'), rgb('#9a8458'), 0.5 + 0.5 * Math.sin(a * 6 + p[1] * 4) * 0.8),
+      teint: (p, a) => melange(rgb('#6e5636'), rgb('#bca276'), 0.5 + 0.5 * Math.sin(a * 6 + p[1] * 4) * 0.8 + 0.3 * lisse(0.55, 0.75, p[1]) * (1 - lisse(0.9, 1.05, p[1]))),
     });
     const aiguille = (y: number, z: number, x: number, up: number) => {
       feuille(s, [0, y, z * 0.06], [x, y + up, z], 0.032, '#31592b', '#82b25e', 0.35, 4);
@@ -98,19 +98,20 @@ export const AGNEAU = {
     }
     for (const [x, z] of [[0, 0], [-0.04, 0.07], [0.02, -0.07]]) feuille(s, [0, 1.24, 0], [x, 1.52, z], 0.032, '#3f6b36', '#9ac870', 0.4, 4);
     // Petites fleurs mauves.
-    for (const [y, z] of [[1.1, 0.14], [0.3, -0.13]]) s.ball(0.07, { color: '#8a78c0', top: '#c8b8f0', pos: [0.05, y, z], shade: 0 });
+    for (const [y, z] of [[1.1, 0.14], [0.3, -0.13]]) bille(s, [0.05, y, z], [0.07, 0.07, 0.07], '#a896dc', 0.3);
   }),
   costaud: viande({
     profil: GIGOT,
     id: 'gigot', name: 'Gigot', role: 'costaud', family: 'agneau', matter: V,
-    kind: 'bean', w: 1.15, h: 1.6, color: '#94462e', top: '#bc684a', acc: [['chaine', '#e2b33c']],
+    kind: 'bean', w: 1.15, h: 1.6, color: '#94462e', top: '#bc684a', acc: [],
     face: { mouth: 'dents' },
     limb: '#5a2a1e', skin: '#9a4a32', flesh: '#e0a090', juice: SAUCE, stain: 6, hp: 7,
-  }, (s) => {
+  }, (s, corps) => {
+    chaine(s, corps, false);
     // Gros en bas, resserré en manche, doré et piqué d'ail.
     const b = bloc(s, {
       profil: GIGOT,
-      n: 2.1, seg: 34, rangs: 18, bosse: (a, y) => 1 + 0.02 * Math.sin(a * 3 + y * 7),
+      n: 2.1, seg: 28, rangs: 14, bosse: (a, y) => 1 + 0.02 * Math.sin(a * 3 + y * 7),
       teint: { bas: '#7c3520', haut: '#c87448', croute: '#6a2c12', grain: 0.14 },
     });
     // Couche de gras doré sur l'arrière et le flanc.
@@ -120,12 +121,12 @@ export const AGNEAU = {
     gril(s, b.surf, 0.0, 1.27, 0.46, 0.4, 0.055);
     for (const [z, y] of [[-0.34, 0.28], [0.27, 0.42], [-0.4, 0.75], [0.4, 0.95], [-0.28, 1.18]]) {
       const p = b.surf(z, y, 0);
-      s.ball(0.085, { color: '#e8cf9a', top: '#fff0cc', pos: p, scale: [0.6, 1.15, 0.8], shade: 0.2 });
+      bille(s, p, [0.05, 0.1, 0.068], '#f4e0b0');
       trait(s, b.surf, [[z - 0.07, y - 0.06], [z, y - 0.085], [z + 0.07, y - 0.055]], 0.025, '#4a1808', 0.3, 0.008);
     }
     os(s, [[-0.04, 1.45, 0], [-0.05, 1.7, 0.04], [-0.05, 1.9, 0.08], [-0.05, 2.04, 0.1]], 0.09);
     papillote(s, [-0.05, 1.72, 0.045], [0, 1, 0.2], 0.14, 0.17);
-    brin(s, b.autour(-1.15, 0.9, 0.02), b.autour(-1.3, 1.3, 0.05), 7, 0.13);
+    brin(s, b.autour(-1.15, 0.9, 0.02), b.autour(-1.3, 1.3, 0.05), 4, 0.15);
     perles(s, b.surf, [[-0.42, 0.55, 0.035], [0.36, 0.72, 0.03]], '#c06a22');
   }),
   soutien: viande({
@@ -135,11 +136,12 @@ export const AGNEAU = {
     offhand: (s) => {
       // La palissade : quatre côtes dressées, liées d'un tour de ficelle.
       for (const z of [-0.22, -0.07, 0.08, 0.23]) {
-        os(s, [[0.14, -0.32, z], [0.17, 0.0, z * 1.02], [0.17, 0.25, z * 1.06], [0.13, 0.44, z * 1.1]], 0.04);
+        os(s, [[0.14, -0.32, z], [0.17, 0.08, z * 1.03], [0.13, 0.44, z * 1.1]], 0.045, false);
+        bille(s, [0.13, 0.45, z * 1.1], [0.1, 0.09, 0.1], '#efe2c0', 0.5, 6);
       }
       bloc(s, {
         profil: [[-0.4, 0.04, 0.24, 0.13], [-0.32, 0.08, 0.3, 0.13], [-0.2, 0.08, 0.3, 0.14], [-0.14, 0.04, 0.26, 0.15]],
-        n: 3, seg: 16, rangs: 6, teint: { bas: '#7c3520', haut: '#c87448' },
+        n: 3, seg: 14, rangs: 5, teint: { bas: '#7c3520', haut: '#c87448' },
       });
       for (const y of [0.12, 0.17]) tube(s, [[0.215, y, -0.28], [0.23, y + 0.015, 0], [0.215, y, 0.29]], () => [0.014, 0.014], 8, 4, rgb('#e6d3a8'), { lustre: 0.15 });
     },
@@ -147,7 +149,7 @@ export const AGNEAU = {
   }, (s) => {
     const b = bloc(s, {
       profil: [[0, 0.1, 0.26], [0.08, 0.195, 0.4], [0.3, 0.206, 0.44], [0.55, 0.206, 0.44], [0.7, 0.18, 0.39], [0.8, 0.08, 0.22]],
-      n: 3, seg: 30, rangs: 14, bosse: (a, y) => 1 + 0.02 * Math.sin(a * 9) * lisse(0.4, 0.6, y),
+      n: 3, seg: 24, rangs: 11, bosse: (a, y) => 1 + 0.02 * Math.sin(a * 9) * lisse(0.4, 0.6, y),
       teint: (p, a) => {
         const gras = lisse(0.62, 0.68, p[1] + 0.02 * Math.sin(a * 7));
         const c = melange(melange(rgb('#8c3a26'), rgb('#c86a50'), p[1] / 0.62), rgb('#e8c890'), gras);
@@ -155,7 +157,7 @@ export const AGNEAU = {
       },
     });
     for (const z of [-0.26, -0.085, 0.09, 0.265]) {
-      os(s, [[-0.11, 0.55, z], [-0.14, 0.86, z * 1.06], [-0.11, 1.06, z * 1.12], [-0.03, 1.19, z * 1.16]], 0.036);
+      os(s, [[-0.11, 0.55, z], [-0.13, 0.93, z * 1.09], [-0.03, 1.19, z * 1.16]], 0.038);
     }
     for (const z of [-0.14, 0.02, 0.18]) trait(s, b.surf, [[z - 0.07, 0.66], [z, 0.72], [z + 0.06, 0.765]], 0.016, '#a8702c', 0.3, 0.008);
     gril(s, b.surf, 0.0, 0.13, 0.6, 0.3, 0.05);
@@ -171,42 +173,43 @@ export const AGNEAU = {
     limb: '#5a2a1e', skin: '#9a4a32', flesh: '#e0a090', juice: SAUCE, scale: 1.2, hp: 14,
   }, (s) => {
     // Neuf côtes en couronne, noix dorées dehors, farce au centre.
-    const R = 0.93;
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2 + Math.PI / 11;
+    const R = 0.9;
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + Math.PI / 9;
       const cy = 1.2 + Math.cos(a) * R;
       const cz = Math.sin(a) * R;
       const u: V3 = [0, Math.cos(a), Math.sin(a)];
       const t: V3 = [0, -Math.sin(a), Math.cos(a)];
       const at = (ru: number, rt: number, x: number): V3 => [x, cy + u[1] * ru + t[1] * rt, cz + u[2] * ru + t[2] * rt];
-      // La noix de chaque côte.
+      // La noix de chaque côte, sa coiffe de gras sur le dehors.
+      cordon(s, [at(0.14, -0.23, 0.17), at(0.31, -0.11, 0.21), at(0.35, 0, 0.22), at(0.31, 0.11, 0.21), at(0.14, 0.23, 0.17)], (k) => 0.012 + 0.04 * Math.sin(Math.PI * k), undefined, undefined, 10);
       tube(s, [at(-0.2, 0, -0.02), at(0.02, 0, 0.02), at(0.3, 0, -0.02)], (k) => {
-        const r = 0.14 + 0.19 * Math.sin(Math.PI * Math.min(0.93, k * 0.85 + 0.08));
-        return [r, r * 0.8];
+        const r = 0.13 + 0.17 * Math.sin(Math.PI * Math.min(0.93, k * 0.85 + 0.08));
+        return [r * 1.08, r * 0.95];
       }, 7, 12, (p) => {
         const d = Math.hypot(p[1] - 1.2, p[2]);
         const c = melange(rgb('#a84e34'), rgb('#6a2a14'), lisse(0.85, 1.32, d));
         return fois(c, 1 + bruit(p[1] * 2, p[2] * 2) * 0.14);
       }, { lustre: 0.45, plat: t });
-      trait(s, (z, y) => at(y, z, 0.29 - Math.abs(z) * 0.25), [[-0.17, -0.04], [0, 0.04], [0.17, 0.12]], 0.07, '#2e1208', 0.4, 0);
-      // Filet de gras entre deux noix.
-      const b = a + Math.PI / 11;
-      cordon(s, [[0.08, 1.2 + Math.cos(b) * 0.72, Math.sin(b) * 0.72], [0.07, 1.2 + Math.cos(b) * 1.04, Math.sin(b) * 1.04]], () => 0.035, undefined, undefined, 4);
+      for (const q of [-0.07, 0.09]) trait(s, (z, y) => at(y, z, 0.33 - Math.abs(z) * 0.3), [[-0.13, q - 0.07], [0, q], [0.13, q + 0.07]], 0.045, '#2e1208', 0.4, 0);
       // Os manchonné, évasé vers l'arrière, avec sa papillote.
-      os(s, [at(0.15, 0, -0.1), at(0.5, 0, -0.13), at(0.72, 0, -0.08), at(0.86, 0, 0)], 0.066);
-      papillote(s, at(0.66, 0, -0.09), [0.15, u[1], u[2]], 0.1, 0.13);
+      // En bas, des moignons : les jambes restent lisibles.
+      const court = u[1] < -0.55;
+      const l = court ? 0.62 : u[1] > 0.3 ? 1.12 : 1;
+      os(s, [at(0.15, 0, -0.1), at(0.5 * l, 0, -0.13), at(0.72 * l, 0, -0.08), at(0.86 * l, 0, 0)], 0.066);
+      if (!court) papillote(s, at(0.66 * l, 0, -0.09), [0.15, u[1], u[2]], 0.1, 0.13);
     }
     // Farce centrale, bombée jusqu'à la face, et son cerclage de ficelle.
     const farce = bloc(s, {
       profil: [[0.42, 0.14, 0.2], [0.62, 0.27, 0.6], [0.95, 0.293, 0.76], [1.45, 0.293, 0.78], [1.8, 0.27, 0.62], [1.98, 0.12, 0.22]],
-      n: 2.8, seg: 34, rangs: 14, bosse: (a, y) => 1 + 0.015 * Math.sin(a * 12 + y * 9), lustre: 0.3,
+      n: 2.8, seg: 28, rangs: 12, bosse: (a, y) => 1 + 0.015 * Math.sin(a * 12 + y * 9), lustre: 0.3,
       teint: { bas: '#8a4a20', haut: '#cc8a44', croute: '#6a3214', grain: 0.18 },
     });
     for (const [z, y, c] of [[-0.5, 0.82, '#3f6b30'], [0.46, 0.78, '#a82c1c'], [-0.62, 1.55, '#a82c1c'], [0.6, 1.62, '#3f6b30'], [0.1, 0.68, '#e8c070'], [-0.2, 1.86, '#e8c070']] as const) {
-      s.ball(0.1, { color: c, pos: farce.surf(z, y, 0), scale: [0.6, 1, 1], shade: 0.15 });
+      bille(s, farce.surf(z, y, 0), [0.06, 0.1, 0.1], c);
     }
-    brin(s, [0.28, 0.66, -0.3], [0.26, 0.9, -0.74], 8, 0.14);
-    brin(s, [0.28, 0.66, 0.3], [0.26, 0.9, 0.74], 8, 0.14);
+    brin(s, [0.28, 0.66, -0.3], [0.26, 0.9, -0.74], 5, 0.17);
+    brin(s, [0.28, 0.66, 0.3], [0.26, 0.9, 0.74], 5, 0.17);
   }),
 };
 

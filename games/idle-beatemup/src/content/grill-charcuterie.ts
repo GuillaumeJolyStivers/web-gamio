@@ -4,7 +4,7 @@
 import { rim } from './kit';
 import {
   bloc, cordon, ficelle, fut, gril, perles, trait, viande, pastille,
-  lisse, melange, rgb, bruit, fois, tube, type Bloc, type RGB, type V3,
+  lisse, melange, rgb, bruit, fois, tube, type Bloc, type RGB, type V3, bille, chaine,
 } from './grill-forme';
 import type { Shape } from '../render/lowpoly';
 
@@ -122,7 +122,7 @@ export const CHARCUTERIE = {
   }, (s) => {
     const b = bloc(s, {
       profil: BOUDIN,
-      n: 2, seg: 26, rangs: 16, teint: boyau('#22090e', '#5c232c', '#140408', 0.14), lustre: 0.86,
+      n: 2, seg: 26, rangs: 16, teint: boyau('#3a0f18', '#8a3442', '#22060c', 0.14), lustre: 0.86,
     });
     noeud(s, -0.005, -1, 0.068, '#2a0e12', '#4a1c22');
     noeud(s, 0.955, 1, 0.068, '#3a161c', '#6a2a32');
@@ -133,16 +133,17 @@ export const CHARCUTERIE = {
   costaud: viande({
     profil: ANDOUILLE,
     id: 'andouillette', name: 'Andouillette', role: 'costaud', family: 'charcuterie', matter: V,
-    kind: 'long', w: 0.85, h: 1.55, color: '#c09468', top: '#e8c498', acc: [['chaine', '#e2b33c']],
+    kind: 'long', w: 0.85, h: 1.55, color: '#c09468', top: '#e8c498', acc: [],
     face: { mouth: 'dents' },
     limb: '#6a4a2a', skin: '#c9a07a', flesh: '#e8d0b0', juice: '#c9a07a', stain: 6, hp: 7,
-  }, (s) => {
+  }, (s, corps) => {
+    chaine(s, corps, false);
     // Boyau fripé et bosselé, doré au gril, ficelé serré aux deux bouts.
     const plis = (a: number, y: number) =>
       1 + (0.035 * Math.sin(y * 17 + Math.sin(a * 2) * 2) + 0.022 * Math.sin(a * 7 + y * 9)) * (1 - 0.8 * lisse(0.5, 0.62, y) * (1 - lisse(1.15, 1.3, y)) * lisse(0.6, 0.9, Math.cos(a)));
     const b = bloc(s, {
       profil: ANDOUILLE,
-      n: 2, seg: 36, rangs: 28, bosse: plis, teint: boyau('#a8743e', '#f0cc96', '#a05a20', 0.12), lustre: 0.6,
+      n: 2, seg: 30, rangs: 24, bosse: plis, teint: boyau('#a8743e', '#f0cc96', '#a05a20', 0.12), lustre: 0.6,
     });
     for (const y of [0.165, 1.455]) {
       ficelle(s, b, y, 0.022, 0.012, 24);
@@ -160,12 +161,12 @@ export const CHARCUTERIE = {
     kind: 'disc', w: 0.95, h: 0.95, d: 0.25, color: '#a84434', top: '#8a3020', acc: [['beret', '#2b2b2b']],
     face: { x: 0.25, brow: 'blase', mouth: 'moue' },
     offhand: (s) => {
-      spirale(s, 0.13, 0.05, 0.29, 0.07, 0.03, 2.2, 34);
+      spirale(s, 0.13, 0.05, 0.29, 0.07, 0.03, 2.2, 28);
       tube(s, [[0.14, -0.3, -0.24], [0.16, 0.4, 0.26]], () => [0.016, 0.016], 4, 5, rgb('#d8b884'), { lustre: 0.3 });
     },
     limb: '#5a2a1e', skin: '#c46a5a', flesh: '#e8b0a0', juice: SAUCE, hp: 4,
   }, (s) => {
-    spirale(s, 0.0, 0.475, 0.405, 0.088, 0.05, 2.45, 72);
+    spirale(s, 0.0, 0.475, 0.405, 0.088, 0.05, 2.45, 58);
     // Cœur de la spirale : un bout rond qui porte la frimousse.
     bloc(s, {
       profil: [[0.33, 0.04, 0.05, 0.1], [0.4, 0.13, 0.17, 0.1], [0.55, 0.14, 0.2, 0.1], [0.68, 0.125, 0.16, 0.1], [0.74, 0.04, 0.05, 0.1]],
@@ -174,7 +175,7 @@ export const CHARCUTERIE = {
     // Deux piques en bois croisées, aux bouts visibles.
     for (const k of [-1, 1]) {
       tube(s, [[-0.02, 0.0, -k * 0.34], [-0.02, 0.95, k * 0.34]], () => [0.018, 0.018], 4, 5, rgb('#d8b884'), { lustre: 0.3 });
-      s.ball(0.06, { color: '#c89858', pos: [-0.02, 0.96, k * 0.347], shade: 0 });
+      bille(s, [-0.02, 0.96, k * 0.347], [0.06, 0.06, 0.06], '#c89858', 0.3);
     }
   }),
   caid: viande({
@@ -187,17 +188,17 @@ export const CHARCUTERIE = {
     // Saucisson sec : peau ridée couverte de fleur blanche, filet de ficelle.
     const chair = rgb('#7c2a22');
     const sombre = rgb('#4e1812');
-    const fleur = rgb('#e6dccc');
+    const fleur = rgb('#d8cdbc');
     const b = bloc(s, {
       profil: SEC,
       n: 2, seg: 44, rangs: 34, lustre: 0.18,
       bosse: (a, y) => 1 + 0.014 * Math.sin(y * 29 + a * 3) + 0.012 * Math.sin(a * 11 - y * 7) - 0.03 * Math.exp(-((Math.sin(y * Math.PI / 0.42) * 4) ** 2)),
       teint: (p, a, v) => {
-        const n = bruit(a * 2.3, p[1] * 6, p[2] * 5);
+        const n = bruit(Math.sin(a * 2) * 1.6 + p[2] * 3, p[1] * 4.3 + Math.sin(a * 5) * 0.8, p[0] * 4);
         const c = melange(sombre, chair, 0.5 + bruit(a, p[1] * 2) * 0.8 + v * 0.3);
         // La fleur, plus dense aux bouts et dans le dos, épargne le visage.
         const visage = lisse(0.55, 0.85, Math.cos(a)) * lisse(1.1, 1.3, p[1]) * (1 - lisse(1.8, 1.95, p[1]));
-        const f = lisse(0.02, 0.5, n + Math.abs(v - 0.5) * 0.7 - 0.15) * (1 - visage * 0.85);
+        const f = lisse(0.0, 0.55, n * 0.6 + Math.abs(v - 0.5) * 0.9 - 0.2) * (1 - visage * 0.85);
         return melange(c, fleur, f * 0.85);
       },
     });

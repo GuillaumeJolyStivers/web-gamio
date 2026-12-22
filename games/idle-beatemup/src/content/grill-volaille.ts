@@ -3,7 +3,7 @@
 
 import {
   bloc, cordon, feuille, ficelle, fut, os, papillote, perles, trait, viande, pastille,
-  lisse, melange, rgb, bruit, fois, tube, type Bloc, type RGB, type V3,
+  lisse, melange, rgb, bruit, fois, tube, type Bloc, type RGB, type V3, bille, chaine,
 } from './grill-forme';
 import type { Shape } from '../render/lowpoly';
 
@@ -115,25 +115,26 @@ export const VOLAILLE = {
     trait(s, b.surf, [[-0.2, 0.25], [-0.03, 0.3], [0.17, 0.34]], 0.035, '#4e1c06', 0.6);
     perles(s, b.surf, [[-0.19, 0.42, 0.03], [0.2, 0.3, 0.026], [0.1, 0.22, 0.018], [0.21, 0.6, 0.018]], '#e8a832');
     // Grains de gros sel et brin de thym.
-    for (const [z, y] of [[-0.1, 0.33], [0.08, 0.28], [0.02, 0.8], [-0.14, 0.72]]) s.ball(0.028, { color: '#f4eedc', pos: b.surf(z, y, 0.006), shade: 0 });
+    for (const [z, y] of [[-0.1, 0.33], [0.08, 0.28], [0.02, 0.8], [-0.14, 0.72]]) bille(s, b.surf(z, y, 0.006), [0.026, 0.026, 0.026], '#e8e0cc', 0.7, 5);
   }),
   costaud: viande({
     profil: POULET,
     id: 'poulet-roti', name: 'Poulet rôti', role: 'costaud', family: 'volaille', matter: V,
-    kind: 'ball', w: 1.35, h: 1.1, color: '#b0601a', top: '#e09c40', acc: [['chaine', '#e2b33c']],
+    kind: 'ball', w: 1.35, h: 1.1, color: '#b0601a', top: '#e09c40', acc: [],
     face: { mouth: 'dents' },
     limb: '#6a3a1a', skin: '#b86a2a', flesh: '#f0d8c0', juice: '#c98a3a', stain: 6, hp: 7,
-  }, (s) => {
+  }, (s, corps) => {
+    chaine(s, corps, false);
     const b = bloc(s, {
       profil: POULET,
-      n: 2, seg: 36, rangs: 18, teint: peau('#96480c', '#f0a840', '#742c06'), lustre: 0.65,
+      n: 2, seg: 30, rangs: 14, teint: peau('#96480c', '#f0a840', '#742c06'), lustre: 0.65,
       bosse: (a, y) => 1 - 0.035 * Math.exp(-((Math.sin(a / 2) * 6) ** 2)) * lisse(0.8, 0.95, y),
     });
     for (const k of [-1, 1] as const) {
       cuisse(s, [-0.1, 0.55, k * 0.5], [-0.14, 1.45, k * 0.7], 0.24, '#a04c0c', '#e89c38', true);
       aileron(s, [b.autour(k * 1.45, 0.7, -0.04), b.autour(k * 1.5, 0.45, 0.07), b.autour(k * 1.05, 0.26, 0.05), b.autour(k * 0.85, 0.3, 0.02)], 0.14, '#a8540e', '#eaa440');
     }
-    ficelle(s, b, 0.24, 0.018, 0.02, 30);
+    ficelle(s, b, 0.24, 0.018, 0.02, 22);
     cloques(s, b, [[-0.3, 0.14, 0.07], [0.2, 0.1, 0.05], [0.4, 0.34, 0.05], [-0.44, 0.45, 0.045], [0.42, 0.86, 0.05], [-0.3, 0.96, 0.055]], '#b05a10');
     trait(s, b.surf, [[-0.3, 0.33], [0, 0.29], [0.3, 0.33]], 0.04, '#742c06', 0.55);
     for (const k of [-1, 1]) {
@@ -154,7 +155,7 @@ export const VOLAILLE = {
         return [k, k];
       }, 4, 18, (p) => melange(c, d, 0.5 + bruit(p[1] * 9, p[2] * 9) * 0.7), { lustre: 0.6, plat: [0, 0, 1] });
       for (const [y, z, r] of [[0.05, 0, 0.11], [0.2, 0.14, 0.08], [-0.12, -0.13, 0.09], [-0.1, 0.17, 0.06], [0.18, -0.16, 0.07]]) {
-        s.ball(r, { color: '#c88430', top: '#f6d480', pos: [0.17, y, z], scale: [0.5, 1, 1], shade: 0.1 });
+        bille(s, [0.17, y, z], [r * 0.5, r, r], '#e8b04c', 0.65);
       }
     },
     limb: '#6a3a1a', skin: '#d99a4a', flesh: '#f0d8a8', juice: '#e8c060', hp: 4,
@@ -164,19 +165,19 @@ export const VOLAILLE = {
     const roux = rgb('#a85a14');
     const b = bloc(s, {
       profil: [[0.0, 0.03, 0.08], [0.06, 0.08, 0.25], [0.2, 0.09, 0.39], [0.42, 0.092, 0.425], [0.64, 0.09, 0.39], [0.79, 0.08, 0.25], [0.86, 0.03, 0.08]],
-      n: 2, seg: 36, rangs: 16, bosse: (a, y) => 1 + 0.05 * Math.sin(y * 31 + Math.sin(a) * 3) * Math.abs(Math.sin(a)), lustre: 0.55,
+      n: 2, seg: 30, rangs: 12, bosse: (a, y) => 1 + 0.05 * Math.sin(y * 31 + Math.sin(a) * 3) * Math.abs(Math.sin(a)), lustre: 0.55,
       teint: (p) => {
         const d = Math.hypot((p[1] - 0.43) / 0.43, p[2] / 0.42);
         return melange(fois(clair, 1 + bruit(p[1] * 6, p[2] * 6) * 0.14), roux, lisse(0.66, 0.98, d));
       },
     });
     const bord: V3[] = [];
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
       const r = 0.4 + (i % 2) * 0.04;
       bord.push([(i % 2 ? 0.045 : -0.035), 0.43 + Math.cos(a) * r, Math.sin(a) * r]);
     }
-    cordon(s, bord, (t) => 0.043 + 0.012 * Math.sin(t * 80), '#dc9a3c', '#8a430c', 44, true);
+    cordon(s, bord, (t) => 0.043 + 0.012 * Math.sin(t * 80), '#dc9a3c', '#8a430c', 32, true);
     cloques(s, b, [[-0.22, 0.2, 0.06], [0.12, 0.13, 0.05], [0.26, 0.3, 0.04], [-0.27, 0.62, 0.045], [0.2, 0.71, 0.05], [-0.06, 0.75, 0.035]], '#e0a848');
     for (const k of [-1, 1]) trait(s, b.surf, [[k * 0.34, 0.18], [k * 0.14, 0.23], [-k * 0.1, 0.3]], 0.022, '#9a5010', 0.5);
   }),
@@ -222,10 +223,12 @@ export const VOLAILLE = {
       feuille(s, [-0.28, 1.9, Math.sin(a) * 0.4], [-0.45, 2.0 + Math.cos(a) * 0.85, Math.sin(a) * 1.25], 0.17, c, '#fff0f8', 0.18, 7);
     }
     for (const k of [-1, 1]) {
-      for (let i = 0; i < 6; i++) {
-        const y = 0.82 - i * 0.02 + Math.sin(i * 2) * 0.05;
-        const p = b.autour(k * (0.62 + i * 0.22), y, 0.04);
-        s.ball(0.24 - i * 0.008, { color: i % 2 ? '#c8367e' : '#e85aa8', top: '#ffa8d4', pos: p, scale: [0.8, 0.75, 1], shade: 0.2 });
+      for (let i = 0; i < 9; i++) {
+        const a = k * (0.68 + i * 0.15);
+        const y = 0.86 - i * 0.012 + (i % 2) * 0.05;
+        const p = b.autour(a, y, 0.02);
+        const q = b.autour(a + k * (i % 2 ? 0.14 : -0.06), y - 0.3 - (i % 3) * 0.08, 0.14);
+        feuille(s, p, q, 0.085, i % 2 ? '#c8367e' : '#e85aa8', i % 3 ? '#ffb4da' : '#b070e0', 0.45, 4);
       }
     }
     perles(s, b.surf, [[-0.72, 1.2, 0.055], [0.76, 0.66, 0.045]], '#b0481f');

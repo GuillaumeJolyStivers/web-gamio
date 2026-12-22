@@ -3,9 +3,10 @@
 
 import {
   bloc, cordon, fut, gril, os, perles, persille, trait, viande,
-  lisse, melange, rgb, bruit, fois, tube, type Bloc, type V3,
+  lisse, melange, rgb, bruit, fois, tube, nappe, type Bloc, type V3, bille, chaine,
 } from './grill-forme';
 import type { Shape } from '../render/lowpoly';
+import { seg as fin } from '../render/matiere';
 
 const V = 'viande' as const;
 const SAUCE = '#7a3b1e';
@@ -99,13 +100,14 @@ export const BOEUF = {
   }),
   costaud: viande({
     id: 'cote-de-boeuf', name: 'Côte de bœuf', role: 'costaud', family: 'boeuf', matter: V,
-    kind: 'slab', w: 1.15, h: 1.5, d: 0.45, color: '#8a2e20', top: '#b54634', acc: [['chaine', '#e2b33c']],
+    kind: 'slab', w: 1.15, h: 1.5, d: 0.45, color: '#8a2e20', top: '#b54634', acc: [],
     face: { mouth: 'dents' },
     limb: '#4a1e16', skin: '#6a2418', flesh: '#c87868', juice: SAUCE, stain: 6, hp: 7,
-  }, (s) => {
+  }, (s, corps) => {
+    chaine(s, corps, true);
     const b = bloc(s, {
       profil: [[0, 0.12, 0.22], [0.1, 0.215, 0.43, 0, 0.02], [0.4, 0.22, 0.55, 0, 0.03], [0.85, 0.221, 0.6], [1.2, 0.222, 0.55, 0, -0.05], [1.4, 0.18, 0.4, 0, -0.08], [1.5, 0.07, 0.18, 0, -0.08]],
-      n: 3, seg: 34, rangs: 18, bosse: (a, y) => 1 + 0.022 * Math.sin(a * 4 + y * 8),
+      n: 3, seg: 30, rangs: 15, bosse: (a, y) => 1 + 0.022 * Math.sin(a * 4 + y * 8),
       teint: { bas: '#832a1c', haut: '#bd4c36', croute: '#4e190e', grain: 0.14 },
     });
     persille(s, b.surf, -0.42, 0.22, -0.12, 0.4, 0.035);
@@ -131,7 +133,7 @@ export const BOEUF = {
     const cannele = (a: number, y: number) => 1 + 0.035 * Math.sin(a * 14 + y * 6) * lisse(0.6, 1.4, Math.abs(a - Math.round(a / (Math.PI * 2)) * Math.PI * 2));
     const b = bloc(s, {
       profil: [[0, 0.3, 0.3], [0.04, 0.385, 0.385], [0.16, 0.376, 0.376], [0.38, 0.375, 0.375], [0.45, 0.35, 0.35], [0.485, 0.24, 0.24], [0.5, 0.06, 0.06]],
-      n: 2, seg: 44, rangs: 12, bosse: cannele, lustre: 0.62,
+      n: 2, seg: 36, rangs: 10, bosse: cannele, lustre: 0.62,
       teint: { bas: '#dca838', haut: '#fbe27c', grain: 0.03 },
     });
     const jaune = rgb('#f6d662');
@@ -142,22 +144,21 @@ export const BOEUF = {
       }, 8, 7, jaune, { lustre: 0.75 });
     }
     // Flaque de beurre fondu aux pieds.
-    fut(s, [[-0.02, 0.33, 0.36], [0.012, 0.44, 0.46], [0.04, 0.34, 0.36]], '#e6b83c', '#ffe680', 0.8, 18);
-    for (let i = 0; i < 14; i++) {
+    fut(s, [[-0.02, 0.33, 0.36], [0.012, 0.44, 0.46], [0.04, 0.34, 0.36]], '#e6b83c', '#ffe680', 0.8, 12);
+    for (let i = 0; i < 9; i++) {
       const a = i * 2.4;
       const r = 0.06 + (i % 5) * 0.052;
       if (Math.cos(a) * r > 0.2) continue;
-      const n = s.taille;
-      s.ball(0.05, { color: i % 2 ? '#3f7a26' : '#6aa838', pos: [Math.cos(a) * r, 0.49, Math.sin(a) * r], scale: [1.2, 0.4, 0.8], rot: [0, a, 0], shade: 0 });
-      s.lustrer(0.2, n);
+      bille(s, [Math.cos(a) * r, 0.49, Math.sin(a) * r], [0.06, 0.02, 0.04], i % 2 ? '#4f8c30' : '#7ab844', 0.2, 5);
     }
   }),
   caid: viande({
     id: 'baron-entrecote', name: 'Le Baron Entrecôte', role: 'caid', family: 'boeuf', matter: V, ingredient: 'Persillé du Baron',
-    kind: 'slab', w: 2.2, h: 2.4, d: 0.85, color: '#7e2a1c', top: '#ac4230', acc: [['chapeau', '#1d1d1f'], ['chaine', '#e2b33c']],
+    kind: 'slab', w: 2.2, h: 2.4, d: 0.85, color: '#7e2a1c', top: '#ac4230', acc: [['chapeau', '#1d1d1f']],
     face: { mouth: 'dents', toothpick: true },
     limb: '#4a1e16', skin: '#6a2418', flesh: '#c87868', juice: SAUCE, stain: 8, scale: 1.2, hp: 14,
-  }, (s) => {
+  }, (s, corps) => {
+    chaine(s, corps, true);
     const b = bloc(s, {
       profil: [[0, 0.25, 0.5], [0.14, 0.4, 0.86], [0.55, 0.415, 1.04, 0, 0.04], [1.3, 0.418, 1.15], [1.9, 0.415, 1.08, 0, -0.05], [2.22, 0.34, 0.8, 0, -0.08], [2.4, 0.13, 0.34, 0, -0.08]],
       n: 3.2, seg: 44, rangs: 24, bosse: (a, y) => 1 + 0.018 * Math.sin(a * 5 + y * 5),
@@ -176,19 +177,21 @@ export const BOEUF = {
     gril(s, b.surf, -0.82, 1.15, 0.5, 0.6, 0.1);
     gril(s, b.surf, 0.84, 0.78, 0.45, 0.6, 0.1);
     gril(s, b.surf, 0.82, 1.45, 0.5, 0.6, 0.1);
-    // Débardeur blanc côtelé, échancré, à bretelles.
-    const blanc = rgb('#e6e1d4');
-    const pli = rgb('#bdb6a6');
-    const maillot = bloc(s, {
-      profil: [[0.02, 0.27, 0.54], [0.15, 0.428, 0.9], [0.55, 0.445, 1.07, 0, 0.04], [0.9, 0.448, 1.115, 0, 0.02]],
-      n: 3.2, seg: 44, rangs: 9, lustre: 0.08,
-      bosse: (a, y) => 1 + 0.018 * Math.sin(a * 5 + y * 5) + 0.006 * Math.sin(a * 30),
-      teint: (p, a) => melange(pli, blanc, lisse(0.02, 0.4, p[1]) * 0.8 + 0.2 + 0.35 * Math.sin(a * 30)),
-    });
+    // Débardeur blanc côtelé, ajusté : encolure dégagée et deux bretelles plates.
+    const blanc = rgb('#ddd8ca');
+    const pli = rgb('#a49d8d');
+    nappe(s, fin(40, 20), 6, (i, j) => {
+      const a = (i / fin(40, 20)) * Math.PI * 2;
+      // Le haut plonge devant (sous la chaîne) et remonte vers les flancs.
+      const haut = 0.74 + 0.24 * Math.abs(Math.sin(a)) ** 3;
+      const y = 0.16 + (haut - 0.16) * (j / 5);
+      return b.autour(a, y, 0.012);
+    }, (_p, i, j) => fois(melange(pli, blanc, (j / 5) * 0.6 + 0.4), i % 2 ? 0.9 : 1), { boucle: true, lustre: 0.06, dedans: (p) => [0, p[1], p[2] * 0.3] });
     for (const k of [-1, 1]) {
-      trait(s, maillot.surf, [[k * 0.2, 0.86], [k * 0.55, 0.9], [k * 0.98, 0.88]], 0.07, '#d8d2c2', 0.1, 0.012);
-      cordon(s, [b.surf(k * 0.74, 0.86, 0.02), b.surf(k * 0.84, 1.25, 0.012), b.surf(k * 0.86, 1.65, 0.012), b.surf(k * 0.72, 2.04, 0.02), [-0.05, 2.22, k * 0.55]], () => 0.07, '#e6e1d4', '#cfc8b8', 16);
+      trait(s, b.surf, [[k * 0.72, 0.76], [k * 0.86, 1.25], [k * 0.9, 1.8]], 0.17, '#ddd8ca', 0.08, 0.02);
     }
+    // Liseré rouge de l'encolure.
+    tube(s, [-1.35, -0.8, -0.35, 0, 0.35, 0.8, 1.35].map((a) => b.autour(a, 0.74 + 0.24 * Math.abs(Math.sin(a)) ** 3, 0.022)), () => [0.03, 0.03], 24, 5, rgb('#b8302a'), { lustre: 0.2 });
     barde(s, b, 1, 0.2, 2.18, 0.17, true, -0.08);
     barde(s, b, -1, 0.3, 1.5, 0.11, false, -0.08);
     os(s, [[-0.45, 0.8, 0.6], [-0.55, 1.6, 0.95], [-0.55, 2.3, 1.02], [-0.55, 2.75, 1.3]], 0.13);
