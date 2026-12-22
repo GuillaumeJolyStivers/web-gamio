@@ -949,7 +949,7 @@ Retours de l'utilisateur : les voix HD fonctionnent, mais « il y a un freeze av
   par personnage et curseur « Jeu d'acteur » dans le casting.
 - [x] Vérifié avec les vrais modèles (session dédiée) : plus de gel (Piper 1,4 s → 0, Kokoro 13,7 s → 0), découpage sans perte d'intelligibilité (whisper), pauses et intensité corrigées. Rendu à confirmer à l'oreille.
 
-### v3.2.2 — Chara-design des deux derniers hôtes
+### v3.2.2 — Chara-design des deux derniers hôtes · *en ligne*
 Demande de l'utilisateur : rendre plus stylisés l'Auditeur et Sand. Captures de l'existant (deux masses de
 blobs violet sombre, sans silhouette ni point focal), propositions, choix « oreille-cathédrale » et
 « marionnettiste sur son trône ».
