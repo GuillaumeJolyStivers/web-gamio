@@ -46,6 +46,9 @@ export class Stage {
   /** Point suivi par la caméra (lissé). */
   private camX = 0;
   private shakeAmt = 0;
+  /** Hauteur visée et avance (lissées) : elles suivent l'ouverture du panneau. */
+  private lookY = -1.6;
+  private lead = 2.8;
 
   constructor(private scene: Scene) {
     scene.clearColor = Color4.FromHexString(BG + 'ff');
@@ -177,23 +180,29 @@ export class Stage {
   }
 
   /** Suit la cible et recycle les segments de couloir passés derrière la caméra. */
-  update(dt: number, targetX: number, snap = false): void {
+  update(dt: number, targetX: number, snap = false, hud: 'none' | 'closed' | 'open' = 'none'): void {
     // Cadrage adapté au format : en portrait, on recule pour garder une largeur
-    // de couloir lisible et on remonte le héros dans la moitié haute de l'écran
-    // (le bas est réservé à l'interface).
+    // de couloir lisible. Titre et tiroir ouvert : l'action reste en haut de
+    // l'écran (le bas est pris par l'interface). En jeu tiroir fermé : elle
+    // descend sous le HUD, au milieu de l'écran.
     const aspect = this.scene.getEngine().getAspectRatio(this.camera);
     const portrait = aspect < 1;
     const halfW = Math.tan(this.camera.fov / 2) * aspect;
     const dist = Math.min(22, Math.max(10.5, (portrait ? 3.3 : 6.5) / halfW));
-    const lead = portrait ? 1.5 : 2.8;
+    // Téléphone en paysage, panneau ouvert à droite : l'action se décale à gauche.
+    const short = !portrait && this.scene.getEngine().getRenderingCanvas()!.clientHeight <= 520;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3);
-    this.camX += (targetX + lead - this.camX) * k;
+    const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) : short && hud === 'open' ? 4.4 : 2.8;
+    const lookY = portrait ? (hud === 'closed' ? 0.9 : -1.6) : 1.2;
+    this.lead += (lead - this.lead) * k;
+    this.lookY += (lookY - this.lookY) * k;
+    this.camX += (targetX + this.lead - this.camX) * k;
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.8);
     const sh = this.shakeAmt * this.shakeAmt;
     const ox = (Math.random() - 0.5) * sh;
     const oy = (Math.random() - 0.5) * sh;
     this.camera.position.set(this.camX + ox, 1.2 + dist * 0.29 + oy, -dist);
-    this.camera.setTarget(new Vector3(this.camX + ox, (portrait ? -1.6 : 1.2) + oy, 0));
+    this.camera.setTarget(new Vector3(this.camX + ox, this.lookY + oy, 0));
 
     for (const seg of this.segments) {
       if (seg.position.x + SEG_LEN < this.camX - 14) seg.position.x += SEG_COUNT * SEG_LEN;

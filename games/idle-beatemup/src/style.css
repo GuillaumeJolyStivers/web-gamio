@@ -204,6 +204,26 @@ html, body {
   75% { opacity: 1; }
   100% { transform: translateX(-50%) translateY(-14px); opacity: 0; }
 }
+.ult {
+  left: 50% !important;
+  top: 34% !important;
+  transform: translateX(-50%) rotate(-4deg);
+  font-size: clamp(46px, 11vw, 104px);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  color: var(--paper);
+  text-shadow: 5px 5px 0 var(--tomato), 9px 9px 0 rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+.ult.pop { animation: ultPop 1.1s ease-out forwards; }
+.ult[hidden] { display: none; }
+@keyframes ultPop {
+  0% { transform: translateX(-50%) rotate(-4deg) scale(2.4); opacity: 0; }
+  12% { transform: translateX(-50%) rotate(-4deg) scale(1); opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translateX(-50%) rotate(-4deg) scale(1.08); opacity: 0; }
+}
 .bubble {
   max-width: 230px;
   padding: 8px 11px;
@@ -321,12 +341,18 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 }
 
 @media (max-width: 600px) {
+  /* Entre « ← Jeux » et les boutons du coin : jamais sur la mêlée ni le tiroir. */
   .bossbar {
-    top: 47%; /* sous la mêlée : un grand caïd monte jusqu'au HUD */
-    width: 76vw;
-    font-size: 11px;
+    top: max(8px, env(safe-area-inset-top));
+    left: 92px;
+    right: 112px;
+    width: auto;
+    transform: none;
+    font-size: 10px;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
   }
-  .combo { top: 36% !important; }
+  .combo { top: 33% !important; }
 }
 
 /* --- Bourse et améliorations --- */
@@ -709,4 +735,29 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 @media (max-width: 700px) {
   .tree { grid-template-columns: 1fr; }
   .ndesc { display: none; }
+}
+
+/* --- Téléphone en paysage : panneau repliable --- */
+@media (max-height: 520px) and (min-width: 601px) {
+  .shop { width: 336px; max-height: calc(100vh - 136px); }
+  .shop:not(.open) [data-panel] { display: none !important; }
+  .shop-toggle { display: block; }
+  .shop-toggle::after { content: '▾'; }
+  .shop.open .shop-toggle::after { content: '▴'; }
+  .shop-head { padding: 4px 6px; }
+  .tabs { gap: 2px; }
+  .tab { font-size: 11px; letter-spacing: 0; }
+  .bossbar { width: min(420px, 44vw); }
+  .combo { top: 30% !important; }
+  .card h1 { font-size: 52px; }
+  .title .card { gap: 6px; }
+  .title { padding: 56px 16px 10px; }
+}
+
+/* --- Cibles tactiles d'au moins 40 px --- */
+@media (pointer: coarse), (max-width: 600px), (max-height: 520px) {
+  .back { display: inline-flex; align-items: center; min-height: 40px; }
+  .chip, .tab, .cook, .ibtn, .rule select { min-height: 40px; }
+  .shop-mode { min-height: 40px; }
+  .shop-toggle { min-width: 40px; min-height: 40px; padding: 0; cursor: pointer; }
 }

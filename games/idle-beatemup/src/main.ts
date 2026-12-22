@@ -174,7 +174,7 @@ const shop = new Shop(
     save.coins -= price;
     save.levels[id] += n;
     refreshStats();
-    audio.blip(1.4);
+    audio.buy();
     updateCoins();
     persist();
   },
@@ -205,7 +205,7 @@ const editor = new ComboEditor(comboPanel, {
     for (const [id, n] of Object.entries(r.needs)) save.ingredients[id] -= n;
     save.moves.push(r.move);
     toast(`Nouveau coup : ${MOVES[r.move].name}`);
-    audio.blip(1.6);
+    audio.buy();
     persist();
   },
   buySlot: (price) => {
@@ -215,7 +215,7 @@ const editor = new ComboEditor(comboPanel, {
     enc.setChain(save.chain);
     updateCoins();
     toast(`Emplacement ${save.slots} débloqué`);
-    audio.blip(1.6);
+    audio.buy();
     persist();
   },
 });
@@ -274,6 +274,7 @@ function gainItem(it: Item): void {
     sellItem(worst.id);
   }
   if (save.items.includes(it)) {
+    audio.loot(it.rarity);
     fx.number(enc.lastKillPos.add(new Vector3(0, 1.2, 0)), it.name, 'loot', RARITY[it.rarity].color);
     if (tab !== 'gear') gearBadge.hidden = false;
     if (it.rarity >= 3) toast(`${RARITY[it.rarity].name} : ${it.name}`);
@@ -369,6 +370,7 @@ enc.events = {
   },
   onStageClear: (st) => {
     toast(`Stage ${stageLabel(st)} libéré !`);
+    audio.stageClear();
     save.bestStage = Math.max(save.bestStage, st);
     save.stage = st + 1;
     save.runBest = Math.max(save.runBest, st + 1);
@@ -376,6 +378,7 @@ enc.events = {
     persist();
   },
   onFailure: (from, back) => {
+    audio.failure();
     toast(back < from ? `Repli au stage ${stageLabel(back)} · mode farm` : 'On reprend le stage · mode farm', 'bad');
     save.stage = back;
     persist();
@@ -403,6 +406,7 @@ enc.events = {
     fx.coins(enc.lastKillPos, n, hud.purse, () => {
       updateCoins();
       bumpPurse();
+      audio.coin();
     });
   },
   onAutoAdvance: (on) => {
@@ -442,6 +446,7 @@ function updateHud(dt: number): void {
 }
 
 const audio = new Audio(save.muted);
+enc.sfx = audio;
 const input = new Input();
 
 let state: State = 'title';
@@ -501,7 +506,7 @@ const starTree = new StarTree($('tree'), () => ({ tree: save.tree, stars: save.s
   save.stars -= NODE_BY_ID[id].cost(l);
   save.tree[id] = l + 1;
   refreshStats();
-  audio.blip(1.5);
+  audio.buy();
   persist();
   renderStars();
   syncStarsChip();
@@ -549,6 +554,7 @@ function doPrestige(): void {
   syncStarsChip();
   persist();
   setState('play');
+  audio.prestige();
   toast(`Réouverture · +${gain} ★`);
   setTimeout(() => fx.say(PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)], () => new Vector3(enc.heroX + 0.1, 2.45, enc.heroZ), 3.5), 900);
 }
@@ -570,7 +576,6 @@ ui.prestigeBtn.addEventListener('click', () => {
     audio.blip(0.7);
     return;
   }
-  audio.blip(1.6);
   doPrestige();
 });
 
@@ -622,6 +627,7 @@ for (const ev of ['pointerdown', 'keydown'] as const) {
 
 ui.play.addEventListener('click', () => {
   audio.blip();
+  audio.startMusic();
   if (!gallery) startRun();
   setState('play');
 });
@@ -631,6 +637,7 @@ ui.resume.addEventListener('click', () => {
 });
 ui.quit.addEventListener('click', () => {
   audio.blip(0.8);
+  audio.stopMusic();
   if (!gallery) enc.startStage(save.stage);
   fx.clear();
   setState('title');
@@ -639,16 +646,29 @@ ui.pauseBtn.addEventListener('click', () => {
   audio.blip(0.8);
   setState('pause');
 });
-ui.muteBtn.addEventListener('click', () => {
+function toggleMute(): void {
   save.muted = !save.muted;
   audio.unlock();
   audio.setMuted(save.muted);
   audio.blip();
   syncMute();
   persist();
-});
+}
+ui.muteBtn.addEventListener('click', toggleMute);
+
+/** Onglet précédent / suivant (LB / RB). */
+function cycleTab(dir: 1 | -1): void {
+  const order = ['up', 'combo', 'gear'] as const;
+  setTab(order[(order.indexOf(tab) + dir + order.length) % order.length]);
+  hud.shop.classList.add('open');
+  hud.shop.querySelector<HTMLElement>('.tab.active')?.focus({ preventScroll: true });
+}
 
 input.on((a: Action) => {
+  if (a === 'mute') {
+    toggleMute();
+    return;
+  }
   if (state === 'offline') {
     if (a === 'confirm') ui.offlineBtn.click();
     return;
@@ -658,12 +678,26 @@ input.on((a: Action) => {
     else if (state === 'pause' || state === 'stars') setState('play');
     return;
   }
-  const menu = state === 'title' ? ui.title : state === 'pause' ? ui.pause : state === 'stars' ? ui.stars : state === 'play' ? hud.shop : null;
+  if (a === 'tabPrev' || a === 'tabNext' || a === 'advance') {
+    if (state !== 'play') return;
+    if (a === 'advance') hud.advance.click();
+    else cycleTab(a === 'tabNext' ? 1 : -1);
+    return;
+  }
+  // En jeu, tout le HUD est navigable : Avancer/Farmer, étoiles, onglets, panneau.
+  const menu = state === 'title' ? ui.title : state === 'pause' ? ui.pause : state === 'stars' ? ui.stars : state === 'play' ? ui.hud : null;
   if (!menu) return;
+  const el = document.activeElement;
+  // Liste déroulante (règles de cuisine) : gauche / droite change le choix.
+  if (el instanceof HTMLSelectElement && menu.contains(el) && (a === 'left' || a === 'right')) {
+    const n = el.options.length;
+    el.selectedIndex = (el.selectedIndex + (a === 'right' ? 1 : -1) + n) % n;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
   if (a === 'up' || a === 'left') moveFocus(menu, -1);
   else if (a === 'down' || a === 'right') moveFocus(menu, 1);
   else if (a === 'confirm') {
-    const el = document.activeElement;
     if (el instanceof HTMLElement && menu.contains(el)) el.click();
     else moveFocus(menu, 1);
   } else if (a === 'back' && (state === 'pause' || state === 'stars')) setState('play');
@@ -733,9 +767,11 @@ function update(dt: number, realDt: number): void {
   }
   hero.update(state === 'pause' ? 0 : dt);
   fx.update(state === 'pause' ? 0 : realDt);
+  if (playing) audio.setMusicIntensity(enc.boss ? 1 : 0);
   // Écran titre en paysage : le héros se décale à droite, à côté du titre.
   const titleShift = state === 'title' && window.innerWidth > 600 ? -4.6 : 0;
-  stage.update(realDt, gallery ? enc.heroX + 3.2 : enc.heroX + titleShift);
+  const panel = state === 'play' || state === 'pause' ? (hud.shop.classList.contains('open') ? 'open' : 'closed') : 'none';
+  stage.update(realDt, gallery ? enc.heroX + 3.2 : enc.heroX + titleShift, false, panel);
 }
 
 syncMute();

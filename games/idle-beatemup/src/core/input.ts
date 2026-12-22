@@ -1,7 +1,7 @@
 // Entrées : clavier, manette (Gamepad API) et navigation des menus.
 // Le combat est automatique : les entrées servent aux menus et à la pause.
 
-export type Action = 'pause' | 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back';
+export type Action = 'pause' | 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabPrev' | 'tabNext' | 'advance' | 'mute';
 
 type Listener = (a: Action) => void;
 
@@ -9,6 +9,10 @@ type Listener = (a: Action) => void;
 const PAD_BUTTONS: Record<number, Action> = {
   0: 'confirm', // A / Croix
   1: 'back', // B / Rond
+  3: 'advance', // Y / Triangle : Avancer / Farmer
+  4: 'tabPrev', // LB / L1
+  5: 'tabNext', // RB / R1
+  8: 'mute', // Select / Partage
   9: 'pause', // Start / Options
   12: 'up',
   13: 'down',
@@ -103,7 +107,7 @@ export class Input {
 
 /** Déplace le focus parmi les boutons visibles d'un conteneur (clavier / manette). */
 export function moveFocus(container: HTMLElement, dir: 1 | -1): void {
-  const items = Array.from(container.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]')).filter(
+  const items = Array.from(container.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), a[href]')).filter(
     (el) => el.offsetParent !== null,
   );
   if (!items.length) return;

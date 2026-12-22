@@ -19,7 +19,7 @@ interface Bit {
   maxLife: number;
   floor: number;
   size: number;
-  kind: 'piece' | 'drop' | 'stain';
+  kind: 'piece' | 'drop' | 'stain' | 'dust';
 }
 
 const MAX_BITS = 260;
@@ -117,6 +117,17 @@ export class Pieces {
     }
   }
 
+  /** Petite poussière au sol sous un pas lourd. */
+  dust(at: Vector3, radius: number): void {
+    const tpl = this.template('dust', () => new Shape().box(0.11, 0.07, 0.11, { color: '#cdbfa6', shade: 0 }));
+    for (let i = 0; i < 4; i++) {
+      const side = i % 2 ? 1 : -1;
+      const p = at.add(new Vector3((Math.random() - 0.5) * radius, 0, side * radius * 0.5));
+      const v = new Vector3((Math.random() - 0.3) * 0.9, 0.35 + Math.random() * 0.4, side * (0.4 + Math.random() * 0.6));
+      this.spawn(tpl, p, v, 0.35 + Math.random() * 0.2, 0.7 + Math.random() * 0.7, 'dust', 0.04);
+    }
+  }
+
   update(dt: number): void {
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const b = this.bits[i];
@@ -130,6 +141,11 @@ export class Pieces {
         // La tache s'étale vite puis s'efface lentement.
         const k = Math.min(1, b.life / 0.25) * (1 - Math.max(0, (b.life - b.maxLife * 0.7) / (b.maxLife * 0.3)));
         m.scaling.set(b.size * k, 1, b.size * k * 0.7);
+        continue;
+      }
+      if (b.kind === 'dust') {
+        m.position.addInPlace(b.vel.scale(dt));
+        m.scaling.setAll(b.size * (1 - b.life / b.maxLife));
         continue;
       }
       b.vel.y -= 20 * dt;

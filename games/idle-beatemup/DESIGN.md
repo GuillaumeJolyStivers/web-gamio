@@ -86,8 +86,18 @@ d'un boss.
 7. ✅ **Prestige** : étoiles de chef, arbre de bonus permanents, règles « si… alors… ».
 8. **Contenu** : région 1 complète, 12 familles et leurs caïds (3 postes) puis le Pot-au-feu
    Suprême à la Passe ; décor par poste ; courbe d'équilibrage sur plusieurs jours.
-9. **Finition** : juice, audio WebAudio + mute, manette, mobile, perfs, `thumb.png`,
+9. ✅ **Finition** : juice, audio WebAudio + mute, manette, mobile, perfs, `thumb.png`,
    QA Playwright, `hidden` retiré.
+
+## Finition (étape 9)
+
+- **Manette** : A valider, B retour, Start pause, croix / stick focus (tout le HUD ;
+  gauche / droite change une liste de règle), LB / RB onglets, Y Avancer / Farmer,
+  Select son.
+- **Mobile** : en portrait, l'action descend quand le tiroir est fermé ; en paysage
+  téléphone, le panneau est repliable et l'action se décale quand il est ouvert.
+- **Ressentis** : blanc prolongé et secousse sur critique, « Service ! » en grand,
+  ralenti après le coup fatal d'un caïd, poussière sous les gros gabarits.
 
 ## Règles de combat (étape 3)
 

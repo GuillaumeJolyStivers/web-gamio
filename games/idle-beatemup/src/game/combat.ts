@@ -13,6 +13,7 @@ import type { Stage } from '../render/stage';
 import { FLOOR_Z_MAX, FLOOR_Z_MIN } from '../render/stage';
 import type { EnemyDef } from '../content/types';
 import type { Fx } from '../ui/fx';
+import type { Audio } from '../core/audio';
 import { DEFAULT_CHAIN, MOVES, synergyFor, type AttackMove, type MoveDef } from './moves';
 import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
 import { LINES, pick } from './lines';
@@ -90,6 +91,10 @@ export class Combat {
   heroHp = BASE_STATS.maxHp;
   chain: AttackMove[] = [...DEFAULT_CHAIN];
   events: CombatEvents = {};
+  /** Bruitages du combat (null : silencieux). */
+  sfx: Audio | null = null;
+  /** Ralenti restant (s réelles) après le coup fatal d'un caïd. */
+  private slowMo = 0;
   /** Règles de cuisine actives (« si… alors… »). */
   rules: Rule[] = [];
   private ruleCd: number[] = [];
@@ -126,7 +131,7 @@ export class Combat {
   }
 
   get timeScale(): number {
-    return this.hitStop > 0 ? 0.05 : 1;
+    return this.hitStop > 0 ? 0.05 : this.slowMo > 0 ? 0.35 : 1;
   }
 
   get boss(): Enemy | null {
@@ -183,6 +188,8 @@ export class Combat {
     for (const s of this.shots) s.mesh.dispose();
     this.shots = [];
     this.bossIntro = false;
+    this.hitStop = 0;
+    this.slowMo = 0;
   }
 
   /** Galerie : bestiaire de la famille du stage, aligné et immobile (captures). */
@@ -225,14 +232,19 @@ export class Combat {
       const e = this.makeEnemy(def, this.heroX + 10.5 + i * 1.2 + (role === 'caid' ? 1.6 : 0), z);
       this.enemies.push(e);
     });
-    if (boss) this.bossIntro = true;
+    if (boss) {
+      this.bossIntro = true;
+      this.sfx?.bossIntro();
+    }
   }
 
   // ---------------------------------------------------------------------------
 
   /** `dt` est ralenti par le gel d'impact ; `realDt` décompte ce gel. */
   update(dt: number, playing: boolean, realDt: number): void {
+    // Le ralenti ne commence qu'une fois le gel d'impact terminé.
     if (this.hitStop > 0) this.hitStop -= realDt;
+    else if (this.slowMo > 0) this.slowMo -= realDt;
     this.time += dt;
     this.pieces.update(dt);
     if (!playing) {
@@ -386,6 +398,7 @@ export class Combat {
   /** Impact n° `hit` d'un coup (les coups multiples en ont plusieurs). */
   private strike(move: MoveDef, hit = 0): void {
     if (hit === 0) {
+      this.sfx?.slash(move.id);
       this.curSyn = this.time - this.prevT < 2.5 ? synergyFor(this.prevMove, move.id) : null;
       this.prevMove = move.id;
       if (move.dash) this.heroX += move.dash;
@@ -411,12 +424,18 @@ export class Combat {
       // Le couteau planté : onde de choc, gros ralenti.
       this.stageView.shake(0.7);
       this.hitStop = 0.35;
+      this.fx.ultimate(move.name);
+      this.sfx?.shockwave();
       this.pieces.splash('#d8d2c4', new Vector3(this.heroX + 0.8, 0.1, this.heroZ), 1, 2, 14);
     }
     if (!hits.length) return;
-    if (syn && hit === 0) this.fx.combo(`${syn.name} ×${syn.mult}`);
+    if (syn && hit === 0) {
+      this.fx.combo(`${syn.name} ×${syn.mult}`);
+      this.sfx?.combo();
+    }
 
     let killed = false;
+    let critical = false;
     for (const e of hits) {
       const s = e.def.scale ?? 1;
       const at = new Vector3(e.x - e.def.radius * 0.4, e.view.centerY() + 0.5 * s, e.z);
@@ -424,6 +443,7 @@ export class Combat {
       if (e.def.role === 'rapide' && !move.tags.includes('rapide') && Math.random() < 0.3) {
         this.fx.number(at, 'Esquive', 'miss');
         e.kb += 0.8;
+        this.sfx?.miss();
         continue;
       }
       let dmg = this.stats.atk * move.dmg * (syn?.mult ?? 1) * (this.heroTears > 0 ? 0.8 : 1);
@@ -439,6 +459,9 @@ export class Combat {
       dmg = Math.max(1, Math.round(dmg));
       e.hp -= dmg;
       this.fx.number(at, fmt(dmg), kind);
+      if (kind === 'guard') this.sfx?.guard();
+      else this.sfx?.hit(e.def.matter, !!crit || move.tags.includes('lourd'));
+      critical ||= !!crit;
       const boss = e.def.role === 'caid';
       e.kb += boss ? move.kb * 0.15 : e.def.role === 'costaud' ? move.kb * 0.5 : move.kb;
       if (move.stun && e.hp > 0) {
@@ -449,19 +472,20 @@ export class Combat {
         killed = true;
         this.kill(e, CUT_OF[move.id]);
       } else {
-        e.view.hurt();
+        e.view.hurt(!!crit);
         this.pieces.splash(e.def.juice, new Vector3(e.x - e.def.radius * 0.6, e.view.centerY(), e.z), 1, boss ? 2 : 1);
         if (boss) this.checkPhase(e);
       }
     }
     if (!last) {
       this.hitStop = Math.max(this.hitStop, killed ? 0.09 : move.tags.includes('lourd') ? 0.06 : 0.04);
-      this.stageView.shake(killed ? 0.16 : 0.07);
+      this.stageView.shake((killed ? 0.16 : 0.07) + (critical ? 0.14 : 0));
     }
   }
 
   private kill(e: Enemy, cut: 'tranches' | 'julienne' | 'des'): void {
     const boss = e.def.role === 'caid';
+    this.sfx?.cut(e.def.matter);
     this.pieces.burst(e.def, cut, new Vector3(e.x, e.view.centerY(), e.z), 1, boss ? 2.2 : e.def.role === 'costaud' ? 1.4 : 1);
     e.view.dispose();
     this.enemies.splice(this.enemies.indexOf(e), 1);
@@ -469,9 +493,11 @@ export class Combat {
     this.events.onKill?.(e.def, this.stage);
     if (boss) {
       this.stageView.shake(0.5);
-      this.hitStop = 0.25;
+      this.hitStop = Math.max(this.hitStop, 0.25);
+      this.slowMo = 0.7;
       // Les sbires restants n'y survivent pas : découpés dans la foulée.
       for (const o of [...this.enemies]) {
+        this.sfx?.cut(o.def.matter);
         this.pieces.burst(o.def, 'des', new Vector3(o.x, o.view.centerY(), o.z), 1, 1);
         o.view.dispose();
         this.lastKillPos.set(o.x, o.view.centerY() + 0.4, o.z);
@@ -512,6 +538,7 @@ export class Combat {
     if (this.ko > 0) return;
     const d = Math.max(1, Math.round(dmg * (1 - (this.stats.reduc ?? 0))));
     this.heroHp -= d;
+    this.sfx?.hurt();
     this.fx.number(new Vector3(this.heroX, 2.1, this.heroZ), `-${fmt(d)}`, 'hurt');
     this.hero.hurtFlash();
     this.stageView.shake(shake);
@@ -635,6 +662,8 @@ export class Combat {
     }
     this.place(e);
     v.update(dt);
+    // Pas lourds : un peu de poussière sous les costauds et les caïds.
+    if (v.footfall) this.pieces.dust(new Vector3(e.x + 0.1, 0.08, e.z), d.radius);
   }
 
   private enemyStrike(e: Enemy): void {
@@ -680,6 +709,7 @@ export class Combat {
     if (k >= phases.length || e.hp >= e.maxHp * th[k]) return;
     e.phase++;
     e.special = phases[k];
+    this.sfx?.bossPhase();
     e.specialCd = 0.8;
     this.fx.combo(`${e.def.name} s'énerve !`);
     this.stageView.shake(0.3);
@@ -720,6 +750,7 @@ export class Combat {
         if (e.specialCd <= 0) {
           e.specialCd = 8;
           this.heroSlow = 5;
+          this.sfx?.splash();
           this.fx.number(at, 'Sol glissant !', 'miss');
           this.pieces.splash(e.def.juice, new Vector3(this.heroX + 0.5, 0.3, this.heroZ), -1, 3, 22);
           this.stageView.shake(0.3);
@@ -730,7 +761,10 @@ export class Combat {
         if (Math.random() < dt * 8) this.pieces.splash(Math.random() < 0.5 ? '#ff7a2a' : '#ffd34d', new Vector3(e.x + (Math.random() - 0.5) * 2, 0.5 + Math.random() * 2, e.z), Math.random() < 0.5 ? 1 : -1, 1, 1);
         if (e.specialCd <= 0) {
           e.specialCd = 1;
-          if (near(3)) this.heroDamage(e.dmg * 0.25, 0.03);
+          if (near(3)) {
+            this.sfx?.burn();
+            this.heroDamage(e.dmg * 0.25, 0.03);
+          }
         }
         return false;
       case 'spin':
@@ -773,6 +807,7 @@ export class Combat {
         if (e.specialCd <= 0 && near(6)) {
           e.specialCd = 7;
           this.heroRoot = 1.6;
+          this.sfx?.splash();
           this.fx.number(at, 'Pris dans le caramel !', 'miss');
           this.pieces.splash('#c07a2a', new Vector3(this.heroX, 0.3, this.heroZ), 1, 2, 14);
         }
@@ -780,6 +815,7 @@ export class Combat {
       case 'shockwave':
         if (e.specialCd <= 0) {
           e.specialCd = 6;
+          this.sfx?.shockwave();
           this.stageView.shake(0.5);
           this.fx.number(new Vector3(e.x, 3.2, e.z), '♪ AAAAH ♪', 'miss');
           for (let i = 0; i < 12; i++) this.pieces.splash('#e2b33c', new Vector3(e.x - i * 0.35, 0.3, e.z), -1, 1, 1);
@@ -812,6 +848,7 @@ export class Combat {
         e.burrow = 'up';
         e.burrowT = 0;
         this.stageView.shake(0.45);
+        this.sfx?.shockwave();
         this.pieces.splash(dirt, new Vector3(e.x, 0.3, e.z), -1, 2.5, 14);
         if (Math.abs(e.x - this.heroX) < 1.8 && Math.abs(e.z - this.heroZ) < 1.4) this.heroDamage(e.dmg * 1.5, 0.5, 1.2);
       }

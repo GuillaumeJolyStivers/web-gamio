@@ -45,6 +45,9 @@ export class EnemyView {
   private onHit: (() => void) | null = null;
   private flash = 0;
   private hitSquash = 0;
+  /** Vrai à l'image où un gros gabarit repose un pied. */
+  footfall = false;
+  private steps = 0;
   /** Vitesse de marche normalisée (0..1). */
   moving = 0;
   /** Recul visuel (avancée de la charge du rapide). */
@@ -140,9 +143,10 @@ export class EnemyView {
     this.onHit = onHit;
   }
 
-  hurt(): void {
-    this.flash = 1;
-    this.hitSquash = 1;
+  hurt(crit = false): void {
+    // Critique : le blanc reste saturé plus longtemps.
+    this.flash = crit ? 1.9 : 1;
+    this.hitSquash = crit ? 1.25 : 1;
     if (this.anim !== 'attack' || this.def.role !== 'caid') {
       this.anim = 'hit';
       this.animT = 0;
@@ -163,6 +167,9 @@ export class EnemyView {
     const stepF = d.role === 'rapide' ? 14 : big ? 5 : 9;
     const ph = t * stepF;
     const w = this.moving;
+    const step = Math.floor(ph / Math.PI);
+    this.footfall = big && w > 0.3 && step !== this.steps;
+    this.steps = step;
 
     // Attitude de base : poings levés, dandinement de petite frappe.
     let armR = 0.9 + Math.sin(t * 3) * 0.08;
@@ -239,7 +246,7 @@ export class EnemyView {
     this.legL.rotation.z = -legSw;
 
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 7);
-    const f = this.flash;
+    const f = Math.min(1, this.flash);
     this.mat.emissiveColor = new Color3(f, f, f);
   }
 

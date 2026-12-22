@@ -1,9 +1,8 @@
 {
   "title": "Cuisine en guerre",
-  "description": "Idle beat them all en 3D low-poly : Chef Gaspard « Julienne » reprend sa cuisine, couteau XL en main, face aux légumes révoltés. En développement.",
-  "tags": ["3d", "idle", "beat them all", "low-poly", "en développement"],
+  "description": "La cuisine s'est révoltée : bâtis les combos de Chef Gaspard « Julienne » et regarde-le découper les légumes voyous, caïd après caïd.",
+  "tags": ["3d", "idle", "beat them all", "low-poly"],
   "tier": 3,
   "build": "vite",
-  "thumbnail": "thumb.png",
-  "hidden": true
+  "thumbnail": "thumb.png"
 }

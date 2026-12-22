@@ -30,6 +30,8 @@ export class Fx {
   private bubblePos: (() => Vector3) | null = null;
   private comboEl: HTMLElement;
   private comboT = 0;
+  private ultEl: HTMLElement;
+  private ultT = 0;
   private tmp = Vector3.Zero();
 
   constructor(
@@ -42,6 +44,8 @@ export class Fx {
     this.bubbleEl.hidden = true;
     this.comboEl = this.make('combo');
     this.comboEl.hidden = true;
+    this.ultEl = this.make('ult');
+    this.ultEl.hidden = true;
   }
 
   private make(cls: string): HTMLElement {
@@ -108,6 +112,16 @@ export class Fx {
     this.comboT = 1.2;
   }
 
+  /** Nom du coup ultime, en très grand au milieu de l'écran. */
+  ultimate(text: string): void {
+    this.ultEl.textContent = text;
+    this.ultEl.hidden = false;
+    this.ultEl.classList.remove('pop');
+    void this.ultEl.offsetWidth;
+    this.ultEl.classList.add('pop');
+    this.ultT = 1.1;
+  }
+
   /** Bulle de réplique attachée à un point (tête de Gaspard). */
   say(text: string, at: () => Vector3, dur = 3.2): void {
     this.bubbleEl.textContent = text;
@@ -154,6 +168,7 @@ export class Fx {
     this.bars.clear();
     this.bubbleEl.hidden = true;
     this.comboEl.hidden = true;
+    this.ultEl.hidden = true;
   }
 
   update(dt: number): void {
@@ -178,6 +193,10 @@ export class Fx {
       const s = this.bubblePos && this.project(this.bubblePos());
       if (s) this.bubbleEl.style.transform = `translate(-30%, -100%) translate(${s.x}px, ${s.y}px)`;
       if (this.bubbleT <= 0) this.bubbleEl.hidden = true;
+    }
+    if (this.ultT > 0) {
+      this.ultT -= dt;
+      if (this.ultT <= 0) this.ultEl.hidden = true;
     }
     if (this.comboT > 0) {
       this.comboT -= dt;
