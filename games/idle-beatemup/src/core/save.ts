@@ -1,5 +1,7 @@
 // Sauvegarde locale versionnée. Clés préfixées web-gamio:<slug>: (CLAUDE.md).
 
+import { emptyLevels, type Levels } from '../game/economy';
+
 export const SLUG = 'idle-beatemup';
 const KEY_SAVE = `web-gamio:${SLUG}:save`;
 const KEY_BEST = `web-gamio:${SLUG}:best`;
@@ -14,13 +16,20 @@ export interface SaveData {
   /** Stage en cours et mode d'avancée (farm si false). */
   stage: number;
   autoAdvance: boolean;
+  coins: number;
+  levels: Levels;
+  /** Rythme mesuré en jeu (par seconde), base des gains hors ligne. */
+  coinRate: number;
+  killRate: number;
+  totalKills: number;
+  totalCoins: number;
   muted: boolean;
   /** Horodatage de la dernière sauvegarde (ms), pour les gains hors ligne. */
   lastSeen: number;
 }
 
 export function defaultSave(): SaveData {
-  return { v: SAVE_VERSION, bestStage: 0, prestiges: 0, stage: 1, autoAdvance: true, muted: true, lastSeen: Date.now() };
+  return { v: SAVE_VERSION, bestStage: 0, prestiges: 0, stage: 1, autoAdvance: true, coins: 0, levels: emptyLevels(), coinRate: 0, killRate: 0, totalKills: 0, totalCoins: 0, muted: true, lastSeen: Date.now() };
 }
 
 function storage(): Storage | null {
@@ -44,7 +53,8 @@ export function loadSave(): SaveData {
 
 /** Point d'entrée des migrations futures : on complète avec les valeurs par défaut. */
 function migrate(data: Partial<SaveData>): SaveData {
-  return { ...defaultSave(), ...data, v: SAVE_VERSION };
+  const base = defaultSave();
+  return { ...base, ...data, levels: { ...base.levels, ...(data.levels ?? {}) }, v: SAVE_VERSION };
 }
 
 export function writeSave(data: SaveData): void {

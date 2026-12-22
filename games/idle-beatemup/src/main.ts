@@ -11,8 +11,10 @@ import { loadSave, writeSave } from './core/save';
 import { Combat } from './game/combat';
 import { stageLabel, WAVES_PER_STAGE } from './game/waves';
 import { Fx } from './ui/fx';
+import { Shop } from './ui/shop';
+import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
 
-type State = 'title' | 'play' | 'pause';
+type State = 'title' | 'play' | 'pause' | 'offline';
 
 /** Le héros pivote légèrement vers la caméra (lecture de trois quarts). */
 const HERO_YAW = -0.35;
@@ -30,6 +32,11 @@ const ui = {
   pauseBtn: $<HTMLButtonElement>('pauseBtn'),
   muteBtn: $<HTMLButtonElement>('muteBtn'),
   record: $('titleRecord'),
+  offline: $('offline'),
+  offlineNote: $('offlineNote'),
+  offlineCoins: $('offlineCoins'),
+  offlineTime: $('offlineTime'),
+  offlineBtn: $<HTMLButtonElement>('offlineBtn'),
 };
 
 // Pas d'anticipation d'anticrénelage ni de ratio de pixels : on veut un rendu
@@ -58,11 +65,64 @@ const hud = {
   bossName: $('bossName'),
   bossFill: $('bossFill'),
   toast: $('toast'),
+  coins: $('hudCoins'),
+  purse: $('purse'),
+  shop: $('shop'),
 };
 
 const save = loadSave();
 // Debug : ?stage=3 démarre au stage 3.
 if (params.has('stage')) save.stage = Math.max(1, Number(params.get('stage')) || 1);
+// Debug : ?pieces=5000 crédite des pièces ; ?absence=3600 simule une absence (s).
+if (params.has('pieces')) save.coins += Number(params.get('pieces')) || 0;
+if (params.has('absence')) {
+  save.lastSeen = Date.now() - (Number(params.get('absence')) || 0) * 1000;
+  if (save.coinRate <= 0) save.coinRate = 3;
+  if (save.killRate <= 0) save.killRate = 0.5;
+}
+enc.setStats(statsFrom(save.levels));
+
+// --- Économie ---
+let rateCoins = 0;
+let rateKills = 0;
+let rateTime = 0;
+let shopTimer = 0;
+const shop = new Shop(
+  hud.shop,
+  () => save.coins,
+  () => save.levels,
+  (id: UpgradeId, n: number, price: number) => {
+    save.coins -= price;
+    save.levels[id] += n;
+    enc.setStats(statsFrom(save.levels));
+    audio.blip(1.4);
+    updateCoins();
+    persist();
+  },
+);
+
+function updateCoins(): void {
+  hud.coins.textContent = fmt(save.coins);
+}
+
+function bumpPurse(): void {
+  hud.purse.classList.remove('bump');
+  void hud.purse.offsetWidth;
+  hud.purse.classList.add('bump');
+}
+
+/** Mesure du rythme réel (moyenne glissante sur des fenêtres de 10 s de jeu). */
+function trackRates(dt: number): void {
+  rateTime += dt;
+  if (rateTime < 10) return;
+  const c = rateCoins / rateTime;
+  const k = rateKills / rateTime;
+  save.coinRate = save.coinRate > 0 ? save.coinRate * 0.7 + c * 0.3 : c;
+  save.killRate = save.killRate > 0 ? save.killRate * 0.7 + k * 0.3 : k;
+  rateCoins = 0;
+  rateKills = 0;
+  rateTime = 0;
+}
 
 let toastTimer = 0;
 function toast(text: string, kind: 'good' | 'bad' = 'good'): void {
@@ -98,6 +158,19 @@ enc.events = {
     save.stage = back;
     persist();
   },
+  onKill: (def, st) => {
+    const gain = coinsFor(def.role, st, save.levels);
+    save.coins += gain;
+    save.totalCoins += gain;
+    save.totalKills++;
+    rateCoins += gain;
+    rateKills++;
+    const n = def.role === 'caid' ? 6 : def.role === 'costaud' ? 3 : 1;
+    fx.coins(enc.lastKillPos, n, hud.purse, () => {
+      updateCoins();
+      bumpPurse();
+    });
+  },
   onAutoAdvance: (on) => {
     save.autoAdvance = on;
     syncAdvance();
@@ -122,7 +195,7 @@ function updateHud(dt: number): void {
   const ratio = enc.heroHp / enc.stats.maxHp;
   hud.hpFill.style.width = `${ratio * 100}%`;
   hud.hpFill.classList.toggle('low', ratio < 0.3);
-  hud.hpText.textContent = `${Math.ceil(enc.heroHp)} / ${enc.stats.maxHp}`;
+  hud.hpText.textContent = `${fmt(Math.ceil(enc.heroHp))} / ${fmt(enc.stats.maxHp)}`;
   const boss = enc.boss;
   hud.bossBar.hidden = !boss;
   if (boss) hud.bossFill.style.width = `${enc.bossRatio * 100}%`;
@@ -152,7 +225,8 @@ function setState(next: State): void {
   state = next;
   ui.title.hidden = next !== 'title';
   ui.pause.hidden = next !== 'pause';
-  ui.hud.hidden = next === 'title';
+  ui.offline.hidden = next !== 'offline';
+  ui.hud.hidden = next === 'title' || next === 'offline';
   ui.pauseBtn.hidden = next !== 'play';
   if (next === 'title') {
     refreshRecord();
@@ -160,6 +234,8 @@ function setState(next: State): void {
   } else if (next === 'pause') {
     ui.resume.focus({ preventScroll: true });
     persist();
+  } else if (next === 'offline') {
+    ui.offlineBtn.focus({ preventScroll: true });
   } else {
     (document.activeElement as HTMLElement | null)?.blur();
   }
@@ -178,6 +254,43 @@ function syncMute(): void {
   ui.muteBtn.setAttribute('aria-pressed', String(save.muted));
   ui.muteBtn.setAttribute('aria-label', save.muted ? 'Activer le son' : 'Couper le son');
 }
+
+// --- Gains hors ligne ---
+let offlineGain = 0;
+let afterOffline: State = 'title';
+const OFFLINE_NOTES = [
+  "Pendant ton absence, j'ai découpé {k} légumes. Personne n'a dit merci.",
+  "{k} ennemis en julienne. Toi, tu faisais quoi ? Non, ne dis rien.",
+  "J'ai tenu la cuisine tout seul. {k} KO. Je ne demande pas de médaille. Enfin si, un peu.",
+];
+
+/** Affiche le récap si l'absence dépasse une minute. */
+function offerOffline(seconds: number, back: State): boolean {
+  if (seconds < 60 || save.coinRate <= 0) return false;
+  const s = Math.min(seconds, OFFLINE_CAP_S);
+  offlineGain = save.coinRate * s * OFFLINE_EFFICIENCY;
+  const kills = Math.max(1, Math.round(save.killRate * s * OFFLINE_EFFICIENCY));
+  const note = OFFLINE_NOTES[Math.floor(Math.random() * OFFLINE_NOTES.length)].replace('{k}', fmt(kills));
+  ui.offlineNote.textContent = `« ${note} »`;
+  ui.offlineCoins.textContent = fmt(offlineGain);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  ui.offlineTime.textContent = `Absence : ${h ? `${h} h ` : ''}${m} min${seconds > OFFLINE_CAP_S ? ' (plafond 12 h)' : ''} · rendement ${Math.round(OFFLINE_EFFICIENCY * 100)} %`;
+  afterOffline = back;
+  save.totalKills += kills;
+  setState('offline');
+  return true;
+}
+
+ui.offlineBtn.addEventListener('click', () => {
+  audio.blip(1.2);
+  save.coins += offlineGain;
+  save.totalCoins += offlineGain;
+  offlineGain = 0;
+  updateCoins();
+  persist();
+  setState(afterOffline);
+});
 
 // --- Interactions ---
 // Le contexte audio ne peut naître qu'après un geste de l'utilisateur.
@@ -214,12 +327,16 @@ ui.muteBtn.addEventListener('click', () => {
 });
 
 input.on((a: Action) => {
+  if (state === 'offline') {
+    if (a === 'confirm') ui.offlineBtn.click();
+    return;
+  }
   if (a === 'pause') {
     if (state === 'play') setState('pause');
     else if (state === 'pause') setState('play');
     return;
   }
-  const menu = state === 'title' ? ui.title : state === 'pause' ? ui.pause : null;
+  const menu = state === 'title' ? ui.title : state === 'pause' ? ui.pause : state === 'play' ? hud.shop : null;
   if (!menu) return;
   if (a === 'up' || a === 'left') moveFocus(menu, -1);
   else if (a === 'down' || a === 'right') moveFocus(menu, 1);
@@ -230,14 +347,25 @@ input.on((a: Action) => {
   } else if (a === 'back' && state === 'pause') setState('play');
 });
 
+// Raccourcis d'achat : 1 à 6, M pour la quantité.
+window.addEventListener('keydown', (e) => {
+  if (state !== 'play' || e.repeat) return;
+  if (e.key >= '1' && e.key <= '6') shop.buyIndex(Number(e.key) - 1);
+  else if (e.key === 'm' || e.key === 'M') shop.cycleMode();
+});
+
 // Onglet caché : pause automatique, audio suspendu, sauvegarde.
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    hiddenAt = Date.now();
     if (state === 'play') setState('pause');
     audio.suspend();
     persist();
   } else {
     audio.resume();
+    if (hiddenAt && state !== 'offline') offerOffline((Date.now() - hiddenAt) / 1000, state);
+    hiddenAt = 0;
   }
 });
 window.addEventListener('pagehide', persist);
@@ -250,6 +378,12 @@ function update(dt: number, realDt: number): void {
   if (state !== 'pause') enc.update(dt, playing && !gallery, realDt);
   if (playing) {
     updateHud(realDt);
+    trackRates(realDt);
+    shopTimer -= realDt;
+    if (shopTimer <= 0) {
+      shopTimer = 0.25;
+      shop.refresh();
+    }
     saveTimer += realDt;
     if (saveTimer >= 10) {
       saveTimer = 0;
@@ -279,8 +413,10 @@ function update(dt: number, realDt: number): void {
 
 syncMute();
 syncAdvance();
+updateCoins();
 if (gallery) enc.gallery();
 setState('title');
+offerOffline((Date.now() - save.lastSeen) / 1000, 'title');
 stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : gallery ? 3.2 : 0), true);
 
 engine.runRenderLoop(() => {

@@ -68,6 +68,35 @@ export class Fx {
     this.floaters.push({ el, pos: pos.clone(), t: 0, life: kind === 'crit' ? 1.0 : 0.8, rise: kind === 'heal' ? 40 : 55 });
   }
 
+  /** Pièces qui volent de l'ennemi vers la bourse ; `onArrive` à l'arrivée de la première. */
+  coins(pos: Vector3, count: number, target: HTMLElement, onArrive: () => void): void {
+    const s = this.project(pos);
+    const r = target.getBoundingClientRect();
+    if (!s || r.width === 0) {
+      onArrive();
+      return;
+    }
+    let arrived = false;
+    for (let i = 0; i < count; i++) {
+      const el = this.make('coin-fly');
+      const ox = (Math.random() - 0.5) * 40;
+      const oy = (Math.random() - 0.5) * 30;
+      el.style.transform = `translate(${s.x + ox}px, ${s.y + oy}px)`;
+      requestAnimationFrame(() => {
+        el.style.transition = `transform ${0.45 + i * 0.08}s cubic-bezier(.5,-0.4,.7,1), opacity 0.2s ${0.4 + i * 0.08}s`;
+        el.style.transform = `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px) scale(0.7)`;
+        el.style.opacity = '0';
+      });
+      setTimeout(() => {
+        el.remove();
+        if (!arrived) {
+          arrived = true;
+          onArrive();
+        }
+      }, 480 + i * 80);
+    }
+  }
+
   /** Nom de synergie ou de combo, au-dessus de Gaspard. */
   combo(text: string): void {
     this.comboEl.textContent = text;

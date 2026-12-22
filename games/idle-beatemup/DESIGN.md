@@ -72,11 +72,12 @@ d'un boss.
    par rôle, animations procédurales (marche, taillade, recul, KO, attitudes de repos),
    découpe en morceaux selon la matière.
    Paramètres de debug : `?galerie` (bestiaire aligné), `?stage=N`, `?vague=10` (caïd),
-   `?anim=taille|eclair|pied|epaule|hit|shrug|bandana|wipe|ko`.
+   `?anim=taille|eclair|pied|epaule|hit|shrug|bandana|wipe|ko`, `?pieces=5000`,
+   `?absence=7200` (simule 2 h d'absence).
 3. ✅ **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
    chaîne de combo jouée en boucle, synergies, vagues, stages de 10 vagues, boss, retour
    au stage précédent en cas d'échec.
-4. **Économie** : pièces, améliorations, gros nombres, sauvegarde auto + gains hors ligne
+4. ✅ **Économie** : pièces, améliorations, gros nombres, sauvegarde auto + gains hors ligne
    avec écran récap.
 5. **Éditeur de combos** : emplacements, glisser-déposer / tap, recettes-coups débloquées
    par ingrédients.
@@ -105,6 +106,26 @@ d'un boss.
   caïd). Le bouton Avancer / Farmer bascule le mode.
 - **Difficulté** : PV ×1,55 et dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se
   gagne aux stats de départ ; la suite demandera les améliorations (étape 4).
+
+## Économie (étape 4)
+
+- **Pièces** à chaque KO : sbire 2, rapide 2, tireur 3, costaud 6, soutien 4, caïd 40,
+  ×1,47 par stage, ×(1 + 10 % par niveau de Pourboires). Elles volent jusqu'à la bourse.
+- **Améliorations** (`src/game/economy.ts`), achat ×1, ×10 ou Max, touches 1-6 et M :
+  | Amélioration | Effet par niveau | Coût |
+  |---|---|---|
+  | Affûtage | attaque 10 + 3/niv., ×2 tous les 25 niveaux | 10 × 1,145ⁿ |
+  | Endurance | PV 120 + 25/niv., ×2 tous les 25 niveaux | 10 × 1,145ⁿ |
+  | Cadence | vitesse des coups +4 % (max 50) | 40 × 1,3ⁿ |
+  | Œil du chef | critique +1 % et ×+0,05 (max 42) | 60 × 1,28ⁿ |
+  | Récupération | régénération +0,2 %/s (max 40) | 30 × 1,22ⁿ |
+  | Pourboires | pièces +10 % | 80 × 1,32ⁿ |
+- **Courbe simulée** (jeu actif, achats gloutons) : région 1 bouclée en ~1 h, stage 17 vers
+  2 h, mur vers le stage 20-23 après 6-10 h : c'est là que le prestige prendra le relais.
+- **Hors ligne** : au retour (chargement ou onglet revenu après plus d'une minute), récap
+  avec une note de Gaspard et les pièces gagnées = rythme mesuré en jeu (moyenne
+  glissante) × durée (plafond 12 h) × 60 %. Pas d'avancée de stage hors ligne.
+- **Grands nombres** : 1.2K, 3.4M, 5.6B, 7.8T puis aa, ab… jusqu'à zz.
 
 ## Après la V1
 

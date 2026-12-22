@@ -16,6 +16,9 @@ import type { Fx } from '../ui/fx';
 import { DEFAULT_CHAIN, MOVES, synergyFor, type AttackMove, type MoveDef } from './moves';
 import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyHpMul, familyOf, waveRoles, type Family } from './waves';
 import { LINES, pick } from './lines';
+import { fmt } from './economy';
+
+export { fmt };
 
 export interface HeroStats {
   maxHp: number;
@@ -136,6 +139,18 @@ export class Combat {
     this.prevMove = null;
     this.hero.rate = this.stats.rate;
   }
+
+  /** Applique de nouvelles stats (achat) ; les PV gagnés sont ajoutés tout de suite. */
+  setStats(st: HeroStats): void {
+    const gained = st.maxHp - this.stats.maxHp;
+    this.stats = st;
+    if (gained > 0) this.heroHp += gained;
+    this.heroHp = Math.min(this.heroHp, st.maxHp);
+    this.hero.rate = st.rate;
+  }
+
+  /** Point d'apparition des pièces (centre de l'ennemi). */
+  lastKillPos = new Vector3();
 
   setAutoAdvance(on: boolean): void {
     this.autoAdvance = on;
@@ -367,6 +382,7 @@ export class Combat {
     this.pieces.burst(e.def, cut, new Vector3(e.x, e.view.centerY(), e.z), 1, boss ? 2.2 : e.def.role === 'costaud' ? 1.4 : 1);
     e.view.dispose();
     this.enemies.splice(this.enemies.indexOf(e), 1);
+    this.lastKillPos.set(e.x, e.view.centerY() + 0.4, e.z);
     this.events.onKill?.(e.def, this.stage);
     if (boss) {
       this.stageView.shake(0.5);
@@ -375,6 +391,7 @@ export class Combat {
       for (const o of [...this.enemies]) {
         this.pieces.burst(o.def, 'des', new Vector3(o.x, o.view.centerY(), o.z), 1, 1);
         o.view.dispose();
+        this.lastKillPos.set(o.x, o.view.centerY() + 0.4, o.z);
         this.events.onKill?.(o.def, this.stage);
       }
       this.enemies = [];
@@ -652,23 +669,4 @@ export class Combat {
   private say(text: string, dur = 3.2): void {
     this.fx.say(text, () => new Vector3(this.heroX + 0.1, 2.45, this.heroZ), dur);
   }
-}
-
-/** Notation compacte des grands nombres (1.2K, 3.4M, puis aa, ab…). */
-export function fmt(n: number): string {
-  if (n < 1000) return String(Math.round(n));
-  const units = ['K', 'M', 'B', 'T'];
-  let u = -1;
-  let v = n;
-  while (v >= 1000 && u < 200) {
-    v /= 1000;
-    u++;
-  }
-  let suffix: string;
-  if (u < units.length) suffix = units[u];
-  else {
-    const k = u - units.length;
-    suffix = String.fromCharCode(97 + Math.floor(k / 26)) + String.fromCharCode(97 + (k % 26));
-  }
-  return `${v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)}${suffix}`;
 }
