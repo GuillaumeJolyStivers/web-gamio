@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from './game';
-import { CELL, CRATE_HEIGHT, Cell, cellAt } from '../world/levelgen';
+import { CELL, CRATE_HEIGHT, Cell, cellAt, ceilingAt } from '../world/levelgen';
 import { hasResearch } from '../data/labo';
 
 // Projectiles du joueur : grenades à main (rebondissent, minuterie) et obus du
@@ -35,7 +35,6 @@ export class Grenades {
 
   update(dt: number) {
     const lvl = this.g.level!;
-    const ceiling = this.g.zone.ceiling ? this.g.zone.wallHeight : 99;
     for (let k = this.list.length - 1; k >= 0; k--) {
       const s = this.list[k];
       s.fuse -= dt;
@@ -60,7 +59,8 @@ export class Grenades {
         s.vel.x *= 0.7;
         s.vel.z *= 0.7;
         hit = true;
-      } else if (s.pos.y > ceiling - 0.1) {
+      } else if (s.pos.y > (this.g.zone.ceiling ? ceilingAt(lvl, this.g.zone.wallHeight, s.pos.x, s.pos.z) : 99) - 0.1) {
+        const ceiling = this.g.zone.ceiling ? ceilingAt(lvl, this.g.zone.wallHeight, s.pos.x, s.pos.z) : 99;
         s.pos.y = ceiling - 0.1;
         s.vel.y *= -0.3;
         hit = true;

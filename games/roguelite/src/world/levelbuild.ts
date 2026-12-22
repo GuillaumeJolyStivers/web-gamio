@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL, Cell, cellAt, type Level } from './levelgen';
+import { BOSS_CEILING, CELL, Cell, bossRoomId, cellAt, ceilingAt, type Level } from './levelgen';
 import type { ZoneDef } from '../data/zones';
 import { Rng } from '../core/rng';
 import { buildDecor, wallFaces, type Decor } from './decor';
@@ -52,6 +52,9 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const W = level.w * CELL;
   const H = level.h * CELL;
   const wallH = zone.wallHeight;
+  // arène du boss sous plafond : plafond relevé (BOSS_CEILING), murs et linteaux montés jusqu'à lui
+  const arena = zone.ceiling ? bossRoomId(level) : -1;
+  const inArena = (i: number, j: number) => arena >= 0 && i >= 0 && j >= 0 && i < level.w && j < level.h && level.roomOf[j * level.w + i] === arena;
 
   // --- Sol
   const floorTex = track(floorTexture(zone.style, zone.floor, zone.floorLine, seed));
@@ -69,11 +72,33 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     const ceilTex = track(floorTexture(zone.style, zone.wall, zone.wallLine, seed + 3));
     ceilTex.repeat.set(level.w, level.h);
     const ceilMat = track(new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.9, metalness: 0.2, color: 0x8899aa }));
-    const ceilGeo = track(new THREE.PlaneGeometry(W, H));
-    ceilGeo.rotateX(Math.PI / 2);
-    const ceil = new THREE.Mesh(ceilGeo, ceilMat);
-    ceil.position.set(W / 2, wallH, H / 2);
-    group.add(ceil);
+    if (arena < 0) {
+      const ceilGeo = track(new THREE.PlaneGeometry(W, H));
+      ceilGeo.rotateX(Math.PI / 2);
+      const ceil = new THREE.Mesh(ceilGeo, ceilMat);
+      ceil.position.set(W / 2, wallH, H / 2);
+      group.add(ceil);
+    } else {
+      // une dalle par case (texture répétée une fois par case), relevée au-dessus de l'arène
+      const pos: number[] = [];
+      const uv: number[] = [];
+      const idx: number[] = [];
+      for (let j = 0; j < level.h; j++)
+        for (let i = 0; i < level.w; i++) {
+          const y = inArena(i, j) ? BOSS_CEILING : wallH;
+          const x0 = i * CELL, z0 = j * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
+          const b = pos.length / 3;
+          pos.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1);
+          uv.push(i / level.w, 1 - j / level.h, (i + 1) / level.w, 1 - j / level.h, (i + 1) / level.w, 1 - (j + 1) / level.h, i / level.w, 1 - (j + 1) / level.h);
+          idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+        }
+      const ceilGeo = track(new THREE.BufferGeometry());
+      ceilGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      ceilGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      ceilGeo.setIndex(idx);
+      ceilGeo.computeVertexNormals();
+      group.add(new THREE.Mesh(ceilGeo, ceilMat));
+    }
   } else {
     // ciel de surface
     // ciel en arrière-plan de scène : jamais coupé par le plan lointain de la caméra
@@ -120,7 +145,11 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
   const wallHeights = new Float32Array(visibleWalls.length);
   visibleWalls.forEach((c, k) => {
     let hgt = wallH;
-    if (zone.style === 'colonie') hgt = wallH * (0.85 + rng.next() * 0.9);
+    // murs de l'arène relevée : jusqu'au plafond haut
+    let nearArena = false;
+    for (let dj = -1; dj <= 1 && !nearArena; dj++) for (let di = -1; di <= 1; di++) if (inArena(c.i + di, c.j + dj)) nearArena = true;
+    if (nearArena) hgt = BOSS_CEILING;
+    else if (zone.style === 'colonie') hgt = wallH * (0.85 + rng.next() * 0.9);
     // Cité : la plupart des murs sont des façades ; certaines montent en tours (la ville verticale)
     else if (zone.style === 'cite') hgt = wallH * (rng.chance(0.14) ? 1.6 + rng.next() * 1.6 : 1 + rng.next() * 0.25);
     // Puits : parois hautes et inégales (on est au fond d'une gorge), quelques aiguilles
@@ -132,6 +161,27 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     walls.setMatrixAt(k, tmpM);
   });
   group.add(walls);
+  // linteaux : au-dessus de chaque ouverture de l'arène, un pan de mur entre le plafond bas et le haut
+  if (arena >= 0) {
+    const lintels: THREE.BufferGeometry[] = [];
+    const lh = BOSS_CEILING - wallH;
+    for (let j = 0; j < level.h; j++)
+      for (let i = 0; i < level.w; i++) {
+        if (!inArena(i, j)) continue;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ni = i + di, nj = j + dj;
+          if (inArena(ni, nj) || cellAt(level, ni, nj) === Cell.Wall) continue;
+          const g = new THREE.BoxGeometry(di ? 0.3 : CELL, lh, dj ? 0.3 : CELL);
+          g.translate((i + 0.5 + di * 0.5) * CELL, wallH + lh / 2, (j + 0.5 + dj * 0.5) * CELL);
+          lintels.push(g);
+        }
+      }
+    if (lintels.length) {
+      const lg = track(mergeGeometries(lintels));
+      for (const g of lintels) g.dispose();
+      group.add(new THREE.Mesh(lg, wallMat));
+    }
+  }
 
   // Cité : corniche massive au sommet de chaque mur, fenêtres éclairées sur les tours
   const citeUpdate = zone.style === 'cite' ? buildCiteWalls(level, group, visibleWalls, wallHeights, wallH, zone, rng, track) : null;
@@ -407,8 +457,9 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     : track(new THREE.BoxGeometry(1.6, 0.1, 0.5));
   const lamps = new THREE.InstancedMesh(lampGeo, lampMat, level.lights.length);
   level.lights.forEach((l, k) => {
-    const y = zone.ceiling ? wallH - 0.08 : 3.2;
-    lampAnchors.push(new THREE.Vector3(l.x, y - 0.4, l.z));
+    const y = zone.ceiling ? ceilingAt(level, wallH, l.x, l.z) - 0.08 : 3.2;
+    // la lumière reste à la hauteur ordinaire (sa portée est réglée pour elle), même sous le plafond relevé
+    lampAnchors.push(new THREE.Vector3(l.x, Math.min(y, zone.ceiling ? wallH - 0.08 : y) - 0.4, l.z));
     const lc = new THREE.Color(themeOfRoom(l.room)?.light ?? zone.lamp);
     lampColors.push(lc);
     tmpP.set(l.x, y, l.z);
@@ -437,8 +488,9 @@ export function buildLevel(level: Level, zone: ZoneDef, seed: number): LevelVisu
     const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, Math.max(1, level.lights.length));
     shafts.count = level.lights.length;
     level.lights.forEach((l, k) => {
-      tmpP.set(l.x, top, l.z);
-      tmpM.compose(tmpP, tmpQ.identity(), tmpS.set(1, 1, 1));
+      const ty = zone.ceiling ? ceilingAt(level, wallH, l.x, l.z) - 0.15 : top;
+      tmpP.set(l.x, ty, l.z);
+      tmpM.compose(tmpP, tmpQ.identity(), tmpS.set(1, ty / top, 1));
       shafts.setMatrixAt(k, tmpM);
       shafts.setColorAt(k, lampColors[k]);
     });
