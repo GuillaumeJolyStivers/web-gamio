@@ -8,6 +8,7 @@ import { EYE, GRAVITY, PLAYER_R } from './constants';
 import { CELL, CRATE_HEIGHT, Cell, cellAt } from '../world/levelgen';
 import { GRENADE, grenadeDamage } from '../data/weapons';
 import { tr } from '../core/i18n';
+import { springKick, springStep, type RecoilFeel } from '../data/recoil';
 
 // Joueur : déplacements, caméra, arme, capacité, tourelles.
 
@@ -42,6 +43,17 @@ export class PlayerCtl {
   crouchK = 0;
   slideDir = new THREE.Vector3();
   /** Visée à la mire : 0 = hanche, 1 = mire. */
+  /** Recul encaissé par l'épaule : déplacement de la vue vers l'arrière (m), ressort amorti. */
+  private body = { x: 0, v: 0 };
+  private bodySnap = 20;
+
+  /** Bourrade du tir (data/recoil.ts), un peu mieux tenue arme épaulée. */
+  shove(feel: RecoilFeel, mul: number) {
+    if (feel.body <= 0) return;
+    this.bodySnap = feel.bodySnap;
+    this.body.v += springKick(feel.body * mul * (1 - 0.25 * this.aimK), feel.bodySnap, 0.9) * Math.max(0.3, 1 - Math.max(0, this.body.x) / (feel.body * 2 + 0.01));
+  }
+
   aimK = 0;
   aiming = false;
   /** Akimbo (Commando) : clic droit = tir croisé (les deux armes ensemble, plus groupé, déplacement ralenti). */
@@ -368,6 +380,15 @@ export class PlayerCtl {
       p.pos.z + rz * sway * 0.012,
     );
     p.kick = Math.max(0, p.kick - dt * (2 + p.kick * 12));
+    // l'épaule encaisse : la vue recule dans l'axe du regard puis revient (suit le réglage de secousse)
+    springStep(this.body, this.bodySnap, 0.9, dt);
+    const back = clamp(this.body.x, -0.02, 0.1) * Math.min(1, this.g.meta.settings.shake);
+    if (back) {
+      const cp = Math.cos(p.pitch);
+      this.g.camera.position.x += Math.sin(p.yaw) * cp * back;
+      this.g.camera.position.z += Math.cos(p.yaw) * cp * back;
+      this.g.camera.position.y -= Math.sin(p.pitch) * back;
+    }
     this.g.camera.rotation.set(clamp(p.pitch + p.kick, -1.5, 1.5) + Math.sin(tt * 1.3 + 1) * shake * 0.04, p.yaw + Math.sin(tt * 0.9 + 2) * shake * 0.04, Math.sin(tt * 0.7) * shake * 0.05 + rollFx);
 
     // timers

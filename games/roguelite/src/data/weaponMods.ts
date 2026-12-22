@@ -153,6 +153,7 @@ export function applyFit(w: WeaponDef, fit: Fit | undefined): WeaponDef {
     reload: w.reload * m(fx.reload),
     spread: w.spread * m(fx.spread),
     recoil: w.recoil * m(fx.recoil),
+    recoilMul: m(fx.recoil),
     range: w.range * m(fx.range),
     adsZoom: m(fx.zoom),
     adsSpeed: m(fx.adsSpeed),

@@ -971,6 +971,18 @@ beaucoup disparaissaient dans leur arène (corps noirs, une seule lueur).
 - [x] Retouches (v3.2.4, *en ligne*) : IRIS, Okafor, ARCHIVE, la Moissonneuse, la Foreuse-Mère, le Relais Phare, la Voix,
   la Brèche, R-0001, le Chantre (détail dans DESIGN.md, « Chara-design »).
 
+### v3.3 — Netteté du rendu et recul des armes · *prête, pas encore en ligne*
+Demandes de l'utilisateur : « la résolution interne du jeu semble trop basse et change beaucoup trop le rendu des
+objets en fonction de l'angle et de la distance » ; « un recul vers l'arrière plutôt que de faire monter le canon »,
+avec un ressenti différent selon le calibre.
+- [x] Silhouettes stables : plus de sommets calés sur une grille (option), anticrénelage ×4, texels lissés sur leurs
+  bords, résolution relevée, tramage plus fin.
+- [x] Qualité adaptative sans va-et-vient.
+- [x] Ennemis reconnaissables à 35 m (relève de leurs couleurs dans l'ombre, option).
+- [x] Recul axial, propre à chaque arme (onze ressentis).
+- [ ] À mesurer sur un vrai GPU : coût de l'anticrénelage ×4 (tests faits en rendu logiciel).
+- [ ] À confirmer en jeu : ressenti du recul de chaque arme.
+
 ---
 
 ## 3. Décisions déjà prises

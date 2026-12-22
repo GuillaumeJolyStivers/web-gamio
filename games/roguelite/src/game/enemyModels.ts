@@ -5,7 +5,7 @@ import { BOSSES } from '../data/bosses';
 import type { ClassId } from '../data/classes';
 import { DEFAULT_OUTFIT } from '../data/outfits';
 import { buildAvatar, type AvatarModel } from './avatar';
-import { edgeWear, grain, pixelTexture, ps1 } from '../core/retro';
+import { edgeWear, grain, pixelTexture, ps1, readable } from '../core/retro';
 import { CITE_A, buildCiteEnemyA } from './cite/enemiesA';
 import { buildCiteEnemyB } from './cite/enemiesB';
 import { CITE_BOSSES, buildCiteBoss } from './cite/bosses';
@@ -332,6 +332,8 @@ export function buildEnemyModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, 
   if (kind === 'boss') stylizeBoss(m);
   // émission propre de chaque matériau, rétablie après le flash d'impact (enemies.ts)
   for (const mat of m.materials) mat.userData.emi = mat.emissive.clone();
+  // silhouette et couleurs encore reconnaissables de loin (v3.3)
+  for (const mat of m.materials) readable(mat);
   return m;
 }
 

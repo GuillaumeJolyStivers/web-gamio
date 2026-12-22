@@ -604,8 +604,8 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
     if (st.akimbo && gun2) {
       // deux armes : une par main, chacune plus basse et plus écartée
       for (const [g, side, rec] of [[gun, 1, st.recoil], [gun2, -1, st.recoil2]] as const) {
-        g.position.set(side * lr(0.14, 0.18), lr(0.02, 0.29) - lowK * 0.1, lr(0.25, 0.3) - rec * 0.09 - mel * 0.2);
-        g.rotation.set(lk(0.35, -pitch) - rec * 0.3 + (rl >= 0 ? tilt * 0.5 : 0), side * lr(-0.3, -0.04), side * lr(0.25, 0) + (rl >= 0 ? side * tilt * 0.4 : 0));
+        g.position.set(side * lr(0.14, 0.18), lr(0.02, 0.29) - lowK * 0.1, lr(0.25, 0.3) - rec * 0.13 - mel * 0.2);
+        g.rotation.set(lk(0.35, -pitch) - rec * 0.07 + (rl >= 0 ? tilt * 0.5 : 0), side * lr(-0.3, -0.04), side * lr(0.25, 0) + (rl >= 0 ? side * tilt * 0.4 : 0));
         g.updateMatrix();
       }
       gripR.set(0, -0.06, 0.0).applyMatrix4(gun.matrix);
@@ -616,8 +616,8 @@ export function buildAvatar(outfit: Outfit | undefined, classColor: string, cls?
       set(wrists[0], -0.2 + st.recoil2 * 0.3, 0, 0);
       return;
     }
-    gun.position.set(lr(0.06, 0.11), lr(0.08, 0.3) - lowK * 0.12, lr(0.24, 0.3) - rc * 0.1 - mel * 0.3);
-    gun.rotation.set(lk(0.45, -pitch) - rc * 0.28 - mel * 0.3, lr(-0.85, -0.04) + mel * 0.5, lr(0.3, 0) + tilt * 0.55);
+    gun.position.set(lr(0.06, 0.11), lr(0.08, 0.3) - lowK * 0.12, lr(0.24, 0.3) - rc * 0.15 - mel * 0.3);
+    gun.rotation.set(lk(0.45, -pitch) - rc * 0.07 - mel * 0.3, lr(-0.85, -0.04) + mel * 0.5, lr(0.3, 0) + tilt * 0.55);
     gun.updateMatrix();
     // poignée (main droite) et garde-main (main gauche), dans le repère du buste
     gripR.set(0, -0.06, 0.0).applyMatrix4(gun.matrix);
