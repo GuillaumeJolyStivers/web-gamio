@@ -19,7 +19,7 @@ combos, équipe la brigade et la fait grandir pendant des jours.
 | Idle / action | 100 % automatique. Le joueur ne frappe pas : il **construit** les coups et combos que la brigade exécute seule. |
 | Build de combat | **Chaîne de combo par héros** (3 → 6 emplacements, synergies entre coups qui se suivent) **+ règles « si… alors… »** débloquées plus tard (ex. « si boss → super-coup », « si 3+ ennemis → balayage »). |
 | Vue / rendu | 3D low-poly, couloir de beat them all en profondeur. Esthétique des moteurs 3D de l'ère PS2 (référence de style seulement). |
-| Héros | Équipe à débloquer : on commence avec 1 cuistot, jusqu'à 4 (cogneur, rapide, lourd, soutien). |
+| Héros | **V1 : un seul héros, Chef Gaspard « Julienne »** (fiche ci-dessous). Après la V1 : équipe à débloquer jusqu'à 4 (rapide, lourd, soutien). |
 | Progression | Améliorations · gains hors ligne · équipement (ustensiles-armes, tabliers, raretés) · prestige « fermer le restaurant » → étoiles de chef · recettes-combos (nouveaux coups débloqués avec des ingrédients lootés). |
 | Structure | Zones (frigo, garde-manger, plan de travail, four…) → stages de 10 vagues → boss. Si on bloque, la brigade refarme le stage précédent. |
 | Durée | Session de retour 5-15 min ; progression **longue, plusieurs jours** : gros nombres (notation 1.2K, 3.4M, puis aa/ab…), prestiges multiples. |
@@ -34,7 +34,7 @@ combos, équipe la brigade et la fait grandir pendant des jours.
 2. Ennemis vaincus → **pièces** (monnaie courante), **ingrédients** (recettes),
    **équipement** (drop aléatoire avec rareté).
 3. Le joueur dépense : améliorations des stats, nouveaux emplacements de combo,
-   nouvelles recettes-coups, recrutement de cuistots.
+   nouvelles recettes-coups (recrutement de cuistots après la V1).
 4. Boss tous les 10 vagues ; échec → retour automatique au stage précédent (farm).
 5. Quand la progression ralentit : **prestige** → remise à zéro des pièces, niveaux,
    et stages, contre des **étoiles de chef** (bonus permanents, règles conditionnelles).
@@ -63,9 +63,10 @@ d'un boss.
 1. **Socle** : projet Vite + TS + Babylon.js (`base: './'`), `game.json` (`hidden: true`
    pendant le dev), canvas plein écran, rendu basse résolution, boucle à delta plafonné,
    pause onglet caché, lien « ← Jeux », états titre / jeu / pause.
-2. **Scène et persos low-poly** : couloir de cuisine, cuistot et 3 ennemis (tomate,
-   carotte, fourchette) en primitives à couleurs par sommet, animations procédurales
-   (marche, frappe, recul, KO), caméra qui suit la brigade.
+2. **Scène et persos low-poly** : couloir de cuisine, Gaspard (couteau XL, bandana,
+   cicatrice) et 3 ennemis (tomate, carotte, fourchette) en primitives à couleurs par
+   sommet, animations procédurales (marche, taillade, recul, KO, attitudes de repos),
+   découpe des légumes en morceaux, caméra qui suit le héros.
 3. **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
    chaîne de combo jouée en boucle, synergies, vagues, stages de 10 vagues, boss, retour
    au stage précédent en cas d'échec.
@@ -73,9 +74,58 @@ d'un boss.
    avec écran récap.
 5. **Éditeur de combos** : emplacements, glisser-déposer / tap, recettes-coups débloquées
    par ingrédients.
-6. **Équipe et équipement** : recrutement de 4 cuistots (classes), drops d'ustensiles et
-   de tabliers avec raretés, inventaire.
+6. **Équipement** : drops de couteaux, bandanas et tabliers avec raretés, inventaire,
+   descriptions écrites de la voix de Gaspard.
 7. **Prestige** : étoiles de chef, arbre de bonus permanents, règles « si… alors… ».
 8. **Contenu** : 4 zones × 5 stages, un boss par zone, courbe d'équilibrage sur plusieurs jours.
 9. **Finition** : juice, audio WebAudio + mute, manette, mobile, perfs, `thumb.png`,
    QA Playwright, `hidden` retiré.
+
+## Après la V1
+
+- Recrutement de 3 autres cuistots (rapide, lourd, soutien), avec la même démarche de
+  design personnage, puis combos croisés entre héros.
+
+## Fiche personnage : Chef Gaspard « Julienne » (héros de la V1)
+
+**Identité.** Chef de cuisine, homme, la trentaine. Son restaurant a été envahi par
+les aliments et les ustensiles la veille d'une grande soirée : il veut **reprendre SA
+cuisine**. Le prestige « fermer le restaurant » est donc naturel : il rouvre, plus fort.
+
+**Rôle.** Cogneur polyvalent : la base de l'éditeur de combos, avec des coups variés.
+
+**Silhouette.** Athlétique aux proportions réalistes, mais stylisé (formes low-poly
+franches, mains et lame bien lisibles de loin et sur mobile).
+
+**Tenue et visage.**
+- Veste de chef blanche croisée, customisée : manches retroussées, tablier noir noué à la
+  taille, torchon sur l'épaule, chaussures de sécurité.
+- **Bandana** à la place de la toque (silhouette compacte et nerveuse).
+- **Cicatrice** au sourcil et marque de brûlure sur l'avant-bras : le vétéran des coups de feu.
+- Palette : **blanc, noir, rouge tomate** (bandana et détails rouges).
+
+**Arme.** **Couteau de chef XL tenu à deux mains.** Style de combat qui mélange :
+- de grandes taillades en arc, lourdes, qui touchent plusieurs ennemis ;
+- des coupes éclair façon dégainage, avec une pause dramatique avant que les tranches tombent ;
+- des coups de corps (épaule, pied, pommeau), utiles comme maillons de combo.
+
+**Impacts.** Au KO, les légumes sont **découpés en morceaux** low-poly qui volent, avec
+une éclaboussure de jus. La forme de la découpe (tranches, dés, julienne) dépend du
+dernier coup du combo.
+
+**Personnalité.** Désabusé et cynique, il transforme toute situation, même désespérée,
+en blague pour ne pas avoir à la subir. Humour sec, jamais méchant envers le joueur.
+- **Bulles de réplique** aux moments clés, rares pour ne pas lasser : début de boss, KO,
+  montée de niveau, échec contre un boss. Exemples : « Bon. Je note : la carotte, ça
+  mord. » / « Trois étoiles au guide. Pour la violence. »
+- **Descriptions** des objets et des recettes-coups écrites de sa voix.
+
+**Attitudes (animations de vie).**
+- Au repos, couteau posé sur l'épaule, il tapote le dos de la lame.
+- Haussement d'épaules blasé après un KO.
+- Il resserre son bandana avant un boss : le seul moment où il a l'air sérieux.
+- Il ne lâche jamais le torchon : il s'essuie la lame ou le front pendant les temps morts.
+
+**Coup ultime : « Service ! »** (le dernier maillon de combo, débloqué tard). Un tourbillon
+de lame découpe tout l'écran en julienne, puis il plante le couteau au sol en criant
+« Service ! ». Ralenti et tremblement de caméra.
