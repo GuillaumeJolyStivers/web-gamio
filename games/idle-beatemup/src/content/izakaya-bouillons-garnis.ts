@@ -1,7 +1,7 @@
 // --- 8. Raviolis et garnitures : « Les Garnis » ----------------------------------
 
 import { shot } from './kit';
-import { beret, bouillon, chaine, corps, fil, galet, galette, grain, lisse, melange, nappe, peint, rgb, TAU, uni, vague, type Shape, type V3 } from './izakaya-bouillons-outils';
+import { beret, bouillon, chaine, corps, detail, ecu, fil, galet, galette, grain, lisse, melange, nappe, peint, rgb, TAU, tube, uni, vague, type Shape, type V3 } from './izakaya-bouillons-outils';
 
 const L = 'legume' as const;
 const V = 'viande' as const;
@@ -25,29 +25,33 @@ const gyoza = bouillon({
       },
       { seg: 20, rangs: 11, e: 2.3, ev: 2.2, lustre: 0.5 },
     );
-    // Crête plissée : une collerette ondulée d'avant en arrière.
-    const crete = (i: number, haut: number): V3 => {
-      const u = i / 22;
+    // Crête souple : une collerette aux ondes rondes et son bourrelet dodu.
+    const crete = (u: number, haut: number): V3 => {
       const x = (u - 0.5) * 0.7;
-      const y = 0.24 + 0.26 * Math.sqrt(Math.max(0, 1 - (x / 0.4) ** 2));
-      return [x, y + haut * (0.14 + 0.012 * Math.sin(i * 2.4)) * Math.sin(Math.PI * (u * 0.86 + 0.07)), haut * 0.055 * Math.sin(i * 1.45)];
+      const y = 0.24 + 0.25 * Math.sqrt(Math.max(0, 1 - (x / 0.4) ** 2));
+      const onde = Math.sin(u * TAU * 4);
+      return [x, y + haut * 0.11 * Math.sin(Math.PI * (u * 0.86 + 0.07)), haut * 0.04 * onde];
     };
+    const n = detail(23, 17);
     nappe(
-      s, 23, 3,
+      s, n, 4,
       (i, j) => {
-        const p = crete(i, j / 2);
+        const p = crete(i / (n - 1), j / 3);
         return [p[0], p[1] - (j === 0 ? 0.04 : 0), p[2]];
       },
-      (_p, i, j) => melange(rgb('#e8cc98'), rgb('#fff6da'), j / 2 + 0.3 * Math.sin(i * 1.45)),
+      (p, _i, j) => melange(rgb('#e6c890'), rgb('#fff6da'), j / 3 + 0.25 * Math.sin((p[0] / 0.7 + 0.5) * TAU * 4)),
       { double: true, lustre: 0.45, dedans: (p) => [p[0], p[1], p[2] - 1] },
     );
     const bord: V3[] = [];
-    for (let i = 0; i <= 11; i++) bord.push(crete(i * 2, 1));
-    fil(s, bord, 0.045, uni('#f6e2b4'), { long: 22, tour: 3, lustre: 0.5 });
-    // Plis pincés sur les flancs.
-    for (const k of [-1, 1]) for (const x of [-0.22, -0.08, 0.06, 0.2]) {
-      const z = 0.215 * Math.sqrt(1 - (x / 0.4) ** 2);
-      fil(s, [[x, 0.51, k * 0.09], [x + 0.025, 0.42, k * z * 0.93], [x + 0.06, 0.33, k * z * 0.97]], 0.035, peint({ bas: '#d8bc88', haut: '#fff4d8', y0: 0.33, y1: 0.5, ombre: 0 }), { long: 3, tour: 3, lustre: 0.45, fin: 0.8 });
+    for (let i = 0; i <= 16; i++) bord.push(crete(i / 16, 1));
+    tube(s, bord, (t) => {
+      const r = 0.022 + 0.02 * Math.abs(Math.sin(t * Math.PI * 6));
+      return [r, r];
+    }, detail(30, 24), 4, peint({ bas: '#ecd4a0', haut: '#fff6da', y0: 0.35, y1: 0.62, ombre: 0 }), { lustre: 0.5 });
+    // Creux doux sur les flancs, au départ de chaque pli.
+    for (const k of [-1, 1]) for (const x of [-0.17, 0, 0.17]) {
+      const z = 0.225 * Math.sqrt(1 - (x / 0.4) ** 2);
+      fil(s, [[x - 0.02, 0.47, k * 0.085], [x + 0.015, 0.41, k * z * 0.86], [x + 0.05, 0.35, k * z * 0.93]], 0.04, uni('#ecd2a0'), { long: 4, tour: 3, lustre: 0.45, fin: 0.85 });
     }
   },
 });
@@ -166,18 +170,20 @@ const chashu = bouillon({
   },
 });
 
-/** Feuille de nori : plaque mince gondolée, bords déchiquetés, grain et reflet en biais. */
-function nori(s: Shape, x0: number, y0: number, h: number, larg: number, ep: number, rouleau: boolean, ny = 11, nz = 9): void {
-  const base = peint({ bas: '#07180f', haut: '#1c4a30', y0, y1: y0 + h, tache: ['#2c6238', 0.2, 17], grain: 0.22, ombre: 0 });
+/** Feuille de nori : plaque mince gondolée et luisante, bords déchiquetés, visage fondu dans la couleur. */
+function nori(s: Shape, h: number, larg: number, ep: number): void {
+  const ny = detail(14, 10);
+  const nz = detail(10, 8);
+  const base = peint({ bas: '#06160d', haut: '#1a4a2e', y0: 0, y1: h, tache: ['#27603a', 0.2, 17], grain: 0.16, ombre: 0 });
   const pt = (i: number, j: number, cote: number): V3 => {
     const u = i / (nz - 1) - 0.5;
     const v = j / (ny - 1);
     const bordz = i === 0 || i === nz - 1;
     const bordy = j === 0 || j === ny - 1;
-    let z = u * larg + (bordz ? Math.sign(u) * ((j % 2) * 0.035 - 0.012) : 0);
-    let y = y0 + v * h + (bordy ? (i % 2) * 0.03 - 0.012 : 0);
-    let x = x0 + Math.sin(v * 7) * 0.012 + Math.cos(u * 9) * 0.01 + cote * (bordz || bordy ? 0.002 : ep / 2);
-    if (rouleau && v > 0.75 && u > 0.05) {
+    let z = u * larg + (bordz ? Math.sign(u) * (0.03 * Math.sin(j * 2.3 + u * 4) + (j % 2) * 0.022) : 0);
+    let y = v * h + (bordy ? 0.028 * Math.sin(i * 2.9 + v * 5) + (i % 2) * 0.014 : 0);
+    let x = Math.sin(v * 7) * 0.012 + Math.cos(u * 9) * 0.01 + cote * (bordz || bordy ? 0.002 : ep / 2);
+    if (v > 0.75 && u > 0.05) {
       // Coin supérieur qui s'enroule vers l'avant.
       const k = ((v - 0.75) / 0.25) * ((u - 0.05) / 0.45);
       x += k * 0.2;
@@ -192,11 +198,15 @@ function nori(s: Shape, x0: number, y0: number, h: number, larg: number, ep: num
       (i, j) => pt(i, j, cote),
       (p, i, j) => {
         let c = base(p);
-        c = melange(c, rgb('#5aa878'), 0.45 * Math.exp(-(((p[1] - y0 - h * 0.3) - p[2] * 0.55) ** 2) / 0.003));
-        if (i === 0 || i === nz - 1 || j === 0 || j === ny - 1) c = melange(c, rgb('#66b468'), 0.6);
+        // Halo doux autour du visage.
+        if (cote > 0) c = melange(c, rgb('#54a070'), Math.exp(-(((p[1] - 0.62) / 0.24) ** 2) - (p[2] / 0.27) ** 2));
+        // Deux reflets en biais.
+        const d = p[1] + p[2] * 0.7;
+        c = melange(c, rgb('#8fd0a8'), 0.5 * Math.exp(-(((d - 0.24) / 0.05) ** 2)) + 0.3 * Math.exp(-(((d - 0.97) / 0.06) ** 2)));
+        if (i === 0 || i === nz - 1 || j === 0 || j === ny - 1) c = melange(c, rgb('#4c9c58'), 0.65);
         return c;
       },
-      { lustre: 0.55, dedans: (p) => [p[0] - cote, p[1], p[2]] },
+      { lustre: 0.7, dedans: (p) => [p[0] - cote, p[1], p[2]] },
     );
   }
 }
@@ -206,12 +216,9 @@ const noriDef = bouillon({
   kind: 'stick', w: 0.08, h: 1.05, d: 0.72, color: '#14382a', top: '#2a6a48',
   face: { brow: 'blase', mouth: 'moue', skinDark: '#b4ecc4' },
   limb: '#3a7a4a', radius: 0.36, skin: '#14301f', flesh: '#3a6a4a', juice: '#2a4a34', hp: 4,
-  vx: 0.066, lid: '#3f8a60',
+  vx: 0.054, lid: '#48905f',
   sculpte: (s) => {
-    nori(s, 0, 0.0, 1.05, 0.72, 0.06, true);
-    // Zone du visage éclaircie, pour que les yeux ressortent.
-    const clair = peint({ bas: '#2c6a46', haut: '#62b080', y0: 0.4, y1: 0.9, grain: 0.08, ombre: 0 });
-    galet(s, [0.02, 0.63, 0], [0.038, 0.2, 0.26], clair, { seg: 18, rangs: 9, lustre: 0.45, bosse: (p) => 1 + 0.08 * vague(p, 21) });
+    nori(s, 1.05, 0.72, 0.06);
     // Graines de sésame.
     for (const [y, z, a] of [[0.12, -0.2, 0.4], [0.33, 0.24, -0.6], [0.9, -0.24, 0.9], [0.96, 0.02, -0.2], [0.17, 0.2, 1.3], [0.25, -0.06, 0.1], [0.85, 0.14, -1]]) {
       galet(s, [0.047, y, z], [0.012, 0.016 + 0.01 * Math.abs(Math.cos(a)), 0.016 + 0.01 * Math.abs(Math.sin(a))], uni('#f4e8b4'), { seg: 6, rangs: 4, lustre: 0.5 });
@@ -219,8 +226,9 @@ const noriDef = bouillon({
     beret(s, [-0.01, 1.04, -0.06], 0.2, '#c8321f');
   },
   offhand: (s) => {
-    nori(s, -0.19, -0.26, 0.38, 0.32, 0.045, false, 5, 5);
-    fil(s, [[-0.15, 0.03, -0.14], [-0.14, -0.07, 0], [-0.15, -0.19, 0.14]], 0.06, uni('#e8d8a0'), { long: 6, tour: 4, aplati: 0.35, plat: [0, 1, 0] });
+    // Écu en natte de bambou (celle qui roule les makis), cerclé de rouge.
+    const natte = (p: V3) => melange(rgb('#b8883c'), rgb('#f8e0a0'), Math.abs(Math.sin(p[2] * 46)));
+    ecu(s, { w: 0.42, champ: natte, bord: '#c8321f', ombon: '#1c4a30' });
   },
 });
 

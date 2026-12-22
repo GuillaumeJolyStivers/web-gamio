@@ -1,6 +1,6 @@
 // --- 7. Champignons : « Les Chapeaux » -------------------------------------------
 
-import { bouillon, chaine, chapeau, corps, fil, galet, galette, grain, lisse, melange, nappe, peint, rgb, TAU, uni, vague, type RGB, type Shape, type V3 } from './izakaya-bouillons-outils';
+import { bouillon, chaine, chapeau, corps, ecu, fil, galet, galette, grain, lisse, melange, nappe, peint, rgb, TAU, uni, vague, type RGB, type Shape, type V3 } from './izakaya-bouillons-outils';
 
 const L = 'legume' as const;
 
@@ -119,46 +119,53 @@ const eryngii = bouillon({
   },
 });
 
-/** Oreille de bois : disque voilé à la marge frisée, veines claires, deux faces. */
-function oreille(s: Shape, c: V3, r: number, ep: number, seg: number, plat = 0): void {
-  const base = peint({ bas: '#1e1014', haut: '#5a3440', y0: c[1] - r, y1: c[1] + r, ombre: 0 });
+/** Oreille de bois : lobe plissé en coupe, ambré et translucide, marge claire. */
+function oreille(s: Shape, c: V3, r: number, ep: number, seg: number): void {
+  const bord = (a: number) => 1 + 0.12 * Math.sin(a * 3 + 0.9) + 0.065 * Math.sin(a * 5 + 2.2);
+  // Bourrelet intérieur et ondulation de la marge (le centre reste lisse sous le visage).
+  const voile = (u: number, a: number) =>
+    Math.exp(-(((u - 0.76) / 0.11) ** 2)) * 0.13 * r * (1 + 0.4 * Math.sin(a * 4)) + u ** 3 * r * (0.17 * Math.sin(a * 5 + 1) - 0.06);
+  const brun = rgb('#3a1806');
+  const ambre = rgb('#883c12');
+  const clair = rgb('#e8994a');
   galette(
     s, c, r, r, ep,
     (p, u, a) => {
-      let col = base(p);
-      col = melange(col, rgb('#a87280'), lisse(0.55, 0.95, Math.sin(a * 6 + Math.sin(u * 5) * 1.3)) * lisse(0.45, 0.8, u) * 0.55);
-      if (u > 0.9) col = melange(col, rgb('#9a6472'), 0.75);
-      return col;
+      let col = melange(brun, ambre, lisse(0.25, 0.68, u));
+      // Creux derrière le bourrelet, puis lumière qui traverse la marge.
+      col = melange(col, brun, 0.75 * Math.exp(-(((u - 0.6) / 0.08) ** 2)));
+      col = melange(col, clair, lisse(0.72, 1, u) * 0.85);
+      // Veines qui rayonnent.
+      col = melange(col, clair, lisse(0.82, 1, Math.sin(a * 9 + Math.sin(u * 6) * 1.4)) * lisse(0.3, 0.6, u) * 0.5);
+      return melange(col, ambre, lisse(c[1] - r, c[1] + r, p[1]) * 0.18);
     },
-    {
-      seg, anneaux: [0, 0.55, 0.88, 1], lustre: 0.65,
-      bord: (a) => 1 + 0.055 * Math.sin(a * 7 + 0.6) + 0.035 * Math.sin(a * 3),
-      voile: (u, a) => u ** 3 * (0.045 * Math.sin(a * 7) - 0.05) - plat * u * u,
-    },
+    { seg, anneaux: [0, 0.42, 0.62, 0.77, 0.9, 1], lustre: 0.68, bord: (a) => bord(a), voile },
   );
+  const marge: V3[] = [];
+  const n = 18;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const k = r * bord(a);
+    marge.push([c[0] + voile(1, a), c[1] + Math.cos(a) * k, c[2] + Math.sin(a) * k]);
+  }
+  fil(s, marge, r * 0.13, peint({ bas: '#d88a38', haut: '#ffd088', y0: c[1] - r, y1: c[1] + r, ombre: 0 }), { long: 22, tour: 3, lustre: 0.75, ferme: true });
 }
 
 const kikurage = bouillon({
   id: 'kikurage', name: 'Kikurage', role: 'soutien', family: 'champignons', matter: L,
-  kind: 'disc', w: 0.76, h: 0.76, d: 0.18, color: '#2a1a20', top: '#4a2c34',
-  face: { brow: 'blase', mouth: 'moue', skinDark: '#c89aa4' },
-  limb: '#2a1a20', skin: '#3a2028', flesh: '#8a5a68', juice: '#5a3440', hp: 4,
-  vx: 0.135, lid: '#5a3844',
+  kind: 'disc', w: 0.76, h: 0.76, d: 0.18, color: '#4a240c', top: '#8a4616',
+  face: { brow: 'blase', mouth: 'moue', skinDark: '#f4c890' },
+  limb: '#4a280e', skin: '#8a4618', flesh: '#d8924c', juice: '#a86028', hp: 4,
+  vx: 0.135, lid: '#8a4a1c',
   sculpte: (s) => {
-    oreille(s, [0, 0.4, 0], 0.42, 0.22, 28);
-    const marge: V3[] = [];
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU;
-      const r = 0.42 * (i % 2 ? 1.07 : 0.95);
-      marge.push([-0.02, 0.4 + Math.cos(a) * r, Math.sin(a) * r]);
-    }
-    fil(s, marge, 0.055, peint({ bas: '#6a3e4c', haut: '#c08a9a', y0: 0, y1: 0.85, ombre: 0 }), { long: 34, tour: 3, lustre: 0.7, ferme: true });
-    // Deux oreillons accrochés derrière.
-    oreille(s, [-0.14, 0.72, -0.24], 0.19, 0.1, 16);
+    oreille(s, [0, 0.4, 0], 0.41, 0.22, 20);
+    // Un oreillon accroché derrière.
+    oreille(s, [-0.14, 0.72, -0.25], 0.18, 0.09, 12);
   },
   offhand: (s) => {
-    oreille(s, [-0.2, -0.06, 0], 0.2, 0.08, 14, 0.04);
-    galet(s, [-0.16, -0.06, 0], [0.035, 0.065, 0.065], peint({ bas: '#6a404c', haut: '#b07c8a', y0: -0.18, y1: -0.02, ombre: 0 }), { seg: 10, rangs: 5, lustre: 0.75 });
+    // Écu d'écorce (la bûche où il pousse), cerclé d'ambre.
+    const ecorce = (p: V3) => melange(rgb('#3c2410'), rgb('#8a6234'), Math.abs(Math.sin(p[2] * 38 + Math.sin(p[1] * 17))));
+    ecu(s, { w: 0.34, champ: ecorce, bord: '#ffc878', ombon: '#d8903c' });
   },
 });
 

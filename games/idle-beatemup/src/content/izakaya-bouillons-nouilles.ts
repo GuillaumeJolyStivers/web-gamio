@@ -2,7 +2,7 @@
 // Les fils sont de vrais tubes souples (sans boule aux joints) ; les bottes serrées
 // sont des volumes cannelés, bien moins coûteux qu'un tube par nouille.
 
-import { bandeau, bouillon, chaine, corps, fil, galet, lisse, melange, peint, retouche, rgb, TAU, uni, vague, type RGB, type Shape, type V3 } from './izakaya-bouillons-outils';
+import { bandeau, bouillon, chaine, corps, ecu, fil, galet, lisse, melange, peint, retouche, rgb, TAU, uni, vague, type RGB, type Shape, type V3 } from './izakaya-bouillons-outils';
 
 const P = 'patisserie' as const;
 const L = 'legume' as const;
@@ -191,14 +191,9 @@ const shirataki = bouillon({
     for (const k of [-1, 1]) fil(s, [[0.14, 0.76, k * 0.03], [0.25, 0.73, k * 0.12], [0.27, 0.62, k * 0.17]], 0.07, uni('#2e7c68'), { long: 6, tour: 4, aplati: 0.3, plat: [0, 0, 1], lustre: 0.5 });
   },
   offhand: (s) => {
-    // Bouclier : un écheveau en spirale.
-    const pts: V3[] = [];
-    for (let i = 0; i <= 30; i++) {
-      const a = i * 0.72;
-      const r = 0.025 + i * 0.0073;
-      pts.push([-0.22 - (i / 30) * 0.03, -0.06 + Math.cos(a) * r, Math.sin(a) * r]);
-    }
-    fil(s, pts, 0.066, peint({ bas: '#8ab4b0', haut: '#f4fffc', y0: -0.35, y1: 0.2, ombre: 0 }), { long: 28, tour: 4, lustre: 0.75 });
+    // Écu de kombu cerclé d'un gros fil blanc.
+    const kombu = peint({ bas: '#0c4236', haut: '#2c8c70', y0: -0.28, y1: 0.12, grain: 0.08, ombre: 0 });
+    ecu(s, { w: 0.4, champ: kombu, bord: '#fffaf0', ombon: '#f0c848' });
   },
 });
 

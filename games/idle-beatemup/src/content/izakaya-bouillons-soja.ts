@@ -1,7 +1,7 @@
 // --- 6. Tofu et soja : « Le Clan Caillé » ----------------------------------------
 
 import { shot } from './kit';
-import { bandeau, beret, bouillon, chaine, corps, fil, galet, grain, lisse, melange, nappe, peint, retouche, rgb, TAU, uni, vague, type Shape, type V3 } from './izakaya-bouillons-outils';
+import { bandeau, beret, bouillon, chaine, corps, ecu, fil, galet, grain, lisse, melange, nappe, peint, retouche, rgb, TAU, uni, vague, type Shape, type V3 } from './izakaya-bouillons-outils';
 
 const L = 'legume' as const;
 const P = 'patisserie' as const;
@@ -177,14 +177,9 @@ const yuba = bouillon({
     beret(s, [-0.02, 0.77, 0.02], 0.22, '#7a3a1a');
   },
   offhand: (s) => {
-    // Bouclier : un rouleau de peau de tofu vu par la tranche.
-    const pts: V3[] = [];
-    for (let i = 0; i <= 26; i++) {
-      const a = i * 0.68;
-      const r = 0.015 + i * 0.008;
-      pts.push([-0.22, -0.06 + Math.cos(a) * r, Math.sin(a) * r]);
-    }
-    fil(s, pts, 0.14, peint({ bas: '#c89838', haut: '#fff0b4', y0: -0.35, y1: 0.2, ombre: 0 }), { long: 30, tour: 4, aplati: 0.22, plat: [1, 0, 0], lustre: 0.6 });
+    // Écu laqué rouge, cerclé de bois clair.
+    const laque = peint({ bas: '#741410', haut: '#d0442c', y0: -0.3, y1: 0.12, ombre: 0 });
+    ecu(s, { w: 0.42, champ: laque, bord: '#f4d488', ombon: '#f8d860' });
   },
 });
 

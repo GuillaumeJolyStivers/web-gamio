@@ -252,6 +252,39 @@ export function beret(s: Shape, c: V3, r: number, color: string): void {
   fil(s, [[x, y + r * 0.45, z], [x - 0.02, y + r * 0.66, z]], r * 0.16, uni(color, 0.8), { long: 2, tour: 4 });
 }
 
+/** Contour d'un écu (z, y), réparti sur `n` points : haut droit, pointe en bas. */
+function contourEcu(a: number): [number, number] {
+  const c = Math.cos(a);
+  const sn = Math.sin(a);
+  return sn >= 0 ? [pw(c, 6), pw(sn, 6) * 0.82] : [c * (1 - 0.18 * sn * sn) * (Math.abs(c) ** 0.15), -(Math.abs(sn) ** 1.15) * 1.18];
+}
+
+/**
+ * Bouclier de soutien en écu, face à +X (la main est redressée par le rig) : champ
+ * bombé, gros cerclage d'une autre couleur et ombon au centre.
+ */
+export function ecu(s: Shape, o: { w: number; champ: (p: V3) => RGB; bord: string; ombon: string }): void {
+  const [x, y] = [0.11, -0.1];
+  const r = o.w / 2;
+  const seg = detail(16, 12);
+  const at = (a: number, k: number, bombe: number): V3 => {
+    const [z, h] = contourEcu(a);
+    return [x + bombe, y + h * r * k, z * r * k];
+  };
+  const dos = rgb('#4a2c18');
+  for (const [face, bombe] of [[1, 0.055], [-1, -0.012]]) {
+    const rangs = face > 0 ? [1, 0.62, 0] : [1, 0];
+    nappe(s, seg, rangs.length, (i, j) => {
+      const k = rangs[j];
+      return at((i / seg) * TAU, k, bombe * (1 - k * k));
+    }, (p) => (face > 0 ? o.champ(p) : dos), { boucle: true, lustre: 0.5, dedans: (p) => [p[0] - face, p[1], p[2]] });
+  }
+  const tour: V3[] = [];
+  for (let i = 0; i < 16; i++) tour.push(at((i / 16) * TAU, 1, 0.004));
+  fil(s, tour, r * 0.24, peint({ bas: o.bord, haut: o.bord, y0: y - r, y1: y + r, ombre: 0 }), { long: 20, tour: 4, lustre: 0.7, ferme: true });
+  galet(s, [x + 0.06, y, 0], [r * 0.16, r * 0.26, r * 0.26], uni(o.ombon), { seg: 8, rangs: 4, lustre: 0.8 });
+}
+
 // --- Fabrique --------------------------------------------------------------------
 
 export interface Sculpture extends Omit<Spec, 'sculpt' | 'acc'> {
