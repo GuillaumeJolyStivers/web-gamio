@@ -363,6 +363,23 @@ sur 72 h de jeu actif et plusieurs graines. Un joueur humain sera un peu plus le
 Mesures sur cibles immortelles : maîtrise 10 sur toute la chaîne, **+62 à +69 %** de
 dégâts ; capacités en auto, **+22 %**.
 
+## Feuille de route validée (V1.2 → V3)
+
+1. **V1.2, corrections et prise en main** : bras des caïds qui traversent le corps, sourcils
+   inclinés à l'envers (ennemis tristes au lieu de menaçants) ; décors distincts par poste
+   (fonds, premier plan, éléments animés) ; découverte progressive des systèmes, présentée
+   par Gaspard ; confort (vitesse ×2, volumes musique et bruitages, export / import de la
+   sauvegarde).
+2. **V2, région 2 : l'izakaya** (taverne japonaise générique, aucun lieu réel). 3 postes de
+   4 familles (comptoir cru, bouillons, friture et braise) puis le boss de région **Le Bol
+   Sans Fond**, un ramen géant : 13 stages. Mécanique propre : la **marée de bouillon**,
+   vague annoncée qui traverse le couloir et bouscule tout le monde. Comportements
+   nouveaux : carapace à briser au coup lourd, encre qui aveugle, nouilles qui attachent.
+   8 à 10 nouveaux coups. Le stage 14 devient le premier stage de l'izakaya (au lieu de
+   rejouer le bistrot). Carte du monde et grand prestige.
+3. **V2.1** : objectifs, succès, bestiaire commenté par Gaspard.
+4. **V3** : deuxième cuistot, dessiné avec l'utilisateur comme Gaspard.
+
 ## Après la V1
 
 - Régions suivantes (cuisines du monde), avec une recherche sur les plats typiques de
