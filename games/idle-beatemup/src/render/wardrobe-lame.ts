@@ -91,6 +91,9 @@ export function buildKnife(look: HeroLook): Shape {
     } else for (const y of [-0.1, 0.03, 0.15]) s.box(0.1, 0.02, 0.02, { color: STEEL, pos: [0, y, 0], shade: 0 });
     s.rbox(0.13, 0.055, 0.075, 0.022, { color: STEEL, pos: [0.005, 0.23, 0] }); // mitre
   }
+  // Le manche (bois, cuir) est satiné ; tout ce qui suit est du métal poli.
+  s.lustrer(0.4);
+  const metal = s.taille;
   for (const pts of k.parts) s.extrude(pts, 0.034, { color: look.blade, top: shadeHex(look.blade, 1.12), shade: 0.12 });
   // Biseau du tranchant : il suit le contour, de la garde à la pointe.
   const bevel = shadeHex(look.blade, 1.3);
@@ -105,5 +108,8 @@ export function buildKnife(look: HeroLook): Shape {
   // Détails propres à certaines lames.
   if (look.arme === 'yanagiba') s.box(0.012, 1.0, 0.038, { color: shadeHex(look.blade, 0.55), pos: [0.015, 0.82, 0], shade: 0 });
   if (look.arme === 'deba') s.box(0.03, 0.95, 0.046, { color: shadeHex(look.blade, 0.5), pos: [-0.02, 0.75, 0], shade: 0 });
+  // Méplat plus sombre le long du dos : la lame accroche la lumière en deux tons.
+  if (!k.holes && look.arme !== 'yanagiba' && look.arme !== 'deba') s.box(0.045, 0.82, 0.037, { color: shadeHex(look.blade, 0.82), top: look.blade, pos: [0.0, 0.72, 0], shade: 0 });
+  s.lustrer(0.85, metal);
   return s;
 }

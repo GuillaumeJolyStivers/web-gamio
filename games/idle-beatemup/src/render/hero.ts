@@ -8,9 +8,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { vertexColorMaterial } from './lowpoly';
+import { materiauHeros, preparer } from './hero-matiere';
 import { Shadow } from './shadow';
 import { EXTRA_ACTIONS } from './moveAnims';
 import { ATTITUDE_ACTIONS, type AttitudeAction } from './attitudes';
@@ -260,7 +259,11 @@ const smooth01 = (x: number) => {
 // Les pièces sont modelées dans wardrobe*.ts ; ici, seulement le squelette.
 
 /** Tête légèrement agrandie : le visage se lit à la distance de jeu. */
-const HEAD_SCALE = 1.16;
+const HEAD_SCALE = 1.19;
+
+/** Centre et rayon de dégagement de la tête, dans le repère du torse. */
+const HEAD_Y = 1.22;
+const HEAD_R = 0.25;
 
 // --- Gaspard -----------------------------------------------------------------
 
@@ -280,15 +283,20 @@ export class Hero {
   private elR: TransformNode;
   private elL: TransformNode;
   private grip: TransformNode;
+  private handR: TransformNode;
+  private handL: TransformNode;
+  private apronR: TransformNode;
+  private apronL: TransformNode;
   private qR = new Quaternion();
   private qL = new Quaternion();
   private qFK = new Quaternion();
+  private qHandR = new Quaternion();
+  private qHandL = new Quaternion();
+  private qGrip = new Quaternion();
   private look: HeroLook = { ...DEFAULT_LOOK };
   /** Un maillage par partie du corps, reconstruit quand l'apparence change. */
   private meshes = new Map<Part, Mesh>();
   private joints!: Record<Part, TransformNode>;
-  /** Lame : même couleurs par sommet, avec un reflet. */
-  private knifeMat: StandardMaterial;
   private shadow: Shadow;
 
   private t = 0;
@@ -316,10 +324,7 @@ export class Hero {
   private walkPhase = 0;
 
   constructor(private scene: Scene) {
-    this.mat = vertexColorMaterial(scene, 'heroMat');
-    this.knifeMat = vertexColorMaterial(scene, 'knifeMat');
-    this.knifeMat.specularColor = new Color3(0.55, 0.57, 0.6);
-    this.knifeMat.specularPower = 40;
+    this.mat = materiauHeros(scene, 'heroMat');
     this.shadow = new Shadow(scene, 1.05);
     const s = scene;
     this.root = new TransformNode('gaspard', s);
@@ -329,6 +334,9 @@ export class Hero {
     this.legL = this.node('legL', this.hips, 0, 0, 0.14);
     this.kneeR = this.node('kneeR', this.legR, 0, -0.47, 0);
     this.kneeL = this.node('kneeL', this.legL, 0, -0.47, 0);
+    // Le tablier pend à la hanche, au même pivot que les cuisses.
+    this.apronR = this.node('apronR', this.hips, 0, 0, -0.14);
+    this.apronL = this.node('apronL', this.hips, 0, 0, 0.14);
     this.torso = this.node('torso', this.hips, 0, 0, 0);
     this.head = this.node('head', this.torso, 0.01, 0.86, 0);
     this.shR = this.node('shR', this.torso, 0, 0.74, -0.36);
@@ -336,11 +344,14 @@ export class Hero {
     this.elR = this.node('elR', this.shR, 0, -0.29, 0);
     this.elL = this.node('elL', this.shL, 0, -0.29, 0);
     this.grip = this.node('grip', this.torso, 0, 0, 0);
+    // Les mains sont au bout des avant-bras, mais orientées d'après ce qu'elles tiennent.
+    this.handR = this.node('handR', this.elR, 0, -0.34, 0);
+    this.handL = this.node('handL', this.elL, 0, -0.34, 0);
 
     this.joints = {
-      thighR: this.legR, thighL: this.legL, shinR: this.kneeR, shinL: this.kneeL,
+      thighR: this.legR, thighL: this.legL, apronR: this.apronR, apronL: this.apronL, shinR: this.kneeR, shinL: this.kneeL,
       torso: this.torso, head: this.head, armR: this.shR, armL: this.shL,
-      foreR: this.elR, foreL: this.elL, knife: this.grip,
+      foreR: this.elR, foreL: this.elL, handR: this.handR, handL: this.handL, knife: this.grip,
     };
     this.dress();
   }
@@ -356,14 +367,15 @@ export class Hero {
   private dress(): void {
     for (const part of Object.keys(this.joints) as Part[]) {
       this.meshes.get(part)?.dispose();
+      this.meshes.delete(part);
       const parent = this.joints[part];
-      const m = BUILDERS[part](this.look).mesh(`${part}Mesh`, this.scene, this.mat);
+      const shape = BUILDERS[part](this.look);
+      // Sans tablier ni pan de manteau, rien à dessiner.
+      if (shape.empty) continue;
+      const m = preparer(shape.mesh(`${part}Mesh`, this.scene, this.mat));
       m.parent = parent;
       if (part === 'head') m.scaling.setAll(HEAD_SCALE);
-      if (part === 'knife') {
-        m.material = this.knifeMat;
-        m.position.y = -0.08; // la main droite tient le haut du manche
-      }
+      if (part === 'knife') m.position.y = -0.08; // la main droite tient le haut du manche
       this.meshes.set(part, m);
     }
   }
@@ -534,7 +546,6 @@ export class Hero {
       this.flash = Math.max(0, this.flash - dt * 6);
     }
     this.mat.emissiveColor.set(this.flash * 0.8, this.flash * 0.5, this.flash * 0.45);
-    this.knifeMat.emissiveColor.copyFrom(this.mat.emissiveColor);
 
     this.body.computeWorldMatrix(true);
     const at = this.body.getAbsolutePosition();
@@ -553,12 +564,16 @@ export class Hero {
     this.legR.rotation.set(0.05, 0, p.hipR);
     this.kneeL.rotation.z = p.kneeL;
     this.kneeR.rotation.z = p.kneeR;
+    this.apronL.rotation.set(-0.05, 0, Math.max(0, p.hipL));
+    this.apronR.rotation.set(0.05, 0, Math.max(0, p.hipR));
     this.shR.position.y = 0.74 + p.shrug * 0.07;
     this.shL.position.y = 0.74 + p.shrug * 0.07;
 
     // Couteau : position et orientation de la poignée (espace du torse).
     this.grip.position.set(p.gx, p.gy, p.gz);
-    this.grip.rotation.set(p.gRx, p.gRy, p.gRz);
+    Quaternion.FromEulerAnglesToRef(p.gRx, p.gRy, p.gRz, this.qGrip);
+    this.clearHead(p);
+    this.grip.rotationQuaternion = this.qGrip;
     this.grip.computeWorldMatrix(true);
 
     // Bras droit : la main suit toujours le haut du manche.
@@ -587,5 +602,58 @@ export class Hero {
       this.shL.rotationQuaternion = this.qL;
       this.elL.rotation.z = p.lElb;
     }
+
+    // Poignets : les poings se ferment autour du manche.
+    const manche = new Vector3(0, 1, 0).applyRotationQuaternion(this.qGrip);
+    this.orientHand(this.handR, this.qHandR, this.shR, this.elR, manche, 1);
+    this.orientHand(this.handL, this.qHandL, this.shL, this.elL, manche, Math.min(1, Math.max(0, p.two)));
+  }
+
+  /**
+   * Quand la lame ou les mains passeraient dans la tête (armés au-dessus du crâne),
+   * on écarte un peu la poignée côté caméra et on incline la lame. L'effet est
+   * continu : pas de saut entre deux images, et les deux mains restent sur le manche.
+   */
+  private clearHead(p: Pose<K>): void {
+    const axe = new Vector3(0, 1, 0).applyRotationQuaternion(this.qGrip);
+    let need = 0;
+    let along = 0.5;
+    for (let i = 0; i <= 14; i++) {
+      // Du bas du manche à la pointe (repère de la poignée).
+      const t = -0.15 + i * 0.11;
+      const x = p.gx + axe.x * t;
+      const y = p.gy + axe.y * t;
+      const z = p.gz + axe.z * t;
+      const d = Math.hypot(x - 0.02, (y - HEAD_Y) * 0.85);
+      // Au-delà de l'oreille opposée, la lame est passée de l'autre côté : on laisse.
+      const n = smooth01((HEAD_R - d) / 0.12) * Math.max(0, z + HEAD_R) * smooth01((0.34 - z) / 0.2);
+      if (n > need) {
+        need = n;
+        along = Math.max(0.35, t);
+      }
+    }
+    if (need <= 0) return;
+    const shift = Math.min(0.1, need);
+    this.grip.position.z -= shift;
+    const tilt = Math.min(0.42, (need - shift) / along);
+    Quaternion.RotationAxis(new Vector3(1, 0, 0), -tilt * Math.sign(axe.y || 1)).multiplyToRef(this.qGrip, this.qGrip);
+  }
+
+  /**
+   * Oriente une main : son axe de prise suit le manche (`tenue` = 1) ou reste celui
+   * d'un poing libre, pouce devant (0). Le poignet arrive toujours de l'avant-bras.
+   */
+  private orientHand(hand: TransformNode, q: Quaternion, sh: TransformNode, el: TransformNode, manche: Vector3, tenue: number): void {
+    const bras = sh.rotationQuaternion!.multiply(Quaternion.RotationAxis(new Vector3(0, 0, 1), el.rotation.z));
+    const axe = manche.applyRotationQuaternion(Quaternion.Inverse(bras));
+    Vector3.LerpToRef(new Vector3(1, 0, 0), axe, tenue, axe);
+    if (axe.lengthSquared() < 1e-4) axe.set(1, 0, 0);
+    axe.normalize();
+    // Direction de l'avant-bras, ramenée à angle droit du manche.
+    const x = new Vector3(0, -1, 0).addInPlace(axe.scale(axe.y));
+    if (x.lengthSquared() < 1e-4) x.set(1, 0, 0).subtractInPlace(axe.scale(axe.x));
+    x.normalize();
+    Quaternion.RotationQuaternionFromAxisToRef(x, axe, Vector3.Cross(x, axe), q);
+    hand.rotationQuaternion = q;
   }
 }

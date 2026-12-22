@@ -6,7 +6,7 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Shape } from './lowpoly';
 import { buildHead } from './wardrobe-tete';
-import { buildForearm, buildShin, buildThigh, buildTorso, buildUpperArm } from './wardrobe-corps';
+import { buildApron, buildForearm, buildHand, buildShin, buildThigh, buildTorso, buildUpperArm } from './wardrobe-corps';
 import { buildKnife } from './wardrobe-lame';
 
 /**
@@ -48,18 +48,22 @@ export function shadeHex(hex: string, k: number): string {
 }
 
 /** Parties du corps à reconstruire quand l'apparence change (un maillage chacune). */
-export type Part = 'torso' | 'head' | 'armR' | 'armL' | 'foreR' | 'foreL' | 'thighR' | 'thighL' | 'shinR' | 'shinL' | 'knife';
+export type Part = 'torso' | 'head' | 'armR' | 'armL' | 'foreR' | 'foreL' | 'handR' | 'handL' | 'thighR' | 'thighL' | 'apronR' | 'apronL' | 'shinR' | 'shinL' | 'knife';
 
 export const BUILDERS: Record<Part, (look: HeroLook) => Shape> = {
   torso: buildTorso,
   head: buildHead,
-  armR: buildUpperArm,
-  armL: buildUpperArm,
+  armR: (l) => buildUpperArm(l, -1),
+  armL: (l) => buildUpperArm(l, 1),
   foreR: (l) => buildForearm(l, true, -1),
   foreL: (l) => buildForearm(l, false, 1),
-  thighR: buildThigh,
-  thighL: buildThigh,
-  shinR: buildShin,
-  shinL: buildShin,
+  handR: (l) => buildHand(l, -1),
+  handL: (l) => buildHand(l, 1),
+  thighR: (l) => buildThigh(l, -1),
+  thighL: (l) => buildThigh(l, 1),
+  apronR: (l) => buildApron(l, -1),
+  apronL: (l) => buildApron(l, 1),
+  shinR: (l) => buildShin(l, -1),
+  shinL: (l) => buildShin(l, 1),
   knife: buildKnife,
 };

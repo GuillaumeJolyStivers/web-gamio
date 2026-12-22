@@ -1,12 +1,16 @@
 // Corps : tenue (torse, manches, pantalon, chaussures), tablier et accessoires.
-// Ce qui descend sous la taille (long tablier, pans de manteau) est découpé en
-// deux et fixé aux CUISSES : il suit les coups de pied sans les traverser.
-// Les manches s'arrêtent toujours au coude : la brûlure reste visible.
+// Ce qui descend sous la taille (tablier, pans de manteau) est découpé et fixé aux
+// CUISSES : il suit les coups de pied sans être traversé.
+// Les manches s'arrêtent au coude : les avant-bras et la brûlure restent visibles.
 
 import { Shape, type V3 } from './lowpoly';
 import { type HeroLook, SKIN, shadeHex } from './wardrobe';
+import { type RGB, cloche, colonne, fois, lisse, melange, nappe, pastille, rgb, ruban, tube } from './hero-forme';
+import { HAUT_TORSE, buste, devant, dos } from './hero-torse';
+import { chaussure, main } from './hero-membres';
 
 const BURN = '#a65848';
+const RAD = Math.PI / 180;
 
 interface Outfit {
   /** Couleur par défaut (remplacée par `tenueColor`). */
@@ -24,15 +28,15 @@ interface Outfit {
 }
 
 const OUTFITS: Record<string, Outfit> = {
-  croisee: { color: '#f3f0e8', pants: '#30313a', shoes: '#151515', sleeves: 'longues' },
-  noire: { color: '#26252b', pants: '#3a3a42', shoes: '#151515', sleeves: 'longues' },
-  mariniere: { color: '#f1ede2', pants: '#2b3350', shoes: '#4a2e1c', sleeves: 'longues', stripes: '#22408a' },
-  tshirt: { color: '#8a8f96', pants: '#3b4766', shoes: '#e8e4da', sleeves: 'courtes' },
-  gala: { color: '#1c1b22', pants: '#1c1b22', shoes: '#0d0d10', sleeves: 'longues', tails: 'arriere' },
-  impermeable: { color: '#e3b31f', pants: '#2f3a3a', shoes: '#243a2e', sleeves: 'longues', boots: true, tails: 'long' },
-  happi: { color: '#233a6b', pants: '#1f2430', shoes: '#2a2018', sleeves: 'larges' },
-  parrain: { color: '#4a2a52', pants: '#26202c', shoes: '#3a2416', sleeves: 'longues', tails: 'long' },
-  etoilee: { color: '#f7f4ec', pants: '#20222c', shoes: '#151515', sleeves: 'longues' },
+  croisee: { color: '#e9e5dc', pants: '#3a3c47', shoes: '#1d1d21', sleeves: 'longues' },
+  noire: { color: '#2b2a30', pants: '#44444d', shoes: '#1d1d21', sleeves: 'longues' },
+  mariniere: { color: '#e9e5da', pants: '#2f3858', shoes: '#56341f', sleeves: 'longues', stripes: '#22408a' },
+  tshirt: { color: '#8a8f96', pants: '#425072', shoes: '#dcd8ce', sleeves: 'courtes' },
+  gala: { color: '#22212a', pants: '#22212a', shoes: '#141418', sleeves: 'longues', tails: 'arriere' },
+  impermeable: { color: '#e0b01f', pants: '#354242', shoes: '#2b4535', sleeves: 'longues', boots: true, tails: 'long' },
+  happi: { color: '#26417a', pants: '#272d3c', shoes: '#33261a', sleeves: 'larges' },
+  parrain: { color: '#532f5c', pants: '#2e2736', shoes: '#452b1a', sleeves: 'longues', tails: 'long' },
+  etoilee: { color: '#efebe2', pants: '#262937', shoes: '#1d1d21', sleeves: 'longues' },
 };
 
 function outfit(look: HeroLook): Outfit & { id: string; main: string; dark: string; stripe?: string } {
@@ -40,275 +44,491 @@ function outfit(look: HeroLook): Outfit & { id: string; main: string; dark: stri
   const o = OUTFITS[id];
   // Sur la marinière, la couleur choisie est celle des rayures.
   const stripe = o.stripes ? (look.tenueColor ?? o.stripes) : undefined;
-  const main = o.stripes ? o.color : (look.tenueColor ?? o.color);
-  return { ...o, id, main, dark: shadeHex(main, 0.9), stripe };
+  const mainColor = o.stripes ? o.color : (look.tenueColor ?? o.color);
+  return { ...o, id, main: mainColor, dark: shadeHex(mainColor, 0.82), stripe };
 }
 
-/** Demi-diamètre du torse à la hauteur `y` (avant l'écrasement en X). */
-const torsoD = (y: number) => 0.5 + 0.2 * (y - 0.1);
+const HAUTEURS = [0.13, 0.175, 0.23, 0.29, 0.37, 0.45, 0.53, 0.61, 0.69, 0.76, 0.815, 0.86, HAUT_TORSE];
 
-/** Bande autour du torse. */
-function band(s: Shape, y: number, h: number, color: string, grow = 0.012): void {
-  s.cyl(h, torsoD(y + h / 2) + grow, torsoD(y - h / 2) + grow, 6, { color, pos: [0, y, 0], scale: [0.72, 1, 1], shade: 0 });
+/** Couleur de l'étoffe du buste : ombres sous les bras, sous la poitrine, plis. */
+function etoffe(base: RGB): (a: number, y: number) => RGB {
+  return (a, y) => {
+    const d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / RAD;
+    let k = 1;
+    k -= 0.2 * cloche(d - 92, 34) * cloche(y - 0.6, 0.13); // aisselles
+    k -= 0.1 * cloche(y - 0.45, 0.045) * cloche(d - 30, 45); // sous les pectoraux
+    k -= 0.22 * lisse(0.27, 0.14, y); // taille
+    k -= 0.13 * Math.max(0, Math.sin(y * 95 + a * 5)) * cloche(y - 0.25, 0.055); // plis
+    k -= 0.08 * cloche(d, 9) * lisse(0.5, 0.2, y);
+    k -= 0.06 * cloche(d - 180, 16) * lisse(0.3, 0.6, y); // couture dorsale
+    k += 0.04 * lisse(0.5, 0.75, y);
+    return fois(base, k);
+  };
+}
+
+/** Enveloppe du buste entre deux hauteurs. */
+function enveloppe(s: Shape, ys: number[], teinte: (a: number, y: number) => RGB, e = 0, lustre = 0): void {
+  const seg = 20;
+  nappe(s, seg, ys.length, (i, j) => buste((i / seg) * Math.PI * 2, ys[j], e), (_p, i, j) => teinte((i / seg) * Math.PI * 2, ys[j]), {
+    boucle: true, lustre, dedans: (p) => [0, p[1] - (p[1] > 0.8 ? 0.15 : 0), 0],
+  });
+}
+
+/** Cordon plat autour du buste (ceinture, rayure, galon). */
+function tour(s: Shape, y: number, h: number, e: number, couleur: string, lustre = 0): void {
+  const pts = Array.from({ length: 10 }, (_, i) => buste((i / 10) * Math.PI * 2, y, e));
+  tube(s, pts, () => [h / 2, 0.009], h < 0.03 ? 14 : 18, h < 0.03 ? 3 : 4, rgb(couleur), { ferme: true, plat: [0, 1, 0], lustre });
+}
+
+/** Bouton rond, bombé. */
+function bouton(s: Shape, z: number, y: number, couleur: string, r = 0.019, lustre = 0.6): void {
+  pastille(s, devant, z, y, r * 1.3, r * 1.3, 0.0105, fois(rgb(couleur), 0.55), { seg: 8 });
+  pastille(s, devant, z, y, r, r, 0.0125, rgb(couleur), { seg: 8, bombe: 0.009, lustre });
+}
+
+/** Galon le long d'un chemin (z, y) sur le devant. */
+function galon(s: Shape, chemin: [number, number][], large: number, couleur: RGB, e = 0.01, lustre = 0): void {
+  ruban(s, devant, chemin, () => large, e, couleur, { pas: 10, lustre });
+}
+
+/** Col officier, ouvert en V devant. */
+function col(s: Shape, couleur: RGB, haut = 0.965, ouvert = 26, epais = 0.015): void {
+  const n = 18;
+  const rang = [0.868, 0.91, haut];
+  nappe(s, n + 1, rang.length, (i, j) => {
+    const a = (ouvert + ((360 - 2 * ouvert) * i) / n) * RAD;
+    const r = [1.16, 1, 1.05][j];
+    const bout = j === 2 ? 0.03 * cloche(Math.cos(a) - 1, 0.25) : 0;
+    return [-0.012 + Math.cos(a) * (0.098 + epais) * r, rang[j] - bout - (j === 2 ? 0.01 * Math.max(0, Math.cos(a)) : 0), Math.sin(a) * (0.11 + epais) * r];
+  }, (p) => fois(couleur, 0.86 + (p[1] - 0.87) * 2), { double: true, dedans: (p) => [-0.012, p[1], 0] });
+}
+
+/** Croisure de la veste : le pan de dessus, son ombre et ses deux rangs de boutons. */
+function croisure(s: Shape, o: ReturnType<typeof outfit>, galonColor: RGB, boutons: string, lustre: number): void {
+  const bord: [number, number][] = [[-0.105, 0.19], [-0.11, 0.36], [-0.128, 0.56], [-0.135, 0.7], [-0.11, 0.79], [-0.05, 0.86]];
+  galon(s, bord.map(([z, y]) => [z - 0.012, y]), 0.018, fois(rgb(o.main), 0.62), 0.005);
+  galon(s, bord, 0.016, galonColor, 0.009);
+  for (const y of [0.66, 0.53, 0.4, 0.27]) for (const z of [-0.073, 0.082]) bouton(s, z * (0.82 + y * 0.28), y, boutons, 0.018, lustre);
 }
 
 function jacket(s: Shape, o: ReturnType<typeof outfit>): void {
-  s.cyl(0.7, 0.64, 0.5, 6, { color: o.dark, top: o.main, pos: [0, 0.45, 0], scale: [0.72, 1, 1], shade: 0.1 });
-  s.rbox(0.37, 0.15, 0.74, 0.075, { color: o.main, pos: [0, 0.755, 0] }); // carrure
-  s.cyl(0.09, 0.3, 0.36, 6, { color: o.main, pos: [0, 0.85, 0] });
-  const buttons = (color: string, zs = [-0.09, 0.1]) => {
-    for (const y of [0.62, 0.48, 0.34]) for (const z of zs) s.box(0.03, 0.035, 0.035, { color, pos: [0.235, y, z], shade: 0 });
-  };
-  const seam = (color: string) => s.box(0.02, 0.5, 0.025, { color, pos: [0.232, 0.47, 0.01], shade: 0 });
+  const tissu = rgb(o.main);
+  const lustre = o.id === 'impermeable' ? 0.55 : o.id === 'gala' || o.id === 'parrain' ? 0.25 : 0;
+  // Bassin (pantalon) puis veste.
+  enveloppe(s, [-0.1, -0.04, 0.05, 0.16], () => fois(rgb(o.pants), 0.86), -0.004);
+  enveloppe(s, HAUTEURS, etoffe(tissu), 0, lustre);
+  const croise = () => col(s, tissu);
   switch (o.id) {
     case 'noire':
-      buttons('#c8321f');
-      seam('#c8321f');
+      croise();
+      croisure(s, o, rgb('#c8321f'), '#c8321f', 0.5);
       break;
     case 'mariniere':
-      for (const y of [0.26, 0.38, 0.5, 0.62]) band(s, y, 0.055, o.stripe!);
-      s.rbox(0.378, 0.04, 0.748, 0.018, { color: o.stripe!, pos: [0, 0.74, 0], shade: 0 });
-      s.cyl(0.03, 0.31, 0.32, 8, { color: o.stripe!, pos: [0, 0.885, 0], shade: 0 });
+      for (const y of [0.25, 0.37, 0.49, 0.61, 0.73]) {
+        const seg = 20;
+        nappe(s, seg, 2, (i, j) => buste((i / seg) * Math.PI * 2, y + (j - 0.5) * 0.058, 0.006), etoffeRayure(o.stripe!, seg, y), { boucle: true, dedans: (p) => [0, p[1], 0] });
+      }
+      col(s, rgb(o.stripe!), 0.915, 0, 0.004);
       break;
     case 'tshirt':
-      s.cyl(0.035, 0.25, 0.27, 10, { color: shadeHex(o.main, 0.7), pos: [0, 0.895, 0], shade: 0 });
+      col(s, fois(tissu, 0.72), 0.905, 0, 0.003);
       // Un petit couteau imprimé sur la poitrine.
-      s.box(0.015, 0.16, 0.05, { color: '#f3f0e8', pos: [0.232, 0.58, 0], rot: [-0.6, 0, 0], shade: 0 });
-      s.box(0.017, 0.07, 0.035, { color: '#26252b', pos: [0.232, 0.49, -0.062], rot: [-0.6, 0, 0], shade: 0 });
+      ruban(s, devant, [[0.07, 0.69], [0.02, 0.61], [-0.03, 0.54]], (t) => 0.012 + 0.045 * Math.sin(Math.PI * Math.min(1, t * 0.75 + 0.1)), 0.008, rgb('#f3f0e8'), { pas: 7 });
+      galon(s, [[-0.036, 0.532], [-0.08, 0.465]], 0.035, rgb('#26252b'), 0.009);
       break;
     case 'gala':
-      s.extrude([[-0.001, 0], [0.001, 0], [0.11, 0.4], [-0.11, 0.4]], 0.02, { color: '#f6f3ea', pos: [0.228, 0.46, 0], rot: [0, Math.PI / 2, 0], shade: 0 });
-      for (const z of [-0.075, 0.075]) s.box(0.022, 0.42, 0.045, { color: '#47434f', pos: [0.232, 0.66, z], rot: [z > 0 ? 0.26 : -0.26, 0, 0], shade: 0 });
-      for (const z of [-0.05, 0.05]) s.cyl(0.075, 0.005, 0.08, 4, { color: '#a3182a', pos: [0.215, 0.85, z], rot: [z > 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0], shade: 0 });
-      s.box(0.045, 0.045, 0.04, { color: '#7c1020', pos: [0.215, 0.85, 0], shade: 0 });
-      for (const y of [0.34, 0.24]) s.box(0.03, 0.035, 0.035, { color: '#d9b048', pos: [0.225, y, 0.02], shade: 0 });
+      col(s, rgb('#f4f1e8'), 0.928, 20, 0.004);
+      ruban(s, devant, [[0, 0.36], [0, 0.6], [0, 0.87]], (t) => 0.008 + 0.19 * t ** 0.9, 0.006, rgb('#f4f1e8'), { pas: 12, travers: 5 });
+      for (const c of [-1, 1]) galon(s, [[0.008 * c, 0.35], [0.075 * c, 0.6], [0.125 * c, 0.76], [0.09 * c, 0.87]], 0.05, rgb('#4d4856'), 0.0095, 0.5);
+      for (const c of [-1, 1]) tube(s, [[0.118, 0.895, 0], [0.125, 0.9, 0.04 * c], [0.114, 0.898, 0.078 * c]], (t) => [0.008 + t * 0.027, 0.008 + t * 0.008], 3, 6, rgb('#a3182a'), { plat: [0, 1, 0], lustre: 0.35 });
+      colonne(s, [{ y: 0.878, x: 0.014, z: 0.016, cx: 0.124 }, { y: 0.916, x: 0.014, z: 0.016, cx: 0.124 }], 8, rgb('#7c1020'));
+      for (const y of [0.68, 0.57, 0.46]) pastille(s, devant, 0, y, 0.008, 0.008, 0.012, rgb('#2a2a30'), { seg: 6, lustre: 0.92 });
+      for (const y of [0.31, 0.23]) bouton(s, 0.015, y, '#d9b048', 0.017, 0.8);
       break;
     case 'impermeable':
-      seam(shadeHex(o.main, 0.6));
-      for (const y of [0.66, 0.5, 0.34]) s.box(0.04, 0.04, 0.09, { color: '#2b2b2b', pos: [0.23, y, 0.02], shade: 0 });
-      s.cyl(0.1, 0.34, 0.33, 10, { color: shadeHex(o.main, 0.85), pos: [-0.015, 0.91, 0], shade: 0 }); // col montant
-      s.box(0.03, 0.09, 0.17, { color: shadeHex(o.main, 0.75), pos: [0.225, 0.3, -0.16], shade: 0 }); // poche
+      col(s, fois(tissu, 0.9), 0.975, 22, 0.03);
+      galon(s, [[0.02, 0.18], [0.02, 0.5], [0.02, 0.86]], 0.03, fois(tissu, 0.68), 0.007, 0.4);
+      for (const y of [0.7, 0.54, 0.38]) galon(s, [[-0.035, y], [0.075, y]], 0.033, rgb('#2b2b2b'), 0.012, 0.5);
+      for (const c of [-1, 1]) galon(s, [[0.06 * c, 0.285], [0.15 * c, 0.3]], 0.03, fois(tissu, 0.66), 0.008, 0.4);
       break;
     case 'happi':
-      for (const z of [-0.085, 0.085]) s.box(0.022, 0.6, 0.075, { color: '#efe9da', pos: [0.23, 0.55, z * 0.9], rot: [z > 0 ? 0.2 : -0.2, 0, 0], shade: 0 });
-      band(s, 0.24, 0.1, '#b8322a');
+      for (const c of [-1, 1]) galon(s, [[0.012 * c, 0.3], [0.07 * c, 0.52], [0.125 * c, 0.72], [0.085 * c, 0.87]], 0.062, rgb('#efe9da'), 0.008 + (c > 0 ? 0.002 : 0));
+      col(s, rgb('#efe9da'), 0.91, 34, 0.004);
+      tour(s, 0.215, 0.11, 0.008, '#b8322a');
       // Blason dorsal : un bol.
-      s.cyl(0.015, 0.26, 0.26, 14, { color: '#efe9da', pos: [-0.222, 0.53, 0], rot: [0, 0, Math.PI / 2], shade: 0 });
-      s.extrude([[-0.08, 0], [0.08, 0], [0.04, -0.07], [-0.04, -0.07]], 0.012, { color: '#b8322a', pos: [-0.234, 0.53, 0], rot: [0, Math.PI / 2, 0], shade: 0 });
+      pastille(s, dos, 0, 0.56, 0.125, 0.125, 0.008, rgb('#efe9da'), { seg: 18 });
+      ruban(s, dos, [[-0.078, 0.56], [0, 0.556], [0.078, 0.56]], () => 0.016, 0.012, rgb('#b8322a'), { pas: 6 });
+      ruban(s, dos, [[-0.07, 0.538], [0, 0.515], [0.07, 0.538]], (t) => 0.014 + 0.036 * Math.sin(Math.PI * t), 0.012, rgb('#b8322a'), { pas: 8 });
       break;
     case 'parrain': {
-      seam('#d9b048');
-      buttons('#d9b048', [0.09]);
-      // Col de fourrure : des boules autour du cou, basses pour laisser passer la lame.
+      croise();
+      croisure(s, o, rgb('#d9b048'), '#d9b048', 0.92);
+      // Col de fourrure : des touffes autour du cou, basses pour laisser passer la lame.
+      const poils = rgb('#d8cbb4');
       for (let i = 0; i < 11; i++) {
         const a = (i / 11) * Math.PI * 2;
-        s.ball(0.12, { color: '#d8cbb4', pos: [Math.cos(a) * 0.15 - 0.01, 0.838, Math.sin(a) * 0.2], shade: 0.25 });
+        const x = -0.012 + Math.cos(a) * 0.132;
+        const y = 0.862 - 0.012 * Math.cos(a);
+        const z = Math.sin(a) * 0.172;
+        const r = i % 2 ? 0.052 : 0.06;
+        colonne(s, [{ y: y - r * 0.6, x: r * 0.85, z: r * 0.85, cx: x + Math.cos(a) * 0.012, cz: z }, { y: y + r * 0.2, x: r, z: r, cx: x, cz: z }, { y: y + r * 0.8, x: r * 0.55, z: r * 0.55, cx: x, cz: z }], 7, (p) => fois(poils, 0.82 + (p[1] - y) * 3));
       }
-      for (const [y, z] of [[0.73, -0.12], [0.68, -0.08], [0.65, -0.02], [0.65, 0.05], [0.69, 0.11], [0.74, 0.14]]) s.ball(0.045, { color: '#f0c648', pos: [0.235, y, z] });
+      for (const [z, y] of [[-0.14, 0.77], [-0.105, 0.715], [-0.055, 0.675], [0, 0.66], [0.055, 0.675], [0.105, 0.715], [0.14, 0.77]]) pastille(s, devant, z, y, 0.026, 0.026, 0.022, rgb('#f0c648'), { seg: 7, bombe: 0.016, lustre: 0.9 });
       break;
     }
     case 'etoilee':
-      buttons('#d9b048');
-      seam('#d9b048');
-      s.cyl(0.025, 0.31, 0.32, 10, { color: '#d9b048', pos: [0, 0.89, 0], shade: 0 });
-      for (const a of [0, Math.PI / 3, -Math.PI / 3]) s.box(0.012, 0.085, 0.024, { color: '#d9b048', pos: [0.236, 0.7, -0.19], rot: [a, 0, 0], shade: 0 });
+      croise();
+      croisure(s, o, rgb('#d9b048'), '#d9b048', 0.92);
+      tube(s, Array.from({ length: 10 }, (_, i): V3 => {
+        const a = (36 + i * 32) * RAD;
+        return [-0.012 + Math.cos(a) * 0.119, 0.943 - 0.012 * Math.max(0, Math.cos(a)) - 0.025 * cloche(Math.cos(a) - 1, 0.25), Math.sin(a) * 0.132];
+      }), () => [0.008, 0.008], 18, 5, rgb('#d9b048'), { lustre: 0.92 });
+      for (const a of [0, 60, -60]) {
+        const c = Math.sin(a * RAD) * 0.034;
+        const h = Math.cos(a * RAD) * 0.034;
+        galon(s, [[-0.19 - c, 0.68 - h], [-0.19 + c, 0.68 + h]], 0.014, rgb('#d9b048'), 0.014, 0.92);
+      }
       break;
     default:
-      buttons('#2a2a2a');
-      seam(o.dark);
+      croise();
+      croisure(s, o, fois(tissu, 0.86), '#33333a', 0.55);
   }
 }
 
+function etoffeRayure(color: string, seg: number, y: number): (p: V3, i: number) => RGB {
+  const t = etoffe(rgb(color));
+  return (_p, i) => t((i / seg) * Math.PI * 2, y);
+}
+
+/** Bas du tablier de chaque modèle (y du torse) ; absent = pas de tablier. */
+const LONGUEUR: Record<string, number> = { toile: -0.34, cuir: -0.32, boucher: -0.45, bavette: -0.36, maekake: -0.3 };
+
+/** Partie du tablier portée par le torse : la taille, la ceinture et la bavette. */
 function apron(s: Shape, id: string, color: string): void {
-  const dark = shadeHex(color, 0.7);
-  const waist = () => s.cyl(0.46, 0.55, 0.64, 6, { color, pos: [0.02, -0.01, 0], scale: [0.8, 1, 1.02], shade: 0.3 });
-  const knot = () => {
-    s.box(0.08, 0.07, 0.06, { color, pos: [-0.26, 0.2, 0] });
-    s.box(0.03, 0.26, 0.05, { color, pos: [-0.28, 0.06, 0.04], rot: [0, 0, 0.15] });
-    s.box(0.03, 0.22, 0.05, { color, pos: [-0.28, 0.07, -0.05], rot: [0, 0, -0.1] });
+  const c = rgb(color);
+  const dark = shadeHex(color, 0.65);
+  const taille = () => {
+    const seg = 16;
+    // [y, écart, élargissement] : le bas s'évase pour couvrir le haut des cuisses.
+    const rang: [number, number, number][] = [[0.185, 0.009, 1], [0.09, 0.024, 1.04], [-0.005, 0.045, 1.16], [-0.115, 0.064, 1.3]];
+    nappe(s, seg + 1, rang.length, (i, j) => {
+      const u = (i / seg) * 2 - 1;
+      const [y, e, large] = rang[j];
+      const p = buste(u * 112 * RAD, y, e + 0.006 * Math.sin(u * 14) * (j / 3));
+      return [p[0], p[1], p[2] * large];
+    }, (_p, i, j) => fois(c, 0.82 + 0.06 * j + 0.1 * Math.sin((i / seg) * 28) * (j / 3)), { double: true, dedans: (p) => [0, p[1], 0] });
   };
-  const belt = (c: string, h = 0.055, y = 0.2) => s.cyl(h, 0.56, 0.57, 6, { color: c, pos: [0.02, y, 0], scale: [0.82, 1, 1.04], shade: 0 });
+  const ceinture = (couleur: string, h = 0.05, y = 0.18) => tour(s, y, h, 0.018, couleur);
+  const noeud = (couleur: string) => {
+    const x = dos(0, 0.18, 0.03)[0];
+    for (const k of [-1, 1]) {
+      tube(s, [[x, 0.18, 0], [x - 0.02, 0.215, 0.055 * k], [x - 0.012, 0.17, 0.085 * k], [x, 0.172, 0.012 * k]], () => [0.017, 0.008], 8, 5, rgb(couleur), { plat: [0, 1, 0] });
+      tube(s, [[x - 0.004, 0.17, 0.01 * k], [x - 0.028, 0.08, 0.036 * k], [x - 0.035, -0.04, 0.045 * k]], (t) => [0.016 + t * 0.012, 0.006], 4, 5, fois(rgb(couleur), 0.9), { plat: [0, 0, 1] });
+    }
+    colonne(s, [{ y: 0.155, x: 0.02, z: 0.024, cx: x - 0.004 }, { y: 0.205, x: 0.02, z: 0.024, cx: x - 0.004 }], 8, rgb(couleur));
+  };
   switch (id) {
     case 'aucun':
-      belt('#3a2a1e', 0.07, 0.19);
-      s.box(0.02, 0.06, 0.08, { color: '#b9a15a', pos: [0.252, 0.19, 0], shade: 0 });
+      ceinture('#4a3424', 0.062, 0.165);
+      pastille(s, devant, 0, 0.165, 0.042, 0.033, 0.03, rgb('#c9ac5e'), { seg: 4, angle: Math.PI / 4, bombe: 0.008, lustre: 0.92 });
       break;
     case 'cuir':
-      waist();
-      knot();
-      belt(dark);
-      for (const z of [-0.13, 0.13]) {
-        s.box(0.025, 0.14, 0.15, { color: dark, pos: [0.252, 0.0, z], shade: 0.1 }); // poches
-        for (const dz of [-0.055, 0.055]) s.ball(0.03, { color: '#cfa650', pos: [0.268, 0.055, z + dz] });
+      taille();
+      noeud(dark);
+      ceinture(dark);
+      tour(s, -0.045, 0.012, 0.038, '#d8b884');
+      for (const z of [-0.085, 0.085]) {
+        galon(s, [[z - 0.05, 0.06], [z + 0.05, 0.06]], 0.085, rgb(dark), 0.038, 0.35);
+        for (const dz of [-0.04, 0.04]) pastille(s, devant, z + dz, 0.09, 0.012, 0.012, 0.046, rgb('#cfa650'), { seg: 7, bombe: 0.007, lustre: 0.92 });
       }
-      s.cyl(0.02, 0.56, 0.565, 6, { color: '#d8b884', pos: [0.022, -0.19, 0], scale: [0.89, 1, 1.13], shade: 0 }); // couture
       break;
     case 'boucher':
-      waist();
-      knot();
-      belt('#e8e2d2');
-      for (const z of [-0.14, -0.047, 0.047, 0.14]) s.box(0.014, 0.4, 0.03, { color: '#e8e2d2', pos: [0.262, -0.02, z], rot: [0, 0, 0.075], shade: 0 });
+      taille();
+      noeud('#e8e2d2');
+      ceinture('#e8e2d2');
+      for (const z of [-0.12, -0.04, 0.04, 0.12]) galon(s, [[z, 0.16], [z * 1.08, -0.05]], 0.024, rgb('#e8e2d2'), 0.039);
       break;
     case 'bavette':
-      waist();
-      knot();
-      belt(dark);
-      s.extrude([[-0.19, 0], [0.19, 0], [0.13, 0.52], [-0.13, 0.52]], 0.022, { color, pos: [0.248, 0.2, 0], rot: [0, Math.PI / 2, 0], shade: 0.15 });
-      for (const z of [-0.12, 0.12]) s.box(0.035, 0.22, 0.045, { color: dark, pos: [0.19, 0.79, z * 1.1], rot: [0, 0, 0.55], shade: 0 });
-      s.box(0.02, 0.12, 0.17, { color: dark, pos: [0.262, 0.44, 0], shade: 0 });
+      taille();
+      noeud(dark);
+      ceinture(dark);
+      ruban(s, devant, [[0, 0.17], [0, 0.45], [0, 0.7]], (t) => 0.3 - 0.08 * t, 0.018, c, { pas: 8, travers: 7 });
+      galon(s, [[-0.11, 0.69], [0, 0.695], [0.11, 0.69]], 0.026, rgb(dark), 0.024);
+      galon(s, [[-0.085, 0.47], [0, 0.465], [0.085, 0.47]], 0.02, rgb(dark), 0.024);
+      galon(s, [[-0.085, 0.47], [-0.08, 0.36], [0, 0.345], [0.08, 0.36], [0.085, 0.47]], 0.01, rgb(dark), 0.023);
+      for (const k of [-1, 1]) {
+        tube(s, [devant(0.095 * k, 0.69, 0.024), devant(0.12 * k, 0.8, 0.024), [0.02, 0.905, 0.11 * k], [-0.075, 0.915, 0.07 * k], [-0.11, 0.9, 0]], () => [0.019, 0.008], 10, 5, rgb(dark), { plat: [0, 0, 1] });
+        pastille(s, devant, 0.095 * k, 0.675, 0.014, 0.014, 0.026, rgb('#cfa650'), { seg: 7, bombe: 0.008, lustre: 0.92 });
+      }
       break;
-    case 'maekake': {
-      s.cyl(0.4, 0.56, 0.63, 6, { color, pos: [0.02, 0.02, 0], scale: [0.81, 1, 1.02], shade: 0.15 });
-      belt('#efe9da', 0.085, 0.19);
-      s.cyl(0.012, 0.2, 0.2, 14, { color: '#efe9da', pos: [0.262, -0.02, 0], rot: [0, 0, Math.PI / 2 + 0.07], shade: 0 });
+    case 'maekake':
+      taille();
+      noeud('#efe9da');
+      ceinture('#efe9da', 0.082, 0.175);
+      pastille(s, devant, 0, 0.045, 0.085, 0.085, 0.038, rgb('#efe9da'), { seg: 14 });
       // Marque de la maison : trois vapeurs.
-      for (const z of [-0.045, 0, 0.045]) s.box(0.016, 0.11 - Math.abs(z), 0.022, { color: '#b8322a', pos: [0.27, -0.02 + Math.abs(z) * 0.3, z], shade: 0 });
-      s.rbox(0.1, 0.09, 0.1, 0.035, { color: '#efe9da', pos: [-0.25, 0.19, 0] });
+      for (const z of [-0.035, 0, 0.035]) galon(s, [[z - 0.008, 0.095 - Math.abs(z) * 0.5], [z + 0.008, 0.05], [z - 0.006, 0.0 + Math.abs(z) * 0.4]], 0.016, rgb('#b8322a'), 0.042);
       break;
-    }
     default: // toile
-      waist();
-      knot();
+      taille();
+      noeud(color);
+      ceinture(shadeHex(color, 1.2), 0.046);
   }
 }
 
 function accessory(s: Shape, id: string, color: string | undefined): void {
   switch (id) {
     case 'torchon': {
-      const c = color ?? '#e6dab4';
-      const stripe = '#b8402c';
-      s.box(0.44, 0.05, 0.2, { color: c, pos: [0, 0.86, 0.3] });
-      s.box(0.04, 0.34, 0.19, { color: c, pos: [0.21, 0.68, 0.3] });
-      s.box(0.042, 0.05, 0.195, { color: stripe, pos: [0.21, 0.6, 0.3], shade: 0 });
-      s.box(0.04, 0.26, 0.19, { color: c, pos: [-0.21, 0.72, 0.3] });
+      // Jeté sur l'épaule gauche.
+      const c = rgb(color ?? '#e6dab4');
+      const z = 0.15;
+      const pts: V3[] = [devant(z + 0.012, 0.56, 0.026), devant(z, 0.7, 0.03), devant(z, 0.8, 0.032), [-0.01, 0.89, z + 0.01], dos(z, 0.8, 0.032), dos(z, 0.66, 0.026)];
+      tube(s, pts, (t) => [0.068 + 0.012 * Math.sin(t * 14), 0.011], 14, 6, (p) => {
+        const raie = (p[1] > 0.595 && p[1] < 0.64) || (p[1] > 0.665 && p[1] < 0.685 && p[0] > 0);
+        return fois(raie ? rgb('#b8402c') : c, 0.9 + 0.12 * Math.sin((p[2] - z) * 120) + (p[1] - 0.7) * 0.4);
+      }, { plat: [0, 0, 1] });
       break;
     }
     case 'echarpe': {
-      const c = color ?? '#c8321f';
-      s.cyl(0.11, 0.3, 0.37, 10, { color: c, pos: [0, 0.885, 0], scale: [1.02, 1, 1.04], shade: 0.1 });
-      s.box(0.05, 0.44, 0.13, { color: c, pos: [0.245, 0.64, 0.14], rot: [0.06, 0, 0.06], shade: 0.15 });
-      s.box(0.052, 0.04, 0.132, { color: '#f3e9d8', pos: [0.235, 0.47, 0.13], rot: [0.06, 0, 0.06], shade: 0 });
-      s.box(0.05, 0.34, 0.12, { color: shadeHex(c, 0.8), pos: [-0.23, 0.7, 0.17], rot: [0, 0, -0.1] });
+      const c = rgb(color ?? '#c8321f');
+      tube(s, Array.from({ length: 10 }, (_, i): V3 => {
+        const a = (i / 10) * Math.PI * 2;
+        return [-0.008 + Math.cos(a) * 0.122, 0.905 - 0.02 * Math.cos(a) + 0.012 * Math.sin(a * 3), Math.sin(a) * 0.132];
+      }), () => [0.042, 0.034], 14, 5, (p) => fois(c, 0.9 + (p[1] - 0.9) * 3), { ferme: true, plat: [0, 1, 0] });
+      tube(s, [[0.11, 0.9, 0.07], devant(0.13, 0.77, 0.048), devant(0.14, 0.6, 0.045), devant(0.15, 0.44, 0.04)], () => [0.055, 0.014], 10, 6, (p) => (p[1] > 0.47 && p[1] < 0.505 ? rgb('#f3e9d8') : fois(c, 0.75 + p[1] * 0.35)), { plat: [0, 0, 1] });
+      tube(s, [[-0.11, 0.91, 0.07], dos(0.13, 0.78, 0.045), dos(0.17, 0.6, 0.04)], () => [0.05, 0.013], 7, 6, fois(c, 0.78), { plat: [0, 0, 1] });
       break;
     }
     case 'thermometre': {
       // Poche de poitrine gauche, sonde qui dépasse.
-      s.box(0.03, 0.14, 0.14, { color: '#4a4d57', pos: [0.232, 0.57, 0.17], shade: 0 });
-      s.cyl(0.2, 0.022, 0.022, 6, { color: '#cfd5da', pos: [0.255, 0.69, 0.19], shade: 0 });
-      s.cyl(0.03, 0.09, 0.09, 12, { color: color ?? '#d8362a', pos: [0.262, 0.81, 0.19], rot: [0, 0, Math.PI / 2], shade: 0 });
-      s.cyl(0.035, 0.055, 0.055, 12, { color: '#f6f3ea', pos: [0.264, 0.81, 0.19], rot: [0, 0, Math.PI / 2], shade: 0 });
-      s.cyl(0.19, 0.018, 0.018, 6, { color: '#e8b423', pos: [0.255, 0.66, 0.13], shade: 0 });
+      galon(s, [[0.11, 0.57], [0.22, 0.57]], 0.12, rgb('#4a4d57'), 0.012);
+      const tige = (z: number, y1: number, couleur: string) => tube(s, [devant(z, 0.6, 0.02), devant(z + 0.006, y1, 0.035)], () => [0.009, 0.009], 3, 6, rgb(couleur), { lustre: 0.92 });
+      tige(0.175, 0.73, '#cfd5da');
+      pastille(s, devant, 0.182, 0.75, 0.042, 0.042, 0.042, rgb(color ?? '#d8362a'), { seg: 12, bombe: 0.008, lustre: 0.6 });
+      pastille(s, devant, 0.182, 0.75, 0.027, 0.027, 0.053, rgb('#f6f3ea'), { seg: 10, lustre: 0.9 });
+      tige(0.135, 0.68, '#e8b423');
       break;
     }
     case 'moufle': {
       // Gant de four pendu à la hanche droite.
-      const c = color ?? '#d0452f';
-      s.box(0.035, 0.08, 0.035, { color: '#3a2a1e', pos: [0.17, 0.19, -0.31], shade: 0 });
-      s.rbox(0.09, 0.27, 0.16, 0.042, { color: c, pos: [0.19, 0.03, -0.345], rot: [0.14, -0.55, 0] });
-      s.rbox(0.07, 0.11, 0.065, 0.03, { color: c, pos: [0.25, 0.05, -0.3], rot: [-0.5, -0.55, 0] });
-      s.rbox(0.1, 0.06, 0.175, 0.025, { color: '#f3e9d8', pos: [0.182, 0.15, -0.33], rot: [0.14, -0.55, 0] });
+      const c = rgb(color ?? '#d0452f');
+      tube(s, [[0.09, 0.18, -0.21], [0.13, 0.14, -0.23]], () => [0.012, 0.012], 2, 5, rgb('#3a2a1e'));
+      tube(s, [[0.13, 0.145, -0.232], [0.15, 0.07, -0.25], [0.162, -0.03, -0.262], [0.17, -0.11, -0.265]], (t) => [t > 0.94 ? 0.045 : 0.062 + 0.026 * Math.sin(Math.PI * t), 0.033], 8, 9, (p) => fois(p[1] > 0.1 ? rgb('#f3e9d8') : c, 0.85 + Math.max(0, p[1]) + 0.1 * Math.sin((p[1] - p[2]) * 90)), { plat: [0.7, 0, 0.7] });
+      tube(s, [[0.162, 0.05, -0.23], [0.195, 0.02, -0.2], [0.2, -0.035, -0.19]], () => [0.028, 0.024], 4, 6, fois(c, 0.92));
       break;
     }
     case 'ficelle': {
       // La ficelle du Vieux Sec : trois tours à la ceinture, un nœud, un bout qui pend.
       const c = color ?? '#d9b579';
-      for (const y of [0.155, 0.19, 0.225]) s.cyl(0.017, 0.59, 0.59, 6, { color: y === 0.19 ? shadeHex(c, 0.8) : c, pos: [0.02, y, 0], scale: [0.84, 1, 1.06], shade: 0 });
-      s.ball(0.07, { color: c, pos: [0.235, 0.19, -0.14] });
-      s.box(0.018, 0.2, 0.018, { color: c, pos: [0.265, 0.08, -0.125], rot: [0.1, 0, 0.12], shade: 0 });
-      s.box(0.018, 0.15, 0.018, { color: c, pos: [0.262, 0.1, -0.17], rot: [0.35, 0, 0.1], shade: 0 });
-      s.cyl(0.07, 0.055, 0.055, 8, { color: '#8c2a22', pos: [0.278, -0.05, -0.115], rot: [0.1, 0, 0.12] }); // rondelle
+      for (const y of [0.14, 0.175, 0.21]) tour(s, y, 0.016, 0.03, y === 0.175 ? shadeHex(c, 0.8) : c);
+      const p = devant(-0.11, 0.175, 0.042);
+      s.ball(0.06, { color: c, pos: p });
+      for (const [dz, l] of [[0.02, 0.21], [-0.03, 0.15]]) tube(s, [p, [p[0] + 0.022, p[1] - l * 0.5, p[2] + dz * 0.6], [p[0] + 0.018, p[1] - l, p[2] + dz]], () => [0.008, 0.008], 4, 5, rgb(c));
+      colonne(s, [{ y: -0.03, x: 0.012, z: 0.03, cx: p[0] + 0.022, cz: p[2] + 0.022 }, { y: 0.025, x: 0.012, z: 0.03, cx: p[0] + 0.022, cz: p[2] + 0.022 }], 8, rgb('#8c2a22'));
       break;
     }
     case 'medaille': {
-      s.box(0.016, 0.12, 0.04, { color: '#22408a', pos: [0.238, 0.72, 0.14], rot: [-0.25, 0, 0], shade: 0 });
-      s.box(0.017, 0.12, 0.04, { color: '#c8321f', pos: [0.238, 0.72, 0.095], rot: [0.25, 0, 0], shade: 0 });
-      s.cyl(0.025, 0.11, 0.11, 14, { color: color ?? '#f0c648', pos: [0.245, 0.63, 0.118], rot: [0, 0, Math.PI / 2], shade: 0 });
-      s.cyl(0.032, 0.055, 0.055, 8, { color: shadeHex(color ?? '#f0c648', 0.75), pos: [0.247, 0.63, 0.118], rot: [0, 0, Math.PI / 2], shade: 0 });
+      const or = color ?? '#f0c648';
+      galon(s, [[0.19, 0.76], [0.155, 0.66]], 0.034, rgb('#22408a'), 0.014);
+      galon(s, [[0.115, 0.76], [0.15, 0.66]], 0.034, rgb('#c8321f'), 0.015);
+      pastille(s, devant, 0.152, 0.615, 0.055, 0.055, 0.019, rgb(or), { seg: 14, bombe: 0.012, lustre: 0.9 });
+      pastille(s, devant, 0.152, 0.615, 0.026, 0.026, 0.033, fois(rgb(or), 0.72), { seg: 5, bombe: 0.004, lustre: 0.9 });
       break;
     }
     // lunettes, cure-dent, crayon : sur la tête (wardrobe-tete.ts). « aucun » : rien.
   }
 }
 
+/** Sans tablier, la veste retombe sur les hanches (en basque), sous la ceinture. */
+function basque(s: Shape, color: RGB): void {
+  const seg = 20;
+  const rang: [number, number, number][] = [[0.17, 0.004, 1], [0.08, 0.022, 1.05], [-0.01, 0.042, 1.17], [-0.085, 0.05, 1.27]];
+  nappe(s, seg, rang.length, (i, j) => {
+    const [y, e, large] = rang[j];
+    const p = buste((i / seg) * Math.PI * 2, y, e);
+    return [p[0], p[1], p[2] * large];
+  }, (_p, _i, j) => fois(color, 0.8 + 0.05 * (3 - j)), { boucle: true, double: true, dedans: (p) => [0, p[1], 0] });
+}
+
 export function buildTorso(look: HeroLook): Shape {
   const s = new Shape();
-  jacket(s, outfit(look));
+  const o = outfit(look);
+  jacket(s, o);
+  if (look.tablier === 'aucun') basque(s, rgb(o.main));
   apron(s, look.tablier ?? 'toile', look.apron);
   accessory(s, look.accessoire ?? 'torchon', look.accColor);
   return s;
 }
 
-export function buildUpperArm(look: HeroLook): Shape {
+/** Ombre du côté du corps (aisselle, intérieur du bras). `side` : +1 gauche. */
+const interieur = (base: RGB, side: number) => (p: V3): RGB => fois(base, 1 - 0.2 * lisse(0.02, -0.09, p[2] * side) - 0.1 * Math.max(0, Math.sin(p[1] * 90)) * cloche(p[1] + 0.24, 0.04));
+
+/** Bras, de l'épaule (y = 0) au coude (y = -0,29) : deltoïde et biceps. */
+export function buildUpperArm(look: HeroLook, side: 1 | -1): Shape {
   const o = outfit(look);
   const s = new Shape();
+  const peau = rgb(SKIN);
+  const z = (v: number) => v * side;
+  const deltoide = (k: number) => [
+    { y: 0.086, x: 0.042 * k, z: 0.04 * k, cz: z(0.004) },
+    { y: 0.068, x: 0.086 * k, z: 0.084 * k, cz: z(0.01) },
+    { y: 0.03, x: 0.114 * k, z: 0.11 * k, cz: z(0.012) },
+    { y: -0.035, x: 0.112 * k, z: 0.11 * k, cz: z(0.01) },
+    { y: -0.095, x: 0.096 * k, z: 0.092 * k, cz: z(0.004) },
+  ];
   if (o.sleeves === 'courtes') {
-    s.cyl(0.3, 0.165, 0.15, 8, { color: SKIN, pos: [0, -0.15, 0], shade: 0.08 });
-    s.ball(0.18, { color: o.main, pos: [0, -0.03, 0] });
-    s.cyl(0.14, 0.185, 0.175, 8, { color: o.main, pos: [0, -0.08, 0], shade: 0.05 });
+    colonne(s, [
+      ...deltoide(0.9), { y: -0.16, x: 0.098, z: 0.086 }, { y: -0.23, x: 0.08, z: 0.072 }, { y: -0.295, x: 0.072, z: 0.068 }, { y: -0.325, x: 0.045, z: 0.045 },
+    ], 12, interieur(peau, side), { lustre: 0.18 });
+    colonne(s, deltoide(0.99), 12, interieur(rgb(o.main), side));
+    colonne(s, [{ y: -0.082, x: 0.107, z: 0.104 }, { y: -0.122, x: 0.109, z: 0.101 }], 12, fois(rgb(o.main), 0.82));
     return s;
   }
-  s.ball(0.18, { color: o.main, pos: [0, -0.03, 0] });
-  s.cyl(0.3, 0.175, o.sleeves === 'larges' ? 0.215 : 0.16, 8, { color: o.dark, top: o.main, pos: [0, -0.15, 0] });
-  if (o.stripe) for (const y of [-0.08, -0.17, -0.26]) s.cyl(0.038, 0.18, 0.178, 8, { color: o.stripe, pos: [0, y, 0], shade: 0 });
-  if (o.id === 'etoilee') s.cyl(0.025, 0.182, 0.182, 8, { color: '#d9b048', pos: [0, -0.23, 0], shade: 0 });
+  const ample = o.sleeves === 'larges';
+  const lustre = o.id === 'impermeable' ? 0.55 : 0;
+  colonne(s, [
+    ...deltoide(0.94),
+    { y: -0.16, x: ample ? 0.105 : 0.092, z: ample ? 0.098 : 0.087 },
+    { y: -0.23, x: ample ? 0.116 : 0.083, z: ample ? 0.106 : 0.079 },
+    { y: -0.29, x: ample ? 0.122 : 0.083, z: ample ? 0.11 : 0.079 },
+    { y: -0.318, x: 0.055, z: 0.053 },
+  ], 12, interieur(rgb(o.main), side), { lustre });
+  const bague = (y: number, d: number, col: string, l = 0) => colonne(s, [{ y: y + 0.019, x: d, z: d * 0.95 }, { y: y - 0.019, x: d * 0.975, z: d * 0.927 }], 12, rgb(col), { lustre: l });
+  if (o.stripe) for (const [y, d] of [[-0.07, 0.111], [-0.15, 0.097], [-0.23, 0.087]]) bague(y, d, o.stripe);
+  if (o.id === 'etoilee') bague(-0.22, 0.089, '#d9b048', 0.92);
   return s;
 }
 
-/** `side` : +1 main gauche, -1 main droite (côté du pouce). */
+/** Avant-bras, du coude (y = 0) au poignet (y = -0,3). La main est à part. */
 export function buildForearm(look: HeroLook, burn: boolean, side: 1 | -1): Shape {
   const o = outfit(look);
   const s = new Shape();
-  if (o.sleeves === 'courtes') {
-    s.ball(0.15, { color: SKIN, pos: [0, 0.01, 0], shade: 0.05 });
-  } else {
-    const d = o.sleeves === 'larges' ? 0.22 : 0.175;
-    s.cyl(0.075, d, d + 0.005, 8, { color: o.main, pos: [0, -0.02, 0], shade: 0.05 }); // manche retroussée
-    s.ball(0.155, { color: o.main, pos: [0, 0.01, 0], shade: 0.05 });
-    if (o.sleeves === 'larges') s.cyl(0.018, 0.228, 0.228, 8, { color: '#efe9da', pos: [0, -0.055, 0], shade: 0 });
+  const peau = rgb(SKIN);
+  colonne(s, [
+    { y: 0.04, x: 0.045, z: 0.043 }, { y: 0.006, x: 0.072, z: 0.069 }, { y: -0.05, x: 0.087, z: 0.081 }, { y: -0.1, x: 0.09, z: 0.082 },
+    { y: -0.165, x: 0.074, z: 0.069 }, { y: -0.235, x: 0.052, z: 0.05 }, { y: -0.29, x: 0.047, z: 0.046 }, { y: -0.318, x: 0.028, z: 0.028 },
+  ], 12, (p) => {
+    // La brûlure de Gaspard, sur le dessus de l'avant-bras droit.
+    const marque = burn ? 0.8 * cloche(p[1] + 0.15, 0.032) * lisse(0.02, 0.055, -p[2] * side - p[0] * 0.3) : 0;
+    return melange(fois(peau, 0.96 + 0.06 * lisse(-0.28, -0.1, p[1])), rgb(BURN), marque);
+  }, { lustre: 0.2 });
+  if (o.sleeves !== 'courtes') {
+    // Manche retroussée : un gros revers juste sous le coude.
+    const d = o.sleeves === 'larges' ? 0.126 : 0.096;
+    const col = rgb(o.main);
+    colonne(s, [
+      { y: 0.042, x: 0.05, z: 0.048 }, { y: 0.01, x: d - 0.012, z: d - 0.018 }, { y: -0.012, x: d, z: d - 0.006 },
+      { y: -0.028, x: d - 0.01, z: d - 0.016 }, { y: -0.044, x: d + 0.003, z: d - 0.004 }, { y: -0.068, x: d - 0.006, z: d - 0.014 }, { y: -0.07, x: 0.05, z: 0.048 },
+    ], 12, (p) => fois(col, p[1] < -0.02 && p[1] > -0.035 ? 0.72 : p[1] < -0.04 ? 0.95 : 0.88));
+    if (o.sleeves === 'larges') colonne(s, [{ y: -0.05, x: d + 0.008, z: d }, { y: -0.075, x: d + 0.004, z: d - 0.004 }], 12, rgb('#efe9da'));
+    if (o.id === 'etoilee') colonne(s, [{ y: -0.05, x: d + 0.006, z: d - 0.001 }, { y: -0.064, x: d + 0.004, z: d - 0.003 }], 12, rgb('#d9b048'), { lustre: 0.92 });
   }
-  s.cyl(0.26, 0.15, 0.11, 8, { color: SKIN, pos: [0, -0.17, 0], shade: 0.08 });
-  // Main : paume, rangée de doigts repliés et pouce.
-  s.rbox(0.12, 0.13, 0.12, 0.045, { color: SKIN, pos: [0, -0.34, 0], shade: 0.1 });
-  s.rbox(0.07, 0.075, 0.125, 0.032, { color: SKIN, top: shadeHex(SKIN, 1.08), pos: [0.045, -0.375, 0], shade: 0.12 });
-  s.rbox(0.055, 0.09, 0.045, 0.022, { color: SKIN, pos: [0.055, -0.325, -0.058 * side], rot: [0, 0, 0.4], shade: 0.08 });
-  if (burn) s.box(0.06, 0.1, 0.02, { color: BURN, pos: [0.01, -0.15, -0.062], shade: 0 });
   return s;
 }
 
-/** Une cuisse (les deux sont identiques), avec les pans qu'elle porte. */
-export function buildThigh(look: HeroLook): Shape {
+/** Main : maillage à part, orienté d'après ce qu'elle tient (hero.ts). */
+export function buildHand(_look: HeroLook, side: 1 | -1): Shape {
+  const s = new Shape();
+  main(s, rgb(SKIN), side);
+  return s;
+}
+
+/** Panneau d'étoffe courbe : `u` de 0 à 1 en largeur, du haut `y0` au bas `y1`. */
+function panneau(s: Shape, color: RGB, y0: number, y1: number, forme: (u: number, v: number) => [number, number], lustre = 0): void {
+  const nu = 8;
+  nappe(s, nu, 4, (i, j) => {
+    const v = j / 3;
+    const u = i / (nu - 1);
+    const [x, z] = forme(u, v);
+    return [x, y0 + (y1 - y0) * v, z];
+  }, (_p, i, j) => fois(color, 1.02 - 0.09 * j + 0.1 * Math.sin((i / (nu - 1)) * 11) * (j / 3)), { double: true, lustre, dedans: (p) => [0, p[1], p[2] * 0.5] });
+}
+
+/** Une cuisse, avec le pan arrière qu'elle porte. */
+export function buildThigh(look: HeroLook, side: 1 | -1): Shape {
   const o = outfit(look);
   const s = new Shape();
-  s.ball(0.24, { color: o.pants, pos: [0, -0.02, 0] });
-  s.cyl(0.47, 0.24, 0.18, 8, { color: o.pants, pos: [0, -0.24, 0], shade: 0.08 });
-  const flap = (x: number, y0: number, y1: number, w0: number, w1: number, color: string, tilt: number) => {
-    const pos: V3 = [x, 0, 0];
-    s.extrude([[-w1 / 2, y1], [w1 / 2, y1], [w0 / 2, y0], [-w0 / 2, y0]], 0.028, { color, pos, rot: [0, Math.PI / 2, tilt], shade: 0.2 });
-  };
+  const pants = rgb(o.pants);
+  colonne(s, [
+    { y: 0.06, x: 0.05, z: 0.05 }, { y: 0.025, x: 0.095, z: 0.09 }, { y: -0.04, x: 0.128, z: 0.116, cx: 0.004 },
+    { y: -0.14, x: 0.129, z: 0.116, cx: 0.01 }, { y: -0.27, x: 0.114, z: 0.104, cx: 0.01 }, { y: -0.39, x: 0.092, z: 0.09 },
+    { y: -0.47, x: 0.097, z: 0.095, cx: 0.006 }, { y: -0.52, x: 0.055, z: 0.055 },
+  ], 12, (p) => fois(pants, 0.86 + 0.08 * lisse(-0.02, -0.12, p[1]) - 0.14 * lisse(0.02, -0.08, p[2] * side) * lisse(-0.02, -0.12, p[1]) + 0.1 * cloche(p[1] + 0.22, 0.11) * lisse(0, 0.08, p[0])));
+
   if (o.tails) {
-    const c = shadeHex(o.main, 0.93);
-    flap(-0.135, -0.04, -0.4, 0.25, o.id === 'gala' ? 0.08 : 0.27, c, 0);
-    if (o.tails === 'long') flap(0.132, -0.1, -0.4, 0.22, 0.24, c, 0);
-  }
-  const tablier = look.tablier ?? 'toile';
-  if (tablier === 'boucher') {
-    flap(0.155, -0.16, -0.44, 0.27, 0.29, look.apron, 0);
-    s.box(0.012, 0.25, 0.03, { color: '#e8e2d2', pos: [0.172, -0.3, 0], shade: 0 });
+    const c = fois(rgb(o.main), 0.9);
+    const lustre = o.id === 'impermeable' ? 0.5 : 0.1;
+    // Pan arrière : une queue-de-pie pointue pour le gala, droite sinon.
+    const pointe = o.id === 'gala';
+    panneau(s, c, 0.03, -0.42, (u, v) => {
+      const w = pointe ? 1 - 0.68 * v : 1 + 0.08 * v;
+      return [-0.15 - 0.03 * v + 0.11 * Math.max(0, u - 0.5) ** 2 * 3, side * (-0.135 + (0.135 + (u - 0.5) * 0.29 * w) - (pointe ? 0.02 * v : 0))];
+    }, lustre);
   }
   return s;
 }
 
-export function buildShin(look: HeroLook): Shape {
+/**
+ * Moitié basse du tablier (et pan de manteau avant). Maillage à part, pendu à la
+ * hanche : il suit la cuisse qui avance, mais reste droit quand elle recule.
+ */
+export function buildApron(look: HeroLook, side: 1 | -1): Shape {
   const o = outfit(look);
   const s = new Shape();
-  s.ball(0.19, { color: o.pants, pos: [0, 0, 0] });
-  s.cyl(0.42, 0.185, 0.15, 8, { color: o.pants, pos: [0, -0.21, 0] });
-  if (o.boots) {
-    s.cyl(0.3, 0.205, 0.18, 10, { color: o.shoes, pos: [0, -0.31, 0], shade: 0.1 });
-    s.cyl(0.035, 0.22, 0.22, 10, { color: shadeHex(o.shoes, 1.4), pos: [0, -0.165, 0], shade: 0 });
+  const tablier = look.tablier ?? 'toile';
+  const bas = LONGUEUR[tablier];
+  if (bas) {
+    // Du milieu du corps jusqu'au côté de la cuisse : les deux moitiés se touchent.
+    const forme = (u: number, v: number): [number, number] => {
+      const pli = 0.007 * Math.sin(u * 14) * v;
+      // Devant : presque plat ; au-delà, l'étoffe tourne autour de la cuisse.
+      if (u <= 0.6) return [0.176 + 0.018 * v + pli, side * (-0.147 + (u / 0.6) * 0.172)];
+      const a = ((u - 0.6) / 0.4) * 1.62;
+      return [Math.cos(a) * (0.176 + 0.018 * v) + pli, side * (0.025 + Math.sin(a) * (0.128 + 0.012 * v))];
+    };
+    panneau(s, rgb(look.apron), -0.045, bas, forme);
+    const lisere = (y: number, color: string, gros = 0.008) => tube(
+      s, [0, 0.2, 0.4, 0.6, 0.75, 0.87, 1].map((u): V3 => {
+        const [x, z] = forme(u, (y + 0.05) / (bas + 0.05));
+        return [x + 0.004, y, z];
+      }), () => [gros, 0.005], 7, 4, rgb(color), { plat: [0, 1, 0] },
+    );
+    if (tablier === 'boucher') {
+      for (const u of [0.165, 0.445]) {
+        tube(s, [0, 0.5, 1].map((v): V3 => {
+          const [x, z] = forme(u, v);
+          return [x + 0.005, -0.05 + (bas + 0.05) * v, z];
+        }), () => [0.013, 0.004], 6, 4, rgb('#e8e2d2'), { plat: [0, 0, 1] });
+      }
+    } else if (tablier === 'cuir') lisere(bas + 0.03, '#d8b884', 0.006);
+    else if (tablier === 'maekake') lisere(bas + 0.035, '#efe9da', 0.012);
+    else lisere(bas + 0.022, shadeHex(look.apron, 0.7), 0.011);
   }
-  // Chaussure : bout arrondi, semelle.
-  s.rbox(0.36, 0.15, 0.21, 0.07, { color: o.shoes, top: shadeHex(o.shoes, 1.35), pos: [0.07, -0.458, 0], shade: 0.1 });
-  s.rbox(0.385, 0.05, 0.228, 0.022, { color: '#3b3b3b', pos: [0.072, -0.535, 0], shade: 0 });
+  if (o.tails === 'long') {
+    const lustre = o.id === 'impermeable' ? 0.5 : 0.1;
+    panneau(s, fois(rgb(o.main), 0.9), 0.0, -0.4, (u, v) => [0.14 + 0.015 * v - 0.12 * Math.max(0, u - 0.4) ** 2 * 3, side * (0.02 + (0.14 + 0.02 * v) * u)], lustre);
+  }
   return s;
 }
+
+/** Une jambe, du genou (y = 0) à la chaussure. */
+export function buildShin(look: HeroLook, side: 1 | -1): Shape {
+  const o = outfit(look);
+  const s = new Shape();
+  const pants = rgb(o.pants);
+  const cuir = rgb(o.shoes);
+  colonne(s, [
+    { y: 0.05, x: 0.055, z: 0.055 }, { y: 0.018, x: 0.09, z: 0.087, cx: 0.006 }, { y: -0.04, x: 0.093, z: 0.09, cx: 0.002 },
+    { y: -0.13, x: 0.113, z: 0.104, cx: -0.016 }, { y: -0.22, x: 0.102, z: 0.095, cx: -0.014 }, { y: -0.32, x: 0.079, z: 0.078, cx: -0.006 },
+    { y: -0.368, x: 0.075, z: 0.076, cx: -0.004 }, { y: -0.39, x: 0.091, z: 0.09, cx: -0.006 }, { y: -0.43, x: 0.087, z: 0.089, cx: -0.008 }, { y: -0.445, x: 0.055, z: 0.055, cx: -0.008 },
+  ], 10, (p) => fois(pants, (p[1] < -0.375 ? 0.82 : 0.95) - 0.14 * lisse(0.02, -0.07, p[2] * side) + 0.03 * cloche(p[1], 0.05) * lisse(0, 0.06, p[0])));
+  if (o.boots) {
+    colonne(s, [
+      { y: -0.17, x: 0.103, z: 0.1, cx: -0.014 }, { y: -0.21, x: 0.101, z: 0.097, cx: -0.014 }, { y: -0.34, x: 0.084, z: 0.084, cx: -0.006 }, { y: -0.45, x: 0.086, z: 0.086, cx: -0.01 },
+    ], 12, (p) => fois(cuir, p[1] > -0.2 ? 1.45 : 1), { lustre: 0.55 });
+  }
+  const clair = o.id === 'tshirt';
+  chaussure(s, cuir, rgb(clair ? '#8d8a84' : '#3c3a3a'), rgb(clair ? '#f4f1ea' : '#6d655c'));
+  return s;
+}
+
