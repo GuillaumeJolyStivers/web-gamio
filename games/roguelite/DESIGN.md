@@ -735,7 +735,9 @@ en ligne) :
       lumière, dans un halo de cristal qui tourne ; couronne NX-7 (anneau et sept électrodes aux pointes
       lumineuses), bandeau de lumière à la place des yeux ; bras ouverts dont la peau cède au câble au coude ;
       colonne de câbles et vertèbres entre le dôme et le bassin ; dossier de six lames de cristal ; anneau
-      de câbles bas et rampants (aucun devant lui). Point faible : la tête (6,7 m).
+      de câbles bas et rampants (aucun devant lui). Point faible : la tête (6,7 m). **Couleurs par phase**
+      (v3.2.5, `setPhase`) : violet-blanc, magenta sous 66 % de PV, rouge et halo chauffé à blanc sous 33 %,
+      en fondu ; déduites des PV, donc identiques chez les invités de la coopération.
     - *Style des deux derniers hôtes* (v3.2.2) : palette limitée (corps presque noirs, une couleur
       signature, blanc d'os pour ce qui reste humain), grandes formes à facettes larges, contour encré
       (coque inversée), lueurs qui respirent (`kit.drive`, plus vives quand l'hôte vise). Leurs matériaux

@@ -957,7 +957,8 @@ blobs violet sombre, sans silhouette ni point focal), propositions, choix « ore
 - [x] L'Auditeur : pavillon d'écoute géant, tympan lumineux au fond (point faible), coquille enroulée.
 - [x] Sand : torse humain agrandi et flottant, halo qui tourne, couronne NX-7 lisible, bras-câbles.
 - [x] Zones de touche ajustées (tympan de l'Auditeur, tête de Sand à 6,7 m) ; corps vaincu de Sand éteint.
-- [ ] Bonus proposés, non faits : couleur par phase (Sand du violet au rouge-blanc).
+- [x] Couleur par phase pour Sand (v3.2.5, *en ligne*) : violet-blanc, magenta sous 66 % de PV, rouge et halo chauffé à blanc
+  sous 33 % ; fondu d'environ une seconde ; son corps vaincu garde le rouge, presque éteint.
 
 ### v3.2.3 — Chara-design de tous les hôtes · *en ligne*
 Demande de l'utilisateur : analyser les 25 boss comme l'Auditeur et Sand. Planches par zone (4 angles + arène) :

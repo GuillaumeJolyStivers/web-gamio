@@ -32,6 +32,11 @@ export interface EnemyModel {
   emissiveBase?: THREE.Color;
   /** Modèle animé par son propre squelette (Répliques lues) : vitesse au sol, visée 0–1. */
   drive?(dt: number, speed: number, aim: number): void;
+  /**
+   * Couleurs de la phase du combat (0, 1, 2 ; Sand). Fondu progressif, ou immédiat si `dt` est infini ;
+   * `flash` : flash d'impact en cours, l'émission affichée n'est alors pas touchée.
+   */
+  setPhase?(phase: number, dt: number, flash: boolean): void;
   /** Libération supplémentaire (squelette d'avatar). */
   dispose?(): void;
   /** Modèle d'opérateur sous-jacent (Répliques lues, R-0001). */
@@ -78,6 +83,8 @@ export interface CiteKit {
   elite: boolean;
   /** Animation propre au modèle (lueurs qui respirent…), appelée à chaque image : voir EnemyModel.drive. */
   drive?: EnemyModel['drive'];
+  /** Couleurs par phase : voir EnemyModel.setPhase. */
+  setPhase?: EnemyModel['setPhase'];
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -1699,7 +1706,7 @@ function buildBaseModel(kind: EnemyKind, zone: ZoneDef, elite: boolean, bossMode
   // matériaux supplémentaires : seuls les matériaux standard (canal émissif) clignotent à l'impact
   const std = extra.filter((m): m is THREE.MeshStandardMaterial => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial === true);
   const others = extra.filter(m => !std.includes(m as THREE.MeshStandardMaterial));
-  return { root, body, legs, arms, spinners, muzzle, materials: [mat, dark, trim, ...std.map(m => ps1(m) as THREE.MeshStandardMaterial)], others: others.map(m => ps1(m)), glowMat, drive: kit.drive };
+  return { root, body, legs, arms, spinners, muzzle, materials: [mat, dark, trim, ...std.map(m => ps1(m) as THREE.MeshStandardMaterial)], others: others.map(m => ps1(m)), glowMat, drive: kit.drive, setPhase: kit.setPhase };
 }
 
 export function disposeEnemyModel(m: EnemyModel) {
