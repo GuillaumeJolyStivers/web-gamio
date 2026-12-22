@@ -245,6 +245,27 @@ export class Shape {
     return this;
   }
 
+  /**
+   * Repasse sur chaque sommet : position, normale et couleur [r, g, b, a] modifiable
+   * (éclairage peint du décor, voir decor-lumiere.ts).
+   */
+  peindre(f: (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: number[]) => void): this {
+    const c = [0, 0, 0, 0];
+    for (const p of this.parts) {
+      let n = p.normals;
+      if (!n) {
+        n = [];
+        VertexData.ComputeNormals(p.positions, p.indices, n);
+      }
+      for (let i = 0; i < p.positions.length / 3; i++) {
+        for (let k = 0; k < 4; k++) c[k] = p.colors[i * 4 + k];
+        f(p.positions[i * 3], p.positions[i * 3 + 1], p.positions[i * 3 + 2], n[i * 3], n[i * 3 + 1], n[i * 3 + 2], c);
+        for (let k = 0; k < 4; k++) p.colors[i * 4 + k] = c[k];
+      }
+    }
+    return this;
+  }
+
   /** Ajoute les pièces d'une autre forme (ex. parties lumineuses, après `bake`). */
   append(other: Shape): this {
     for (const p of other.parts) this.parts.push(p);
@@ -289,6 +310,17 @@ export class Shape {
         p.normals = nor;
       }
       for (let i = 3; i < p.colors.length; i += 4) p.colors[i] = 1 - v;
+    }
+    return this;
+  }
+
+  /** Donne un lustre à la pièce `i` seulement si elle est encore mate. */
+  adoucir(v: number, i: number): this {
+    const p = this.parts[i];
+    if (p && p.colors[3] === 1) {
+      const rest = this.parts.splice(i + 1);
+      this.lustrer(v, i);
+      this.parts.push(...rest);
     }
     return this;
   }

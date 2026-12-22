@@ -119,8 +119,6 @@ html, body {
   text-shadow: 1px 1px 0 #000;
 }
 .bossbar[hidden] { display: none; }
-.bossbar .bar { height: 12px; margin-top: 3px; }
-.bossbar .bar i { background: linear-gradient(#e0b850, #a8742a); }
 
 .bar {
   height: 10px;
@@ -131,22 +129,6 @@ html, body {
 }
 .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(#5fd06a, #2e8f3a); transition: width 0.15s; }
 .bar i.low { background: linear-gradient(#ff6a4d, #c0301a); }
-
-.heropanel {
-  position: absolute;
-  left: max(12px, env(safe-area-inset-left));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  width: min(260px, 60vw);
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: 8px;
-  font-size: 13px;
-  font-weight: 800;
-  text-shadow: 1px 1px 0 #000;
-}
-.heropanel b { grid-column: 2; font-size: 11px; opacity: 0.85; }
-.heropanel span { color: #ff7a5c; text-transform: uppercase; letter-spacing: 0.05em; }
 
 .toast {
   position: absolute;
@@ -465,10 +447,6 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .shop-toggle { display: block; }
   .shop-toggle::after { content: '▴'; }
   .shop.open .shop-toggle::after { content: '▾'; }
-  .heropanel { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 52px); }
-}
-@media (max-width: 600px) {
-  .hud:has(.shop.open) .heropanel { bottom: calc(48vh + 12px); }
 }
 
 /* --- Onglets du panneau --- */
@@ -880,8 +858,6 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .hud:has(.shop.open) .ability svg { width: 19px; height: 19px; }
   .hud:has(.shop.open) .ab-name { font-size: 8px; }
   .hud:has(.shop.open) .ab-auto { width: 44px; height: 44px; margin-bottom: 1px; }
-  .hud:has(.shop.open) .heropanel { width: calc(100vw - 268px); min-width: 96px; grid-template-columns: 1fr; }
-  .hud:has(.shop.open) .heropanel b { grid-column: 1; }
 }
 /* Téléphone en paysage : à gauche, au-dessus de la barre de PV (le panneau est à droite). */
 @media (max-height: 520px) and (min-width: 601px) {
@@ -1076,3 +1052,7 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .hud:has(.shop.open) .guide { right: 360px; }
   .guide p { font-size: 12px; margin-bottom: 4px; }
 }
+
+/* --- Vestiaire : accès depuis le HUD --- */
+.chip.wardrobe-chip { position: relative; background: #7a3b22; }
+.wardrobe-chip .badge { top: -6px; right: -4px; }

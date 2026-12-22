@@ -111,9 +111,3 @@ export function canBuy(t: Tree, id: NodeId, stars: number): boolean {
   if (n.req && lvl(t, n.req) < 1) return false;
   return stars >= n.cost(l);
 }
-
-export const PRESTIGE_LINES = [
-  'On ferme. On nettoie. On rouvre. Plus fort. Et plus fatigué.',
-  'Fermeture exceptionnelle. Comme tous les soirs.',
-  'Demain, on recommence. Les carottes aussi, apparemment.',
-];

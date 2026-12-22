@@ -1,0 +1,874 @@
+// Effets de l'école du sabre : trait de lame, entailles, séparation retardée de la
+// cible en tranches rangées (sashimi), ruban de légume, braise sur la lame, gel et
+// plateau de service du « Grand plateau ».
+//
+// Appels de dessin : un seul maillage pour tous les traits, entailles, étincelles et
+// givres ; un pour le ruban ; un pour le plateau ; un par cible séparée (au plus
+// MAX_SEPARATIONS, et il remplace les 5 ou 6 maillages de l'ennemi retiré).
+//
+//   const sabre = new SabreFx(scene, hero.root);
+//   sabre.start(id, durée);             // avec hero.play
+//   const coupees = sabre.impact(i, cibles);  // à chaque impact, avant de retirer les vues
+//   sabre.update(dt);                   // après hero.update
+//   sabre.clear();                      // changement de stage, KO
+
+import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Shape } from './lowpoly';
+import type { SabreMove } from '../game/moves-sabre';
+
+export interface SabreTarget {
+  /** Racine de la vue de l'ennemi (`e.view.root`) : ses maillages sont copiés. */
+  root: TransformNode;
+  /** Centre du corps (monde). */
+  center: Vector3;
+  /** Rayon au sol (`def.radius`). */
+  radius: number;
+  /** Couleurs de la tranche (`def.flesh`, `def.skin`). */
+  flesh: string;
+  skin: string;
+  /** Vaincue par cet impact : elle est séparée en tranches. */
+  dead: boolean;
+}
+
+type Rgba = [number, number, number, number];
+type Arrangement = 'eventail' | 'plateau';
+
+interface Style {
+  /** Fenêtres (instants normalisés de l'animation) où la lame laisse un trait. */
+  trails: [number, number][];
+  /** Plan de coupe (normale dans le plan de l'écran) et nombre de tranches. */
+  cut: [number, number];
+  slices: number;
+  /** Délai avant que la cible s'ouvre (s). */
+  delay: number;
+  /** Inclinaisons des entailles sur une cible encore debout, par impact (rad). */
+  marks: number[];
+  ember?: boolean;
+}
+
+const DELAY = 0.15;
+
+const STYLES: Record<SabreMove, Style> = {
+  leveeFilets: { trails: [[0.215, 0.33], [0.45, 0.6], [0.745, 0.9]], cut: [0, 1], slices: 4, delay: DELAY, marks: [0.04, -0.05, 0.02] },
+  couteauHuitre: { trails: [[0.36, 0.74]], cut: [1, 0.15], slices: 2, delay: DELAY, marks: [1.5] },
+  attendri: { trails: [[0.27, 0.73]], cut: [0.7, 0.7], slices: 6, delay: DELAY, marks: [0.8, -0.8, 0.6, -0.6, 1.0, -1.0] },
+  ruban: { trails: [[0.22, 0.86]], cut: [0, 1], slices: 6, delay: DELAY, marks: [0.1, -0.12, 0.08] },
+  lamesTransparentes: {
+    trails: [[0.175, 0.25], [0.315, 0.39], [0.455, 0.53], [0.595, 0.67], [0.735, 0.81]], cut: [0.9, 0.45], slices: 7, delay: DELAY,
+    marks: [2.0, 2.0, 2.0, 2.0, 2.0],
+  },
+  trancheTiree: { trails: [[0.43, 0.68]], cut: [0.3, 0.95], slices: 3, delay: DELAY, marks: [-0.25] },
+  misACuit: { trails: [[0.56, 0.9]], cut: [1, 0.1], slices: 5, delay: DELAY, marks: [-0.15], ember: true },
+  courant: { trails: [[0.54, 0.76]], cut: [0, 1], slices: 3, delay: DELAY, marks: [0.25] },
+  // La cible ne tombe qu'une fois la lame rangée.
+  couteauAuRepos: { trails: [[0.44, 0.56]], cut: [0.12, 1], slices: 2, delay: 0.46, marks: [0.05] },
+  grandPlateau: {
+    trails: [[0.11, 0.62], [0.76, 0.88]], cut: [1, 0], slices: 5, delay: DELAY, marks: [0.75, -0.75, 0.05, -1.1, 1.1, 1.57],
+  },
+};
+
+const MAX_SEPARATIONS = 6;
+const MAX_QUADS = 520;
+const MAX_QUADS_LOW = 220;
+const TRAIL_LIFE = 0.17;
+const SEP_LIFE = 1.9;
+/** Bas et pointe de la lame dans le repère du maillage `knife`. */
+const BLADE_IN = new Vector3(0.1, 0.45, 0);
+const BLADE_TIP = new Vector3(0.07, 1.58, 0);
+
+const WHITE: Rgba = [1, 1, 1, 0.98];
+const STEEL: Rgba = [0.55, 0.82, 1, 0.55];
+const EDGE: Rgba = [0.12, 0.34, 0.72, 0.7];
+const HOT: Rgba = [1, 0.95, 0.6, 1];
+const FIRE: Rgba = [1, 0.45, 0.06, 0.75];
+const CHAR: Rgba = [0.6, 0.1, 0.02, 0.7];
+const FROST: Rgba = [0.82, 0.95, 1, 0.9];
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const easeOut = (x: number) => 1 - (1 - clamp01(x)) ** 3;
+const smooth = (x: number) => {
+  const t = clamp01(x);
+  return t * t * (3 - 2 * t);
+};
+const fade = (c: Rgba, a: number): Rgba => [c[0], c[1], c[2], c[3] * a];
+
+// --- Lot de quadrilatères lumineux (un seul maillage) --------------------------
+
+class Batch {
+  private mesh: Mesh;
+  private positions: Float32Array;
+  private colors: Float32Array;
+  private n = 0;
+  private drawn = 0;
+
+  constructor(scene: Scene, mat: StandardMaterial, private cap: number) {
+    this.positions = new Float32Array(cap * 12);
+    this.colors = new Float32Array(cap * 16);
+    const indices: number[] = [];
+    for (let q = 0; q < cap; q++) indices.push(q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3);
+    const vd = new VertexData();
+    vd.positions = this.positions;
+    vd.colors = this.colors;
+    vd.indices = indices;
+    this.mesh = new Mesh('sabre-traits', scene);
+    vd.applyToMesh(this.mesh, true);
+    this.mesh.material = mat;
+    this.mesh.hasVertexAlpha = true;
+    this.mesh.alwaysSelectAsActiveMesh = true;
+    this.mesh.isPickable = false;
+    this.mesh.setEnabled(false);
+  }
+
+  begin(): void {
+    this.n = 0;
+  }
+
+  quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Rgba, cb: Rgba, cc: Rgba, cd: Rgba): void {
+    if (this.n >= this.cap) return;
+    const p = this.n * 12;
+    const k = this.n * 16;
+    const pts = [a, b, c, d];
+    const cols = [ca, cb, cc, cd];
+    for (let i = 0; i < 4; i++) {
+      this.positions[p + i * 3] = pts[i].x;
+      this.positions[p + i * 3 + 1] = pts[i].y;
+      this.positions[p + i * 3 + 2] = pts[i].z;
+      this.colors.set(cols[i], k + i * 4);
+    }
+    this.n++;
+  }
+
+  /** Trait effilé aux deux bouts, dans le plan de l'écran. */
+  line(a: Vector3, b: Vector3, width: number, color: Rgba): void {
+    const d = b.subtract(a);
+    const len = Math.hypot(d.x, d.y) || 1;
+    const side = new Vector3((-d.y / len) * width * 0.5, (d.x / len) * width * 0.5, 0);
+    const mid = Vector3.Lerp(a, b, 0.5);
+    this.quad(a, mid.add(side), b, mid.subtract(side), color, color, color, color);
+  }
+
+  end(): void {
+    const on = this.n > 0;
+    this.mesh.setEnabled(on);
+    if (!on && !this.drawn) return;
+    // Les quadrilatères abandonnés sont réduits à un point.
+    if (this.drawn > this.n) this.positions.fill(0, this.n * 12, this.drawn * 12);
+    this.drawn = this.n;
+    this.mesh.updateVerticesData(VertexBuffer.PositionKind, this.positions);
+    this.mesh.updateVerticesData(VertexBuffer.ColorKind, this.colors);
+  }
+
+  dispose(): void {
+    this.mesh.dispose();
+  }
+}
+
+// --- Découpe d'une cible en tranches -------------------------------------------
+
+/** Sommet : position (0-2), normale (3-5), couleur (6-8). */
+type Vert = number[];
+
+interface Slice {
+  first: number;
+  count: number;
+  cx: number;
+  cy: number;
+  cz: number;
+  /** Points de repos calculés une fois. */
+  to: Vector3;
+  turn: number;
+}
+
+interface Separation {
+  mesh: Mesh;
+  base: Float32Array;
+  normals: Float32Array;
+  positions: Float32Array;
+  nor: Float32Array;
+  slices: Slice[];
+  t: number;
+  delay: number;
+  mode: Arrangement;
+  cut: Vector3;
+  /** Segments de coupe affichés avant l'ouverture. */
+  lines: [Vector3, Vector3][];
+}
+
+function mixVert(a: Vert, b: Vert, t: number): Vert {
+  return a.map((v, i) => v + (b[i] - v) * t);
+}
+
+/** Garde la part du polygone où `dist` est du signe voulu ; note les points sur le plan. */
+function clip(poly: Vert[], n: Vector3, c: number, keep: 1 | -1, seam: Vert[] | null): Vert[] {
+  const out: Vert[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const da = (a[0] * n.x + a[1] * n.y + a[2] * n.z - c) * keep;
+    const db = (b[0] * n.x + b[1] * n.y + b[2] * n.z - c) * keep;
+    if (da >= 0) out.push(a);
+    if (da >= 0 !== db >= 0) {
+      const m = mixVert(a, b, da / (da - db));
+      out.push(m);
+      seam?.push(m);
+    }
+  }
+  return out;
+}
+
+/** Enveloppe convexe (chaîne monotone) des points d'une coupe, dans le plan (u, v). */
+function hull(pts: [number, number][]): [number, number][] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const q of list) {
+      while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop();
+      h.push(q);
+    }
+    h.pop();
+    return h;
+  };
+  return half(p).concat(half(p.reverse()));
+}
+
+const rgbOf = (hex: string): [number, number, number] => {
+  const c = Color3.FromHexString(hex);
+  return [c.r, c.g, c.b];
+};
+
+export class SabreFx {
+  private batch: Batch;
+  private readonly glow: StandardMaterial;
+  private readonly solid: StandardMaterial;
+  private readonly frozen: StandardMaterial;
+  private knife: AbstractMesh | null = null;
+  private move: SabreMove | null = null;
+  private time = 0;
+  private dur = 1;
+  private clock = 0;
+  private prevPos = new Vector3();
+  private prevRot = new Quaternion();
+  private hasPrev = false;
+  private samples: { a: Vector3; b: Vector3; born: number; run: number; ember: boolean }[] = [];
+  private run = 0;
+  private marks: { a: Vector3; b: Vector3; t: number; life: number; delay: number; width: number; ember: boolean }[] = [];
+  private frost: { at: Vector3; radius: number; t: number }[] = [];
+  private seps: Separation[] = [];
+  private veg: { mesh: Mesh; positions: Float32Array; colors: Float32Array; t: number; dur: number; at: Vector3 } | null = null;
+  private plate: Mesh | null = null;
+  private plateT = -1;
+  private plateX = 0;
+  private plateZ = 0;
+  private low = false;
+
+  constructor(private scene: Scene, private hero: TransformNode) {
+    const glow = new StandardMaterial('sabre-lueur', scene);
+    glow.disableLighting = true;
+    glow.emissiveColor = Color3.White();
+    glow.backFaceCulling = false;
+    glow.disableDepthWrite = true;
+    glow.fogEnabled = false;
+    this.glow = glow;
+    const solid = new StandardMaterial('sabre-tranches', scene);
+    solid.specularColor = Color3.Black();
+    solid.backFaceCulling = false;
+    this.solid = solid;
+    const frozen = solid.clone('sabre-givre') as StandardMaterial;
+    frozen.emissiveColor = new Color3(0.14, 0.28, 0.42);
+    this.frozen = frozen;
+    this.batch = new Batch(scene, glow, MAX_QUADS);
+  }
+
+  setLowDetail(low: boolean): void {
+    if (low === this.low) return;
+    this.low = low;
+    this.batch.dispose();
+    this.batch = new Batch(this.scene, this.glow, low ? MAX_QUADS_LOW : MAX_QUADS);
+  }
+
+  /** Un coup commence. `duration` : durée réelle de l'animation (s). */
+  start(move: SabreMove, duration: number): void {
+    this.move = move;
+    this.time = 0;
+    this.dur = Math.max(0.1, duration);
+    this.hasPrev = false;
+    this.dropVeg();
+    if (move === 'ruban') this.buildVeg();
+  }
+
+  /** Impact `i` du coup en cours. Renvoie les cibles qu'il a découpées lui-même. */
+  impact(i: number, targets: SabreTarget[]): Set<SabreTarget> {
+    const done = new Set<SabreTarget>();
+    const move = this.move;
+    if (!move) return done;
+    const st = STYLES[move];
+    const finale = move === 'grandPlateau' && i >= 5;
+    const angle = st.marks[i % st.marks.length];
+    let k = 0;
+    for (const t of targets) {
+      const front = t.center.z - t.radius - 0.12;
+      const half = t.radius * 1.5 + 0.3;
+      const jitter = move === 'attendri' ? 0.28 : move === 'lamesTransparentes' ? 0.12 : 0;
+      const heights = move === 'leveeFilets' ? [0.34, -0.02, -0.4] : null;
+      const y = t.center.y + (heights ? heights[i % 3] : (Math.random() - 0.5) * jitter * 2) + (move === 'lamesTransparentes' ? (i - 2) * 0.07 : 0);
+      const x = t.center.x + (Math.random() - 0.5) * jitter;
+      const reach = move === 'attendri' ? 0.55 : move === 'trancheTiree' ? 1.5 : 1;
+      const dx = Math.cos(angle) * half * reach;
+      const dy = Math.sin(angle) * half * reach;
+      this.marks.push({
+        a: new Vector3(x - dx, y - dy, front), b: new Vector3(x + dx, y + dy, front), t: 0,
+        life: finale ? 0.3 : move === 'couteauAuRepos' ? 0.6 : 0.34, delay: move === 'attendri' ? 0 : 0.03, width: 0.085,
+        ember: !!st.ember,
+      });
+      if (move === 'grandPlateau' && i === 4) this.frost.push({ at: t.center.clone(), radius: t.radius + 0.35, t: 0 });
+      if (t.dead && this.seps.length < MAX_SEPARATIONS && this.separate(t, st, finale ? 'plateau' : 'eventail', k)) {
+        done.add(t);
+        k++;
+      }
+    }
+    // L'éclair de la lame au repos traverse tout, même à vide.
+    if (move === 'couteauAuRepos') {
+      const h = this.hero.position;
+      this.marks.push({
+        a: new Vector3(h.x - 0.4, 1.4, h.z - 0.6), b: new Vector3(h.x + 5.2, 1.52, h.z - 0.6), t: 0, life: 0.75, delay: 0, width: 0.11,
+        ember: false,
+      });
+    }
+    if (finale) this.showPlate(Math.max(1, k));
+    return done;
+  }
+
+  update(dt: number): void {
+    this.clock += dt;
+    this.batch.begin();
+    if (this.move) {
+      this.time += dt;
+      const u = this.time / this.dur;
+      const st = STYLES[this.move];
+      this.sampleBlade(u, st);
+      if (st.ember) this.drawEmbers(u);
+      if (u >= 1) this.move = null;
+    }
+    this.drawTrails();
+    this.drawMarks(dt);
+    this.drawFrost(dt);
+    for (let i = this.seps.length - 1; i >= 0; i--) {
+      if (!this.animate(this.seps[i], dt)) {
+        this.seps[i].mesh.dispose();
+        this.seps.splice(i, 1);
+      }
+    }
+    this.animateVeg(dt);
+    this.animatePlate(dt);
+    this.batch.end();
+  }
+
+  /** Retire tout ce qui est à l'écran. */
+  clear(): void {
+    this.move = null;
+    this.hasPrev = false;
+    this.samples.length = 0;
+    this.marks.length = 0;
+    this.frost.length = 0;
+    for (const s of this.seps) s.mesh.dispose();
+    this.seps.length = 0;
+    this.dropVeg();
+    this.plate?.setEnabled(false);
+    this.plateT = -1;
+    this.batch.begin();
+    this.batch.end();
+  }
+
+  dispose(): void {
+    this.clear();
+    this.batch.dispose();
+    this.plate?.dispose();
+    this.plate = null;
+    this.glow.dispose();
+    this.solid.dispose();
+    this.frozen.dispose();
+  }
+
+  // --- Lame --------------------------------------------------------------------
+
+  /** Le maillage de la lame est reconstruit quand l'apparence change. */
+  private blade(): Matrix | null {
+    if (!this.knife || this.knife.isDisposed()) {
+      this.knife = this.hero.getChildMeshes(false).find((m) => m.name === 'knifeMesh') ?? null;
+    }
+    if (!this.knife) return null;
+    const chain: TransformNode[] = [];
+    for (let n: TransformNode | null = this.knife; n; n = n.parent as TransformNode | null) chain.push(n);
+    for (let i = chain.length - 1; i >= 0; i--) chain[i].computeWorldMatrix(true);
+    return this.knife.getWorldMatrix();
+  }
+
+  private sampleBlade(u: number, st: Style): void {
+    const inside = st.trails.findIndex(([a, b]) => u >= a && u <= b);
+    const world = this.blade();
+    if (!world) return;
+    const pos = new Vector3();
+    const rot = new Quaternion();
+    world.decompose(undefined, rot, pos);
+    if (inside >= 0 && this.hasPrev) {
+      // La lame peut balayer un quart de tour entre deux images : on reconstitue l'arc.
+      const steps = this.low ? 3 : 7;
+      const tipNow = Vector3.TransformCoordinates(BLADE_TIP, world);
+      const before = Matrix.Compose(Vector3.OneReadOnly, this.prevRot, this.prevPos);
+      const moved = Vector3.Distance(tipNow, Vector3.TransformCoordinates(BLADE_TIP, before));
+      if (moved > 0.07 && moved < 4) {
+        const run = this.run * 10 + inside;
+        for (let i = 1; i <= steps; i++) {
+          const k = i / steps;
+          const m = Matrix.Compose(Vector3.OneReadOnly, Quaternion.Slerp(this.prevRot, rot, k), Vector3.Lerp(this.prevPos, pos, k));
+          this.samples.push({
+            a: Vector3.TransformCoordinates(BLADE_IN, m), b: Vector3.TransformCoordinates(BLADE_TIP, m),
+            born: this.clock - (1 - k) * 0.016, run, ember: !!st.ember,
+          });
+        }
+      }
+    } else if (inside < 0) this.run++;
+    this.prevPos.copyFrom(pos);
+    this.prevRot.copyFrom(rot);
+    this.hasPrev = true;
+  }
+
+  private drawTrails(): void {
+    while (this.samples.length && this.clock - this.samples[0].born > TRAIL_LIFE) this.samples.shift();
+    for (let i = 1; i < this.samples.length; i++) {
+      const p = this.samples[i - 1];
+      const q = this.samples[i];
+      if (p.run !== q.run || q.born - p.born > 0.05) continue;
+      const kp = (1 - clamp01((this.clock - p.born) / TRAIL_LIFE)) ** 1.3;
+      const kq = (1 - clamp01((this.clock - q.born) / TRAIL_LIFE)) ** 1.3;
+      // Le trait s'amincit vers la queue.
+      const at = (s: typeof p, k: number, x: number) => Vector3.Lerp(s.a, s.b, 1 - (1 - x) * (0.3 + 0.7 * k));
+      const band = (from: number, to: number, cf: Rgba, ct: Rgba) =>
+        this.batch.quad(at(p, kp, from), at(p, kp, to), at(q, kq, to), at(q, kq, from), fade(cf, kp), fade(ct, kp), fade(ct, kq), fade(cf, kq));
+      const halo = q.ember ? FIRE : STEEL;
+      const core = q.ember ? HOT : WHITE;
+      if (!this.low) band(0.35, 0.82, fade(halo, 0), halo);
+      band(0.82, 0.93, halo, core);
+      band(0.93, 1.0, core, core);
+      if (!this.low) band(1.0, 1.035, q.ember ? CHAR : EDGE, fade(q.ember ? CHAR : EDGE, 0.3));
+    }
+  }
+
+  private drawMarks(dt: number): void {
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const m = this.marks[i];
+      m.t += dt;
+      const x = m.t - m.delay;
+      if (x < 0) continue;
+      if (x >= m.life) {
+        this.marks.splice(i, 1);
+        continue;
+      }
+      const grow = easeOut(x / 0.05);
+      const thin = 1 - smooth((x - m.life * 0.4) / (m.life * 0.6));
+      const b = Vector3.Lerp(m.a, m.b, grow);
+      if (!this.low) this.batch.line(m.a, b, m.width * 2.3 * thin, m.ember ? CHAR : EDGE);
+      this.batch.line(m.a, b, m.width * thin, m.ember ? HOT : WHITE);
+    }
+  }
+
+  /** Braises : sur le fil de la lame, et au sol tant qu'elle chauffe. */
+  private drawEmbers(u: number): void {
+    const world = this.blade();
+    if (!world || u < 0.1 || u > 0.94) return;
+    const heat = smooth((u - 0.1) / 0.3) * (1 - smooth((u - 0.82) / 0.12));
+    const n = this.low ? 5 : 14;
+    const dot = (p: Vector3, r: number, c: Rgba) =>
+      this.batch.quad(p.add(new Vector3(0, r * 1.4, 0)), p.add(new Vector3(r, 0, 0)), p.add(new Vector3(0, -r, 0)), p.add(new Vector3(-r, 0, 0)), c, c, c, c);
+    for (let i = 0; i < n; i++) {
+      const s = (i + 0.5) / n;
+      const flick = 0.5 + 0.5 * Math.sin(this.clock * 23 + i * 2.7);
+      const at = Vector3.TransformCoordinates(Vector3.Lerp(BLADE_IN, BLADE_TIP, s), world);
+      at.z -= 0.1;
+      dot(at, (0.035 + 0.045 * flick) * heat, fade(flick > 0.6 ? HOT : FIRE, heat));
+      // Escarbilles qui montent.
+      const rise = (this.clock * 1.7 + i * 0.37) % 1;
+      if (i % 2 === 0) dot(at.add(new Vector3(Math.sin(i * 5 + this.clock * 6) * 0.08, rise * 0.55, 0)), 0.022 * (1 - rise), fade(HOT, heat));
+    }
+    if (u > 0.56) return;
+    // Le lit de braises devant lui.
+    const h = this.hero.position;
+    const glow = smooth((u - 0.06) / 0.1) * (1 - smooth((u - 0.44) / 0.12));
+    for (let i = 0; i < (this.low ? 7 : 18); i++) {
+      const at = new Vector3(h.x + 0.85 + ((i * 0.137) % 0.9), 0.05 + 0.03 * (i % 3), h.z - 0.5 - ((i * 0.071) % 0.35));
+      const flick = 0.5 + 0.5 * Math.sin(this.clock * 11 + i * 1.9);
+      dot(at, 0.075 * glow, flick > 0.55 ? HOT : flick > 0.2 ? FIRE : CHAR);
+    }
+  }
+
+  private drawFrost(dt: number): void {
+    for (let i = this.frost.length - 1; i >= 0; i--) {
+      const f = this.frost[i];
+      f.t += dt;
+      if (f.t > 0.95) {
+        this.frost.splice(i, 1);
+        continue;
+      }
+      const grow = easeOut(f.t / 0.18);
+      const a = 1 - smooth((f.t - 0.65) / 0.3);
+      // Aiguilles de givre au sol.
+      const n = this.low ? 6 : 12;
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * Math.PI * 2;
+        const r = f.radius * grow * (k % 2 ? 1 : 0.7);
+        const c = new Vector3(f.at.x, 0.03, f.at.z);
+        const tip = c.add(new Vector3(Math.cos(ang) * r * 1.3, 0, Math.sin(ang) * r));
+        const side = new Vector3(-Math.sin(ang) * 0.09, 0, Math.cos(ang) * 0.09);
+        this.batch.quad(c, Vector3.Lerp(c, tip, 0.5).add(side), tip, Vector3.Lerp(c, tip, 0.5).subtract(side), fade(FROST, a * 0.5), fade(FROST, a), fade(FROST, a), fade(FROST, a));
+      }
+      // Éclats qui brillent autour du corps.
+      for (let k = 0; k < (this.low ? 3 : 7); k++) {
+        const p = new Vector3(f.at.x + Math.cos(k * 2.4) * f.radius, f.at.y + Math.sin(k * 1.7) * 0.6, f.at.z - f.radius);
+        const s = 0.11 * a * Math.max(0, Math.sin(f.t * 14 + k * 2));
+        this.batch.line(p.add(new Vector3(-s, 0, 0)), p.add(new Vector3(s, 0, 0)), s * 0.35, FROST);
+        this.batch.line(p.add(new Vector3(0, -s, 0)), p.add(new Vector3(0, s, 0)), s * 0.35, FROST);
+      }
+    }
+  }
+
+  // --- Tranches ----------------------------------------------------------------
+
+  private separate(target: SabreTarget, st: Style, mode: Arrangement, order: number): boolean {
+    const n = new Vector3(st.cut[0], st.cut[1], 0).normalize();
+    const tris: { v: Vert[]; body: boolean }[] = [];
+    let lo = Infinity;
+    let hi = -Infinity;
+    const p = new Vector3();
+    for (const mesh of target.root.getChildMeshes(false)) {
+      if (!mesh.isEnabled()) continue;
+      const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
+      const nor = mesh.getVerticesData(VertexBuffer.NormalKind);
+      const col = mesh.getVerticesData(VertexBuffer.ColorKind);
+      const idx = mesh.getIndices();
+      if (!pos || !nor || !col || !idx) continue;
+      const world = mesh.computeWorldMatrix(true);
+      const body = !!mesh.parent?.name.endsWith('-body');
+      const verts: Vert[] = [];
+      for (let i = 0; i < pos.length / 3; i++) {
+        Vector3.TransformCoordinatesFromFloatsToRef(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], world, p);
+        const v = [p.x, p.y, p.z, 0, 0, 0, col[i * 4], col[i * 4 + 1], col[i * 4 + 2]];
+        Vector3.TransformNormalFromFloatsToRef(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], world, p);
+        p.normalize();
+        v[3] = p.x;
+        v[4] = p.y;
+        v[5] = p.z;
+        verts.push(v);
+        if (body) {
+          const d = v[0] * n.x + v[1] * n.y + v[2] * n.z;
+          lo = Math.min(lo, d);
+          hi = Math.max(hi, d);
+        }
+      }
+      for (let i = 0; i < idx.length; i += 3) tris.push({ v: [verts[idx[i]], verts[idx[i + 1]], verts[idx[i + 2]]], body });
+    }
+    if (!tris.length || !(hi > lo)) return false;
+
+    const count = this.low ? Math.min(3, st.slices) : st.slices;
+    const cuts = Array.from({ length: count - 1 }, (_, i) => lo + ((hi - lo) * (i + 1)) / count);
+    const soup: Vert[][] = Array.from({ length: count }, () => []);
+    const seams: Vert[][] = cuts.map(() => []);
+    const slabOf = (v: Vert) => {
+      const d = v[0] * n.x + v[1] * n.y + v[2] * n.z;
+      let k = 0;
+      while (k < cuts.length && d > cuts[k]) k++;
+      return k;
+    };
+    for (const t of tris) {
+      const a = slabOf(t.v[0]);
+      const b = slabOf(t.v[1]);
+      const c = slabOf(t.v[2]);
+      if (a === b && b === c) {
+        soup[a].push(...t.v);
+        continue;
+      }
+      for (let k = Math.min(a, b, c); k <= Math.max(a, b, c); k++) {
+        let poly = t.v;
+        if (k > 0) poly = clip(poly, n, cuts[k - 1], 1, null);
+        if (k < cuts.length && poly.length) poly = clip(poly, n, cuts[k], -1, t.body ? seams[k] : null);
+        for (let i = 2; i < poly.length; i++) soup[k].push(poly[0], poly[i - 1], poly[i]);
+      }
+    }
+
+    // Les faces de coupe : peau en couronne, chair au centre.
+    const u = new Vector3(-n.y, n.x, 0);
+    const w = new Vector3(0, 0, 1);
+    const skin = rgbOf(st.ember ? '#8a4a22' : target.skin);
+    const flesh = rgbOf(target.flesh);
+    const pale = flesh.map((x) => x + (1 - x) * 0.45) as [number, number, number];
+    const lines: [Vector3, Vector3][] = [];
+    seams.forEach((seam, k) => {
+      if (seam.length < 3) return;
+      const ring = hull(seam.map((v) => [v[0] * u.x + v[1] * u.y, v[2]]));
+      if (ring.length < 3) return;
+      const mu = ring.reduce((s, q) => s + q[0], 0) / ring.length;
+      const mv = ring.reduce((s, q) => s + q[1], 0) / ring.length;
+      const at = (q: [number, number], shrink: number, side: number, color: number[]): Vert => {
+        const a = mu + (q[0] - mu) * shrink;
+        const b = mv + (q[1] - mv) * shrink;
+        const d = cuts[k] - side * 0.004;
+        return [u.x * a + n.x * d, u.y * a + n.y * d, w.z * b, n.x * side, n.y * side, 0, color[0], color[1], color[2]];
+      };
+      for (const side of [1, -1]) {
+        const slab = side > 0 ? soup[k] : soup[k + 1];
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i];
+          const b = ring[(i + 1) % ring.length];
+          slab.push(at(a, 0.97, side, skin), at(b, 0.97, side, skin), at(b, 0.8, side, skin));
+          slab.push(at(a, 0.97, side, skin), at(b, 0.8, side, skin), at(a, 0.8, side, skin));
+          slab.push(at(a, 0.8, side, flesh), at(b, 0.8, side, flesh), at([mu, mv], 1, side, pale));
+        }
+      }
+      let min = Infinity;
+      let max = -Infinity;
+      for (const q of ring) {
+        min = Math.min(min, q[0]);
+        max = Math.max(max, q[0]);
+      }
+      const z = target.center.z - target.radius - 0.1;
+      const end = (s: number) => new Vector3(u.x * s + n.x * cuts[k], u.y * s + n.y * cuts[k], z);
+      lines.push([end(min - 0.18), end(max + 0.18)]);
+    });
+
+    const total = soup.reduce((s, x) => s + x.length, 0);
+    const base = new Float32Array(total * 3);
+    const normals = new Float32Array(total * 3);
+    const colors = new Float32Array(total * 4);
+    const indices = new Uint32Array(total);
+    const slices: Slice[] = [];
+    let at = 0;
+    soup.forEach((list) => {
+      if (!list.length) return;
+      const first = at;
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      for (const v of list) {
+        for (let c = 0; c < 3; c++) {
+          base[at * 3 + c] = v[c];
+          normals[at * 3 + c] = v[3 + c];
+          colors[at * 4 + c] = v[6 + c];
+          min[c] = Math.min(min[c], v[c]);
+          max[c] = Math.max(max[c], v[c]);
+        }
+        colors[at * 4 + 3] = 1;
+        indices[at] = at;
+        at++;
+      }
+      slices.push({
+        first, count: list.length, cx: (min[0] + max[0]) / 2, cy: (min[1] + max[1]) / 2, cz: (min[2] + max[2]) / 2,
+        to: new Vector3(), turn: 0,
+      });
+    });
+    this.arrange(slices, base, target, n, mode, order, (hi - lo) / count);
+
+    const mesh = new Mesh('sabre-tranches', this.scene);
+    const vd = new VertexData();
+    const positions = base.slice();
+    const nor = normals.slice();
+    vd.positions = positions;
+    vd.normals = nor;
+    vd.colors = colors;
+    vd.indices = indices;
+    vd.applyToMesh(mesh, true);
+    mesh.material = mode === 'plateau' ? this.frozen : this.solid;
+    mesh.isPickable = false;
+    mesh.alwaysSelectAsActiveMesh = true;
+    this.seps.push({ mesh, base, normals, positions, nor, slices, t: 0, delay: st.delay, mode, cut: n, lines });
+    return true;
+  }
+
+  /**
+   * Place de repos : les tranches se couchent en rang, chacune appuyée sur la
+   * précédente, comme sur un plateau de sushis.
+   */
+  private arrange(slices: Slice[], base: Float32Array, target: SabreTarget, n: Vector3, mode: Arrangement, order: number, thick: number): void {
+    // Toutes penchées pareil : la face de coupe vers le haut et l'avant.
+    const turn = 1.05 - Math.atan2(n.y, n.x);
+    const step = Math.max(0.2, Math.min(0.32, thick * 1.3));
+    const span = step * (slices.length - 1);
+    const h = this.hero.position;
+    const x0 = mode === 'plateau' ? h.x + 1.9 + (order % 3) * 1.25 - span / 2 : target.center.x - span / 2 + 0.25;
+    const z = mode === 'plateau' ? h.z + (order < 3 ? -0.45 : 0.5) : target.center.z;
+    const floor = mode === 'plateau' ? 0.17 : 0.02;
+    slices.forEach((s, i) => {
+      s.turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      const c = Math.cos(s.turn);
+      const k = Math.sin(s.turn);
+      let low = Infinity;
+      for (let v = s.first; v < s.first + s.count; v++) {
+        low = Math.min(low, (base[v * 3] - s.cx) * k + (base[v * 3 + 1] - s.cy) * c);
+      }
+      s.to.set(x0 + i * step, floor - low, z);
+    });
+  }
+
+  private animate(s: Separation, dt: number): boolean {
+    s.t += dt;
+    const x = s.t - s.delay;
+    const hold = s.mode === 'plateau' ? 0.3 : 0;
+    const life = SEP_LIFE + hold + (s.mode === 'plateau' ? 0.6 : 0);
+    if (x > life) return false;
+    // Avant l'ouverture : la cible est entière, seuls les traits de coupe brillent.
+    if (x < 0) {
+      const k = easeOut(s.t / 0.06);
+      for (const [a, b] of s.lines) this.batch.line(a, Vector3.Lerp(a, b, k), 0.05, WHITE);
+      return true;
+    }
+    if (s.mode === 'plateau' && x > hold) s.mesh.material = this.solid;
+    const count = s.slices.length;
+    s.slices.forEach((sl, i) => {
+      const mid = i - (count - 1) / 2;
+      // 1. Elle s'ouvre : chaque tranche glisse le long de la coupe.
+      const open = easeOut(x / 0.16);
+      let px = sl.cx + s.cut.x * mid * 0.13 * open - s.cut.y * mid * 0.05 * open;
+      let py = sl.cy + s.cut.y * mid * 0.13 * open + s.cut.x * mid * 0.05 * open;
+      let pz = sl.cz;
+      // 2. Elle se range, l'une après l'autre.
+      const k = clamp01((x - 0.26 - hold - i * 0.045) / 0.34);
+      const e = smooth(k);
+      px += (sl.to.x - px) * e;
+      py += (sl.to.y - py) * k * k + Math.sin(Math.PI * k) * 0.22;
+      pz += (sl.to.z - pz) * e;
+      const gone = 1 - smooth((x - (life - 0.3) - i * 0.02) / 0.25);
+      const a = sl.turn * e;
+      const c = Math.cos(a);
+      const q = Math.sin(a);
+      for (let v = sl.first; v < sl.first + sl.count; v++) {
+        const o = v * 3;
+        const dx = (s.base[o] - sl.cx) * gone;
+        const dy = (s.base[o + 1] - sl.cy) * gone;
+        s.positions[o] = px + dx * c - dy * q;
+        s.positions[o + 1] = py + dx * q + dy * c;
+        s.positions[o + 2] = pz + (s.base[o + 2] - sl.cz) * gone;
+        s.nor[o] = s.normals[o] * c - s.normals[o + 1] * q;
+        s.nor[o + 1] = s.normals[o] * q + s.normals[o + 1] * c;
+      }
+    });
+    s.mesh.updateVerticesData(VertexBuffer.PositionKind, s.positions);
+    s.mesh.updateVerticesData(VertexBuffer.NormalKind, s.nor);
+    return true;
+  }
+
+  // --- Plateau -----------------------------------------------------------------
+
+  private showPlate(count: number): void {
+    if (!this.plate) {
+      const s = new Shape(false);
+      // Planche de service laquée sur deux pieds, garnie de gingembre et de wasabi.
+      s.box(4.1, 0.07, 1.85, { color: '#d9a866', top: '#e8bd7c', pos: [0, 0.115, 0], shade: 0 });
+      s.box(4.16, 0.025, 1.91, { color: '#8a2018', pos: [0, 0.083, 0], shade: 0 });
+      for (const x of [-1.5, 1.5]) s.box(0.22, 0.08, 1.6, { color: '#3a1a10', pos: [x, 0.04, 0], shade: 0 });
+      for (let i = 0; i < 5; i++) s.cyl(0.02, 0.2, 0.2, 7, { color: '#f4a8b0', pos: [-1.85 + i * 0.035, 0.17 + i * 0.018, -0.55 + i * 0.03], rot: [0.25, 0, 0.2], shade: 0 });
+      s.cyl(0.14, 0.02, 0.22, 6, { color: '#7ac048', pos: [-1.75, 0.22, 0.45], shade: 0.1 });
+      for (let i = 0; i < 3; i++) s.extrude([[0, 0], [0.09, 0.12], [0, 0.36], [-0.09, 0.12]], 0.015, { color: '#3f8a34', pos: [1.82, 0.16, -0.5 + i * 0.18], rot: [-1.2, 0.4 * (i - 1), -0.5], shade: 0 });
+      this.plate = s.mesh('sabre-plateau', this.scene, this.solid);
+      this.plate.isPickable = false;
+    }
+    const h = this.hero.position;
+    this.plateX = h.x + 1.9 + (count > 1 ? Math.min(count - 1, 2) * 0.62 : 0);
+    this.plateZ = h.z;
+    this.plate.setEnabled(true);
+    this.plateT = 0;
+  }
+
+  private animatePlate(dt: number): void {
+    if (this.plateT < 0 || !this.plate) return;
+    this.plateT += dt;
+    if (this.plateT > 2.6) {
+      this.plate.setEnabled(false);
+      this.plateT = -1;
+      return;
+    }
+    const inK = easeOut(this.plateT / 0.22);
+    const out = smooth((this.plateT - 2.3) / 0.3);
+    this.plate.position.set(this.plateX + (1 - inK) * 3, -out * 0.25, this.plateZ);
+    this.plate.scaling.set(1 - out, 1, 1 - out);
+  }
+
+  // --- Ruban de légume ----------------------------------------------------------
+
+  private buildVeg(): void {
+    const segs = this.low ? 48 : 120;
+    const positions = new Float32Array((segs + 1) * 9);
+    const colors = new Float32Array((segs + 1) * 12);
+    const indices: number[] = [];
+    for (let i = 0; i < segs; i++) {
+      for (let r = 0; r < 2; r++) {
+        const a = i * 3 + r;
+        indices.push(a, a + 1, a + 4, a, a + 4, a + 3);
+      }
+    }
+    for (let i = 0; i <= segs; i++) {
+      // Concombre : peau sombre sur un bord, chair claire, liseré vert sur l'autre.
+      const c = i % 7 < 2 ? 0.06 : 0;
+      colors.set([0.13, 0.45, 0.14, 1, 0.83 - c, 0.95 - c, 0.62 - c, 1, 0.42, 0.72, 0.24, 1], i * 12);
+    }
+    const mesh = new Mesh('sabre-ruban', this.scene);
+    const vd = new VertexData();
+    vd.positions = positions;
+    vd.colors = colors;
+    vd.indices = indices;
+    vd.applyToMesh(mesh, true);
+    mesh.material = this.glow;
+    mesh.hasVertexAlpha = true;
+    mesh.alwaysSelectAsActiveMesh = true;
+    mesh.isPickable = false;
+    mesh.setEnabled(false);
+    this.veg = { mesh, positions, colors, t: 0, dur: this.dur, at: this.hero.position.clone() };
+  }
+
+  private animateVeg(dt: number): void {
+    const v = this.veg;
+    if (!v) return;
+    v.t += dt;
+    const end = v.dur + 0.45;
+    if (v.t > end) {
+      this.dropVeg();
+      return;
+    }
+    const grow = smooth((v.t / v.dur - 0.22) / 0.56);
+    if (grow <= 0) return;
+    v.mesh.setEnabled(true);
+    const fall = smooth((v.t - v.dur * 0.86) / (end - v.dur * 0.86));
+    const segs = v.positions.length / 9 - 1;
+    const h = this.hero.position;
+    for (let i = 0; i <= segs; i++) {
+      const s = (i / segs) * grow;
+      const a = s * Math.PI * 6 + 0.6;
+      const r = 0.95 + s * 1.15 + fall * 0.5;
+      const x = h.x + Math.cos(a) * r;
+      const z = h.z + Math.sin(a) * r * 0.75;
+      const y = Math.max(0.05, 0.3 + s * 1.55 + Math.sin(a * 3) * 0.05 - fall * (0.9 + s));
+      // La largeur vrille le long de la spirale ; les deux bouts sont effilés.
+      const w = 0.1 * Math.min(1, Math.min(i, segs - i) / 6 + 0.15) * (1 - fall * 0.5);
+      const tilt = Math.sin(a * 1.5) * 0.9;
+      for (let k = 0; k < 3; k++) {
+        const o = i * 9 + k * 3;
+        v.positions[o] = x + Math.cos(a) * Math.sin(tilt) * w * (k - 1);
+        v.positions[o + 1] = y + Math.cos(tilt) * w * (k - 1);
+        v.positions[o + 2] = z + Math.sin(a) * Math.sin(tilt) * w * (k - 1);
+        v.colors[i * 12 + k * 4 + 3] = 1 - smooth((fall - 0.6) / 0.4);
+      }
+    }
+    v.mesh.updateVerticesData(VertexBuffer.PositionKind, v.positions);
+    v.mesh.updateVerticesData(VertexBuffer.ColorKind, v.colors);
+  }
+
+  private dropVeg(): void {
+    this.veg?.mesh.dispose();
+    this.veg = null;
+  }
+}

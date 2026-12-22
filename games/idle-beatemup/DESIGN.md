@@ -379,7 +379,7 @@ dégâts ; capacités en auto, **+22 %**.
    Sans Fond**, un ramen géant : 13 stages. Mécanique propre : la **marée de bouillon**,
    vague annoncée qui traverse le couloir et bouscule tout le monde. Comportements
    nouveaux : carapace à briser au coup lourd, encre qui aveugle, nouilles qui attachent.
-   8 à 10 nouveaux coups. Le stage 14 devient le premier stage de l'izakaya (au lieu de
+   10 nouveaux coups **au sabre**, tirés de la découpe du poisson. Le stage 14 devient le premier stage de l'izakaya (au lieu de
    rejouer le bistrot). Carte du monde et grand prestige.
 3. **V2.1** : objectifs, succès, bestiaire commenté par Gaspard.
 4. **V3** : deuxième cuistot, **Iris « Ravigote »**, la saucière aux deux pistolets (voir plus bas).

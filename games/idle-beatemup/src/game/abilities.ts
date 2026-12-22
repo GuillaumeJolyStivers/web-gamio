@@ -9,7 +9,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Combat } from './combat';
-import { pick } from './lines';
+import { LINES, pick } from './lines';
 import type { Audio } from '../core/audio';
 import { savesFrozen } from '../core/save';
 
@@ -212,6 +212,11 @@ export class Abilities {
     return this.host.reached() >= a.unlockStage;
   }
 
+  /** Talent « Tour de main » : avance toutes les recharges. */
+  hasten(s: number): void {
+    for (const a of ABILITIES) this.cd[a.id] = Math.max(0, this.cd[a.id] - s);
+  }
+
   cooldownLeft(id: AbilityId): number {
     return this.cd[id];
   }
@@ -249,7 +254,8 @@ export class Abilities {
     this.host.banner(a.name);
     // Une réplique de temps en temps, pas à chaque fois.
     if (this.quipT <= 0 && id !== 'service' && Math.random() < 0.6) {
-      enc.quip(pick(a.lines), 2.2);
+      const own = LINES[enc.style.tone].ability;
+      enc.quip(pick(own.length ? own : a.lines), 2.2);
       this.quipT = 14;
     }
     this.persist();

@@ -187,6 +187,138 @@
   background-size: auto;
 }
 
+/* Rangée fixe et ornement : vides pour la plupart des habillages. */
+.hp-row { position: absolute; inset: 0; display: flex; }
+.hp-row svg { flex: 1 1 0; min-width: 0; height: 100%; }
+.hp-row:empty, .hp-deco:empty, .hp-edge:empty { display: none; }
+.hp-deco { position: absolute; pointer-events: none; }
+.hp-deco svg { display: block; width: 100%; height: 100%; }
+.hp-edge { pointer-events: none; }
+
+/* --- Monde : l'ardoise du bistrot --- */
+.hpbar[data-skin='bistrot'] .hp-box {
+  border: 5px solid transparent;
+  background:
+    radial-gradient(120% 70% at 75% 20%, rgba(246, 243, 232, 0.09), transparent 60%) padding-box,
+    linear-gradient(var(--plate), var(--plate)) padding-box,
+    repeating-linear-gradient(93deg, #8a5a30 0 9px, #74481f 9px 11px, #99683a 11px 23px) border-box;
+  padding-bottom: 5px;
+}
+/* Bande de nappe à carreaux. */
+.hpbar[data-skin='bistrot'] .hp-box::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  background:
+    repeating-linear-gradient(90deg, rgba(200, 40, 20, 0.6) 0 5px, transparent 5px 10px),
+    repeating-linear-gradient(rgba(200, 40, 20, 0.6) 0 3.5px, transparent 3.5px 7px),
+    #fbf5e8;
+}
+/* Portrait : médaillon de bois doublé de nappe. */
+.hpbar[data-skin='bistrot'] .hp-face {
+  border-radius: 9px;
+  padding: 5px;
+  background:
+    repeating-linear-gradient(90deg, rgba(200, 40, 20, 0.6) 0 5px, transparent 5px 10px),
+    repeating-linear-gradient(rgba(200, 40, 20, 0.6) 0 5px, transparent 5px 10px),
+    #fbf5e8;
+  box-shadow: 0 0 0 3px #8a5a30, 0 0 0 4.5px #1d1410;
+}
+.hpbar[data-skin='bistrot'] .hp-portrait svg { border-radius: 6px; }
+/* Craie. */
+.hpbar[data-skin='bistrot'] :is(.hp-name, .hp-num) {
+  font-family: 'Segoe Print', 'Chalkboard SE', 'Comic Sans MS', 'Comic Neue', cursive;
+  text-shadow: 0 0 3px rgba(246, 243, 232, 0.45), 1px 1px 0 rgba(0, 0, 0, 0.5);
+}
+.hpbar[data-skin='bistrot'] .hp-head { border-bottom: 2px dashed rgba(246, 243, 232, 0.4); }
+.hpbar[data-skin='bistrot'] .hp-track { padding: 2px; }
+/* La baguette : croûte dorée, grignes, et le bout mordu à la limite de la vie. */
+.hpbar[data-skin='bistrot'] .hp-fill {
+  background-image:
+    repeating-linear-gradient(118deg, transparent 0 17px, #a9641c 17px 19px, #ffe3a6 19px 24px, transparent 24px 30px),
+    linear-gradient(rgba(255, 240, 200, 0.6) 0 16%, transparent 16% 58%, rgba(90, 40, 0, 0.35));
+  border-radius: 99px 0 0 99px;
+}
+.hpbar[data-skin='bistrot'] .hp-fill::after {
+  width: 9px;
+  background: radial-gradient(circle at 100% 15%, var(--well) 0 5px, transparent 5.6px), radial-gradient(circle at 100% 52%, var(--well) 0 7px, transparent 7.6px),
+    radial-gradient(circle at 100% 87%, var(--well) 0 5px, transparent 5.6px), linear-gradient(#ffeec4, #ffeec4);
+}
+.hpbar[data-skin='bistrot'].full .hp-fill { border-radius: 99px; }
+.hpbar[data-skin='bistrot'].full .hp-fill::after { display: none; }
+.hpbar[data-skin='bistrot'][data-state='bas'] .hp-fill {
+  background-image: repeating-linear-gradient(-50deg, rgba(255, 255, 255, 0.55) 0 4px, transparent 4px 11px), linear-gradient(transparent 58%, rgba(90, 20, 0, 0.35));
+}
+.hpbar[data-skin='bistrot'] .hp-ghost { background: #fff3cf; }
+/* Miettes, juste après la bouchée. */
+.hpbar[data-skin='bistrot'] .hp-edge { display: block; }
+.hpbar[data-skin='bistrot'] .hp-edge::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 14px;
+  background:
+    radial-gradient(circle at 3px 78%, #f0c270 0 2.2px, transparent 2.7px),
+    radial-gradient(circle at 8px 38%, #ffe3a6 0 1.5px, transparent 2px),
+    radial-gradient(circle at 11px 82%, #dc9a38 0 1.6px, transparent 2.1px),
+    radial-gradient(circle at 4px 20%, #dc9a38 0 1.2px, transparent 1.7px);
+}
+.hpbar[data-skin='bistrot'].full .hp-edge::after { display: none; }
+.hpbar[data-skin='bistrot'] .hp-ticks { filter: invert(1); opacity: 0.55; }
+
+/* --- Monde : la planche à sushis --- */
+.hpbar[data-skin='izakaya'] { --gh: 34px; }
+.hpbar[data-skin='izakaya'] .hp-box {
+  border-radius: 8px 16px 9px 14px;
+  background:
+    repeating-linear-gradient(2deg, transparent 0 7px, rgba(122, 72, 30, 0.2) 7px 8px, transparent 8px 19px, rgba(122, 72, 30, 0.13) 19px 22px),
+    linear-gradient(#f3d3a0, var(--plate));
+}
+/* Cordelette de laque rouge. */
+.hpbar[data-skin='izakaya'] .hp-box::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 1px;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(55deg, #d3311c 0 3px, #7d150a 3px 5px);
+}
+.hpbar[data-skin='izakaya'] :is(.hp-alarm, .hp-hit, .hp-cure) { border-radius: 8px 16px 9px 14px; }
+.hpbar[data-skin='izakaya'] .hp-face { background: radial-gradient(circle, #a8261a 62%, #d3311c 66%, #7d150a); box-shadow: 0 0 0 2px #ffd34d, 0 0 0 4px #1d1410; padding: 5px; }
+.hpbar[data-skin='izakaya'] .hp-head { padding-right: 22px; }
+.hpbar[data-skin='izakaya'] .hp-track { padding: 2px; }
+.hpbar[data-skin='izakaya'] .hp-in { background: repeating-linear-gradient(90deg, var(--well) 0 3px, #68452a 3px 4px); }
+.hpbar[data-skin='izakaya'] .hp-ghost { background: #fff1b8; }
+/* La natte sous les sushis prend la couleur de l'état. */
+.hpbar[data-skin='izakaya'] .hp-fill {
+  background-image: linear-gradient(transparent 0 66%, rgba(0, 0, 0, 0.18) 66%), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 3px, transparent 3px 6px);
+}
+.hpbar[data-skin='izakaya'][data-state='bas'] .hp-fill {
+  background-image: repeating-linear-gradient(-50deg, rgba(255, 255, 255, 0.65) 0 4px, transparent 4px 10px);
+}
+.hpbar[data-skin='izakaya'] .hp-ticks { opacity: 0.55; }
+.hpbar[data-skin='izakaya'] .hp-deco { top: -13px; right: 5px; width: 24px; height: 32px; }
+/* Halo de la lanterne (seule son opacité varie). */
+.hpbar[data-skin='izakaya'] .hp-deco::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 190, 80, 0.75), transparent 68%);
+  animation: hpLantern 1.7s ease-in-out infinite alternate;
+}
+.hpbar[data-skin='izakaya'] .hp-deco svg { position: relative; }
+.hpbar[data-skin='izakaya'][data-state='ko'] .hp-deco { filter: grayscale(1) brightness(0.7); }
+.hpbar[data-skin='izakaya'][data-state='ko'] .hp-deco::before { display: none; }
+@keyframes hpLantern { from { opacity: 0.45; } to { opacity: 1; } }
+
 /* --- Caïd --- */
 .hud .bossbar {
   width: min(460px, 50vw);
@@ -300,7 +432,28 @@
   .hud:has(.shop.open) .hpbar[data-state='ko'] .hp-word { display: inline-block; position: absolute; right: 4px; bottom: 4px; }
 }
 
+/* Barres des mondes en petit. */
+@media (max-width: 600px) {
+  .hpbar[data-skin='izakaya'] { --gh: 24px; }
+  .hpbar[data-skin='izakaya'] .hp-deco { top: -9px; width: 18px; height: 24px; }
+  .hpbar[data-skin='bistrot'] .hp-box { border-width: 3px; padding-bottom: 3px; }
+  .hpbar[data-skin='bistrot'] .hp-box::before { height: 5px; }
+  .hud:has(.shop.open) .hpbar[data-skin='izakaya'] { --gh: 18px; }
+  .hud:has(.shop.open) .hpbar[data-skin='izakaya'] .hp-deco { top: -10px; right: -5px; width: 15px; height: 20px; }
+  .hud:has(.shop.open) .hpbar[data-skin='bistrot'] .hp-box { padding-bottom: 2px; }
+  .hud:has(.shop.open) .hpbar[data-skin='bistrot'] .hp-box::before { height: 3px; }
+  .hud:has(.shop.open) .hpbar[data-skin='bistrot'] .hp-face { padding: 2px; box-shadow: 0 0 0 2px #8a5a30; }
+}
+@media (max-height: 520px) and (min-width: 601px) {
+  .hpbar[data-skin='izakaya'] { --gh: 19px; }
+  .hpbar[data-skin='izakaya'] .hp-deco { top: -8px; right: -5px; width: 17px; height: 23px; }
+  .hpbar[data-skin='bistrot'] .hp-box { border-width: 3px; padding-bottom: 3px; }
+  .hpbar[data-skin='bistrot'] .hp-box::before { height: 4px; }
+  .hpbar[data-skin='bistrot'] .hp-face { padding: 3px; box-shadow: 0 0 0 2px #8a5a30; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .hpbar .hp-deco::before { animation: none !important; }
   .hpbar * { animation: none !important; }
   .hpbar:is([data-state='mi'], [data-state='bas']) .hp-alarm { opacity: 1; }
 }

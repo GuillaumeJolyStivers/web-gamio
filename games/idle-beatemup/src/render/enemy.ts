@@ -7,7 +7,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector';
-import { Shape, vertexColorMaterial, type V3 } from './lowpoly';
+import { Shape } from './lowpoly';
+import { DETAIL, materiauEnnemi, niveauBas, preparer } from './matiere';
+import { bras, gant, jambe } from '../content/forme-membres';
 import { Shadow } from './shadow';
 import type { EnemyDef } from '../content/types';
 
@@ -34,18 +36,6 @@ const parts = new WeakMap<Scene, Map<string, Mesh>>();
 
 const qSwing = new Quaternion();
 const qSplay = new Quaternion();
-
-/** Segment de membre : cylindre tendu entre deux points. */
-function limbSegment(s: Shape, a: V3, b: V3, width: number, color: string): void {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  const len = Math.hypot(dx, dy, dz);
-  // Rotation du cylindre (axe Y) : autour de X puis de Z.
-  const rx = Math.atan2(-dz, -dy);
-  const rz = Math.asin(Math.max(-1, Math.min(1, dx / len)));
-  s.cyl(len, width, width * 0.9, 8, { color, pos: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], rot: [rx, 0, rz] });
-}
 
 /** Pivot de 3/4 vers la caméra (ennemis tournés vers -X). */
 export const ENEMY_YAW = Math.PI - 0.4;
@@ -94,7 +84,7 @@ export class EnemyView {
     readonly def: EnemyDef,
   ) {
     let base = shared.get(scene);
-    if (!base) shared.set(scene, (base = vertexColorMaterial(scene, 'ennemi')));
+    if (!base) shared.set(scene, (base = materiauEnnemi(scene, 'ennemi')));
     this.mat = base;
     const d = def;
     this.root = new TransformNode(d.id, scene);
@@ -112,18 +102,11 @@ export class EnemyView {
     this.armR.rotationQuaternion = new Quaternion();
     this.armL.rotationQuaternion = new Quaternion();
     for (const [arm, side] of [[this.armR, -1], [this.armL, 1]] as const) {
-      // Gants blancs de cartoon : manchette, poing rond et pouce, lisibles de loin.
       const fy = -d.armLen - d.fist * 0.38;
       this.part(`bras${side}`, arm, (s) => {
         // Bras coudé, arqué vers l'extérieur : il contourne le corps au lieu de le couper.
-        const bow = side * d.armW * 0.8;
-        s.ball(d.armW * 1.7, { color: d.limb, pos: [0, 0, 0] }); // épaule
-        limbSegment(s, [0, 0, 0], [-d.armW * 0.25, -d.armLen * 0.48, bow], d.armW, d.limb);
-        s.ball(d.armW * 1.06, { color: d.limb, pos: [-d.armW * 0.25, -d.armLen * 0.48, bow] }); // coude
-        limbSegment(s, [-d.armW * 0.25, -d.armLen * 0.48, bow], [0, -d.armLen, 0], d.armW * 0.92, d.limb);
-        s.cyl(d.fist * 0.3, d.fist * 0.72, d.fist * 0.9, 8, { color: '#d9d3c6', pos: [0, -d.armLen + d.fist * 0.04, 0], shade: 0 });
-        s.rbox(d.fist * 1.04, d.fist * 0.92, d.fist * 1.04, d.fist * 0.4, { color: '#e9e4da', top: '#fffdf6', pos: [0.02, fy, 0], shade: 0.15 });
-        s.rbox(d.fist * 0.4, d.fist * 0.52, d.fist * 0.36, d.fist * 0.18, { color: '#ece7dd', top: '#fffdf6', pos: [d.fist * 0.42, fy + d.fist * 0.1, side * d.fist * 0.36], rot: [0, 0, 0.35], shade: 0.1 });
+        bras(s, d.armLen, d.armW, side, d.limb);
+        gant(s, d.fist, fy, side, d.glove);
       });
       if (d.fistDeco) {
         const m = this.part(`deco${side}`, arm, (s) => d.fistDeco!(s, side));
@@ -141,13 +124,7 @@ export class EnemyView {
     this.legR = this.node('legR', this.root, 0, d.legLen, -d.hipSpread);
     this.legL = this.node('legL', this.root, 0, d.legLen, d.hipSpread);
     for (const leg of [this.legR, this.legL]) {
-      this.part('jambe', leg, (s) => {
-        s.cyl(d.legLen, d.legW, d.legW * 0.85, 8, { color: d.limb, pos: [0, -d.legLen / 2, 0] });
-        // Basket ronde à semelle blanche.
-        const sw = d.legW * 2.6;
-        s.rbox(sw * 1.4, sw * 0.6, sw, sw * 0.28, { color: d.shoe, pos: [sw * 0.25, -d.legLen + sw * 0.3, 0], shade: 0.1 });
-        s.rbox(sw * 1.46, sw * 0.18, sw * 1.06, sw * 0.08, { color: '#f1efe8', pos: [sw * 0.25, -d.legLen + sw * 0.09, 0], shade: 0 });
-      });
+      this.part('jambe', leg, (s) => jambe(s, d.legLen, d.legW, d.limb, d.shoe));
     }
   }
 
@@ -155,18 +132,22 @@ export class EnemyView {
   private part(name: string, parent: TransformNode, build: (s: Shape) => void): Mesh | null {
     let cache = parts.get(this.scene);
     if (!cache) parts.set(this.scene, (cache = new Map()));
-    const key = `${this.def.id}:${name}`;
+    const bas = niveauBas();
+    const key = `${this.def.id}:${name}${bas ? ':bas' : ''}`;
     let tpl = cache.get(key);
     if (!tpl) {
-      const s = new Shape();
+      DETAIL.k = bas ? 0.62 : 1;
+      const s = new Shape(!bas);
       build(s);
+      DETAIL.k = 1;
       if (s.empty) return null;
-      tpl = s.mesh(`modele-${key}`, this.scene, this.mat);
+      tpl = preparer(s.mesh(`modele-${key}`, this.scene, shared.get(this.scene)!));
       tpl.isPickable = false;
       tpl.setEnabled(false);
       cache.set(key, tpl);
     }
-    const m = tpl.clone(`${parent.name}-m`, parent, true);
+    const m = preparer(tpl.clone(`${parent.name}-m`, parent, true));
+    m.material = this.mat;
     m.setEnabled(true);
     this.meshes.push(m);
     return m;
@@ -380,7 +361,7 @@ export class EnemyView {
   }
 
   private setFlash(f: number): void {
-    const want = f > 0 ? (this.flashMat ??= vertexColorMaterial(this.scene, 'flash')) : shared.get(this.scene)!;
+    const want = f > 0 ? (this.flashMat ??= materiauEnnemi(this.scene, 'flash')) : shared.get(this.scene)!;
     if (want !== this.mat) {
       this.mat = want;
       for (const m of this.meshes) m.material = want;

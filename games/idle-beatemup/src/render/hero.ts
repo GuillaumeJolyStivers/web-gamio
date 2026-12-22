@@ -12,6 +12,8 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import { materiauHeros, preparer } from './hero-matiere';
 import { Shadow } from './shadow';
 import { EXTRA_ACTIONS } from './moveAnims';
+import { SABRE_ACTIONS } from './moveAnims-sabre';
+import type { SabreMove } from '../game/moves-sabre';
 import { ATTITUDE_ACTIONS, type AttitudeAction } from './attitudes';
 import { BUILDERS, type HeroLook, type Part } from './wardrobe';
 import type { ExtraMove } from '../game/moves';
@@ -28,6 +30,7 @@ export type HeroAction =
   | 'taille' | 'eclair' | 'pied' | 'epaule' | 'pommeau' | 'brunoise' | 'service'
   | 'hit' | 'shrug' | 'bandana' | 'wipe' | 'ko'
   | ExtraMove
+  | SabreMove
   | AttitudeAction;
 
 export type { HeroLook };
@@ -79,6 +82,8 @@ interface ActionDef {
 const ACTIONS: Record<HeroAction, ActionDef> = {
   // Variantes des coups v2 (src/render/moveAnims.ts).
   ...(EXTRA_ACTIONS as Record<ExtraMove, ActionDef>),
+  // École du sabre (src/render/moveAnims-sabre.ts).
+  ...(SABRE_ACTIONS as Record<SabreMove, ActionDef>),
   // Attitudes du Vestiaire (src/render/attitudes.ts).
   ...(ATTITUDE_ACTIONS as Record<AttitudeAction, ActionDef>),
   // Chaque coup : anticipation (armé), frappe accélérée, dépassement, puis une

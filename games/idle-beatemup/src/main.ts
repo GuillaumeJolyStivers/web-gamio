@@ -7,11 +7,16 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Stage } from './render/stage';
 import { Quality, QUALITY_MODES, type QualityMode } from './render/quality';
 import { Hero, type HeroAction } from './render/hero';
+import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, composeLook, unlocked } from './content/cosmetics';
+import { computeStats } from './game/stats';
+import { lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { Wardrobe } from './ui/wardrobe';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
 import { loadSave, writeSave } from './core/save';
 import { Guide, type GuideContext } from './game/guide';
 import { GuideCard } from './ui/guide';
+import { BossBar, HealthBar } from './ui/healthbar';
 import { PauseMenu } from './ui/pause';
 import { RECIPES, SLOT_COSTS } from './game/moves';
 import { canAfford } from './game/collection';
@@ -21,20 +26,20 @@ import { AbilityBar } from './ui/abilities';
 import { POSTES, stageLabel, WAVES_PER_STAGE } from './game/waves';
 import { Fx } from './ui/fx';
 import { Shop } from './ui/shop';
-import { ComboEditor } from './ui/combos';
-import { GearPanel } from './ui/gear';
+import { ComboEditor, type ComboHooks } from './ui/combos';
+import { GearPanel, type GearHooks } from './ui/gear';
 import { StarTree } from './ui/stars';
-import { NODE_BY_ID, PRESTIGE_LINES, PRESTIGE_MIN_STAGE, effects, starsFor } from './game/prestige';
+import { LINES, pick } from './game/lines';
+import { NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, starsFor } from './game/prestige';
 import type { Rule } from './game/rules';
-import { INVENTORY_SIZE, KNIVES, RARITY, SLOTS, applyGear, makeItem, power, rollDrop, sellValue, totals, type GearSlot, type Item } from './game/gear';
-import { DEFAULT_LOOK, type HeroLook } from './render/hero';
+import { INVENTORY_SIZE, RARITY, SLOTS, applyGear, makeItem, power, rollDrop, sellValue, totals, type GearSlot, type Item } from './game/gear';
 import { ALL_MOVES, MOVES, type AttackMove } from './game/moves';
 import { ING_COLOR, ING_NAME, ING_TYPES, rollIngredients } from './game/ingredients';
 import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
 import { cook, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
 import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinMul, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
 
-type State = 'title' | 'play' | 'pause' | 'offline' | 'stars';
+type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe';
 
 /** Le héros pivote légèrement vers la caméra (lecture de trois quarts). */
 const HERO_YAW = -0.35;
@@ -87,11 +92,8 @@ const hud = {
   stage: $('hudStage'),
   wave: $('hudWave'),
   advance: $<HTMLButtonElement>('advanceBtn'),
-  hpFill: $('heroHpFill'),
-  hpText: $('heroHpText'),
   bossBar: $('bossBar'),
   bossName: $('bossName'),
-  bossFill: $('bossFill'),
   toast: $('toast'),
   coins: $('hudCoins'),
   purse: $('purse'),
@@ -118,29 +120,26 @@ function wornItems(eq: Partial<Record<GearSlot, number>> = save.equipped): Item[
 
 let gearCoinMul = 1;
 function refreshStats(): void {
-  const t = totals(wornItems());
-  const fx3 = effects(save.tree);
-  gearCoinMul = (1 + t.coins) * fx3.coins;
-  const st = applyGear(statsFrom(save.levels), t);
-  st.atk *= fx3.atk;
-  st.maxHp = Math.round(st.maxHp * fx3.hp);
-  st.rate *= fx3.rate;
+  // Même calcul que le détail affiché au Vestiaire (game/stats.ts).
+  const built = computeStats({ levels: save.levels, worn: wornItems(), tree: save.tree });
+  gearCoinMul = built.coins / coinMul(save.levels);
+  const st = built.stats;
   // Debug : ?force=50 multiplie l'attaque et les PV de Gaspard.
   const force = Number(params.get('force')) || 1;
   st.atk *= force;
   st.maxHp = Math.round(st.maxHp * force);
   enc.setStats(st);
-  enc.setRules(save.rules.slice(0, fx3.ruleSlots).filter((r): r is Rule => !!r));
-  const look: HeroLook = { ...DEFAULT_LOOK };
-  for (const it of wornItems()) {
-    if (it.slot === 'couteau') {
-      look.blade = it.color;
-      look.handle = KNIVES[it.base].handle;
-      look.shape = KNIVES[it.base].shape;
-    } else if (it.slot === 'bandana') look.bandana = it.color;
-    else look.apron = it.color;
-  }
-  hero.setLook(look);
+  enc.setRules(save.rules.slice(0, effects(save.tree).ruleSlots).filter((r): r is Rule => !!r));
+  const profile = save.heroes.gaspard;
+  enc.setTalents(profile.talents);
+  const action = (id: string) => COSMETIC_BY_ID[id].action!;
+  enc.style = {
+    victory: action(profile.attitudes.victoire),
+    taunt: action(profile.attitudes.provocation),
+    idle: action(profile.attitudes.repos),
+    tone: profile.tone,
+  };
+  hero.setLook(composeLook(wornItems(), profile.look));
 }
 
 /** Puissance avec un équipement donné. */
@@ -158,6 +157,7 @@ const itemPrice = (it: Item) => sellValue(it, (st) => coinsFor('sbire', st, save
 function sellItem(id: number): void {
   const it = save.items.find((i) => i.id === id);
   if (!it || Object.values(save.equipped).includes(id)) return;
+  rememberLooks(save, it);
   save.coins += itemPrice(it);
   save.items = save.items.filter((i) => i.id !== id);
   updateCoins();
@@ -168,7 +168,11 @@ if (params.has('etoiles')) save.stars += Number(params.get('etoiles')) || 0;
 if (params.has('runbest')) save.runBest = Number(params.get('runbest')) || 1;
 // Debug : ?butin donne des objets de chaque rareté.
 if (params.has('butin')) {
-  for (let i = 0; i < 9; i++) save.items.push(makeItem(SLOTS[i % 3], Math.min(4, Math.floor(i / 2)), 3, save.nextItemId++));
+  for (let i = 0; i < 9; i++) {
+    const it = makeItem(SLOTS[i % 3], Math.min(4, Math.floor(i / 2)), 3, save.nextItemId++);
+    rememberLooks(save, it);
+    save.items.push(it);
+  }
 }
 refreshStats();
 enc.setChain(save.chain);
@@ -213,7 +217,7 @@ const shop = new Shop(
 // --- Éditeur de combos et onglets du panneau ---
 const comboPanel = $('comboPanel');
 const comboBadge = $('comboBadge');
-const editor = new ComboEditor(comboPanel, {
+const comboHooks: ComboHooks = {
   get: () => ({
     chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins,
     rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery, crit: enc.stats,
@@ -256,10 +260,12 @@ const editor = new ComboEditor(comboPanel, {
     audio.buy();
     persist();
   },
-});
+};
+const editor = new ComboEditor(comboPanel, comboHooks);
 
 const gearBadge = $('gearBadge');
-const gearPanel = new GearPanel($('gearPanel'), {
+const gearHooks: GearHooks = {
+  locked: () => lockedItems(save),
   items: () => save.items,
   equipped: () => save.equipped,
   delta: gearDelta,
@@ -278,7 +284,9 @@ const gearPanel = new GearPanel($('gearPanel'), {
     persist();
   },
   sellCommons: () => {
-    for (const it of [...save.items]) if (it.rarity === 0) sellItem(it.id);
+    // Les objets d'un build ne partent jamais en lot.
+    const keep = lockedItems(save);
+    for (const it of [...save.items]) if (it.rarity === 0 && !keep.has(it.id)) sellItem(it.id);
     audio.blip(0.9);
     persist();
   },
@@ -300,15 +308,18 @@ const gearPanel = new GearPanel($('gearPanel'), {
     audio.blip(1.3);
     persist();
   },
-});
+};
+const gearPanel = new GearPanel($('gearPanel'), gearHooks);
 
 /** Ajoute un objet tombé ; inventaire plein : on revend le moins utile. */
 function gainItem(it: Item): void {
+  rememberLooks(save, it); // le look reste acquis même si l'objet repart aussitôt
   save.items.push(it);
   const worn = new Set(Object.values(save.equipped));
   const bag = save.items.filter((i) => !worn.has(i.id));
   if (bag.length > INVENTORY_SIZE) {
-    const worst = bag.sort((a, b) => gearDelta(a) - gearDelta(b) || a.rarity - b.rarity)[0];
+    const keep = lockedItems(save);
+    const worst = bag.filter((i) => !keep.has(i.id)).sort((a, b) => gearDelta(a) - gearDelta(b) || a.rarity - b.rarity)[0];
     sellItem(worst.id);
   }
   if (save.items.includes(it)) {
@@ -432,6 +443,7 @@ enc.events = {
     persist();
   },
   onKill: (def, st) => {
+    if (def.role === 'caid' && CAIDS_REGION1.includes(def.id) && !save.caids.includes(def.id)) save.caids.push(def.id);
     const gain = coinsFor(def.role, st, save.levels) * gearCoinMul;
     const drop = rollDrop(def.role, st, save.nextItemId, effects(save.tree).itemChance);
     if (drop) {
@@ -482,14 +494,14 @@ function startRun(): void {
   hud.wave.textContent = 'En route…';
 }
 
+const heroBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!);
+const bossBar = new BossBar(hud.bossBar);
+
 function updateHud(dt: number): void {
-  const ratio = enc.heroHp / enc.stats.maxHp;
-  hud.hpFill.style.width = `${ratio * 100}%`;
-  hud.hpFill.classList.toggle('low', ratio < 0.3);
-  hud.hpText.textContent = `${fmt(Math.ceil(enc.heroHp))} / ${fmt(enc.stats.maxHp)}`;
-  const boss = enc.boss;
-  hud.bossBar.hidden = !boss;
-  if (boss) hud.bossFill.style.width = `${enc.bossRatio * 100}%`;
+  const status = enc.hudState;
+  heroBar.update(enc.heroHp, enc.stats.maxHp, dt);
+  heroBar.setEffects(status);
+  bossBar.update(enc.boss ? enc.bossRatio : null, status.bossMarks, dt);
   if (toastTimer > 0) {
     toastTimer -= dt;
     if (toastTimer <= 0) hud.toast.hidden = true;
@@ -535,6 +547,7 @@ function syncGuide(): void {
   hud.advance.hidden = !u('avancer');
   hud.speed.hidden = !u('vitesse');
   hud.starsBtn.hidden = !u('etoiles');
+  $('wardrobeBtn').hidden = !u('vestiaire');
   comboPanel.classList.toggle('no-kitchen', !u('cuisine'));
   comboPanel.classList.toggle('no-mastery', !u('maitrise'));
   comboPanel.classList.toggle('no-rules', !save.guide.off);
@@ -621,11 +634,21 @@ function setState(next: State): void {
   ui.pause.hidden = next !== 'pause';
   ui.offline.hidden = next !== 'offline';
   ui.stars.hidden = next !== 'stars';
-  ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars';
+  ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars' || next === 'wardrobe';
+  document.body.classList.toggle('in-wardrobe', next === 'wardrobe');
+  if (next !== 'wardrobe' && wardrobe.isOpen) {
+    wardrobe.close();
+    // Le décor reprend directement là où Gaspard en est.
+    stage.update(0, enc.heroX, true);
+  }
   ui.pauseBtn.hidden = next !== 'play';
   if (next === 'title') {
     refreshRecord();
     ui.play.focus({ preventScroll: true });
+  } else if (next === 'wardrobe') {
+    wardrobe.open();
+    $('wardrobeClose').focus({ preventScroll: true });
+    persist();
   } else if (next === 'pause') {
     pauseMenu.open();
     ui.resume.focus({ preventScroll: true });
@@ -710,7 +733,7 @@ function doPrestige(): void {
   setState('play');
   audio.prestige();
   toast(`Réouverture · +${gain} ★`);
-  enc.after(0.9, () => fx.say(PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)], () => new Vector3(enc.heroX + 0.1, 2.45, enc.heroZ), 3.5));
+  enc.after(0.9, () => fx.say(pick(LINES[save.heroes.gaspard.tone].prestige), () => new Vector3(enc.heroX + 0.1, 2.45, enc.heroZ), 3.5));
 }
 
 hud.starsBtn.addEventListener('click', () => {
@@ -834,6 +857,68 @@ const pauseMenu = new PauseMenu({
   blip: (p) => audio.blip(p),
 });
 
+// --- Vestiaire ---
+// Le combat continue pendant qu'on s'habille : la simulation tourne, mais la scène du
+// jeu n'est plus dessinée, tout le budget graphique va à l'aperçu (voir la boucle).
+let wardrobeFrom: State = 'play';
+const wardrobe = new Wardrobe({
+  engine,
+  save: () => save,
+  combos: comboHooks,
+  gear: gearHooks,
+  abilities,
+  changed: () => {
+    enc.setChain(save.chain);
+    refreshStats();
+    abilityBar.refresh();
+    persist();
+  },
+  close: () => closeWardrobe(),
+  blip: (p) => audio.blip(p),
+});
+function openWardrobe(): void {
+  if (state !== 'play' && state !== 'pause') return;
+  wardrobeFrom = state;
+  audio.blip(1.2);
+  setState('wardrobe');
+}
+function closeWardrobe(): void {
+  if (state !== 'wardrobe') return;
+  audio.blip(0.8);
+  setState(wardrobeFrom);
+  // La manette et le clavier retrouvent le bouton d'où l'on vient.
+  if (wardrobeFrom === 'pause') $('wardrobePauseBtn').focus({ preventScroll: true });
+}
+$('wardrobeBtn').addEventListener('click', openWardrobe);
+$('wardrobePauseBtn').addEventListener('click', openWardrobe);
+
+// Nouveautés du Vestiaire : annoncées une fois, discrètement, puis signalées par une pastille.
+const unlockedNow = () => {
+  const progress = progressOf(save);
+  return COSMETICS.filter((c) => c.unlock.type !== 'base' && unlocked(c, progress));
+};
+const announced = new Set<string>(unlockedNow().map((c) => c.id));
+let knownPoints = pointsOf(save).total;
+function checkWardrobe(): void {
+  const open = unlockedNow();
+  const points = pointsOf(save);
+  const badge = open.some((c) => !save.seen.includes(c.id)) || points.free > 0;
+  $('wardrobeBadge').hidden = !badge;
+  const news = open.filter((c) => !announced.has(c.id));
+  const gained = points.total > knownPoints;
+  if (!news.length && !gained) return;
+  if (!guide.unlocked('vestiaire')) return;
+  // On attend que l'annonce en cours soit lue.
+  if (state === 'play' && toastTimer > 0) return;
+  const text = gained
+    ? 'Vestiaire : point de talent'
+    : news.length === 1 ? `Vestiaire : ${news[0].name}` : `Vestiaire : ${news.length} nouveautés`;
+  for (const c of news) announced.add(c.id);
+  knownPoints = points.total;
+  if (state === 'wardrobe') wardrobe.toast(text);
+  else toast(text);
+}
+
 /** Onglet précédent / suivant (LB / RB). */
 function cycleTab(dir: 1 | -1): void {
   if (!guide.unlocked('boutique')) return;
@@ -841,6 +926,12 @@ function cycleTab(dir: 1 | -1): void {
   setTab(order[(order.indexOf(tab) + dir + order.length) % order.length]);
   hud.shop.classList.add('open');
   hud.shop.querySelector<HTMLElement>('.tab.active')?.focus({ preventScroll: true });
+}
+
+function stepSelect(el: HTMLSelectElement, dir: 1 | -1): void {
+  const n = el.options.length;
+  el.selectedIndex = (el.selectedIndex + dir + n) % n;
+  el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 input.on((a: Action) => {
@@ -856,6 +947,22 @@ input.on((a: Action) => {
   if (a === 'pause') {
     if (state === 'play') setState('pause');
     else if (state === 'pause' || state === 'stars') setState('play');
+    else if (state === 'wardrobe') closeWardrobe();
+    return;
+  }
+  if (state === 'wardrobe') {
+    const el = document.activeElement;
+    const root = $('wardrobe');
+    if (a === 'back') closeWardrobe();
+    else if (a === 'tabPrev' || a === 'tabNext') wardrobe.cycle(a === 'tabNext' ? 1 : -1);
+    else if (el instanceof HTMLSelectElement && (a === 'left' || a === 'right')) stepSelect(el, a === 'right' ? 1 : -1);
+    else if ((a === 'left' || a === 'right') && wardrobe.turn(a === 'right' ? -1 : 1)) return;
+    else if (a === 'up' || a === 'left') moveFocus(root, -1);
+    else if (a === 'down' || a === 'right') moveFocus(root, 1);
+    else if (a === 'confirm') {
+      if (el instanceof HTMLElement && root.contains(el)) el.click();
+      else moveFocus(root, 1);
+    }
     return;
   }
   if (a === 'ability1' || a === 'ability2' || a === 'ability3' || a === 'ability4') {
@@ -886,9 +993,7 @@ input.on((a: Action) => {
   const el = document.activeElement;
   // Liste déroulante (règles de cuisine) : gauche / droite change le choix.
   if (el instanceof HTMLSelectElement && menu.contains(el) && (a === 'left' || a === 'right')) {
-    const n = el.options.length;
-    el.selectedIndex = (el.selectedIndex + (a === 'right' ? 1 : -1) + n) % n;
-    el.dispatchEvent(new Event('change', { bubbles: true }));
+    stepSelect(el, a === 'right' ? 1 : -1);
     return;
   }
   // Curseurs de volume : gauche / droite par pas de 10 %.
@@ -917,6 +1022,13 @@ input.on((a: Action) => {
 
 // Raccourcis d'achat : 1 à 6, M pour la quantité.
 window.addEventListener('keydown', (e) => {
+  // B : ouvre et referme le Vestiaire (hors saisie d'un nom).
+  const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
+  if ((e.key === 'b' || e.key === 'B') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !typing && !(e.target instanceof HTMLTextAreaElement)) {
+    if (state === 'wardrobe') closeWardrobe();
+    else if (state === 'play' && guide.unlocked('vestiaire')) openWardrobe();
+    return;
+  }
   if (state !== 'play' || e.repeat || !guide.unlocked('boutique')) return;
   if (e.key >= '1' && e.key <= '6') shop.buyIndex(Number(e.key) - 1);
   else if (e.key === 'm' || e.key === 'M') shop.cycleMode();
@@ -945,7 +1057,8 @@ let titleIdle = 0;
 /** Un pas de simulation (combat et animation de Gaspard). */
 function step(realDt: number): void {
   const dt = realDt * enc.timeScale;
-  const playing = state === 'play';
+  // Au Vestiaire, le service continue.
+  const playing = state === 'play' || state === 'wardrobe';
   if (state !== 'pause') enc.update(dt, playing && !gallery, realDt);
   if (state === 'title') {
     // Écran titre : Gaspard attend, couteau sur l'épaule, et s'essuie la lame de temps en temps.
@@ -967,7 +1080,7 @@ function step(realDt: number): void {
 
 function update(realDt: number): void {
   input.pollGamepads(realDt);
-  const playing = state === 'play';
+  const playing = state === 'play' || state === 'wardrobe';
   // ×2 : deux pas ordinaires plutôt qu'un pas doublé (impacts et collisions identiques).
   const speed = playing ? save.speed : 1;
   for (let i = 0; i < speed; i++) step(realDt);
@@ -975,7 +1088,7 @@ function update(realDt: number): void {
     updateHud(realDt);
     abilityBar.refresh();
     trackRates(realDt * speed);
-    if (!gallery && !debugAnim) {
+    if (state === 'play' && !gallery && !debugAnim) {
       guide.update(realDt, guideContext());
       guideCard.tick();
     }
@@ -986,6 +1099,7 @@ function update(realDt: number): void {
       editor.refresh();
       if (tab === 'gear') gearPanel.refresh();
       checkRecipesReady();
+      checkWardrobe();
     }
     saveTimer += realDt;
     if (saveTimer >= 10) {
@@ -1017,6 +1131,10 @@ engine.runRenderLoop(() => {
   // Pas de temps plafonné : pas de saut énorme après un ralentissement.
   const realDt = Math.min(engine.getDeltaTime() / 1000, 0.1);
   update(realDt);
+  if (state === 'wardrobe') {
+    wardrobe.frame(realDt, input.stick);
+    return;
+  }
   scene.render();
   quality.sample(engine.getDeltaTime() / 1000);
 });

@@ -49,6 +49,8 @@ export interface EnemyDef {
   offhand?: (s: Shape) => void;
   /** Projectile lancé par un tireur. */
   projectile?: (s: Shape) => void;
+  /** Couleur des gants. */
+  glove?: string;
   /** Bagues, gants… ajoutés aux poings. */
   fistDeco?: (s: Shape, side: 1 | -1) => void;
 

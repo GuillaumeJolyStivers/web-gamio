@@ -2,6 +2,8 @@
 // elles s'empilent) et celle du caïd. On n'écrit dans le DOM que si l'affichage change.
 
 import './healthbar.css';
+import type { Condition } from '../content/cosmetics';
+import { WORLD_SKINS } from './healthbar-mondes';
 import { fmt } from '../game/economy';
 
 /** Un habillage : des couleurs (variables CSS) et les formes SVG qui encadrent la jauge. */
@@ -15,6 +17,14 @@ export interface BarSkin {
   /** SVG à gauche et à droite de la jauge (hauteur imposée par la mise en page). */
   start: string;
   end: string;
+  /** Contenu fixe de la jauge, découvert à proportion de la vie (la rangée de sushis). */
+  row?: string;
+  /** Ornement accroché au cadre (la lanterne). */
+  deco?: string;
+  /** Région dont c'est la barre (absent : hors région). */
+  world?: 'bistrot' | 'izakaya';
+  /** Comment l'obtenir (le Vestiaire l'applique ; ici, rien n'est verrouillé). */
+  unlock: Condition;
 }
 
 const svg = (box: string, body: string): string => `<svg viewBox="${box}" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -23,6 +33,7 @@ export const BAR_SKINS: BarSkin[] = [
   {
     id: 'couteau',
     name: 'La lame du chef',
+    unlock: { type: 'base' },
     description: '« Mon couteau. Tant que le métal brille, je tiens. Après, on verra. »',
     vars: {
       '--plate': '#241d1a', '--edge': '#f4ecdc', '--text': '#f4ecdc', '--sub': '#c9bfb2',
@@ -39,6 +50,7 @@ export const BAR_SKINS: BarSkin[] = [
   {
     id: 'ticket',
     name: 'Le ticket de commande',
+    unlock: { type: 'ko', n: 1000 },
     description: '« Une table de douze, sans gluten, sans lactose. Ma vie tient sur ce papier. »',
     vars: {
       '--plate': '#f4ecdc', '--edge': '#1d1410', '--text': '#1d1410', '--sub': '#5c4a3e',
@@ -56,6 +68,7 @@ export const BAR_SKINS: BarSkin[] = [
   {
     id: 'cuivre',
     name: 'La casserole en cuivre',
+    unlock: { type: 'fermetures', n: 1 },
     description: '« Héritée de ma grand-mère. Elle a connu pire que moi. Pas beaucoup pire. »',
     vars: {
       '--plate': '#14353a', '--edge': '#e29a5c', '--text': '#fdf3e1', '--sub': '#a9cfc9',
@@ -70,6 +83,7 @@ export const BAR_SKINS: BarSkin[] = [
       '<path d="M0 0h6q3 0 3 3v2q-3 1-4 4v16q-1 4-5 5z" fill="#c9793f" stroke="#ffd2a3" stroke-width="1.4"/>' +
       '<path d="M13 24q-4-5 0-9t0-10M19 22q-3-4 0-8t0-8" fill="none" stroke="#fdf3e1" stroke-width="2" stroke-linecap="round" opacity=".75"/>'),
   },
+  ...WORLD_SKINS,
 ];
 
 /**
@@ -175,9 +189,9 @@ export class HealthBar {
       EFFECTS.map(([id, label, icon]) => `<span data-fx="${id}" title="${label}" hidden>${icon}<span>${label}</span></span>`).join('') +
       '</span></span>' +
       '<span class="hp-gauge"><span class="hp-cap hp-start"></span><span class="hp-track"><span class="hp-in">' +
-      '<i class="hp-ghost"></i><i class="hp-fill"></i><i class="hp-heal"></i><i class="hp-ticks"></i></span></span><span class="hp-cap hp-end"></span></span>' +
+      '<i class="hp-ghost"></i><i class="hp-fill"><span class="hp-row"></span></i><i class="hp-edge"></i><i class="hp-heal"></i><i class="hp-ticks"></i></span></span><span class="hp-cap hp-end"></span></span>' +
       '<span class="hp-foot"><b class="hp-num"><span class="hp-cur"></span><small class="hp-max"></small></b><em class="hp-word"></em></span>' +
-      '<span class="hp-alarm"></span><span class="hp-hit"></span><span class="hp-cure"></span></div>';
+      '<span class="hp-deco"></span><span class="hp-alarm"></span><span class="hp-hit"></span><span class="hp-cure"></span></div>';
     el.appendChild(this.root);
     this.setHero({ name: 'Gaspard', portrait: GASPARD_PORTRAIT });
     // Test : ?barre=<id> (le choix se fera plus tard au Vestiaire).
@@ -193,6 +207,8 @@ export class HealthBar {
     this.root.dataset.skin = skin.id;
     this.q('.hp-start').innerHTML = skin.start;
     this.q('.hp-end').innerHTML = skin.end;
+    this.q('.hp-row').innerHTML = skin.row ?? '';
+    this.q('.hp-deco').innerHTML = skin.deco ?? '';
   }
 
   setHero(hero: BarHero): void {
@@ -239,7 +255,13 @@ export class HealthBar {
       else this.ghost = Math.max(ratio, this.ghost - GHOST_SPEED * dt);
     } else this.ghost = ratio;
 
-    this.write('fill', shift(ratio), (v) => (this.q<HTMLElement>('.hp-fill').style.transform = v));
+    this.write('fill', shift(ratio), (v) => {
+      this.q<HTMLElement>('.hp-fill').style.transform = v;
+      this.q<HTMLElement>('.hp-edge').style.transform = v;
+      // La rangée ne bouge pas : contre-translation, seul le bord la découvre.
+      this.q<HTMLElement>('.hp-row').style.transform = v.replace('-', '');
+      this.root.classList.toggle('full', ratio > 0.999);
+    });
     this.write('ghost', shift(this.ghost), (v) => (this.q<HTMLElement>('.hp-ghost').style.transform = v));
     const cur = fmt(Math.ceil(Math.max(0, hp)));
     const total = fmt(max);
