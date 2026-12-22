@@ -398,6 +398,15 @@ dégâts ; capacités en auto, **+22 %**.
 - **Sauvegarde v3** : export et import (texte ou fichier) avec validation stricte et
   confirmation, effacement en double confirmation. Un import ne donne pas de gains hors ligne.
 
+### Demandes de l'utilisateur (après la V1.2)
+
+- **Plus de recul** : les coups de Gaspard ne repoussent plus les ennemis (cela rendait le
+  jeu trop facile). Seuls restent leurs propres déplacements : sortie de terre, fin de charge.
+  « Projection » n'est plus qu'une étiquette de synergie.
+- **Combo recommandé** (`game/recommend.ts`) : bouton de l'éditeur qui compose la meilleure
+  chaîne avec les coups connus (dégâts par seconde d'une boucle : impacts, cibles, durée,
+  critique, synergies, maîtrise, garde). « Annuler » remet la chaîne d'avant.
+
 ### Le Vestiaire (V1.3, menu des personnages)
 
 **Choix validés par l'utilisateur** : build complet, apparence, talents par personnage,

@@ -216,7 +216,7 @@ const comboBadge = $('comboBadge');
 const editor = new ComboEditor(comboPanel, {
   get: () => ({
     chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins,
-    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery,
+    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery, crit: enc.stats,
   }),
   setRule: (i, r) => {
     while (save.rules.length <= i) save.rules.push(null);

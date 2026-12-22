@@ -52,6 +52,7 @@ interface Enemy {
   maxHp: number;
   dmg: number;
   cd: number;
+  /** Élan de repli propre à l'ennemi (sortie de terre, fin de charge). Les coups de Gaspard ne repoussent pas. */
   kb: number;
   phase: number;
   /** Comportement spécial en cours (caïd), son temps de recharge, ses modificateurs. */
@@ -510,7 +511,6 @@ export class Combat {
       // Le rapide esquive ce qui n'est pas rapide.
       if (e.def.role === 'rapide' && !move.tags.includes('rapide') && Math.random() < 0.3) {
         this.fx.number(at, 'Esquive', 'miss');
-        e.kb += 0.8;
         this.sfx?.miss();
         continue;
       }
@@ -531,7 +531,6 @@ export class Combat {
       else this.sfx?.hit(e.def.matter, !!crit || move.tags.includes('lourd'));
       critical ||= !!crit;
       const boss = e.def.role === 'caid';
-      e.kb += share * (boss ? move.kb * 0.15 : e.def.role === 'costaud' ? move.kb * 0.5 : move.kb);
       if (move.stun && e.hp > 0) {
         if (e.stun <= 0) this.fx.number(at.add(new Vector3(0, 0.4, 0)), 'Étourdi', 'miss');
         e.stun = Math.max(e.stun, boss ? move.stun * 0.4 : move.stun);
