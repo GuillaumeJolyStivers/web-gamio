@@ -4,7 +4,7 @@
 // C'est ce qui permettra plus tard de la faire tourner chez plusieurs joueurs.
 
 import { aiInput } from './ai';
-import { generateCity, nearestRoadPoint, type CityLayout } from './city';
+import { generateCity, groundDist, nearestRoadPoint, roadY, type CityLayout } from './city';
 import { createCarState, stepCar } from './car';
 import { CAR_CATALOG, carById } from './cars';
 import { datan2, dcos, dsin } from './dmath';
@@ -115,7 +115,7 @@ export class Simulation {
         const lat = count === 1 ? 0 : (col === 0 ? -0.33 : 0.33) * route.hw[idx];
         const tx = route.tx[idx], tz = route.tz[idx];
         // Droite du sens de marche : (-tz, tx).
-        const state = createCarState(route.x[idx] - tz * lat, route.z[idx] + tx * lat, datan2(tx, tz), route.y[idx]);
+        const state = createCarState(route.x[idx] - tz * lat, route.z[idx] + tx * lat, datan2(tx, tz), this.sideY(route, idx, lat));
         const isPlayer = slot === count - 1;
         let carIndex = 0;
         if (isPlayer) {
@@ -193,6 +193,11 @@ export class Simulation {
         continue;
       }
       stepCar(car, input, this.city.collision);
+      if (this.isLost(car)) {
+        const r = ev && route ? ev.racers.find((k) => k.car === i) : undefined;
+        if (r && route) this.resetOnRoute(car, route, r.idx);
+        else this.resetOnRoad(car);
+      }
     }
     collideCars(this.cars);
     for (const car of this.cars) collideWithTraffic(car, this.traffic);
@@ -206,6 +211,17 @@ export class Simulation {
       this.updateEvent(ev);
     }
     this.tick++;
+  }
+
+  /**
+   * Filet de sécurité : au niveau du sol mais nettement hors de toute chaussée
+   * (choc très violent), la voiture est remise en piste.
+   */
+  private isLost(car: CarEntity): boolean {
+    const s = car.state;
+    const g = this.city.terrain(s.x, s.z);
+    if (s.y < g - 3) return true;
+    return !s.air && s.y < g + 0.2 && groundDist(this.city.collision, s.x, s.z, 8) > 4;
   }
 
   private updateEvent(ev: EventState): void {
@@ -257,12 +273,20 @@ export class Simulation {
     };
   }
 
+  /** Altitude de la chaussée à `lat` mètres à droite du point idx d'un tracé. */
+  sideY(route: Route, idx: number, lat: number): number {
+    const x = route.x[idx], z = route.z[idx], t = this.city.terrain;
+    // Sur le viaduc le tablier est plat en travers ; ailleurs on suit le terrain.
+    if (route.y[idx] - t(x, z) > 0.01) return route.y[idx];
+    return t(x - route.tz[idx] * lat, z + route.tx[idx] * lat);
+  }
+
   /** Remise sur le tracé d'une épreuve, au point d'indice idx. */
   resetOnRoute(car: CarEntity, route: Route, idx: number): void {
     const s = car.state;
     const tx = route.tx[idx], tz = route.tz[idx];
     const lat = route.hw[idx] * 0.25;
-    const fresh = createCarState(route.x[idx] - tz * lat, route.z[idx] + tx * lat, datan2(tx, tz), route.y[idx]);
+    const fresh = createCarState(route.x[idx] - tz * lat, route.z[idx] + tx * lat, datan2(tx, tz), this.sideY(route, idx, lat));
     fresh.nitro = s.nitro;
     fresh.driftScore = s.driftScore;
     fresh.ticks = s.ticks;
@@ -285,7 +309,7 @@ export class Simulation {
     if (fx * dsin(s.heading) + fz * dcos(s.heading) < 0) { fx = -fx; fz = -fz; }
     const lane = r.width * 0.22;
     // Droite du conducteur roulant vers (fx, fz) : (-fz, fx).
-    const fresh = createCarState(p.x - fz * lane, p.z + fx * lane, datan2(fx, fz), r.heights[i]);
+    const fresh = createCarState(p.x - fz * lane, p.z + fx * lane, datan2(fx, fz), roadY(this.city, road, i, p.x - fz * lane, p.z + fx * lane));
     fresh.nitro = s.nitro;
     fresh.driftScore = s.driftScore;
     fresh.ticks = s.ticks;

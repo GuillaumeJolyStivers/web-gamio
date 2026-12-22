@@ -4,7 +4,7 @@
 // Ce sont des corps « pilotés » (cinématiques) : le joueur rebondit dessus.
 // Déterministe : les choix utilisent le générateur à état de la simulation.
 
-import { STEP, type CityLayout } from './city';
+import { STEP, roadY, type CityLayout } from './city';
 import { clamp, datan2, dcos, dsin, rngStep } from './dmath';
 import { DT, type CarEntity } from './types';
 
@@ -66,7 +66,7 @@ export function placeTraffic(city: CityLayout, t: TrafficCar): void {
   // Droite du sens de marche : (-tz, tx).
   t.x = a.x + (b.x - a.x) * f - tz * lane;
   t.z = a.z + (b.z - a.z) * f + tx * lane;
-  t.y = r.heights[i0] + (r.heights[i1] - r.heights[i0]) * f;
+  t.y = r.kind === 'highway' ? r.heights[i0] + (r.heights[i1] - r.heights[i0]) * f : roadY(city, t.road, i0, t.x, t.z);
   t.heading = datan2(tx, tz);
 }
 

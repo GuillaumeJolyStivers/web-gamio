@@ -62,7 +62,7 @@ export class EventMarkers {
   /** Position et couleur de chaque balise (même ordre que EVENTS). */
   readonly starts: { def: EventDef; x: number; z: number; y: number; heading: number }[] = [];
 
-  constructor(sim: Simulation) {
+  constructor(private readonly sim: Simulation) {
     this.group.add(this.beacons, this.course);
     const tex = columnTexture();
     const colGeo = new THREE.CylinderGeometry(2.6, 2.6, 60, 20, 1, true);
@@ -86,6 +86,10 @@ export class EventMarkers {
       ring.position.set(st.x, st.y + 0.06, st.z);
       this.beacons.add(col, ring);
     }
+  }
+
+  private sideY(route: Route, i: number, lat: number): number {
+    return this.sim.sideY(route, i, lat);
   }
 
   /** Balises visibles en balade libre seulement. */
@@ -120,7 +124,7 @@ export class EventMarkers {
       const pillarMat = new THREE.MeshStandardMaterial({ color: '#1a1a24', roughness: 0.5, metalness: 0.5, emissive: color, emissiveIntensity: 0.6 });
       for (const side of [-1, 1]) {
         const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 7.4, 0.7), pillarMat);
-        p.position.set(x - tz * hw * side, y + 3.7, z + tx * hw * side);
+        p.position.set(x - tz * hw * side, this.sideY(route, i, hw * side) + 3.7, z + tx * hw * side);
         this.course.add(p);
       }
       const banner = new THREE.Mesh(
@@ -153,7 +157,7 @@ export class EventMarkers {
       const i = at(LINE_OFFSET + c * 150);
       const hw = route.hw[i] + 0.9;
       for (const side of [-1, 1]) {
-        m.makeTranslation(route.x[i] - route.tz[i] * hw * side, route.y[i], route.z[i] + route.tx[i] * hw * side);
+        m.makeTranslation(route.x[i] - route.tz[i] * hw * side, this.sideY(route, i, hw * side), route.z[i] + route.tx[i] * hw * side);
         mesh.setMatrixAt(k++, m);
       }
     }

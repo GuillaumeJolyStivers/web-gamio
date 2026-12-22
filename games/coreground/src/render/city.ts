@@ -7,12 +7,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { type CityLayout, type Lot, type Prop } from '../sim/city';
+import { KERB, groundDist, type CityLayout, type Lot, type Prop } from '../sim/city';
 import { createRng } from '../sim/dmath';
 import {
   BLADE_NAMES, SIGN_NAMES, STOREFRONT_VARIANTS, billboardAtlas, pavementTexture, signAtlas, signUV, storefrontAtlas,
 } from './cityTextures';
 import { buildSky } from './environment';
+import { buildAsphalt, buildBacking, buildLampPools, buildSidewalks, roadSurfaceY } from './ground';
 import {
   asphaltTextures, beamTexture, coneTexture, facadeTextures, foliageTexture, glowTexture, type FacadeStyle,
 } from './textures';
@@ -98,90 +99,29 @@ export function buildCity(city: CityLayout): CityVisual {
   const root = new THREE.Group();
   root.name = 'city';
 
-  // ---- Sol en relief : grille de 10 m qui suit le terrain, abaissée sous les chaussées ----
+  // ---- Trottoirs et bordures (découpés sur le contour des chaussées), fond de sécurité ----
   const groundSize = 1600;
   const groundRepeat = 55;
   const pave = pavementTexture();
-  const land = new THREE.Mesh(buildLand(city, groundSize), new THREE.MeshStandardMaterial({
-    map: pave, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4,
-  }));
+  const walks = buildSidewalks(city, groundSize);
+  const paveMat = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.85 });
+  const land = new THREE.Mesh(walks.land, paveMat);
   land.receiveShadow = true;
-  root.add(land);
+  const curbs = new THREE.Mesh(walks.curbs, new THREE.MeshStandardMaterial({ color: 0x8f8c86, roughness: 0.8, side: THREE.DoubleSide }));
+  curbs.receiveShadow = true;
+  root.add(land, curbs, new THREE.Mesh(buildBacking(city, groundSize), paveMat));
 
-  // ---- Chaussées : rubans qui suivent les courbes + carrefours arrondis ----
+  // ---- Chaussées : une seule surface qui épouse le terrain ----
   const asphalt = asphaltTextures();
   const tile = groundSize / groundRepeat; // mètres par tuile de bitume
   const asphaltMat = new THREE.MeshStandardMaterial({ map: asphalt.map, roughnessMap: asphalt.roughness, roughness: 0.9, envMapIntensity: 0.6 });
   asphalt.map.repeat.set(1, 1);
   asphalt.roughness.repeat.set(1, 1);
-  const roadGeos: THREE.BufferGeometry[] = [];
-  const terrain = city.terrain;
-  /** Parties planes au niveau 0 : seules elles reçoivent les reflets (miroir horizontal). */
-  const flatQuads: number[] = [];
-  for (const r of city.roads) {
-    const n = r.points.length, hw = r.width / 2;
-    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-    const count = r.closed ? n + 1 : n;
-    for (let k = 0; k < count; k++) {
-      const p = r.points[k % n], t = r.tangents[k % n];
-      const vx = -t.z, vz = t.x;
-      for (const side of [-1, 1]) {
-        const x = p.x + vx * hw * side, z = p.z + vz * hw * side;
-        pos.push(x, r.heights[k % n], z);
-        uv.push(x / tile, z / tile);
-      }
-      if (k > 0) {
-        const a0 = (k - 1) * 2, b0 = k * 2;
-        idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1);
-        if (Math.abs(r.heights[(k - 1) % n]) < 0.15 && Math.abs(r.heights[k % n]) < 0.15) {
-          // Quad dans le plan (x, -z) pour le miroir de la chaussée mouillée.
-          const P = (i: number) => [pos[i * 3], -pos[i * 3 + 2], 0];
-          flatQuads.push(...P(a0), ...P(b0), ...P(a0 + 1), ...P(a0 + 1), ...P(b0), ...P(b0 + 1));
-        }
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    // Orientation : normales vers le haut.
-    const nrm = g.attributes.normal as THREE.BufferAttribute;
-    if (nrm.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) { const tmp = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = tmp; } g.setIndex(idx); }
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill(0).flatMap(() => [0, 1, 0]), 3));
-    roadGeos.push(flat(g));
-  }
-  // Carrefours et aires : disques qui suivent le terrain (anneaux concentriques).
-  const disc = (x: number, z: number, radius: number) => {
-    const g = new THREE.CircleGeometry(radius, 40);
-    g.rotateX(-Math.PI / 2);
-    g.translate(x, 0, z);
-    const pa = g.attributes.position as THREE.BufferAttribute;
-    const ua = g.attributes.uv as THREE.BufferAttribute;
-    let level = true;
-    for (let i = 0; i < pa.count; i++) {
-      const h = terrain(pa.getX(i), pa.getZ(i));
-      pa.setY(i, h);
-      if (Math.abs(h) > 0.15) level = false;
-      ua.setXY(i, pa.getX(i) / tile, pa.getZ(i) / tile);
-    }
-    const out = flat(g);
-    if (level) {
-      const fp = out.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < fp.count; i++) flatQuads.push(fp.getX(i), -fp.getZ(i), 0);
-    }
-    return out;
-  };
-  for (const j of city.junctions) roadGeos.push(disc(j.x, j.z, j.r));
-  const drift = city.pads.find((p) => p.kind === 'drift')!;
-  roadGeos.push(disc(drift.x, drift.z, drift.r));
-  for (const p of city.pads) if (p.kind === 'belvedere') roadGeos.push(disc(p.x, p.z, p.r));
-  const roads = new THREE.Mesh(mergeGeometries(roadGeos), asphaltMat);
+  const surface = buildAsphalt(city, tile);
+  const flatQuads = surface.flat;
+  const roads = new THREE.Mesh(surface.geometry, asphaltMat);
   roads.receiveShadow = true;
   root.add(roads);
-
-  // ---- Bordures de trottoir : le long des chaussées, coupées aux carrefours ----
-  root.add(buildCurbs(city));
 
   // ---- Voie Express : tablier, glissières, piles ----
   root.add(buildHighway(city, pave));
@@ -250,7 +190,7 @@ function buildMarkings(city: CityLayout): THREE.Group {
   const nearJunction = (x: number, z: number, margin: number) =>
     city.junctions.some((j) => (x - j.x) ** 2 + (z - j.z) ** 2 < (j.r + margin) ** 2);
 
-  for (const r of city.roads) {
+  for (const [ri, r] of city.roads.entries()) {
     const n = r.points.length, hw = r.width / 2;
     const segs = r.closed ? n : n - 1;
     const big = r.kind === 'boulevard' || r.kind === 'avenue' || r.kind === 'highway';
@@ -258,11 +198,14 @@ function buildMarkings(city: CityLayout): THREE.Group {
       const i2 = (i + 1) % n;
       const a = r.points[i], b = r.points[i2];
       const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-      if (r.kind !== 'highway' && nearJunction(mx, mz, 1.5)) continue;
+      // Pas de peinture dans les carrefours, ni là où une autre chaussée passe au même niveau.
+      if (r.kind === 'highway'
+        ? r.heights[i] - city.terrain(a.x, a.z) < 0.3 && groundDist(city.collision, mx, mz, 30, ri) < hw + 1
+        : nearJunction(mx, mz, 1.5)) continue;
       const ta = r.tangents[i], tb = r.tangents[i2];
-      const ya = r.heights[i], yb = r.heights[i2];
       const line = (batch: StripBatch, off: number, w: number, frac = 1) => {
         const ax = a.x - ta.z * off, az = a.z + ta.x * off, bx = b.x - tb.z * off, bz = b.z + tb.x * off;
+        const ya = roadSurfaceY(city, r, i, off), yb = roadSurfaceY(city, r, i2, off);
         batch.add(ax, ya, az, ax + (bx - ax) * frac, ya + (yb - ya) * frac, az + (bz - az) * frac, w);
       };
       line(white, hw - 0.55, 0.13);
@@ -286,10 +229,11 @@ function buildMarkings(city: CityLayout): THREE.Group {
         const k = Math.round((j.r + 2.2) / 3);
         const idx = r.closed ? (link.index + dir * k + n * 4) % n : link.index + dir * k;
         if (idx < 0 || idx >= n) continue;
-        const p = r.points[idx], t = r.tangents[idx], y = r.heights[idx];
+        const p = r.points[idx], t = r.tangents[idx];
         for (let o = -hw + 1; o <= hw - 1; o += 1.1) {
           const cx = p.x - t.z * o, cz = p.z + t.x * o;
-          white.add(cx - t.x * 1.5, y, cz - t.z * 1.5, cx + t.x * 1.5, y, cz + t.z * 1.5, 0.55);
+          const ax = cx - t.x * 1.5, az = cz - t.z * 1.5, bx = cx + t.x * 1.5, bz = cz + t.z * 1.5;
+          white.add(ax, city.terrain(ax, az), az, bx, city.terrain(bx, bz), bz, 0.55);
         }
       }
     }
@@ -306,107 +250,6 @@ function buildMarkings(city: CityLayout): THREE.Group {
   return group;
 }
 
-/** Bordures : le long de chaque bord de chaussée, sauf là où une chaussée du même niveau continue. */
-function buildCurbs(city: CityLayout): THREE.Mesh {
-  const grid = city.collision.grid;
-  const terrain = city.terrain;
-  /** Vrai si le point est franchement à l'intérieur d'une chaussée à l'altitude y (± 1,5 m). */
-  const inside = (x: number, z: number, y: number): boolean => {
-    let best = Infinity;
-    grid.forEachNear(x, z, 2,
-      (l) => {
-        const dx = l.bx - l.ax, dz = l.bz - l.az;
-        const len2 = dx * dx + dz * dz;
-        let t = len2 > 0 ? ((x - l.ax) * dx + (z - l.az) * dz) / len2 : 0;
-        t = Math.max(0, Math.min(1, t));
-        if (Math.abs(l.ya + (l.yb - l.ya) * t - y) > 1.5) return;
-        best = Math.min(best, Math.hypot(x - (l.ax + dx * t), z - (l.az + dz * t)) - l.hw);
-      },
-      (c) => { if (Math.abs(terrain(x, z) - y) < 1.5) best = Math.min(best, Math.hypot(x - c.x, z - c.z) - c.r); },
-      () => {},
-    );
-    return best < -0.25;
-  };
-  const pos: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[]) => { pos.push(...a, ...b, ...c, ...a, ...c, ...d); };
-  const H = 0.15, W = 0.3;
-  type P = { x: number; z: number; y: number; ox: number; oz: number };
-  const strip = (pts: P[], closed: boolean) => {
-    const n = pts.length;
-    const segs = closed ? n : n - 1;
-    for (let i = 0; i < segs; i++) {
-      const a = pts[i], b = pts[(i + 1) % n];
-      if (inside(a.x, a.z, a.y) || inside(b.x, b.z, b.y)) continue;
-      const v = (p: P, off: number, h: number) => [p.x + p.ox * off, p.y + h, p.z + p.oz * off];
-      // Face côté chaussée (descend un peu sous la route), puis dessus, puis face extérieure.
-      quad(v(a, 0, -0.6), v(b, 0, -0.6), v(b, 0, H), v(a, 0, H));
-      quad(v(a, 0, H), v(b, 0, H), v(b, W, H), v(a, W, H));
-      quad(v(a, W, H), v(b, W, H), v(b, W, -0.6), v(a, W, -0.6));
-    }
-  };
-  for (const r of city.roads) {
-    if (r.kind === 'highway') continue; // glissières à la place
-    const hw = r.width / 2;
-    for (const side of [-1, 1]) {
-      strip(r.points.map((p, i) => {
-        const t = r.tangents[i];
-        const ox = -t.z * side, oz = t.x * side;
-        return { x: p.x + ox * hw, z: p.z + oz * hw, y: r.heights[i], ox, oz };
-      }), r.closed);
-    }
-  }
-  const rings = [...city.junctions.map((j) => ({ x: j.x, z: j.z, r: j.r })), ...city.pads.filter((p) => p.kind !== 'island')];
-  for (const c of rings) {
-    const pts: P[] = [];
-    for (let k = 0; k < 48; k++) {
-      const a = (k / 48) * Math.PI * 2;
-      const x = c.x + Math.cos(a) * c.r, z = c.z + Math.sin(a) * c.r;
-      pts.push({ x, z, y: terrain(x, z), ox: Math.cos(a), oz: Math.sin(a) });
-    }
-    strip(pts, true);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8f8c86, roughness: 0.8, side: THREE.DoubleSide }));
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** Sol en relief : grille de 10 m qui suit le terrain, abaissée près des chaussées. */
-function buildLand(city: CityLayout, size: number): THREE.BufferGeometry {
-  const step = 10;
-  const n = Math.round(size / step);
-  const g = new THREE.PlaneGeometry(size, size, n, n);
-  g.rotateX(-Math.PI / 2);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  const uv = g.attributes.uv as THREE.BufferAttribute;
-  const grid = city.collision.grid;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i);
-    const h = city.terrain(x, z);
-    // Près d'une chaussée au niveau du sol, on creuse : la grille (grossière) ne perce jamais la route.
-    let nearRoad = false;
-    grid.forEachNear(x, z, step * 0.8,
-      (l) => {
-        if (nearRoad) return;
-        const dx = l.bx - l.ax, dz = l.bz - l.az;
-        const len2 = dx * dx + dz * dz;
-        let t = len2 > 0 ? ((x - l.ax) * dx + (z - l.az) * dz) / len2 : 0;
-        t = Math.max(0, Math.min(1, t));
-        if (Math.abs(l.ya + (l.yb - l.ya) * t - h) > 2) return;
-        if (Math.hypot(x - (l.ax + dx * t), z - (l.az + dz * t)) - l.hw < step * 0.8) nearRoad = true;
-      },
-      (c) => { if (!nearRoad && Math.hypot(x - c.x, z - c.z) - c.r < step * 0.8) nearRoad = true; },
-      () => {},
-    );
-    pos.setY(i, h - (nearRoad ? 0.7 : 0.12));
-    uv.setXY(i, x / 3, z / 3);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 /** Voie Express : tablier (sous-face et rives), glissières en béton profilé, piles. */
 function buildHighway(city: CityLayout, pave: THREE.Texture): THREE.Group {
   const group = new THREE.Group();
@@ -417,7 +260,7 @@ function buildHighway(city: CityLayout, pave: THREE.Texture): THREE.Group {
   const pillars: THREE.BufferGeometry[] = [];
   // Profil de glissière (décalage vers l'extérieur, hauteur), de l'intérieur vers l'extérieur.
   const prof: [number, number][] = [[0, 0], [0.12, 0.15], [0.22, 0.85], [0.42, 0.85], [0.5, 0]];
-  for (const r of city.roads) {
+  for (const [ri, r] of city.roads.entries()) {
     if (r.kind !== 'highway') continue;
     const n = r.points.length, hw = r.width / 2;
     for (let i = 0; i < n - 1; i++) {
@@ -425,19 +268,32 @@ function buildHighway(city: CityLayout, pave: THREE.Texture): THREE.Group {
       const ya = r.heights[i], yb = r.heights[i + 1];
       const at = (p: typeof pa, t: typeof ta, off: number, y: number) => [p.x - t.z * off, y, p.z + t.x * off];
       const lift = Math.min(ya - city.terrain(pa.x, pa.z), yb - city.terrain(pb.x, pb.z));
-      if (lift > 0.8) {
+      const T = 1.2, E = hw + 0.5, SOLID = 2.6;
+      const ga = city.terrain(pa.x, pa.z) - 0.4, gb = city.terrain(pb.x, pb.z) - 0.4;
+      if (lift >= SOLID) {
         // Sous-face et rives du tablier (1,2 m d'épaisseur).
-        const T = 1.2, E = hw + 0.5;
         quad(deck, at(pa, ta, -E, ya - T), at(pb, tb, -E, yb - T), at(pb, tb, E, yb - T), at(pa, ta, E, ya - T));
         for (const side of [-1, 1]) quad(deck, at(pa, ta, side * E, ya), at(pb, tb, side * E, yb), at(pb, tb, side * E, yb - T), at(pa, ta, side * E, ya - T));
+      } else if (Math.max(ya - ga, yb - gb) > 0.42) {
+        // Rampe : murs pleins jusqu'au sol, fermés au bout par une culée.
+        for (const side of [-1, 1]) quad(deck, at(pa, ta, side * E, ya), at(pb, tb, side * E, yb), at(pb, tb, side * E, gb), at(pa, ta, side * E, ga));
+        for (const [p, t, y, g] of [[pa, ta, ya, ga], [pb, tb, yb, gb]] as const) {
+          quad(deck, at(p, t, -E, y - 0.05), at(p, t, E, y - 0.05), at(p, t, E, g), at(p, t, -E, g));
+        }
       }
-      // Glissières des deux côtés, profil balayé le long du tracé.
+      // Glissières : au bord exact de la voie, profil balayé le long du tracé, sauf
+      // là où une autre chaussée la rejoint au même niveau.
       for (const side of [-1, 1]) {
+        const joins = lift < 1 && [[pa, ta], [pb, tb]].some(([p, t]) => {
+          const e = at(p, t, side * (hw + 0.25), 0);
+          return groundDist(city.collision, e[0], e[2], 6, ri) < 0.4;
+        });
+        if (joins) continue;
         for (let k = 0; k < prof.length - 1; k++) {
           const [o0, h0] = prof[k], [o1, h1] = prof[k + 1];
           quad(barriers,
-            at(pa, ta, side * (hw - 0.5 + o0), ya + h0), at(pb, tb, side * (hw - 0.5 + o0), yb + h0),
-            at(pb, tb, side * (hw - 0.5 + o1), yb + h1), at(pa, ta, side * (hw - 0.5 + o1), ya + h1));
+            at(pa, ta, side * (hw + o0), ya + h0), at(pb, tb, side * (hw + o0), yb + h0),
+            at(pb, tb, side * (hw + o1), yb + h1), at(pa, ta, side * (hw + o1), ya + h1));
         }
       }
       // Piles tous les 24 m, jamais sur une chaussée du dessous.
@@ -549,7 +405,7 @@ function buildBuildings(city: CityLayout): THREE.Group {
     // Rez-de-chaussée commerçant, enseignes, auvents.
     const faces = frontFaces(l);
     faces.forEach((f, fi) => {
-      const fg = city.terrain(f.c.x, f.c.z); // trottoir devant la façade
+      const fg = city.terrain(f.c.x, f.c.z) + KERB; // trottoir devant la façade
       const n = Math.max(1, Math.round(f.len / 9));
       const pw = f.len / n;
       for (let p = 0; p < n; p++) {
@@ -704,8 +560,6 @@ function buildProps(city: CityLayout): { group: THREE.Group; update: (t: number)
   lens.translate(2.35, 7.97, 0);
   const beam = new THREE.CylinderGeometry(0.35, 3.6, 7.9, 12, 1, true);
   beam.translate(2.35, 7.97 - 3.95, 0);
-  const poolGeo = new THREE.PlaneGeometry(1, 1);
-  poolGeo.rotateX(-Math.PI / 2);
   const lensMat = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: SODIUM, emissiveIntensity: 7 });
   const beamMat = new THREE.MeshBasicMaterial({
     map: beamTexture(), color: SODIUM.clone().multiplyScalar(0.05), transparent: true,
@@ -713,7 +567,7 @@ function buildProps(city: CityLayout): { group: THREE.Group; update: (t: number)
   });
   const poolMat = new THREE.MeshBasicMaterial({
     map: glowTexture(), color: SODIUM.clone().multiplyScalar(0.5), transparent: true,
-    blending: THREE.AdditiveBlending, depthWrite: false,
+    blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide,
   });
   const lampMatrix = (i: number, out: THREE.Matrix4) => {
     const p = lamps[i];
@@ -723,11 +577,9 @@ function buildProps(city: CityLayout): { group: THREE.Group; update: (t: number)
   for (const mesh of chunkedInstances(lampGeo, poleMat, lamps, lampMatrix)) { mesh.castShadow = true; group.add(mesh); }
   for (const mesh of chunkedInstances(lens, lensMat, lamps, lampMatrix)) group.add(mesh);
   for (const mesh of chunkedInstances(beam, beamMat, lamps, lampMatrix)) { mesh.renderOrder = 3; group.add(mesh); }
-  const poolMatrix = (i: number, out: THREE.Matrix4) => {
-    const p = lamps[i];
-    out.compose(new THREE.Vector3(p.x + Math.sin(p.rot) * 2.6, p.y + 0.05, p.z + Math.cos(p.rot) * 2.6), new THREE.Quaternion(), new THREE.Vector3(15, 1, 15));
-  };
-  for (const mesh of chunkedInstances(poolGeo, poolMat, lamps, poolMatrix)) { mesh.renderOrder = 1; group.add(mesh); }
+  const pools = new THREE.Mesh(buildLampPools(city, 15), poolMat);
+  pools.renderOrder = 1;
+  group.add(pools);
 
   // ---- Feux tricolores : mât, potence au-dessus de la chaussée, tête à 3 feux ----
   const signals = byKind('signal');

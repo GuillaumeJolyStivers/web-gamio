@@ -265,49 +265,50 @@ const STEP_UP = 0.9; // marche maximale franchie vers le haut
 const MAX_DROP = 0.35; // chute maximale « collée » à la route en un tick
 
 /** Chaussée sous la voiture : la plus haute qui n'est pas au-dessus d'elle. */
-function surfaceUnder(world: WorldCollision, s: CarState): { h: number; grade: number } {
-  // Deux candidats : les tronçons dont la projection tombe dans leur longueur
-  // (altitude exacte) et, à défaut (extérieur d'un virage), les autres.
-  let best = -Infinity, grade = 0;
-  let loose = -Infinity, looseGrade = 0;
+function surfaceUnder(world: WorldCollision, s: CarState): { h: number; grade: number; smooth: boolean } {
+  // Rampes et viaduc : le tronçon le plus proche en plan (altitude continue,
+  // même dans les virages où plusieurs tronçons se chevauchent).
+  let best = -Infinity, grade = 0, near = Infinity;
   const fx = dsin(s.heading), fz = dcos(s.heading);
+  // Rues, carrefours et aires épousent le terrain : même surface partout, sans marche.
+  let onGround = false, smooth = false;
   world.grid.forEachNear(s.x, s.z, 1,
     (l) => {
       const dx = l.bx - l.ax, dz = l.bz - l.az;
       const len2 = dx * dx + dz * dz;
       if (len2 <= 0) return;
-      const raw = ((s.x - l.ax) * dx + (s.z - l.az) * dz) / len2;
-      const t = clamp(raw, 0, 1);
+      const t = clamp(((s.x - l.ax) * dx + (s.z - l.az) * dz) / len2, 0, 1);
       const px = s.x - (l.ax + dx * t), pz = s.z - (l.az + dz * t);
-      if (px * px + pz * pz > l.hw * l.hw) return;
+      const d2 = px * px + pz * pz;
+      if (d2 > l.hw * l.hw) return;
+      if (l.follow) { onGround = true; return; }
       const h = l.ya + (l.yb - l.ya) * t;
-      if (h > s.y + STEP_UP) return;
+      if (h > s.y + STEP_UP || d2 >= near) return;
+      near = d2;
+      best = h;
       const len = Math.sqrt(len2);
-      const g = ((l.yb - l.ya) / len) * ((dx * fx + dz * fz) / len);
-      if (raw >= 0 && raw <= 1) {
-        if (h > best) { best = h; grade = g; }
-      } else if (h > loose) {
-        loose = h; looseGrade = g;
-      }
+      grade = ((l.yb - l.ya) / len) * ((dx * fx + dz * fz) / len);
     },
     (a) => {
       const px = s.x - a.x, pz = s.z - a.z;
-      if (px * px + pz * pz > a.r * a.r) return;
-      // Carrefours et aires suivent le terrain (les aires y sont nivelées).
-      const h = world.terrain(s.x, s.z);
-      if (h > s.y + STEP_UP || h <= best) return;
-      best = h;
-      const e = 2;
-      grade = (world.terrain(s.x + fx * e, s.z + fz * e) - world.terrain(s.x - fx * e, s.z - fz * e)) / (2 * e);
+      if (px * px + pz * pz <= a.r * a.r) onGround = true;
     },
     () => {},
   );
-  if (best === -Infinity && loose !== -Infinity) { best = loose; grade = looseGrade; }
+  if (onGround) {
+    const h = world.terrain(s.x, s.z);
+    if (h <= s.y + STEP_UP && h > best) {
+      best = h;
+      smooth = true;
+      const e = 1.4;
+      grade = (world.terrain(s.x + fx * e, s.z + fz * e) - world.terrain(s.x - fx * e, s.z - fz * e)) / (2 * e);
+    }
+  }
   if (best === -Infinity) {
     best = world.terrain(s.x, s.z);
     grade = 0;
   }
-  return { h: best, grade };
+  return { h: best, grade, smooth };
 }
 
 function updateVertical(s: CarState, world: WorldCollision): void {
@@ -317,7 +318,9 @@ function updateVertical(s: CarState, world: WorldCollision): void {
     const ballistic = s.y + s.vy * DT - 0.5 * GRAVITY * DT * DT;
     // Décolle si la route passe nettement sous cette trajectoire (sommet de bosse,
     // fin de rampe) ou si elle chute brutalement.
-    if (sup.h < ballistic - 0.04 || sup.h < s.y - MAX_DROP) {
+    // Le terrain est lisse : un seuil fin suffit. Le tablier du viaduc est fait de
+    // tronçons droits : seuil plus large, pour ne pas sautiller à chaque joint.
+    if (sup.h < ballistic - (sup.smooth ? 0.005 : 0.04) || sup.h < s.y - MAX_DROP) {
       s.air = 1;
     } else {
       // Au sol : on suit la chaussée (les petites marches sont absorbées) ;
@@ -350,10 +353,12 @@ const RESTITUTION = 0.25;
 
 function collideCar(car: CarEntity, world: WorldCollision): void {
   const s = car.state;
-  if (s.air) return; // en l'air : aucune bordure ne retient la voiture
   const r = car.spec.halfWidth;
   const off = car.spec.halfLength - r;
-  const LEVEL = 2.2; // seules les chaussées à ce niveau (± 2,2 m) comptent
+  // Seules les chaussées à ce niveau (± 2,2 m) comptent. En plein saut, celles
+  // situées jusqu'à 6 m plus bas aussi : on retombe toujours sur la route.
+  const LEVEL = 2.2;
+  const BELOW = s.air ? 6 : LEVEL;
   for (let iter = 0; iter < 2; iter++) {
     const fx = dsin(s.heading), fz = dcos(s.heading);
     for (let k = -1; k <= 1; k++) {
@@ -368,7 +373,7 @@ function collideCar(car: CarEntity, world: WorldCollision): void {
           let t = len2 > 0 ? ((cx - l.ax) * dx + (cz - l.az) * dz) / len2 : 0;
           t = clamp(t, 0, 1);
           const yl = l.ya + (l.yb - l.ya) * t;
-          if (yl - s.y > LEVEL || s.y - yl > LEVEL) return;
+          if (yl - s.y > LEVEL || s.y - yl > BELOW) return;
           const px = cx - (l.ax + dx * t), pz = cz - (l.az + dz * t);
           const d = Math.sqrt(px * px + pz * pz);
           const pen = d - l.hw + r;
@@ -379,7 +384,7 @@ function collideCar(car: CarEntity, world: WorldCollision): void {
         },
         (c) => {
           const cy = world.terrain(cx, cz);
-          if (cy - s.y > LEVEL || s.y - cy > LEVEL) return;
+          if (cy - s.y > LEVEL || s.y - cy > BELOW) return;
           const px = cx - c.x, pz = cz - c.z;
           const d = Math.sqrt(px * px + pz * pz);
           const pen = d - c.r + r;

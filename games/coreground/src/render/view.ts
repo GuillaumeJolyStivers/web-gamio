@@ -85,7 +85,7 @@ export class GameView {
   private time = 0;
   private readonly wet: WetRoad | null;
   private readonly city: CityVisual;
-  private readonly trafficView = new TrafficView(TRAFFIC_COUNT);
+  private readonly trafficView: TrafficView;
   readonly markers: EventMarkers;
   private readonly carIds: string[] = [];
   private readonly looks: (CarLook | undefined)[] = [];
@@ -146,6 +146,7 @@ export class GameView {
     this.post = quality.bloom ? new PostFX(this.renderer, this.scene, this.camera, quality.maxPixelRatio, 0.5) : null;
 
     this.syncCars();
+    this.trafficView = new TrafficView(TRAFFIC_COUNT, sim.city.terrain);
     this.scene.add(this.trafficView.group);
     this.markers = new EventMarkers(sim);
     this.scene.add(this.markers.group);
@@ -289,6 +290,12 @@ export class GameView {
       const pitchTarget = b.air ? -Math.atan2(b.vy, spd) * 0.6 : -Math.atan(b.grade);
       vis.root.rotation.x += (pitchTarget - vis.root.rotation.x) * Math.min(1, dt * (b.air ? 3 : 12));
 
+      // Dévers : la voiture s'incline avec la chaussée quand elle roule sur le terrain.
+      const T = this.sim.city.terrain;
+      const cx = Math.cos(heading) * 0.8, cz = -Math.sin(heading) * 0.8;
+      const bank = !b.air && Math.abs(b.y - T(b.x, b.z)) < 0.05 ? Math.atan((T(x + cx, z + cz) - T(x - cx, z - cz)) / 1.6) : 0;
+      vis.root.rotation.z += (bank - vis.root.rotation.z) * Math.min(1, dt * 12);
+
       const vf = b.vx * Math.sin(b.heading) + b.vz * Math.cos(b.heading);
       // Roulis dans les virages, tangage à l'accélération / au freinage.
       const lateral = b.yawRate * vf;
@@ -369,13 +376,16 @@ export class GameView {
       const s = car.state, vis = this.cars[i], fx = this.fx[i];
       const h = vis.root.rotation.y, cx = vis.root.position.x, cz = vis.root.position.z;
       const ch = Math.cos(h), sh = Math.sin(h);
-      const wheels = vis.rearWheels.map((w) => ({ x: cx + w.x * ch + w.z * sh, z: cz - w.x * sh + w.z * ch }));
+      const pitch = Math.tan(vis.root.rotation.x), roll = Math.tan(vis.root.rotation.z);
+      const wheels = vis.rearWheels.map((w) => ({
+        x: cx + w.x * ch + w.z * sh, z: cz - w.x * sh + w.z * ch, y: vis.root.position.y + w.x * roll - w.z * pitch,
+      }));
       const speed = Math.hypot(s.vx, s.vz);
       const sliding = s.slip > 0.32 && speed > 2.5 && !s.air;
       const gy = vis.root.position.y;
       if (fx.lastWheels && (fx.lastWheels[0].x - wheels[0].x) ** 2 + (fx.lastWheels[0].z - wheels[0].z) ** 2 > 25) fx.lastWheels = null;
       if (sliding && fx.lastWheels) {
-        wheels.forEach((w, k) => this.skids.add(fx.lastWheels![k].x, fx.lastWheels![k].z, w.x, w.z, 0.24, gy));
+        wheels.forEach((w, k) => this.skids.add(fx.lastWheels![k].x, fx.lastWheels![k].z, w.x, w.z, 0.24, w.y));
         fx.smokeDebt += dt * 40 * s.slip;
         while (fx.smokeDebt >= 1) {
           fx.smokeDebt -= 1;
