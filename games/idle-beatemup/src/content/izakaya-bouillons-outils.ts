@@ -5,11 +5,11 @@
 
 import { colonne, lisse, melange, nappe, rgb, tube, type RGB, type Teinte } from '../render/hero-forme';
 import type { Shape, V3 } from '../render/lowpoly';
-import { face } from './face';
+import { seg as detail } from '../render/matiere';
 import { mk, type Spec } from './kit';
 import type { EnemyDef } from './types';
 
-export { colonne, lisse, melange, nappe, rgb, tube };
+export { colonne, detail, lisse, melange, nappe, rgb, tube };
 export type { RGB, Teinte, V3, Shape };
 
 export const TAU = Math.PI * 2;
@@ -76,8 +76,8 @@ export interface OptsCorps {
 }
 
 /** Volume de révolution : profil de bas en haut [y, rayon x, rayon z, décalage x]. */
-export function corps(s: Shape, profil: number[][], teinte: (p: V3, a: number) => RGB, o: OptsCorps = {}): void {
-  const seg = o.seg ?? 18;
+export function corps(s: Shape, profil: number[][], teinte: RGB | ((p: V3, a: number) => RGB), o: OptsCorps = {}): void {
+  const seg = detail(o.seg ?? 16, 7);
   const n = o.n ?? 2;
   nappe(
     s, seg, profil.length,
@@ -87,7 +87,7 @@ export function corps(s: Shape, profil: number[][], teinte: (p: V3, a: number) =
       const k = o.relief ? o.relief(a, y) : 1;
       return [cx + pw(Math.cos(a), n) * rx * k, y, pw(Math.sin(a), n) * rz * k];
     },
-    (p, i) => teinte(p, (i / seg) * TAU),
+    (p, i) => (typeof teinte === 'function' ? teinte(p, (i / seg) * TAU) : teinte),
     { boucle: true, lustre: o.lustre, dedans: (p) => [0, p[1] * 0.85 + (profil[0][0] + profil[profil.length - 1][0]) * 0.075, 0] },
   );
 }
@@ -96,8 +96,8 @@ export function corps(s: Shape, profil: number[][], teinte: (p: V3, a: number) =
 export function galet(
   s: Shape, c: V3, r: V3, teinte: Teinte, o: { seg?: number; rangs?: number; e?: number; ev?: number; lustre?: number; bosse?: (p: V3) => number } = {},
 ): void {
-  const seg = o.seg ?? 12;
-  const rangs = o.rangs ?? 7;
+  const seg = detail(o.seg ?? 10, 6);
+  const rangs = detail(o.rangs ?? 6, 4);
   const e = o.e ?? 2;
   const ev = o.ev ?? e;
   nappe(
@@ -120,14 +120,14 @@ export function fil(
   s: Shape, pts: V3[], d: number, teinte: Teinte,
   o: { long?: number; tour?: number; lustre?: number; fin?: number; ferme?: boolean; plat?: V3; aplati?: number } = {},
 ): void {
-  const long = o.long ?? Math.max(4, (pts.length - 1) * 3);
+  const long = detail(o.long ?? Math.max(4, (pts.length - 1) * 2), 2);
   tube(
     s, pts,
     (t) => {
       const r = (d / 2) * (1 - (o.fin ?? 0) * t);
       return [r, r * (o.aplati ?? 1)];
     },
-    long, o.tour ?? 5, teinte, { lustre: o.lustre, ferme: o.ferme, plat: o.plat },
+    long, detail(o.tour ?? 4, 3), teinte, { lustre: o.lustre, ferme: o.ferme, plat: o.plat },
   );
 }
 
@@ -148,7 +148,7 @@ export interface OptsChapeau {
 
 /** Chapeau de champignon d'un seul tenant : dôme, marge enroulée et lamelles en relief. */
 export function chapeau(s: Shape, o: OptsChapeau): void {
-  const seg = o.seg ?? 36;
+  const seg = detail((o.seg ?? 36) / 2, 7) * 2;
   // [rayon relatif, hauteur relative à h, part des lamelles]
   const p: number[][] = [
     [0, 1, 0], [0.4, 0.93, 0], [0.7, 0.74, 0], [0.9, 0.46, 0], [1, 0.16, 0], [0.97, -0.03, 0], [0.86, -0.06, 0],
@@ -180,8 +180,8 @@ export function galette(
   s: Shape, c: V3, ry: number, rz: number, ep: number, teinte: (p: V3, u: number, a: number, face: number) => RGB,
   o: { seg?: number; anneaux?: number[]; bord?: (a: number) => number; voile?: (u: number, a: number) => number; lustre?: number } = {},
 ): void {
-  const seg = o.seg ?? 28;
-  const an = o.anneaux ?? [0, 0.35, 0.7, 0.92, 1];
+  const seg = detail(o.seg ?? 28, 12);
+  const an = o.anneaux ?? [0, 0.55, 0.9, 1];
   // Profil : face arrière du centre au bord, puis face avant du bord au centre.
   const prof: [number, number][] = [...an.map((u): [number, number] => [u, -1]), ...[...an].reverse().map((u): [number, number] => [u, 1])];
   nappe(
@@ -207,7 +207,7 @@ export function bandeau(s: Shape, y: number, rx: number, rz: number, h: number, 
     s,
     [[y - h / 2, rx * 0.97, rz * 0.97], [y - h * 0.38, rx + 0.022, rz + 0.022], [y, rx + 0.012, rz + 0.012], [y + h * 0.38, rx + 0.022, rz + 0.022], [y + h / 2, rx * 0.95, rz * 0.95]],
     (p) => pli(p),
-    { seg: 14 },
+    { seg: 12 },
   );
   galet(s, [-rx - 0.03, y, 0.02], [h * 0.55, h * 0.55, h * 0.6], uni(color, 1.15), { seg: 7, rangs: 5 });
   for (const k of [-1, 1]) {
@@ -231,7 +231,7 @@ export function chaine(s: Shape, y: number, creux: number, rx: (y: number) => nu
       const k = Math.abs(Math.sin(t * maillons * Math.PI));
       return [d * (0.25 + 0.3 * k), d * (0.22 + 0.22 * k)];
     },
-    maillons * 3, 5, or, { lustre: 0.84, plat: [0, 1, 0] },
+    detail(maillons * 3, 24), detail(4, 3), or, { lustre: 0.84, plat: [0, 1, 0] },
   );
 }
 
@@ -254,27 +254,20 @@ export function beret(s: Shape, c: V3, r: number, color: string): void {
 
 // --- Fabrique --------------------------------------------------------------------
 
-export interface Sculpture extends Omit<Spec, 'extra' | 'acc'> {
-  /** Corps et accessoires, avant = +X ; le visage commun s'ajoute ensuite. */
+export interface Sculpture extends Omit<Spec, 'sculpt' | 'acc'> {
+  /** Corps et accessoires sculptés, avant = +X ; le visage commun vient ensuite. */
   sculpte: (s: Shape) => void;
-  /** Visage : abscisse de la surface, et au besoin hauteur, taille, écart. */
+  /** Visage : abscisse de la surface à hauteur des yeux. */
   vx: number;
-  vy?: number;
-  vk?: number;
+  /** Demi-largeur de la courbure sous le visage (absente = face plate). */
+  vr?: number;
   /** Couleur des paupières. */
   lid: string;
 }
 
-/** Fiche de `mk` (rôle, encombrement, rayons) avec un corps entièrement sculpté. */
+/** Fiche de `mk` (rôle, encombrement, rayons, visage) avec un corps entièrement sculpté. */
 export function bouillon(sp: Sculpture): EnemyDef {
-  const def = mk(sp);
-  const rond = sp.kind === 'disc' || sp.kind === 'ring';
-  const k = sp.vk ?? Math.max(0.7, Math.min(2.4, (rond ? sp.w : Math.min(sp.w, sp.h)) * 1.25));
-  const y = sp.vy ?? sp.h * (rond ? 0.58 : 0.6);
-  def.body = (s) => {
-    sp.sculpte(s);
-    face(s, { x: sp.vx + 0.004, y, spread: 0.075 * k, size: k, brow: 'colere', mouth: 'rictus', lid: sp.lid, ...sp.face });
-    s.turn(def.hull!.turn);
-  };
-  return def;
+  const { sculpte, vx, vr, lid } = sp;
+  const surf = vr ? (_y: number, z: number) => vx * Math.sqrt(Math.max(0, 1 - (z / vr) ** 2)) + 0.006 : undefined;
+  return mk({ ...sp, sculpt: (s) => sculpte(s), face: { x: vx + 0.006, lid, surf, ...sp.face } });
 }

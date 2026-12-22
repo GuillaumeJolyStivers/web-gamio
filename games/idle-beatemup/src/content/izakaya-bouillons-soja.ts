@@ -14,13 +14,13 @@ const hiyayakko = bouillon({
   sculpte: (s) => {
     // Tofu soyeux : bloc aux arêtes douces, à peine affaissé.
     const soie = peint({ bas: '#cfc9b0', haut: '#f6f2e0', y0: 0, y1: 0.62, tache: ['#e4dcc0', 0.45, 17] });
-    galet(s, [0, 0.31, 0], [0.25, 0.31, 0.3], soie, { seg: 24, rangs: 13, e: 7, ev: 6, lustre: 0.55, bosse: (p) => 1 + 0.02 * (1 - p[1] / 0.6) });
+    galet(s, [0, 0.31, 0], [0.25, 0.31, 0.3], soie, { seg: 20, rangs: 11, e: 7, ev: 6, lustre: 0.55, bosse: (p) => 1 + 0.02 * (1 - p[1] / 0.6) });
     // Filet de sauce soja qui coule sur le flanc.
     const soja = peint({ bas: '#7a3c12', haut: '#4a1c06', y0: 0.2, y1: 0.63, ombre: 0 });
-    galet(s, [-0.02, 0.615, -0.14], [0.17, 0.02, 0.15], soja, { seg: 12, rangs: 5, lustre: 0.8, bosse: (p) => 1 + 0.2 * vague(p, 23) });
+    galet(s, [-0.02, 0.615, -0.14], [0.17, 0.02, 0.15], soja, { seg: 9, rangs: 4, lustre: 0.8, bosse: (p) => 1 + 0.2 * vague(p, 23) });
     fil(s, [[0.03, 0.62, -0.24], [0.06, 0.58, -0.303], [0.07, 0.44, -0.308], [0.07, 0.36, -0.308]], 0.05, soja, { long: 7, aplati: 0.45, plat: [1, 0, 0], lustre: 0.8, fin: -0.3 });
     // Gingembre râpé.
-    galet(s, [-0.03, 0.66, -0.06], [0.14, 0.09, 0.14], peint({ bas: '#c89428', haut: '#f8da70', y0: 0.62, y1: 0.76, grain: 0.14, ombre: 0 }), { seg: 12, rangs: 7, lustre: 0.35, bosse: (p) => 1 + 0.24 * (grain(p) - 0.4) });
+    galet(s, [-0.03, 0.66, -0.06], [0.14, 0.09, 0.14], peint({ bas: '#c89428', haut: '#f8da70', y0: 0.62, y1: 0.76, grain: 0.14, ombre: 0 }), { seg: 10, rangs: 6, lustre: 0.35, bosse: (p) => 1 + 0.24 * (grain(p) - 0.4) });
     // Rondelles de ciboule (vrais anneaux).
     for (const [x, y, z, t] of [[0.12, 0.66, 0.14, 0.4], [-0.04, 0.65, 0.2, -0.3], [0.14, 0.65, 0.0, -0.5], [0.04, 0.73, -0.02, 0.2]]) {
       const pts: V3[] = [];
@@ -47,25 +47,25 @@ function graine(s: Shape, c: V3, i: number, r = 0.075): void {
   const a = i * 2.4;
   galet(s, c, [r * (0.85 + 0.25 * Math.abs(Math.cos(a))), r * 0.72, r * (0.85 + 0.25 * Math.abs(Math.sin(a)))],
     peint(i % 3 ? { bas: '#8a4e14', haut: '#f0b458', y0: c[1] - r, y1: c[1] + r, ombre: 0 } : { bas: '#5a2e0c', haut: '#c07c30', y0: c[1] - r, y1: c[1] + r, ombre: 0 }),
-    { seg: 7, rangs: 5, lustre: 0.75 });
+    { seg: 6, rangs: 4, lustre: 0.75 });
 }
 
 const natto = bouillon({
   id: 'natto', name: 'Natto', role: 'rapide', family: 'soja', matter: L,
   kind: 'drum', w: 0.5, h: 0.38, color: '#e8e4d8', top: '#fffaf0',
-  face: { brow: 'sournois', mouth: 'dents' },
+  face: { brow: 'sournois', mouth: 'dents', y: 0.215 },
   limb: '#6a4a1a', radius: 0.28, skin: '#b87a30', flesh: '#e8c080', juice: '#d8b870', hp: 2,
-  vx: 0.25, vy: 0.215, lid: '#dcd8c8',
+  vx: 0.256, vr: 0.27, lid: '#dcd8c8',
   sculpte: (s) => {
     // Bol de porcelaine : panse, lèvre, deux filets bleus et vagues peintes.
     const email = peint({ bas: '#b8b4a6', haut: '#f8f6ec', y0: 0, y1: 0.4 });
-    corps(s, [[0, 0], [0.005, 0.15], [0.04, 0.16], [0.07, 0.215], [0.14, 0.248], [0.26, 0.254], [0.35, 0.262], [0.395, 0.292], [0.41, 0.272], [0.37, 0.245], [0.33, 0]], email, { seg: 24, lustre: 0.75 });
+    corps(s, [[0, 0], [0.005, 0.15], [0.04, 0.16], [0.07, 0.215], [0.14, 0.248], [0.26, 0.254], [0.35, 0.262], [0.395, 0.292], [0.41, 0.272], [0.37, 0.245], [0.33, 0]], email, { seg: 15, lustre: 0.75 });
     const bleu = uni('#24468c');
-    corps(s, [[0.35, 0.264], [0.365, 0.278], [0.39, 0.292], [0.4, 0.286]], bleu, { seg: 24, lustre: 0.7 });
-    corps(s, [[0.04, 0.165], [0.055, 0.198], [0.08, 0.229], [0.092, 0.23]], bleu, { seg: 24, lustre: 0.7 });
+    corps(s, [[0.35, 0.264], [0.365, 0.278], [0.39, 0.292], [0.4, 0.286]], bleu, { seg: 18, lustre: 0.7 });
+    corps(s, [[0.04, 0.165], [0.055, 0.198], [0.08, 0.229], [0.092, 0.23]], bleu, { seg: 18, lustre: 0.7 });
     // Tas de grains bien séparés.
     const tas: V3[] = [
-      [0.13, 0.4, -0.12], [0.15, 0.4, 0.07], [0.02, 0.41, 0.17], [-0.13, 0.4, 0.11], [-0.14, 0.4, -0.08], [0.0, 0.4, -0.17],
+      [0.14, 0.4, -0.11], [0.15, 0.4, 0.09], [-0.04, 0.41, 0.17], [-0.14, 0.4, 0.02], [-0.02, 0.4, -0.17],
       [0.06, 0.48, -0.06], [-0.04, 0.48, 0.07], [-0.08, 0.47, -0.08], [0.07, 0.47, 0.08], [-0.01, 0.55, -0.01],
     ];
     tas.forEach((p, i) => graine(s, p, i));
@@ -87,7 +87,7 @@ const miso = bouillon({
   kind: 'drum', w: 0.62, h: 0.64, color: '#2a3a5a', top: '#3a5080',
   face: { mouth: 'moue' },
   limb: '#2a3a5a', skin: '#8a5020', flesh: '#c89050', juice: '#b87838', hp: 2,
-  vx: 0.322, lid: '#34486c',
+  vx: 0.32, vr: 0.34, lid: '#34486c',
   sculpte: (s) => {
     // Jarre de grès émaillée indigo, coulures claires sur l'épaule.
     const indigo = peint({ bas: '#141c34', haut: '#405c92', y0: 0, y1: 0.66, grain: 0.04 });
@@ -96,11 +96,11 @@ const miso = bouillon({
       s,
       [[0, 0], [0.005, 0.25], [0.05, 0.265], [0.12, 0.29], [0.28, 0.318], [0.46, 0.315], [0.52, 0.306], [0.56, 0.29], [0.6, 0.25], [0.63, 0.255]],
       (p, a) => (p[1] > 0.55 - 0.08 * Math.max(0, Math.sin(a * 5 + 1) - 0.2) ? melange(coulure, indigo(p), p[0] > 0.2 ? 0.45 : 0.1) : indigo(p)),
-      { seg: 30, lustre: 0.75 },
+      { seg: 20, lustre: 0.75 },
     );
     // Col de tissu noué à la ficelle.
     const toile = peint({ bas: '#c8b894', haut: '#f0e6c8', y0: 0.6, y1: 0.72, grain: 0.09, ombre: 0 });
-    corps(s, [[0.61, 0.26], [0.6, 0.345], [0.65, 0.3], [0.68, 0.32], [0.7, 0.28], [0.69, 0.22]], toile, { seg: 20, relief: (a, y) => 1 + (y < 0.62 ? 0.08 * Math.sin(a * 6) : 0) });
+    corps(s, [[0.61, 0.26], [0.6, 0.345], [0.65, 0.3], [0.68, 0.32], [0.7, 0.28], [0.69, 0.22]], toile, { seg: 16, relief: (a, y) => 1 + (y < 0.62 ? 0.08 * Math.sin(a * 6) : 0) });
     const corde: V3[] = [];
     for (let i = 0; i < 8; i++) corde.push([Math.cos((i / 8) * TAU) * 0.316, 0.645, Math.sin((i / 8) * TAU) * 0.316]);
     fil(s, corde, 0.028, uni('#9a3a20'), { long: 24, tour: 4, ferme: true });
@@ -108,7 +108,7 @@ const miso = bouillon({
     const pate = peint({ bas: '#7a4418', haut: '#d09048', y0: 0.66, y1: 0.95, tache: ['#e0aa60', 0.4, 21], grain: 0.08, ombre: 0 });
     corps(
       s, [[0.68, 0.25], [0.74, 0.255], [0.78, 0.2], [0.8, 0.205], [0.85, 0.14], [0.87, 0.145], [0.92, 0.07], [0.95, 0]],
-      pate, { seg: 20, lustre: 0.5, relief: (a, y) => 1 + 0.09 * Math.sin(a * 2 + y * 34) },
+      pate, { seg: 14, lustre: 0.5, relief: (a, y) => 1 + 0.09 * Math.sin(a * 2 + y * 34) },
     );
     // Spatule de bois plantée.
     const bois = peint({ bas: '#a8763c', haut: '#e4bc7c', y0: 0.7, y1: 1.35, grain: 0.06, ombre: 0 });
@@ -135,18 +135,18 @@ const atsuage = bouillon({
       return melange(c, rgb('#7c3c06'), Math.min(0.8, arete));
     });
     galet(s, [0, 0.65, 0], [0.375, 0.65, 0.6], croute, {
-      seg: 28, rangs: 19, e: 8, ev: 7, lustre: 0.45,
+      seg: 20, rangs: 13, e: 8, ev: 7, lustre: 0.45,
       bosse: (p) => 1 + (p[0] > 0.3 && Math.abs(p[2]) < 0.34 && p[1] > 0.5 && p[1] < 1.12 ? 0.004 : 0.022 * vague(p, 15)),
     });
     // Flancs tranchés : le tofu blanc apparaît, bordé de croûte.
     const blanc = peint({ bas: '#d8ceac', haut: '#fbf6e2', y0: 0.1, y1: 1.2, tache: ['#e8dcb4', 0.4, 19], ombre: 0.15 });
-    for (const k of [-1, 1]) galet(s, [-0.01, 0.65, k * 0.585], [0.29, 0.53, 0.04], blanc, { seg: 20, rangs: 9, e: 6, ev: 6, lustre: 0.4 });
+    for (const k of [-1, 1]) galet(s, [-0.01, 0.65, k * 0.585], [0.29, 0.53, 0.04], blanc, { seg: 14, rangs: 7, e: 6, ev: 6, lustre: 0.4 });
     // Cloques de friture.
     for (const [x, y, z, r] of [[0.37, 0.2, -0.38, 0.09], [0.375, 0.34, 0.36, 0.07], [0.37, 1.12, 0.42, 0.1], [0.37, 1.17, -0.34, 0.065], [0.36, 0.14, 0.14, 0.055]]) {
-      galet(s, [x, y, z], [r * 0.45, r, r * 1.15], peint({ bas: '#b4660e', haut: '#f4c05c', y0: y - r, y1: y + r, ombre: 0 }), { seg: 10, rangs: 5, lustre: 0.6 });
+      galet(s, [x, y, z], [r * 0.45, r, r * 1.15], peint({ bas: '#b4660e', haut: '#f4c05c', y0: y - r, y1: y + r, ombre: 0 }), { seg: 7, rangs: 4, lustre: 0.6 });
     }
-    bandeau(s, 1.19, 0.37, 0.595, 0.13, '#22408a');
-    chaine(s, 0.45, 0.16, () => 0.39, () => 0.61, 0.085, 14, 1.45);
+    bandeau(s, 1.13, 0.39, 0.62, 0.14, '#2a52ac');
+    chaine(s, 0.45, 0.16, () => 0.39, () => 0.61, 0.085, 9, 1.45);
   },
 });
 
@@ -155,7 +155,7 @@ const yuba = bouillon({
   kind: 'dome', w: 0.66, h: 0.84, color: '#e8c870', top: '#fff0b8',
   face: { brow: 'blase', mouth: 'moue' },
   limb: '#9a7a30', skin: '#f0d888', flesh: '#fff8d8', juice: '#f4e8b8', hp: 4,
-  vx: 0.29, lid: '#e8cc7c',
+  vx: 0.293, vr: 0.31, lid: '#e8cc7c',
   sculpte: (s) => {
     // Peau de tofu drapée : grands plis verticaux, ourlet ondulé, visage lisse.
     const voile = peint({ bas: '#c89838', haut: '#fce8a8', y0: 0, y1: 0.86, tache: ['#fff4c8', 0.35, 9] });
@@ -169,11 +169,11 @@ const yuba = bouillon({
         const k = 1 + 0.2 * pli(a) * face(a) * (1 - lisse(0.6, 0.82, p[1]));
         return [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)];
       },
-      { seg: 36, lustre: 0.6, relief: (a, y) => 1 + 0.13 * pli(a) * face(a) * (1 - lisse(0.3, 0.85, y)) },
+      { seg: 28, lustre: 0.6, relief: (a, y) => 1 + 0.13 * pli(a) * face(a) * (1 - lisse(0.3, 0.85, y)) },
     );
     // Pans repliés qui se croisent sous le menton.
     const bord = peint({ bas: '#d8aa48', haut: '#fff0b8', y0: 0, y1: 0.5, ombre: 0.1 });
-    for (const k of [-1, 1]) fil(s, [[0.2, 0.5, k * 0.25], [0.315, 0.32, k * 0.12], [0.37, 0.17, -k * 0.03], [0.34, 0.03, -k * 0.2]], 0.09, bord, { long: 10, aplati: 0.25, plat: [0, 0, 1], lustre: 0.65 });
+    for (const k of [-1, 1]) fil(s, [[0.12, 0.46, k * 0.3], [0.27, 0.3, k * 0.22], [0.36, 0.17, k * 0.07], [0.38, 0.05, -k * 0.04]], 0.08, bord, { long: 8, aplati: 0.25, plat: [0, 0, 1], lustre: 0.65 });
     beret(s, [-0.02, 0.77, 0.02], 0.22, '#7a3a1a');
   },
   offhand: (s) => {
@@ -181,10 +181,10 @@ const yuba = bouillon({
     const pts: V3[] = [];
     for (let i = 0; i <= 26; i++) {
       const a = i * 0.68;
-      const r = 0.02 + i * 0.012;
-      pts.push([0.14, 0.04 + Math.cos(a) * r, Math.sin(a) * r]);
+      const r = 0.015 + i * 0.008;
+      pts.push([-0.22, -0.06 + Math.cos(a) * r, Math.sin(a) * r]);
     }
-    fil(s, pts, 0.2, peint({ bas: '#c89838', haut: '#fff0b4', y0: -0.3, y1: 0.4, ombre: 0 }), { long: 52, tour: 6, aplati: 0.22, plat: [1, 0, 0], lustre: 0.6 });
+    fil(s, pts, 0.14, peint({ bas: '#c89838', haut: '#fff0b4', y0: -0.35, y1: 0.2, ombre: 0 }), { long: 30, tour: 4, aplati: 0.22, plat: [1, 0, 0], lustre: 0.6 });
   },
 });
 
@@ -200,7 +200,7 @@ const colonel = bouillon({
     galet(s, [0, 1.1, 0], [0.545, 1.1, 0.93], retouche(tofu, (p, c) => {
       const t = p[0] > 0.5 && p[1] > 0.9 && p[1] < 1.75 && Math.abs(p[2]) < 0.45 ? 1 : 1 + 0.035 * Math.sin(p[1] * 31) * Math.sin((p[0] + p[2]) * 31);
       return [Math.min(1, c[0] * t), Math.min(1, c[1] * t), Math.min(1, c[2] * t)];
-    }), { seg: 30, rangs: 21, e: 9, ev: 8, lustre: 0.4 });
+    }), { seg: 24, rangs: 17, e: 9, ev: 8, lustre: 0.4 });
     // Presse en bois autour des hanches : planches veinées, montants, chevilles.
     const bois = peint({ bas: '#6a3c16', haut: '#c48c50', y0: 0, y1: 0.45, grain: 0.05 });
     const veine = retouche(bois, (p, c) => {

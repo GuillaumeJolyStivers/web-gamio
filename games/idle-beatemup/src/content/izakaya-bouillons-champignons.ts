@@ -19,14 +19,14 @@ const shiitake = bouillon({
   id: 'shiitake', name: 'Shiitake', role: 'sbire', family: 'champignons', matter: L,
   kind: 'drum', w: 0.4, h: 0.52, color: '#d8c4a0', top: '#f0e0c0',
   limb: '#8a6a48', skin: '#6a3a1c', flesh: '#f0e0c0', juice: '#c8a878', hp: 3,
-  vx: 0.196, lid: '#cdb48c',
+  vx: 0.196, vr: 0.22, lid: '#cdb48c',
   sculpte: (s) => {
     corps(s, [[0, 0], [0.01, 0.15], [0.08, 0.215], [0.2, 0.196], [0.36, 0.188], [0.5, 0.2], [0.58, 0.16]], fibres('#b4946a', '#f0ddb8', 0.55), { seg: 18, lustre: 0.2 });
     // Chapeau velouté, entaille en étoile, marge plus claire et mouchetée.
     const brun = peint({ bas: '#4a2210', haut: '#90522a', y0: 0.54, y1: 0.9, grain: 0.07, ombre: 0 });
     const creme = rgb('#f2dfb8');
     chapeau(s, {
-      c: [-0.04, 0.56, 0], r: 0.43, h: 0.3, penche: 0.16, seg: 40, pied: 0.17, lustre: 0.35,
+      c: [-0.04, 0.56, 0], r: 0.43, h: 0.3, penche: -0.07, seg: 32, pied: 0.17, lustre: 0.35,
       lames: '#f4e4c4', creux: '#b09468',
       dessus: (p, u) => {
         const x = p[0] + 0.04, z = p[2];
@@ -38,7 +38,7 @@ const shiitake = bouillon({
     });
     // Étoile nette posée sur le dôme.
     const trait = uni('#f4e2bc');
-    for (const k of [-1, 1]) fil(s, [[-0.19, 0.8, -k * 0.15], [-0.04, 0.868, 0], [0.11, 0.85, k * 0.15]], 0.05, trait, { long: 8, tour: 4, aplati: 0.5, plat: [1, 0, -k], fin: 0 });
+    for (const k of [-1, 1]) fil(s, [[-0.23, 0.815, -k * 0.19], [-0.04, 0.868, 0], [0.15, 0.805, k * 0.19]], 0.075, trait, { long: 8, tour: 4, aplati: 0.5, plat: [1, 0, -k], fin: 0 });
   },
 });
 
@@ -47,7 +47,7 @@ const enoki = bouillon({
   kind: 'drum', w: 0.32, h: 0.55, color: '#f0e8c8', top: '#fffbe8',
   face: { brow: 'sournois', mouth: 'dents' },
   limb: '#a89868', skin: '#f4ecd0', flesh: '#fffbe8', juice: '#f0e4b8', hp: 2,
-  vx: 0.163, lid: '#e4d8b0',
+  vx: 0.163, vr: 0.19, lid: '#e4d8b0',
   sculpte: (s) => {
     // Botte : un tronc cannelé, chaque cannelure est une tige.
     const ivoire = peint({ bas: '#b89458', haut: '#fbf4dc', y0: 0, y1: 0.45, grain: 0.02 });
@@ -56,7 +56,7 @@ const enoki = bouillon({
       const c = ivoire(p);
       const k = 0.84 + 0.2 * Math.abs(Math.sin(a * 5.5));
       return [c[0] * k, c[1] * k, c[2] * k];
-    }, { seg: 26, lustre: 0.5, relief: rel });
+    }, { seg: 20, lustre: 0.5, relief: rel });
     const tige = peint({ bas: '#e4d4a4', haut: '#fffbe6', y0: 0.45, y1: 0.9, ombre: 0 });
     for (let i = 0; i < 11; i++) {
       const a = i * 0.571 + 0.2;
@@ -64,21 +64,21 @@ const enoki = bouillon({
       const z = Math.sin(a) * 0.11;
       const h = 0.8 + (i % 4) * 0.095;
       const bout: V3 = [x * 2.3, h, z * 2.9];
-      fil(s, [[x, 0.48, z], [x * 1.2, 0.48 + (h - 0.48) * 0.55, z * 1.5], bout], 0.046, tige, { long: 6, tour: 4, lustre: 0.55 });
-      galet(s, bout, [0.072, 0.052, 0.072], peint({ bas: '#d09c3c', haut: '#fbe8a8', y0: h - 0.05, y1: h + 0.05, ombre: 0 }), { seg: 8, rangs: 5, lustre: 0.7 });
+      fil(s, [[x, 0.48, z], [x * 1.2, 0.48 + (h - 0.48) * 0.55, z * 1.5], bout], 0.046, tige, { long: 4, tour: 3, lustre: 0.55 });
+      galet(s, bout, [0.072, 0.052, 0.072], peint({ bas: '#d09c3c', haut: '#fbe8a8', y0: h - 0.05, y1: h + 0.05, ombre: 0 }), { seg: 7, rangs: 4, lustre: 0.7 });
     }
     // Petit lien de paille.
     const lien: V3[] = [];
     for (let i = 0; i < 8; i++) lien.push([Math.cos((i / 8) * TAU) * 0.18, 0.11, Math.sin((i / 8) * TAU) * 0.18]);
-    fil(s, lien, 0.035, uni('#a87c34'), { long: 22, tour: 4, ferme: true });
+    fil(s, lien, 0.035, uni('#a87c34'), { long: 10, tour: 3, ferme: true });
   },
 });
 
 /** Petit champignon entier (pied courbe et chapeau), pour les compagnons. */
 function compagnon(s: Shape, x: number, z: number, h: number, r: number): void {
-  fil(s, [[x * 0.5, 0.0, z * 0.45], [x * 0.9, h * 0.45, z * 0.95], [x, h, z]], r * 0.95, peint({ bas: '#b8a484', haut: '#f4ead2', y0: 0, y1: h, ombre: 0.2 }), { long: 6, tour: 8, lustre: 0.3, fin: 0.2 });
+  fil(s, [[x * 0.5, 0.0, z * 0.45], [x * 0.9, h * 0.45, z * 0.95], [x, h, z]], r * 0.95, peint({ bas: '#b8a484', haut: '#f4ead2', y0: 0, y1: h, ombre: 0.2 }), { long: 5, tour: 5, lustre: 0.3, fin: 0.2 });
   const c = peint({ bas: '#5c4632', haut: '#b49a7c', y0: h - 0.02, y1: h + r * 0.8, ombre: 0 });
-  chapeau(s, { c: [x, h - 0.02, z], r, h: r * 0.72, penche: 0.12, seg: 18, pied: r * 0.4, lames: '#efe4ca', creux: '#a89474', lustre: 0.45, dessus: (p) => (vague(p, 41) > 0.5 ? rgb('#c8b494') : c(p)) });
+  chapeau(s, { c: [x, h - 0.02, z], r, h: r * 0.72, penche: 0.12, seg: 14, pied: r * 0.4, lames: '#efe4ca', creux: '#a89474', lustre: 0.45, dessus: (p) => (vague(p, 41) > 0.5 ? rgb('#c8b494') : c(p)) });
 }
 
 const shimeji = bouillon({
@@ -86,11 +86,11 @@ const shimeji = bouillon({
   kind: 'drum', w: 0.42, h: 0.68, color: '#e8dcc4', top: '#f8f0dc',
   face: { mouth: 'moue' },
   limb: '#8a7a60', skin: '#8a7460', flesh: '#f8f0dc', juice: '#d8c8a8', hp: 2,
-  vx: 0.207, lid: '#dccfb2',
+  vx: 0.21, vr: 0.23, lid: '#dccfb2',
   sculpte: (s) => {
-    corps(s, [[0, 0], [0.01, 0.15], [0.09, 0.225], [0.24, 0.215], [0.42, 0.205], [0.58, 0.19], [0.68, 0.15]], fibres('#b8a27e', '#f8eed6', 0.65, 9), { seg: 18, lustre: 0.3 });
+    corps(s, [[0, 0], [0.01, 0.15], [0.09, 0.225], [0.24, 0.215], [0.42, 0.205], [0.58, 0.19], [0.68, 0.15]], fibres('#b8a27e', '#f8eed6', 0.65, 9), { seg: 15, lustre: 0.3 });
     const gris = peint({ bas: '#54402e', haut: '#a88e72', y0: 0.66, y1: 0.95, grain: 0.05, ombre: 0 });
-    chapeau(s, { c: [-0.03, 0.68, 0], r: 0.31, h: 0.24, penche: 0.14, seg: 30, pied: 0.16, lustre: 0.45, lames: '#f4ead0', creux: '#ae9a78', dessus: (p) => (vague(p, 37) > 0.42 ? rgb('#c4ae8e') : gris(p)) });
+    chapeau(s, { c: [-0.03, 0.68, 0], r: 0.31, h: 0.24, penche: 0.14, seg: 20, pied: 0.16, lustre: 0.45, lames: '#f4ead0', creux: '#ae9a78', dessus: (p) => (vague(p, 37) > 0.42 ? rgb('#c4ae8e') : gris(p)) });
     compagnon(s, -0.09, 0.35, 0.76, 0.19);
     compagnon(s, -0.12, -0.33, 0.52, 0.17);
   },
@@ -105,16 +105,16 @@ const eryngii = bouillon({
   kind: 'long', w: 0.95, h: 1.45, color: '#e8d4a8', top: '#fff0d0',
   face: { mouth: 'dents' },
   limb: '#8a7048', skin: '#a8804c', flesh: '#fff0d0', juice: '#d8c090', stain: 4, hp: 7,
-  vx: 0.44, lid: '#dcc494',
+  vx: 0.45, vr: 0.5, lid: '#dcc494',
   sculpte: (s) => {
     // Pied en massue : base énorme, taille, puis col.
     corps(
       s,
       [[0, 0], [0.01, 0.32], [0.08, 0.5], [0.24, 0.565], [0.46, 0.51], [0.68, 0.445], [0.9, 0.43], [1.12, 0.435], [1.3, 0.4], [1.45, 0.35], [1.54, 0.3]],
-      fibres('#c0a070', '#fbeccb', 1.45, 13), { seg: 26, lustre: 0.25 },
+      fibres('#c0a070', '#fbeccb', 1.45, 13), { seg: 20, lustre: 0.25 },
     );
     const tan = peint({ bas: '#7a5028', haut: '#c89c62', y0: 1.5, y1: 1.9, tache: ['#a87844', 0.3, 11], grain: 0.04, ombre: 0 });
-    chapeau(s, { c: [-0.04, 1.52, 0], r: 0.68, h: 0.3, penche: 0.14, seg: 40, pied: 0.31, lustre: 0.45, lames: '#f6e8c8', creux: '#b09870', dessus: (p, u) => (u > 0.75 ? melange(tan(p), rgb('#ecd4a4'), 0.55) : tan(p)) });
+    chapeau(s, { c: [-0.04, 1.52, 0], r: 0.68, h: 0.3, penche: 0.14, seg: 28, pied: 0.31, lustre: 0.45, lames: '#f6e8c8', creux: '#b09870', dessus: (p, u) => (u > 0.75 ? melange(tan(p), rgb('#ecd4a4'), 0.55) : tan(p)) });
     chaine(s, 0.52, 0.17, (y) => (y < 0.3 ? 0.565 : y < 0.5 ? 0.52 : 0.49), (y) => (y < 0.3 ? 0.565 : y < 0.5 ? 0.52 : 0.49), 0.085, 13, 1.75);
   },
 });
@@ -131,9 +131,9 @@ function oreille(s: Shape, c: V3, r: number, ep: number, seg: number, plat = 0):
       return col;
     },
     {
-      seg, anneaux: [0, 0.4, 0.72, 0.9, 1], lustre: 0.65,
-      bord: (a) => 1 + 0.1 * Math.sin(a * 7 + 0.6) + 0.05 * Math.sin(a * 3),
-      voile: (u, a) => (u ** 3 * 0.11 * Math.sin(a * 7)) - plat * u * u,
+      seg, anneaux: [0, 0.55, 0.88, 1], lustre: 0.65,
+      bord: (a) => 1 + 0.055 * Math.sin(a * 7 + 0.6) + 0.035 * Math.sin(a * 3),
+      voile: (u, a) => u ** 3 * (0.045 * Math.sin(a * 7) - 0.05) - plat * u * u,
     },
   );
 }
@@ -145,14 +145,20 @@ const kikurage = bouillon({
   limb: '#2a1a20', skin: '#3a2028', flesh: '#8a5a68', juice: '#5a3440', hp: 4,
   vx: 0.135, lid: '#5a3844',
   sculpte: (s) => {
-    oreille(s, [0, 0.4, 0], 0.42, 0.22, 42);
+    oreille(s, [0, 0.4, 0], 0.42, 0.22, 28);
+    const marge: V3[] = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU;
+      const r = 0.42 * (i % 2 ? 1.07 : 0.95);
+      marge.push([-0.02, 0.4 + Math.cos(a) * r, Math.sin(a) * r]);
+    }
+    fil(s, marge, 0.055, peint({ bas: '#6a3e4c', haut: '#c08a9a', y0: 0, y1: 0.85, ombre: 0 }), { long: 34, tour: 3, lustre: 0.7, ferme: true });
     // Deux oreillons accrochés derrière.
-    oreille(s, [-0.12, 0.72, -0.24], 0.19, 0.1, 22);
-    oreille(s, [-0.1, 0.62, 0.34], 0.15, 0.09, 20);
+    oreille(s, [-0.14, 0.72, -0.24], 0.19, 0.1, 16);
   },
   offhand: (s) => {
-    oreille(s, [0.14, 0.05, 0], 0.32, 0.09, 30, 0.05);
-    galet(s, [0.17, 0.05, 0], [0.05, 0.09, 0.09], peint({ bas: '#6a404c', haut: '#b07c8a', y0: -0.05, y1: 0.15, ombre: 0 }), { seg: 10, rangs: 5, lustre: 0.75 });
+    oreille(s, [-0.2, -0.06, 0], 0.2, 0.08, 14, 0.04);
+    galet(s, [-0.16, -0.06, 0], [0.035, 0.065, 0.065], peint({ bas: '#6a404c', haut: '#b07c8a', y0: -0.18, y1: -0.02, ombre: 0 }), { seg: 10, rangs: 5, lustre: 0.75 });
   },
 });
 
@@ -161,7 +167,7 @@ const marquis = bouillon({
   kind: 'long', w: 1.3, h: 2.2, color: '#d8bc90', top: '#f4e4c0',
   face: { brow: 'sournois', mouth: 'moue' },
   limb: '#6a4a28', skin: '#a86a34', flesh: '#f4e4c0', juice: '#c8a470', scale: 1.2, radius: 1.1, hp: 14,
-  vx: 0.605, lid: '#d0b080',
+  vx: 0.6, vr: 0.64, lid: '#d0b080',
   sculpte: (s) => {
     // Pied trapu, écailles brunes en bas et dans le dos.
     const chair = fibres('#cbab78', '#fbeccc', 2.2, 15);
@@ -194,7 +200,7 @@ const marquis = bouillon({
     }
     // Jabot de dentelle : trois volants plissés.
     const dentelle = peint({ bas: '#cfc8b8', haut: '#fbf8f0', y0: 0.3, y1: 0.85, ombre: 0 });
-    for (const [y, w, h] of [[0.84, 0.3, 0.26], [0.66, 0.25, 0.25], [0.49, 0.18, 0.23]]) {
+    for (const [y, w, h] of [[0.74, 0.5, 0.17], [0.62, 0.42, 0.17], [0.5, 0.3, 0.16]]) {
       nappe(
         s, 13, 3,
         (i, j) => {
@@ -209,7 +215,7 @@ const marquis = bouillon({
         { double: true, lustre: 0.3, dedans: (p) => [0, p[1], 0] },
       );
     }
-    galet(s, [0.68, 0.84, 0], [0.06, 0.09, 0.09], peint({ bas: '#7a1420', haut: '#e04454', y0: 0.75, y1: 0.93, ombre: 0 }), { seg: 10, rangs: 7, lustre: 0.8 });
+    galet(s, [0.675, 0.72, 0], [0.045, 0.065, 0.065], peint({ bas: '#7a1420', haut: '#e04454', y0: 0.65, y1: 0.79, ombre: 0 }), { seg: 10, rangs: 7, lustre: 0.8 });
     // Moustache en croc, sous la bouche.
     const poil = peint({ bas: '#2a1408', haut: '#6a4020', y0: 0.9, y1: 1.15, ombre: 0 });
     for (const k of [-1, 1]) fil(s, [[0.645, 0.95, k * 0.02], [0.645, 0.9, k * 0.2], [0.6, 0.93, k * 0.38], [0.55, 1.08, k * 0.46], [0.56, 1.14, k * 0.39]], 0.085, poil, { long: 16, tour: 5, lustre: 0.55, fin: 0.85 });
