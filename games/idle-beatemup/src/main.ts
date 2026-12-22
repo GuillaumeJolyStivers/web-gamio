@@ -8,7 +8,9 @@ import { Hero, type HeroAction } from './render/hero';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
 import { loadSave, writeSave } from './core/save';
-import { Encounter } from './game/encounter';
+import { Combat } from './game/combat';
+import { stageLabel, WAVES_PER_STAGE } from './game/waves';
+import { Fx } from './ui/fx';
 
 type State = 'title' | 'play' | 'pause';
 
@@ -41,21 +43,95 @@ hero.root.rotation.y = HERO_YAW;
 // Debug : ?anim=taille rejoue une action en boucle (captures de contrôle).
 const debugAnim = new URLSearchParams(location.search).get('anim') as HeroAction | null;
 
-
-// Démo de combat de l'étape 2 (Racines). ?galerie : bestiaire aligné.
 const params = new URLSearchParams(location.search);
 const gallery = params.has('galerie');
-const enc = new Encounter(scene, hero, stage);
-const hudWave = $('hudWave');
-const hudStage = $('hudStage');
-hudStage.textContent = 'Stage 1-1 · Racines';
-enc.onWave = (n, boss) => {
-  hudWave.textContent = boss ? 'Caïd : Big Ruta' : `Vague ${((n - 1) % 10) + 1} / 10`;
+const fx = new Fx($('fx'), scene, stage.camera, canvas);
+const enc = new Combat(scene, hero, stage, fx);
+const hud = {
+  zone: $('hudZone'),
+  stage: $('hudStage'),
+  wave: $('hudWave'),
+  advance: $<HTMLButtonElement>('advanceBtn'),
+  hpFill: $('heroHpFill'),
+  hpText: $('heroHpText'),
+  bossBar: $('bossBar'),
+  bossName: $('bossName'),
+  bossFill: $('bossFill'),
+  toast: $('toast'),
 };
-if (gallery) enc.gallery();
-if (params.has('vague')) enc.startAt(Number(params.get('vague')));
 
 const save = loadSave();
+// Debug : ?stage=3 démarre au stage 3.
+if (params.has('stage')) save.stage = Math.max(1, Number(params.get('stage')) || 1);
+
+let toastTimer = 0;
+function toast(text: string, kind: 'good' | 'bad' = 'good'): void {
+  hud.toast.textContent = text;
+  hud.toast.className = `toast ${kind}`;
+  hud.toast.hidden = false;
+  toastTimer = 2.6;
+}
+
+function syncAdvance(): void {
+  hud.advance.textContent = enc.autoAdvance ? '▶ Avancer' : '⟳ Farmer';
+  hud.advance.setAttribute('aria-pressed', String(enc.autoAdvance));
+  hud.advance.title = enc.autoAdvance
+    ? 'Avance de stage en stage et affronte les caïds. Cliquer pour farmer le stage actuel.'
+    : "Boucle sur le stage actuel sans affronter le caïd. Cliquer pour avancer.";
+}
+
+enc.events = {
+  onWave: (st, wave, family, boss) => {
+    hud.zone.textContent = family.poste;
+    hud.stage.textContent = `Stage ${stageLabel(st)} · ${family.name}`;
+    hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : ' · farm'}`;
+    hud.bossName.textContent = boss ? `${boss.name} — caïd des ${family.gang.replace(/^Les /, '')}` : '';
+  },
+  onStageClear: (st) => {
+    toast(`Stage ${stageLabel(st)} libéré !`);
+    save.bestStage = Math.max(save.bestStage, st);
+    save.stage = st + 1;
+    persist();
+  },
+  onFailure: (from, back) => {
+    toast(back < from ? `Repli au stage ${stageLabel(back)} · mode farm` : 'On reprend le stage · mode farm', 'bad');
+    save.stage = back;
+    persist();
+  },
+  onAutoAdvance: (on) => {
+    save.autoAdvance = on;
+    syncAdvance();
+  },
+};
+hud.advance.addEventListener('click', () => {
+  audio.blip();
+  enc.setAutoAdvance(!enc.autoAdvance);
+  persist();
+});
+
+function startRun(): void {
+  enc.startStage(save.stage);
+  enc.setAutoAdvance(save.autoAdvance);
+  // Debug : ?vague=10 démarre directement à la vague du caïd.
+  if (params.has('vague')) enc.wave = Math.min(WAVES_PER_STAGE, Math.max(1, Number(params.get('vague')) || 1));
+  hud.stage.textContent = `Stage ${stageLabel(save.stage)}`;
+  hud.wave.textContent = 'En route…';
+}
+
+function updateHud(dt: number): void {
+  const ratio = enc.heroHp / enc.stats.maxHp;
+  hud.hpFill.style.width = `${ratio * 100}%`;
+  hud.hpFill.classList.toggle('low', ratio < 0.3);
+  hud.hpText.textContent = `${Math.ceil(enc.heroHp)} / ${enc.stats.maxHp}`;
+  const boss = enc.boss;
+  hud.bossBar.hidden = !boss;
+  if (boss) hud.bossFill.style.width = `${enc.bossRatio * 100}%`;
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) hud.toast.hidden = true;
+  }
+}
+
 const audio = new Audio(save.muted);
 const input = new Input();
 
@@ -111,6 +187,7 @@ for (const ev of ['pointerdown', 'keydown'] as const) {
 
 ui.play.addEventListener('click', () => {
   audio.blip();
+  if (!gallery) startRun();
   setState('play');
 });
 ui.resume.addEventListener('click', () => {
@@ -119,7 +196,8 @@ ui.resume.addEventListener('click', () => {
 });
 ui.quit.addEventListener('click', () => {
   audio.blip(0.8);
-  if (!gallery) enc.reset();
+  if (!gallery) enc.startStage(save.stage);
+  fx.clear();
   setState('title');
 });
 ui.pauseBtn.addEventListener('click', () => {
@@ -171,6 +249,7 @@ function update(dt: number, realDt: number): void {
   const playing = state === 'play';
   if (state !== 'pause') enc.update(dt, playing && !gallery, realDt);
   if (playing) {
+    updateHud(realDt);
     saveTimer += realDt;
     if (saveTimer >= 10) {
       saveTimer = 0;
@@ -192,12 +271,15 @@ function update(dt: number, realDt: number): void {
     if (!hero.busy) hero.play(debugAnim);
   }
   hero.update(state === 'pause' ? 0 : dt);
+  fx.update(state === 'pause' ? 0 : realDt);
   // Écran titre en paysage : le héros se décale à droite, à côté du titre.
   const titleShift = state === 'title' && window.innerWidth > 600 ? -4.6 : 0;
   stage.update(realDt, gallery ? enc.heroX + 3.2 : enc.heroX + titleShift);
 }
 
 syncMute();
+syncAdvance();
+if (gallery) enc.gallery();
 setState('title');
 stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : gallery ? 3.2 : 0), true);
 

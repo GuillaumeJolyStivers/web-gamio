@@ -1,0 +1,674 @@
+// Combat automatique : Gaspard joue sa chaîne de combo en boucle, les ennemis
+// suivent leur rôle, vagues de stage (10, caïd à la 10e), échec → repli d'un stage
+// et mode farm. Rien n'est piloté par le joueur pendant le combat : il construit.
+
+import type { Scene } from '@babylonjs/core/scene';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Hero, CUT_OF } from '../render/hero';
+import { EnemyView } from '../render/enemy';
+import { Pieces } from '../render/pieces';
+import { Shape, vertexColorMaterial } from '../render/lowpoly';
+import type { Stage } from '../render/stage';
+import { FLOOR_Z_MAX, FLOOR_Z_MIN } from '../render/stage';
+import type { EnemyDef } from '../content/types';
+import type { Fx } from '../ui/fx';
+import { DEFAULT_CHAIN, MOVES, synergyFor, type AttackMove, type MoveDef } from './moves';
+import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyHpMul, familyOf, waveRoles, type Family } from './waves';
+import { LINES, pick } from './lines';
+
+export interface HeroStats {
+  maxHp: number;
+  atk: number;
+  /** Vitesse des coups. */
+  rate: number;
+  crit: number;
+  critMul: number;
+  /** Régénération en combat (fraction des PV max par seconde). */
+  regen: number;
+}
+
+export const BASE_STATS: HeroStats = { maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 0.006 };
+
+type Burrow = 'none' | 'down' | 'under' | 'up';
+
+interface Enemy {
+  id: number;
+  view: EnemyView;
+  def: EnemyDef;
+  x: number;
+  z: number;
+  hp: number;
+  maxHp: number;
+  dmg: number;
+  cd: number;
+  kb: number;
+  phase: 1 | 2;
+  burrow: Burrow;
+  burrowT: number;
+  burrowCd: number;
+  sink: number;
+}
+
+interface Shot {
+  mesh: Mesh;
+  pos: Vector3;
+  vel: Vector3;
+  life: number;
+  dmg: number;
+}
+
+export interface CombatEvents {
+  onWave?: (stage: number, wave: number, family: Family, boss: EnemyDef | null) => void;
+  onStageClear?: (stage: number) => void;
+  onFailure?: (stage: number, back: number) => void;
+  onKill?: (def: EnemyDef, stage: number) => void;
+  onAutoAdvance?: (on: boolean) => void;
+}
+
+const HERO_Z = -0.4;
+const MELEE_TOKENS = 3;
+
+export class Combat {
+  heroX = 0;
+  heroZ = HERO_Z;
+  stage = 1;
+  wave = 1;
+  autoAdvance = true;
+  stats: HeroStats = { ...BASE_STATS };
+  heroHp = BASE_STATS.maxHp;
+  chain: AttackMove[] = [...DEFAULT_CHAIN];
+  events: CombatEvents = {};
+
+  private enemies: Enemy[] = [];
+  private shots: Shot[] = [];
+  private pieces: Pieces;
+  private shotTpl = new Map<string, Mesh>();
+  private shotMat;
+  private nextId = 1;
+  private hitStop = 0;
+  private time = 0;
+  private chainI = 0;
+  private prevMove: AttackMove | null = null;
+  private prevT = -10;
+  private spawnIn = 1.2;
+  private ko = 0;
+  private bossIntro = false;
+  private family: Family;
+
+  constructor(
+    private scene: Scene,
+    private hero: Hero,
+    private stageView: Stage,
+    private fx: Fx,
+  ) {
+    this.pieces = new Pieces(scene, vertexColorMaterial(scene, 'pieces'));
+    this.shotMat = vertexColorMaterial(scene, 'shots');
+    this.family = familyOf(1);
+  }
+
+  get timeScale(): number {
+    return this.hitStop > 0 ? 0.05 : 1;
+  }
+
+  get boss(): Enemy | null {
+    return this.enemies.find((e) => e.def.role === 'caid') ?? null;
+  }
+
+  get bossRatio(): number {
+    const b = this.boss;
+    return b ? b.hp / b.maxHp : 0;
+  }
+
+  get isKo(): boolean {
+    return this.ko > 0;
+  }
+
+  /** Démarre (ou redémarre) un stage à la vague 1. */
+  startStage(stage: number): void {
+    this.clearField();
+    this.stage = Math.max(1, stage);
+    this.family = familyOf(this.stage);
+    this.wave = 1;
+    this.heroHp = this.stats.maxHp;
+    this.spawnIn = 1.2;
+    this.chainI = 0;
+    this.prevMove = null;
+    this.hero.rate = this.stats.rate;
+  }
+
+  setAutoAdvance(on: boolean): void {
+    this.autoAdvance = on;
+    this.events.onAutoAdvance?.(on);
+  }
+
+  private clearField(): void {
+    for (const e of this.enemies) e.view.dispose();
+    this.enemies = [];
+    for (const s of this.shots) s.mesh.dispose();
+    this.shots = [];
+    this.bossIntro = false;
+  }
+
+  /** Galerie : bestiaire aligné, immobile (captures). */
+  gallery(): void {
+    const r = this.family.roster;
+    let x = this.heroX + 1.6;
+    for (const def of [r.sbire, r.rapide, r.tireur, r.costaud, r.soutien, r.caid]) {
+      const e = this.makeEnemy(def, 0, 0);
+      x += def.radius + 0.35;
+      e.x = x;
+      e.z = 0.2;
+      x += def.radius + 0.35;
+      e.view.root.rotation.y = Math.PI - 0.7;
+      e.cd = 1e9;
+      this.enemies.push(e);
+    }
+  }
+
+  private makeEnemy(def: EnemyDef, x: number, z: number): Enemy {
+    const view = new EnemyView(this.scene, def);
+    // Le caïd n'a pas le bonus de vague : sa difficulté vient du stage seul.
+    const maxHp = Math.round(def.hp * HP_UNIT * enemyHpMul(this.stage, def.role === 'caid' ? 1 : this.wave));
+    return {
+      id: this.nextId++, view, def, x, z, hp: maxHp, maxHp,
+      dmg: ROLE_DMG[def.role] * enemyDmgMul(this.stage),
+      cd: 1 + Math.random(), kb: 0, phase: 1,
+      burrow: 'none', burrowT: 0, burrowCd: 0, sink: 0,
+    };
+  }
+
+  private spawnWave(): void {
+    const roles = waveRoles(this.wave);
+    const boss = roles.includes('caid') ? this.family.roster.caid : null;
+    this.events.onWave?.(this.stage, this.wave, this.family, boss);
+    roles.forEach((role, i) => {
+      const def = this.family.roster[role];
+      const z = Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.3, HERO_Z + (Math.random() - 0.5) * 3));
+      const e = this.makeEnemy(def, this.heroX + 10.5 + i * 1.2 + (role === 'caid' ? 1.6 : 0), z);
+      this.enemies.push(e);
+    });
+    if (boss) this.bossIntro = true;
+  }
+
+  // ---------------------------------------------------------------------------
+
+  /** `dt` est ralenti par le gel d'impact ; `realDt` décompte ce gel. */
+  update(dt: number, playing: boolean, realDt: number): void {
+    if (this.hitStop > 0) this.hitStop -= realDt;
+    this.time += dt;
+    this.pieces.update(dt);
+    if (!playing) {
+      for (const e of this.enemies) {
+        e.view.moving = 0;
+        this.place(e);
+        e.view.update(dt);
+      }
+      this.fx.endBars();
+      return;
+    }
+    this.updateShots(dt);
+
+    if (this.ko > 0) {
+      this.ko -= dt;
+      for (const e of this.enemies) {
+        e.view.moving = 0;
+        this.place(e);
+        e.view.update(dt);
+      }
+      if (this.ko <= 0) this.recover();
+      this.fx.endBars();
+      return;
+    }
+
+    this.updateHero(dt);
+    for (const e of [...this.enemies]) this.updateEnemy(e, dt);
+    this.separate();
+    for (const e of this.enemies) {
+      const s = e.def.scale ?? 1;
+      const head = new Vector3(e.x, (e.def.legLen + 1.15) * s + (e.def.role === 'caid' ? 1.2 : e.def.role === 'costaud' ? 0.6 : 0), e.z);
+      this.fx.bar(e, head, e.burrow === 'none' ? e.hp / e.maxHp : 1, this.shielded(e) ? 'shield' : 'enemy');
+    }
+    this.fx.endBars();
+  }
+
+  private updateHero(dt: number): void {
+    const hero = this.hero;
+    const st = this.stats;
+    const targets = this.enemies.filter((e) => e.burrow === 'none');
+
+    // Régénération : forte entre les vagues, faible en combat.
+    const regen = this.enemies.length === 0 ? 0.1 : st.regen;
+    this.heroHp = Math.min(st.maxHp, this.heroHp + st.maxHp * regen * dt);
+
+    let target: Enemy | null = null;
+    let best = Infinity;
+    for (const e of targets) {
+      const dx = e.x - this.heroX;
+      if (dx < -1.2) continue;
+      const d = Math.abs(dx) + Math.abs(e.z - this.heroZ) * 0.6;
+      if (d < best) {
+        best = d;
+        target = e;
+      }
+    }
+    const move = MOVES[this.chain[this.chainI % this.chain.length]];
+    const gap = target ? target.x - target.def.radius - this.heroX : Infinity;
+    const engaged = target !== null && gap < move.reach - 0.25 && Math.abs(target.z - this.heroZ) < move.width + target.def.radius * 0.5;
+    const near = this.enemies.length > 0 && (target ? gap < 8 : true);
+
+    if (this.bossIntro && target && gap < 7 && !hero.busy) {
+      // Avant le caïd : il resserre son bandana. Le seul moment sérieux.
+      this.bossIntro = false;
+      hero.play('bandana');
+      this.say(pick([...this.family.bossLines, ...LINES.bossStart]));
+    }
+    const intro = hero.currentAction === 'bandana';
+
+    hero.combat += ((near ? 1 : 0) - hero.combat) * Math.min(1, dt * 5);
+    let walking = false;
+    if (!intro && !engaged && !(hero.busy && hero.currentAction !== 'shrug')) {
+      if (target) {
+        // Va au contact : avance et s'aligne en profondeur.
+        if (gap > move.reach - 0.5) {
+          this.heroX += 2.2 * dt;
+          walking = true;
+        }
+        const dz = target.z - this.heroZ;
+        this.heroZ += Math.sign(dz) * Math.min(Math.abs(dz), 1.6 * dt);
+        if (Math.abs(dz) > 0.1) walking = true;
+      } else if (this.enemies.length === 0) {
+        this.heroX += 2.4 * dt;
+        this.heroZ += (HERO_Z - this.heroZ) * Math.min(1, dt);
+        walking = true;
+      }
+    }
+    hero.walk += ((walking ? 1 : 0) - hero.walk) * Math.min(1, dt * 8);
+
+    if (engaged && target && !hero.busy) {
+      this.chainI++;
+      hero.rate = st.rate;
+      hero.play(move.id, () => this.strike(move));
+    }
+
+    // Vague nettoyée : la suivante arrive.
+    if (this.enemies.length === 0) {
+      this.spawnIn -= dt;
+      if (this.spawnIn <= 0) {
+        this.spawnIn = 1.4;
+        this.spawnWave();
+      }
+    }
+  }
+
+  /** Le soutien protège les alliés proches (dégâts réduits). */
+  private shielded(e: Enemy): boolean {
+    return this.enemies.some((o) => o !== e && o.def.role === 'soutien' && o.burrow === 'none' && Math.hypot(o.x - e.x, o.z - e.z) < 2.4);
+  }
+
+  private strike(move: MoveDef): void {
+    const syn = this.time - this.prevT < 2.5 ? synergyFor(this.prevMove, move.id) : null;
+    this.prevMove = move.id;
+    this.prevT = this.time;
+    if (move.dash) this.heroX += move.dash;
+    const hx = this.heroX;
+    const hz = this.heroZ;
+    const hits = this.enemies
+      .filter((e) => {
+        if (e.burrow !== 'none') return false;
+        const dx = e.x - e.def.radius - hx;
+        return dx > -0.7 && dx < move.reach && Math.abs(e.z - hz) < move.width + e.def.radius * 0.5;
+      })
+      .sort((a, b) => a.x - b.x)
+      .slice(0, move.targets);
+    if (!hits.length) return;
+    if (syn) this.fx.combo(`${syn.name} ×${syn.mult}`);
+
+    let killed = false;
+    for (const e of hits) {
+      const s = e.def.scale ?? 1;
+      const at = new Vector3(e.x - e.def.radius * 0.4, e.view.centerY() + 0.5 * s, e.z);
+      // Le rapide esquive ce qui n'est pas rapide.
+      if (e.def.role === 'rapide' && !move.tags.includes('rapide') && Math.random() < 0.3) {
+        this.fx.number(at, 'Esquive', 'miss');
+        e.kb += 0.8;
+        continue;
+      }
+      let dmg = this.stats.atk * move.dmg * (syn?.mult ?? 1);
+      const crit = syn?.crit || Math.random() < this.stats.crit;
+      if (crit) dmg *= this.stats.critMul;
+      let kind: 'dmg' | 'crit' | 'guard' = crit ? 'crit' : 'dmg';
+      // Les gros gabarits encaissent : seuls les coups lourds brisent leur garde.
+      if ((e.def.role === 'costaud' || e.def.role === 'caid') && !move.tags.includes('lourd')) {
+        dmg *= e.def.role === 'caid' ? 0.75 : 0.6;
+        if (!crit) kind = 'guard';
+      }
+      if (this.shielded(e)) dmg *= 0.7;
+      dmg = Math.max(1, Math.round(dmg));
+      e.hp -= dmg;
+      this.fx.number(at, fmt(dmg), kind);
+      const boss = e.def.role === 'caid';
+      e.kb += boss ? move.kb * 0.15 : e.def.role === 'costaud' ? move.kb * 0.5 : move.kb;
+      if (e.hp <= 0) {
+        killed = true;
+        this.kill(e, CUT_OF[move.id]);
+      } else {
+        e.view.hurt();
+        this.pieces.splash(e.def.juice, new Vector3(e.x - e.def.radius * 0.6, e.view.centerY(), e.z), 1, boss ? 2 : 1);
+        if (boss && e.phase === 1 && e.hp < e.maxHp / 2) this.enterPhase2(e);
+      }
+    }
+    this.hitStop = killed ? 0.09 : move.tags.includes('lourd') ? 0.06 : 0.04;
+    this.stageView.shake(killed ? 0.16 : 0.07);
+  }
+
+  private kill(e: Enemy, cut: 'tranches' | 'julienne' | 'des'): void {
+    const boss = e.def.role === 'caid';
+    this.pieces.burst(e.def, cut, new Vector3(e.x, e.view.centerY(), e.z), 1, boss ? 2.2 : e.def.role === 'costaud' ? 1.4 : 1);
+    e.view.dispose();
+    this.enemies.splice(this.enemies.indexOf(e), 1);
+    this.events.onKill?.(e.def, this.stage);
+    if (boss) {
+      this.stageView.shake(0.5);
+      this.hitStop = 0.25;
+      // Les sbires restants n'y survivent pas : découpés dans la foulée.
+      for (const o of [...this.enemies]) {
+        this.pieces.burst(o.def, 'des', new Vector3(o.x, o.view.centerY(), o.z), 1, 1);
+        o.view.dispose();
+        this.events.onKill?.(o.def, this.stage);
+      }
+      this.enemies = [];
+    }
+    if (this.enemies.length === 0) this.waveCleared(boss);
+    else if (!boss && Math.random() < 0.05) this.say(pick(LINES.kill), 1.8);
+  }
+
+  private waveCleared(boss: boolean): void {
+    if (boss) {
+      const done = this.stage;
+      this.events.onStageClear?.(done);
+      this.say(pick(LINES.stageClear));
+      this.stage++;
+      this.family = familyOf(this.stage);
+      this.wave = 1;
+      this.heroHp = this.stats.maxHp;
+      this.spawnIn = 3;
+      return;
+    }
+    setTimeout(() => {
+      if (!this.hero.busy && this.enemies.length === 0 && this.ko <= 0) this.hero.play('shrug');
+    }, 450);
+    if (this.wave >= WAVES_PER_STAGE - 1 && !this.autoAdvance) {
+      this.wave = 1; // farm : on boucle sur le stage sans affronter le caïd
+    } else {
+      this.wave++;
+    }
+    this.spawnIn = 1.4;
+  }
+
+  // --- Échec : KO, repli d'un stage, mode farm --------------------------------
+
+  private heroDamage(dmg: number, shake = 0.06, push = 0): void {
+    if (this.ko > 0) return;
+    const d = Math.max(1, Math.round(dmg));
+    this.heroHp -= d;
+    this.fx.number(new Vector3(this.heroX, 2.1, this.heroZ), `-${fmt(d)}`, 'hurt');
+    this.hero.hurtFlash();
+    this.stageView.shake(shake);
+    if (push) this.heroX -= push;
+    if (this.heroHp <= 0) {
+      this.heroHp = 0;
+      this.ko = 2.8;
+      this.hero.play('ko');
+      this.stageView.shake(0.4);
+      this.say(pick(LINES.failure), 2.6);
+    } else if (!this.hero.busy) {
+      this.hero.play('hit');
+    }
+  }
+
+  private recover(): void {
+    const from = this.stage;
+    const back = Math.max(1, this.stage - 1);
+    this.events.onFailure?.(from, back);
+    this.setAutoAdvance(false);
+    this.hero.stop();
+    this.startStage(back);
+    this.hero.play('shrug');
+    if (back !== from) setTimeout(() => this.say(pick(LINES.farm), 2.4), 1200);
+  }
+
+  // --- Ennemis ----------------------------------------------------------------
+
+  private place(e: Enemy): void {
+    const s = e.def.scale ?? 1;
+    e.view.root.position.set(e.x, -e.sink * (e.def.legLen + 2.6) * s, e.z);
+  }
+
+  private updateEnemy(e: Enemy, dt: number): void {
+    const d = e.def;
+    const v = e.view;
+    e.cd -= dt;
+
+    if (e.burrow !== 'none') {
+      this.updateBurrow(e, dt);
+      this.place(e);
+      v.update(dt);
+      return;
+    }
+    if (e.phase === 2 && this.family.phase2 === 'burrow') {
+      e.burrowCd -= dt;
+      if (e.burrowCd <= 0 && !v.busy) {
+        e.burrow = 'down';
+        e.burrowT = 0;
+      }
+    }
+
+    // Jetons de mêlée : seuls les plus proches engagent, les autres tournent autour.
+    const melee = d.role === 'sbire' || d.role === 'rapide' || d.role === 'costaud' || d.role === 'caid';
+    let wantX = this.heroX + d.reach + d.radius;
+    let wantZ = this.heroZ;
+    if (melee) {
+      const order = this.enemies
+        .filter((o) => o.burrow === 'none' && ['sbire', 'rapide', 'costaud', 'caid'].includes(o.def.role))
+        .sort((a, b) => a.x - b.x);
+      const rank = order.indexOf(e);
+      if (rank >= MELEE_TOKENS) wantX += 1.8 + (rank - MELEE_TOKENS) * 0.6;
+      wantZ = this.heroZ + (rank % 2 === 0 ? 1 : -1) * Math.ceil(rank / 2) * 0.6;
+      if (d.role === 'rapide' && e.cd > d.cooldown * 0.5) wantX += 1.4; // entre, frappe, ressort
+    } else if (d.role === 'tireur') {
+      wantZ = e.z;
+    } else if (d.role === 'soutien') {
+      const front = this.enemies.filter((o) => o !== e && o.def.role !== 'soutien').sort((a, b) => a.x - b.x)[0];
+      if (front) {
+        wantX = front.x + front.def.radius + 1.0;
+        wantZ = front.z;
+      }
+    }
+    wantZ = Math.max(FLOOR_Z_MIN + d.radius * 0.5, Math.min(FLOOR_Z_MAX - d.radius * 0.5, wantZ));
+
+    if (e.kb > 0) {
+      const k = Math.min(e.kb, dt * 7);
+      e.x += k;
+      e.kb -= k;
+    }
+    let dx = wantX - e.x;
+    const dz = wantZ - e.z;
+    // Au contact, la mêlée ne recule pas devant Gaspard (sauf le rapide, qui harcèle).
+    const engagedMelee = melee && d.role !== 'rapide' && e.x - d.radius - this.heroX < d.reach + 0.7;
+    if (engagedMelee && dx > 0) dx = 0;
+    const dist = Math.hypot(dx, dz);
+    if (!v.attacking && e.kb <= 0 && dist > 0.12) {
+      const sp = d.speed * Math.min(1, dist + 0.3);
+      e.x += (dx / dist) * sp * dt;
+      e.z += (dz / dist) * sp * dt;
+      v.moving = Math.min(1, sp / Math.max(0.5, d.speed));
+    } else {
+      v.moving = 0;
+    }
+
+    const inPlace = Math.abs(e.x - wantX) < 0.6 && e.x - this.heroX < 14;
+    const tokenOk = !melee || e.x - d.radius - this.heroX < d.reach + 0.7;
+    if (e.cd <= 0 && inPlace && tokenOk && !v.busy) {
+      e.cd = d.cooldown * (0.8 + Math.random() * 0.4);
+      v.attack(() => this.enemyStrike(e));
+    }
+    this.place(e);
+    v.update(dt);
+  }
+
+  private enemyStrike(e: Enemy): void {
+    const d = e.def;
+    if (d.role === 'tireur') {
+      this.fire(e);
+      return;
+    }
+    if (d.role === 'soutien') {
+      // Soigne les alliés proches.
+      for (const o of this.enemies) {
+        if (o.hp >= o.maxHp || Math.hypot(o.x - e.x, o.z - e.z) > 3) continue;
+        const heal = Math.round(o.maxHp * 0.15);
+        o.hp = Math.min(o.maxHp, o.hp + heal);
+        const s = o.def.scale ?? 1;
+        this.fx.number(new Vector3(o.x, o.view.centerY() + 0.6 * s, o.z), `+${fmt(heal)}`, 'heal');
+      }
+      return;
+    }
+    const gap = e.x - d.radius - this.heroX;
+    if (gap < d.reach + 0.6 && Math.abs(e.z - this.heroZ) < 1 + d.radius * 0.5) {
+      const heavy = d.role === 'caid' || d.role === 'costaud';
+      this.heroDamage(e.dmg, d.role === 'caid' ? 0.35 : heavy ? 0.2 : 0.06, heavy ? 0.5 : 0);
+    }
+  }
+
+  // --- Caïd, phase 2 : il s'enterre et ressurgit sous Gaspard ------------------
+
+  private enterPhase2(e: Enemy): void {
+    e.phase = 2;
+    e.burrowCd = 0.6;
+    this.fx.combo(`${e.def.name} s'énerve !`);
+    this.stageView.shake(0.3);
+  }
+
+  private updateBurrow(e: Enemy, dt: number): void {
+    e.burrowT += dt;
+    e.view.moving = 0;
+    const dirt = '#6b4a2b';
+    if (e.burrow === 'down') {
+      e.sink = Math.min(1, e.burrowT / 0.7);
+      if (Math.random() < 0.4) this.pieces.splash(dirt, new Vector3(e.x, 0.2, e.z), Math.random() < 0.5 ? 1 : -1, 1.5, 2);
+      if (e.sink >= 1) {
+        e.burrow = 'under';
+        e.burrowT = 0;
+      }
+    } else if (e.burrow === 'under') {
+      // Une bosse de terre file sous le carrelage vers Gaspard.
+      const tx = this.heroX + 0.8;
+      e.x += Math.sign(tx - e.x) * Math.min(Math.abs(tx - e.x), 5 * dt);
+      e.z += (this.heroZ - e.z) * Math.min(1, dt * 3);
+      if (Math.random() < 0.5) this.pieces.splash(dirt, new Vector3(e.x, 0.05, e.z), 1, 1, 1);
+      if (e.burrowT > 1.3) {
+        e.burrow = 'up';
+        e.burrowT = 0;
+        this.stageView.shake(0.45);
+        this.pieces.splash(dirt, new Vector3(e.x, 0.3, e.z), -1, 2.5, 14);
+        if (Math.abs(e.x - this.heroX) < 1.8 && Math.abs(e.z - this.heroZ) < 1.4) this.heroDamage(e.dmg * 1.5, 0.5, 1.2);
+      }
+    } else if (e.burrow === 'up') {
+      e.sink = Math.max(0, 1 - e.burrowT / 0.35);
+      if (e.sink <= 0) {
+        e.burrow = 'none';
+        e.burrowCd = 7;
+        e.kb += 1.5; // il reprend ses distances
+      }
+    }
+  }
+
+  // --- Projectiles --------------------------------------------------------------
+
+  private fire(e: Enemy): void {
+    const d = e.def;
+    if (!d.projectile) return;
+    let tpl = this.shotTpl.get(d.id);
+    if (!tpl) {
+      const s = new Shape();
+      d.projectile(s);
+      tpl = s.mesh(`shot-${d.id}`, this.scene, this.shotMat);
+      tpl.setEnabled(false);
+      this.shotTpl.set(d.id, tpl);
+    }
+    const mesh = tpl.clone('shot', null, true) as Mesh;
+    mesh.setEnabled(true);
+    const from = new Vector3(e.x - 0.3, d.legLen + d.shoulder[1] + 0.2, e.z);
+    const to = new Vector3(this.heroX + 0.1, 1.3, this.heroZ);
+    const T = 0.7;
+    const vel = new Vector3((to.x - from.x) / T, (to.y - from.y) / T + 0.5 * 9 * T, (to.z - from.z) / T);
+    mesh.position.copyFrom(from);
+    this.shots.push({ mesh, pos: from, vel, life: T, dmg: e.dmg });
+  }
+
+  private updateShots(dt: number): void {
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i];
+      s.life -= dt;
+      s.vel.y -= 9 * dt;
+      s.pos.addInPlace(s.vel.scale(dt));
+      s.mesh.position.copyFrom(s.pos);
+      s.mesh.rotation.z += dt * 18;
+      s.mesh.rotation.x += dt * 7;
+      if (s.life <= 0) {
+        s.mesh.dispose();
+        this.shots.splice(i, 1);
+        if (Math.abs(s.pos.x - this.heroX) < 1.2) this.heroDamage(s.dmg, 0.04);
+      }
+    }
+  }
+
+  /** Empêche les ennemis de s'empiler. */
+  private separate(): void {
+    const es = this.enemies;
+    for (let i = 0; i < es.length; i++) {
+      for (let j = i + 1; j < es.length; j++) {
+        const a = es[i];
+        const b = es[j];
+        if (a.burrow !== 'none' || b.burrow !== 'none') continue;
+        const min = (a.def.radius + b.def.radius) * 0.9;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const d = Math.hypot(dx, dz);
+        if (d < min && d > 1e-4) {
+          const push = (min - d) / 2;
+          a.x -= (dx / d) * push;
+          a.z -= (dz / d) * push;
+          b.x += (dx / d) * push;
+          b.z += (dz / d) * push;
+        } else if (d <= 1e-4) {
+          b.z += 0.05;
+        }
+      }
+    }
+  }
+
+  private say(text: string, dur = 3.2): void {
+    this.fx.say(text, () => new Vector3(this.heroX + 0.1, 2.45, this.heroZ), dur);
+  }
+}
+
+/** Notation compacte des grands nombres (1.2K, 3.4M, puis aa, ab…). */
+export function fmt(n: number): string {
+  if (n < 1000) return String(Math.round(n));
+  const units = ['K', 'M', 'B', 'T'];
+  let u = -1;
+  let v = n;
+  while (v >= 1000 && u < 200) {
+    v /= 1000;
+    u++;
+  }
+  let suffix: string;
+  if (u < units.length) suffix = units[u];
+  else {
+    const k = u - units.length;
+    suffix = String.fromCharCode(97 + Math.floor(k / 26)) + String.fromCharCode(97 + (k % 26));
+  }
+  return `${v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)}${suffix}`;
+}

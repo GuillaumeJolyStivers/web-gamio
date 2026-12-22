@@ -70,11 +70,10 @@ d'un boss.
    cicatrice) et la famille **Racines** au complet (carotte, radis, panais, betterave,
    céleri-rave, caïd Big Ruta), modèles en code à couleurs par sommet, rig générique
    par rôle, animations procédurales (marche, taillade, recul, KO, attitudes de repos),
-   découpe en morceaux selon la matière. Une démo de combat provisoire
-   (`src/game/encounter.ts`) fait tourner tout ça ; elle sera remplacée à l'étape 3.
-   Paramètres de debug : `?galerie` (bestiaire aligné), `?vague=6` (Big Ruta),
-   `?anim=taille|eclair|pied|epaule|hit|shrug|bandana|wipe`.
-3. **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
+   découpe en morceaux selon la matière.
+   Paramètres de debug : `?galerie` (bestiaire aligné), `?stage=N`, `?vague=10` (caïd),
+   `?anim=taille|eclair|pied|epaule|hit|shrug|bandana|wipe|ko`.
+3. ✅ **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
    chaîne de combo jouée en boucle, synergies, vagues, stages de 10 vagues, boss, retour
    au stage précédent en cas d'échec.
 4. **Économie** : pièces, améliorations, gros nombres, sauvegarde auto + gains hors ligne
@@ -88,6 +87,24 @@ d'un boss.
    Suprême à la Passe ; décor par poste ; courbe d'équilibrage sur plusieurs jours.
 9. **Finition** : juice, audio WebAudio + mute, manette, mobile, perfs, `thumb.png`,
    QA Playwright, `hidden` retiré.
+
+## Règles de combat (étape 3)
+
+- **Coups** (`src/game/moves.ts`) : taillade en arc (lourd, multi-cibles), coupe éclair
+  (rapide, 2 cibles), coup de pied (corps, projection), coup d'épaule (corps, charge).
+- **Chaîne de départ** : pied → taillade → éclair, jouée en boucle.
+- **Synergies** (coup précédent → coup suivant) : projection → lourd « Écrasé au sol » ×1,6 ;
+  charge → rapide « Ouverture » ×1,4 + critique ; rapide → rapide « Ciseaux » ×1,3 ;
+  lourd → corps « Retour de manche » ×1,25.
+- **Rôles** : le costaud et le caïd encaissent (seuls les coups lourds brisent leur garde),
+  le rapide esquive 30 % des coups non rapides, le tireur reste à distance, le soutien
+  soigne (15 %) et protège ses voisins (−30 % de dégâts, barre bleue). 3 ennemis au
+  contact au maximum, les autres tournent autour.
+- **Caïd** en 2 phases ; Big Ruta : à 50 % il s'enterre et ressurgit sous Gaspard.
+- **Échec** : KO, réplique, repli d'un stage et passage en mode farm (le stage boucle sans
+  caïd). Le bouton Avancer / Farmer bascule le mode.
+- **Difficulté** : PV ×1,55 et dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se
+  gagne aux stats de départ ; la suite demandera les améliorations (étape 4).
 
 ## Après la V1
 

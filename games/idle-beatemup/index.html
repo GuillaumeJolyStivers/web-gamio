@@ -25,13 +25,30 @@
     </button>
   </div>
 
+  <div id="fx" class="fx" aria-hidden="true"></div>
+
   <div id="hud" class="hud" hidden>
-    <div class="ticket">
-      <span id="hudZone">Poste légumes</span>
-      <b id="hudStage">Stage 1-1</b>
-      <span id="hudWave">Vague 1 / 10</span>
+    <div class="hud-top">
+      <div class="left-col">
+        <div class="ticket">
+          <span id="hudZone">Poste légumes</span>
+          <b id="hudStage">Stage 1-1</b>
+          <span id="hudWave">Vague 1 / 10</span>
+        </div>
+        <button id="advanceBtn" class="chip" type="button" aria-pressed="true">▶ Avancer</button>
+      </div>
+      <div class="purse"><span>Pièces</span><b id="hudCoins">0</b></div>
     </div>
-    <div class="purse"><span>Pièces</span><b id="hudCoins">0</b></div>
+    <div id="bossBar" class="bossbar" hidden>
+      <span id="bossName"></span>
+      <div class="bar"><i id="bossFill"></i></div>
+    </div>
+    <div class="heropanel">
+      <span>Gaspard</span>
+      <div class="bar"><i id="heroHpFill"></i></div>
+      <b id="heroHpText"></b>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
   </div>
 
   <section id="title" class="overlay title" aria-labelledby="titleName">

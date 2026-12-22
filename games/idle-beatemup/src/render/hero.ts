@@ -43,7 +43,7 @@ type K =
   | 'gx' | 'gy' | 'gz' | 'gRx' | 'gRy' | 'gRz'
   | 'two' | 'lx' | 'ly' | 'lz' | 'lIK' | 'lSh' | 'lElb';
 
-export type HeroAction = 'taille' | 'eclair' | 'pied' | 'epaule' | 'hit' | 'shrug' | 'bandana' | 'wipe';
+export type HeroAction = 'taille' | 'eclair' | 'pied' | 'epaule' | 'hit' | 'shrug' | 'bandana' | 'wipe' | 'ko';
 
 /** Coupe produite par chaque coup (forme des morceaux de l'ennemi vaincu). */
 export const CUT_OF: Record<string, 'tranches' | 'julienne' | 'des'> = {
@@ -78,6 +78,8 @@ interface ActionDef {
   hitAt?: number;
   /** Repart de la garde (combat) ou du repos. */
   from: 'guard' | 'rest';
+  /** Reste figé sur la dernière pose jusqu'au prochain `play` ou `stop`. */
+  hold?: boolean;
 }
 
 const ACTIONS: Record<HeroAction, ActionDef> = {
@@ -123,6 +125,16 @@ const ACTIONS: Record<HeroAction, ActionDef> = {
       { t: 0.45, ease: 'in', p: { rootX: 0.6, twist: -0.75, lean: 0.4, hipsY: 0.88, hipL: 0.7, kneeL: -0.5, hipR: -0.6, kneeR: -0.1, gx: 0.2, gy: 0.35 } },
       { t: 0.65, ease: 'hold', p: { rootX: 0.6, twist: -0.75, lean: 0.4, hipsY: 0.88, hipL: 0.7, kneeL: -0.5, hipR: -0.6, kneeR: -0.1, gx: 0.2, gy: 0.35 } },
       { t: 1, ease: 'io', p: {} },
+    ],
+  },
+  // KO : il tombe à la renverse et reste au sol.
+  ko: {
+    dur: 1.1, from: 'guard', hold: true,
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.25, ease: 'out', p: { rootX: -0.3, lean: -0.4, headP: -0.4, hipsY: 0.85, gy: 0.8, gx: 0.1 } },
+      { t: 0.7, ease: 'in', p: { rootX: -0.7, rootY: -0.62, lean: -1.45, headP: -0.2, hipsY: 0.95, hipL: 1.2, kneeL: -0.6, hipR: 0.9, kneeR: -0.3, gx: 0.5, gy: 0.9, gRz: 1.2, two: 0, lIK: 0, lSh: 2.4 } },
+      { t: 1, ease: 'out', p: { rootX: -0.75, rootY: -0.66, lean: -1.5, headP: -0.1, hipsY: 0.95, hipL: 1.1, kneeL: -0.4, hipR: 0.8, kneeR: -0.2, gx: 0.5, gy: 0.95, gRz: 1.3, two: 0, lIK: 0, lSh: 2.5 } },
     ],
   },
   hit: {
@@ -300,6 +312,8 @@ export class Hero {
   private t = 0;
   /** 0 = repos (couteau sur l'épaule), 1 = garde de combat. */
   combat = 0;
+  /** Vitesse des coups (multiplicateur). */
+  rate = 1;
   /** 0 = immobile, 1 = marche. */
   walk = 0;
   private action: HeroAction | null = null;
@@ -380,6 +394,13 @@ export class Hero {
     return ACTIONS[a].dur;
   }
 
+  /** Interrompt l'action en cours (fin du KO). */
+  stop(): void {
+    this.action = null;
+    this.onHit = null;
+    this.onDone = null;
+  }
+
   hurtFlash(): void {
     this.flash = 1;
   }
@@ -412,16 +433,18 @@ export class Hero {
     let wAct = 0;
     if (this.action) {
       const def = ACTIONS[this.action];
-      this.actionT += dt / def.dur;
+      this.actionT += (dt * (def.hitAt !== undefined ? this.rate : 1)) / def.dur;
       const at = Math.min(1, this.actionT);
       sampleKeys(RESOLVED[this.action], at, this.act);
-      wAct = Math.min(1, at / 0.08, (1 - at) / 0.1 + 0.0001);
+      wAct = def.hold ? Math.min(1, at / 0.08) : Math.min(1, at / 0.08, (1 - at) / 0.1 + 0.0001);
       wAct = Math.max(0, Math.min(1, wAct));
       if (def.hitAt !== undefined && !this.hitFired && at >= def.hitAt) {
         this.hitFired = true;
         this.onHit?.();
       }
-      if (this.actionT >= 1) {
+      if (this.actionT >= 1 && def.hold) {
+        this.actionT = 1;
+      } else if (this.actionT >= 1) {
         const done = this.onDone;
         this.action = null;
         this.onDone = null;

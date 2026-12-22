@@ -11,13 +11,16 @@ export interface SaveData {
   /** Stage le plus avancé jamais atteint (le « meilleur score » d'un idle). */
   bestStage: number;
   prestiges: number;
+  /** Stage en cours et mode d'avancée (farm si false). */
+  stage: number;
+  autoAdvance: boolean;
   muted: boolean;
   /** Horodatage de la dernière sauvegarde (ms), pour les gains hors ligne. */
   lastSeen: number;
 }
 
 export function defaultSave(): SaveData {
-  return { v: SAVE_VERSION, bestStage: 0, prestiges: 0, muted: true, lastSeen: Date.now() };
+  return { v: SAVE_VERSION, bestStage: 0, prestiges: 0, stage: 1, autoAdvance: true, muted: true, lastSeen: Date.now() };
 }
 
 function storage(): Storage | null {

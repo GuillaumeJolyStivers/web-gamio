@@ -163,7 +163,7 @@ export const BIG_RUTA: EnemyDef = {
     s.box(0.14, 0.12, 0.14, { color: '#c0392b', pos: [0.24, 0.08, -0.12], shade: 0 });
   },
   skin: '#c79a3c', flesh: '#f2d27a', juice: '#e8c25a', sliceD: 1.0, leaf: '#3d7a2b',
-  hp: 18, speed: 0.9, reach: 2.4, cooldown: 2.4, radius: 1.35, scale: 1.2,
+  hp: 14, speed: 0.9, reach: 2.4, cooldown: 2.4, radius: 1.35, scale: 1.2,
 };
 
 export const RACINES = { CAROTTE, RADIS, PANAIS, BETTERAVE, CELERI, BIG_RUTA };
