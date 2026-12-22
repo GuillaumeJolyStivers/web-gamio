@@ -22,6 +22,12 @@ scripts/build-site.mjs  construit _site/ (hub + jeux + games.json)
   ni au build, ni aux autres jeux. Si un changement commun est nécessaire, le signaler
   au lieu de le faire.
 - Pas de dépendance entre jeux. Ce qui est partagé est copié, pas importé.
+- **La session principale** (celle qui a créé les autres) s'occupe uniquement de la page
+  d'accueil (`hub/`, `scripts/`, `.github/`, `README.md`, conventions) et de la création des
+  sous-sessions de jeu. Une session de jeu **ne lui envoie pas de messages** : pas de
+  `send_message` vers `@parent`, ni pour un compte rendu, ni pour un push. Elle rend compte à
+  l'utilisateur dans sa propre session. Si un changement hors de son dossier est nécessaire,
+  elle le dit à l'utilisateur, qui le transmet.
 
 ## game.json
 
