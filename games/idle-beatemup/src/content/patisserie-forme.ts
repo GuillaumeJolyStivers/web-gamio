@@ -7,6 +7,10 @@
 
 import { cloche, fois, lisse, melange, nappe, puissance, rgb, table, tube, type RGB } from '../render/hero-forme';
 import type { Shape, V3 } from '../render/lowpoly';
+import type { FaceOpts } from './face';
+import { seg as nb } from '../render/matiere';
+
+export { nb };
 
 export { cloche, fois, lisse, melange, nappe, rgb, table, tube, type RGB, type V3 };
 
@@ -100,8 +104,8 @@ export function volume(o: Pick<OptsTour, 'prof' | 'n' | 'relief'>): Volume {
 /** Volume tourné fermé aux deux bouts. */
 export function tour(s: Shape, o: OptsTour): Volume {
   const vol = volume(o);
-  const seg = o.seg ?? 24;
-  const rangs = o.rangs ?? 12;
+  const seg = nb(o.seg ?? 24, 8);
+  const rangs = nb(o.rangs ?? 12, 5);
   const { y0, y1 } = vol;
   const ys = Array.from({ length: rangs }, (_, j) => {
     const u = j / (rangs - 1);
@@ -146,8 +150,8 @@ export interface OptsNappage {
 
 /** Couche coulée sur le dessus d'un volume, jusqu'à un bord à gouttes. */
 export function nappage(s: Shape, vol: Volume, o: OptsNappage): void {
-  const seg = o.seg ?? 30;
-  const rangs = o.rangs ?? 6;
+  const seg = nb(o.seg ?? 30, 16);
+  const rangs = nb(o.rangs ?? 6, 1);
   const e = o.e ?? 0.025;
   const haut = vol.y1;
   const nv = rangs + 3;
@@ -183,7 +187,7 @@ export interface OptsDisque {
 }
 
 export function disque(s: Shape, o: OptsDisque): void {
-  const seg = o.seg ?? 32;
+  const seg = o.seg ?? nb(32, 16);
   const relief = o.relief ?? (() => 1);
   nappe(
     s, seg, o.prof.length,
@@ -205,8 +209,8 @@ export function boule(
   s: Shape, c: V3, r: V3, teinte: (a: number, v: number) => RGB,
   o: { seg?: number; rangs?: number; lustre?: number; relief?: (a: number, v: number) => number } = {},
 ): void {
-  const seg = o.seg ?? 9;
-  const rangs = o.rangs ?? 6;
+  const seg = nb(o.seg ?? 9, 4);
+  const rangs = nb(o.rangs ?? 6, 3);
   nappe(
     s, seg, rangs,
     (i, j) => {
@@ -217,7 +221,7 @@ export function boule(
       const m = o.relief ? o.relief(a, v) : 1;
       return [c[0] + Math.cos(a) * Math.cos(b) * r[0] * m * k, c[1] + Math.sin(b) * r[1], c[2] + Math.sin(a) * Math.cos(b) * r[2] * m * k];
     },
-    (p, i, j) => teinte((i / seg) * TAU, j / (rangs - 1)),
+    (_p, i, j) => teinte((i / seg) * TAU, j / (rangs - 1)),
     { boucle: true, lustre: o.lustre ?? 0.4, dedans: (p) => [c[0], c[1] + (p[1] - c[1]) * 0.6, c[2]] },
   );
 }
@@ -246,37 +250,87 @@ export function plaque(s: Shape, vol: Volume, a: number, y: number, ra: number, 
 
 /** Boudin à section ronde le long d'une courbe, rayon effilé. */
 export function boudin(s: Shape, pts: V3[], r: (t: number) => number, teinte: (t: number, a: number) => RGB, seg = 8, tourSeg = 6, lustre = 0.35): void {
+  seg = nb(seg, 3);
+  tourSeg = nb(tourSeg, 4);
   tube(s, pts, (t) => [r(t), r(t)], seg, tourSeg, (_p, i, j) => teinte(Math.min(1, Math.max(0, (j - 1) / seg)), (i / tourSeg) * TAU), { lustre, plat: [0, 0, 1] });
 }
 
-/** Rosace ou flamme de poche à douille : cône cannelé qui vrille. */
-export function rosace(s: Shape, c: V3, r: number, h: number, teinte: (v: number) => RGB, o: { dents?: number; vrille?: number; seg?: number; rangs?: number; lustre?: number; penche?: V3 } = {}): void {
-  const seg = o.seg ?? 12;
-  const rangs = o.rangs ?? 5;
+/** Rosace ou flamme de poche à douille : cône cannelé qui vrille, le long de `axe`. */
+export function rosace(s: Shape, c: V3, r: number, h: number, teinte: (v: number) => RGB, o: { dents?: number; vrille?: number; seg?: number; rangs?: number; lustre?: number; axe?: V3 } = {}): void {
+  const seg = nb(o.seg ?? 12, 6);
+  const rangs = nb(o.rangs ?? 5, 3);
   const dents = o.dents ?? 6;
   const vrille = o.vrille ?? 2;
-  const pen = o.penche ?? [0, 0, 0];
+  const [ax, ay, az] = o.axe ?? [0, 1, 0];
+  const l = Math.hypot(ax, ay, az);
+  const w: V3 = [ax / l, ay / l, az / l];
+  // Base orthonormée autour de l'axe.
+  const ref: V3 = Math.abs(w[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1];
+  const d = ref[0] * w[0] + ref[1] * w[1] + ref[2] * w[2];
+  let u: V3 = [ref[0] - w[0] * d, ref[1] - w[1] * d, ref[2] - w[2] * d];
+  const lu = Math.hypot(...u);
+  u = [u[0] / lu, u[1] / lu, u[2] / lu];
+  const v3: V3 = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+  const pas = Math.max(2, Math.round(seg / dents));
   nappe(
     s, seg, rangs + 1,
     (i, j) => {
       const v = Math.max(0, j - 1) / (rangs - 1);
       const a = (i / seg) * TAU + v * vrille;
-      const k = j === 0 ? 0 : (1 - v ** 1.6) * (1 + 0.22 * (i % Math.max(2, Math.round(seg / dents)) ? -1 : 1)) * (1 + 0.12 * Math.sin(v * 9));
-      return [c[0] + Math.cos(a) * r * k + pen[0] * v * v, c[1] + h * v + pen[1] * v, c[2] + Math.sin(a) * r * k + pen[2] * v * v];
+      const k = j === 0 ? 0 : r * (1 - v ** 1.6) * (1 + 0.22 * (i % pas ? -1 : 1)) * (1 + 0.12 * Math.sin(v * 9));
+      const cu = Math.cos(a) * k;
+      const cv = Math.sin(a) * k;
+      return [0, 1, 2].map((q) => c[q] + u[q] * cu + v3[q] * cv + w[q] * h * v) as V3;
     },
-    (p, i, j) => fois(teinte(Math.max(0, j - 1) / (rangs - 1)), i % 2 ? 0.86 : 1),
-    { boucle: true, lustre: o.lustre ?? 0.35, dedans: (p) => [c[0], p[1] - h * 0.2, c[2]] },
+    (_p, i, j) => fois(teinte(Math.max(0, j - 1) / (rangs - 1)), i % pas ? 0.87 : 1),
+    {
+      boucle: true,
+      lustre: o.lustre ?? 0.35,
+      dedans: (p) => {
+        const k = (p[0] - c[0]) * w[0] + (p[1] - c[1]) * w[1] + (p[2] - c[2]) * w[2] - h * 0.2;
+        return [c[0] + w[0] * k, c[1] + w[1] * k, c[2] + w[2] * k];
+      },
+    },
   );
+}
+
+/** Flancs faits de couches franches empilées [bas, haut, couleur, relief]. */
+export function couches(
+  s: Shape, vol: Volume, liste: [number, number, string, ((a: number) => number)?][], seg: number,
+  o: { lustre?: number; grain?: number } = {},
+): void {
+  const grainFin = o.grain ?? 0.1;
+  seg = nb(seg, 12);
+  for (const [ya, yb, color, relief] of liste) {
+    const c = rgb(color);
+    const h = yb - ya;
+    const rangs: [number, number][] = [[ya, -0.03], [ya + h * 0.18, 0], [yb - h * 0.18, 0], [yb, -0.03]];
+    nappe(
+      s, seg, rangs.length,
+      (i, j) => {
+        const a = (i / seg) * TAU;
+        return vol.autour(a, rangs[j][0], rangs[j][1] + (relief ? relief(a) : 0));
+      },
+      (p, i, j) => fois(c, (j === 0 ? 0.72 : j === 3 ? 1.12 : 0.98) * (1 + grainFin * bruit(i * 0.7, p[1] * 9, j))),
+      { boucle: true, lustre: o.lustre ?? 0.25, dedans: (p) => [0, p[1], 0] },
+    );
+  }
+}
+
+/** Visage posé devant le point le plus bombé entre sourcils et bouche. */
+export function visage(vol: Volume, y: number, k: number, o: Partial<FaceOpts> = {}): FaceOpts {
+  const x = Math.max(vol.avant(y + 0.09 * k), vol.avant(y), vol.avant(y - 0.17 * k));
+  return { x: x + 0.004, y, spread: 0.076 * k, size: k, brow: 'colere', mouth: 'rictus', surf: (h, z) => vol.avant(h, z) + 0.006, ...o };
 }
 
 // --- Accessoires ---------------------------------------------------------------------
 
-const OR = '#dca52e';
+const OR = '#eab840';
 
 /** Bandeau de tissu noué qui épouse le volume, pans flottants derrière. */
 export function bandeau(s: Shape, vol: Volume, y: number, h: number, color: string): void {
   const c = rgb(color);
-  const seg = 26;
+  const seg = nb(26, 14);
   nappe(
     s, seg, 4,
     (i, j) => {
@@ -284,7 +338,7 @@ export function bandeau(s: Shape, vol: Volume, y: number, h: number, color: stri
       const yy = y + (j / 3 - 0.5) * h + Math.cos(a) * h * 0.18;
       return vol.autour(a, yy, j === 0 || j === 3 ? 0.008 : 0.03);
     },
-    (p, i, j) => fois(c, (j === 1 || j === 2 ? 1.05 : 0.72) * (1 + 0.1 * Math.sin(i * 2.3))),
+    (_p, i, j) => fois(c, (j === 1 || j === 2 ? 1.05 : 0.72) * (1 + 0.1 * Math.sin(i * 2.3))),
     { boucle: true, lustre: 0.1, dedans: (p) => [0, p[1], 0] },
   );
   // Nœud et deux pans, à l'arrière côté caméra.
@@ -326,7 +380,7 @@ export function beret(s: Shape, c: V3, r: number, color: string): void {
 /** Couronne d'or à cinq pointes et joyaux. */
 export function couronne(s: Shape, c: V3, r: number, joyau = '#c8243c'): void {
   const or = rgb(OR);
-  const seg = 40;
+  const seg = 8 * nb(5, 3);
   nappe(
     s, seg, 3,
     (i, j) => {
@@ -336,7 +390,7 @@ export function couronne(s: Shape, c: V3, r: number, joyau = '#c8243c'): void {
       const k = r * (j === 2 ? 1.08 : 1);
       return [c[0] + Math.cos(a) * k, c[1] + h, c[2] + Math.sin(a) * k];
     },
-    (p, i, j) => reflet(fois(or, 0.8 + j * 0.16), (i / seg) * TAU, 0.6, 0.8),
+    (_p, i, j) => reflet(melange(or, [1, 0.9, 0.5], j * 0.3), (i / seg) * TAU, 0.6, 0.8),
     { boucle: true, double: true, lustre: 0.84, dedans: (p) => [c[0], p[1], c[2]] },
   );
   for (let i = 0; i < 5; i++) {
@@ -348,7 +402,7 @@ export function couronne(s: Shape, c: V3, r: number, joyau = '#c8243c'): void {
 /** Chaîne d'or à maillons (un seul boudin renflé) le long des points donnés, et médaillon. */
 export function chaine(s: Shape, pts: V3[], r: number, maillons = 14): void {
   const or = rgb(OR);
-  const seg = maillons * 3;
+  const seg = nb(maillons, 8) * 3;
   tube(s, pts, (t) => {
     const k = r * (0.55 + 0.45 * [0, 1, 1][Math.round(t * seg) % 3]);
     return [k, k];
