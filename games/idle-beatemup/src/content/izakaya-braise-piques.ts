@@ -1,11 +1,12 @@
 // Brochettes : « Les Piques ». Viandes laquées, charbon craquelé incandescent.
 
-import { necklace, shot } from './kit';
+import { shot } from './kit';
 import type { Shape } from '../render/lowpoly';
 import {
   cordon, fois, galet, grain, lisse, marbre, melange, miette, ovale, pique, profil, rgb, sculpte, tige, tube,
   type RGB, type V3,
 } from './izakaya-braise-outils';
+import { chaine, chaineOr } from './izakaya-braise-outils';
 
 /** Laque brune : caramel clair, fonds sombres et marques de gril. */
 const laque = (p: V3, raies = 1): RGB => {
@@ -20,7 +21,7 @@ function poireau(s: Shape, y: number, z: number, r: number, long: number): void 
     tube(s, [[0.01, y, k * z], [0.01, y, k * (z + long)]], () => [r, r], 3, 12,
       (p) => melange(rgb('#f4f2d8'), rgb('#8cc040'), lisse(z + long * 0.35, z + long, Math.abs(p[2]))), { lustre: 0.45, plat: [1, 0, 0] });
     // Coupe : anneaux concentriques.
-    for (const [kr, c] of [[0.96, '#e4ecb0'], [0.66, '#fbf8e0'], [0.36, '#c8dc80']] as const) {
+    for (const [kr, c] of [[0.96, '#e4ecb0'], [0.5, '#c8dc80']] as const) {
       s.cyl(0.012, r * 2 * kr, r * 2 * kr, 12, { color: c, pos: [0.01, y, k * (z + long + 0.035 + (1 - kr) * 0.02)], rot: [Math.PI / 2, 0, 0], shade: 0 });
     }
   }
@@ -110,32 +111,33 @@ export const PIQUES = {
 
   costaud: sculpte({
     id: 'mais-grille', name: 'Maïs grillé', role: 'costaud', family: 'piques', matter: 'legume',
-    kind: 'long', w: 0.85, h: 1.5, acc: [['chaine', '#e2b33c']], lid: '#e8b418',
+    kind: 'long', w: 0.85, h: 1.5, acc: [], lid: '#e8b418',
     face: { mouth: 'dents', x: 0.425 },
     sculpte: (s) => {
-      // Épi : les grains sont sculptés dans la surface (bosses en quinconce).
-      const COL = 16, RANG = 0.15;
-      const onde = (a: number, y: number) => {
-        const j = Math.floor(y / RANG);
-        const u = Math.abs(Math.sin((a * COL) / 2 + (j % 2) * 0.5));
-        const v = Math.abs(Math.sin((y / RANG) * Math.PI));
-        return Math.sqrt(u * v);
+      // Épi : les grains sont sculptés dans la surface, un sommet sur la crête et un
+      // dans le creux, en quinconce d'un rang à l'autre.
+      const COL = 32, PAS = 0.079;
+      const crete = (a: number, y: number) => {
+        const i = Math.round((a / (Math.PI * 2)) * COL + COL);
+        const j = Math.round((y - 0.01) / PAS);
+        return j % 2 === 1 && (i + Math.floor(j / 2)) % 2 === 1 ? 1 : j % 2 === 1 || (i + Math.floor(j / 2)) % 2 === 1 ? 0.35 : 0;
       };
       const rayon = (y: number) => (y < 0.2 ? 0.3 + y * 0.56 : y < 1.05 ? 0.41 : 0.41 - (y - 1.05) ** 2 * 0.62);
       const rangs = [];
-      for (let j = 0; j <= 30; j++) rangs.push({ y: 0.01 + j * 0.0525, x: rayon(j * 0.0525), z: rayon(j * 0.0525) });
-      rangs.push({ y: 1.64, x: 0.08, z: 0.08 });
+      for (let j = 0; j <= 20; j++) rangs.push({ y: 0.01 + j * PAS, x: rayon(j * PAS), z: rayon(j * PAS) });
+      rangs.push({ y: 1.65, x: 0.07, z: 0.07 });
       profil(s, rangs, (p) => {
         const a = Math.atan2(p[2], p[0]);
-        const k = onde(a, p[1] - 0.01);
-        const g = grain([Math.round(a * COL / 6.28), Math.floor(p[1] / RANG), 0], 1.7, 2);
-        const c = melange(rgb('#a85e06'), rgb(g > 0.55 ? '#ffd428' : '#f6b814'), lisse(0.1, 0.75, k));
-        const grille = lisse(0.6, 0.78, grain(p, 4.5, 11));
-        return melange(melange(c, rgb('#fff2a0'), lisse(0.85, 1, k) * 0.6), rgb('#4a2004'), grille * 0.8);
+        const k = crete(a, p[1]);
+        const g = grain([p[0] * 5, p[1] * 5, p[2] * 5], 1, 2);
+        const c = k > 0.8 ? rgb(g > 0.5 ? '#ffdc34' : '#f8c01c') : k > 0.2 ? rgb('#d8920e') : rgb('#9a5604');
+        const grille = lisse(0.58, 0.76, grain(p, 4.5, 11));
+        return melange(c, rgb('#4a2004'), grille * 0.75);
       }, {
-        seg: 48, lustre: 0.45,
-        relief: (a, y) => 1 + (onde(a, y - 0.01) - 0.55) * 0.13 * (Math.abs(a) < 0.8 && y > 0.45 && y < 1.2 ? 0.25 : 1),
+        seg: COL / 0.72, lustre: 0.45,
+        relief: (a, y) => 1 + (crete(a, y) - 0.4) * 0.12 * (Math.abs(a) < 0.8 && y > 0.45 && y < 1.2 ? 0.25 : 1),
       });
+      chaineOr(s, 0.445, 0.36, 0.56, 0.15, 0.04);
       // Feuilles rabattues : deux de côté, deux dans le dos, et la tige.
       for (const k of [-1, 1]) {
         feuille(s, [[-0.06, -0.02, k * 0.2], [0.02, 0.28, k * 0.47], [-0.05, 0.68, k * 0.55], [-0.12, 0.98, k * 0.78]], 0.17, [1, 0, -k * 0.3]);
@@ -199,7 +201,7 @@ export const PIQUES = {
         return 1 + (Math.abs(Math.sin(a * 7 + grain([0, y * 2.3, 0], 1) * 3)) * 0.07 - 0.035 + (grain([a * 3, y * 5, 0], 1) - 0.5) * 0.09) * devant;
       };
       const rangs = [{ y: 0, x: 0.55, z: 0.57 }];
-      for (let y = 0.1; y < 2.3; y += 0.2) rangs.push({ y, x: 0.645 + Math.sin(y * 4) * 0.012, z: 0.66 + Math.sin(y * 3) * 0.018 });
+      for (let y = 0.1; y < 2.3; y += 0.27) rangs.push({ y, x: 0.645 + Math.sin(y * 4) * 0.012, z: 0.66 + Math.sin(y * 3) * 0.018 });
       rangs.push({ y: 2.34, x: 0.62, z: 0.64 }, { y: 2.42, x: 0.52, z: 0.54 });
       profil(s, rangs, (p) => {
         const g = grain(p, 5);
@@ -207,7 +209,7 @@ export const PIQUES = {
         const cendre = lisse(0.58, 0.8, grain(p, 3.4, 8)) * (0.35 + lisse(1.5, 2.4, p[1]) * 0.6) + lisse(2.15, 2.4, p[1]) * 0.7;
         const lueur = lisse(0.45, 0.0, p[1]);
         return melange(melange(c, rgb('#d8d2c6'), cendre), rgb('#a82c04'), lueur * 0.55);
-      }, { seg: 34, relief: ecorce, lustre: 0.45 });
+      }, { seg: 30, relief: ecorce, lustre: 0.45 });
       // Fissures incandescentes : halo rouge et cœur jaune.
       const fissure = (pts: [number, number][], k = 1) => {
         const chemin = pts.map(([a, y]): V3 => {
@@ -247,7 +249,7 @@ export const PIQUES = {
             (q) => laque(q), { seg: 12, lustre: 0.6 });
         }
       }
-      necklace(s, 0.08, (u) => [(0.67 + Math.abs(u) * 0.02) * Math.cos(u * 1.4), 0.98 - (1 - u * u) * 0.24, 0.7 * Math.sin(u * 1.4)]);
+      chaine(s, 22, 0.055, (u) => [(0.685 + Math.abs(u) * 0.02) * Math.cos(u * 1.4), 0.98 - (1 - u * u) * 0.24, 0.715 * Math.sin(u * 1.4)]);
       // Moustache de cendre : le vieux du gril.
       for (const k of [-1, 1]) tube(s, [[0.69, 1.14, k * 0.02], [0.7, 1.11, k * 0.14], [0.66, 0.98, k * 0.26]], (t) => [0.05 * (1 - t) + 0.008, 0.028], 7, 6, rgb('#dcd6cc'));
     },

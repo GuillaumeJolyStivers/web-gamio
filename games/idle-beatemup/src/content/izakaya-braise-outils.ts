@@ -3,36 +3,26 @@
 
 import { mk, type Body, type Spec } from './kit';
 import type { Shape, V3 } from '../render/lowpoly';
-import { fois, lisse, melange, nappe, rgb, tube, type RGB, type Teinte } from '../render/hero-forme';
+import { fois, lisse, melange, nappe, rgb, tube as tubePlein, type RGB, type Teinte } from '../render/hero-forme';
+import { seg as detail } from '../render/matiere';
 import type { EnemyDef } from './types';
 
-export { fois, lisse, melange, nappe, rgb, tube, type RGB, type Teinte, type V3 };
+export { fois, lisse, melange, nappe, rgb, type RGB, type Teinte, type V3 };
 
-/** Couleur repère du volume de base posé par `mk`, retiré avant de sculpter. */
-const REPERE = '#ff00ff';
+/** `tube` de hero-forme, à la finesse des ennemis (et allégé en mode bas). */
+export function tube(...[s, pts, rayon, long, tour, teinte, o]: Parameters<typeof tubePlein>): void {
+  tubePlein(s, pts, rayon, detail(long * 0.7, 2), detail(tour * 0.7, 3), teinte, o);
+}
 
-type FicheSculptee = Omit<Spec, 'color' | 'top' | 'extra'> & {
+type FicheSculptee = Omit<Spec, 'color' | 'top' | 'sculpt'> & {
   /** Peau à hauteur des yeux (paupières). */
   lid: string;
   sculpte: (s: Shape, b: Body) => void;
 };
 
-/**
- * Comme `mk` (mêmes gabarit, visage, accessoires et squelette), mais le volume de
- * base est remplacé par la sculpture de la fiche.
- */
-export function sculpte({ lid, sculpte: forme, face, ...sp }: FicheSculptee): EnemyDef {
-  return mk({
-    ...sp,
-    color: REPERE,
-    top: REPERE,
-    face: { lid, ...face },
-    extra: (s, b) => {
-      const pile = s as unknown as { parts: { colors: number[] }[] };
-      pile.parts = pile.parts.filter(({ colors: c }) => !(c[1] === 0 && c[0] > 0 && c[2] > c[0] * 0.9));
-      forme(s, b);
-    },
-  });
+/** `mk` avec un volume entièrement sculpté. */
+export function sculpte({ lid, sculpte: sculpt, face, ...sp }: FicheSculptee): EnemyDef {
+  return mk({ ...sp, color: lid, face: { lid, ...face }, sculpt });
 }
 
 // --- Bruit et peinture ----------------------------------------------------------
@@ -85,7 +75,7 @@ export interface OptsProfil {
 
 /** Volume tourné : rangs de bas en haut, fermés aux bouts. */
 export function profil(s: Shape, rangs: Rang[], teinte: Teinte, o: OptsProfil = {}): void {
-  const seg = o.seg ?? 18;
+  const seg = detail((o.seg ?? 18) * 0.72, 8);
   const n = o.n ?? 2;
   const liste: (Rang & { k: number })[] = rangs.map((r) => ({ ...r, k: 1 }));
   if (!o.ouvertBas) liste.unshift({ ...rangs[0], k: 0 });
@@ -128,7 +118,7 @@ export interface OptsGalet {
 
 /** Forme plate et bombée face à +X (tranche, galette, triangle). */
 export function galet(s: Shape, o: OptsGalet, teinte: (p: V3, sc: number, f: number, a: number) => RGB): void {
-  const seg = o.seg ?? 24;
+  const seg = detail((o.seg ?? 24) * 0.72, 8);
   const couches = o.couches ?? COUCHES;
   const x = o.x ?? 0, z = o.z ?? 0;
   nappe(
@@ -181,29 +171,29 @@ export function miette(s: Shape, c: V3, r: number, couleur: string, lustre = 0.1
   const faces = [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]];
   const pos: number[] = [], col: number[] = [], nor: number[] = [], idx: number[] = [];
   const base = rgb(couleur);
-  for (const f of faces) {
-    const [a, b, d] = f.map((i) => pts[i]);
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-    let n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const m = [0, 1, 2].map((k) => (a[k] + b[k] + d[k]) / 3 - c[k]);
-    const dehors = n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0;
-    if (!dehors) n = [-n[0], -n[1], -n[2]];
-    const l = Math.hypot(...n) || 1;
+  for (const p of pts) {
+    const m: V3 = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+    const l = Math.hypot(...m) || 1;
+    pos.push(...p);
+    nor.push(m[0] / l, m[1] / l, m[2] / l);
+    const t = fois(base, 0.95 + 0.12 * (m[1] / l));
+    col.push(t[0], t[1], t[2], 1 - lustre);
+  }
+  for (const [a, b, d] of faces) {
+    const u = [pts[b][0] - pts[a][0], pts[b][1] - pts[a][1], pts[b][2] - pts[a][2]];
+    const v = [pts[d][0] - pts[a][0], pts[d][1] - pts[a][1], pts[d][2] - pts[a][2]];
+    const m = [0, 1, 2].map((k) => (pts[a][k] + pts[b][k] + pts[d][k]) / 3 - c[k]);
+    const dehors = (u[1] * v[2] - u[2] * v[1]) * m[0] + (u[2] * v[0] - u[0] * v[2]) * m[1] + (u[0] * v[1] - u[1] * v[0]) * m[2] > 0;
     // Babylon : face visible quand le produit des arêtes pointe vers l'intérieur.
-    const ordre = dehors ? [a, d, b] : [a, b, d];
-    for (const p of ordre) {
-      idx.push(idx.length);
-      pos.push(...p);
-      nor.push(n[0] / l, n[1] / l, n[2] / l);
-      const t = fois(base, 0.86 + 0.3 * Math.max(0, m[1] / r));
-      col.push(t[0], t[1], t[2], 1 - lustre);
-    }
+    idx.push(a, dehors ? d : b, dehors ? b : d);
   }
   s.brut(pos, idx, col, nor);
 }
 
 /** Ruban de vapeur : un filet pâle qui ondule en s'effilant. */
 export function vapeur(s: Shape, [x, y, z]: V3, h: number, sens: number, gros = 0.05): void {
+  gros *= 0.45;
+  h *= 0.8;
   tube(
     s,
     [[x, y, z], [x, y + h * 0.3, z + sens * h * 0.14], [x, y + h * 0.65, z - sens * h * 0.07], [x, y + h, z + sens * h * 0.12]],
@@ -211,7 +201,7 @@ export function vapeur(s: Shape, [x, y, z]: V3, h: number, sens: number, gros = 
       const r = gros * Math.sin(Math.PI * (0.08 + t * 0.9));
       return [r, r * 0.6];
     },
-    8, 4, rgb('#e8edf0'),
+    14, 4, rgb('#eef4f8'),
   );
 }
 
@@ -230,4 +220,18 @@ export function cordon(s: Shape, pts: V3[], r: number, teinte: Teinte, lustre = 
 export function pique(s: Shape, y0: number, y1: number, x = -0.02): void {
   const c = marbre('#a87838', '#ecd090', y0, y1, 0.08, 14);
   tube(s, [[x, y0, 0], [x, (y0 + y1) / 2, 0], [x, y1, 0], [x, y1 + 0.16, 0]], (t) => { const r = 0.034 * (t > 0.8 ? (1 - t) * 5 : 1); return [r, r]; }, 10, 6, c, { lustre: 0.3 });
+}
+
+/** Chaîne ou collier : un seul tube dont le rayon dessine les maillons (léger). */
+export function chaine(s: Shape, n: number, r: number, at: (u: number) => V3, clair = '#f9e08a', sombre = '#b07c1c', lustre = 0.85): void {
+  const a = rgb(sombre), c = rgb(clair);
+  const pts = Array.from({ length: 13 }, (_, i) => at(i / 6 - 1));
+  const gros = (t: number) => Math.abs(Math.sin(t * n * Math.PI));
+  tubePlein(s, pts, (t) => { const k = r * (0.45 + 0.6 * gros(t)); return [k, k]; }, detail(n * 3, 18), 5,
+    (_p, _i, j) => (j % 3 === 1 ? a : c), { lustre, plat: [0.3, 1, 0] });
+}
+
+/** La chaîne en or des costauds, posée sur une face plate. */
+export function chaineOr(s: Shape, x: number, demi: number, y: number, creux: number, r: number): void {
+  chaine(s, 15, r * 1.08, (u) => [x, y - (1 - u * u) * creux, u * demi]);
 }

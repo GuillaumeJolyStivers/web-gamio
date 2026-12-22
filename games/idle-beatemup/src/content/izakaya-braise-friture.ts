@@ -1,11 +1,12 @@
 // Friture : « La Grande Friture ». Panure dorée en relief.
 
-import { necklace, shield, strip } from './kit';
+import { shield, strip } from './kit';
 import type { Shape } from '../render/lowpoly';
 import {
-  cordon, fois, galet, grain, lisse, marbre, melange, miette, ovale, profil, rgb, sculpte, tige, tube,
+  fois, galet, grain, lisse, marbre, melange, miette, ovale, profil, rgb, sculpte, tige, tube,
   type RGB, type V3,
 } from './izakaya-braise-outils';
+import { chaine, chaineOr } from './izakaya-braise-outils';
 
 /** Dorure d'une friture : creux roux, crêtes blondes. */
 const dorure = (p: V3, f = 11): RGB => {
@@ -108,59 +109,53 @@ export const FRITURE = {
 
   costaud: sculpte({
     id: 'tonkatsu', name: 'Tonkatsu', role: 'costaud', family: 'friture', matter: 'viande',
-    kind: 'slab', w: 1.3, h: 1.05, d: 0.45, acc: [['chaine', '#e2b33c']], lid: '#d88c1e',
-    face: { mouth: 'dents', x: 0.24 },
+    kind: 'slab', w: 1.3, h: 1.05, d: 0.45, acc: [], lid: '#d88c1e',
+    face: { mouth: 'dents', x: 0.245 },
     sculpte: (s) => {
-      // UNE escalope large et épaisse, tranchée sans être séparée : les entailles
-      // du haut montrent la chair rose, la sauce brune nappe le tout.
-      const COUPES = [-0.34, 0.02, 0.37];
-      const entaille = (z: number, y: number) => {
-        let k = 0;
-        for (const c of COUPES) k = Math.max(k, Math.max(0, 1 - Math.abs(z - c - (y - 0.9) * 0.12) / 0.075));
-        return k * lisse(0.72, 0.86, y);
+      // Escalope tranchée en trois : les coupes s'ouvrent en éventail et montrent
+      // la croûte, la chair pâle et le cœur rosé.
+      const tranche = (z: number, y: number, hw: number, hh: number, penche: number, x: number, dedans: number[]) => {
+        const contour = (a: number): [number, number] => {
+          const c = Math.cos(a), sn = Math.sin(a);
+          const py = Math.sign(sn) * Math.abs(sn) ** 0.62 * hh * (1 + 0.03 * Math.sin(a * 5));
+          const coupe = dedans.includes(Math.sign(c));
+          const pz = Math.sign(c) * Math.abs(c) ** (coupe ? 0.3 : 0.75) * hw * (sn > 0 && !coupe ? 1 - sn * sn * 0.18 : 1);
+          return [pz - py * penche, py];
+        };
+        galet(s, { x, y, z, contour, avant: 0.21, arriere: 0.19, seg: 28, lustre: 0.12, bosse: (p, fr) => (grain(p, 13, 3) - 0.5) * (fr > 0 && dedans.length === 1 ? 0.012 : 0.04) },
+          (p, sc, fr) => {
+            // Les tranches de côté montrent leur coupe : croûte, chair, cœur rosé.
+            if (dedans.length === 1 && fr > 0.5 && sc < 0.8) return rgb(sc < 0.02 ? '#dc5866' : sc < 0.5 ? '#ec8c88' : '#fdeaca');
+            const croute = fois(dorure(p, 12), 0.76 + lisse(0, 1, p[1]) * 0.18);
+            // Sauce brune nappée sur la crête, au bord qui coule.
+            const bord = y + hh * 0.66 - Math.max(0, Math.sin(p[2] * 17 + 1)) ** 2 * 0.13;
+            return melange(croute, rgb(grain(p, 7) > 0.62 ? '#6a2808' : '#3a1204'), lisse(bord - 0.05, bord + 0.03, p[1]));
+          });
+        // Chapelure en relief sur le pourtour.
+        for (let i = 0; i < 13; i++) {
+          const a = i * 0.49 + z;
+          if (dedans.includes(Math.sign(Math.cos(a))) && Math.abs(Math.cos(a)) > 0.5) continue;
+          const [cz, cy] = contour(a);
+          miette(s, [x + ((i % 3) - 1) * 0.1, y + cy * 0.99, z + cz * 0.99], 0.044 + (i % 3) * 0.008, MIETTES[i % 4]);
+        }
       };
-      const contour = (a: number): [number, number] => {
-        const c = Math.cos(a), sn = Math.sin(a);
-        const pz = Math.sign(c) * Math.abs(c) ** 0.72 * (0.67 + 0.035 * Math.sin(a * 3 + 1));
-        const py = Math.sign(sn) * Math.abs(sn) ** 0.72 * (sn > 0 ? 0.55 : 0.47);
-        // Crans des tranches sur le bord supérieur.
-        return [pz, sn > 0 ? py - entaille(pz, 0.54 + py) * 0.19 : py];
-      };
-      galet(s, {
-        y: 0.54, contour, avant: 0.23, arriere: 0.2, seg: 52, lustre: 0.1,
-        couches: [[0, -1], [0.7, -0.98], [0.93, -0.75], [1, -0.3], [1, 0.3], [0.94, 0.75], [0.84, 0.97], [0.68, 1], [0.4, 1], [0, 1]],
-        bosse: (p, f) => (f > 0 ? -entaille(p[2], p[1]) * 0.05 : 0) + (grain(p, 13, 3) - 0.5) * 0.045,
-      }, (p) => {
-        const k = entaille(p[2], p[1]);
-        if (k > 0.55) return rgb(k > 0.82 ? '#e8707c' : '#f8d8ba');
-        const c = dorure(p, 9);
-        return fois(c, k > 0.25 ? 0.6 : 0.88 + lisse(0, 1, p[1]) * 0.14);
-      });
-      // Chapelure en relief, surtout sur le pourtour.
-      for (let i = 0; i < 70; i++) {
-        const a = i * 2.39996;
-        const [z, y] = contour(a);
-        const k = i % 3 === 0 ? 0.86 : 0.98;
-        if (entaille(z * k, 0.54 + y * k) > 0.1) continue;
-        miette(s, [(i % 3 === 0 ? 0.2 : ((i % 5) - 2) * 0.07), 0.54 + y * k, z * k], 0.034 + (i % 4) * 0.006, MIETTES[i % 4]);
+      tranche(0, 0.55, 0.32, 0.53, 0, 0.015, [-1, 1]);
+      tranche(-0.52, 0.48, 0.19, 0.45, -0.15, -0.02, [1]);
+      tranche(0.52, 0.48, 0.19, 0.45, 0.15, -0.02, [-1]);
+      // Trois coulées brillantes qui débordent du nappage, et des graines de sésame.
+      const sauce = rgb('#3a1204');
+      for (const [z, y, h] of [[-0.23, 0.96, 0.1], [0.23, 0.96, 0.13], [-0.52, 0.8, 0.1]]) {
+        tube(s, [[0.222, y, z], [0.238, y - h * 0.6, z], [0.238, y - h, z]], (t) => [0.02 + t * 0.022, 0.018], 6, 6, sauce, { lustre: 0.85 });
       }
-      // Sauce brune épaisse : une coulée sur le haut, avec ses gouttes.
-      const sauce = rgb('#3c1605');
-      const long: [number, number][] = [[-0.56, 0.86], [-0.42, 0.99], [-0.2, 0.93], [-0.04, 1.0], [0.16, 0.92], [0.28, 1.02], [0.48, 0.95], [0.56, 0.84]];
-      tube(s, long.map(([z, y]): V3 => [0.235, y - entaille(z, y) * 0.1, z]), (t) => [0.03 + Math.abs(Math.sin(t * 9)) * 0.038, 0.022], 30, 6, sauce, { lustre: 0.75, plat: [0, 1, 0] });
-      for (const [z, y, h] of [[-0.42, 0.97, 0.17], [0.28, 1.0, 0.22], [0.5, 0.92, 0.12]]) {
-        tube(s, [[0.235, y, z], [0.245, y - h * 0.6, z], [0.248, y - h, z]], (t) => [0.022 + t * 0.016, 0.02], 5, 6, sauce, { lustre: 0.75 });
-      }
-      // Bandeau vert noué autour du front.
-      cordon(s, [[0.245, 0.83, -0.3], [0.248, 0.835, 0], [0.245, 0.83, 0.3], [0.1, 0.84, 0.66], [-0.22, 0.86, 0.3], [-0.22, 0.86, -0.3], [0.1, 0.84, -0.66]], 0.045, rgb('#2c6430'), 0.05, 28, 6, true);
-      for (const [dy, dz] of [[-0.16, -0.14], [-0.04, -0.2]]) tube(s, [[0.02, 0.84, -0.67], [0.06, 0.84 + dy * 0.6, -0.72], [0.08, 0.84 + dy, -0.7 + dz]], (t) => [0.05 * (1 - t * 0.6), 0.012], 5, 5, rgb('#2c6430'));
+      for (const [z, y] of [[-0.14, 0.98], [0.03, 1.02], [0.15, 0.97], [-0.04, 0.93]]) miette(s, [0.232, y, z], 0.022, '#fbe8b0', 0.4, [0.5, 0.7, 1.3]);
+      chaineOr(s, 0.275, 0.5, 0.44, 0.2, 0.048);
       // Coussin de chou émincé très fin, bas et fourni.
-      const vert = ['#d8ee9c', '#a8d060', '#eef8c8'];
-      for (let i = 0; i < 34; i++) {
-        const z = -0.68 + i * 0.041;
-        const h = 0.09 + ((i * 5) % 7) * 0.016;
-        tube(s, [[0.14 + (i % 3) * 0.07, -0.06, z - 0.07], [0.26 + (i % 4) * 0.035, h, z + ((i % 2) - 0.5) * 0.08], [0.3 + (i % 2) * 0.08, h * 0.3 - 0.03, z + 0.1]],
-          () => [0.019, 0.01], 4, 3, rgb(vert[i % 3]));
+      const vert = ['#e8f4c4', '#c4e088', '#f6fadc'];
+      for (let i = 0; i < 17; i++) {
+        const z = -0.66 + i * 0.082;
+        const h = 0.05 + ((i * 5) % 7) * 0.014;
+        tube(s, [[0.16 + (i % 3) * 0.07, -0.05, z - 0.08], [0.28 + (i % 4) * 0.03, h, z], [0.3 + (i % 2) * 0.07, -0.04, z + 0.09]],
+          () => [0.024, 0.016], 6, 3, rgb(vert[i % 3]));
       }
       // Quartier de citron posé dans le chou.
       galet(s, { x: 0.36, y: 0.11, z: 0.57, contour: (a) => [Math.cos(a) * 0.14, Math.max(-0.03, Math.sin(a) * 0.14)], avant: 0.05, seg: 16 },
@@ -207,17 +202,17 @@ export const FRITURE = {
       // Crevette tempura géante : armure de pâte à frire en volants superposés.
       const lisseDevant = (a: number) => lisse(0.55, 1.1, Math.abs(a));
       const volants = (a: number, y: number) => {
-        const t = (y / 0.34) % 1;
-        const dent = (grain([a * 4, Math.floor(y / 0.34) * 3, 0], 1, 9) - 0.5) * 0.2;
+        const t = (y / 0.51) % 1;
+        const dent = (grain([a * 4, Math.floor(y / 0.51) * 3, 0], 1, 9) - 0.5) * 0.2;
         return 1 + (0.13 * (1 - t) + dent) * lisseDevant(a) - (a > 2.2 || a < -2.2 ? 0.04 : 0);
       };
       const rangs = [{ y: 0, x: 0.38, z: 0.4 }];
       const rayon = (y: number) => (y < 0.45 ? 0.46 + y * 0.36 : y < 1.6 ? 0.61 + Math.sin(y * 2.4) * 0.012 : 0.61 - (y - 1.6) * 0.33);
-      for (let y = 0.1; y <= 2.15; y += 0.1133) rangs.push({ y, x: rayon(y), z: rayon(y) * 1.06 });
+      for (let y = 0.1; y <= 2.15; y += 0.17) rangs.push({ y, x: rayon(y), z: rayon(y) * 1.06 });
       rangs.push({ y: 2.27, x: 0.2, z: 0.22 });
-      profil(s, rangs, (p) => fois(dorure(p, 6.5), 0.86 + ((p[1] / 0.34) % 1) * 0.22), { seg: 30, relief: volants, lustre: 0.15 });
+      profil(s, rangs, (p) => fois(dorure(p, 6.5), 0.86 + ((p[1] / 0.51) % 1) * 0.22), { seg: 30, relief: volants, lustre: 0.15 });
       // Crêtes de panure sur les flancs et le dos.
-      for (let i = 0; i < 56; i++) {
+      for (let i = 0; i < 40; i++) {
         const y = 0.12 + (i % 7) * 0.31;
         const a = (i % 2 ? 1 : -1) * (0.95 + ((i * 5) % 8) * 0.27);
         const r = rayon(y) * 1.1;
@@ -237,11 +232,11 @@ export const FRITURE = {
       tube(s, [[-0.1, 2.0, 0], [-0.13, 2.28, 0], [-0.14, 2.45, 0]], (t) => [0.3 - t * 0.14, 0.3 - t * 0.14], 6, 12, (p) => melange(rgb('#f8c890'), rgb('#e8501c'), lisse(2.12, 2.4, p[1])), { lustre: 0.5 });
       // Jabot de duc en pâte blonde, boutons d'or.
       for (const [y, w, k] of [[0.66, 0.34, 1], [0.5, 0.25, 0.9]]) {
-        galet(s, { x: 0.63, y, contour: (a) => [Math.cos(a) * w * (1 + 0.12 * Math.cos(a * 10)), Math.min(0.02, Math.sin(a) * 0.2 * k) * (1 + 0.2 * Math.cos(a * 10))], avant: 0.04, seg: 40 },
+        galet(s, { x: 0.63, y, contour: (a) => [Math.cos(a) * w * (1 + 0.12 * Math.cos(a * 10)), Math.min(0.02, Math.sin(a) * 0.2 * k) * (1 + 0.2 * Math.cos(a * 10))], avant: 0.04, seg: 28 },
           (p, sc) => melange(rgb('#fff0b8'), rgb('#e8b048'), sc > 0.9 ? 0.9 : grain(p, 14) * 0.4));
       }
       for (const y of [0.36, 0.2]) s.ball(0.13, { color: '#d89a20', top: '#ffe890', pos: [0.6 - (0.36 - y) * 0.3, y, 0], shade: 0 });
-      necklace(s, 0.075, (u) => [0.64 * Math.cos(u * 1.35), 0.8 - (1 - u * u) * 0.08, 0.68 * Math.sin(u * 1.35)]);
+      chaine(s, 22, 0.052, (u) => [0.66 * Math.cos(u * 1.35), 0.8 - (1 - u * u) * 0.08, 0.7 * Math.sin(u * 1.35)]);
     },
     limb: '#8a5010', skin: '#e8a830', flesh: '#ffe0d0', juice: '#f0a860', scale: 1.2, radius: 1.1, stain: 8, hp: 14,
   }),

@@ -6,6 +6,7 @@ import {
   cordon, fois, galet, grain, lisse, marbre, melange, miette, ovale, pique, profil, rgb, sculpte, tige, tube,
   type RGB, type V3,
 } from './izakaya-braise-outils';
+import { chaine, chaineOr } from './izakaya-braise-outils';
 
 /** Boule de mochi un peu affaissée, farinée sur le dessus. */
 function mochi(s: Shape, y: number, r: number, ry: number, couleur: string, ombre: string, grille = 0, z = 0): void {
@@ -72,12 +73,12 @@ export const DOUCEURS = {
           .map(([u, k]) => ({ y: y0 + u * h, x: r * k, z: r * k * c, cz: cz + penche * u }));
         profil(s, rangs, (p) => {
           const t = lisse(y0, y0 + h, p[1]);
-          let col = melange(rgb('#e0ac58'), rgb('#8a6c38'), Math.sin(Math.PI * Math.min(1, t * 1.15)));
+          let col = melange(rgb('#c07c28'), rgb('#6a3c10'), Math.sin(Math.PI * Math.min(1, t * 1.15)));
           const poudre = lisse(y0 + h * (0.66 + grain([p[0] * 9, 0, p[2] * 9], 1) * 0.24), y0 + h * 0.96, p[1]);
           col = melange(col, melange(rgb('#d8a448'), rgb('#f8da88'), grain(p, 30)), poudre);
           return col;
         }, { seg, n: 5, lustre: 0.55 });
-        for (let i = 0; i < 16; i++) {
+        for (let i = 0; i < 10; i++) {
           const a = i * 2.39996;
           const k = 0.25 + (i % 4) * 0.22;
           miette(s, [Math.cos(a) * r * k, y0 + h + 0.004, cz + penche + Math.sin(a) * r * c * k], 0.02 + (i % 3) * 0.006, i % 2 ? '#e8bc60' : '#fbe4a0', 0.05);
@@ -105,7 +106,7 @@ export const DOUCEURS = {
       };
       const rangs = [0.02, 0.08, 0.17, 0.3, 0.45, 0.58, 0.69, 0.78, 0.85].map((y) => {
         const k = Math.sqrt(Math.max(0.03, 1 - ((y - 0.43) / 0.44) ** 2));
-        return { y, x: 0.328 * k, z: 0.148 * k };
+        return { y, x: 0.328 * k, z: 0.2 * k };
       });
       profil(s, rangs, gaufre, { seg: 20, lustre: 0.3 });
       // Semelle de gaufre : le bord mince qui dépasse tout autour (dos et ventre).
@@ -113,25 +114,31 @@ export const DOUCEURS = {
         const a = -Math.PI / 2 + (i / 8) * Math.PI;
         return [-Math.cos(a) * 0.34 * k, 0.43 + Math.sin(a) * 0.43, 0];
       });
-      tube(s, tour(1), () => [0.022, 0.045], 24, 6, rgb('#8a4004'), { plat: [0, 0, 1], lustre: 0.2 });
+      tube(s, tour(1), () => [0.022, 0.045], 16, 5, rgb('#8a4004'), { plat: [0, 0, 1], lustre: 0.2 });
       for (const k of [-1, 1]) {
         // Écailles en arcs et ouïe sur chaque flanc.
         const flanc = (x: number, y: number): V3 => {
           const u = Math.sqrt(Math.max(0, 1 - ((y - 0.43) / 0.44) ** 2));
-          return [x, y, k * (0.148 * u * Math.sqrt(Math.max(0, 1 - (x / (0.328 * u + 0.001)) ** 2)) + 0.006)];
+          return [x, y, k * (0.2 * u * Math.sqrt(Math.max(0, 1 - (x / (0.328 * u + 0.001)) ** 2)) + 0.006)];
         };
         const arc = (x: number, y: number, r: number) =>
           tube(s, [flanc(x, y + r), flanc(x - r * 0.8, y), flanc(x, y - r)], (t) => [0.012 * Math.sin(Math.PI * (0.12 + t * 0.8)) + 0.003, 0.008], 6, 4, rgb('#8a4004'), { plat: [1, 0, 0] });
-        for (const [x, y] of [[-0.08, 0.56], [-0.08, 0.4], [-0.08, 0.24], [-0.18, 0.48], [-0.18, 0.32], [0.02, 0.48], [0.02, 0.32], [0.02, 0.17]]) arc(x, y, 0.072);
+        for (const [x, y] of [[-0.09, 0.54], [-0.09, 0.3], [-0.19, 0.42], [0.02, 0.42], [0.02, 0.2]]) arc(x, y, 0.072);
         arc(0.15, 0.3, 0.15);
-        // Nageoire latérale.
-        for (let r = -1; r <= 1; r++) tube(s, [[0.04, 0.3, k * 0.14], [-0.06, 0.24 + r * 0.05, k * 0.21], [-0.18, 0.2 + r * 0.1, k * 0.23]], (t) => [0.02 + t * 0.018, 0.012], 5, 5, gaufre, { plat: [0, 1, 0] });
+        // Nageoire latérale en palette.
+        tube(s, [[0.06, 0.32, k * 0.15], [-0.01, 0.24, k * 0.25], [-0.1, 0.16, k * 0.3]], (t) => [0.03 + Math.sin(Math.PI * (t * 0.8 + 0.1)) * 0.075, 0.016], 6, 7, gaufre, { plat: [0.4, 1, 0] });
       }
       // Queue fourchue au sommet, et nageoire dorsale.
-      for (const [bx, by] of [[0.26, 1.13], [0.08, 1.07], [-0.1, 1.07], [-0.3, 1.13]]) {
-        tube(s, [[-0.01, 0.8, 0], [bx * 0.5 - 0.01, 0.94, 0], [bx, by, 0]], (t) => [0.03 + Math.sin(Math.PI * (0.1 + t * 0.75)) * 0.06, 0.04 - t * 0.022], 7, 7, marbre('#b86410', '#f4b448', 0.82, 1.12, 0.15), { plat: [1, 0, 0], lustre: 0.3 });
+      for (const [bx, by] of [[0.27, 1.14], [0.1, 1.07], [-0.1, 1.07], [-0.27, 1.14]]) {
+        // Éventail en biais : il se voit de face comme de profil.
+        tube(s, [[-0.01, 0.8, 0], [bx * 0.4 - 0.01, 0.94, bx * 0.32], [bx * 0.8, by, bx * 0.65]], (t) => [0.03 + Math.sin(Math.PI * (0.1 + t * 0.75)) * 0.06, 0.04 - t * 0.022], 7, 7, marbre('#b86410', '#f4b448', 0.82, 1.12, 0.15), { plat: [1, 0, 0], lustre: 0.3 });
       }
       for (let i = 0; i < 4; i++) tube(s, [[-0.26, 0.62 - i * 0.09, 0], [-0.38, 0.66 - i * 0.1, 0], [-0.44, 0.66 - i * 0.12, 0]], (t) => [0.04 * (1 - t) + 0.008, 0.022], 4, 5, rgb('#b05c08'), { plat: [0, 1, 0] });
+      // Écailles du ventre, sous la bouche.
+      for (const [y, z] of [[0.24, -0.07], [0.24, 0.07], [0.16, 0]]) {
+        const x = (yy: number) => 0.33 * Math.sqrt(Math.max(0, 1 - ((yy - 0.43) / 0.44) ** 2)) + 0.006;
+        tube(s, [[x(y) - 0.012, y + 0.01, z - 0.06], [x(y - 0.045), y - 0.045, z], [x(y) - 0.012, y + 0.01, z + 0.06]], () => [0.009, 0.008], 5, 4, rgb('#8a4004'), { plat: [0, 1, 0] });
+      }
       // Haricot rouge qui perle au ventre.
       tube(s, [[0.19, 0.12, -0.07], [0.235, 0.1, 0], [0.2, 0.11, 0.07]], (t) => [0.018 + Math.sin(Math.PI * t) * 0.022, 0.03], 7, 6, rgb('#6a101c'), { plat: [0, 1, 0], lustre: 0.75 });
     },
@@ -141,7 +148,7 @@ export const DOUCEURS = {
 
   costaud: sculpte({
     id: 'dorayaki', name: 'Dorayaki', role: 'costaud', family: 'douceurs', matter: 'patisserie',
-    kind: 'disc', w: 1.45, h: 1.45, d: 0.5, acc: [['chaine', '#e2b33c']], lid: '#b0641c',
+    kind: 'disc', w: 1.45, h: 1.45, d: 0.5, acc: [], lid: '#b0641c',
     face: { mouth: 'dents' },
     sculpte: (s) => {
       // Deux galettes moelleuses : cœur bien bruni, pourtour blond.
@@ -163,6 +170,7 @@ export const DOUCEURS = {
         const a = i * 0.242 - 0.7 + (i % 3) * 0.02;
         miette(s, [(i % 3 - 1) * 0.05, 0.725 + Math.sin(a) * 0.71, Math.cos(a) * 0.71], 0.04, i % 2 ? '#7a1420' : '#a82c34', 0.65);
       }
+      chaineOr(s, 0.355, 0.5, 0.56, 0.2, 0.052);
       // Bandana noir sur le haut, noué à l'arrière.
       const bord = (z: number): V3 => [0.34 - z * z * 0.18, 1.23 - z * z * 0.34, z];
       tube(s, [bord(-0.6), bord(-0.3), bord(0), bord(0.3), bord(0.6)], () => [0.075, 0.025], 18, 6, rgb('#26262c'), { plat: [0, 1, 0], lustre: 0.1 });
@@ -185,14 +193,14 @@ export const DOUCEURS = {
       cordon(s, Array.from({ length: 8 }, (_, i): V3 => [Math.cos(i * 0.785) * 0.358, 0.578, Math.sin(i * 0.785) * 0.358]), 0.022, rgb('#c8ccd8'), 0.83, 28, 5, true);
       // Deux boules : surface raclée à la cuillère, collerette froissée.
       const boule = (y: number, r: number, z: number, teinte: string, clair: string) => {
-        const rangs = [[0, 0.88], [0.12, 1.12], [0.24, 0.98], [0.55, 0.95], [0.85, 0.76], [1.12, 0.48], [1.28, 0.16]].map(([u, k]) => ({ y: y + u * r, x: r * k, z: r * k, cz: z }));
+        const rangs = [[0, 0.9], [0.12, 1.05], [0.3, 0.98], [0.55, 0.95], [0.85, 0.76], [1.12, 0.48], [1.28, 0.16]].map(([u, k]) => ({ y: y + u * r, x: r * k, z: r * k, cz: z }));
         profil(s, rangs, (p) => fois(melange(rgb(teinte), rgb(clair), lisse(y, y + r * 1.2, p[1])), 0.86 + grain(p, 15, r * 9) * 0.3), {
           seg: 22, lustre: 0.25,
-          relief: (a, yy) => 1 + (grain([a * 3.5, yy * 14, r], 1) - 0.5) * (yy < y + r * 0.2 ? 0.34 : 0.14),
+          relief: (a, yy) => 1 + (grain([a * 3.5, yy * 14, r], 1) - 0.5) * (yy < y + r * 0.2 ? 0.24 : 0.14),
         });
       };
       boule(0.57, 0.3, -0.03, '#4c7818', '#a8cc54');
-      boule(0.9, 0.2, 0.09, '#5c8a20', '#c0e068');
+      boule(0.84, 0.21, 0.06, '#5c8a20', '#c0e068');
       // Gaufrette quadrillée plantée à l'arrière.
       const biscuit = marbre('#c8883c', '#f8d490', 0.7, 1.35, 0.15, 8);
       tube(s, [[-0.13, 0.62, -0.16], [-0.17, 0.99, -0.25], [-0.21, 1.3, -0.34]], () => [0.025, 0.115], 6, 8, biscuit, { plat: [1, 0.1, 0] });
@@ -202,7 +210,7 @@ export const DOUCEURS = {
       }
       // Coulure de glace et haricots sucrés.
       tube(s, [[0.2, 0.62, 0.22], [0.27, 0.59, 0.25], [0.26, 0.5, 0.205], [0.255, 0.43, 0.2]], (t) => [0.028 - Math.sin(t * 3) * 0.008 + t * 0.012, 0.022], 9, 6, rgb('#7aa830'), { lustre: 0.7 });
-      for (const [y, z] of [[0.78, -0.2], [0.72, 0.16], [0.86, -0.08]]) miette(s, [0.27, y, z], 0.042, '#7a1c24', 0.6, [0.7, 0.8, 1.2]);
+      for (const [y, z] of [[0.78, -0.2], [0.72, 0.16], [0.86, -0.08]]) s.ball(0.075, { color: '#6a141c', top: '#b03440', pos: [0.262, y, z], scale: [0.7, 0.8, 1.1], shade: 0 });
     },
     offhand: shield('#5a8a28', '#d8e8b0'), limb: '#2a2a30',
     skin: '#7aa838', flesh: '#c0dc80', juice: '#9ac050', hp: 4,
@@ -242,16 +250,13 @@ export const DOUCEURS = {
       s.rbox(0.13, 0.17, 0.14, 0.05, { color: '#7a1038', top: '#b02050', pos: [0.86, 1.84, -0.52], shade: 0.1 });
       for (const k of [-1, 1]) tube(s, [[0.86, 1.8, -0.52], [0.98, 1.66, -0.52 + k * 0.1], [1.04, 1.52, -0.52 + k * 0.2]], (t) => [0.05 + t * 0.02, 0.016], 6, 5, noeud, { plat: [0, 0, 1] });
       // Collier de perles de sucre.
-      for (let i = -10; i <= 10; i++) {
-        const u = i / 10, a = u * 1.45;
-        s.ball(0.12, { color: '#d8a8c0', top: '#fffaff', pos: [1.2 * Math.cos(a), 0.62 - (1 - u * u) * 0.24, 1.2 * Math.sin(a)], shade: 0.15 });
-      }
+      chaine(s, 15, 0.085, (u) => [1.2 * Math.cos(u * 1.45), 0.62 - (1 - u * u) * 0.24, 1.2 * Math.sin(u * 1.45)], '#fffaff', '#c890b0', 0.7);
       // Petites flaques de pâte à ses pieds.
       for (const [a, r] of [[0.55, 0.22], [-0.7, 0.27], [1.5, 0.2], [-1.7, 0.18]]) {
         profil(s, [{ y: -0.02, x: r, z: r, cx: Math.cos(a) * 1.3, cz: Math.sin(a) * 1.3 }, { y: 0.07, x: r * 0.8, z: r * 0.8, cx: Math.cos(a) * 1.3, cz: Math.sin(a) * 1.3 }, { y: 0.11, x: r * 0.35, z: r * 0.35, cx: Math.cos(a) * 1.3, cz: Math.sin(a) * 1.3 }], peau, { seg: 14, lustre: 0.35 });
       }
       // Larme de farine : grains épars.
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 14; i++) {
         const a = 0.9 + i * 0.19, y = 1.2 + (i % 4) * 0.18;
         const k = 1.15 * Math.sqrt(Math.max(0, 1 - ((y - b.h * 0.45) / (b.h * 0.55)) ** 2));
         miette(s, [Math.cos(a) * k, y, Math.sin(a) * k], 0.022, '#fffdf8', 0.05);
