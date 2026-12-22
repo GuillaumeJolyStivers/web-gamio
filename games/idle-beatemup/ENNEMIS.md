@@ -440,20 +440,33 @@ capacités). Les durées sont en secondes de jeu.
 
 Quatre phases neuves : `shell`, `ink`, `tangle`, `tide`.
 
-## Nouveaux coups (10)
+## Nouveaux coups (10) : l'école du sabre
 
-| Id | Nom | Tags | Effet | Gaspard | Fiche |
-|---|---|---|---|---|---|
-| `louche` | Coup de louche | lourd, projection | 1,2 × att., 4 cibles, recul 1,4 ; ×1,5 pendant le ressac | « Une louche. La grande. Celle qui ne sert jamais à servir. » | Le Père Saumure |
-| `couteauHuitre` | Ouvre-huître | corps, charge | 0,9 × att., 1 cible, retire 3 crans, charge 0,8 m | « La pointe dans la charnière. Et on tourne. Sans les doigts. » | La Mère Huître |
-| `essorage` | Coup d'essorage | corps, balayage | 0,7 × att., tous, étourdit 0,6 s, nettoie l'encre et les liens | « Je m'essuie les yeux. Fort. Sur eux. » | Maître Poulpe |
-| `julienneFil` | Julienne au fil | rapide, balayage | 0,45 × att. × 3, 5 cibles, tranche tous les liens | « Le fil de la lame contre le fil de la nouille. Devinez. » | Maître Pelote |
-| `surf` | Glissade sur plateau | charge, rapide | 1,3 × att., tous sur 3 m, charge 2,5 m, surfe la marée | « J'ai été serveur trois semaines. Voilà ce qui m'en reste. » | Capitaine Daurade |
-| `pilonMochi` | Pilon à mochi | lourd, corps | 1,8 × att., 2 cibles, étourdit 1,4 s, 2 crans | « On pile en rythme. Le rythme, c'est moi. » | Dame Daifuku |
-| `saisie` | Saisie sur braise | feu, lourd | 1,1 × att., 3 cibles, brûle 0,3 att./s pendant 3 s | « La lame sur les braises, trois secondes. Pas quatre. » | Le Père Binchotan |
-| `souffle` | Souffle sur les braises | feu, balayage | 0,5 × att., tous, brûle 0,2 att./s pendant 4 s, enlève les liens | « Un coup d'éventail et tout le monde a chaud. » | Maman Kamameshi |
-| `baguettes` | Prise aux baguettes | rapide, charge | 1,0 × att., vise l'ennemi le plus lointain à moins de 5 m et le ramène | « Viens ici. On ne joue pas avec la nourriture, sauf là. » | Le Duc Croustillant |
-| `dernierBol` | Fond de bol | lourd, balayage | 1,6 × att. × 3, tous, déclenche une petite marée qui ne touche que les ennemis (recharge 20 s dans la chaîne) | « Je bois le bouillon jusqu'au bout. Puis je le leur rends. » | Le Bol Sans Fond |
+Demande de l'utilisateur : des techniques **à l'épée**, inspirées de la **découpe du poisson
+pour les sushis**. Le couteau XL devient un sabre. Les gestes s'inspirent de vraies
+techniques de cuisine (levée de filets, tranchage tiré, taille en biais, pelage au ruban,
+snackage) ; les coups et leur mise en scène sont originaux. Humour sur la nourriture seulement.
+
+**Nouvelle étiquette `sabre`.** Gestes amples, nets, avec un temps d'arrêt : préparation
+immobile, trait de lame, puis l'ennemi se sépare **avec un léger retard** (0,15 s), en
+tranches bien rangées. Aucun recul.
+
+**Synergies ajoutées** (après les huit existantes, première qui convient) :
+`sabre → sabre` « Fil continu » ×1,35 · `charge → sabre` « Lame tirée » ×1,45 + critique ·
+`sabre → feu` « Mi-cuit » ×1,5.
+
+| Id | Nom | Tags | Effet | Geste | Gaspard | Fiche |
+|---|---|---|---|---|---|---|
+| `leveeFilets` | Levée de filets | sabre, lourd | 0,75 × att. × 3, 2 cibles ; +50 % sur les costauds et caïds | dessus, dessous, puis l'arête : trois traits horizontaux à trois hauteurs | « Un filet, deux filets, l'arête. On ne jette rien. » | Capitaine Daurade |
+| `couteauHuitre` | Pointe à la charnière | sabre, charge | 1,2 × att., 1 cible, retire 3 crans de carapace, charge 0,8 m | estoc court, poignet qui tourne | « La pointe dans la charnière. Et on tourne. Sans les doigts. » | La Mère Huître |
+| `attendri` | Mille entailles | sabre, rapide | 0,22 × att. × 6, 3 cibles ; chaque entaille : la cible prend +3 % pendant 4 s (max 18 %) ; nettoie l'encre | quadrillage de coups de pointe, trop vite pour l'œil | « On attendrit d'abord. C'est la seule tendresse de la maison. » | Maître Poulpe |
+| `ruban` | Pelage au ruban | sabre, balayage | 0,45 × att. × 3, 5 cibles, tranche tous les liens de nouilles | trois tours continus, un long ruban de légume se déroule | « Un seul ruban, sans le casser. Toute la file d'un coup. » | Maître Pelote |
+| `lamesTransparentes` | Tranches transparentes | sabre, rapide | 0,3 × att. × 5, 1 cible, critique +15 % | cinq traits en biais, lame couchée | « On doit voir l'assiette à travers. Ou le mur d'en face. » | Le Père Saumure |
+| `trancheTiree` | Tranche tirée | sabre, lourd | 2,3 × att., 3 cibles sur 3 m, lent | lame posée, longue traction d'un seul geste, du talon à la pointe | « On ne pousse pas. On ne scie pas. On tire. Une fois. » | Dame Daifuku |
+| `misACuit` | Aller-retour mi-cuit | sabre, feu | 1,1 × att., 3 cibles, brûle 0,3 att./s pendant 3 s | lame passée sur la braise, puis un trait ardent | « Trois secondes de chaque côté. Le cœur reste cru. Le mien aussi. » | Le Père Binchotan |
+| `courant` | Contre-courant | sabre, charge | 1,3 × att., tous sur 3 m, charge 2,5 m ; surfe la marée | glissade basse, lame dans le dos, trait à la sortie | « Le poisson remonte le courant. Moi, je remonte la file. » | Le Duc Croustillant |
+| `couteauAuRepos` | Lame au repos | sabre | 2,8 × att., 1 cible, critique garanti si le coup précédent n'était pas `sabre` ; deux temps | couteau rangé dans le tablier, silence, un seul éclair, il range la lame, la cible tombe après | « Le bon geste, c'est celui qu'on ne voit pas. L'addition, on la voit. » | Maman Kamameshi |
+| `grandPlateau` | Le grand plateau | sabre, lourd, balayage | 0,8 × att. × 5 puis 2,0 × att., tous ; ultime, déclenche une petite marée qui ne touche que les ennemis | cinq traits croisés, gel, puis les ennemis retombent dressés comme sur un plateau de service | « Assortiment du chef. Pour douze personnes. Servi. » | Le Bol Sans Fond |
 
 Fiches non attribuées : Colonel Caillé, Marquis Matsutake et Dame Kinchaku donnent une
 leçon de maîtrise gratuite (ou de futurs équipements).
