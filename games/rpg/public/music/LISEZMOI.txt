@@ -1,0 +1,22 @@
+Musiques des Lanternes de Brumeterre
+====================================
+
+Par défaut, le jeu joue ses propres compositions (src/audio/songs.ts), rendues par
+un synthé chiptune en WebAudio.
+
+Pour utiliser vos compositions :
+1. déposez vos fichiers .mid dans ce dossier (music/) ;
+2. dans tracks.json, remplacez null par le nom du fichier, par ex. "village": "valse.mid".
+
+Ou, sans toucher aux fichiers : Options > Musiques > Importer un fichier .mid
+(le morceau est gardé dans le navigateur du joueur).
+
+Conseils :
+- formats MIDI 0 et 1 ; le canal 10 est la batterie (36 grosse caisse, 38 caisse claire,
+  42 charleston, 49 cymbale) ;
+- les instruments General MIDI choisissent le timbre : basses (32-39) → triangle,
+  guitares (24-31) → arpège 12,5 %, cordes et nappes → nappe, synthé lead (80-87) → carré ;
+- boucle : ajoutez des marqueurs texte « loopStart » et « loopEnd » ; sinon tout le
+  morceau boucle ;
+- Options > Musiques > Exporter en .mid donne la version MIDI de chaque musique du jeu,
+  à ouvrir dans votre logiciel pour la modifier.
