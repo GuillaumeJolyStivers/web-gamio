@@ -6,22 +6,23 @@
 
 ## Pitch
 
-Les aliments et les ustensiles d'une cuisine géante se sont révoltés. Une brigade de
-cuistots bagarreurs remonte la cuisine, du frigo jusqu'au grand four, à coups de
-louche et de rouleau à pâtisserie. Le combat est automatique ; le joueur compose les
-combos, équipe la brigade et la fait grandir pendant des jours.
+Des ingrédients OGM devenus conscients ont fondé le **Front de libération de la
+nourriture** et pris d'assaut les cuisines. Chef Gaspard « Julienne » reprend la sienne,
+poste par poste, couteau XL en main, puis part libérer les cuisines du monde entier.
+Le combat est automatique ; le joueur compose les combos, équipe le héros et le fait
+grandir pendant des jours. Le bestiaire est détaillé dans [`ENNEMIS.md`](ENNEMIS.md).
 
 ## Choix de cadrage (réponses de l'utilisateur)
 
 | Sujet | Choix |
 |---|---|
-| Univers / ton | Cuisine en guerre : légumes, ustensiles et plats mutants. Cartoon, humour. |
+| Univers / ton | Cuisine en guerre : légumes, viandes et pâtisseries OGM devenus conscients, organisés par famille, chaque famille avec son caïd. Voyous cartoon, humour. |
 | Idle / action | 100 % automatique. Le joueur ne frappe pas : il **construit** les coups et combos que la brigade exécute seule. |
 | Build de combat | **Chaîne de combo par héros** (3 → 6 emplacements, synergies entre coups qui se suivent) **+ règles « si… alors… »** débloquées plus tard (ex. « si boss → super-coup », « si 3+ ennemis → balayage »). |
 | Vue / rendu | 3D low-poly, couloir de beat them all en profondeur. Esthétique des moteurs 3D de l'ère PS2 (référence de style seulement). |
 | Héros | **V1 : un seul héros, Chef Gaspard « Julienne »** (fiche ci-dessous). Après la V1 : équipe à débloquer jusqu'à 4 (rapide, lourd, soutien). |
 | Progression | Améliorations · gains hors ligne · équipement (ustensiles-armes, tabliers, raretés) · prestige « fermer le restaurant » → étoiles de chef · recettes-combos (nouveaux coups débloqués avec des ingrédients lootés). |
-| Structure | Zones (frigo, garde-manger, plan de travail, four…) → stages de 10 vagues → boss. Si on bloque, la brigade refarme le stage précédent. |
+| Structure | **Régions = cuisines du monde** → **zones = postes de la brigade** → **1 stage = 1 famille** (10 vagues, caïd à la 10ᵉ) → boss de région. Région 1 (V1) : le bistrot de Gaspard, 3 postes × 4 familles + la Passe. Si on bloque, on refarme le stage précédent. |
 | Durée | Session de retour 5-15 min ; progression **longue, plusieurs jours** : gros nombres (notation 1.2K, 3.4M, puis aa/ab…), prestiges multiples. |
 | Graphismes / audio | Modèles générés en code, couleurs par sommet, petites textures procédurales, brouillard, rendu basse résolution agrandi. Bruitages et musique synthétisés en WebAudio. Aucun asset externe. |
 | Contrôles | Souris, tactile, clavier **et manette** (Gamepad API, navigation complète des menus). |
@@ -38,6 +39,8 @@ combos, équipe la brigade et la fait grandir pendant des jours.
 4. Boss tous les 10 vagues ; échec → retour automatique au stage précédent (farm).
 5. Quand la progression ralentit : **prestige** → remise à zéro des pièces, niveaux,
    et stages, contre des **étoiles de chef** (bonus permanents, règles conditionnelles).
+   **Grand prestige** : quand toute la planète est libérée, la carte entière repart à
+   zéro avec des bonus permanents plus forts.
 6. Hors ligne : gains calculés au retour (plafond 12 h, extensible par prestige) avec
    un écran récapitulatif.
 
@@ -63,10 +66,11 @@ d'un boss.
 1. **Socle** : projet Vite + TS + Babylon.js (`base: './'`), `game.json` (`hidden: true`
    pendant le dev), canvas plein écran, rendu basse résolution, boucle à delta plafonné,
    pause onglet caché, lien « ← Jeux », états titre / jeu / pause.
-2. **Scène et persos low-poly** : couloir de cuisine, Gaspard (couteau XL, bandana,
-   cicatrice) et 3 ennemis (tomate, carotte, fourchette) en primitives à couleurs par
-   sommet, animations procédurales (marche, taillade, recul, KO, attitudes de repos),
-   découpe des légumes en morceaux, caméra qui suit le héros.
+2. **Scène et persos low-poly** : décor du poste légumes, Gaspard (couteau XL, bandana,
+   cicatrice) et la famille **Racines** au complet (carotte, radis, panais, betterave,
+   céleri-rave, caïd Big Ruta), modèles en code à couleurs par sommet, rig générique
+   par rôle, animations procédurales (marche, taillade, recul, KO, attitudes de repos),
+   découpe en morceaux selon la matière.
 3. **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
    chaîne de combo jouée en boucle, synergies, vagues, stages de 10 vagues, boss, retour
    au stage précédent en cas d'échec.
@@ -77,19 +81,22 @@ d'un boss.
 6. **Équipement** : drops de couteaux, bandanas et tabliers avec raretés, inventaire,
    descriptions écrites de la voix de Gaspard.
 7. **Prestige** : étoiles de chef, arbre de bonus permanents, règles « si… alors… ».
-8. **Contenu** : 4 zones × 5 stages, un boss par zone, courbe d'équilibrage sur plusieurs jours.
+8. **Contenu** : région 1 complète, 12 familles et leurs caïds (3 postes) puis le Pot-au-feu
+   Suprême à la Passe ; décor par poste ; courbe d'équilibrage sur plusieurs jours.
 9. **Finition** : juice, audio WebAudio + mute, manette, mobile, perfs, `thumb.png`,
    QA Playwright, `hidden` retiré.
 
 ## Après la V1
 
+- Régions suivantes (cuisines du monde), avec une recherche sur les plats typiques de
+  chaque restaurant et de chaque poste ; grand prestige à la libération de la planète.
 - Recrutement de 3 autres cuistots (rapide, lourd, soutien), avec la même démarche de
   design personnage, puis combos croisés entre héros.
 
 ## Fiche personnage : Chef Gaspard « Julienne » (héros de la V1)
 
 **Identité.** Chef de cuisine, homme, la trentaine. Son restaurant a été envahi par
-les aliments et les ustensiles la veille d'une grande soirée : il veut **reprendre SA
+le Front de libération de la nourriture la veille d'une grande soirée : il veut **reprendre SA
 cuisine**. Le prestige « fermer le restaurant » est donc naturel : il rouvre, plus fort.
 
 **Rôle.** Cogneur polyvalent : la base de l'éditeur de combos, avec des coups variés.
