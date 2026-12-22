@@ -7,14 +7,15 @@ import {
   AVANT, MUR, bloc, bruit, carreaux, drape, enduit, facade, faces, fois, melange, nappe, rgb, teinte, tour, tube,
 } from './decor-outils';
 import type { Shape, V3 } from './lowpoly';
+import { flamme, plafond } from './themes-grill';
 import type { Deco, Theme } from './themes';
 
-const MENTHE = '#7fa497';
-const ROSE = '#b97f8b';
+const MENTHE = '#a8d6c4';
+const ROSE = '#eaa6b2';
 const LAITON = '#b99250';
 const LAITON_CLAIR = '#e2c484';
 const CUIVRE = '#b06a48';
-const CREME = '#dccdb4';
+const CREME = '#f0e4cc';
 
 /** Anneau ou demi-anneau dans le plan du mur (cadres, arcs de laiton). */
 function arc(s: Shape, x: number, y: number, z: number, rx: number, ry: number, a0: number, a1: number, r: number, color: string, lustre = 0.8, n = 12): void {
@@ -41,18 +42,18 @@ function cintre(s: Shape, x: number, y0: number, y1: number, rx: number, ry: num
 
 function mur(s: Shape): void {
   // Soubassement d'émail menthe, cimaise de laiton, papier rose à larges rayures.
-  carreaux(s, 0, 8, 0.9, 2.02, MUR, { tw: 0.4, th: 0.2, colors: ['#6f968a', '#7a9f92', '#668a80'], joint: '#b4b09c', lustre: 0.55, quinconce: true });
+  carreaux(s, 0, 8, 0.9, 2.02, MUR, { tw: 0.4, th: 0.2, colors: ['#a2d0be', '#aedac8', '#98c8b6'], joint: '#ece6d2', lustre: 0.55, quinconce: true });
   enduit(s, 0, 8, 2.02, 6, MUR, (x, y) => {
     const raie = 0.5 + 0.5 * Math.cos(x * Math.PI * 2.5);
-    const c = melange(rgb('#a6737c'), rgb('#b5858a'), Math.min(1, raie * 1.6));
-    return fois(c, (0.94 + bruit(x * 2, y * 2) * 0.1) * (1 - 0.3 * Math.min(1, Math.max(0, (y - 3.4) / 1.8))));
+    const c = melange(rgb('#e2a8b0'), rgb('#edbcbc'), Math.min(1, raie * 1.6));
+    return fois(c, (0.96 + bruit(x * 2, y * 2) * 0.07) * (1 - 0.1 * Math.min(1, Math.max(0, (y - 3.4) / 1.8))));
   }, 0.2);
   bloc(s, [4, 2.04, 3.34], 8, 0.09, 0.09, { color: '#8e6c38', top: LAITON_CLAIR, lustre: 0.75, c: 0.025 });
   // Frise festonnée, comme une bordure de sucre.
   bloc(s, [4, 4.02, 3.33], 8, 0.16, 0.08, { color: CREME, lustre: 0.2 });
   for (let k = 0; k < 16; k++) {
     const x = 0.25 + k * 0.5;
-    tour(s, [x, 3.95, 3.34], [[0.21, 0, '#c8b69c'], [0, 0.045, '#e4d8c2']], 8, { rot: [-Math.PI / 2, 0, 0], lustre: 0.2 });
+    tour(s, [x, 3.95, 3.34], [[0.21, 0, '#dccab0'], [0, 0.045, '#f4ead6']], 8, { rot: [-Math.PI / 2, 0, 0], lustre: 0.2 });
   }
 }
 
@@ -61,18 +62,18 @@ function marbre(s: Shape): void {
   const prof: [number, number, number][] = [[0.9, 2.13, 0.62], [0.93, 2.07, 0.86], [1.0, 2.07, 1.06], [1.02, 2.11, 1.12], [1.02, 2.5, 1], [1.02, 2.95, 0.94], [1.02, 3.38, 0.86]];
   nappe(s, 41, prof.length, (i, j) => [(i * 8) / 40, prof[j][0], prof[j][1]], (p, _i, j) => {
     const veine = Math.abs(Math.sin(p[0] * 2.6 + p[2] * 3.4 + bruit(p[0] * 2.3, p[2] * 3) * 4.5));
-    const c = melange(rgb('#8d828a'), rgb('#cfc4bc'), Math.min(1, veine * 2.2));
+    const c = melange(rgb('#bcaeb4'), rgb('#efe6da'), Math.min(1, veine * 2.2));
     return fois(c, prof[j][2] * (0.94 + bruit(p[0] * 7, p[2] * 7) * 0.1));
   }, { lustre: 0.45, dedans: (p) => [p[0], 0.7, 3] });
 }
 
 /** Meuble bas menthe à portes moulurées, boutons de laiton, plinthe rose. */
 function meuble(s: Shape): void {
-  bloc(s, [4, 0.46, 2.84], 8, 0.88, 1.1, { color: '#557a70', top: '#66897e', c: 0.02 });
-  bloc(s, [4, 0.07, 2.25], 8, 0.14, 0.1, { color: '#7e4e5c', top: ROSE, lustre: 0.35, c: 0.03 });
+  bloc(s, [4, 0.46, 2.84], 8, 0.88, 1.1, { color: '#80b4a2', top: '#94c6b4', c: 0.02 });
+  bloc(s, [4, 0.07, 2.25], 8, 0.14, 0.1, { color: '#c07e8e', top: ROSE, lustre: 0.35, c: 0.03 });
   for (let k = 0; k < 6; k++) {
     const x = 0.667 + k * 1.333;
-    facade(s, x, 0.52, 1.18, 0.66, 2.27, k % 3 === 1 ? '#a87682' : MENTHE, 0.45);
+    facade(s, x, 0.52, 1.18, 0.66, 2.27, k % 3 === 1 ? '#e8b0b8' : MENTHE, 0.45);
     tour(s, [x + (k % 2 ? -0.38 : 0.38), 0.58, 2.24], [[0.022, 0, LAITON], [0.048, 0.035, LAITON], [0.042, 0.065, LAITON_CLAIR], [0, 0.075, LAITON_CLAIR]], 8, { rot: [-Math.PI / 2, 0, 0], lustre: 0.8 });
     bloc(s, [x + 0.667, 0.5, 2.27], 0.08, 0.76, 0.06, { color: CREME, lustre: 0.3, c: 0.02 });
   }
@@ -89,7 +90,7 @@ function suspension(d: Deco, x: number): void {
 }
 
 function etagere(s: Shape, x: number, y: number, w: number): void {
-  bloc(s, [x, y, 3.17], w, 0.08, 0.4, { color: '#8a5a48', top: '#b07c60', lustre: 0.35 });
+  bloc(s, [x, y, 3.17], w, 0.08, 0.4, { color: '#b88468', top: '#dcaa86', lustre: 0.35 });
   for (const e of [-1, 1]) {
     const bx = x + e * (w / 2 - 0.16);
     courbeTube(s, [[bx, y - 0.34, 3.35], [bx, y - 0.24, 3.2], [bx, y - 0.04, 3.04]], () => [0.022, 0.022], 6, 5, teinte(LAITON), { lustre: 0.8 });
@@ -165,14 +166,14 @@ function religieuse(s: Shape, x: number, y: number, z: number, c: string): void 
 /** Verrière en plein cintre : ciel du soir, toits, croisillons de laiton. */
 function verriere(d: Deco, x: number): void {
   const s = d.s;
-  cintre(d.g, x, 1.5, 2.75, 0.95, 0.9, 3.34, '#d8947c', '#4a4a72');
+  cintre(d.g, x, 1.5, 2.75, 0.95, 0.9, 3.34, '#ffe0a0', '#a8d0e4');
   for (let k = 0; k < 5; k++) {
     const px = x - 0.76 + k * 0.38;
     const h = 0.3 + bruit(k, 4) * 0.45;
-    faces(d.g, [{ p: [[px - 0.19, 1.5, 3.33], [px + 0.19, 1.5, 3.33], [px + 0.19, 1.5 + h, 3.33], [px - 0.19, 1.5 + h, 3.33]], c: teinte('#4e3a52') }]);
-    faces(d.g, [{ p: [[px - 0.04, 1.5 + h * 0.55, 3.32], [px + 0.04, 1.5 + h * 0.55, 3.32], [px + 0.04, 1.6 + h * 0.55, 3.32], [px - 0.04, 1.6 + h * 0.55, 3.32]], c: teinte('#ffd080') }]);
+    faces(d.g, [{ p: [[px - 0.19, 1.5, 3.33], [px + 0.19, 1.5, 3.33], [px + 0.19, 1.5 + h, 3.33], [px - 0.19, 1.5 + h, 3.33]], c: teinte('#d89a84') }]);
+    faces(d.g, [{ p: [[px - 0.04, 1.5 + h * 0.55, 3.32], [px + 0.04, 1.5 + h * 0.55, 3.32], [px + 0.04, 1.6 + h * 0.55, 3.32], [px - 0.04, 1.6 + h * 0.55, 3.32]], c: teinte('#fff0c0') }]);
   }
-  tour(d.g, [x + 0.42, 3.05, 3.335], [[0.14, 0, '#f4e0b0'], [0.1, 0.004, '#fff0c8'], [0, 0.006, '#fff0c8']], 12, { rot: [-Math.PI / 2, 0, 0] });
+  tour(d.g, [x + 0.42, 3.05, 3.335], [[0.2, 0, '#ffd870'], [0.14, 0.004, '#fff0a8'], [0, 0.006, '#fff8d0']], 12, { rot: [-Math.PI / 2, 0, 0] });
   arc(s, x, 2.75, 3.3, 0.99, 0.94, 0, Math.PI, 0.075, CREME, 0.35);
   arc(s, x, 2.75, 3.27, 0.9, 0.85, 0, Math.PI, 0.022, LAITON);
   for (const e of [-1, 1]) bloc(s, [x + e * 0.99, 2.12, 3.3], 0.16, 1.28, 0.14, { color: CREME, lustre: 0.35 });
@@ -180,7 +181,7 @@ function verriere(d: Deco, x: number): void {
   tube(s, [x, 1.5, 3.28], [x, 3.65, 3.28], 0.024, LAITON, 0.8, 5);
   for (const y of [2.12, 2.75]) tube(s, [x - 0.95, y, 3.28], [x + 0.95, y, 3.28], 0.022, LAITON, 0.8, 5);
   for (const a of [0.79, 2.36]) tube(s, [x, 2.75, 3.28], [x + Math.cos(a) * 0.95, 2.75 + Math.sin(a) * 0.9, 3.28], 0.018, LAITON, 0.8, 4);
-  d.lueur(x, 1.0, 1.4, 0.7, '#ffc890', 0.16);
+  d.lueur(x, 0.6, 1.7, 1.1, '#ffd878', 0.24);
 }
 
 function tourDeMarbre(d: Deco): void {
@@ -226,18 +227,18 @@ function vitrine(d: Deco): void {
   const s = d.s;
   const x = 4;
   // Niche prune, montants de laiton et store à festons.
-  cintre(s, x, 1.02, 2.95, 2.2, 0.36, 3.335, '#6a3c4a', '#43232f');
+  cintre(s, x, 1.02, 2.95, 2.2, 0.36, 3.335, '#b06c80', '#8c5268');
   arc(s, x, 2.95, 3.28, 2.24, 0.4, 0, Math.PI, 0.06, LAITON);
   for (const e of [-1, -0.34, 0.34, 1]) {
     tube(s, [x + e * 2.2, 1.02, 2.44], [x + e * 2.2, 2.98, 2.44], Math.abs(e) === 1 ? 0.045 : 0.022, LAITON, 0.85, 7);
     tour(s, [x + e * 2.2, 2.98, 2.44], [[0.04, 0, LAITON], [0.075, 0.07, LAITON_CLAIR], [0, 0.14, LAITON_CLAIR]], 8, { lustre: 0.85 });
   }
   tube(s, [x - 2.2, 2.98, 2.44], [x + 2.2, 2.98, 2.44], 0.035, LAITON, 0.85, 7);
-  drape(s, x, 3.66, 2.9, 4.9, 0.4, { plis: 12, amp: 0.035, colors: ['#a8606c', '#d0c0a8'], rayures: 12, feston: 0.16, pente: 0.32 });
+  drape(s, x, 3.66, 2.9, 4.9, 0.4, { plis: 12, amp: 0.035, colors: ['#e88c9a', '#f6ead4'], rayures: 12, feston: 0.16, pente: 0.32 });
   bloc(s, [x, 3.7, 3.27], 5.1, 0.13, 0.2, { color: '#8e6c38', top: LAITON_CLAIR, lustre: 0.75 });
   // Tablette haute éclairée.
   d.g.box(4.1, 0.05, 0.1, { color: '#ffe8b8', pos: [x, 2.91, 2.86], shade: 0 });
-  bloc(s, [x, 2.12, 3.08], 4.3, 0.06, 0.52, { color: '#9ab8b4', top: '#cfdcd4', lustre: 0.8 });
+  bloc(s, [x, 2.12, 3.08], 4.3, 0.06, 0.52, { color: '#bcdcd6', top: '#eaf4ee', lustre: 0.8 });
   for (let k = 0; k < 11; k++) {
     const px = x - 1.85 + k * 0.37;
     if (k % 4 === 1) religieuse(s, px, 2.15, 2.98, k > 5 ? '#b86a7c' : '#5a3020');
@@ -300,8 +301,8 @@ function four(d: Deco): void {
   const s = d.s;
   const x = 3.75;
   // Corps d'émail rose à dôme, cerclé de laiton.
-  bloc(s, [x, 1.73, 3.12], 3.3, 1.42, 0.5, { color: '#8e5662', top: '#a86c78', c: 0.07, lustre: 0.55 });
-  tour(s, [x, 2.44, 3.3], [[1.66, 0, '#a86c78'], [1.56, 0.3, '#b47884'], [1.2, 0.62, '#bc828e'], [0.55, 0.84, '#c48c96'], [0.2, 0.9, LAITON], [0.14, 1.02, LAITON_CLAIR], [0, 1.04, LAITON]], 28, { scale: [1, 1, 0.34], lustre: 0.6 });
+  bloc(s, [x, 1.73, 3.12], 3.3, 1.42, 0.5, { color: '#d08492', top: '#e49caa', c: 0.07, lustre: 0.55 });
+  tour(s, [x, 2.44, 3.3], [[1.66, 0, '#e49caa'], [1.56, 0.3, '#eaa8b2'], [1.2, 0.62, '#efb2ba'], [0.55, 0.84, '#f2bcc2'], [0.2, 0.9, LAITON], [0.14, 1.02, LAITON_CLAIR], [0, 1.04, LAITON]], 28, { scale: [1, 1, 0.34], lustre: 0.6 });
   for (const y of [1.06, 2.44]) bloc(s, [x, y, 3.08], 3.4, 0.1, 0.62, { color: '#8e6c38', top: LAITON_CLAIR, lustre: 0.8 });
   // Gueule en arc : sole rougeoyante et miches.
   cintre(d.g, x, 1.16, 1.78, 0.98, 0.48, 2.85, '#ee8c2c', '#4a1606');
@@ -311,12 +312,11 @@ function four(d: Deco): void {
   miche(s, x - 0.55, 1.19, 2.76, 0.17);
   miche(s, x, 1.19, 2.78, 0.2);
   miche(s, x + 0.55, 1.19, 2.75, 0.16);
-  d.move('flicker', [x, 1.19, 2.84], (_m, g) => {
-    for (let k = 0; k < 7; k++) {
-      const h = 0.16 + bruit(k, 3) * 0.3;
-      tour(g, [-0.72 + k * 0.24, 0, 0], [[0.04, 0, '#ffa030'], [0.085, h * 0.3, '#ffb840'], [0.035, h * 0.7, '#ffd870'], [0, h, '#fff0b0']], 6, { scale: [1, 1, 0.2] });
-    }
-  });
+  for (let g = 0; g < 2; g++) {
+    d.move('flicker', [x, 1.19, 2.84 + g * 0.01], (_m, lum) => {
+      for (let k = g; k < 7; k += 2) flamme(lum, -0.72 + k * 0.24, 0, 0, 0.17 + bruit(k, 3) * 0.24, 0.075, (bruit(k, 6) - 0.5) * 0.5);
+    });
+  }
   // Manomètres.
   for (const e of [-1, 0, 1]) {
     tour(s, [x + e * 0.42, 2.72, 2.8 + Math.abs(e) * 0.03], [[0.13, 0, LAITON], [0.14, 0.05, LAITON_CLAIR], [0.1, 0.055, CREME], [0, 0.06, CREME]], 14, { rot: [-Math.PI / 2, 0, 0], lustre: 0.7 });
@@ -343,17 +343,18 @@ function four(d: Deco): void {
 }
 
 export const patisserie: Theme = {
-  floor: ['#a88a90', '#93a09a', '#75666a'],
-  wall: ['#b5858a', '#a6737c', '#d8b4b8'],
+  floor: ['#dcceb4', '#c0d4c4', '#beb49e'],
+  wall: ['#edbcbc', '#e2a8b0', '#f4dcd8'],
   wallTile: 8,
-  bg: '#2a1a20',
+  bg: '#b08c8e',
   flatWall: false,
-  ambiance: { brume: '#7a525c', desat: 0.14, fondu: 0.1, ton: '#fff6f2', haut: 0.4, sol: 0.84 },
+  ambiance: { brume: '#e8d0c4', desat: 0.08, fondu: 0.1, ton: '#fffaf0', haut: 0.1, sol: 0.9 },
   build(d, i) {
     const s = d.s;
     const v = i % 3;
     mur(s);
     meuble(s);
+    plafond(s, ['#a86e58', '#d29c7c'], ['#e8c4b4', '#c89c98']);
     if (v === 0) tourDeMarbre(d);
     else if (v === 1) vitrine(d);
     else four(d);

@@ -9,25 +9,37 @@ import {
 import type { Shape, V3 } from './lowpoly';
 import type { Deco, Theme } from './themes';
 
-const FONTE = '#343135';
-const FONTE_CLAIRE = '#57525a';
+const FONTE = '#3c3f49';
+const FONTE_CLAIRE = '#646875';
 const CUIVRE = '#a5603a';
 const LAITON = '#b98d48';
-const BRIQUES = ['#6f4136', '#7a4a3a', '#64392f', '#75503f', '#5a342d'];
+const BRIQUES = ['#7c6562', '#866e6c', '#705a58', '#837067', '#675250'];
 
 // --- Feu -----------------------------------------------------------------------------
 
-/** Langue de feu courbe, orange à la base, jaune pâle en pointe (géométrie lumineuse). */
-function flamme(g: Shape, x: number, y: number, z: number, h: number, r: number, penche = 0): void {
-  const prof: [number, number, string][] = [[0, 0, '#9c2208'], [0.85, 0.12, '#c23a0c'], [1, 0.3, '#de6214'], [0.62, 0.6, '#ea8820'], [0.25, 0.83, '#f0b03c'], [0, 1, '#f4cc78']];
-  const cols = prof.map((p) => rgb(p[2]));
-  nappe(g, 6, prof.length, (i, j) => {
-    const a = (i / 6) * Math.PI * 2;
-    const v = prof[j][1];
-    return [x + Math.cos(a) * prof[j][0] * r + penche * v * v * h, y + v * h, z + Math.sin(a) * prof[j][0] * r * 0.6];
-  }, (_p, _i, j) => cols[j], { boucle: true, dedans: (p) => [x, p[1], z] });
-  // Cœur clair, un peu en avant.
-  tour(g, [x, y, z - r * 0.55], [[0, 0, '#e8962c'], [r * 0.42, h * 0.16, '#f0b848'], [0, h * 0.55, '#f6d890']], 5);
+/**
+ * Langue de feu effilée qui ondule, à deux tons : enveloppe rouge orangé, âme jaune
+ * en avant, et une flammèche détachée. Géométrie lumineuse.
+ */
+export function flamme(g: Shape, x: number, y: number, z: number, h: number, r: number, penche = 0): void {
+  const sens = penche < 0 ? -1 : 1;
+  const langue = (dz: number, ht: number, rr: number, plat: number, bas: string, haut: string, onde: number) => {
+    const c0 = rgb(bas);
+    const c1 = rgb(haut);
+    const rayons = [0, 0.8, 1, 0.66, 0.36, 0.14, 0];
+    const hauteurs = [0, 0.09, 0.24, 0.44, 0.64, 0.82, 1];
+    nappe(g, 6, rayons.length, (i, j) => {
+      const a = (i / 6) * Math.PI * 2;
+      const v = hauteurs[j];
+      const axe = x + penche * v * v * ht + Math.sin(v * Math.PI * 1.7) * onde * ht * sens;
+      return [axe + Math.cos(a) * rayons[j] * rr, y + v * ht, z + dz + Math.sin(a) * rayons[j] * rr * plat];
+    }, (_p, _i, j) => melange(c0, c1, hauteurs[j] ** 0.8), { boucle: true, dedans: (p) => [x + penche * 0.3 * h, p[1], z + dz] });
+  };
+  langue(0, h, r, 0.55, '#a82406', '#f08a1c', 0.11);
+  langue(-r * 0.6, h * 0.62, r * 0.55, 0.3, '#f29a24', '#fbe49a', -0.14);
+  // Flammèche qui se détache au-dessus de la pointe.
+  const fx = x + penche * h * 1.2 - sens * r * 0.5;
+  tour(g, [fx, y + h * 1.04, z], [[0, 0, '#c8420c'], [r * 0.24, h * 0.07, '#e8701a'], [0, h * 0.2, '#f4a030']], 5, { scale: [1, 1, 0.4] });
 }
 
 /** Lit de braises : charbons bosselés, certains encore noirs. */
@@ -42,16 +54,35 @@ function braises(g: Shape, x: number, y: number, z: number, w: number, d: number
 
 // --- Fond commun ---------------------------------------------------------------------
 
+/**
+ * Au-dessus du mur (vu en portrait) : sablière, plafond de planches, solives en bout et
+ * seconde poutre. `bois` = [sombre, clair], `fond` = les planches. Sert aux trois décors.
+ */
+export function plafond(s: Shape, bois: [string, string], fond: [string, string]): void {
+  const bas = teinte(fond[0]);
+  const haut = teinte(fond[1]);
+  for (let k = 0; k < 8; k++) {
+    const c = fois(bas, 0.92 + bruit(k, 31) * 0.16);
+    faces(s, [{ p: [[k, 6, MUR], [k + 0.985, 6, MUR], [k + 0.985, 9.6, MUR], [k, 9.6, MUR]], c: [c, c, haut, haut] }]);
+  }
+  faces(s, [{ p: [[0, 6, MUR + 0.01], [8, 6, MUR + 0.01], [8, 9.6, MUR + 0.01], [0, 9.6, MUR + 0.01]], c: fois(bas, 0.7) }]);
+  for (const [y, h] of [[6.08, 0.3], [7.7, 0.26]] as const) bloc(s, [4, y, 3.2], 8, h, 0.34, { color: bois[0], top: bois[1], c: 0.05, lustre: 0.2 });
+  for (let k = 0; k < 6; k++) {
+    const x = 0.667 + k * 1.333;
+    bloc(s, [x, 6.88, 3.27], 0.24, 1.3, 0.2, { color: bois[0], top: bois[1], c: 0.04 });
+  }
+}
+
 /** Mur de briques : joints nets, suie en haut et près des feux, quelques briques saillantes. */
 function mur(s: Shape, suies: [number, number, number][]): void {
-  carreaux(s, 0, 8, 0.9, 6, MUR, { tw: 0.46, th: 0.19, colors: BRIQUES, joint: '#8a7263', lustre: 0.05, quinconce: true });
+  carreaux(s, 0, 8, 0.9, 6, MUR, { tw: 0.46, th: 0.19, colors: BRIQUES, joint: '#a09694', lustre: 0.05, quinconce: true });
   for (let k = 0; k < 7; k++) {
     const x = 0.5 + k * 1.13 + bruit(k, 3) * 0.3;
     const y = 1.55 + ((k * 5) % 9) * 0.3;
     bloc(s, [x, y, MUR - 0.01], 0.42, 0.16, 0.08, { color: BRIQUES[(k + 2) % 5], c: 0.02 });
   }
   s.peindre((x, y, _z, _a, _b, _c, c) => {
-    let k = 1 - 0.34 * Math.min(1, Math.max(0, (y - 2.6) / 2.2));
+    let k = 1 - 0.3 * Math.min(1, Math.max(0, (y - 2.6) / 2.2));
     for (const [sx, sy, r] of suies) k *= 1 - 0.38 * Math.exp(-(((x - sx) / r) ** 2 + ((y - sy) / (r * 1.3)) ** 2));
     k *= 0.9 + bruit(x * 1.3, y * 1.7) * 0.2;
     for (let i = 0; i < 3; i++) c[i] *= k;
@@ -68,10 +99,10 @@ function pilastre(s: Shape, x: number): void {
 /** Fourneau continu : plaque de fonte, barre de laiton, portes de four et foyers. */
 function fourneau(d: Deco): void {
   const s = d.s;
-  bloc(s, [4, 0.47, 2.86], 8, 0.82, 1.06, { color: '#27252a', top: '#3a363d', c: 0.02 });
+  bloc(s, [4, 0.47, 2.86], 8, 0.82, 1.06, { color: '#30333d', top: '#474b58', c: 0.02 });
   bloc(s, [4, 0.05, 2.34], 8, 0.1, 0.1, { color: '#17151a', c: 0.02 });
   // Plaque en quatre dalles chanfreinées.
-  for (let k = 0; k < 4; k++) bloc(s, [1 + k * 2, 0.95, 2.76], 1.99, 0.14, 1.32, { color: FONTE, top: '#4d4950', c: 0.04, lustre: 0.45 });
+  for (let k = 0; k < 4; k++) bloc(s, [1 + k * 2, 0.95, 2.76], 1.99, 0.14, 1.32, { color: FONTE, top: '#5a5e6a', c: 0.04, lustre: 0.45 });
   for (let k = 0; k < 4; k++) {
     const x = 1 + k * 2;
     if (k % 2) {
@@ -79,9 +110,9 @@ function fourneau(d: Deco): void {
       bloc(s, [x, 0.44, 2.3], 1.5, 0.56, 0.08, { color: FONTE, top: FONTE_CLAIRE, lustre: 0.5 });
       d.g.box(1.18, 0.3, 0.02, { color: '#b4501a', top: '#350c06', pos: [x, 0.42, 2.25], shade: 0 });
       for (let j = -3; j <= 3; j++) tube(s, [x + j * 0.165, 0.25, 2.22], [x + j * 0.165, 0.6, 2.22], 0.022, '#211e23', 0.55, 5);
-      d.lueur(x, 1.85, 0.9, 0.5, '#ff7a24', 0.14);
+      d.lueur(x, 1.85, 0.9, 0.5, '#ff7a24', 0.08);
     } else {
-      facade(s, x, 0.45, 1.62, 0.62, 2.27, '#38343b', 0.5);
+      facade(s, x, 0.45, 1.62, 0.62, 2.27, '#4a4e5a', 0.5);
       tube(s, [x - 0.4, 0.62, 2.17], [x + 0.4, 0.62, 2.17], 0.028, LAITON, 0.8);
       for (const e of [-0.34, 0.34]) tube(s, [x + e, 0.62, 2.17], [x + e, 0.62, 2.27], 0.018, LAITON, 0.8, 5);
       for (const e of [-0.68, 0.68]) tour(s, [x + e, 0.3, 2.23], [[0.035, -0.0, LAITON], [0.035, 0.03, LAITON], [0, 0.05, '#e0bc70']], 6, { lustre: 0.8, rot: [-Math.PI / 2, 0, 0] });
@@ -253,9 +284,11 @@ function brasero(d: Deco): void {
   for (let k = -6; k <= 6; k++) tour(s, [4 + k * 0.22, 1.12, 2.17], [[0.028, 0, '#7a767e'], [0, 0.022, '#a09ca4']], 6, { lustre: 0.75, rot: [-Math.PI / 2, 0, 0] });
   braises(d.g, 4, 1.13, 2.55, 2.66, 0.46, 34);
   braises(d.g, 4, 1.14, 2.9, 2.6, 0.3, 20);
-  d.move('flicker', [4, 1.18, 2.98], (_s, g) => {
-    for (let k = 0; k < 9; k++) flamme(g, -1.15 + k * 0.29, 0, bruit(k, 2) * 0.14 - 0.07, 0.3 + bruit(k * 3, 5) * 0.46, 0.1 + bruit(k, 8) * 0.05, (bruit(k, 4) - 0.5) * 0.4);
-  });
+  for (let g = 0; g < 3; g++) {
+    d.move('flicker', [4, 1.18, 2.96 + g * 0.03], (_s, lum) => {
+      for (let k = g; k < 10; k += 3) flamme(lum, -1.17 + k * 0.26, 0, bruit(k, 2) * 0.14 - 0.07, 0.3 + bruit(k * 3, 5) * 0.5, 0.11 + bruit(k, 8) * 0.05, (bruit(k, 4) - 0.5) * 0.5);
+    });
+  }
   for (let k = 0; k < 14; k++) tube(s, [2.66 + k * 0.206, 1.27, 2.24], [2.66 + k * 0.206, 1.27, 3.02], 0.018, '#6a666e', 0.7, 4);
   steak(s, 3.15, 1.29, 2.5, 0.3);
   steak(s, 4.8, 1.29, 2.55, -0.4);
@@ -268,7 +301,7 @@ function brasero(d: Deco): void {
     }, 7, 7, (p) => fois(rgb('#93402a'), 0.7 + 0.4 * Math.abs(Math.sin(p[2] * 26))), { lustre: 0.6 });
   }
   d.steam(3.2, 1.4, 2.5, 0.8);
-  d.lueur(4, 1.5, 2.1, 0.8, '#ff7a24', 0.22);
+  d.lueur(4, 1.5, 2.1, 0.8, '#ff7a24', 0.13);
   casserole(s, [1.15, 1.02, 2.75], 0.34, 0.46, true);
   // Seau de gros sel et huilier.
   tour(s, [6.65, 1.02, 2.7], [[0, 0, '#4a2c1c'], [0.2, 0.01, '#6a4228'], [0.24, 0.3, '#8a5c38'], [0.22, 0.32, '#cfc6b4'], [0, 0.4, '#e0d8c8']], 12);
@@ -336,6 +369,7 @@ function rotissoire(d: Deco): void {
   }
   bloc(s, [cx, 1.06, 2.66], 2.9, 0.08, 0.62, { color: '#232127', top: FONTE_CLAIRE, lustre: 0.55 });
   braises(d.g, cx, 1.14, 3.05, 2.6, 0.34, 26);
+  for (let k = 0; k < 7; k++) flamme(d.g, cx - 1.02 + k * 0.34, 1.14, 3.25, 0.22 + bruit(k, 21) * 0.2, 0.09, (bruit(k, 23) - 0.5) * 0.6);
   d.move('flicker', [cx, 1.14, 3.16], (_s, g) => {
     for (let k = 0; k < 8; k++) flamme(g, -1.2 + k * 0.34, 0, bruit(k, 12) * 0.1, 0.3 + bruit(k * 2, 9) * 0.6, 0.12, (bruit(k, 14) - 0.5) * 0.5);
   });
@@ -347,7 +381,7 @@ function rotissoire(d: Deco): void {
       volaille(m, 0.36 + dec);
     });
   }
-  d.lueur(cx, 1.5, 2.2, 0.8, '#ff7a24', 0.24);
+  d.lueur(cx, 1.5, 2.2, 0.8, '#ff7a24', 0.14);
   tas(s, 5.75, 2.02, 3);
   d.ombre(6.2, 2.05, 0.7, 0.3);
   // Serviteur : pelle et tisonnier.
@@ -363,18 +397,19 @@ function rotissoire(d: Deco): void {
 }
 
 export const grill: Theme = {
-  floor: ['#68605e', '#72625c', '#423a37'],
+  floor: ['#7e828c', '#888a92', '#54555c'],
   wall: ['#6f4136', '#7a4a3a', '#3a1a14'],
   wallTile: 16,
   bg: '#140c0a',
   flatWall: false,
-  ambiance: { brume: '#4a2a1e', desat: 0.12, fondu: 0.08, ton: '#fff0e0', haut: 0.45, sol: 0.92 },
+  ambiance: { brume: '#4c4650', desat: 0.16, fondu: 0.1, ton: '#f8f4f6', haut: 0.35, sol: 0.98 },
   build(d, i) {
     const s = d.s;
     const v = i % 3;
     mur(s, v === 1 ? [[4, 3.9, 1.6]] : v === 2 ? [[3.6, 4.2, 1.3]] : []);
     pilastre(s, 0.01);
     pilastre(s, 7.99);
+    plafond(s, ['#3e2a20', '#6a4a34'], ['#4a3a36', '#2c2224']);
     fourneau(d);
     if (v === 0) boucherie(d);
     else if (v === 1) brasero(d);

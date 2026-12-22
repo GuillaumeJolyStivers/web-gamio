@@ -6,7 +6,8 @@ import { tube as courbeTube } from './hero-forme';
 import {
   AVANT, MUR, bloc, brosse, bruit, carreaux, drape, faces, fois, melange, nappe, panneau, rgb, teinte, tour, tube,
 } from './decor-outils';
-import type { Shape } from './lowpoly';
+import { Shape, type V3 } from './lowpoly';
+import { plafond } from './themes-grill';
 import type { Deco, Theme } from './themes';
 
 const INOX = '#8e9aa4';
@@ -19,12 +20,12 @@ const ASSIETTE = '#cfcabe';
 // --- Vaisselle et accessoires --------------------------------------------------------
 
 /** Pile d'assiettes à aile, chacune détachée de la suivante par son ombre. */
-function assiettes(s: Shape, x: number, y: number, z: number, n: number, r = 0.29, seg = 16): number {
+function assiettes(s: Shape, x: number, y: number, z: number, n: number, r = 0.29, seg = 10): number {
   const prof: [number, number, string][] = [[0, 0, '#6a6660']];
   for (let k = 0; k < n; k++) {
     const h = k * 0.045;
     const e = bruit(k, x) * 0.012;
-    prof.push([r * 0.62 + e, h + 0.006, '#77726a'], [r + e, h + 0.032, ASSIETTE], [r * 0.96 + e, h + 0.045, '#e0dcd0']);
+    prof.push([r * 0.64 + e, h + 0.008, '#77726a'], [r + e, h + 0.042, '#dcd8cc']);
   }
   const h = n * 0.045;
   prof.push([r * 0.7, h - 0.006, '#b4453c'], [r * 0.62, h - 0.012, ASSIETTE], [0, h - 0.016, '#d8d4c8']);
@@ -35,7 +36,7 @@ function assiettes(s: Shape, x: number, y: number, z: number, n: number, r = 0.2
 /** Cloche d'inox et son bouton, sur une assiette. */
 function cloche(s: Shape, x: number, y: number, z: number, r = 0.27): void {
   assiettes(s, x, y, z, 1, r * 1.22);
-  tour(s, [x, y + 0.035, z], [[r, 0, INOX_CLAIR], [r * 1.02, 0.03, INOX_SOMBRE], [r * 0.95, r * 0.45, INOX], [r * 0.7, r * 0.78, '#a8b4be'], [r * 0.3, r * 0.94, INOX_CLAIR], [0.035, r * 0.98, LAITON], [0.06, r * 1.12, LAITON_CLAIR], [0, r * 1.2, LAITON]], 16, { lustre: 0.85 });
+  tour(s, [x, y + 0.035, z], [[r, 0, INOX_CLAIR], [r * 1.02, 0.03, INOX_SOMBRE], [r * 0.95, r * 0.45, INOX], [r * 0.7, r * 0.78, '#a8b4be'], [r * 0.3, r * 0.94, INOX_CLAIR], [0.035, r * 0.98, LAITON], [0.06, r * 1.12, LAITON_CLAIR], [0, r * 1.2, LAITON]], 12, { lustre: 0.85 });
 }
 
 /** Assiette dressée : purée en dôme, garniture et trait de sauce. */
@@ -51,35 +52,72 @@ function chauffante(d: Deco, x: number, z = 2.6): void {
   const s = d.s;
   tube(s, [x, 3.32, 3.2], [x, 3.02, z], 0.022, INOX_SOMBRE, 0.75, 5);
   tube(s, [x, 3.02, z], [x, 2.74, z], 0.026, INOX, 0.85, 6);
-  tour(s, [x, 2.4, z], [[0.33, 0, INOX_CLAIR], [0.34, 0.03, INOX], [0.29, 0.14, '#7a4434'], [0.2, 0.26, '#8e5440'], [0.08, 0.32, LAITON], [0.05, 0.38, LAITON_CLAIR], [0, 0.39, LAITON]], 16, { lustre: 0.8 });
-  tour(d.g, [x, 2.34, z], [[0, 0, '#ffc868'], [0.16, 0.025, '#ffa038'], [0.27, 0.07, '#e8641c']], 14);
+  tour(s, [x, 2.4, z], [[0.33, 0, INOX_CLAIR], [0.34, 0.03, INOX], [0.29, 0.14, '#7a4434'], [0.2, 0.26, '#8e5440'], [0.08, 0.32, LAITON], [0.05, 0.38, LAITON_CLAIR], [0, 0.39, LAITON]], 12, { lustre: 0.8 });
+  tour(d.g, [x, 2.34, z], [[0, 0, '#ffc868'], [0.16, 0.025, '#ffa038'], [0.27, 0.07, '#e8641c']], 10);
   d.lueur(x, 1.7, 0.75, 0.5, '#ff8a30', 0.16);
 }
 
 // --- La salle derrière le passe ------------------------------------------------------
 
-/** Convive vu de loin : buste aux épaules rondes, tête et cheveux, tons éteints. */
-function convive(g: Shape, x: number, z: number, habit: string, cheveux: string, penche: number, taille = 0): void {
-  tour(g, [x, 0.7, z], [[0.22, 0, habit], [0.27, 0.45, habit], [0.34, 0.78, habit], [0.24, 0.96, habit], [0.09, 1.02, '#8a5c4a'], [0, 1.03, '#8a5c4a']], 10, { scale: [1, 1, 0.6], rot: [0, 0, penche] });
-  const hx = x - Math.sin(penche) * 1.16;
-  tour(g, [hx, 1.72 + taille, z], [[0, 0, '#7a5040'], [0.13, 0.07, '#8e604c'], [0.17, 0.19, '#96664e'], [0.18, 0.27, cheveux], [0.13, 0.37, cheveux], [0, 0.4, cheveux]], 10, { rot: [0, 0, penche] });
+/** Allure d'un convive : carrure, taille, inclinaison, coiffure, couleurs, geste. */
+interface Allure {
+  large: number;
+  haut: number;
+  penche: number;
+  coiffure: number;
+  habit: string;
+  cheveux: string;
+  peau: string;
+  trinque: boolean;
 }
 
-function table(d: Deco, x: number, seed: number): void {
-  const g = d.g;
+const HABITS = ['#5a2e52', '#2c4470', '#6a3420', '#2a5a48', '#80642c', '#70707a', '#8a3440', '#c0b49c'];
+const CHEVEUX = ['#2a1810', '#6a3c1c', '#b08840', '#8c8680', '#8a3418', '#16121a'];
+const PEAUX = ['#a8765c', '#8a5a44', '#c09070', '#6e4434'];
+
+function allure(k: number): Allure {
+  const h = (n: number) => bruit(k * 2.31 + n * 7.7, n * 3.13 + k * 0.57);
+  const pris = (n: number, max: number) => Math.floor(h(n) * 997) % max;
+  return {
+    large: 0.82 + h(1) * 0.42,
+    haut: (h(2) - 0.5) * 0.34,
+    penche: (h(3) - 0.5) * 0.34,
+    coiffure: pris(4, 5),
+    habit: HABITS[pris(5, HABITS.length)],
+    cheveux: CHEVEUX[pris(6, CHEVEUX.length)],
+    peau: PEAUX[pris(7, PEAUX.length)],
+    trinque: h(8) > 0.62,
+  };
+}
+
+/** Convive vu de loin : buste, tête, coiffure (courte, chignon, longue, crâne nu, béret). */
+function convive(g: Shape, x: number, z: number, a: Allure, sens: number): void {
+  const l = a.large;
+  const y = 0.7 + a.haut * 0.6;
+  tour(g, [x, y, z], [[0.2 * l, 0, a.habit], [0.26 * l, 0.45, a.habit], [0.34 * l, 0.76, a.habit], [0.24 * l, 0.95, a.habit], [0.09, 1.02, a.peau], [0, 1.03, a.peau]], 8, { scale: [1, 1, 0.6], rot: [0, 0, a.penche] });
+  const hx = x - Math.sin(a.penche) * 1.14;
+  const hy = y + 1.02 * Math.cos(a.penche);
+  const calotte = a.coiffure === 3 ? a.peau : a.cheveux;
+  tour(g, [hx, hy, z], [[0, 0, a.peau], [0.13, 0.07, a.peau], [0.17, 0.19, a.peau], [0.18, 0.27, calotte], [0.13, 0.37, calotte], [0, 0.4, calotte]], 8, { rot: [0, 0, a.penche] });
+  if (a.coiffure === 1) g.ball(0.18, { color: a.cheveux, pos: [hx - sens * 0.04, hy + 0.44, z], shade: 0.3 });
+  else if (a.coiffure === 2) tour(g, [hx, hy - 0.14, z + 0.06], [[0, 0, a.cheveux], [0.24, 0.08, a.cheveux], [0.22, 0.38, a.cheveux], [0.14, 0.54, a.cheveux], [0, 0.58, a.cheveux]], 9, { scale: [1, 1, 0.6] });
+  else if (a.coiffure === 4) tour(g, [hx + sens * 0.04, hy + 0.34, z], [[0.19, 0, '#8a3040'], [0.23, 0.05, '#a03c4c'], [0.05, 0.12, '#8a3040'], [0, 0.14, '#8a3040']], 9, { rot: [0, 0, a.penche - sens * 0.2] });
+  if (a.trinque) {
+    const main: V3 = [x - sens * 0.56, 1.56 + a.haut * 0.4, z - 0.3];
+    courbeTube(g, [[x - sens * 0.22 * l, y + 0.8, z - 0.1], [x - sens * 0.46, y + 0.54, z - 0.25], main], () => [0.065, 0.065], 6, 5, teinte(a.habit));
+    tour(g, main, [[0.07, 0, a.peau], [0.015, 0.04, '#d8e0e4'], [0.015, 0.14, '#d8e0e4'], [0.08, 0.2, '#b03448'], [0.07, 0.31, '#d8e0e4']], 7);
+  }
+}
+
+function table(g: Shape, x: number, seed: number): void {
   const z = 5.0;
-  const habits = ['#40263c', '#24304a', '#4a281e', '#264038', '#4c3a22'];
-  const cheveux = ['#2a1810', '#5a3418', '#8a5a28', '#77706a'];
   for (const e of [-1, 1]) {
-    const k = seed + (e > 0 ? 2 : 0);
-    const penche = e * (0.03 + bruit(k, seed) * 0.16);
-    const taille = (bruit(seed, k * 3) - 0.5) * 0.14;
-    convive(g, x + e * (0.78 + bruit(k, 6) * 0.14), z + 0.18, habits[k % 5], cheveux[(k * 3) % 4], penche, taille);
-    // Une convive sur trois porte un chignon.
-    if (k % 3 === 0) g.ball(0.19, { color: cheveux[(k * 3) % 4], pos: [x + e * (0.78 + bruit(k, 6) * 0.14) - Math.sin(penche) * 1.2, 2.14 + taille, z + 0.2], shade: 0 });
+    // Une chaise reste parfois vide : toutes les tables ne sont pas pleines.
+    if (bruit(seed * 5.3, e * 2.9 + 4) < 0.14) continue;
+    convive(g, x + e * (0.76 + bruit(seed, e + 6) * 0.2), z + 0.1 + bruit(seed + e, 9) * 0.3, allure(seed * 2 + (e > 0 ? 1 : 0)), e);
   }
   // Nappe tombante à plis, puis bougie et verres.
-  tour(g, [x, 0.3, z], [[0.62, 0, '#8a6c66'], [0.58, 0.4, '#a08478'], [0.66, 0.8, '#b8a090'], [0.62, 0.84, '#ccb6a2'], [0, 0.85, '#c8b09c']], 18, { cotes: [9, 0.1] });
+  tour(g, [x, 0.3, z], [[0.62, 0, '#8a6c66'], [0.58, 0.4, '#a08478'], [0.66, 0.8, '#b8a090'], [0.62, 0.84, '#ccb6a2'], [0, 0.85, '#c8b09c']], 14, { cotes: [7, 0.1] });
   tour(g, [x, 1.15, z - 0.1], [[0.07, 0, '#8a6c30'], [0.025, 0.04, '#b89448'], [0.03, 0.2, '#d8cbb0'], [0, 0.21, '#d8cbb0']], 8);
   tour(g, [x, 1.37, z - 0.1], [[0, 0, '#ff8a20'], [0.04, 0.04, '#ffb840'], [0.02, 0.1, '#ffe8a0'], [0, 0.14, '#fff4c8']], 7);
   for (const e of [-1, 1]) tour(g, [x + e * 0.3, 1.15, z - 0.2], [[0.06, 0, '#8a98a4'], [0.012, 0.02, '#a8b8c0'], [0.012, 0.11, '#a8b8c0'], [0.07, 0.17, '#8a2838'], [0.065, 0.26, '#c0ccd4']], 8);
@@ -107,8 +145,16 @@ function salle(d: Deco, i: number): void {
     courbeTube(g, [[x, 2.25, 5.95], [x, 2.28, 5.8], [x, 2.44, 5.76]], () => [0.025, 0.025], 6, 5, teinte('#a08040'));
     tour(g, [x, 2.44, 5.76], [[0.06, 0, '#ffb060'], [0.15, 0.16, '#ffdc98'], [0.11, 0.21, '#d89050']], 10);
   }
-  table(d, 2.35 + v * 0.4, i);
-  table(d, 5.75 + v * 0.3, i + 3);
+  // La salle est peinte à part, puis fondue dans la pénombre : un flou de profondeur.
+  const fond = new Shape(false);
+  table(fond, 2.35 + v * 0.4, i * 3 + 1);
+  table(fond, 5.75 + v * 0.3, i * 3 + 8);
+  const ombre = rgb('#3a1620');
+  fond.peindre((_x, y, _z, _a, _b, _c, c) => {
+    const k = 0.3 + 0.16 * Math.max(0, 1 - y / 1.8);
+    for (let j = 0; j < 3; j++) c[j] = (c[j] + (ombre[j] - c[j]) * k) * 0.88;
+  });
+  g.append(fond);
 }
 
 /** Lustre à six bougies, au-dessus de la salle. */
@@ -144,7 +190,7 @@ function meuble(s: Shape): void {
       // Niche ouverte : bacs et faitouts rangés.
       bloc(s, [x, 0.47, 2.5], 1.84, 0.05, 0.5, { color: INOX, top: INOX_CLAIR, lustre: 0.75 });
       for (const [dx, y, r, h] of [[-0.55, 0.5, 0.25, 0.24], [0.05, 0.5, 0.2, 0.19], [0.58, 0.5, 0.23, 0.29], [-0.3, 0.1, 0.3, 0.2], [0.45, 0.1, 0.27, 0.25]]) {
-        tour(s, [x + dx, y, 2.5], [[r * 0.9, 0, '#4a545e'], [r, 0.04, INOX_SOMBRE], [r, h, INOX], [r * 1.1, h + 0.025, INOX_CLAIR], [0, h + 0.03, '#5a646e']], 12, { lustre: 0.8 });
+        tour(s, [x + dx, y, 2.5], [[r * 0.9, 0, '#4a545e'], [r, 0.04, INOX_SOMBRE], [r, h, INOX], [r * 1.1, h + 0.025, INOX_CLAIR], [0, h + 0.03, '#5a646e']], 9, { lustre: 0.8 });
       }
     }
     bloc(s, [x + 1, 0.47, 2.34], 0.09, 0.82, 0.14, { color: INOX_SOMBRE, top: INOX, lustre: 0.7 });
@@ -237,8 +283,8 @@ function battant(d: Deco, x: number, sens: number): void {
 }
 
 function bouteille(s: Shape, x: number, y: number, z: number, c: string): void {
-  tour(s, [x, y, z], [[0.095, 0, '#141a14'], [0.1, 0.03, c], [0.1, 0.25, c], [0.035, 0.34, c], [0.032, 0.42, c], [0.042, 0.425, LAITON], [0, 0.47, LAITON_CLAIR]], 8, { lustre: 0.7 });
-  tour(s, [x, y + 0.08, z], [[0.104, 0, '#c4b89c'], [0.104, 0.12, '#d4c8ac']], 8);
+  tour(s, [x, y, z], [[0.095, 0, '#141a14'], [0.1, 0.25, c], [0.035, 0.34, c], [0.032, 0.42, c], [0.042, 0.425, LAITON], [0, 0.47, LAITON_CLAIR]], 6, { lustre: 0.7 });
+  tour(s, [x, y + 0.08, z], [[0.104, 0, '#c4b89c'], [0.104, 0.12, '#d4c8ac']], 6);
 }
 
 function porte(d: Deco): void {
@@ -289,6 +335,7 @@ export const passe: Theme = {
     const s = d.s;
     const v = i % 3;
     meuble(s);
+    plafond(s, ['#3c444c', '#7c8892'], ['#27383c', '#1a2428']);
     if (v === 2) porte(d);
     else {
       encadrement(s);
