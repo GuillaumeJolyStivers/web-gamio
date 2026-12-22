@@ -73,7 +73,7 @@ d'un boss.
    découpe en morceaux selon la matière.
    Paramètres de debug : `?galerie` (bestiaire aligné), `?stage=N`, `?vague=10` (caïd),
    `?anim=taille|eclair|pied|epaule|hit|shrug|bandana|wipe|ko`, `?pieces=5000`,
-   `?absence=7200` (simule 2 h d'absence), `?garde-manger` (99 de chaque ingrédient).
+   `?absence=7200` (simule 2 h d'absence), `?garde-manger` (99 de chaque ingrédient), `?butin` (9 objets de toutes raretés).
 3. ✅ **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
    chaîne de combo jouée en boucle, synergies, vagues, stages de 10 vagues, boss, retour
    au stage précédent en cas d'échec.
@@ -81,7 +81,7 @@ d'un boss.
    avec écran récap.
 5. ✅ **Éditeur de combos** : emplacements, glisser-déposer / tap, recettes-coups débloquées
    par ingrédients.
-6. **Équipement** : drops de couteaux, bandanas et tabliers avec raretés, inventaire,
+6. ✅ **Équipement** : drops de couteaux, bandanas et tabliers avec raretés, inventaire,
    descriptions écrites de la voix de Gaspard.
 7. **Prestige** : étoiles de chef, arbre de bonus permanents, règles « si… alors… ».
 8. **Contenu** : région 1 complète, 12 familles et leurs caïds (3 postes) puis le Pot-au-feu
@@ -106,6 +106,24 @@ d'un boss.
   caïd). Le bouton Avancer / Farmer bascule le mode.
 - **Difficulté** : PV ×1,55 et dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se
   gagne aux stats de départ ; la suite demandera les améliorations (étape 4).
+
+## Équipement (étape 6)
+
+- **Emplacements** : couteau (bonus principal : attaque), bandana (critique), tablier (PV).
+  Ce que Gaspard porte se voit : couleur du bandana, couleur du tablier, forme de lame
+  (couteau de chef, hachoir, santoku) et métal selon la rareté (terne, acier, bleuté,
+  damassé violet, or).
+- **Raretés** : Commun, Peu commun, Rare, Épique, Légendaire (×1 à ×4,5 sur les bonus,
+  0 à 3 bonus secondaires). Bonus en pourcentage : ils restent utiles quelle que soit la
+  puissance des améliorations. Niveau d'objet = stage, +7 % de bonus par niveau.
+- **Bonus possibles** : attaque, PV, critique, dégâts critiques, vitesse, régénération,
+  pièces, encaissement (réduction des dégâts reçus, plafonnée à 50 %).
+- **Chutes** : 1,5 à 6 % selon le rôle ; le caïd lâche toujours un objet, au moins rare.
+  Noms et descriptions générés, de la voix de Gaspard (« Il a un nom. Je ne le dirai pas,
+  il est timide. »). Annonce à l'écran pour l'épique et le légendaire.
+- **Inventaire** de 24 objets, triés par gain de puissance (▲ / ▼ en %), détail et
+  comparaison au toucher, Équiper, Vendre, « Équiper le meilleur », « Vendre les
+  communs ». Inventaire plein : le moins utile est revendu automatiquement. Touche E.
 
 ## Éditeur de combos (étape 5)
 

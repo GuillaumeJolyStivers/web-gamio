@@ -2,6 +2,7 @@
 
 import { emptyLevels, type Levels } from '../game/economy';
 import { DEFAULT_CHAIN, STARTING_MOVES, type AttackMove } from '../game/moves';
+import type { GearSlot, Item } from '../game/gear';
 
 export const SLUG = 'idle-beatemup';
 const KEY_SAVE = `web-gamio:${SLUG}:save`;
@@ -29,13 +30,17 @@ export interface SaveData {
   moves: AttackMove[];
   chain: AttackMove[];
   slots: number;
+  /** Équipement : objets possédés, objet porté par emplacement. */
+  items: Item[];
+  equipped: Partial<Record<GearSlot, number>>;
+  nextItemId: number;
   muted: boolean;
   /** Horodatage de la dernière sauvegarde (ms), pour les gains hors ligne. */
   lastSeen: number;
 }
 
 export function defaultSave(): SaveData {
-  return { v: SAVE_VERSION, bestStage: 0, prestiges: 0, stage: 1, autoAdvance: true, coins: 0, levels: emptyLevels(), coinRate: 0, killRate: 0, totalKills: 0, totalCoins: 0, ingredients: {}, moves: [...STARTING_MOVES], chain: [...DEFAULT_CHAIN], slots: 3, muted: true, lastSeen: Date.now() };
+  return { v: SAVE_VERSION, bestStage: 0, prestiges: 0, stage: 1, autoAdvance: true, coins: 0, levels: emptyLevels(), coinRate: 0, killRate: 0, totalKills: 0, totalCoins: 0, ingredients: {}, moves: [...STARTING_MOVES], chain: [...DEFAULT_CHAIN], slots: 3, items: [], equipped: {}, nextItemId: 1, muted: true, lastSeen: Date.now() };
 }
 
 function storage(): Storage | null {

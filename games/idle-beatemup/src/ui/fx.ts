@@ -62,9 +62,10 @@ export class Fx {
     return { x: (this.tmp.x * this.canvas.clientWidth) / w, y: (this.tmp.y * this.canvas.clientHeight) / h };
   }
 
-  number(pos: Vector3, text: string, kind: NumKind): void {
+  number(pos: Vector3, text: string, kind: NumKind, color?: string): void {
     const el = this.make(`num num-${kind}`);
     el.textContent = text;
+    if (color) el.style.color = color;
     this.floaters.push({ el, pos: pos.clone(), t: 0, life: kind === 'crit' ? 1.0 : 0.8, rise: kind === 'heal' ? 40 : 55 });
   }
 

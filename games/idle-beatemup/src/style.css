@@ -596,3 +596,56 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .shop-toggle { display: block; }
   .toast { top: 26%; }
 }
+
+/* --- Équipement --- */
+.tab { font-size: 12px; letter-spacing: 0.02em; }
+.worn, .bag { display: flex; flex-direction: column; gap: 5px; }
+.item {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  column-gap: 7px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-left: 4px solid var(--rc, #5a4a40);
+  border-radius: 3px;
+  background: rgba(244, 236, 220, 0.08);
+  color: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.item.empty { cursor: default; opacity: 0.55; grid-template-columns: 1fr; border-left-style: dashed; }
+.item.selected { background: rgba(244, 236, 220, 0.16); }
+.item:focus-visible { outline: 2px solid #f0c674; outline-offset: 1px; }
+.swatch { grid-row: 1 / span 2; width: 12px; height: 26px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
+.iname { grid-column: 2; font-weight: 800; font-size: 13px; color: var(--rc, var(--paper)); line-height: 1.2; }
+.imeta { grid-column: 2; font-size: 10px; opacity: 0.65; text-transform: uppercase; letter-spacing: 0.03em; }
+.item > span:last-child:not(.imeta) { grid-column: 3; grid-row: 1 / span 2; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.up-d { color: #7dff8a; }
+.down-d { color: #ff8a6a; }
+.eq-d { opacity: 0.5; }
+.eq-tag { font-size: 10px !important; text-transform: uppercase; opacity: 0.7; }
+.new { font-style: normal; font-size: 9px; text-transform: uppercase; background: #f0c674; color: var(--ink); padding: 0 3px; border-radius: 2px; vertical-align: 1px; }
+.idetail { margin: -3px 0 2px; padding: 7px 10px 9px; border-left: 4px solid var(--rc); background: rgba(0, 0, 0, 0.25); border-radius: 0 0 3px 3px; font-size: 12px; }
+.idesc { margin: 0 0 6px; font-style: italic; opacity: 0.8; }
+.idetail ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.idetail li { display: flex; justify-content: space-between; gap: 8px; }
+.idetail li.main b { color: var(--rc); }
+.iact { display: flex; gap: 6px; flex-wrap: wrap; }
+.iact.top { margin-bottom: 6px; }
+.ibtn {
+  border: 2px solid var(--paper);
+  border-radius: 3px;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+.ibtn.primary { background: var(--tomato); border-color: var(--tomato); }
+.ibtn:focus-visible { outline: 2px solid #f0c674; }
+.shop.tab-gear .shop-mode { display: none; }

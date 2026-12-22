@@ -14,9 +14,12 @@ import { stageLabel, WAVES_PER_STAGE } from './game/waves';
 import { Fx } from './ui/fx';
 import { Shop } from './ui/shop';
 import { ComboEditor } from './ui/combos';
+import { GearPanel } from './ui/gear';
+import { INVENTORY_SIZE, KNIVES, RARITY, SLOTS, applyGear, makeItem, power, rollDrop, sellValue, totals, type GearSlot, type Item } from './game/gear';
+import { DEFAULT_LOOK, type HeroLook } from './render/hero';
 import { MOVES } from './game/moves';
 import { DROP_CHANCE, ingredientName } from './game/waves';
-import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
+import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinMul, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline';
 
@@ -84,7 +87,53 @@ if (params.has('absence')) {
   if (save.coinRate <= 0) save.coinRate = 3;
   if (save.killRate <= 0) save.killRate = 0.5;
 }
-enc.setStats(statsFrom(save.levels));
+// --- Équipement : stats finales et apparence ---
+function wornItems(eq: Partial<Record<GearSlot, number>> = save.equipped): Item[] {
+  return SLOTS.map((sl) => save.items.find((i) => i.id === eq[sl])).filter((i): i is Item => !!i);
+}
+
+let gearCoinMul = 1;
+function refreshStats(): void {
+  const t = totals(wornItems());
+  gearCoinMul = 1 + t.coins;
+  enc.setStats(applyGear(statsFrom(save.levels), t));
+  const look: HeroLook = { ...DEFAULT_LOOK };
+  for (const it of wornItems()) {
+    if (it.slot === 'couteau') {
+      look.blade = it.color;
+      look.handle = KNIVES[it.base].handle;
+      look.shape = KNIVES[it.base].shape;
+    } else if (it.slot === 'bandana') look.bandana = it.color;
+    else look.apron = it.color;
+  }
+  hero.setLook(look);
+}
+
+/** Puissance avec un équipement donné. */
+function powerWith(eq: Partial<Record<GearSlot, number>>): number {
+  const t = totals(wornItems(eq));
+  return power(applyGear(statsFrom(save.levels), t), coinMul(save.levels) * (1 + t.coins));
+}
+
+function gearDelta(it: Item): number {
+  return powerWith({ ...save.equipped, [it.slot]: it.id }) / powerWith(save.equipped) - 1;
+}
+
+const itemPrice = (it: Item) => sellValue(it, (st) => coinsFor('sbire', st, save.levels));
+
+function sellItem(id: number): void {
+  const it = save.items.find((i) => i.id === id);
+  if (!it || Object.values(save.equipped).includes(id)) return;
+  save.coins += itemPrice(it);
+  save.items = save.items.filter((i) => i.id !== id);
+  updateCoins();
+}
+
+// Debug : ?butin donne des objets de chaque rareté.
+if (params.has('butin')) {
+  for (let i = 0; i < 9; i++) save.items.push(makeItem(SLOTS[i % 3], Math.min(4, Math.floor(i / 2)), 3, save.nextItemId++));
+}
+refreshStats();
 enc.setChain(save.chain);
 // Debug : ?garde-manger remplit le garde-manger (test des recettes).
 if (params.has('garde-manger')) for (const id of ['carotte', 'radis', 'panais', 'betterave', 'celeri', 'big-ruta']) save.ingredients[id] = 99;
@@ -101,10 +150,7 @@ const shop = new Shop(
   (id: UpgradeId, n: number, price: number) => {
     save.coins -= price;
     save.levels[id] += n;
-    enc.setStats(statsFrom(save.levels));
-enc.setChain(save.chain);
-// Debug : ?garde-manger remplit le garde-manger (test des recettes).
-if (params.has('garde-manger')) for (const id of ['carotte', 'radis', 'panais', 'betterave', 'celeri', 'big-ruta']) save.ingredients[id] = 99;
+    refreshStats();
     audio.blip(1.4);
     updateCoins();
     persist();
@@ -141,8 +187,69 @@ const editor = new ComboEditor(comboPanel, {
   },
 });
 
-let tab: 'up' | 'combo' = 'up';
-function setTab(t: 'up' | 'combo'): void {
+const gearBadge = $('gearBadge');
+const gearPanel = new GearPanel($('gearPanel'), {
+  items: () => save.items,
+  equipped: () => save.equipped,
+  delta: gearDelta,
+  price: itemPrice,
+  equip: (id) => {
+    const it = save.items.find((i) => i.id === id);
+    if (!it) return;
+    save.equipped[it.slot] = id;
+    refreshStats();
+    audio.blip(1.3);
+    persist();
+  },
+  sell: (id) => {
+    sellItem(id);
+    audio.blip(0.9);
+    persist();
+  },
+  sellCommons: () => {
+    for (const it of [...save.items]) if (it.rarity === 0) sellItem(it.id);
+    audio.blip(0.9);
+    persist();
+  },
+  equipBest: () => {
+    // Glouton par emplacement : garde ce qui augmente la puissance globale.
+    for (const sl of SLOTS) {
+      let best = save.equipped[sl];
+      let bestP = powerWith(save.equipped);
+      for (const it of save.items.filter((i) => i.slot === sl)) {
+        const p = powerWith({ ...save.equipped, [sl]: it.id });
+        if (p > bestP * 1.0001) {
+          bestP = p;
+          best = it.id;
+        }
+      }
+      if (best !== undefined) save.equipped[sl] = best;
+    }
+    refreshStats();
+    audio.blip(1.3);
+    persist();
+  },
+});
+
+/** Ajoute un objet tombé ; inventaire plein : on revend le moins utile. */
+function gainItem(it: Item): void {
+  save.items.push(it);
+  const worn = new Set(Object.values(save.equipped));
+  const bag = save.items.filter((i) => !worn.has(i.id));
+  if (bag.length > INVENTORY_SIZE) {
+    const worst = bag.sort((a, b) => gearDelta(a) - gearDelta(b) || a.rarity - b.rarity)[0];
+    sellItem(worst.id);
+  }
+  if (save.items.includes(it)) {
+    fx.number(enc.lastKillPos.add(new Vector3(0, 1.2, 0)), it.name, 'loot', RARITY[it.rarity].color);
+    if (tab !== 'gear') gearBadge.hidden = false;
+    if (it.rarity >= 3) toast(`${RARITY[it.rarity].name} : ${it.name}`);
+  }
+}
+
+let tab: 'up' | 'combo' | 'gear' = 'up';
+function setTab(t: 'up' | 'combo' | 'gear'): void {
+  if (tab === 'gear' && t !== 'gear') for (const it of save.items) it.isNew = false;
   tab = t;
   for (const b of hud.shop.querySelectorAll<HTMLElement>('.tab')) {
     const on = b.dataset.tab === t;
@@ -151,14 +258,19 @@ function setTab(t: 'up' | 'combo'): void {
   }
   for (const p of hud.shop.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== t;
   hud.shop.classList.toggle('tab-combo', t === 'combo');
+  hud.shop.classList.toggle('tab-gear', t === 'gear');
   if (t === 'combo') {
     editor.refresh(true);
     comboBadge.hidden = true;
   }
+  if (t === 'gear') {
+    gearPanel.refresh(true);
+    gearBadge.hidden = true;
+  }
 }
 for (const b of hud.shop.querySelectorAll<HTMLElement>('.tab')) {
   b.addEventListener('click', () => {
-    setTab(b.dataset.tab as 'up' | 'combo');
+    setTab(b.dataset.tab as 'up' | 'combo' | 'gear');
     hud.shop.classList.add('open');
   });
 }
@@ -228,7 +340,12 @@ enc.events = {
     persist();
   },
   onKill: (def, st) => {
-    const gain = coinsFor(def.role, st, save.levels);
+    const gain = coinsFor(def.role, st, save.levels) * gearCoinMul;
+    const drop = rollDrop(def.role, st, save.nextItemId);
+    if (drop) {
+      save.nextItemId++;
+      gainItem(drop);
+    }
     save.coins += gain;
     save.totalCoins += gain;
     save.totalKills++;
@@ -426,7 +543,8 @@ window.addEventListener('keydown', (e) => {
   if (state !== 'play' || e.repeat) return;
   if (e.key >= '1' && e.key <= '6') shop.buyIndex(Number(e.key) - 1);
   else if (e.key === 'm' || e.key === 'M') shop.cycleMode();
-  else if (e.key === 'c' || e.key === 'C') setTab(tab === 'up' ? 'combo' : 'up');
+  else if (e.key === 'c' || e.key === 'C') setTab(tab === 'combo' ? 'up' : 'combo');
+  else if (e.key === 'e' || e.key === 'E') setTab(tab === 'gear' ? 'up' : 'gear');
 });
 
 // Onglet caché : pause automatique, audio suspendu, sauvegarde.
@@ -459,6 +577,7 @@ function update(dt: number, realDt: number): void {
       shopTimer = 0.25;
       shop.refresh();
       editor.refresh();
+      if (tab === 'gear') gearPanel.refresh();
       checkRecipesReady();
     }
     saveTimer += realDt;

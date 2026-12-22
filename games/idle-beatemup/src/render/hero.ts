@@ -58,6 +58,23 @@ export const CUT_OF: Record<string, 'tranches' | 'julienne' | 'des'> = {
   service: 'julienne',
 };
 
+/** Apparence liée à l'équipement : couleurs et forme de lame. */
+export interface HeroLook {
+  bandana: string;
+  apron: string;
+  blade: string;
+  handle: string;
+  /** 0 = couteau de chef, 1 = hachoir, 2 = santoku. */
+  shape: number;
+}
+
+export const DEFAULT_LOOK: HeroLook = { bandana: C.bandana, apron: C.apron, blade: C.blade, handle: C.handle, shape: 0 };
+
+function shadeHex(hex: string, k: number): string {
+  const c = Color3.FromHexString(hex);
+  return new Color3(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k)).toHexString();
+}
+
 // --- Poses de base -----------------------------------------------------------
 
 const REST: Pose<K> = {
@@ -234,7 +251,7 @@ const RESOLVED = Object.fromEntries(
 
 // --- Modèle ------------------------------------------------------------------
 
-function buildTorso(): Shape {
+function buildTorso(look: HeroLook): Shape {
   const s = new Shape();
   s.cyl(0.7, 0.64, 0.5, 6, { color: C.jacketShade, top: C.jacket, pos: [0, 0.45, 0], scale: [0.72, 1, 1], shade: 0.1 });
   s.box(0.36, 0.14, 0.8, { color: C.jacket, pos: [0, 0.76, 0] });
@@ -245,10 +262,10 @@ function buildTorso(): Shape {
   }
   s.box(0.02, 0.5, 0.025, { color: C.jacketShade, pos: [0.232, 0.47, 0.01], shade: 0 });
   // Tablier noir noué à la taille.
-  s.cyl(0.46, 0.55, 0.64, 6, { color: C.apron, pos: [0.02, -0.01, 0], scale: [0.8, 1, 1.02], shade: 0.3 });
-  s.box(0.08, 0.07, 0.06, { color: C.apron, pos: [-0.26, 0.2, 0] });
-  s.box(0.03, 0.26, 0.05, { color: C.apron, pos: [-0.28, 0.06, 0.04], rot: [0, 0, 0.15] });
-  s.box(0.03, 0.22, 0.05, { color: C.apron, pos: [-0.28, 0.07, -0.05], rot: [0, 0, -0.1] });
+  s.cyl(0.46, 0.55, 0.64, 6, { color: look.apron, pos: [0.02, -0.01, 0], scale: [0.8, 1, 1.02], shade: 0.3 });
+  s.box(0.08, 0.07, 0.06, { color: look.apron, pos: [-0.26, 0.2, 0] });
+  s.box(0.03, 0.26, 0.05, { color: look.apron, pos: [-0.28, 0.06, 0.04], rot: [0, 0, 0.15] });
+  s.box(0.03, 0.22, 0.05, { color: look.apron, pos: [-0.28, 0.07, -0.05], rot: [0, 0, -0.1] });
   // Torchon sur l'épaule gauche (+Z).
   s.box(0.44, 0.05, 0.2, { color: C.towel, pos: [0, 0.86, 0.3] });
   s.box(0.04, 0.34, 0.19, { color: C.towel, top: C.towel, pos: [0.21, 0.68, 0.3] });
@@ -257,7 +274,8 @@ function buildTorso(): Shape {
   return s;
 }
 
-function buildHead(): Shape {
+function buildHead(look: HeroLook): Shape {
+  const bandanaDark = shadeHex(look.bandana, 0.75);
   const s = new Shape();
   s.cyl(0.16, 0.16, 0.18, 6, { color: C.skin, pos: [0, 0.06, 0] });
   s.box(0.3, 0.34, 0.28, { color: C.skin, pos: [0.02, 0.28, 0], shade: 0.1 });
@@ -273,13 +291,13 @@ function buildHead(): Shape {
   s.box(0.02, 0.12, 0.022, { color: C.scar, pos: [0.176, 0.32, -0.085], rot: [0.35, 0, 0], shade: 0 });
   s.box(0.17, 0.22, 0.3, { color: C.hair, pos: [-0.08, 0.3, 0] });
   // Bandana rouge noué derrière.
-  s.cyl(0.14, 0.33, 0.335, 7, { color: C.bandanaDark, top: C.bandana, pos: [0.005, 0.42, 0], scale: [1.06, 1, 1.02], shade: 0 });
-  s.cyl(0.07, 0.18, 0.33, 7, { color: C.bandana, pos: [0, 0.52, 0], scale: [1.06, 1, 1.02] });
+  s.cyl(0.14, 0.33, 0.335, 7, { color: bandanaDark, top: look.bandana, pos: [0.005, 0.42, 0], scale: [1.06, 1, 1.02], shade: 0 });
+  s.cyl(0.07, 0.18, 0.33, 7, { color: look.bandana, pos: [0, 0.52, 0], scale: [1.06, 1, 1.02] });
   s.box(0.03, 0.03, 0.03, { color: '#f3e9d8', pos: [0.18, 0.44, -0.08], shade: 0 });
   s.box(0.03, 0.03, 0.03, { color: '#f3e9d8', pos: [0.16, 0.49, 0.06], shade: 0 });
-  s.box(0.1, 0.1, 0.11, { color: C.bandana, pos: [-0.2, 0.41, 0] });
-  s.box(0.2, 0.06, 0.07, { color: C.bandana, pos: [-0.28, 0.34, 0.04], rot: [0, 0.2, 0.9] });
-  s.box(0.17, 0.05, 0.07, { color: C.bandanaDark, pos: [-0.27, 0.33, -0.04], rot: [0, -0.2, 1.2] });
+  s.box(0.1, 0.1, 0.11, { color: look.bandana, pos: [-0.2, 0.41, 0] });
+  s.box(0.2, 0.06, 0.07, { color: look.bandana, pos: [-0.28, 0.34, 0.04], rot: [0, 0.2, 0.9] });
+  s.box(0.17, 0.05, 0.07, { color: bandanaDark, pos: [-0.27, 0.33, -0.04], rot: [0, -0.2, 1.2] });
   return s;
 }
 
@@ -311,25 +329,24 @@ function buildShin(): Shape {
   return s;
 }
 
-function buildKnife(): Shape {
+const BLADE_SHAPES: [number, number][][] = [
+  // Couteau de chef XL : dos droit, tranchant courbe vers la pointe (côté +X local).
+  [[-0.035, 0.25], [0.26, 0.25], [0.26, 0.95], [0.2, 1.3], [0.09, 1.52], [-0.035, 1.62]],
+  // Hachoir : large rectangle, coin arrondi.
+  [[-0.035, 0.25], [0.42, 0.25], [0.42, 1.12], [0.34, 1.2], [-0.035, 1.2]],
+  // Santoku : pointe en bec, vers le dos.
+  [[-0.035, 0.25], [0.28, 0.25], [0.28, 1.0], [0.18, 1.32], [-0.035, 1.48]],
+];
+
+function buildKnife(look: HeroLook): Shape {
   const s = new Shape();
-  s.cyl(0.42, 0.085, 0.095, 6, { color: C.handle, pos: [0, 0.0, 0], shade: 0.1 });
+  s.cyl(0.42, 0.085, 0.095, 6, { color: look.handle, pos: [0, 0.0, 0], shade: 0.1 });
   for (const y of [-0.1, 0.03, 0.15]) s.box(0.1, 0.02, 0.02, { color: C.steel, pos: [0, y, 0], shade: 0 });
   s.box(0.11, 0.05, 0.07, { color: C.steel, pos: [0, 0.23, 0] });
-  // Lame XL : dos droit, tranchant courbe vers la pointe (côté +X local).
-  s.extrude(
-    [
-      [-0.035, 0.25],
-      [0.26, 0.25],
-      [0.26, 0.95],
-      [0.2, 1.3],
-      [0.09, 1.52],
-      [-0.035, 1.62],
-    ],
-    0.035,
-    { color: C.blade, top: C.bladeTop, shade: 0.15 },
-  );
-  s.box(0.004, 1.2, 0.04, { color: '#eef3f6', pos: [0.255, 0.75, 0], shade: 0 }); // fil du tranchant
+  const pts = BLADE_SHAPES[look.shape] ?? BLADE_SHAPES[0];
+  s.extrude(pts, 0.035, { color: look.blade, top: shadeHex(look.blade, 1.18), shade: 0.15 });
+  const edgeX = Math.max(...pts.map((p) => p[0])) - 0.005;
+  s.box(0.004, look.shape === 1 ? 0.85 : 1.2, 0.04, { color: '#eef3f6', pos: [edgeX, look.shape === 1 ? 0.68 : 0.75, 0], shade: 0 }); // fil
   return s;
 }
 
@@ -354,6 +371,10 @@ export class Hero {
   private qR = new Quaternion();
   private qL = new Quaternion();
   private qFK = new Quaternion();
+  private look: HeroLook = { ...DEFAULT_LOOK };
+  private torsoMesh!: Mesh;
+  private headMesh!: Mesh;
+  private knifeMesh!: Mesh;
 
   private t = 0;
   /** 0 = repos (couteau sur l'épaule), 1 = garde de combat. */
@@ -395,14 +416,14 @@ export class Hero {
     this.attach(buildThigh(), this.legL);
     this.attach(buildShin(), this.kneeR);
     this.attach(buildShin(), this.kneeL);
-    this.attach(buildTorso(), this.torso);
-    this.attach(buildHead(), this.head);
+    this.torsoMesh = this.attach(buildTorso(this.look), this.torso);
+    this.headMesh = this.attach(buildHead(this.look), this.head);
     this.attach(buildUpperArm(), this.shR);
     this.attach(buildUpperArm(), this.shL);
     this.attach(buildForearm(true), this.elR);
     this.attach(buildForearm(false), this.elL);
-    const knife = this.attach(buildKnife(), this.grip);
-    knife.position.y = -0.08; // la main droite tient le haut du manche
+    this.knifeMesh = this.attach(buildKnife(this.look), this.grip);
+    this.knifeMesh.position.y = -0.08; // la main droite tient le haut du manche
   }
 
   private node(name: string, parent: TransformNode, x: number, y: number, z: number): TransformNode {
@@ -416,6 +437,20 @@ export class Hero {
     const m = shape.mesh(`${parent.name}Mesh`, this.scene, this.mat);
     m.parent = parent;
     return m;
+  }
+
+  /** Change l'apparence (équipement) : reconstruit torse, tête et couteau. */
+  setLook(look: HeroLook): void {
+    const same = JSON.stringify(look) === JSON.stringify(this.look);
+    if (same) return;
+    this.look = { ...look };
+    this.torsoMesh.dispose();
+    this.headMesh.dispose();
+    this.knifeMesh.dispose();
+    this.torsoMesh = this.attach(buildTorso(this.look), this.torso);
+    this.headMesh = this.attach(buildHead(this.look), this.head);
+    this.knifeMesh = this.attach(buildKnife(this.look), this.grip);
+    this.knifeMesh.position.y = -0.08;
   }
 
   get busy(): boolean {

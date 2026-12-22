@@ -29,9 +29,11 @@ export interface HeroStats {
   critMul: number;
   /** Régénération en combat (fraction des PV max par seconde). */
   regen: number;
+  /** Part des dégâts reçus encaissée (équipement). */
+  reduc?: number;
 }
 
-export const BASE_STATS: HeroStats = { maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 0.006 };
+export const BASE_STATS: HeroStats = { maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 0.006, reduc: 0 };
 
 type Burrow = 'none' | 'down' | 'under' | 'up';
 
@@ -456,7 +458,7 @@ export class Combat {
 
   private heroDamage(dmg: number, shake = 0.06, push = 0): void {
     if (this.ko > 0) return;
-    const d = Math.max(1, Math.round(dmg));
+    const d = Math.max(1, Math.round(dmg * (1 - (this.stats.reduc ?? 0))));
     this.heroHp -= d;
     this.fx.number(new Vector3(this.heroX, 2.1, this.heroZ), `-${fmt(d)}`, 'hurt');
     this.hero.hurtFlash();
