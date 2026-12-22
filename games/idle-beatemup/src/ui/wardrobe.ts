@@ -15,8 +15,12 @@ import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { ABILITIES, type Abilities } from '../game/abilities';
 import { computeStats, statLines } from '../game/stats';
 import { fmt } from '../game/economy';
-import { BUILD_NAME_MAX, pointsOf, progressOf, resolveBuild, snapshot, type Build } from '../game/profile';
-import { MASTERY_POINTS, TALENT_BY_ID, TALENT_TREES, removeTalent, talentState, type TalentId } from '../game/talents';
+import { BARS, BUILD_NAME_MAX, pointsOf, progressOf, resolveBuild, snapshot, type Build } from '../game/profile';
+import { chainDps } from '../game/recommend';
+import { BAR_SKINS, GASPARD_PORTRAIT, HealthBar } from './healthbar';
+import { Color4 } from '@babylonjs/core/Maths/math.color';
+import { BACKDROP } from './wardrobe-decor';
+import { MASTERY_POINTS, TALENT_BY_ID, TALENT_TREES, effectText, removeTalent, talentState, type TalentId } from '../game/talents';
 import { TONES, TONE_IDS, type Tone } from '../game/lines';
 import type { SaveData } from '../core/save';
 import { ComboEditor, type ComboHooks } from './combos';
@@ -37,11 +41,13 @@ export interface WardrobeHooks {
 
 type Tab = 'build' | 'talents' | 'look' | 'attitude';
 const TABS: Tab[] = ['build', 'talents', 'look', 'attitude'];
+/** Catégories du volet Apparence : les pièces, puis la barre de vie. */
+type LookCat = Category | 'barre';
 type Section = 'combo' | 'gear' | 'abilities' | 'stats' | 'builds';
 const SECTIONS: [Section, string][] = [['builds', 'Mes builds'], ['combo', 'Chaîne'], ['gear', 'Équipement'], ['abilities', 'Capacités'], ['stats', 'Stats']];
 
-const LOOK_CATS: Category[] = ['panoplie', 'coiffe', 'tenue', 'tablier', 'arme', 'coiffure', 'barbe', 'accessoire'];
-const ZONES: Partial<Record<Category, ApercuZone>> = { coiffe: 'tete', coiffure: 'tete', barbe: 'tete', arme: 'lame', tablier: 'corps', tenue: 'corps', accessoire: 'buste', panoplie: 'corps' };
+const LOOK_CATS: LookCat[] = ['panoplie', 'coiffe', 'tenue', 'tablier', 'arme', 'coiffure', 'barbe', 'accessoire', 'barre'];
+const ZONES: Partial<Record<LookCat, ApercuZone>> = { barre: 'corps', coiffe: 'tete', coiffure: 'tete', barbe: 'tete', arme: 'lame', tablier: 'corps', tenue: 'corps', accessoire: 'buste', panoplie: 'corps' };
 /** Champ de couleur proposé sous chaque catégorie. */
 const COLOR_FIELD: Partial<Record<Category, keyof LookChoice>> = {
   coiffe: 'coiffeColor', tenue: 'tenueColor', tablier: 'tablierColor', accessoire: 'accColor', arme: 'metal', coiffure: 'hairColor', barbe: 'hairColor',
@@ -64,7 +70,11 @@ export class Wardrobe {
   private preview: HeroPreview | null = null;
   private tab: Tab = 'build';
   private section: Section = 'builds';
-  private cat: Category = 'panoplie';
+  private cat: LookCat = 'panoplie';
+  /** Barres de vie réelles montrées en aperçu, et leur petite comédie. */
+  private bars: HealthBar[] = [];
+  private barT = 0;
+  private backdrop = document.createElement('div');
   private branch = 0;
   private compare: number | null = null;
   /** Bouton en attente d'une seconde pression (écraser, effacer). */
@@ -84,6 +94,12 @@ export class Wardrobe {
     this.combos = new ComboEditor($('wCombo'), hooks.combos);
     this.gearPanel = new GearPanel($('wGear'), hooks.gear);
     $('wardrobeClose').addEventListener('click', () => hooks.close());
+    this.root.querySelector('.w-face')!.innerHTML = GASPARD_PORTRAIT;
+    // Le décor passe sous le canvas, qui est effacé en transparent autour de Gaspard.
+    this.backdrop.className = 'w-backdrop';
+    this.backdrop.innerHTML = BACKDROP;
+    this.backdrop.hidden = true;
+    document.body.prepend(this.backdrop);
     this.root.addEventListener('click', (e) => this.onClick(e));
     this.body.addEventListener('change', (e) => this.onChange(e));
     this.body.addEventListener('keydown', (e) => {
@@ -100,7 +116,10 @@ export class Wardrobe {
     if (this.preview) return;
     this.root.hidden = false;
     this.preview = new HeroPreview(this.hooks.engine, { element: this.view, fond: '#2a1d17', pleinEcran: true });
+    // Contournement : HeroPreview n'accepte qu'un fond opaque, or le décor est dessous.
+    (this.preview as unknown as { bg: Color4 }).bg = new Color4(0, 0, 0, 0);
     this.preview.attach();
+    this.backdrop.hidden = false;
     this.look = '';
     this.idleT = 0;
     this.poseT = 0;
@@ -116,6 +135,8 @@ export class Wardrobe {
     this.markSeen();
     this.preview.dispose();
     this.preview = null;
+    this.backdrop.hidden = true;
+    this.dropBars();
     this.root.hidden = true;
   }
 
@@ -141,12 +162,47 @@ export class Wardrobe {
       this.toastT -= dt;
       if (this.toastT <= 0) this.toastEl.textContent = '';
     }
+    this.animateBars(dt);
+    this.placeBackdrop();
     this.refreshT -= dt;
     if (this.refreshT <= 0) {
       this.refreshT = 0.25;
       this.refresh();
     }
     pv.render(dt);
+  }
+
+  private placeBackdrop(): void {
+    const r = this.view.parentElement!.getBoundingClientRect();
+    const css = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    if (this.backdrop.dataset.at === css) return;
+    this.backdrop.dataset.at = css;
+    this.backdrop.style.cssText = css;
+  }
+
+  private dropBars(): void {
+    for (const b of this.bars) b.dispose();
+    this.bars = [];
+  }
+
+  /** Après chaque reconstruction du volet : une vraie barre par emplacement prévu. */
+  private mountBars(): void {
+    this.dropBars();
+    for (const el of this.body.querySelectorAll<HTMLElement>('[data-bar]')) {
+      const bar = new HealthBar(el);
+      bar.setSkin(el.dataset.bar!);
+      bar.update(100, 100, 0);
+      this.bars.push(bar);
+    }
+  }
+
+  /** La vie descend par à-coups, puis un soin la remonte : on voit la barre vivre. */
+  private animateBars(dt: number): void {
+    if (!this.bars.length) return;
+    this.barT = (this.barT + dt) % 7;
+    const steps = [100, 100, 74, 58, 33, 17, 100];
+    const hp = steps[Math.floor(this.barT)];
+    for (const b of this.bars) b.update(hp, 100, dt);
   }
 
   toast(text: string): void {
@@ -173,7 +229,7 @@ export class Wardrobe {
 
   private fresh(progress: Progress): Cosmetic[] {
     const seen = new Set(this.hooks.save().seen);
-    return COSMETICS.filter((c) => c.unlock.type !== 'base' && !seen.has(c.id) && unlocked(c, progress));
+    return [...COSMETICS, ...BARS].filter((c) => c.unlock.type !== 'base' && !seen.has(c.id) && unlocked(c, progress));
   }
 
   private markSeen(): void {
@@ -224,6 +280,10 @@ export class Wardrobe {
     $('wCombo').hidden = !(editor && this.section === 'combo');
     $('wGear').hidden = !(editor && this.section === 'gear');
     this.body.hidden = editor;
+    if (editor) {
+      this.dropBars();
+      this.sig = '';
+    }
     if (this.tab === 'build') this.renderSub();
     if (editor) {
       if (this.section === 'combo') this.combos.refresh();
@@ -245,6 +305,7 @@ export class Wardrobe {
     const top = this.body.scrollTop;
     const chips = this.body.querySelector('.w-chips')?.scrollLeft ?? 0;
     this.body.innerHTML = html;
+    this.mountBars();
     this.body.scrollTop = top;
     const row = this.body.querySelector('.w-chips');
     if (row) row.scrollLeft = chips;
@@ -333,13 +394,15 @@ export class Wardrobe {
     const other = computeStats({ levels: s.levels, worn: this.worn(res.equipped), tree: s.tree });
     const lines = statLines({ levels: s.levels, worn: this.worn(), tree: s.tree });
     const after = statLines({ levels: s.levels, worn: this.worn(res.equipped), tree: s.tree });
-    const d = other.power / cur.power - 1;
-    const delta = Math.abs(d) < 0.005 ? '<span class="eq-d">égale</span>' : `<span class="${d > 0 ? 'up-d' : 'down-d'}">${d > 0 ? '▲ +' : '▼ '}${Math.round(d * 100)} %</span>`;
+    const delta = (d: number) =>
+      Math.abs(d) < 0.005 ? '<span class="eq-d">égale</span>' : `<span class="${d > 0 ? 'up-d' : 'down-d'}">${d > 0 ? '▲ +' : '▼ '}${Math.round(d * 100)} %</span>`;
+    const dps = (chain: typeof s.chain, st: typeof cur.stats, ids: readonly TalentId[]) => chainDps(chain, s.mastery, { ...st, talents: new Set(ids) });
+    const hits = dps(then.chain, other.stats, then.talents) / dps(now.chain, cur.stats, now.talents) - 1;
     return (
       '<div class="w-compare"><table><thead><tr><th></th><th>En cours</th><th>Ce build</th></tr></thead><tbody>' +
       rows.map(([label, x, y]) => `<tr${x !== y ? ' class="diff"' : ''}><th>${label}</th><td>${x}</td><td>${y}</td></tr>`).join('') +
       lines.map((l, i) => (l.value === after[i].value ? '' : `<tr class="diff"><th>${l.label}</th><td>${l.value}</td><td>${after[i].value}</td></tr>`)).join('') +
-      `</tbody></table><p class="w-small">Puissance de l’équipement : ${delta}. Les talents changent la façon de frapper, pas ce chiffre.</p></div>`
+      `</tbody></table><p class="w-small">Dégâts estimés de la chaîne, talents compris : ${delta(hits)}<br>Puissance de l’équipement : ${delta(other.power / cur.power - 1)}</p></div>`
     );
   }
 
@@ -351,7 +414,7 @@ export class Wardrobe {
     for (const a of ABILITIES) {
       const open = ab.unlocked(a);
       out.push(
-        `<article class="w-row${open ? '' : ' locked'}"><b>${open ? '' : LOCK}${a.name}</b><span class="w-small">${open ? `Recharge ${a.cooldown} s` : a.lockLabel}</span><p>${a.desc}</p></article>`,
+        `<article class="w-row${open ? '' : ' locked'}"><b>${open ? '' : LOCK}${a.name}</b><span class="w-small">${open ? `Recharge ${a.cooldown} s` : a.lockLabel}</span><p>${ab.describe(a)}</p></article>`,
       );
     }
     return out.join('');
@@ -366,7 +429,8 @@ export class Wardrobe {
     out.push(`<p class="w-small">Puissance globale : <b>${fmt(Math.round(computeStats(input).power))}</b></p>`);
     out.push('<p class="cp-title">En combat, en plus</p><ul class="w-effects">');
     const taken = this.profile.talents;
-    for (const id of taken) out.push(`<li><b>${TALENT_BY_ID[id].name}</b> ${TALENT_BY_ID[id].effect}</li>`);
+    const regen = computeStats(input).stats.regen;
+    for (const id of taken) out.push(`<li><b>${TALENT_BY_ID[id].name}</b> ${effectText(TALENT_BY_ID[id], regen)}</li>`);
     out.push(`<li><b>Maîtrise</b> chaque coup gagne des dégâts avec son niveau (détail dans « Chaîne »).</li>`);
     out.push('</ul>');
     return out.join('');
@@ -408,7 +472,7 @@ export class Wardrobe {
         `<span class="w-act">${state === 'cher' ? `Il faut ${t.cost} pt${t.cost > 1 ? 's' : ''}` : 'Après le précédent'}</span>`;
       out.push(
         `<li><button type="button" class="w-talent ${state}${t.major ? ' major' : ''}" data-talent="${t.id}" data-key="t-${t.id}" aria-pressed="${state === 'pris'}" aria-disabled="${state === 'cher' || state === 'bloque'}">` +
-          `<span class="w-thead"><b>${t.name}</b>${t.major ? '<em>majeur</em>' : ''}</span><span class="w-effect">${t.effect}</span><span class="w-quip">« ${t.quip} »</span>${action}</button></li>`,
+          `<span class="w-thead"><b>${t.name}</b>${t.major ? '<em>majeur</em>' : ''}</span><span class="w-effect">${effectText(t, computeStats({ levels: s.levels, worn: this.worn(), tree: s.tree }).stats.regen)}</span><span class="w-quip">« ${t.quip} »</span>${action}</button></li>`,
       );
     }
     out.push('</ol>');
@@ -432,11 +496,13 @@ export class Wardrobe {
     const look = composeLook(this.worn(), choice);
     const isNew = new Set(fresh.map((c) => c.id));
     const chips = LOOK_CATS.map((c) => {
+      const label = c === 'barre' ? 'Barre de vie' : CATEGORY_LABEL[c];
       const dot = c !== this.cat && fresh.some((x) => x.category === c) ? '<i class="w-dot"></i>' : '';
-      return `<button type="button" class="w-chip" data-cat="${c}" data-key="cat-${c}" aria-pressed="${this.cat === c}">${CATEGORY_LABEL[c]}${dot}</button>`;
+      return `<button type="button" class="w-chip" data-cat="${c}" data-key="cat-${c}" aria-pressed="${this.cat === c}">${label}${dot}</button>`;
     }).join('');
     const out = [`<div class="w-chips">${chips}</div>`];
     const cat = this.cat;
+    if (cat === 'barre') return out.join('') + this.barsHtml(progress, isNew);
     const all = cosmeticsOf(cat);
     const open = all.filter((c) => unlocked(c, progress)).length;
     out.push(`<p class="w-small">${open} / ${all.length} débloqués${Object.keys(choice).length ? ' <button type="button" class="ibtn w-inline" data-follow="1" data-key="follow">Tout suivre l’équipement</button>' : ''}</p>`);
@@ -474,6 +540,26 @@ export class Wardrobe {
     if (field) out.push(this.colorsHtml(field, choice, progress));
     const picked = cat === 'panoplie' ? undefined : COSMETIC_BY_ID[`${cat}:${choice[cat as keyof LookChoice]}`];
     if (picked) out.push(`<p class="w-desc">« ${esc(picked.desc)} »</p>`);
+    return out.join('');
+  }
+
+  private barsHtml(progress: Progress, isNew: Set<string>): string {
+    const chosen = this.profile.bar;
+    const open = BARS.filter((b) => unlocked(b, progress)).length;
+    const out = [`<p class="w-small">${open} / ${BARS.length} débloquées · une barre par monde, gagnée sur son boss.</p>`];
+    BARS.forEach((c, i) => {
+      const id = BAR_SKINS[i].id;
+      const can = unlocked(c, progress);
+      if (isNew.has(c.id)) this.shownNew.add(c.id);
+      out.push(
+        `<article class="w-bar${can ? '' : ' locked'}${chosen === id ? ' on' : ''}">` +
+          `<div class="w-barhead"><b>${esc(c.name)}${isNew.has(c.id) ? ' <i class="w-newtag">nouveau</i>' : ''}</b>` +
+          `<button type="button" class="ibtn${chosen === id ? ' primary' : ''}" data-barpick="${id}" data-key="bar-${id}" aria-pressed="${chosen === id}" aria-disabled="${!can}">` +
+          `${can ? (chosen === id ? 'Portée' : 'Choisir') : `${LOCK}Verrouillée`}</button></div>` +
+          `<div class="w-barlive" data-bar="${id}" aria-hidden="true"></div>` +
+          `<p class="w-small">${can ? esc(c.desc) : esc(conditionText(c.unlock))}</p></article>`,
+      );
+    });
     return out.join('');
   }
 
@@ -535,6 +621,9 @@ export class Wardrobe {
   private frameZone(zone: ApercuZone): void {
     this.preview?.focus(zone);
     this.preview?.setAngle(zone === 'tete' ? 2.1 : APERCU_ANGLE);
+    // En gros plan, l'aperçu descend jusqu'au bas : sinon le buste est coupé net.
+    this.view.classList.toggle('close', zone !== 'corps');
+    if (zone === 'buste') this.preview?.zoomBy(0.8);
   }
 
   private onClick(e: MouseEvent): void {
@@ -604,10 +693,14 @@ export class Wardrobe {
       profile.talents = [];
     } else if (d.cat) {
       this.markSeen();
-      this.cat = d.cat as Category;
+      this.cat = d.cat as LookCat;
       this.frameZone(ZONES[this.cat]!);
     } else if (d.follow) {
       profile.look = {};
+    } else if (d.barpick) {
+      const c = BARS.find((b) => b.id === `barre:${d.barpick}`)!;
+      if (unlocked(c, progressOf(s))) profile.bar = d.barpick;
+      else this.toast(conditionText(c.unlock));
     } else if (d.pick) {
       this.pick(d.pick);
     } else if (d.color !== undefined) {

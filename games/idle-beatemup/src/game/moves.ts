@@ -145,10 +145,16 @@ const DEFS: Record<AttackMove, Def> = {
     desc: 'Prévu pour les crèmes brûlées. Je généralise.',
   },
   service: {
-    name: 'Coup de grâce du chef', base: 'service', dmg: 1.4, hits: 4, reach: 4.5, width: 3, targets: 99, tags: ['lourd', 'rapide'], ultimate: true,
+    name: 'Coup de grâce du chef', base: 'service', dmg: 1.6, hits: 4, reach: 4.5, width: 3, targets: 99, tags: ['lourd', 'rapide'], ultimate: true,
     desc: 'Tout le monde à table. Enfin, sur la table. En morceaux.',
   },
 };
+
+/** Un coup ultime n'est de nouveau prêt qu'après ce nombre d'autres coups. */
+export const ULT_GAP = 5;
+/** Bonus de dégâts par emplacement de chaîne rempli au-delà du troisième. */
+export const VARIETY_BONUS = 0.05;
+export const varietyMul = (length: number): number => 1 + VARIETY_BONUS * Math.max(0, length - 3);
 
 export const MOVES = Object.fromEntries(
   Object.entries(DEFS).map(([id, d]) => [id, { hits: 1, dash: 0, ...d, id: id as AttackMove }]),

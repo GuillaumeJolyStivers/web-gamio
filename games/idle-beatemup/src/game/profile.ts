@@ -3,8 +3,10 @@
 // restent à la racine de la sauvegarde ; chaque héros aura sa fiche dans `heroes`.
 
 import {
-  CAIDS_REGION1, DEFAULT_ATTITUDES, lookKeys, progressFrom, type AttitudeChoice, type HeroId, type LookChoice, type Progress,
+  CAIDS_REGION1, DEFAULT_ATTITUDES, lookKeys, progressFrom, type AttitudeChoice, type Category, type Cosmetic, type HeroId,
+  type LookChoice, type Progress,
 } from '../content/cosmetics';
+import { BAR_SKINS } from '../ui/healthbar';
 import { SLOTS, type GearSlot, type Item } from './gear';
 import { uniqueChain } from './collection';
 import { pointsFor, validTalents, type Points, type TalentId } from './talents';
@@ -32,11 +34,18 @@ export interface HeroProfile {
   look: LookChoice;
   attitudes: AttitudeChoice;
   tone: Tone;
+  /** Habillage de la barre de vie (ui/healthbar.ts). */
+  bar: string;
 }
 
 export function defaultProfile(): HeroProfile {
-  return { talents: [], builds: Array(BUILD_SLOTS).fill(null), look: {}, attitudes: { ...DEFAULT_ATTITUDES }, tone: 'las' };
+  return { talents: [], builds: Array(BUILD_SLOTS).fill(null), look: {}, attitudes: { ...DEFAULT_ATTITUDES }, tone: 'las', bar: BAR_SKINS[0].id };
 }
+
+/** Les barres de vie vues comme des pièces du Vestiaire (mêmes conditions, même « nouveau »). */
+export const BARS: Cosmetic[] = BAR_SKINS.map((s) => ({
+  id: `barre:${s.id}`, hero: 'gaspard', category: 'barre' as Category, name: s.name, desc: s.description, unlock: s.unlock,
+}));
 
 export type Profiles = { gaspard: HeroProfile } & Partial<Record<HeroId, HeroProfile>>;
 

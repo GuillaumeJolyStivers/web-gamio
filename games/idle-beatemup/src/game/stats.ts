@@ -5,7 +5,7 @@
 import { coinMul, emptyLevels, statsFrom, UPGRADE_BY_ID, type Levels, type UpgradeId } from './economy';
 import { applyGear, power, totals, SLOT_LABEL, type AffixKey, type Item } from './gear';
 import { effects, type Tree, type TreeEffects } from './prestige';
-import type { HeroStats } from './combat';
+import { healPerSecond, REST_MUL, type HeroStats } from './combat';
 import { fmt } from './economy';
 
 export interface StatInput {
@@ -80,8 +80,11 @@ export function statLines(input: StatInput): StatLine[] {
       origin: keep([`base ×${dec(s0.critMul)}`, levels.oeil > 0 && `${up('oeil')} +${dec(s1.critMul - s0.critMul)}`, ...gear('critMul', (v) => `+${dec(v)}`)]),
     },
     {
-      label: 'Régénération', value: `${dec(end.stats.regen * 100)} %/s`,
-      origin: keep([`base ${dec(s0.regen * 100)} %/s`, levels.recup > 0 && `${up('recup')} +${dec((s1.regen - s0.regen) * 100)}`, ...gear('regen', (v) => `+${dec(v * 100)}`)]),
+      label: 'Récupération', value: `${big(healPerSecond(end.stats))} PV/s`,
+      origin: keep([
+        `base ${dec(s0.regen)} PV/s`, levels.recup > 0 && `${up('recup')} +${big(s1.regen - s0.regen)}`,
+        ...gear('regen', (v) => `+${dec(v * 100)} % des PV max (+${big(v * end.stats.maxHp)} PV/s)`), `×${REST_MUL} entre deux vagues`,
+      ]),
     },
     {
       label: 'Encaissement', value: end.stats.reduc ? `−${pct(end.stats.reduc)}` : '0 %',

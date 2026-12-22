@@ -39,7 +39,9 @@
   text-transform: uppercase;
   cursor: pointer;
 }
-.w-hero svg { width: 32px; height: 32px; }
+.w-face, .w-face svg { display: block; width: 34px; height: 34px; }
+.w-face { border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px #1d1410; }
+.w-face :is(.p-mi, .p-bas, .p-ko) { display: none; }
 .w-hero.locked { justify-content: center; padding: 0; width: 44px; border: 2px dashed rgba(244, 236, 220, 0.35); background: rgba(0, 0, 0, 0.35); font-size: 18px; opacity: 0.6; }
 .w-close {
   width: 44px;
@@ -56,15 +58,10 @@
 }
 .w-close:hover { background: var(--tomato); border-color: var(--tomato); }
 
+/* Décor du vestiaire, sous le canvas (ui/wardrobe-decor.ts). */
+.w-backdrop { position: fixed; overflow: hidden; pointer-events: none; }
+.w-backdrop svg { display: block; width: 100%; height: 100%; }
 .w-stage { grid-area: stage; position: relative; min-height: 0; min-width: 0; }
-/* Halo et assombrissement des bords : le personnage se détache du fond uni. */
-.w-stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 46%, rgba(255, 196, 120, 0.08), transparent 45%, rgba(10, 6, 4, 0.5) 100%);
-}
 .w-cam, .w-toast { z-index: 1; }
 .w-view {
   position: absolute;
@@ -72,6 +69,7 @@
   cursor: grab;
   touch-action: none;
 }
+.w-view.close { bottom: 0; }
 .w-view:active { cursor: grabbing; }
 .w-view:focus-visible { outline: 3px solid #f0c674; outline-offset: -4px; }
 .w-cam {
@@ -293,10 +291,10 @@ svg.lock { width: 14px; height: 14px; vertical-align: -2px; flex: none; }
 .w-card.follow { border-style: dashed; }
 .w-card.locked { background: #241b17; cursor: default; }
 .w-card.locked b { opacity: 0.55; }
-.w-art { position: relative; display: block; width: 52px; height: 52px; }
+.w-art { position: relative; display: block; width: 60px; height: 60px; }
 .w-art svg:not(.lock) { width: 100%; height: 100%; }
 /* Silhouette : le même dessin, éteint. */
-.w-card.locked .w-art svg:not(.lock) { filter: grayscale(1) brightness(0.6); opacity: 0.6; }
+.w-card.locked .w-art svg:not(.lock) { filter: grayscale(1) brightness(0.7) contrast(1.1); opacity: 0.75; }
 .w-art svg.lock { position: absolute; right: -4px; bottom: -2px; width: 18px; height: 18px; color: #f0c674; }
 .w-new { position: absolute; top: 3px; right: 3px; padding: 0 4px; border-radius: 2px; background: #f0c674; color: var(--ink); font-size: 9px; font-style: normal; font-weight: 900; text-transform: uppercase; }
 .w-colors { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -337,3 +335,15 @@ svg.lock { width: 14px; height: 14px; vertical-align: -2px; flex: none; }
   .w-sub { padding: 4px 8px; }
   .w-body { padding-top: 6px; }
 }
+
+/* --- Barres de vie --- */
+.w-bar { --bar-h: 100px; margin-bottom: 10px; padding: 8px 9px 4px; border: 2px solid rgba(244, 236, 220, 0.18); border-radius: 6px; background: #33261f; }
+.w-bar.on { border-color: #f0c674; background: #4a3823; }
+.w-barhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.w-barhead .ibtn { flex: none; }
+.w-barlive { width: min(300px, 100%); margin: 0 auto 8px; }
+.w-bar.locked .w-barlive { filter: grayscale(1) brightness(0.6); }
+.w-bar.locked .w-small { color: #f0c674; opacity: 1; }
+.w-newtag { padding: 0 4px; border-radius: 2px; background: #f0c674; color: var(--ink); font-size: 9px; font-style: normal; text-transform: uppercase; vertical-align: 2px; }
+@media (max-width: 600px) { .w-bar { --bar-h: 68px; } }
+@media (max-height: 520px) and (min-width: 601px) { .w-bar { --bar-h: 58px; } .w-barlive { width: min(220px, 100%); } }

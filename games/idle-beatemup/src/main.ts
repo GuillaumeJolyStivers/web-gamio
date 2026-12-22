@@ -9,7 +9,7 @@ import { Quality, QUALITY_MODES, type QualityMode } from './render/quality';
 import { Hero, type HeroAction } from './render/hero';
 import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
-import { lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { BARS, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { Wardrobe } from './ui/wardrobe';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
@@ -118,6 +118,8 @@ function wornItems(eq: Partial<Record<GearSlot, number>> = save.equipped): Item[
   return SLOTS.map((sl) => save.items.find((i) => i.id === eq[sl])).filter((i): i is Item => !!i);
 }
 
+// Créée avant le premier calcul des stats : son habillage vient de la sauvegarde.
+const heroBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!);
 let gearCoinMul = 1;
 function refreshStats(): void {
   // Même calcul que le détail affiché au Vestiaire (game/stats.ts).
@@ -140,6 +142,8 @@ function refreshStats(): void {
     tone: profile.tone,
   };
   hero.setLook(composeLook(wornItems(), profile.look));
+  // Debug : ?barre=<id> impose un habillage.
+  heroBar.setSkin(params.get('barre') ?? profile.bar);
 }
 
 /** Puissance avec un équipement donné. */
@@ -220,7 +224,7 @@ const comboBadge = $('comboBadge');
 const comboHooks: ComboHooks = {
   get: () => ({
     chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins,
-    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery, crit: enc.stats,
+    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery, crit: { crit: enc.stats.crit, critMul: enc.stats.critMul, talents: enc.talents },
   }),
   setRule: (i, r) => {
     while (save.rules.length <= i) save.rules.push(null);
@@ -494,7 +498,6 @@ function startRun(): void {
   hud.wave.textContent = 'En route…';
 }
 
-const heroBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!);
 const bossBar = new BossBar(hud.bossBar);
 
 function updateHud(dt: number): void {
@@ -895,7 +898,7 @@ $('wardrobePauseBtn').addEventListener('click', openWardrobe);
 // Nouveautés du Vestiaire : annoncées une fois, discrètement, puis signalées par une pastille.
 const unlockedNow = () => {
   const progress = progressOf(save);
-  return COSMETICS.filter((c) => c.unlock.type !== 'base' && unlocked(c, progress));
+  return [...COSMETICS, ...BARS].filter((c) => c.unlock.type !== 'base' && unlocked(c, progress));
 };
 const announced = new Set<string>(unlockedNow().map((c) => c.id));
 let knownPoints = pointsOf(save).total;

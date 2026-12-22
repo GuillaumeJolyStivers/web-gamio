@@ -12,9 +12,9 @@ import { NODE_BY_ID, type NodeId, type Tree } from '../game/prestige';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { STEP_IDS, type GuideState } from '../game/guide';
 import {
-  CAIDS_REGION1, CAIDS_REGION2, COSMETICS, COSMETIC_BY_ID, sanitizeAttitudes, sanitizeChoice, unlocked,
+  CAIDS_REGION1, CAIDS_REGION2, COSMETICS, COSMETIC_BY_ID, DEFAULT_ATTITUDES, sanitizeAttitudes, sanitizeChoice, unlocked,
 } from '../content/cosmetics';
-import { BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultProfile, progressOf, rememberLooks, snapshot, type Build, type HeroProfile, type Profiles } from '../game/profile';
+import { BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultProfile, progressOf, rememberLooks, snapshot, type Build, type HeroProfile, type Profiles } from '../game/profile';
 import { TALENT_BY_ID, pointsFor, validTalents, type TalentId } from '../game/talents';
 import { TONE_IDS } from '../game/lines';
 
@@ -281,7 +281,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   out.caids = ids4(d.caids, 'caids', (x) => caidIds.includes(x));
   out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier):\d{1,2}|rarete:[0-4]|couleur:#[0-9a-f]{6})$/.test(x));
   for (const it of out.items) rememberLooks(out, it);
-  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x));
+  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
 
   const budget = pointsFor(caidsBeaten(out), out.moves, out.mastery, []).total;
   const talents = (value: unknown, what: string): TalentId[] => {
@@ -333,17 +333,23 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
       if (tone) p.tone = tone;
       else bad('tone');
     }
+    if (h.bar !== undefined) {
+      if (BARS.some((b) => b.id === `barre:${String(h.bar)}`)) p.bar = String(h.bar);
+      else bad('bar');
+    }
     return p;
   };
   const heroes = obj(d.heroes, 'heroes');
   out.heroes = { gaspard: profile(heroes.gaspard) };
+
+  dropLocked(out);
 
   // v1, v2, v3 → v4 : la partie en cours devient « Gaspard, build 1 », et rien de ce qui
   // est déjà débloqué n'est signalé comme nouveau.
   if (version < 4) {
     out.heroes.gaspard.builds[0] = snapshot(out, 'Build 1');
     const progress = progressOf(out);
-    out.seen = COSMETICS.filter((c) => unlocked(c, progress)).map((c) => c.id);
+    out.seen = [...COSMETICS, ...BARS].filter((c) => unlocked(c, progress)).map((c) => c.id);
   }
 
   // v1 → v2 : les caïds déjà vaincus et les KO déjà faits donnent leurs fiches.
@@ -355,6 +361,26 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     out.sheets = cleanMoves([...out.sheets, ...earned]);
   }
   return out;
+}
+
+/** Retire du look, des attitudes et de la barre ce qui n'est pas (ou pas encore) débloqué. */
+function dropLocked(save: SaveData): void {
+  const progress = progressOf(save);
+  const open = (id: string) => {
+    const c = COSMETIC_BY_ID[id] ?? BARS.find((b) => b.id === id);
+    return !!c && unlocked(c, progress);
+  };
+  for (const h of Object.values(save.heroes)) {
+    if (!h) continue;
+    for (const [field, value] of Object.entries(h.look) as [keyof typeof h.look, string][]) {
+      // Couleurs de cheveux libres (#rrggbb) ; les teintes et métaux sont des pièces.
+      if (value.startsWith('#')) continue;
+      const id = value.includes(':') ? value : `${field}:${value}`;
+      if (!open(id)) delete h.look[field];
+    }
+    for (const k of ['victoire', 'provocation', 'repos'] as const) if (!open(h.attitudes[k])) h.attitudes[k] = DEFAULT_ATTITUDES[k];
+    if (!open(`barre:${h.bar}`)) h.bar = defaultProfile().bar;
+  }
 }
 
 // --- Écriture -----------------------------------------------------------------

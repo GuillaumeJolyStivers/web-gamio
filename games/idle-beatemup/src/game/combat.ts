@@ -16,7 +16,7 @@ import { FLOOR_Z_MAX, FLOOR_Z_MIN } from '../render/stage';
 import type { EnemyDef } from '../content/types';
 import type { Fx } from '../ui/fx';
 import type { Audio } from '../core/audio';
-import { DEFAULT_CHAIN, MOVES, synergyFor, type AttackMove, type MoveDef } from './moves';
+import { DEFAULT_CHAIN, MOVES, ULT_GAP, synergyFor, varietyMul, type AttackMove, type MoveDef } from './moves';
 import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
 import { LINES, pick, type Tone } from './lines';
 import { T, type TalentId } from './talents';
@@ -33,13 +33,15 @@ export interface HeroStats {
   rate: number;
   crit: number;
   critMul: number;
-  /** Régénération en combat (fraction des PV max par seconde). */
+  /** Récupération : PV rendus par seconde. Tous les soins du jeu en dérivent. */
   regen: number;
+  /** Part des PV max rendue par seconde : seul l'équipement en donne. */
+  regenPct?: number;
   /** Part des dégâts reçus encaissée (équipement). */
   reduc?: number;
 }
 
-export const BASE_STATS: HeroStats = { maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 0.006, reduc: 0 };
+export const BASE_STATS: HeroStats = { maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 1, regenPct: 0, reduc: 0 };
 
 type Burrow = 'none' | 'down' | 'under' | 'up';
 
@@ -89,6 +91,12 @@ export interface CombatEvents {
   /** Un impact d'un coup a touché : expérience de maîtrise (`xp` : 1 par coup entier). */
   onImpact?: (move: AttackMove, xp: number) => void;
 }
+
+/** Au repos (aucun ennemi), la récupération est multipliée. */
+export const REST_MUL = 10;
+
+/** PV rendus par seconde : Récupération, plus la part en % venue de l'équipement. */
+export const healPerSecond = (st: HeroStats): number => st.regen + st.maxHp * (st.regenPct ?? 0);
 
 /** Attitudes et ton choisis au Vestiaire. */
 export interface CombatStyle {
@@ -148,6 +156,11 @@ export class Combat {
   private series = 0;
   private synCount = 0;
   private leather = 0;
+  /** Coups joués depuis le dernier ultime (il en faut `ULT_GAP`). */
+  private sinceUlt = ULT_GAP;
+  /** Talent « Tête dure » : compteur, et coup en cours qui étourdit. */
+  private headCount = 0;
+  private headNow = false;
   private bounced = false;
   style: CombatStyle = { victory: null, taunt: 'bandana', idle: 'wipe', tone: 'las' };
   /** Pose de victoire en cours (à relâcher au stage suivant). */
@@ -220,6 +233,9 @@ export class Combat {
     this.endPose();
     this.notches = this.heavyCount = this.series = this.synCount = 0;
     this.leather = 0;
+    this.sinceUlt = ULT_GAP;
+    this.headCount = 0;
+    this.headNow = false;
     this.billotNow = false;
     this.bounced = false;
   }
@@ -366,7 +382,7 @@ export class Combat {
     this.updateHero(dt);
     this.updateBurns(dt);
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
-    this.separate();
+    this.separate(dt);
     for (const e of this.enemies) {
       const s = e.def.scale ?? 1;
       const head = new Vector3(e.x, (e.def.legLen + 1.15) * s + (e.def.role === 'caid' ? 1.2 : e.def.role === 'costaud' ? 0.6 : 0), e.z);
@@ -396,9 +412,9 @@ export class Combat {
     const st = this.stats;
     const targets = this.enemies.filter((e) => e.burrow === 'none');
 
-    // Régénération : forte entre les vagues, faible en combat.
-    const regen = this.enemies.length === 0 ? 0.1 : st.regen;
-    this.heroHp = Math.min(st.maxHp, this.heroHp + st.maxHp * regen * dt);
+    // Récupération : en continu, et bien plus vite au repos, entre deux vagues.
+    const perSec = healPerSecond(st) * (this.enemies.length === 0 ? REST_MUL : 1);
+    this.heroHp = Math.min(st.maxHp, this.heroHp + perSec * dt);
 
     // Règles de cuisine : contexte, priorité de cible, coup imposé.
     const ctx = this.ruleContext(targets);
@@ -408,7 +424,9 @@ export class Combat {
     this.rules.forEach((r, i) => {
       if (!check(r.cond, ctx)) return;
       if (r.act.kind === 'target' && !priority) priority = r.act.role;
-      if (r.act.kind === 'move' && !ruleMove && (this.ruleCd[i] ?? 0) <= 0) ruleMove = { move: r.act.move, i };
+      // Une règle ne contourne pas l'attente de l'ultime.
+      const waiting = r.act.kind === 'move' && this.sinceUlt < ULT_GAP && MOVES[r.act.move].ultimate;
+      if (r.act.kind === 'move' && !waiting && !ruleMove && (this.ruleCd[i] ?? 0) <= 0) ruleMove = { move: r.act.move, i };
     });
 
     let target: Enemy | null = null;
@@ -424,7 +442,12 @@ export class Combat {
       }
     }
     const rm = ruleMove as { move: AttackMove; i: number } | null;
-    const moveId = rm ? rm.move : this.chain[this.chainI % this.chain.length];
+    // L'ultime n'est prêt qu'après `ULT_GAP` autres coups : en attendant, on passe au suivant.
+    let at = this.chainI;
+    if (this.sinceUlt < ULT_GAP && this.chain.some((m) => !MOVES[m].ultimate)) {
+      while (MOVES[this.chain[at % this.chain.length]].ultimate) at++;
+    }
+    const moveId = rm ? rm.move : this.chain[at % this.chain.length];
     const move = tuned(moveId, this.masteryLevel(moveId));
     const gap = target ? target.x - target.def.radius - this.heroX : Infinity;
     const engaged = target !== null && gap < move.reach - 0.25 && Math.abs(target.z - this.heroZ) < move.width + target.def.radius * 0.5;
@@ -471,8 +494,9 @@ export class Combat {
         this.ruleCd[rm.i] = RULE_COOLDOWN;
         this.fx.number(new Vector3(this.heroX, 2.6, this.heroZ), `Règle : ${move.name}`, 'loot');
       } else {
-        this.chainI++;
+        this.chainI = at + 1;
       }
+      this.sinceUlt = move.ultimate ? 0 : this.sinceUlt + 1;
       const quick = this.talents.has('poignet') && move.tags.includes('rapide') ? T.quickRate : 1;
       hero.rate = st.rate * (this.heroSlow > 0 ? 0.6 : 1) * this.rageRate * quick;
       const anim = moveAnim(move.id);
@@ -520,6 +544,14 @@ export class Combat {
       this.billotNow = ++this.heavyCount % T.billotEvery === 0;
     }
     if (t.has('cuir') && move.tags.includes('corps')) this.leather = T.leatherS;
+    this.headNow = false;
+    if (t.has('teteDure')) {
+      this.headCount += move.tags.includes('corps') ? 2 : 1;
+      if (this.headCount >= T.headEvery) {
+        this.headCount -= T.headEvery;
+        this.headNow = true;
+      }
+    }
   }
 
   /** Bonus de série et volée de lames, au premier impact d'un coup qui porte. */
@@ -544,7 +576,6 @@ export class Combat {
     const t = this.talents;
     const heavy = move.tags.includes('lourd');
     const quick = move.tags.includes('rapide');
-    const body = move.tags.includes('corps');
     const ram = t.has('belier') && move.tags.includes('charge');
     if (hit === 0) {
       this.sfx?.slash(move.id);
@@ -558,7 +589,7 @@ export class Combat {
         this.stageView.shake(0.25);
       }
       if (train) this.startMove(move);
-      else this.billotNow = false;
+      else this.billotNow = this.headNow = false;
     }
     this.prevT = this.time;
     const syn = this.curSyn;
@@ -616,7 +647,7 @@ export class Combat {
         continue;
       }
       const big = e.def.role === 'costaud' || e.def.role === 'caid';
-      let dmg = this.stats.atk * this.rageDmg * move.dmg * share * (syn?.mult ?? 1) * series * sharp * (this.heroTears > 0 ? 0.8 : 1);
+      let dmg = this.stats.atk * this.rageDmg * (train ? varietyMul(this.chain.length) : 1) * move.dmg * share * (syn?.mult ?? 1) * series * sharp * (this.heroTears > 0 ? 0.8 : 1);
       if (billot) dmg *= T.billotMult;
       if (ram) dmg *= T.ramDmg;
       if (rank >= move.targets) dmg *= T.extraTarget; // cible gagnée par un talent
@@ -650,7 +681,7 @@ export class Combat {
       // Étourdissement : du coup lui-même, du grand billot ou de la tête dure.
       let stun = move.stun ?? 0;
       if (billot) stun = Math.max(stun, T.billotStun);
-      if (body && t.has('teteDure') && Math.random() < T.headStun) stun = Math.max(stun, T.headStunS);
+      if (this.headNow) stun = Math.max(stun, T.headStunS);
       if (stun && e.hp > 0) {
         if (e.stun <= 0) {
           this.fx.number(at.add(new Vector3(0, 0.4, 0)), 'Étourdi', 'miss');
@@ -672,7 +703,7 @@ export class Combat {
         if (boss) this.checkPhase(e);
       }
     }
-    if (stunned && t.has('souffle')) this.healHero(T.breathHeal);
+    if (stunned && t.has('souffle')) this.healHero(T.breathS);
     if (!last) {
       this.hitStop = Math.max(this.hitStop, killed ? 0.09 : heavy ? 0.06 : 0.04);
       this.stageView.shake((killed ? 0.16 : 0.07) + (critical ? 0.14 : 0));
@@ -795,15 +826,15 @@ export class Combat {
     this.rageRate = rate;
   }
 
-  /** Soin immédiat (fraction des PV max), avec le chiffre affiché. */
-  healHero(frac: number): void {
+  /** Soin immédiat, en secondes de Récupération, avec les PV rendus affichés. */
+  healHero(seconds: number): void {
     const before = this.heroHp;
-    this.regenHero(frac);
+    this.regenHero(seconds);
     this.fx.number(new Vector3(this.heroX, 2.3, this.heroZ), `+${fmt(Math.max(1, Math.round(this.heroHp - before)))}`, 'heal');
   }
 
-  regenHero(frac: number): void {
-    this.heroHp = Math.min(this.stats.maxHp, this.heroHp + this.stats.maxHp * frac);
+  regenHero(seconds: number): void {
+    this.heroHp = Math.min(this.stats.maxHp, this.heroHp + this.stats.regen * seconds);
   }
 
   quip(text: string, dur?: number): void {
@@ -852,7 +883,7 @@ export class Combat {
 
   private heroDamage(dmg: number, shake = 0.06, push = 0): void {
     if (this.ko > 0) return;
-    const leather = this.leather > 0 ? 1 - T.leatherReduc : 1;
+    const leather = !this.talents.has('cuir') ? 1 : 1 - (this.leather > 0 ? T.leatherReduc : T.leatherBase);
     const d = Math.max(1, Math.round(dmg * (1 - (this.stats.reduc ?? 0)) * leather));
     this.heroHp -= d;
     this.sfx?.hurt();
@@ -863,7 +894,7 @@ export class Combat {
     if (this.heroHp <= 0 && this.talents.has('videur') && !this.bounced) {
       // Videur : il reste debout et tout le monde est sonné.
       this.bounced = true;
-      this.heroHp = this.stats.maxHp * T.bouncerHp;
+      this.heroHp = Math.min(this.stats.maxHp, Math.max(1, this.stats.regen * T.bouncerS));
       for (const e of this.enemies) {
         e.stun = Math.max(e.stun, T.bouncerStun);
       }
@@ -1236,8 +1267,8 @@ export class Combat {
     }
   }
 
-  /** Empêche les ennemis de s'empiler. */
-  private separate(): void {
+  /** Empêche les ennemis de s'empiler, et de recouvrir Gaspard. */
+  private separate(dt: number): void {
     const es = this.enemies;
     for (let i = 0; i < es.length; i++) {
       for (let j = i + 1; j < es.length; j++) {
@@ -1258,6 +1289,15 @@ export class Combat {
           b.z += 0.05;
         }
       }
+    }
+    // Sans recul, une charge ou la poussée des autres ferait entrer Gaspard dans les gros
+    // gabarits : ils glissent juste ce qu'il faut pour rester devant lui, au contact.
+    // (Pas ceux qui le traversent exprès.)
+    for (const e of es) {
+      if (e.burrow !== 'none' || e.dash > 0) continue;
+      const r = e.def.radius;
+      const over = this.heroX + 0.75 + r - e.x;
+      if (over > 0 && over < 1.25 + 2 * r && Math.abs(e.z - this.heroZ) < 0.7 + r) e.x += Math.min(over, 5 * dt);
     }
   }
 
