@@ -59,12 +59,15 @@ export const POISSONS = {
 // --- 2. Coquillages : « Les Coquilles Closes » -----------------------------------
 
 export const COQUILLAGES = {
-  sbire: mk({
+  sbire: {
+    ...mk({
     id: 'palourde', name: 'Palourde', role: 'sbire', family: 'coquillages', matter: MER,
     kind: 'ball', w: 0.6, h: 0.52, d: 0.56, color: '#f4ac98', top: '#ffd0bc', acc: [],
     limb: '#5a4636', radius: 0.43, skin: '#a8927a', flesh: '#f0e0c8', juice: '#d8d0b8', hp: 3,
     sculpt: co.palourde,
   }),
+    lid: co.COUVERCLE_PALOURDE,
+  },
   rapide: mk({
     id: 'saint-jacques', name: 'Saint-Jacques', role: 'rapide', family: 'coquillages', matter: MER,
     kind: 'drum', w: 0.4, h: 0.4, color: '#f6e8d0', top: '#eccb94', face: { brow: 'sournois', mouth: 'dents' },
@@ -85,7 +88,8 @@ export const COQUILLAGES = {
     limb: '#2a3a2e', skin: '#4a6a52', flesh: '#d8c8a0', juice: '#a8b890', stain: 6, hp: 7,
     sculpt: co.sazae,
   }),
-  soutien: mk({
+  soutien: {
+    ...mk({
     id: 'hamaguri', name: 'Hamaguri', role: 'soutien', family: 'coquillages', matter: MER,
     kind: 'ball', w: 0.86, h: 0.74, d: 0.5, color: '#d8b48a', top: '#ecd6b6', acc: [['beret', '#3a1e2e']],
     face: { brow: 'blase', mouth: 'moue' },
@@ -93,13 +97,18 @@ export const COQUILLAGES = {
     limb: '#5a3a24', skin: '#c8a070', flesh: '#f8e8d0', juice: '#e8d8b8', hp: 4,
     sculpt: co.hamaguri,
   }),
-  caid: mk({
+    lid: co.COUVERCLE_HAMAGURI,
+  },
+  caid: {
+    ...mk({
     id: 'mere-huitre', name: 'La Mère Huître', role: 'caid', family: 'coquillages', matter: MER, ingredient: 'Perle de la Mère Huître',
     kind: 'ball', w: 1.7, h: 1.5, d: 1.5, color: '#d4ccbc', top: '#ece4d4', acc: [['boucle', '#e2b33c']],
     face: { brow: 'sournois', mouth: 'rictus', spread: 0.17 },
     limb: '#4a4a44', skin: '#8a887a', flesh: '#f0e8d8', juice: '#d8d4c8', scale: 1.2, radius: 1.0, hp: 14,
     sculpt: co.mereHuitre,
   }),
+    lid: co.COUVERCLE_HUITRE,
+  },
 };
 
 // --- 3. Crustacés et céphalopodes : « Les Pinces » -------------------------------
