@@ -16,7 +16,14 @@ export const Ter = {
   Grass: 4,
   Forest: 5,
   Meadow: 6,
+  Wood: 7,
+  Wall: 8,
+  Rug: 9,
+  Void: 10,
 } as const;
+
+/** Terrains d'intérieur : bords nets, pas de déformation. */
+const indoor = (t: number) => t >= Ter.Wood;
 export type TerrainId = (typeof Ter)[keyof typeof Ter];
 
 export interface Shadow {
@@ -47,6 +54,12 @@ const R = {
   sand: ramp('#ddc690', 5, 0.3),
   stone: ramp('#9b9aa8', 5, 0.4),
   bank: ramp('#5a4630', 3, 0.3),
+  wood: ramp('#9a6a3e', 5, 0.4),
+  wallTop: ramp('#3b3248', 3, 0.3),
+  plaster: ramp('#d9c9a9', 4, 0.25),
+  panel: ramp('#7a4f30', 4, 0.4),
+  rug: ramp('#8e2f3c', 4, 0.36),
+  rugGold: ramp('#d8a63a', 3, 0.3),
 };
 
 /** Terrain « visuel » : le pré fleuri est de l'herbe. */
@@ -82,7 +95,7 @@ export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): 
       const sx = wx + warpX;
       const sy = wy + warpY;
       let t = tAt(sx, sy);
-      const hard = tu === Ter.Stone || t === Ter.Stone;
+      const hard = tu === Ter.Stone || t === Ter.Stone || indoor(tu) || indoor(t);
       const bx = hard ? wx : sx;
       const by = hard ? wy : sy;
       if (hard) t = tu;
@@ -137,6 +150,12 @@ export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): 
             c = R.sand[ditherIndex(v, 5, wx, wy)];
             break;
           }
+          case Ter.Wood:
+          case Ter.Wall:
+          case Ter.Rug:
+          case Ter.Void:
+            c = indoorPixel(src, t, wx, wy, seed);
+            break;
           case Ter.Stone:
           default: {
             c = cobble(wx, wy, seed);
@@ -187,6 +206,65 @@ export function renderGroundChunk(src: GroundSource, ccx: number, ccy: number): 
       }
     }
   return canvas;
+}
+
+/** Sols et murs d'intérieur (vue de 3/4 : le mur a un dessus sombre et une façade). */
+function indoorPixel(src: GroundSource, t: number, wx: number, wy: number, seed: number): RGB {
+  const tx = Math.floor(wx / TILE);
+  const ty = Math.floor(wy / TILE);
+  const lx = wx - tx * TILE;
+  const ly = wy - ty * TILE;
+  const at = (dx: number, dy: number) => src.terrainAt(tx + dx, ty + dy);
+  if (t === Ter.Void) return [7, 6, 13];
+  if (t === Ter.Wall) {
+    const below = at(0, 1);
+    if (below !== Ter.Wall && below !== Ter.Void) {
+      // façade : corniche, enduit, lambris, plinthe
+      if (ly < 2) return R.panel[ly === 0 ? 3 : 1];
+      if (ly < 17) {
+        const v = 0.6 + (vnoise(wx * 0.4, wy * 0.4, seed + 81) - 0.5) * 0.2 - (ly < 5 ? 0.15 : 0);
+        return R.plaster[ditherIndex(v, 4, wx, wy)];
+      }
+      if (ly === 17) return R.panel[3];
+      if (ly >= TILE - 2) return R.panel[0];
+      const px = (wx % 16);
+      let v = 0.5 + (px === 0 ? -0.4 : px === 1 ? 0.3 : 0) + (vnoise(wx * 0.15, wy * 0.6, seed + 83) - 0.5) * 0.2;
+      if (ly === 18) v += 0.2;
+      return R.panel[ditherIndex(v, 4, wx, wy)];
+    }
+    // dessus du mur
+    const v = 0.5 + (hash2(wx >> 2, wy >> 2, seed + 85) - 0.5) * 0.3;
+    const edgeBelow = ly >= TILE - 2 && below !== Ter.Wall;
+    return edgeBelow ? R.wallTop[2] : R.wallTop[ditherIndex(v, 3, wx, wy)];
+  }
+  let c: RGB;
+  if (t === Ter.Rug) {
+    // bordure dorée là où le tapis touche autre chose
+    const border = (dx: number, dy: number, d: number) => at(dx, dy) !== Ter.Rug && d < 4;
+    const b = border(-1, 0, lx) || border(1, 0, TILE - 1 - lx) || border(0, -1, ly) || border(0, 1, TILE - 1 - ly);
+    if (b) c = R.rugGold[(lx + ly) % 3 === 0 ? 0 : 2];
+    else {
+      const dx = Math.abs(((wx + 8) % 16) - 8);
+      const dy = Math.abs(((wy + 8) % 16) - 8);
+      const motif = dx + dy;
+      c = motif === 6 ? R.rugGold[1] : motif < 3 ? R.rug[3] : R.rug[ditherIndex(0.35 + (vnoise(wx * 0.3, wy * 0.3, seed) - 0.5) * 0.2, 4, wx, wy)];
+    }
+  } else {
+    // parquet : lames horizontales de longueurs variables
+    const row = Math.floor(wy / 8);
+    const off = Math.floor(hash2(row, 3, seed) * 32);
+    const plank = Math.floor((wx + off) / 40);
+    const pl = (wx + off) % 40;
+    let v = 0.55 + (hash2(plank, row, seed + 87) - 0.5) * 0.3 + (vnoise(wx * 0.08, wy * 0.9, seed + 89) - 0.5) * 0.25;
+    if (wy % 8 === 0) v = 0.05;
+    else if (wy % 8 === 1) v += 0.15;
+    if (pl === 0) v -= 0.4;
+    c = R.wood[ditherIndex(v, 5, wx, wy)];
+  }
+  // ombre portée du mur sur le sol
+  if (at(0, -1) === Ter.Wall && ly < 8 && (ly < 4 || bayer(wx, wy) > 0.5)) c = c.map((k) => Math.round(k * 0.62)) as RGB;
+  if (at(-1, 0) === Ter.Wall && lx < 4 && bayer(wx, wy) > 0.4) c = c.map((k) => Math.round(k * 0.75)) as RGB;
+  return c;
 }
 
 /** Pavés irréguliers en rangées décalées, coins arrondis, chaque pierre ombrée en relief. */

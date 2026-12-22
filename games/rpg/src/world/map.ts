@@ -1,36 +1,76 @@
 import { TILE } from '../config';
-import { CLASS_SPECS } from '../gfx/characters';
+import { DIALOGUES, type Dialogue, narration } from '../data/dialogues';
+import type { Dir } from '../gfx/characters';
 import type { Ambient, Light } from '../gfx/light';
-import { barrel, bush, crate, fence, greatLantern, house, type HouseStyle, oak, pine, rock, sign, type Sprite, well } from '../gfx/objects';
+import {
+  barrel, bed, bookshelf, bush, crate, doorway, fence, greatLantern, hearth, house, type HouseStyle, oak, pine, plant,
+  rock, sign, type Sprite, stool, table, well,
+} from '../gfx/objects';
 import { hash2 } from '../gfx/pixel';
 import { CHUNK, type GroundSource, renderGroundChunk, type Shadow, Ter } from '../gfx/terrain';
 
 /**
- * Carte du monde : terrain (une lettre par tuile), objets fixes, PNJ.
- * Le format définitif (zones reliées, scripts) arrive à l'étape 3.
+ * Format de carte (une zone) : une lettre par tuile + dictionnaires (maisons, PNJ, panneaux),
+ * sorties vers d'autres zones et points d'arrivée nommés.
  *
- * Légende — terrain : `~` eau · `s` sable · `.` herbe · `:` chemin · `#` pavés ·
- * `f` sous-bois · `F` forêt (arbres placés automatiquement) · `m` pré fleuri.
+ * Terrain : `~` eau · `s` sable · `.` herbe · `:` chemin · `#` pavés · `f` sous-bois ·
+ *   `F` forêt dense (arbres auto, infranchissable) · `m` pré fleuri ·
+ *   `,` parquet · `X` mur · `u` tapis · `v` vide.
  * Objets : `T` chêne · `P` pin · `b` buisson · `r`/`R` rocher · `L` Lanterne · `W` puits ·
- * `n` panneau · `=` clôture · `x` caisse · `o` tonneau · `A`–`E` maisons (coin haut-gauche) ·
- * `1`–`3` compagnons · `@` départ.
+ *   `n` panneau · `=` clôture · `x` caisse · `o` tonneau · `S` bibliothèque · `h` âtre ·
+ *   `B` lit (2 tuiles de haut) · `t` table · `c` tabouret · `p` plante · `_` porte de sortie ·
+ *   `A`–`E` maisons (coin haut-gauche, si déclarées) · `1`–`9` PNJ · `@` départ.
  */
 
+export interface HouseDef extends HouseStyle {
+  /** Carte de l'intérieur ; sans elle, la porte est fermée. */
+  interior?: string;
+}
+
+export type Behavior = 'static' | 'wander';
+
 export interface NpcDef {
-  cls: keyof typeof CLASS_SPECS;
-  name: string;
-  line: string;
+  speaker: string;
+  dialogue: string;
+  behavior?: Behavior;
+  /** Rayon de promenade, en tuiles. */
+  radius?: number;
+  speed?: number;
+  facing?: Dir;
+}
+
+export interface ExitDef {
+  /** Rectangle déclencheur, en tuiles. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  to: string;
+  spawn: string;
+  /** Direction de marche requise (évite les sorties accidentelles). */
+  dir?: Dir;
+}
+
+export interface SpawnDef {
+  x: number;
+  y: number;
+  facing: Dir;
 }
 
 export interface MapDef {
   id: string;
   name: string;
-  subtitle: string;
+  subtitle?: string;
   seed: number;
   rows: string[];
-  houses: Record<string, Omit<HouseStyle, never>>;
-  signs: Record<string, string>;
-  npcs: Record<string, NpcDef>;
+  indoor?: boolean;
+  houses?: Record<string, HouseDef>;
+  signs?: Record<string, string>;
+  npcs?: Record<string, NpcDef>;
+  exits?: ExitDef[];
+  spawns?: Record<string, SpawnDef>;
+  /** Pour un intérieur : où mène la porte `_`. */
+  doorExit?: { to: string; spawn: string };
   ambient: Ambient;
   fog: number;
   clouds: number;
@@ -43,7 +83,12 @@ export interface WorldObject {
   y: number;
   /** Peut masquer le héros (transparence quand il passe derrière). */
   tall: boolean;
-  interact?: { kind: 'sign' | 'lantern' | 'well' | 'house'; text: string };
+  interact?: Dialogue;
+  /** Point d'interaction (pixels monde) ; par défaut, le pied de l'objet. */
+  ix?: number;
+  iy?: number;
+  /** Flammes animées (âtre) : position relative au pied. */
+  fire?: { dx: number; dy: number };
 }
 
 export interface NpcSpawn {
@@ -52,9 +97,24 @@ export interface NpcSpawn {
   y: number;
 }
 
+/** Sortie en pixels monde. */
+export interface Exit {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  to: string;
+  spawn: string;
+  dir?: Dir;
+}
+
 const TERRAIN: Record<string, number> = {
   '~': Ter.Water, s: Ter.Sand, '.': Ter.Grass, ':': Ter.Dirt, '#': Ter.Stone, f: Ter.Forest, F: Ter.Forest, m: Ter.Meadow,
+  ',': Ter.Wood, X: Ter.Wall, u: Ter.Rug, v: Ter.Void,
 };
+
+/** Objets posés sur un terrain déterminé (sinon : vote des voisins). */
+const FIXED_GROUND: Record<string, number> = { _: Ter.Wood };
 
 export class WorldMap implements GroundSource {
   readonly cols: number;
@@ -67,7 +127,9 @@ export class WorldMap implements GroundSource {
   readonly npcs: NpcSpawn[] = [];
   readonly lights: Light[] = [];
   readonly shadows: Shadow[] = [];
-  spawn = { x: 0, y: 0 };
+  readonly exits: Exit[] = [];
+  readonly spawns = new Map<string, SpawnDef & { px: number; py: number }>();
+  private outside: number;
   private chunks = new Map<string, HTMLCanvasElement>();
 
   constructor(readonly def: MapDef) {
@@ -75,29 +137,33 @@ export class WorldMap implements GroundSource {
     this.rows = rows.length;
     this.cols = rows[0].length;
     this.seed = def.seed;
+    this.outside = def.indoor ? Ter.Void : Ter.Forest;
     const n = this.cols * this.rows;
     this.terrain = new Uint8Array(n);
     this.solid = new Uint8Array(n);
     this.occ = new Uint8Array(n);
-    const ch = (x: number, y: number) => rows[y]?.[x] ?? 'F';
+    const ch = (x: number, y: number) => rows[y]?.[x] ?? (def.indoor ? 'v' : 'F');
+    const houses = def.houses ?? {};
+    const npcs = def.npcs ?? {};
 
     // 1) Terrain : un objet prend le terrain majoritaire de ses voisins
     for (let y = 0; y < this.rows; y++)
       for (let x = 0; x < this.cols; x++) {
-        let t = TERRAIN[ch(x, y)];
+        const c = ch(x, y);
+        let t = TERRAIN[c] ?? FIXED_GROUND[c];
         if (t === undefined) {
           const votes = new Map<number, number>();
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const v = TERRAIN[ch(x + dx, y + dy)];
-            if (v !== undefined) votes.set(v, (votes.get(v) ?? 0) + 1);
+            if (v !== undefined && v !== Ter.Wall && v !== Ter.Void) votes.set(v, (votes.get(v) ?? 0) + 1);
           }
-          t = Ter.Grass;
+          t = def.indoor ? Ter.Wood : Ter.Grass;
           let best = 0;
-          for (const [k, c] of votes) if (c > best || (c === best && k === Ter.Stone)) [t, best] = [k, c];
+          for (const [k, cnt] of votes) if (cnt > best || (cnt === best && k === Ter.Stone)) [t, best] = [k, cnt];
           if (t === Ter.Water) t = Ter.Sand;
         }
         this.terrain[y * this.cols + x] = t;
-        if (t === Ter.Water) this.solid[y * this.cols + x] = 1;
+        if (t === Ter.Water || t === Ter.Wall || t === Ter.Void) this.solid[y * this.cols + x] = 1;
       }
 
     // 2) Objets
@@ -111,6 +177,16 @@ export class WorldMap implements GroundSource {
           this.occ[by * this.cols + bx] = 1;
         };
         const v = Math.floor(hash2(x, y, this.seed) * 8);
+        const hs = houses[c];
+        if (hs) {
+          this.addHouse(c, hs, x, y, block);
+          continue;
+        }
+        const npc = npcs[c];
+        if (npc) {
+          this.npcs.push({ def: npc, x: cx(x), y: foot(y) });
+          continue;
+        }
         switch (c) {
           case 'T':
             this.add(oak(v % 4), cx(x), foot(y), true, { rx: 24, ry: 8 });
@@ -121,9 +197,9 @@ export class WorldMap implements GroundSource {
             block();
             break;
           case 'F': {
-            // forêt : arbres serrés, en quinconce, jamais sur les chemins voisins
+            // forêt : arbres serrés, en quinconce, moins denses au bord des chemins
             const nearPath = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ch(x + dx, y + dy) === ':');
-            this.solid[y * this.cols + x] = 1; // la forêt dense est infranchissable
+            this.solid[y * this.cols + x] = 1;
             if (nearPath && hash2(x, y, 5) < 0.6) break;
             if ((x + y) % 2 === 0 || hash2(x, y, 9) < 0.35) {
               const jx = (hash2(x, y, 11) - 0.5) * 12;
@@ -149,20 +225,22 @@ export class WorldMap implements GroundSource {
             break;
           case 'L': {
             const o = this.add(greatLantern(false), cx(x), foot(y), true, { rx: 13, ry: 4 });
-            o.interact = { kind: 'lantern', text: 'Une grande Lanterne, éteinte. Une braise y palpite encore, comme un cœur qui attend.' };
+            o.interact = DIALOGUES.lanterne;
             this.lights.push({ x: cx(x), y: foot(y) - 55, r: 36, color: '#ff8a3c', glow: 0.5, flicker: 0.5, seed: x * 7 + y });
             block();
             break;
           }
           case 'W': {
             const o = this.add(well(), cx(x), foot(y), true, { rx: 20, ry: 6 });
-            o.interact = { kind: 'well', text: "Le puits est profond. Tout au fond, l'eau reflète un ciel sans brume." };
+            o.interact = DIALOGUES.puits;
             block();
             break;
           }
           case 'n': {
             const o = this.add(sign(), cx(x), foot(y), false, { rx: 8, ry: 3 });
-            o.interact = { kind: 'sign', text: this.def.signs[`${x},${y}`] ?? '(Le panneau est illisible.)' };
+            const key = `${x},${y}`;
+            const txt = def.signs?.[key];
+            o.interact = txt && DIALOGUES[txt] ? DIALOGUES[txt] : narration(txt ?? '(Le panneau est illisible.)');
             block();
             break;
           }
@@ -178,30 +256,73 @@ export class WorldMap implements GroundSource {
             this.add(barrel(), cx(x), foot(y), false, { rx: 9, ry: 3 });
             block();
             break;
-          case '@':
-            this.spawn = { x: cx(x), y: foot(y) };
+          case 'S':
+            this.add(bookshelf(v % 3), cx(x), y * TILE + TILE - 2, true);
+            block();
             break;
-          default: {
-            const hs = this.def.houses[c];
-            if (hs) {
-              const spr = house(hs);
-              const fx = x * TILE;
-              const fy = (y + hs.h) * TILE;
-              const o = this.add(spr, fx + spr.ax, fy, true, { rx: (hs.w * TILE) / 2 + 2, ry: 6 }, fx + (hs.w * TILE) / 2);
-              o.interact = { kind: 'house', text: 'La porte est fermée. Les intérieurs arriveront avec le monde complet.' };
-              for (let yy = y; yy < y + hs.h; yy++) for (let xx = x; xx < x + hs.w; xx++) block(xx, yy);
-              for (const [wx, wy] of spr.windows)
-                this.lights.push({ x: fx + wx, y: fy - spr.ay + wy + 6, r: 30, color: '#ffb347', glow: 0.4, flicker: 0.08, seed: wx });
-              break;
-            }
-            const npc = this.def.npcs[c];
-            if (npc) {
-              this.npcs.push({ def: npc, x: cx(x), y: foot(y) });
-              block();
-            }
+          case 'h': {
+            const o = this.add(hearth(), cx(x), y * TILE + TILE - 2, true);
+            o.fire = { dx: -8, dy: -22 };
+            this.lights.push({ x: cx(x), y: y * TILE + 10, r: 110, color: '#ff8a3c', glow: 0.7, flicker: 0.35, seed: x + y });
+            block();
+            break;
           }
+          case 'B':
+            this.add(bed(v % 3), cx(x), (y + 2) * TILE - 2, true);
+            block();
+            block(x, y + 1);
+            break;
+          case 't':
+            this.add(table(), cx(x), foot(y) + 2, false, { rx: 20, ry: 4 });
+            this.lights.push({ x: cx(x) - 10, y: foot(y) - 28, r: 34, color: '#ffc46a', glow: 0.5, flicker: 0.3, seed: x * 3 });
+            block();
+            break;
+          case 'c':
+            this.add(stool(), cx(x), foot(y), false, { rx: 7, ry: 2 });
+            block();
+            break;
+          case 'p':
+            this.add(plant(), cx(x), foot(y), false, { rx: 8, ry: 3 });
+            block();
+            break;
+          case '_': {
+            this.add(doorway(), cx(x), (y + 1) * TILE, false);
+            if (def.doorExit) this.exits.push({ x: x * TILE, y: y * TILE + 8, w: TILE, h: TILE - 8, dir: 'down', ...def.doorExit });
+            this.spawnAt('entry', x, y - 1, 'up');
+            this.lights.push({ x: cx(x), y: y * TILE + 16, r: 40, color: '#8fb8ff', glow: 0.25 });
+            break;
+          }
+          case '@':
+            this.spawnAt(def.indoor ? 'entry' : 'start', x, y, def.indoor ? 'up' : 'up');
+            break;
         }
       }
+
+    for (const e of def.exits ?? []) this.exits.push({ ...e, x: e.x * TILE, y: e.y * TILE, w: e.w * TILE, h: e.h * TILE });
+    for (const [k, s] of Object.entries(def.spawns ?? {})) this.spawnAt(k, s.x, s.y, s.facing);
+  }
+
+  private spawnAt(name: string, tx: number, ty: number, facing: Dir): void {
+    this.spawns.set(name, { x: tx, y: ty, facing, px: tx * TILE + TILE / 2, py: ty * TILE + TILE - 4 });
+  }
+
+  private addHouse(c: string, hs: HouseDef, x: number, y: number, block: (bx: number, by: number) => void): void {
+    const spr = house(hs);
+    const fx = x * TILE;
+    const fy = (y + hs.h) * TILE;
+    const o = this.add(spr, fx + spr.ax, fy, true, { rx: (hs.w * TILE) / 2 + 2, ry: 6 }, fx + (hs.w * TILE) / 2);
+    for (let yy = y; yy < y + hs.h; yy++) for (let xx = x; xx < x + hs.w; xx++) block(xx, yy);
+    for (const [wx, wy] of spr.windows) this.lights.push({ x: fx + wx, y: fy - spr.ay + wy + 6, r: 30, color: '#ffb347', glow: 0.4, flicker: 0.08, seed: wx });
+    // porte : point d'arrivée devant, et sortie vers l'intérieur si elle existe
+    const doorX = fx + spr.door[0] - spr.ax;
+    const doorTx = Math.floor(doorX / TILE);
+    this.spawns.set(`door:${c}`, { x: doorTx, y: y + hs.h, facing: 'down', px: doorX, py: fy + TILE - 6 });
+    if (hs.interior) this.exits.push({ x: doorX - 10, y: fy, w: 20, h: 14, to: hs.interior, spawn: 'entry', dir: 'up' });
+    else {
+      o.interact = DIALOGUES.porte_fermee;
+      o.ix = doorX;
+      o.iy = fy + 2;
+    }
   }
 
   private add(sprite: Sprite, x: number, y: number, tall: boolean, shadow?: { rx: number; ry: number }, shadowX?: number): WorldObject {
@@ -219,7 +340,7 @@ export class WorldMap implements GroundSource {
   }
 
   terrainAt(tx: number, ty: number): number {
-    if (tx < 0 || ty < 0 || tx >= this.cols || ty >= this.rows) return Ter.Forest;
+    if (tx < 0 || ty < 0 || tx >= this.cols || ty >= this.rows) return this.outside;
     return this.terrain[ty * this.cols + tx];
   }
 
@@ -252,7 +373,6 @@ export class WorldMap implements GroundSource {
     const key = `${cx},${cy}`;
     let c = this.chunks.get(key);
     if (c) {
-      // LRU : on remet en fin de file
       this.chunks.delete(key);
       this.chunks.set(key, c);
       return c;

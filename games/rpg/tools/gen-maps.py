@@ -1,5 +1,5 @@
-# Génère src/world/maps/vieillemeche.ts (carte de test de l'étape 2).
-# Usage : python3 tools/gen-testmap.py
+# Génère les lignes des cartes extérieures (src/world/maps/*-rows.ts).
+# Usage : python3 tools/gen-maps.py
 W, H = 64, 44
 g = [['.'] * W for _ in range(H)]
 
@@ -52,7 +52,7 @@ for k, (x, y, w, h) in houses.items():
 
 objs = [
     ('L', 30, 21), ('W', 27, 25), ('n', 21, 21), ('n', 42, 21),
-    ('1', 28, 19), ('2', 33, 25), ('3', 26, 20), ('@', 30, 24),
+    ('1', 28, 19), ('2', 33, 25), ('3', 26, 20), ('4', 33, 19), ('5', 20, 21), ('@', 30, 24),
     ('x', 26, 14), ('o', 27, 14), ('x', 39, 21), ('o', 42, 18), ('o', 18, 26),
     ('b', 20, 17), ('b', 37, 16), ('b', 18, 20), ('b', 40, 27), ('b', 24, 29), ('b', 9, 14), ('b', 43, 12),
     ('T', 16, 18), ('T', 12, 20), ('T', 39, 9), ('T', 42, 14), ('T', 34, 30), ('T', 22, 30), ('T', 8, 17),
@@ -63,9 +63,41 @@ for c, x, y in objs: put(x, y, c)
 for x in range(8, 19): put(x, 15, '=')
 for x in range(37, 41): put(x, 29, '=')
 
-rows = [''.join(r) for r in g]
-assert all(len(r) == W for r in rows)
-out = "/** Carte de test de l'étape 2 (générée par tools/gen-testmap.py). */\nexport const VIEILLE_MECHE_ROWS = [\n"
-out += ''.join(f"  '{r}',\n" for r in rows) + "];\n"
-open('src/world/maps/vieillemeche-rows.ts', 'w').write(out)
-print('\n'.join(rows))
+def dump(grid, const, path, w):
+    rows = [''.join(r) for r in grid]
+    assert all(len(r) == w for r in rows), [len(r) for r in rows]
+    out = f"/** Généré par tools/gen-maps.py — ne pas modifier à la main. */\nexport const {const} = [\n"
+    out += ''.join(f"  '{r}',\n" for r in rows) + "];\n"
+    open(path, 'w').write(out)
+    print(path)
+    print('\n'.join(rows))
+
+dump(g, 'VIEILLE_MECHE_ROWS', 'src/world/maps/vieillemeche-rows.ts', W)
+
+# ------------------------------------------------------------------ Lisière des Chuchotis
+W, H = 48, 30
+g = [['.'] * W for _ in range(H)]
+for y in range(H):
+    for x in range(W):
+        if x < 3 or y < 3 or x >= W - 3 or y >= H - 3: put(x, y, 'F')
+ellipse(10, 6, 7, 3, 'F')
+ellipse(38, 24, 8, 4, 'F')
+ellipse(12, 24, 9, 3.5, 'f')
+ellipse(30, 15, 8, 6, 'm')             # clairière fleurie
+ellipse(36, 8, 5, 3, 's')
+ellipse(36, 8, 3.8, 2, '~')            # mare
+rect(0, 22, 14, 23, ':')               # arrivée de Vieille-Mèche (même hauteur que la route)
+rect(13, 16, 14, 23, ':')
+rect(13, 15, 30, 16, ':')
+rect(29, 15, 30, 18, ':')
+rect(30, 15, 47, 16, ':')              # vers l'est (barré par la brume)
+rect(44, 12, 47, 19, 'F')
+rect(44, 15, 47, 16, ':')
+for c, x, y in [
+    ('R', 27, 12), ('r', 33, 12), ('R', 32, 19), ('r', 26, 18), ('r', 34, 17),  # cercle de pierres
+    ('n', 4, 21), ('n', 42, 14), ('1', 18, 14), ('x', 19, 13), ('o', 20, 13),
+    ('T', 22, 9), ('T', 8, 12), ('P', 6, 17), ('b', 24, 20), ('b', 17, 18), ('T', 40, 19), ('P', 25, 5),
+    ('b', 9, 26), ('r', 40, 10), ('T', 31, 6),
+]:
+    put(x, y, c)
+dump(g, 'LISIERE_ROWS', 'src/world/maps/lisiere-rows.ts', W)

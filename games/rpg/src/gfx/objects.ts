@@ -502,3 +502,190 @@ export function barrel(): Sprite {
     return { c: p.toCanvas(), ax: 11, ay: 25 };
   });
 }
+
+// ---------------------------------------------------------------- Intérieurs
+
+/** Bibliothèque adossée au mur (monte dans la façade). */
+export function bookshelf(variant = 0): Sprite {
+  return cached(`shelf${variant}`, () => {
+    const W = 30;
+    const H = 50;
+    const p = new Painter(W, H);
+    const WD = ramp('#6e4a2e', 5, 0.42);
+    const r = rng(900 + variant);
+    p.shadedColumn(1, 2, W - 2, H - 3, WD, { bias: -0.1, tex: 0.1 });
+    p.rect(1, 2, W - 2, 2, WD[4]);
+    const colors = ['#8e2f3c', '#3f6b9c', '#6f8c3e', '#d8a63a', '#5b4a8c', '#c4502e', '#d9c9a9'];
+    for (let shelfY = 6; shelfY < H - 8; shelfY += 11) {
+      p.rect(3, shelfY, W - 6, 9, WD[0]);
+      let x = 4;
+      while (x < W - 5) {
+        const bw = 2 + Math.floor(r() * 2);
+        const bh = 6 + Math.floor(r() * 3);
+        const B = ramp(colors[Math.floor(r() * colors.length)], 3, 0.35);
+        for (let k = 0; k < bw; k++) for (let y = 0; y < bh; y++) p.set(x + k, shelfY + 9 - bh + y, B[k === 0 ? 2 : k === bw - 1 ? 0 : 1]);
+        if (r() < 0.3) p.set(x, shelfY + 9 - bh + 2, [240, 220, 160]);
+        x += bw + (r() < 0.15 ? 2 : 0);
+      }
+      p.rect(2, shelfY + 9, W - 4, 2, WD[3]);
+    }
+    p.outline(0.4);
+    return { c: p.toCanvas(), ax: W / 2, ay: H - 2 };
+  });
+}
+
+/** Âtre de pierre avec feu (la flamme est animée à part : `fireFrames`). */
+export function hearth(): Sprite {
+  return cached('hearth', () => {
+    const W = 44;
+    const H = 46;
+    const p = new Painter(W, H);
+    const ST = ramp('#8f7f74', 5, 0.42);
+    for (let y = 2; y < H - 2; y++)
+      for (let x = 2; x < W - 2; x++) {
+        const row = Math.floor(y / 5);
+        const lx = (x + (row % 2) * 4) % 9;
+        let v = 0.55 - (x / W) * 0.3 + (hash2((x + (row % 2) * 4) / 9 | 0, row, 3) - 0.5) * 0.25;
+        if (lx === 0 || y % 5 === 0) v -= 0.3;
+        p.set(x, y, ST[ditherIndex(v, 5, x, y)]);
+      }
+    // foyer
+    for (let y = 18; y < H - 4; y++)
+      for (let x = 11; x < W - 11; x++) {
+        const arch = y < 22 && Math.abs(x - W / 2) > 9 - (y - 18) * 2;
+        if (arch) continue;
+        p.set(x, y, mix([20, 12, 16], [70, 30, 20], Math.max(0, (y - 22) / 20)));
+      }
+    p.rect(0, 0, W, 3, ST[1]);
+    p.rect(0, 0, W, 1, ST[4]);
+    p.rect(9, H - 4, W - 18, 2, [40, 30, 30]);
+    p.outline(0.4);
+    return { c: p.toCanvas(), ax: W / 2, ay: H - 2 };
+  });
+}
+
+let fire: HTMLCanvasElement[] | null = null;
+/** Quatre images de flammes (16×16). */
+export function fireFrames(): HTMLCanvasElement[] {
+  if (fire) return fire;
+  fire = [];
+  for (let f = 0; f < 4; f++) {
+    const p = new Painter(16, 16);
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) {
+        const k = y / 16;
+        const wob = Math.sin(y * 0.8 + f * 1.6) * 1.5 * (1 - k);
+        const hw = 6 * k + 1 + (hash2(x, y, f) - 0.5) * 2;
+        const d = Math.abs(x - 7.5 - wob) / Math.max(1, hw);
+        if (d > 1) continue;
+        const heat = (1 - d) * 0.6 + k * 0.5;
+        const c: RGB = heat > 0.85 ? [255, 246, 200] : heat > 0.6 ? [255, 190, 70] : heat > 0.35 ? [240, 110, 40] : [180, 50, 30];
+        p.set(x, y, c);
+      }
+    fire.push(p.toCanvas());
+  }
+  return fire;
+}
+
+export function bed(variant = 0): Sprite {
+  return cached(`bed${variant}`, () => {
+    const W = 32;
+    const H = 66;
+    const p = new Painter(W, H);
+    const WD = ramp('#7a4f30', 4, 0.42);
+    const SH = ramp(['#4f78b8', '#8e2f3c', '#6f8c3e'][variant % 3], 5, 0.42);
+    p.shadedColumn(1, 2, 30, 10, WD, { bias: 0.05 }); // tête de lit
+    p.rect(1, 2, 30, 1, WD[3]);
+    p.shadedColumn(2, 12, 28, 50, [[236, 232, 222], [214, 208, 200]] as RGB[]);
+    p.shadedEllipse(16, 17, 10, 4, ramp('#f2efe6', 3, 0.2), { bias: 0.1 }); // oreiller
+    for (let y = 26; y < 60; y++)
+      for (let x = 2; x < 30; x++) {
+        let v = 0.6 - (x - 2) / 28 * 0.35 + (y === 26 ? 0.25 : 0);
+        if ((x + y) % 9 === 0) v -= 0.12;
+        p.set(x, y, SH[ditherIndex(v, 5, x, y)]);
+      }
+    p.rect(2, 26, 28, 2, [240, 236, 226]); // drap retourné
+    p.shadedColumn(1, 60, 30, 4, WD);
+    p.outline(0.4);
+    return { c: p.toCanvas(), ax: 16, ay: 63 };
+  });
+}
+
+export function table(): Sprite {
+  return cached('table', () => {
+    const W = 44;
+    const H = 34;
+    const p = new Painter(W, H);
+    const WD = ramp('#8a5a34', 5, 0.42);
+    for (let y = 4; y < 20; y++)
+      for (let x = 2; x < W - 2; x++) {
+        let v = 0.7 - (y - 4) / 16 * 0.2 + (vnoiseLite(x, y) - 0.5) * 0.15;
+        if (y === 4) v += 0.2;
+        if ((x + 3) % 14 === 0) v -= 0.25;
+        p.set(x, y, WD[ditherIndex(v, 5, x, y)]);
+      }
+    p.shadedColumn(2, 20, W - 4, 3, WD, { bias: -0.2 });
+    p.shadedColumn(4, 23, 4, 9, WD);
+    p.shadedColumn(W - 8, 23, 4, 9, WD);
+    // bougie et bol
+    p.rect(10, 4, 3, 6, [240, 232, 210]);
+    p.set(11, 3, [255, 200, 80]);
+    p.shadedEllipse(30, 10, 6, 3, ramp('#c9d4e8', 3, 0.3), { flat: 0.6 });
+    p.shadedEllipse(30, 9, 4, 1.6, ramp('#b8643a', 3, 0.3));
+    p.outline(0.4);
+    return { c: p.toCanvas(), ax: W / 2, ay: 31 };
+  });
+}
+
+function vnoiseLite(x: number, y: number): number {
+  return hash2(x >> 2, y, 77);
+}
+
+export function stool(): Sprite {
+  return cached('stool', () => {
+    const p = new Painter(18, 18);
+    const WD = ramp('#8a5a34', 4, 0.42);
+    p.shadedEllipse(9, 5, 7, 3, WD, { bias: 0.2, flat: 0.7 });
+    p.shadedColumn(4, 7, 2, 9, WD);
+    p.shadedColumn(12, 7, 2, 9, WD, { bias: -0.2 });
+    p.outline(0.45);
+    return { c: p.toCanvas(), ax: 9, ay: 16 };
+  });
+}
+
+export function plant(): Sprite {
+  return cached('plant', () => {
+    const p = new Painter(22, 30);
+    const L = ramp('#4c8c3c', 5, 0.45);
+    const POT = ramp('#b8643a', 4, 0.42);
+    for (let k = 0; k < 7; k++) {
+      const ang = -Math.PI / 2 + (k - 3) * 0.42;
+      for (let r = 0; r < 12; r++) {
+        const x = 11 + Math.cos(ang) * r;
+        const y = 17 + Math.sin(ang) * r * 1.1 + (r * r) / 40;
+        p.set(Math.round(x), Math.round(y), L[Math.min(4, 1 + (r >> 2))]);
+        p.set(Math.round(x) + 1, Math.round(y), L[Math.min(4, (r >> 2))]);
+      }
+    }
+    p.polygon([[5, 18], [17, 18], [15, 28], [7, 28]], POT[2]);
+    p.rect(5, 18, 12, 2, POT[3]);
+    p.rect(13, 20, 3, 8, POT[0]);
+    p.outline(0.42);
+    return { c: p.toCanvas(), ax: 11, ay: 27 };
+  });
+}
+
+/** Seuil de la porte de sortie d'un intérieur (cadre + paillasson). */
+export function doorway(): Sprite {
+  return cached('doorway', () => {
+    const p = new Painter(32, 34);
+    const WD = ramp('#5c3b26', 4, 0.4);
+    p.rect(2, 0, 4, 34, WD[1]);
+    p.rect(26, 0, 4, 34, WD[0]);
+    p.rect(6, 0, 20, 34, [16, 14, 24]);
+    for (let y = 10; y < 30; y++) for (let x = 7; x < 25; x++) p.set(x, y, mix([30, 40, 70], [90, 120, 160], (y - 10) / 20 * 0.6));
+    p.rect(5, 28, 22, 5, [150, 110, 70]);
+    for (let x = 6; x < 26; x += 2) p.set(x, 30, [120, 85, 55]);
+    return { c: p.toCanvas(), ax: 16, ay: 33 };
+  });
+}

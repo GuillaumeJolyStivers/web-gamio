@@ -1,4 +1,4 @@
-/** Carte de test de l'étape 2 (générée par tools/gen-testmap.py). */
+/** Généré par tools/gen-maps.py — ne pas modifier à la main. */
 export const VIEILLE_MECHE_ROWS = [
   'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF',
   'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF',
@@ -19,9 +19,9 @@ export const VIEILLE_MECHE_ROWS = [
   'FFF...................::::::::::...::b........FFFFFFFFFFFFFFFFFF',
   'FFF.....T...........b.........::..............FFFFFFFFFFFFFFFFFF',
   'FFF.............T.........##########..C...o...FFFFFFFFFFFFFFFFFF',
-  'FFF.......................##1#######..........FFFFFFFFFFFFFFFFFF',
+  'FFF.......................##1####4##..........FFFFFFFFFFFFFFFFFF',
   'FFF.........T.....b.......3#########..........FFFFFFFFFFFFFFFFFF',
-  'FFF..................n....####L#####...x..n...FFFFFFFFFFFFFFFFFF',
+  'FFF.................5n....####L#####...x..n...FFFFFFFFFFFFFFFFFF',
   'FFF:::::::::::::::::::::::##########::::::::::::::::::::::::::::',
   'FFF:::::::::::::::::::::::##########::::::::::::::::::::::::::::',
   'FFF...................::::####@#####........FFFFFFFFFFFFFFFFFFFF',

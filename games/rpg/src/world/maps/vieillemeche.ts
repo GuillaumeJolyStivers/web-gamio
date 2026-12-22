@@ -1,7 +1,7 @@
 import type { MapDef } from '../map';
 import { VIEILLE_MECHE_ROWS } from './vieillemeche-rows';
 
-/** Hameau de Vieille-Mèche : carte de démonstration du moteur graphique (étape 2). */
+/** Hameau de Vieille-Mèche : village de départ. */
 export const VIEILLE_MECHE: MapDef = {
   id: 'vieillemeche',
   name: 'Hameau de Vieille-Mèche',
@@ -9,20 +9,24 @@ export const VIEILLE_MECHE: MapDef = {
   seed: 4127,
   rows: VIEILLE_MECHE_ROWS,
   houses: {
-    A: { w: 4, h: 3, roof: '#a8473f', wall: '#e2d3b4', timber: '#5c3b26', door: 'center', chimney: true, seed: 11 },
-    B: { w: 5, h: 3, roof: '#3f6b9c', wall: '#d9ccb6', timber: '#4f3624', door: 'left', chimney: true, seed: 12 },
+    A: { w: 4, h: 3, roof: '#a8473f', wall: '#e2d3b4', timber: '#5c3b26', door: 'center', chimney: true, seed: 11, interior: 'maison_brunelle' },
+    B: { w: 5, h: 3, roof: '#3f6b9c', wall: '#d9ccb6', timber: '#4f3624', door: 'left', chimney: true, seed: 12, interior: 'maison_odon' },
     C: { w: 4, h: 3, roof: '#6f8c3e', wall: '#e8dcc0', timber: '#6b4630', door: 'center', chimney: false, seed: 13 },
     D: { w: 3, h: 3, roof: '#8a5a9c', wall: '#dfd0b0', timber: '#5a3a2a', door: 'center', chimney: true, seed: 14 },
   },
   signs: {
     '21,21': '« Vieille-Mèche. Ici, on ne laisse jamais une flamme seule. »',
-    '42,21': '« Vers la Forêt des Chuchotis. Gardez votre lanterne allumée. »',
+    '42,21': '« À l’est : la Lisière des Chuchotis. Gardez votre lanterne allumée. »',
   },
   npcs: {
-    '1': { cls: 'lamevent', name: 'Sarn', line: "Sarn, Lame-Vent : « Le vent tourne. Ça sent la brume froide, celle qui ne repart pas. »" },
-    '2': { cls: 'tisseuse', name: 'Ilore', line: "Ilore, Tisseuse de Lueur : « Approche, je sens la fatigue dans tes pas. »" },
-    '3': { cls: 'chantebrume', name: 'Vesperin', line: "Vesperin, Chante-Brume : « La brume chante, tu sais. Il suffit de lui répondre juste. »" },
+    '1': { speaker: 'sarn', dialogue: 'sarn' },
+    '2': { speaker: 'ilore', dialogue: 'ilore' },
+    '3': { speaker: 'vesperin', dialogue: 'vesperin', facing: 'right' },
+    '4': { speaker: 'faline', dialogue: 'faline', behavior: 'wander', radius: 3, speed: 28 },
+    '5': { speaker: 'pipo', dialogue: 'pipo', behavior: 'wander', radius: 5, speed: 70 },
   },
+  exits: [{ x: 63, y: 22, w: 1, h: 2, to: 'lisiere', spawn: 'west', dir: 'right' }],
+  spawns: { east: { x: 62, y: 22, facing: 'left' } },
   ambient: { color: '#1a1f5c', dark: 0.32 },
   fog: 0.6,
   clouds: 0.1,

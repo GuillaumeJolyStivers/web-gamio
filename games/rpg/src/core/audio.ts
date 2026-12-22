@@ -1,6 +1,6 @@
 import { settings, saveSettings } from './storage';
 
-export type Sfx = 'move' | 'confirm' | 'cancel' | 'denied' | 'open' | 'step';
+export type Sfx = 'move' | 'confirm' | 'cancel' | 'denied' | 'open' | 'step' | 'door';
 
 /**
  * Audio WebAudio minimal pour le socle : bus musique/effets, coupé par défaut,
@@ -61,6 +61,22 @@ class AudioEngine {
     this.setMuted(!settings.muted);
   }
 
+  /** « Bip » de voix pendant l'affichage d'un dialogue (hauteur propre à chaque personnage). */
+  voice(pitch: number): void {
+    if (settings.muted || !this.ctx || !this.sfxBus) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(pitch * (0.92 + Math.random() * 0.16), t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.045, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.045);
+    o.connect(g).connect(this.sfxBus);
+    o.start(t);
+    o.stop(t + 0.06);
+  }
+
   /** Petits bruitages d'interface synthétisés (carré + enveloppe courte). */
   sfx(name: Sfx): void {
     if (settings.muted || !this.ctx || !this.sfxBus) return;
@@ -99,6 +115,10 @@ class AudioEngine {
         break;
       case 'step':
         blip(90, 0, 0.04, 'triangle', 0.05);
+        break;
+      case 'door':
+        blip(180, 0, 0.12, 'sawtooth', 0.05, -80);
+        blip(120, 0.1, 0.16, 'triangle', 0.1, -40);
         break;
     }
   }

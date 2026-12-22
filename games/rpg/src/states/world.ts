@@ -1,14 +1,21 @@
 import { DEBUG, TILE } from '../config';
 import { audio } from '../core/audio';
 import { State, type Ctx } from '../core/state';
-import { charSheet, CLASS_SPECS, type Dir, drawChar, FRAME_H, FRAME_W } from '../gfx/characters';
+import { type Dialogue, DIALOGUES } from '../data/dialogues';
+import { SPEAKERS } from '../data/speakers';
+import { resetFlags } from '../game/flags';
+import { charSheet, type Dir, drawChar } from '../gfx/characters';
 import { drawWindow, PAL } from '../gfx/draw';
 import { drawText, fitScale, wrap } from '../gfx/font';
 import { type Ambient, drawCloudShadows, drawFog, type Light, Lighting } from '../gfx/light';
+import { fireFrames } from '../gfx/objects';
+import { Painter } from '../gfx/pixel';
 import { getWaterFrames, WATER_FRAMES, WATER_TILE } from '../gfx/terrain';
 import { Camera } from '../world/camera';
-import { WorldMap, type NpcSpawn } from '../world/map';
-import { VIEILLE_MECHE } from '../world/maps/vieillemeche';
+import { type WorldObject, WorldMap } from '../world/map';
+import { MAPS, START_MAP } from '../world/maps';
+import { Npc } from '../world/npc';
+import { DialogueState } from './dialogue';
 import { GameOverState } from './gameover';
 import { PauseState } from './pause';
 import { TitleState } from './title';
@@ -16,38 +23,34 @@ import { TitleState } from './title';
 const SPEED = 104; // px/s
 const HIT_W = 14;
 const HIT_H = 8;
+const REACH = 26;
 
-/** Ambiances de démonstration (touche T en mode ?debug). */
-const AMBIENTS: Array<{ name: string; a: Ambient }> = [
-  { name: 'crépuscule', a: VIEILLE_MECHE.ambient },
+/** Ambiances de démonstration (touche T en mode ?debug), en plus de celle de la zone. */
+const EXTRA_AMBIENTS: Array<{ name: string; a: Ambient }> = [
   { name: 'nuit', a: { color: '#0b0f3a', dark: 0.62 } },
   { name: 'jour', a: { color: '#1a1f5c', dark: 0 } },
 ];
 
-interface Npc extends NpcSpawn {
-  sheet: HTMLCanvasElement;
-  facing: Dir;
-  idleT: number;
-}
+type Focus = { kind: 'npc'; npc: Npc } | { kind: 'obj'; obj: WorldObject };
 
 /**
- * Exploration : sol généré, objets triés en profondeur, personnages animés,
- * caméra à zone morte, éclairage d'ambiance, brume et ombres de nuages.
- * Dialogues, PNJ et transitions entre zones arrivent à l'étape 3.
+ * Exploration : zones reliées (extérieurs, intérieurs), PNJ, sorties, interactions
+ * et dialogues, sur le moteur graphique de l'étape 2.
  */
 export class WorldState extends State {
   readonly id = 'world';
   readonly pausable = true;
-  private map = new WorldMap(VIEILLE_MECHE);
+  private maps = new Map<string, WorldMap>();
+  map!: WorldMap;
+  private npcs: Npc[] = [];
   private cam = new Camera();
   private light = new Lighting();
-  private heroSheet = charSheet(CLASS_SPECS.veilleur);
-  private npcs: Npc[];
-  private x = 0;
-  private y = 0;
+  private heroSheet = charSheet(SPEAKERS.hero.spec);
+  x = 0;
+  y = 0;
   private prevX = 0;
   private prevY = 0;
-  private facing: Dir = 'up';
+  facing: Dir = 'up';
   private walkT = 0;
   private moving = false;
   private t = 0;
@@ -55,31 +58,45 @@ export class WorldState extends State {
   private toast: { text: string; t: number } | null = null;
   private stepAcc = 0;
   private ambientIdx = 0;
+  private focus: Focus | null = null;
+  private warping = false;
   private onKey = (e: KeyboardEvent) => {
     if (e.code === 'KeyT') {
-      this.ambientIdx = (this.ambientIdx + 1) % AMBIENTS.length;
-      this.showToast(`Ambiance : ${AMBIENTS[this.ambientIdx].name}`);
+      this.ambientIdx = (this.ambientIdx + 1) % (EXTRA_AMBIENTS.length + 1);
+      this.showToast(`Ambiance : ${this.ambientIdx === 0 ? 'de la zone' : EXTRA_AMBIENTS[this.ambientIdx - 1].name}`);
     }
   };
 
-  constructor(c: Ctx) {
+  constructor(c: Ctx, mapId = START_MAP, spawn = 'start') {
     super(c);
-    this.npcs = this.map.npcs.map((n) => ({ ...n, sheet: charSheet(CLASS_SPECS[n.def.cls]), facing: 'down' as Dir, idleT: Math.random() * 3 }));
-    this.cam.setBounds(this.map.width, this.map.height);
-    this.reset();
+    resetFlags();
+    this.loadMap(mapId, spawn);
   }
 
-  private reset(): void {
-    this.x = this.prevX = this.map.spawn.x;
-    this.y = this.prevY = this.map.spawn.y;
-    this.facing = 'up';
+  /** Charge une zone (mise en cache : le sol déjà généré est conservé). */
+  loadMap(id: string, spawnName: string): void {
+    let m = this.maps.get(id);
+    if (!m) {
+      const def = MAPS[id];
+      if (!def) throw new Error(`Zone inconnue : ${id}`);
+      m = new WorldMap(def);
+      this.maps.set(id, m);
+    }
+    this.map = m;
+    this.npcs = m.npcs.map((s) => new Npc(s));
+    const sp = m.spawns.get(spawnName) ?? m.spawns.get('start') ?? m.spawns.get('entry') ?? [...m.spawns.values()][0];
+    this.x = this.prevX = sp?.px ?? m.width / 2;
+    this.y = this.prevY = sp?.py ?? m.height / 2;
+    this.facing = sp?.facing ?? 'down';
+    this.cam.setBounds(m.width, m.height);
     this.cam.setView(this.c.display.w, this.c.display.h);
     this.cam.snap(this.x, this.y - 16);
     this.banner = 0;
+    this.walkT = 0;
+    this.focus = null;
   }
 
   enter(): void {
-    this.reset();
     getWaterFrames();
     if (DEBUG) addEventListener('keydown', this.onKey);
   }
@@ -111,11 +128,47 @@ export class WorldState extends State {
     this.toast = { text, t: 4 };
   }
 
+  /** Fait avancer le décor seul (eau, brume, PNJ immobiles) pendant un dialogue. */
+  private tickAmbient = (dt: number): void => {
+    this.t += dt;
+    this.banner += dt;
+  };
+
+  startDialogue(dlg: Dialogue, npc?: Npc): void {
+    if (npc) {
+      npc.talking = true;
+      npc.faceToward(this.x, this.y);
+    }
+    this.moving = false;
+    this.walkT = 0;
+    this.c.game.push(
+      new DialogueState(
+        this.c,
+        dlg,
+        () => {
+          if (npc) npc.talking = false;
+        },
+        this.tickAmbient,
+      ),
+    );
+  }
+
+  private warp(to: string, spawn: string): void {
+    if (this.warping) return;
+    this.warping = true;
+    audio.sfx('door');
+    this.c.game.fadeTo(() => {
+      this.loadMap(to, spawn);
+      this.warping = false;
+    }, 0.5);
+  }
+
   update(dt: number): void {
     const inp = this.c.input;
     this.t += dt;
     this.banner += dt;
     if (this.toast && (this.toast.t -= dt) <= 0) this.toast = null;
+    if (this.warping) return;
 
     if (inp.pressed('pause')) {
       inp.consume('pause');
@@ -132,7 +185,7 @@ export class WorldState extends State {
       return;
     }
 
-    // Déplacement
+    // Déplacement du héros
     this.prevX = this.x;
     this.prevY = this.y;
     const ax = inp.axisX;
@@ -147,7 +200,6 @@ export class WorldState extends State {
       this.moveAxis(0, (ay / Math.max(1, mag)) * sp * dt);
       if (Math.abs(ax) > Math.abs(ay) * 1.1) this.facing = ax < 0 ? 'left' : 'right';
       else this.facing = ay < 0 ? 'up' : 'down';
-      // animation au rythme du déplacement réel (immobile contre un mur = pas sur place lent)
       const real = Math.hypot(this.x - ox, this.y - oy) / dt;
       this.walkT += dt * Math.max(0.45, real / SPEED);
       this.stepAcc += dt * Math.max(0.45, real / SPEED);
@@ -160,56 +212,61 @@ export class WorldState extends State {
       this.stepAcc = 0.2;
     }
 
-    // PNJ : se tournent vers le héros quand il approche, sinon regardent alentour
-    for (const n of this.npcs) {
-      const dx = this.x - n.x;
-      const dy = this.y - n.y;
-      if (Math.hypot(dx, dy) < TILE * 3) n.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-      else if ((n.idleT -= dt) <= 0) {
-        n.idleT = 2 + Math.random() * 4;
-        n.facing = (['down', 'left', 'right', 'down'] as Dir[])[Math.floor(Math.random() * 4)];
+    for (const n of this.npcs) n.update(dt, this.map, this.x, this.y);
+
+    // Sorties : le héros est dans la zone et marche dans la bonne direction
+    if (this.moving)
+      for (const e of this.map.exits) {
+        const inside = this.x >= e.x && this.x < e.x + e.w && this.y - 4 >= e.y && this.y - 4 < e.y + e.h;
+        if (inside && (!e.dir || e.dir === this.facing)) {
+          this.warp(e.to, e.spawn);
+          return;
+        }
       }
+
+    this.focus = this.findFocus();
+    if (inp.pressed('confirm') && this.focus) {
+      inp.consume('confirm');
+      audio.sfx('open');
+      if (this.focus.kind === 'npc') this.startDialogue(DIALOGUES[this.focus.npc.def.dialogue], this.focus.npc);
+      else if (this.focus.obj.interact) this.startDialogue(this.focus.obj.interact);
     }
 
-    if (inp.pressed('confirm')) this.interact();
-
     this.cam.setView(this.c.display.w, this.c.display.h);
-    const dirX = this.moving ? ax : 0;
-    const dirY = this.moving ? ay : 0;
-    this.cam.update(dt, this.x, this.y - 16, dirX, dirY);
+    this.cam.update(dt, this.x, this.y - 16, this.moving ? ax : 0, this.moving ? ay : 0);
     this.map.prefetch(this.cam.x, this.cam.y, this.c.display.w, this.c.display.h);
   }
 
-  private interact(): void {
-    const reach = 26;
-    const fx = this.x + (this.facing === 'left' ? -reach : this.facing === 'right' ? reach : 0);
-    const fy = this.y - 4 + (this.facing === 'up' ? -reach : this.facing === 'down' ? reach * 0.7 : 0);
-    for (const n of this.npcs)
-      if (Math.hypot(fx - n.x, fy - (n.y - 4)) < 22) {
-        audio.sfx('open');
-        this.showToast(n.def.line);
-        return;
-      }
-    let best: { d: number; text: string } | null = null;
+  /** Ce que le héros a devant lui (PNJ d'abord, puis objets). */
+  private findFocus(): Focus | null {
+    const fx = this.x + (this.facing === 'left' ? -REACH : this.facing === 'right' ? REACH : 0);
+    const fy = this.y - 4 + (this.facing === 'up' ? -REACH : this.facing === 'down' ? REACH * 0.7 : 0);
+    let best: { d: number; f: Focus } | null = null;
+    for (const n of this.npcs) {
+      const d = Math.hypot(fx - n.x, fy - (n.y - 4));
+      if (d < 22 && (!best || d < best.d)) best = { d, f: { kind: 'npc', npc: n } };
+    }
+    if (best) return best.f;
     for (const o of this.map.objects) {
       if (!o.interact) continue;
-      // point d'interaction : pied de l'objet (ou porte pour une maison)
-      const d = Math.hypot(fx - o.x + (o.interact.kind === 'house' ? 0 : 0), fy - (o.y - 6));
-      const range = o.interact.kind === 'house' ? 60 : 24;
-      if (d < range && (!best || d < best.d)) best = { d, text: o.interact.text };
+      const d = Math.hypot(fx - (o.ix ?? o.x), fy - (o.iy ?? o.y - 6));
+      if (d < 24 && (!best || d < best.d)) best = { d, f: { kind: 'obj', obj: o } };
     }
-    if (best) {
-      audio.sfx('open');
-      this.showToast(best.text);
-    }
+    return best?.f ?? null;
+  }
+
+  private blocked(x: number, y: number): boolean {
+    const bx = x - HIT_W / 2;
+    const by = y - HIT_H;
+    if (this.map.boxBlocked(bx, by, HIT_W, HIT_H)) return true;
+    return this.npcs.some((n) => n.blocks(bx, by, HIT_W, HIT_H));
   }
 
   /** Déplacement par axe, avec glissement le long des murs et contournement des coins. */
   private moveAxis(dx: number, dy: number): void {
-    const blocked = (x: number, y: number) => this.map.boxBlocked(x - HIT_W / 2, y - HIT_H, HIT_W, HIT_H);
     const nx = this.x + dx;
     const ny = this.y + dy;
-    if (!blocked(nx, ny)) {
+    if (!this.blocked(nx, ny)) {
       this.x = nx;
       this.y = ny;
       return;
@@ -217,7 +274,7 @@ export class WorldState extends State {
     for (const nudge of [4, -4, 8, -8]) {
       const ox = dy !== 0 ? nudge : 0;
       const oy = dx !== 0 ? nudge : 0;
-      if (!blocked(this.x + ox, this.y + oy) && !blocked(nx + ox, ny + oy)) {
+      if (!this.blocked(this.x + ox, this.y + oy) && !this.blocked(nx + ox, ny + oy)) {
         const step = Math.abs(dx || dy);
         this.x += Math.sign(ox) * Math.min(Math.abs(ox), step);
         this.y += Math.sign(oy) * Math.min(Math.abs(oy), step);
@@ -226,27 +283,36 @@ export class WorldState extends State {
     }
   }
 
+  private ambient(): Ambient {
+    return this.ambientIdx === 0 ? this.map.def.ambient : EXTRA_AMBIENTS[this.ambientIdx - 1].a;
+  }
+
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
     const { w, h, ui } = this.c.display;
     const { x: camX, y: camY } = this.cam.view(alpha);
-    const amb = AMBIENTS[this.ambientIdx].a;
+    const def = this.map.def;
+    const amb = this.ambient();
 
-    // 1) Eau animée sous le sol
-    const frames = getWaterFrames();
-    const wf = frames[Math.floor(this.t * 5) % WATER_FRAMES];
-    const ox = -(((camX % WATER_TILE) + WATER_TILE) % WATER_TILE);
-    const oy = -(((camY % WATER_TILE) + WATER_TILE) % WATER_TILE);
-    for (let y = oy; y < h; y += WATER_TILE) for (let x = ox; x < w; x += WATER_TILE) ctx.drawImage(wf, x, y);
+    // 1) Fond : eau animée dehors, vide dedans
+    if (def.indoor) {
+      ctx.fillStyle = '#07060d';
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      const wf = getWaterFrames()[Math.floor(this.t * 5) % WATER_FRAMES];
+      const ox = -(((camX % WATER_TILE) + WATER_TILE) % WATER_TILE);
+      const oy = -(((camY % WATER_TILE) + WATER_TILE) % WATER_TILE);
+      for (let y = oy; y < h; y += WATER_TILE) for (let x = ox; x < w; x += WATER_TILE) ctx.drawImage(wf, x, y);
+    }
 
-    // 2) Sol (morceaux pré-rendus)
+    // 2) Sol
     this.map.drawGround(ctx, camX, camY, w, h);
 
     // 3) Objets et personnages triés par profondeur
     const hx = Math.round(this.prevX + (this.x - this.prevX) * alpha);
     const hy = Math.round(this.prevY + (this.y - this.prevY) * alpha);
-    type Item = { y: number; draw: () => void };
-    const items: Item[] = [];
     const heroTop = hy - 40;
+    const items: Array<{ y: number; draw: () => void }> = [];
+    const fire = fireFrames();
     for (const o of this.map.objects) {
       const s = o.sprite;
       const left = o.x - s.ax - camX;
@@ -255,22 +321,25 @@ export class WorldState extends State {
       items.push({
         y: o.y,
         draw: () => {
-          // transparence si le héros est caché derrière un grand objet
           let a = 1;
           if (o.tall && o.y > hy && hx > o.x - s.ax + 4 && hx < o.x - s.ax + s.c.width - 4 && heroTop < o.y - 8 && hy > o.y - s.ay) a = 0.55;
           if (a < 1) ctx.globalAlpha = a;
           ctx.drawImage(s.c, Math.round(left), Math.round(top));
+          if (o.fire) ctx.drawImage(fire[Math.floor(this.t * 10) % 4], Math.round(o.x + o.fire.dx - camX), Math.round(o.y + o.fire.dy - camY));
           if (a < 1) ctx.globalAlpha = 1;
         },
       });
     }
     for (const n of this.npcs) {
-      const bob = Math.sin(this.t * 2 + n.x) > 0.6 ? 1 : 0; // respiration
+      const nx = Math.round(n.prevX + (n.x - n.prevX) * alpha) - camX;
+      const ny = Math.round(n.prevY + (n.y - n.prevY) * alpha) - camY;
+      const fr = n.moving ? Math.floor(n.walkT * 7) % 4 : 0;
+      const bob = !n.moving && Math.sin(this.t * 2 + n.x) > 0.6 ? 1 : 0;
       items.push({
         y: n.y,
         draw: () => {
-          ctx.drawImage(shadow(), Math.round(n.x - camX - 9), Math.round(n.y - camY - 3));
-          drawChar(ctx, n.sheet, n.facing, 0, n.x - camX, n.y - camY + bob);
+          ctx.drawImage(shadow(), nx - 9, ny - 3);
+          drawChar(ctx, n.sheet, n.facing, fr, nx, ny + bob);
         },
       });
     }
@@ -286,25 +355,43 @@ export class WorldState extends State {
     for (const it of items) it.draw();
 
     // 4) Ombres de nuages, éclairage, brume
-    drawCloudShadows(ctx, camX, camY, w, h, this.t, VIEILLE_MECHE.clouds * (1 - amb.dark));
+    if (!def.indoor) drawCloudShadows(ctx, camX, camY, w, h, this.t, def.clouds * (1 - amb.dark));
     const lights: Light[] = this.map.lights.map((l) => ({ ...l, x: l.x - camX, y: l.y - camY }));
     const hand = this.facing === 'left' ? -8 : this.facing === 'right' ? 8 : 10;
-    lights.push({ x: hx - camX + hand, y: hy - camY - 18, r: 60, color: '#ffb35a', glow: 0.35, flicker: 0.15, seed: 1 });
+    lights.push({ x: hx - camX + hand, y: hy - camY - 18, r: def.indoor ? 44 : 60, color: '#ffb35a', glow: 0.35, flicker: 0.15, seed: 1 });
     this.light.render(ctx, w, h, amb, lights, this.t);
-    drawFog(ctx, camX, camY, w, h, this.t, VIEILLE_MECHE.fog);
+    if (!def.indoor) drawFog(ctx, camX, camY, w, h, this.t, def.fog);
 
-    // 5) Interface
+    // 5) Bulle d'interaction au-dessus de ce que l'on regarde
+    if (this.focus && this.c.game.top === this) {
+      let bx: number;
+      let by: number;
+      if (this.focus.kind === 'npc') {
+        bx = this.focus.npc.x;
+        by = this.focus.npc.y - 50;
+      } else {
+        const o = this.focus.obj;
+        bx = o.ix ?? o.x;
+        by = (o.iy ?? o.y) - Math.min(o.sprite.ay, 60) - 10;
+      }
+      const b = bubble();
+      const bob = Math.round(Math.sin(this.t * 5) * 1.5);
+      ctx.drawImage(b, Math.round(bx - camX - b.width / 2), Math.round(by - camY - b.height + bob));
+    }
+
+    // 6) Interface
     if (this.banner < 3.6) {
       const a = Math.min(1, this.banner / 0.4, (3.6 - this.banner) / 0.6);
       ctx.globalAlpha = a;
       const bw = Math.min(w - 16 * ui, 260 * ui);
       const bx = (w - bw) / 2;
       const by = (this.c.input.device === 'touch' ? 58 : 14) * ui;
-      const s1 = fitScale(VIEILLE_MECHE.name, bw - 12, ui);
-      const s2 = fitScale(VIEILLE_MECHE.subtitle, bw - 12, ui);
-      drawWindow(ctx, bx, by, bw, 9 * s1 + 9 * s2 + 12 * ui);
-      drawText(ctx, VIEILLE_MECHE.name, w / 2, by + 6 * ui, { scale: s1, align: 'center', color: PAL.gold });
-      drawText(ctx, VIEILLE_MECHE.subtitle, w / 2, by + 6 * ui + 11 * s1, { scale: s2, align: 'center', color: PAL.dim });
+      const s1 = fitScale(def.name, bw - 12, ui);
+      const sub = def.subtitle ?? '';
+      const s2 = sub ? fitScale(sub, bw - 12, ui) : 0;
+      drawWindow(ctx, bx, by, bw, 9 * s1 + (sub ? 9 * s2 + 2 * ui : 0) + 12 * ui);
+      drawText(ctx, def.name, w / 2, by + 6 * ui, { scale: s1, align: 'center', color: PAL.gold });
+      if (sub) drawText(ctx, sub, w / 2, by + 6 * ui + 11 * s1, { scale: s2, align: 'center', color: PAL.dim });
       ctx.globalAlpha = 1;
     }
     if (this.toast) {
@@ -320,29 +407,40 @@ export class WorldState extends State {
       ctx.globalAlpha = 1;
     }
     if (DEBUG) {
-      drawText(ctx, `${Math.floor(this.x / TILE)},${Math.floor(this.y / TILE)}  ${w}×${h} ×${this.c.display.scale} · T : ambiance`, 4, h - 10, { color: PAL.ok });
+      drawText(ctx, `${def.id} ${Math.floor(this.x / TILE)},${Math.floor(this.y / TILE)}  ${w}×${h} ×${this.c.display.scale} · T : ambiance`, 4, h - 10, { color: PAL.ok });
     }
   }
 }
 
 let shadowC: HTMLCanvasElement | null = null;
-/** Ombre portée des personnages (ellipse tramée). */
+/** Ombre portée des personnages (ellipse pleine, sans anticrénelage). */
 function shadow(): HTMLCanvasElement {
   if (shadowC) return shadowC;
-  const c = document.createElement('canvas');
-  c.width = 19;
-  c.height = 6;
-  const g = c.getContext('2d')!;
-  g.fillStyle = 'rgba(16,20,52,0.42)';
+  const p = new Painter(19, 6);
   for (let y = 0; y < 6; y++)
     for (let x = 0; x < 19; x++) {
       const nx = (x + 0.5 - 9.5) / 9.5;
       const ny = (y + 0.5 - 3) / 3;
-      if (nx * nx + ny * ny <= 1) g.fillRect(x, y, 1, 1);
+      if (nx * nx + ny * ny <= 1) p.set(x, y, [16, 20, 52], 107);
     }
-  shadowC = c;
-  return c;
+  shadowC = p.toCanvas();
+  return shadowC;
 }
 
-// Dimensions exportées pour les tests
-export const HERO_FRAME = { w: FRAME_W, h: FRAME_H };
+let bubbleC: HTMLCanvasElement | null = null;
+/** Petite bulle « … » signalant qu'on peut interagir. */
+function bubble(): HTMLCanvasElement {
+  if (bubbleC) return bubbleC;
+  const p = new Painter(15, 12);
+  const ink: [number, number, number] = [26, 28, 60];
+  const paper: [number, number, number] = [246, 244, 255];
+  p.rect(1, 0, 13, 9, ink);
+  p.rect(0, 1, 15, 7, ink);
+  p.rect(1, 1, 13, 7, paper);
+  p.rect(6, 9, 3, 1, ink);
+  p.set(7, 10, ink);
+  p.set(7, 9, paper);
+  for (const x of [4, 7, 10]) p.set(x, 4, ink);
+  bubbleC = p.toCanvas();
+  return bubbleC;
+}

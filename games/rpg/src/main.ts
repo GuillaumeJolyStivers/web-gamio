@@ -8,6 +8,7 @@ import { settings } from './core/storage';
 import { setupTouch } from './core/touch';
 import { charSheet, CLASS_SPECS } from './gfx/characters';
 import { drawText } from './gfx/font';
+import { exportFlags } from './game/flags';
 import { TitleState } from './states/title';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
@@ -59,4 +60,6 @@ const loop = new Loop(
 loop.start();
 
 // Accès de test (Playwright) : état courant et injection d'actions.
-(window as unknown as Record<string, unknown>).__rpg = { game, input, display, ...(DEBUG ? { gfx: { charSheet, CLASS_SPECS } } : {}) };
+const hook = { game, input, display, ...(DEBUG ? { gfx: { charSheet, CLASS_SPECS } } : {}) };
+Object.defineProperty(hook, 'flags', { get: exportFlags });
+(window as unknown as Record<string, unknown>).__rpg = hook;

@@ -70,7 +70,7 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
    mise à l'échelle entière responsive, `game.json` et lien retour.
 2. ✅ **Moteur graphique en code** : générateur de sprites et tuiles 32 px (palettes,
    tramage, ombrage), autotiling, caméra avec zone morte, couches et parallaxe, lumières.
-3. **Monde** : format de carte (données TS), collisions, transitions entre zones,
+3. ✅ **Monde** : format de carte (données TS), collisions, transitions entre zones,
    PNJ, système de dialogue avec portraits et choix.
 4. **Combat** : écran de combat par rounds, actions (attaque, compétence, objet,
    défense, fuite), IA ennemie simple, éléments, altérations, récompenses.
@@ -104,4 +104,13 @@ Test : `npm run build && npx vite preview --port 4173`, puis
 Organisation provisoire : `index.html` = page d'attente du portail, `jeu/` = prototype.
 Quand le jeu sera jouable, il reprendra la racine (demande de la session principale).
 Débogage : `?debug` (FPS, coordonnées ; Valider en maintenant Retour = game over ; T = ambiance jour/crépuscule/nuit).
-Carte de test : `python3 tools/gen-testmap.py` régénère `src/world/maps/vieillemeche-rows.ts`.
+Cartes extérieures : `python3 tools/gen-maps.py` régénère `src/world/maps/*-rows.ts`.
+Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:4173/jeu/ <dossier>`.
+
+## Contenu technique (étape 3)
+
+- Zones : `src/world/maps/` (registre `index.ts`). Légende des lettres dans `src/world/map.ts`.
+  Sorties = rectangles + direction de marche ; arrivées nommées (`start`, `entry`, `door:A`…).
+- Dialogues : `src/data/dialogues.ts` (nœuds, choix, conditions et drapeaux), personnages
+  parlants et voix : `src/data/speakers.ts`, portraits générés : `src/gfx/portraits.ts`.
+- PNJ : `src/world/npc.ts` (immobile ou promeneur).
