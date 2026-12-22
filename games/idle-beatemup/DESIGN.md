@@ -227,6 +227,41 @@ d'un boss.
   glissante) × durée (plafond 12 h) × 60 %. Pas d'avancée de stage hors ligne.
 - **Grands nombres** : 1.2K, 3.4M, 5.6B, 7.8T puis aa, ab… jusqu'à zz.
 
+## V1.1 — retours de jeu (à faire)
+
+Retours : animations lourdes et figées ; acquisition des coups à revoir, et beaucoup
+plus de coups ; éviter l'abus de coups identiques ; capacités activables absentes ;
+rendu trop grossier. Choix validés :
+
+- **Coups identiques** : une seule copie de chaque coup dans la chaîne, mais beaucoup
+  de coups existent en variantes proches (taillade montante, descendante, en revers…)
+  pour une chorégraphie variée.
+- **Capacités activables** : 3 à 4 capacités à recharge (ex. « Coup de feu », rage
+  temporaire ; « Flambé », zone de feu ; « Pause café », soin ; « Service ! », ultime),
+  touches 1-4, tactile, manette, avec une option « lancer automatiquement » pour rester
+  idle quand on ne regarde pas et hors ligne. Le jeu n'est donc plus 100 % automatique.
+- **Acquisition des coups (~24 coups)** : chaque caïd vaincu donne la fiche-recette du coup
+  typique de sa famille ; les ingrédients servent à cuisiner puis améliorer les coups ;
+  chaque coup gagne des niveaux de maîtrise à l'usage (dégâts, effets en plus).
+- **Rendu** : pleine résolution avec anti-crénelage, modèles plus détaillés (plus de
+  facettes, ombrage lisse sur les formes rondes), ombres douces au sol, éclairage plus
+  travaillé ; le style low-poly coloré reste, en plus propre.
+- **Fluidité** : transitions plus souples entre poses, anticipation et accompagnement des
+  coups, enchaînement direct d'un coup au suivant sans retour en garde, marche plus
+  souple, réactions des ennemis moins raides.
+
+Plan proposé, par étapes, chacune vérifiée dans Chromium :
+1. **Rendu net** : pleine résolution, anti-crénelage, ombres, lissage des formes rondes,
+   modèles de Gaspard et des ennemis affinés.
+2. **Fluidité des animations** : refonte du lecteur de poses (fondus, courbes, enchaînements),
+   retouche de toutes les actions de Gaspard et des ennemis.
+3. **Coups v2** : ~24 coups (variantes comprises) avec leurs animations, une copie par
+   chaîne, fiches-recettes des caïds, cuisine et maîtrise, éditeur adapté, migration des
+   sauvegardes.
+4. **Capacités activables** : 4 capacités, barre de boutons, recharges, option auto,
+   clavier, tactile, manette, sons.
+5. **Rééquilibrage et QA** : simulation, test mobile et manette, mise à jour de la vignette.
+
 ## Après la V1
 
 - Régions suivantes (cuisines du monde), avec une recherche sur les plats typiques de
