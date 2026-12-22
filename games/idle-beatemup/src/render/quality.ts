@@ -146,3 +146,10 @@ export class Quality {
     }
   }
 }
+
+/** Réglages du décor selon le niveau de détail (voir stage.ts). `detail` multiplie le
+ * nombre de facettes des volumes tournés et des grilles peintes. */
+export const DECOR_QUALITE = {
+  haut: { detail: 1, anisotropie: 8 },
+  bas: { detail: 0.6, anisotropie: 1 },
+};

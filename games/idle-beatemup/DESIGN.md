@@ -213,7 +213,7 @@ d'un boss.
   | Endurance | PV 120 + 25/niv., ×2 tous les 25 niveaux | 10 × 1,145ⁿ |
   | Cadence | vitesse des coups +4 % (max 50) | 40 × 1,3ⁿ |
   | Œil du chef | critique +1 % et ×+0,05 (max 42) | 60 × 1,28ⁿ |
-  | Récupération | régénération +0,2 %/s (max 40) | 30 × 1,22ⁿ |
+  | Récupération | 1 PV/s + 0,5/niv., ×2 tous les 25 niveaux (voir « Récupération ») | 30 × 1,22ⁿ |
   | Pourboires | pièces +10 % | 80 × 1,32ⁿ |
 - **Courbe simulée** (jeu actif) : voir « Équilibrage V1.1 ».
 - **Hors ligne** : au retour (chargement ou onglet revenu après plus d'une minute), récap
@@ -336,7 +336,7 @@ ingrédients du type principal de la recette du coup (légume pour les coups de 
 | Capacité | Clavier | Manette | Recharge | Effet | Déblocage | En auto, part quand |
 |---|---|---|---|---|---|---|
 | Coup de feu | F | LT / L2 | 35 s | 8 s : dégâts ×1,25, vitesse ×1,15 | départ | un caïd ou 3 ennemis proches |
-| Pause café | G | X / Carré | 40 s | rend 35 % des PV puis 3 %/s pendant 5 s | départ | PV sous 40 % |
+| Pause café | G | X / Carré | 40 s | rend 30 s de Récupération, puis 3 s par seconde pendant 5 s | départ | PV sous 40 % |
 | Flambé | H | RT / R2 | 28 s | 5 s de flammes devant lui, 10 brûlures à 0,2 × attaque | stage 1-3 | un caïd ou 2 ennemis dans la zone |
 | Service ! | J | clic stick droit (R3) | 60 s | tourbillon sur tout : 3 × 0,7 puis 2,2 × attaque | 1er caïd | un caïd ou 3 ennemis à portée |
 
@@ -379,7 +379,7 @@ dégâts ; capacités en auto, **+22 %**.
    Sans Fond**, un ramen géant : 13 stages. Mécanique propre : la **marée de bouillon**,
    vague annoncée qui traverse le couloir et bouscule tout le monde. Comportements
    nouveaux : carapace à briser au coup lourd, encre qui aveugle, nouilles qui attachent.
-   8 à 10 nouveaux coups. Le stage 14 devient le premier stage de l'izakaya (au lieu de
+   10 nouveaux coups **au sabre**, tirés de la découpe du poisson. Le stage 14 devient le premier stage de l'izakaya (au lieu de
    rejouer le bistrot). Carte du monde et grand prestige.
 3. **V2.1** : objectifs, succès, bestiaire commenté par Gaspard.
 4. **V3** : deuxième cuistot, **Iris « Ravigote »**, la saucière aux deux pistolets (voir plus bas).
@@ -397,6 +397,55 @@ dégâts ; capacités en auto, **+22 %**.
 - **Volumes** musique et bruitages séparés.
 - **Sauvegarde v3** : export et import (texte ou fichier) avec validation stricte et
   confirmation, effacement en double confirmation. Un import ne donne pas de gains hors ligne.
+
+### Demandes de l'utilisateur (après la V1.2)
+
+- **Plus de recul** : les coups de Gaspard ne repoussent plus les ennemis (cela rendait le
+  jeu trop facile). Seuls restent leurs propres déplacements : sortie de terre, fin de charge.
+  « Projection » n'est plus qu'une étiquette de synergie.
+- **Combo recommandé** (`game/recommend.ts`) : bouton de l'éditeur qui compose la meilleure
+  chaîne avec les coups connus (dégâts par seconde d'une boucle : impacts, cibles, durée,
+  critique, synergies, maîtrise, garde). « Annuler » remet la chaîne d'avant.
+
+### Chaîne : ultime et variété
+
+- **Ultime** (`ULT_GAP`) : un coup `ultimate` (Coup de grâce du chef, plus tard Grand plateau)
+  n'est prêt qu'après **5 autres coups** ; en attendant, la chaîne passe au suivant et une
+  règle ne le force pas. Le Coup de grâce passe de 1,4 à 1,6 par impact.
+- **Variété** (`VARIETY_BONUS`) : **+5 % de dégâts par coup de la chaîne au-delà du
+  troisième**, affiché sous la chaîne. Six emplacements font toujours mieux que trois.
+- Modèle de dégâts, meilleure chaîne après / avant : −6 % avec tous les coups, +2 à +9 %
+  sans l'ultime, +5 % au début.
+
+### Récupération (soins)
+
+Tous les soins sont en **PV fixes**, dérivés d'une seule statistique, la **Récupération**
+(PV/s). Seul l'affixe d'équipement `regen` reste en % des PV max par seconde.
+
+| Soin | Valeur |
+|---|---|
+| Amélioration | (1 + 0,5 × niveau) × 2 tous les 25 niveaux, sans plafond (le coût ×1,22 limite) |
+| En combat | Récupération + PV max × affixe, chaque seconde |
+| Entre deux vagues | ×10 |
+| Pause café | 30 s de Récupération d'un coup, puis 3 s par seconde pendant 5 s |
+| Second souffle / Videur | 2 s / 40 s de Récupération (1 PV au moins) |
+
+Le retour à pleine vie (nouveau stage, après un K.O.) ne change pas. Les niveaux déjà
+achetés sont gardés tels quels.
+
+Soin par vague, avant → après (hors café), niveaux d'une partie simulée qui investit
+(Récupération ≈ 0,6 × Endurance) puis d'une partie qui n'achète jamais Récupération :
+
+| Stage | PV max | Investit : niv. | avant → après | Sans investir : avant → après |
+|---|---|---|---|---|
+| 1 | 120 | 0 | 23 → 23 | 23 → 23 |
+| 5 | ~500 | 6 | 172 → 143 | 108 → 24 |
+| 9 | ~870 | 12 | 426 → 260 | 186 → 25 |
+| 13 | ~2 800 | 21 | 4 399 → 934 | 2 651 → 1 243 (affixe d'équipement 0,44 %) |
+
+Simulation (vrai combat, achats automatiques) : stage 1-1 gagné sans rien toucher 6 fois
+sur 6 ; bistrot fini en 28 à 29 min sans échec en investissant, 40 à 43 min avec 1 à 3
+échecs sans Récupération.
 
 ### Le Vestiaire (V1.3, menu des personnages)
 
@@ -432,6 +481,53 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
   s'affichent en silhouette avec leur condition. Par défaut, le look suit l'équipement.
 - **Sauvegarde** : migration de la partie en cours vers « Gaspard, build 1 », et des looks
   des objets déjà possédés.
+
+#### Ce qui est fait (V1.3)
+
+- **Accès** : bouton « Vestiaire » du HUD (présenté par Gaspard au premier caïd ou au premier
+  objet) ou de la Pause ; touche B ; Échap, P, B, Retour arrière ou le bouton B de la manette
+  referment. LB / RB changent d'onglet, le stick droit fait tourner et zoomer.
+- **Rendu** : la scène du jeu n'est **plus dessinée** pendant le Vestiaire (l'aperçu, une
+  seconde scène sur le même moteur, prend tout le canvas) ; la simulation continue, à la
+  vitesse choisie. C'est ce qui coûte le moins sur téléphone.
+- **Onglet Build** : « Mes builds », Chaîne et Équipement (les mêmes éditeurs qu'en jeu),
+  Capacités, Stats (`game/stats.ts` : une seule chaîne de calcul pour le combat et le détail).
+  Un objet retenu par un build porte un cadenas ; le vendre seul demande confirmation.
+- **Points de talent** : 1 par caïd différent battu (13 au bistrot, déduits du meilleur stage
+  pour les parties en cours) et 1 à chaque palier de niveaux de maîtrise gagnés, tous coups
+  confondus : 4, 10, 18, 28, 40, 55. Talent : 1 point ; majeur : 3. Une branche : 8 points
+  (24 pour tout, 19 au plus aujourd'hui). Retirer un talent retire ceux qui en dépendent.
+- **Talents de Gaspard** (`game/talents.ts`, chiffres dans `T`), dans l'ordre :
+
+  | Boucher | Émincer | Bagarreur |
+  |---|---|---|
+  | Désossage : un coup lourd fend 3 s la garde d'un costaud ou d'un caïd (−15 % sur la réduction) | Poignet souple : coups rapides 5 % plus vite | Cuir épais : −8 % de dégâts reçus, −20 % 3 s après un coup de corps |
+  | Tranche nette : critiques lourds ×+0,2 | Entailles : +1,5 % par impact rapide sur la cible (3 fois) | Tête dure : un coup sur six, quel qu'il soit, étourdit 0,8 s (corps : compte double) |
+  | Sur le billot : lourds +8 % sur étourdi ou garde fendue | En éventail : rapides, portée +10 %, une cible de plus à 12 % | Bélier : charges +15 %, toute la ligne (12 % au-delà) |
+  | Découpe en chaîne : un KO lourd reporte 25 % sur le voisin | Sans temps mort : fenêtre de 4 s, +2 % par synergie d'affilée | Sonné, servi : étourdis +10 % |
+  | Coup de fusil : les autres coups aiguisent (2 crans, +4 % au lourd suivant) | Tour de main : chaque synergie rend 1 s de recharge | Second souffle : étourdir rend 2 s de Récupération |
+  | **Le grand billot** : un lourd sur trois ×1,1, ignore la garde, étourdit 1 s | **Mille tranches** : toutes les 3 synergies, 0,2 × attaque à 4 m | **Videur** : une fois par stage, un coup fatal laisse 40 s de Récupération en PV et sonne tout le monde |
+
+- **Équilibre** (vrai code de combat, mêlée increvable d'un costaud et trois sbires,
+  maîtrise 6, critique 20 %) : une branche sur sa chaîne **+10 à +17 %** de dégâts ; la
+  meilleure combinaison à 15 points **+15 à +24 %**. Les talents de survie s'ajoutent.
+- **Apparence** : vignettes SVG (`ui/wardrobe-icons.ts`), silhouettes grisées avec condition,
+  nouveautés signalées par une pastille et une annonce.
+- **Attitude** : la pose de victoire est relâchée après 2,4 s ; le repos choisi se joue au
+  titre du Vestiaire et parfois entre deux vagues, sans retarder un coup. Trois tons de
+  bulles (`game/lines.ts`) : las, sarcastique, taiseux.
+- **Barre de vie** : sous-onglet d'Apparence, aperçu vivant des cinq barres de
+  `ui/healthbar.ts`, conditions de déblocage ; choix gardé par héros (`heroes.<id>.bar`).
+- **Verrous** : au chargement, un look, une attitude ou une barre non débloqués sont retirés.
+- **Combo recommandé** (`game/recommend.ts`) : tient compte des talents actifs, de l'attente
+  de l'ultime et de la variété ; la comparaison de builds affiche les dégâts estimés.
+- **Sauvegarde v4** : à la racine, `looks` (clés de look trouvées, gardées après la vente),
+  `caids`, `seen` (nouveautés vues) et `heroes.<id>` = `{ talents, builds[3], look,
+  attitudes, tone, bar }` ; un build = `{ name, chain, equipped: { emplacement: { id, name } },
+  rules, talents }`. La chaîne, l'équipement et les règles en cours restent à la racine ;
+  Iris aura sa fiche dans `heroes`. Migration v1, v2, v3 : la partie en cours devient
+  « Build 1 » et rien de déjà débloqué n'est signalé comme nouveau. Import strict :
+  identifiants connus, talents dans le budget, `<` et `>` retirés des noms.
 
 ### Iris « Ravigote », la saucière (V3)
 

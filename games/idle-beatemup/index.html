@@ -48,6 +48,7 @@
         <button id="advanceBtn" class="chip" type="button" aria-pressed="true">▶ Avancer</button>
         <button id="speedBtn" class="chip speed-chip" type="button" aria-pressed="false">×1</button>
         <button id="starsBtn" class="chip stars-chip" type="button">★ Carte du chef</button>
+        <button id="wardrobeBtn" class="chip wardrobe-chip" type="button" title="Vestiaire (touche B)">Vestiaire<span id="wardrobeBadge" class="badge" hidden>!</span></button>
       </div>
       <div class="right-col">
         <div id="purse" class="purse"><span>Pièces</span><b id="hudCoins">0</b></div>
@@ -69,7 +70,6 @@
     </div>
     <div id="bossBar" class="bossbar" hidden>
       <span id="bossName"></span>
-      <div class="bar"><i id="bossFill"></i></div>
     </div>
     <div id="abilities" class="abilities" role="group" aria-label="Capacités">
       <button class="ability" type="button" data-ability="feu">
@@ -102,11 +102,7 @@
       </button>
       <button id="autoBtn" class="ab-auto" type="button" aria-pressed="false" title="Lancer les capacités automatiquement (touche K)">Auto</button>
     </div>
-    <div class="heropanel">
-      <span>Gaspard</span>
-      <div class="bar"><i id="heroHpFill"></i></div>
-      <b id="heroHpText"></b>
-    </div>
+    <div class="heropanel"></div>
     <div id="toast" class="toast" role="status" hidden></div>
   </div>
 
@@ -117,7 +113,7 @@
       <p class="pitch">La cuisine s'est révoltée. Chef Gaspard « Julienne » reprend la sienne, couteau XL en main.</p>
       <button id="playBtn" class="btn primary" type="button">Ouvrir le service</button>
       <p id="titleRecord" class="record"></p>
-      <p class="hint">Combat automatique, capacités à toi · améliorations : souris, touches 1-6, M pour la quantité, C les combos, E l'équipement · capacités : F Coup de feu, G Pause café, H Flambé, J Service !, K lancement auto, V vitesse ×2 · Échap / P : pause · manette : Start (pause), LB / RB (onglets), Y (avancer), Select (son), B (vitesse), LT / X / RT / R3 (capacités), L3 (auto)</p>
+      <p class="hint">Combat automatique, capacités à toi · améliorations : souris, touches 1-6, M pour la quantité, C les combos, E l'équipement, B le Vestiaire · capacités : F Coup de feu, G Pause café, H Flambé, J Service !, K lancement auto, V vitesse ×2 · Échap / P : pause · manette : Start (pause), LB / RB (onglets), Y (avancer), Select (son), B (vitesse), LT / X / RT / R3 (capacités), L3 (auto)</p>
     </div>
   </section>
 
@@ -152,6 +148,7 @@
         <h2 id="pauseName">Pause</h2>
         <p class="quip">« Cinq minutes. Le temps que la carotte réfléchisse à ses choix. »</p>
         <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
+        <button id="wardrobePauseBtn" class="btn" type="button">Vestiaire</button>
         <button id="quitBtn" class="btn" type="button">Retour au titre</button>
       </div>
       <div class="p-side">
@@ -215,6 +212,44 @@
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section id="wardrobe" class="wardrobe" aria-labelledby="wardrobeName" hidden>
+    <header class="w-head">
+      <h2 id="wardrobeName">Vestiaire</h2>
+      <div class="w-heroes" role="group" aria-label="Héros">
+        <button type="button" class="w-hero" data-hero="gaspard" aria-pressed="true">
+          <span class="w-face"></span>
+          <span>Gaspard</span>
+        </button>
+        <button type="button" class="w-hero locked" data-hero="?" aria-disabled="true" aria-label="Emplacement de héros verrouillé">?</button>
+      </div>
+      <button id="wardrobeClose" class="w-close" type="button" aria-label="Fermer le Vestiaire" title="Fermer (Échap, P ou B)">✕</button>
+    </header>
+    <div class="w-stage">
+      <div id="wView" class="w-view" tabindex="0" role="img" aria-label="Aperçu de Gaspard : glisser ou flèches pour le faire tourner"></div>
+      <p id="wToast" class="w-toast" role="status"></p>
+      <div class="w-cam" role="group" aria-label="Caméra">
+        <button type="button" data-cam="gauche" aria-label="Tourner à gauche">⟲</button>
+        <button type="button" data-cam="corps">Corps</button>
+        <button type="button" data-cam="tete">Tête</button>
+        <button type="button" data-cam="buste">Buste</button>
+        <button type="button" data-cam="lame">Lame</button>
+        <button type="button" data-cam="droite" aria-label="Tourner à droite">⟳</button>
+      </div>
+    </div>
+    <div class="w-panel">
+      <div class="w-tabs" role="tablist">
+        <button type="button" role="tab" data-wtab="build" aria-selected="true">Build<i class="w-dot" hidden></i></button>
+        <button type="button" role="tab" data-wtab="talents" aria-selected="false">Talents<i class="w-dot" hidden></i></button>
+        <button type="button" role="tab" data-wtab="look" aria-selected="false">Apparence<i class="w-dot" hidden></i></button>
+        <button type="button" role="tab" data-wtab="attitude" aria-selected="false">Attitude<i class="w-dot" hidden></i></button>
+      </div>
+      <div id="wSub" class="w-sub" role="group" aria-label="Partie du build"></div>
+      <div id="wCombo" class="combo-panel" hidden></div>
+      <div id="wGear" class="combo-panel gear-panel" hidden></div>
+      <div id="wBody" class="w-body"></div>
     </div>
   </section>
 

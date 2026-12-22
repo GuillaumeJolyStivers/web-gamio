@@ -16,6 +16,7 @@ const TARGETS: Record<StepId, string> = {
   equipement: '.tab[data-tab="gear"]',
   etoiles: '#starsBtn',
   regles: '.tab[data-tab="combo"]',
+  vestiaire: '#wardrobeBtn',
 };
 
 export class GuideCard {

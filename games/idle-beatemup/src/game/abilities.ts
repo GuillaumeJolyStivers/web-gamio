@@ -9,7 +9,8 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Combat } from './combat';
-import { pick } from './lines';
+import { fmt } from './economy';
+import { LINES, pick } from './lines';
 import type { Audio } from '../core/audio';
 import { savesFrozen } from '../core/save';
 
@@ -33,9 +34,9 @@ export interface AbilityDef {
 export const TUNING = {
   rageDmg: 1.25,
   rageRate: 1.15,
-  cafeHeal: 0.35,
-  /** Fraction des PV max rendue par seconde après le café. */
-  cafeRegen: 0.03,
+  /** Café : secondes de Récupération rendues d'un coup, puis à chaque seconde de l'effet. */
+  cafeHealS: 30,
+  cafeRegenS: 3,
   /** Zone de feu : de x0 à x1 devant Gaspard, demi-largeur en profondeur. */
   fireX0: 0.4,
   fireX1: 4.4,
@@ -55,7 +56,7 @@ export const ABILITIES: AbilityDef[] = [
   },
   {
     id: 'cafe', name: 'Pause café', cooldown: 40, duration: 5, unlockStage: 1, lockLabel: '',
-    desc: 'Rend 35 % des PV, puis 3 % par seconde pendant 5 s. Syndicalement obligatoire.',
+    desc: 'Rend des PV d’un coup, puis pendant 5 s, selon ta Récupération. Syndicalement obligatoire.',
     lines: ['Cinq minutes. Non négociable.', 'Serré. Comme mon budget.', 'Froid depuis ce matin. Parfait.'],
   },
   {
@@ -212,6 +213,18 @@ export class Abilities {
     return this.host.reached() >= a.unlockStage;
   }
 
+  /** Talent « Tour de main » : avance toutes les recharges. */
+  hasten(s: number): void {
+    for (const a of ABILITIES) this.cd[a.id] = Math.max(0, this.cd[a.id] - s);
+  }
+
+  /** Texte affiché : le café annonce les PV qu'il rend vraiment. */
+  describe(a: AbilityDef): string {
+    if (a.id !== 'cafe') return a.desc;
+    const regen = this.host.enc.stats.regen;
+    return `Rend ${fmt(Math.round(regen * TUNING.cafeHealS))} PV, puis ${fmt(Math.round(regen * TUNING.cafeRegenS))} PV par seconde pendant ${a.duration} s. Syndicalement obligatoire.`;
+  }
+
   cooldownLeft(id: AbilityId): number {
     return this.cd[id];
   }
@@ -232,7 +245,7 @@ export class Abilities {
       audio.burn();
     } else if (id === 'cafe') {
       if (enc.hpRatio >= 0.999) return false;
-      enc.healHero(T.cafeHeal);
+      enc.healHero(T.cafeHealS);
       audio.buy();
     } else if (id === 'flambe') {
       const x = enc.heroX + T.fireX0;
@@ -249,7 +262,8 @@ export class Abilities {
     this.host.banner(a.name);
     // Une réplique de temps en temps, pas à chaque fois.
     if (this.quipT <= 0 && id !== 'service' && Math.random() < 0.6) {
-      enc.quip(pick(a.lines), 2.2);
+      const own = LINES[enc.style.tone].ability;
+      enc.quip(pick(own.length ? own : a.lines), 2.2);
       this.quipT = 14;
     }
     this.persist();
@@ -291,7 +305,7 @@ export class Abilities {
       }
     }
     this.quipT -= dt;
-    if (this.left.cafe > 0) enc.regenHero(T.cafeRegen * dt);
+    if (this.left.cafe > 0) enc.regenHero(T.cafeRegenS * dt);
 
     this.sparkT -= dt;
     const spark = this.sparkT <= 0;

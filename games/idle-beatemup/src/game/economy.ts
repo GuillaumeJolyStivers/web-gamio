@@ -15,6 +15,8 @@ export interface UpgradeDef {
   base: number;
   growth: number;
   max?: number;
+  /** Unité écrite après la valeur. */
+  unit?: string;
   /** Valeur affichée pour un niveau donné. */
   show: (lvl: number) => string;
 }
@@ -44,9 +46,9 @@ export const UPGRADES: UpgradeDef[] = [
     show: (l) => `Critique ${Math.round((0.08 + 0.01 * l) * 100)} % · ×${(2 + 0.05 * l).toFixed(2)}`,
   },
   {
-    id: 'recup', name: 'Récupération', base: 30, growth: 1.22, max: 40,
+    id: 'recup', name: 'Récupération', base: 30, growth: 1.22, unit: ' PV/s',
     desc: "Un verre d'eau entre deux vagues. Le luxe.",
-    show: (l) => `Régénération ${((0.006 + 0.002 * l) * 100).toFixed(1)} %/s`,
+    show: (l) => `Récupération ${recupOf(l).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}`,
   },
   {
     id: 'pourboire', name: 'Pourboires', base: 80, growth: 1.32,
@@ -67,6 +69,11 @@ function atkOf(l: number): number {
   return (10 + 3 * l) * milestone(l);
 }
 
+/** PV rendus par seconde : mêmes paliers que l'Endurance. */
+function recupOf(l: number): number {
+  return (1 + 0.5 * l) * milestone(l);
+}
+
 function hpOf(l: number): number {
   return (120 + 25 * l) * milestone(l);
 }
@@ -78,7 +85,8 @@ export function statsFrom(l: Levels): HeroStats {
     rate: 1 + 0.04 * l.cadence,
     crit: 0.08 + 0.01 * l.oeil,
     critMul: 2 + 0.05 * l.oeil,
-    regen: 0.006 + 0.002 * l.recup,
+    regen: recupOf(l.recup),
+    regenPct: 0,
   };
 }
 

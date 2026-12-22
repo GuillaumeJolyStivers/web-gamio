@@ -14,7 +14,14 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { texturedMat, tileTexture } from './materials';
 import { Shape, vertexColorMaterial } from './lowpoly';
+import { AMBIANCE, eclairer, empreintes, Voile, type Ambiance } from './decor-lumiere';
+import { reglerDetail, teinte } from './decor-outils';
+import { carrelage } from './decor-textures';
+import { Vapeur } from './decor-vapeur';
+import { DECOR_QUALITE } from './quality';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import '@babylonjs/core/Meshes/instancedMesh';
 import { SEG_LEN, THEMES, type Deco, type Motion } from './themes';
 
 export { SEG_LEN };
@@ -27,15 +34,15 @@ const BG = '#1d1410';
 interface Mats {
   /** Décor : lumière cuite dans les couleurs par sommet, aucun calcul par pixel. */
   baked: StandardMaterial;
-  steam: StandardMaterial;
 }
 
 /** Élément animé d'un segment. */
 interface Mover {
-  mesh: Mesh;
+  mesh: AbstractMesh;
   kind: Motion | 'steam';
   phase: number;
-  /** Hauteur de départ et taille (vapeur). */
+  /** Position de départ et amplitude (vapeur, bulles, poissons). */
+  x: number;
   y: number;
   size: number;
 }
@@ -44,6 +51,8 @@ interface Segment {
   floor: Mesh;
   wall: Mesh;
   deco: Mesh | null;
+  /** Ombres de contact, halos et profondeur. */
+  voile: Mesh | null;
   movers: Mover[];
 }
 
@@ -54,14 +63,14 @@ export class Stage {
   private parts: Segment[] = [];
   private theme = -1;
   private time = 0;
-  /** Boule de vapeur, modelée une fois puis clonée. */
-  private puff: Mesh | null = null;
+  private vapeur: Vapeur | null = null;
   private themeMats = new Map<number, { floor: StandardMaterial; wall: StandardMaterial }>();
   private mats: Mats;
   private hemi: HemisphericLight;
   private sun: DirectionalLight;
   private rim: DirectionalLight;
   private low = false;
+  private vignette: HTMLDivElement | null = null;
   /** Point suivi par la caméra (lissé). */
   private camX = 0;
   private shakeAmt = 0;
@@ -102,22 +111,32 @@ export class Stage {
 
     this.mats = {
       baked: vertexColorMaterial(scene, 'decor'),
-      steam: vertexColorMaterial(scene, 'vapeur'),
     };
-    for (const m of [this.mats.baked, this.mats.steam]) {
-      m.disableLighting = true;
-      m.emissiveColor = Color3.White();
-    }
-    this.mats.steam.alpha = 0.24;
+    this.mats.baked.disableLighting = true;
+    this.mats.baked.emissiveColor = Color3.White();
 
+    this.addVignette();
     for (let i = 0; i < SEG_COUNT; i++) this.segments.push(this.buildSegment(i));
     this.setTheme(0);
+  }
+
+  /** Vignette légère : une couche CSS au-dessus du canevas, coût nul pour le rendu. */
+  private addVignette(): void {
+    const canvas = this.scene.getEngine().getRenderingCanvas();
+    if (!canvas) return;
+    const v = document.createElement('div');
+    v.style.cssText =
+      'position:fixed;inset:0;pointer-events:none;background:radial-gradient(130% 105% at 50% 55%,transparent 62%,rgba(20,8,6,.34) 100%)';
+    canvas.insertAdjacentElement('afterend', v);
+    this.vignette = v;
   }
 
   private buildSegment(i: number): TransformNode {
     const s = this.scene;
     const root = new TransformNode(`seg${i}`, s);
-    root.position.x = (i - 1) * SEG_LEN;
+    // Deux segments derrière le départ (l'écran titre regarde loin à gauche), dans le
+    // même ordre : la variante au départ du héros ne change pas.
+    root.position.x = (((i + 1) % SEG_COUNT) - 2) * SEG_LEN;
 
     const floor = CreateGround(`floor${i}`, { width: SEG_LEN, height: 22 }, s);
     floor.position.set(SEG_LEN / 2, 0, -8.5);
@@ -126,7 +145,7 @@ export class Stage {
     const wall = CreateBox(`wall${i}`, { width: SEG_LEN, height: 6, depth: 0.4 }, s);
     wall.position.set(SEG_LEN / 2, 3, 3.6);
     wall.parent = root;
-    this.parts.push({ floor: floor as unknown as Mesh, wall: wall as unknown as Mesh, deco: null, movers: [] });
+    this.parts.push({ floor: floor as unknown as Mesh, wall: wall as unknown as Mesh, deco: null, voile: null, movers: [] });
 
     return root;
   }
@@ -171,12 +190,15 @@ export class Stage {
     this.rim.setEnabled(!low);
     this.scene.fogEnabled = !low;
     for (const mats of this.themeMats.values()) this.filtering(mats);
-    // Vapeur masquée ; les autres éléments restent, immobiles.
-    for (const p of this.parts) for (const m of p.movers) if (m.kind === 'steam') m.mesh.setEnabled(!low);
+    if (this.vignette) this.vignette.hidden = low;
+    // Décor reconstruit : volumes allégés, sans voile, vapeur réduite.
+    const t = this.theme;
+    this.theme = -1;
+    this.setTheme(t);
   }
 
   private filtering(mats: { floor: StandardMaterial; wall: StandardMaterial }): void {
-    for (const m of [mats.floor, mats.wall]) m.diffuseTexture!.anisotropicFilteringLevel = this.low ? 1 : 4;
+    for (const m of [mats.floor, mats.wall]) m.diffuseTexture!.anisotropicFilteringLevel = DECOR_QUALITE[this.low ? 'bas' : 'haut'].anisotropie;
   }
 
   /** Décor du poste : index dans THEMES (voir themes.ts). */
@@ -187,12 +209,15 @@ export class Stage {
     let mats = this.themeMats.get(t);
     if (!mats) {
       const sc = this.scene;
-      const floorTex = tileTexture(sc, 32, 8, th.floor[0], th.floor[1], th.floor[2], 0.07);
-      const wallTex = tileTexture(sc, 32, th.wallTile, th.wall[0], th.wall[1], th.wall[2], 0.06);
-      mats = {
-        floor: this.bakeLight(texturedMat(sc, `floor${t}`, floorTex, SEG_LEN / 2, 22 / 2), new Vector3(0, 1, 0)),
-        wall: this.bakeLight(texturedMat(sc, `wall${t}`, wallTex, SEG_LEN / 2, th.wallTile === 8 ? 6 : 3), new Vector3(0, 0, -1)),
-      };
+      const floorTex = th.floorMap?.(sc) ?? carrelage(sc, { a: th.floor[0], b: th.floor[1], joint: th.floor[2] });
+      const size = th.floorMap ? (th.floorSize ?? 2) : 4;
+      const wallTex = th.wallMap?.(sc) ?? tileTexture(sc, 32, th.wallTile, th.wall[0], th.wall[1], th.wall[2], 0.06);
+      const a = this.ambiance(t);
+      const floor = this.bakeLight(texturedMat(sc, `floor${t}`, floorTex, SEG_LEN / size, 22 / size), new Vector3(0, 1, 0));
+      floor.emissiveColor.scaleInPlace(a.sol);
+      const wall = this.bakeLight(texturedMat(sc, `wall${t}`, wallTex, SEG_LEN / 2, th.wallTile === 8 ? 6 : 3), new Vector3(0, 0, -1));
+      wall.emissiveColor.multiplyInPlace(new Color3(...teinte(a.ton, 0.94)));
+      mats = { floor, wall };
       this.filtering(mats);
       this.themeMats.set(t, mats);
     }
@@ -207,47 +232,66 @@ export class Stage {
     });
   }
 
+  private ambiance(t: number): Ambiance {
+    const th = THEMES[t] ?? THEMES[0];
+    // Brume par défaut : la couleur du mur, assombrie.
+    const brume = Color3.FromHexString(th.wall[1]).scale(0.55).toHexString();
+    return { ...AMBIANCE, brume, ...th.ambiance };
+  }
+
   /** Habille un segment : un maillage fixe (éclairage cuit + lumineux) et les mobiles. */
   private decorate(p: Segment, i: number, t: number): void {
     const scene = this.scene;
     const root = this.segments[i];
     p.deco?.dispose();
     for (const m of p.movers) m.mesh.dispose();
+    p.voile?.dispose();
     p.movers = [];
     const s = new Shape(false);
     const g = new Shape(false);
-    const add = (mesh: Mesh, kind: Mover['kind'], y: number, size = 1) => {
+    const add = (mesh: AbstractMesh, kind: Mover['kind'], x: number, y: number, size = 1) => {
       mesh.parent = root;
-      p.movers.push({ mesh, kind, y, size, phase: i * 1.7 + p.movers.length * 2.3 });
+      p.movers.push({ mesh, kind, x, y, size, phase: i * 1.7 + p.movers.length * 2.3 });
     };
+    const th = THEMES[t] ?? THEMES[0];
+    const amb = this.ambiance(t);
+    const voile = new Voile();
+    voile.communs(SEG_LEN, th.floor[0], amb);
+    reglerDetail(DECOR_QUALITE[this.low ? 'bas' : 'haut'].detail);
     const deco: Deco = {
       s,
       g,
-      move: (kind, at, build) => {
+      bas: this.low,
+      ombre: (x, z, rx, rz, force = 0.5) => voile.disque(x, z, rx, rz, [0.05, 0.02, 0.02], force),
+      lueur: (x, z, rx, rz, color = '#ffd28a', force = 0.2) => voile.disque(x, z, rx, rz, teinte(color), force),
+      move: (kind, at, build, size = 1) => {
         const ms = new Shape(false);
         const mg = new Shape(false);
         build(ms, mg);
-        const mesh = ms.bake(this.lightAt).append(mg).mesh(`anim${t}-${i}`, scene, this.mats.baked);
+        const mesh = eclairer(ms, this.lightAt, amb, at).append(mg).mesh(`anim${t}-${i}`, scene, this.mats.baked);
         mesh.position.set(...at);
-        add(mesh, kind, at[1]);
+        add(mesh, kind, at[0], at[1], size);
       },
       steam: (x, y, z, size = 1) => {
-        if (!this.puff) {
-          this.puff = new Shape(false).ball(0.5, { color: '#ffffff', shade: 0.1 }).mesh('bouffee', scene, this.mats.steam);
-          this.puff.setEnabled(false);
-        }
-        for (let k = 0; k < 3; k++) {
-          const mesh = this.puff.clone(`vapeur${i}`, null, true);
-          mesh.position.set(x, y, z);
-          add(mesh, 'steam', y, size);
-          p.movers[p.movers.length - 1].phase = k / 3 + i * 0.21;
-          mesh.setEnabled(!this.low);
+        this.vapeur ??= new Vapeur(scene);
+        // Deux volutes croisées (une seule en qualité basse).
+        for (let k = 0; k < (this.low ? 1 : 2); k++) {
+          const mesh = this.vapeur.ruban.createInstance(`vapeur${i}`);
+          const taille = size * (k ? 0.72 : 1);
+          const px = x + (k ? 0.09 * size : 0);
+          mesh.position.set(px, y - 0.06, z - k * 0.03);
+          mesh.scaling.set((k ? -1.1 : 1.1) * taille, 1.25 * taille, 1);
+          add(mesh, 'steam', px, y, taille);
         }
       },
     };
     THEMES[t in THEMES ? t : 0].build(deco, i);
-    p.deco = s.bake(this.lightAt).append(g).mesh(`deco${t}-${i}`, scene, this.mats.baked);
+    empreintes(s, voile);
+    p.deco = eclairer(s, this.lightAt, amb).append(g).mesh(`deco${t}-${i}`, scene, this.mats.baked);
     p.deco.parent = root;
+    p.voile = voile.mesh(`voile${t}-${i}`, scene);
+    p.voile.parent = root;
+    p.voile.setEnabled(!this.low);
     this.animate();
   }
 
@@ -267,12 +311,37 @@ export class Stage {
           case 'flicker':
             mesh.scaling.y = 1 + 0.2 * Math.sin(t * 11 + m.phase) + 0.12 * Math.sin(t * 23 + m.phase * 2);
             break;
-          case 'steam': {
-            const u = (t * 0.32 + m.phase) % 1;
-            mesh.position.y = m.y + u * 1.1 * m.size;
-            mesh.scaling.setAll(Math.sin(Math.PI * u) * (0.5 + u) * m.size);
+          case 'flap':
+            mesh.rotation.x = Math.sin(t * 1.7 + m.phase) * 0.09 + Math.sin(t * 2.9 + m.phase * 3) * 0.035;
+            break;
+          case 'bubble': {
+            const u = (t * 0.45 + m.phase * 0.37) % 1;
+            mesh.position.y = m.y + u * m.size;
+            mesh.scaling.setAll(Math.min(1, Math.sin(Math.PI * u) * 2.5));
             break;
           }
+          case 'swim': {
+            const a = t * 0.55 + m.phase;
+            mesh.position.x = m.x + Math.sin(a) * m.size;
+            mesh.rotation.y = Math.cos(a) >= 0 ? 0 : Math.PI;
+            break;
+          }
+          case 'pulse':
+            mesh.visibility = 0.55 + 0.3 * Math.sin(t * 2.6 + m.phase) + 0.15 * Math.sin(t * 7.3 + m.phase * 2);
+            break;
+          case 'rattle': {
+            const k = Math.max(0, Math.sin(t * 1.9 + m.phase)) ** 6;
+            mesh.position.y = m.y + k * Math.abs(Math.sin(t * 26)) * 0.09;
+            mesh.rotation.z = k * Math.sin(t * 19) * 0.06;
+            break;
+          }
+          case 'flutter':
+            mesh.rotation.x = -Math.abs(Math.sin(t * 2.3 + m.phase) * Math.sin(t * 0.9 + m.phase)) * 0.45;
+            break;
+          case 'steam':
+            mesh.rotation.z = Math.sin(t * 0.8 + m.phase) * 0.09;
+            mesh.scaling.y = (1.25 + 0.12 * Math.sin(t * 1.3 + m.phase * 2)) * m.size;
+            break;
         }
       }
     }
@@ -309,10 +378,10 @@ export class Stage {
     this.camera.position.set(this.camX + ox, 1.2 + dist * 0.29 + oy, -dist);
     this.camera.setTarget(new Vector3(this.camX + ox, this.lookY + oy, 0));
 
-    if (!this.low) {
-      this.time += dt;
-      this.animate();
-    }
+    this.time += dt;
+    // La vapeur monte même en qualité basse : ce n'est qu'un décalage de texture.
+    this.vapeur?.animer(this.time);
+    if (!this.low) this.animate();
 
     for (const seg of this.segments) {
       if (seg.position.x + SEG_LEN < this.camX - 14) {

@@ -5,7 +5,7 @@
 
 export type StepId =
   | 'bienvenue' | 'boutique' | 'capacites' | 'avancer' | 'vitesse' | 'chaine'
-  | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles';
+  | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles' | 'vestiaire';
 
 export interface GuideState {
   /** Présentations déjà faites : l'élément correspondant est affiché. */
@@ -86,6 +86,12 @@ export const STEPS: Step[] = [
     line: 'Un légume portait du matériel. Il n’en aura plus l’usage.',
     todo: 'Ouvre « Équipement » (E), touche l’objet, puis « Équiper ».',
     when: (c) => c.items > 0,
+  },
+  {
+    id: 'vestiaire', title: 'Le Vestiaire', needs: ['bienvenue'],
+    line: 'J’ai un casier. Dedans : des talents, des tenues, et un sandwich de l’an dernier.',
+    todo: 'Ouvre le « Vestiaire » (B) : talents, apparence, attitudes et sauvegardes de build. Le combat continue.',
+    when: (c) => c.items > 0 || c.bestStage >= 1,
   },
   {
     id: 'vitesse', title: 'Vitesse ×2', needs: ['bienvenue'],

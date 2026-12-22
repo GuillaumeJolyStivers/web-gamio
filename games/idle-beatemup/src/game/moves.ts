@@ -30,8 +30,6 @@ export interface MoveDef {
   width: number;
   /** Nombre maximum de cibles. */
   targets: number;
-  /** Recul infligé. */
-  kb: number;
   /** Avancée de Gaspard pendant le coup (charge). */
   dash: number;
   tags: MoveTag[];
@@ -52,105 +50,111 @@ type Def = Omit<MoveDef, 'id' | 'hits' | 'dash'> & { hits?: number; dash?: numbe
 const DEFS: Record<AttackMove, Def> = {
   // --- Taillades (lourdes) ---
   taille: {
-    name: 'Taillade en arc', base: 'taille', dmg: 1.0, reach: 2.3, width: 1.1, targets: 99, kb: 0.35, tags: ['lourd'],
+    name: 'Taillade en arc', base: 'taille', dmg: 1.0, reach: 2.3, width: 1.1, targets: 99, tags: ['lourd'],
     desc: 'Large, lourd, honnête. Comme moi, en moins fatigué.',
   },
   montante: {
-    name: 'Taillade montante', base: 'taille', dmg: 0.95, reach: 2.2, width: 1.0, targets: 4, kb: 1.2, tags: ['lourd', 'projection'],
+    name: 'Taillade montante', base: 'taille', dmg: 0.95, reach: 2.2, width: 1.0, targets: 4, tags: ['lourd', 'projection'],
     desc: 'De bas en haut. Ils s’envolent. Je ne les rattrape pas.',
   },
   fendante: {
-    name: 'Taillade fendante', base: 'taille', dmg: 1.55, reach: 2.3, width: 0.8, targets: 2, kb: 0.2, tags: ['lourd'],
+    name: 'Taillade fendante', base: 'taille', dmg: 1.55, reach: 2.3, width: 0.8, targets: 2, tags: ['lourd'],
     desc: 'Droit dans l’axe. Comme une bûche. Une bûche qui râle.',
   },
   revers: {
-    name: 'Revers du chef', base: 'taille', dmg: 1.15, reach: 2.4, width: 1.2, targets: 99, kb: 0.7, crit: 0.08, tags: ['lourd', 'balayage'],
+    name: 'Revers du chef', base: 'taille', dmg: 1.15, reach: 2.4, width: 1.2, targets: 99, crit: 0.08, tags: ['lourd', 'balayage'],
     desc: 'Le même, dans l’autre sens. La créativité, ça fatigue.',
   },
   battoir: {
-    name: 'Plat de la lame', base: 'taille', dmg: 1.05, reach: 2.2, width: 1.0, targets: 3, kb: 1.0, stun: 1.2, tags: ['lourd', 'corps'],
+    name: 'Plat de la lame', base: 'taille', dmg: 1.05, reach: 2.2, width: 1.0, targets: 3, stun: 1.2, tags: ['lourd', 'corps'],
     desc: 'On aplatit l’escalope. L’escalope n’était pas prévenue.',
   },
   hachage: {
-    name: 'Double hachage', base: 'brunoise', dmg: 1.0, hits: 2, reach: 2.2, width: 0.9, targets: 3, kb: 0.25, tags: ['lourd'],
+    name: 'Double hachage', base: 'brunoise', dmg: 1.0, hits: 2, reach: 2.2, width: 0.9, targets: 3, tags: ['lourd'],
     desc: 'Tchac. Tchac. La deuxième, c’est pour la route.',
   },
   tournedos: {
-    name: 'Tournedos', base: 'service', dmg: 0.7, hits: 2, reach: 2.6, width: 1.8, targets: 99, kb: 0.9, tags: ['lourd', 'balayage'],
+    name: 'Tournedos', base: 'service', dmg: 0.7, hits: 2, reach: 2.6, width: 1.8, targets: 99, tags: ['lourd', 'balayage'],
     desc: 'Je tourne sur moi-même. Le médecin avait dit non.',
   },
   // --- Coupes (rapides) ---
   eclair: {
-    name: 'Coupe éclair', base: 'eclair', dmg: 1.35, reach: 2.5, width: 0.9, targets: 2, kb: 0.2, tags: ['rapide'],
+    name: 'Coupe éclair', base: 'eclair', dmg: 1.35, reach: 2.5, width: 0.9, targets: 2, tags: ['rapide'],
     desc: 'On ne voit rien. Eux non plus. C’est le principe.',
   },
   eclairBas: {
-    name: 'Éclair ras du sol', base: 'eclair', dmg: 1.05, reach: 2.6, width: 1.1, targets: 4, kb: 0.2, stun: 0.6, tags: ['rapide', 'balayage'],
+    name: 'Éclair ras du sol', base: 'eclair', dmg: 1.05, reach: 2.6, width: 1.1, targets: 4, stun: 0.6, tags: ['rapide', 'balayage'],
     desc: 'Aux chevilles. Ce n’est pas élégant. C’est efficace.',
   },
   eclairHaut: {
-    name: 'Éclair plongeant', base: 'eclair', dmg: 1.6, reach: 2.6, width: 0.8, targets: 1, kb: 0.3, dash: 0.5, crit: 0.2, tags: ['rapide', 'charge'],
+    name: 'Éclair plongeant', base: 'eclair', dmg: 1.6, reach: 2.6, width: 0.8, targets: 1, dash: 0.5, crit: 0.2, tags: ['rapide', 'charge'],
     desc: 'Je saute. Je coupe. Je retombe. Mes genoux portent plainte.',
   },
   brunoise: {
-    name: 'Brunoise', base: 'brunoise', dmg: 0.55, hits: 3, reach: 2.1, width: 0.9, targets: 1, kb: 0.1, tags: ['rapide'],
+    name: 'Brunoise', base: 'brunoise', dmg: 0.55, hits: 3, reach: 2.1, width: 0.9, targets: 1, tags: ['rapide'],
     desc: 'Trois coups, des petits dés. Comme à l’école. En moins poli.',
   },
   ciseler: {
-    name: 'Ciseler', base: 'brunoise', dmg: 0.42, hits: 4, reach: 2.2, width: 0.9, targets: 2, kb: 0.05, crit: 0.1, tags: ['rapide'],
+    name: 'Ciseler', base: 'brunoise', dmg: 0.42, hits: 4, reach: 2.2, width: 0.9, targets: 2, crit: 0.1, tags: ['rapide'],
     desc: 'Très fin, très vite. La ciboulette s’en souvient encore.',
   },
   emincer: {
-    name: 'Émincer', base: 'brunoise', dmg: 0.5, hits: 3, reach: 2.4, width: 1.2, targets: 4, kb: 0.15, tags: ['rapide'],
+    name: 'Émincer', base: 'brunoise', dmg: 0.5, hits: 3, reach: 2.4, width: 1.2, targets: 4, tags: ['rapide'],
     desc: 'Des lamelles, à la chaîne. L’usine, mais avec du style.',
   },
   embrocher: {
-    name: 'Embrochage', base: 'epaule', dmg: 1.45, reach: 2.8, width: 0.6, targets: 4, kb: 0.8, dash: 1.4, tags: ['charge', 'rapide'],
+    name: 'Embrochage', base: 'epaule', dmg: 1.45, reach: 2.8, width: 0.6, targets: 4, dash: 1.4, tags: ['charge', 'rapide'],
     desc: 'La pointe devant et on voit qui suit. Spoiler : tous.',
   },
   // --- Corps à corps ---
   pied: {
-    name: 'Coup de pied', base: 'pied', dmg: 0.7, reach: 1.7, width: 0.8, targets: 1, kb: 1.7, tags: ['corps', 'projection'],
+    name: 'Coup de pied', base: 'pied', dmg: 0.7, reach: 1.7, width: 0.8, targets: 1, tags: ['corps', 'projection'],
     desc: 'Les chaussures de sécurité, c’est pas que pour la sécurité.',
   },
   retourne: {
-    name: 'Pied retourné', base: 'pied', dmg: 1.1, reach: 2.0, width: 1.1, targets: 3, kb: 2.0, tags: ['corps', 'projection', 'balayage'],
+    name: 'Pied retourné', base: 'pied', dmg: 1.1, reach: 2.0, width: 1.1, targets: 3, tags: ['corps', 'projection', 'balayage'],
     desc: 'Vu dans un film. Le chef du film n’avait pas de lombaires.',
   },
   genou: {
-    name: 'Coup de genou', base: 'pied', dmg: 0.9, reach: 1.5, width: 0.7, targets: 1, kb: 0.4, dash: 0.3, stun: 0.9, tags: ['corps'],
+    name: 'Coup de genou', base: 'pied', dmg: 0.9, reach: 1.5, width: 0.7, targets: 1, dash: 0.3, stun: 0.9, tags: ['corps'],
     desc: 'Au plus près. Là où ça fait réfléchir.',
   },
   balayage: {
-    name: 'Balayage de salle', base: 'pied', dmg: 0.65, reach: 2.2, width: 1.5, targets: 99, kb: 0.5, stun: 1.0, tags: ['corps', 'balayage'],
+    name: 'Balayage de salle', base: 'pied', dmg: 0.65, reach: 2.2, width: 1.5, targets: 99, stun: 1.0, tags: ['corps', 'balayage'],
     desc: 'On balaie la salle. Littéralement. Avec les clients.',
   },
   epaule: {
-    name: 'Coup d’épaule', base: 'epaule', dmg: 0.8, reach: 1.9, width: 0.9, targets: 2, kb: 1.8, dash: 0.9, tags: ['corps', 'charge'],
+    name: 'Coup d’épaule', base: 'epaule', dmg: 0.8, reach: 1.9, width: 0.9, targets: 2, dash: 0.9, tags: ['corps', 'charge'],
     desc: 'Je fonce. Je réfléchis après. Parfois.',
   },
   pommeau: {
-    name: 'Coup de pommeau', base: 'pommeau', dmg: 0.6, reach: 1.6, width: 0.8, targets: 1, kb: 0.3, dash: 0.3, stun: 1.6, tags: ['corps'],
+    name: 'Coup de pommeau', base: 'pommeau', dmg: 0.6, reach: 1.6, width: 0.8, targets: 1, dash: 0.3, stun: 1.6, tags: ['corps'],
     desc: 'Le manche, dans les dents. Ils voient des étoiles. Moi, jamais.',
   },
   crepe: {
-    name: 'Saut de crêpe', base: 'epaule', dmg: 1.0, reach: 1.8, width: 0.9, targets: 2, kb: 2.8, dash: 0.4, stun: 0.8, tags: ['corps', 'projection'],
+    name: 'Saut de crêpe', base: 'epaule', dmg: 1.0, reach: 1.8, width: 0.9, targets: 2, dash: 0.4, stun: 0.8, tags: ['corps', 'projection'],
     desc: 'On soulève, on retourne, on lâche. Sans la poêle.',
   },
   torchon: {
-    name: 'Claquement de torchon', base: 'eclair', dmg: 0.8, reach: 3.0, width: 1.0, targets: 3, kb: 0.9, stun: 0.6, tags: ['rapide', 'corps'],
+    name: 'Claquement de torchon', base: 'eclair', dmg: 0.8, reach: 3.0, width: 1.0, targets: 3, stun: 0.6, tags: ['rapide', 'corps'],
     desc: 'Mouillé, évidemment. Je ne suis pas un monstre. Si.',
   },
   // --- Feu et ultime ---
   chalumeau: {
-    name: 'Chalumeau à crème', base: 'pommeau', dmg: 0.7, reach: 2.6, width: 1.3, targets: 5, kb: 0.2, burn: 0.35, burnS: 4, tags: ['feu'],
+    name: 'Chalumeau à crème', base: 'pommeau', dmg: 0.7, reach: 2.6, width: 1.3, targets: 5, burn: 0.35, burnS: 4, tags: ['feu'],
     desc: 'Prévu pour les crèmes brûlées. Je généralise.',
   },
   service: {
-    name: 'Coup de grâce du chef', base: 'service', dmg: 1.4, hits: 4, reach: 4.5, width: 3, targets: 99, kb: 0.6, tags: ['lourd', 'rapide'], ultimate: true,
+    name: 'Coup de grâce du chef', base: 'service', dmg: 1.6, hits: 4, reach: 4.5, width: 3, targets: 99, tags: ['lourd', 'rapide'], ultimate: true,
     desc: 'Tout le monde à table. Enfin, sur la table. En morceaux.',
   },
 };
+
+/** Un coup ultime n'est de nouveau prêt qu'après ce nombre d'autres coups. */
+export const ULT_GAP = 5;
+/** Bonus de dégâts par emplacement de chaîne rempli au-delà du troisième. */
+export const VARIETY_BONUS = 0.05;
+export const varietyMul = (length: number): number => 1 + VARIETY_BONUS * Math.max(0, length - 3);
 
 export const MOVES = Object.fromEntries(
   Object.entries(DEFS).map(([id, d]) => [id, { hits: 1, dash: 0, ...d, id: id as AttackMove }]),

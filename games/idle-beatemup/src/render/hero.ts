@@ -8,36 +8,16 @@ import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Shape, vertexColorMaterial } from './lowpoly';
+import { materiauHeros, preparer } from './hero-matiere';
 import { Shadow } from './shadow';
 import { EXTRA_ACTIONS } from './moveAnims';
+import { SABRE_ACTIONS } from './moveAnims-sabre';
+import type { SabreMove } from '../game/moves-sabre';
+import { ATTITUDE_ACTIONS, type AttitudeAction } from './attitudes';
+import { BUILDERS, type HeroLook, type Part } from './wardrobe';
 import type { ExtraMove } from '../game/moves';
 import { type Key, type Pose, lerpPose, resolveKeys, sampleKeys, solveTwoBone } from './pose';
-
-const C = {
-  jacket: '#f3f0e8',
-  jacketShade: '#d9d4c8',
-  apron: '#1d1c1f',
-  pants: '#30313a',
-  shoes: '#151515',
-  sole: '#3b3b3b',
-  skin: '#e0a57c',
-  stubble: '#b07f64',
-  hair: '#2b1d16',
-  bandana: '#c8321f',
-  bandanaDark: '#9b2416',
-  towel: '#e6dab4',
-  towelStripe: '#b8402c',
-  scar: '#efc0ab',
-  burn: '#a65848',
-  blade: '#c9d1d7',
-  bladeTop: '#f3f7f9',
-  handle: '#231b18',
-  steel: '#8e979e',
-  eye: '#18100c',
-};
 
 type K =
   | 'rootX' | 'rootY' | 'hipsY' | 'lean' | 'twist' | 'side' | 'hipT'
@@ -49,7 +29,11 @@ type K =
 export type HeroAction =
   | 'taille' | 'eclair' | 'pied' | 'epaule' | 'pommeau' | 'brunoise' | 'service'
   | 'hit' | 'shrug' | 'bandana' | 'wipe' | 'ko'
-  | ExtraMove;
+  | ExtraMove
+  | SabreMove
+  | AttitudeAction;
+
+export type { HeroLook };
 
 /** Coupe produite par chaque coup (forme des morceaux de l'ennemi vaincu). */
 export const CUT_OF: Record<string, 'tranches' | 'julienne' | 'des'> = {
@@ -62,22 +46,8 @@ export const CUT_OF: Record<string, 'tranches' | 'julienne' | 'des'> = {
   service: 'julienne',
 };
 
-/** Apparence liée à l'équipement : couleurs et forme de lame. */
-export interface HeroLook {
-  bandana: string;
-  apron: string;
-  blade: string;
-  handle: string;
-  /** 0 = couteau de chef, 1 = hachoir, 2 = santoku. */
-  shape: number;
-}
-
-export const DEFAULT_LOOK: HeroLook = { bandana: C.bandana, apron: C.apron, blade: C.blade, handle: C.handle, shape: 0 };
-
-function shadeHex(hex: string, k: number): string {
-  const c = Color3.FromHexString(hex);
-  return new Color3(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k)).toHexString();
-}
+/** Gaspard d'origine : les pièces non précisées sont celles du départ. */
+export const DEFAULT_LOOK: HeroLook = { bandana: '#c8321f', apron: '#1d1c1f', blade: '#c9d1d7', handle: '#231b18', shape: 0 };
 
 // --- Poses de base -----------------------------------------------------------
 
@@ -112,6 +82,10 @@ interface ActionDef {
 const ACTIONS: Record<HeroAction, ActionDef> = {
   // Variantes des coups v2 (src/render/moveAnims.ts).
   ...(EXTRA_ACTIONS as Record<ExtraMove, ActionDef>),
+  // École du sabre (src/render/moveAnims-sabre.ts).
+  ...(SABRE_ACTIONS as Record<SabreMove, ActionDef>),
+  // Attitudes du Vestiaire (src/render/attitudes.ts).
+  ...(ATTITUDE_ACTIONS as Record<AttitudeAction, ActionDef>),
   // Chaque coup : anticipation (armé), frappe accélérée, dépassement, puis une
   // pose de fin « ouverte » d'où le coup suivant peut repartir directement. La
   // première clé est remplacée à l'exécution par la pose courante.
@@ -287,128 +261,14 @@ const smooth01 = (x: number) => {
 
 // --- Modèle ------------------------------------------------------------------
 
-function buildTorso(look: HeroLook): Shape {
-  const s = new Shape();
-  s.cyl(0.7, 0.64, 0.5, 6, { color: C.jacketShade, top: C.jacket, pos: [0, 0.45, 0], scale: [0.72, 1, 1], shade: 0.1 });
-  s.rbox(0.37, 0.15, 0.74, 0.075, { color: C.jacket, pos: [0, 0.755, 0] }); // carrure
-  s.cyl(0.09, 0.3, 0.36, 6, { color: C.jacket, pos: [0, 0.85, 0] });
-  // Veste croisée : deux colonnes de boutons.
-  for (const y of [0.62, 0.48, 0.34]) {
-    for (const z of [-0.09, 0.1]) s.box(0.03, 0.035, 0.035, { color: '#2a2a2a', pos: [0.235, y, z], shade: 0 });
-  }
-  s.box(0.02, 0.5, 0.025, { color: C.jacketShade, pos: [0.232, 0.47, 0.01], shade: 0 });
-  // Tablier noir noué à la taille.
-  s.cyl(0.46, 0.55, 0.64, 6, { color: look.apron, pos: [0.02, -0.01, 0], scale: [0.8, 1, 1.02], shade: 0.3 });
-  s.box(0.08, 0.07, 0.06, { color: look.apron, pos: [-0.26, 0.2, 0] });
-  s.box(0.03, 0.26, 0.05, { color: look.apron, pos: [-0.28, 0.06, 0.04], rot: [0, 0, 0.15] });
-  s.box(0.03, 0.22, 0.05, { color: look.apron, pos: [-0.28, 0.07, -0.05], rot: [0, 0, -0.1] });
-  // Torchon sur l'épaule gauche (+Z).
-  s.box(0.44, 0.05, 0.2, { color: C.towel, pos: [0, 0.86, 0.3] });
-  s.box(0.04, 0.34, 0.19, { color: C.towel, top: C.towel, pos: [0.21, 0.68, 0.3] });
-  s.box(0.042, 0.05, 0.195, { color: C.towelStripe, pos: [0.21, 0.6, 0.3], shade: 0 });
-  s.box(0.04, 0.26, 0.19, { color: C.towel, pos: [-0.21, 0.72, 0.3] });
-  return s;
-}
-
-function buildHead(look: HeroLook): Shape {
-  const bandanaDark = shadeHex(look.bandana, 0.75);
-  const s = new Shape();
-  s.cyl(0.16, 0.16, 0.18, 8, { color: C.skin, pos: [0, 0.06, 0] });
-  s.rbox(0.3, 0.34, 0.28, 0.1, { color: C.skin, pos: [0.02, 0.28, 0], shade: 0.1 });
-  // Barbe de trois jours : mâchoire et menton.
-  s.rbox(0.308, 0.145, 0.288, 0.072, { color: C.stubble, top: C.skin, pos: [0.022, 0.182, 0], shade: 0 });
-  s.rbox(0.085, 0.1, 0.07, 0.03, { color: C.skin, pos: [0.172, 0.262, 0], rot: [0, 0, -0.12], shade: 0.08 }); // nez
-  s.box(0.02, 0.022, 0.1, { color: '#5a3b2e', pos: [0.172, 0.175, 0], rot: [0.08, 0, 0], shade: 0 }); // bouche, pli blasé
-  for (const z of [-0.072, 0.072]) {
-    s.box(0.012, 0.038, 0.066, { color: '#f4ede4', pos: [0.169, 0.3, z], shade: 0 }); // blanc de l'œil
-    s.box(0.012, 0.034, 0.026, { color: C.eye, pos: [0.175, 0.297, z * 0.96], shade: 0 }); // iris
-    s.box(0.018, 0.016, 0.072, { color: shadeHex(C.skin, 0.78), pos: [0.173, 0.321, z], shade: 0 }); // paupière lourde
-    s.box(0.035, 0.028, 0.102, { color: C.hair, pos: [0.165, 0.347, z], rot: [z > 0 ? 0.18 : -0.18, 0, 0], shade: 0 });
-    s.rbox(0.055, 0.09, 0.035, 0.016, { color: C.skin, pos: [0, 0.28, z * 2.1] }); // oreilles
-  }
-  // Cicatrice au sourcil droit (côté caméra).
-  s.box(0.016, 0.13, 0.018, { color: C.scar, pos: [0.184, 0.33, -0.092], rot: [0.35, 0, 0], shade: 0 });
-  s.rbox(0.19, 0.24, 0.3, 0.085, { color: C.hair, pos: [-0.075, 0.3, 0] });
-  // Bandana rouge noué derrière.
-  s.cyl(0.14, 0.33, 0.335, 7, { color: bandanaDark, top: look.bandana, pos: [0.005, 0.42, 0], scale: [1.06, 1, 1.02], shade: 0 });
-  s.cyl(0.07, 0.18, 0.33, 7, { color: look.bandana, pos: [0, 0.52, 0], scale: [1.06, 1, 1.02] });
-  s.box(0.03, 0.03, 0.03, { color: '#f3e9d8', pos: [0.18, 0.44, -0.08], shade: 0 });
-  s.box(0.03, 0.03, 0.03, { color: '#f3e9d8', pos: [0.16, 0.49, 0.06], shade: 0 });
-  s.rbox(0.1, 0.1, 0.11, 0.04, { color: look.bandana, pos: [-0.2, 0.41, 0] });
-  s.box(0.2, 0.06, 0.07, { color: look.bandana, pos: [-0.28, 0.34, 0.04], rot: [0, 0.2, 0.9] });
-  s.box(0.17, 0.05, 0.07, { color: bandanaDark, pos: [-0.27, 0.33, -0.04], rot: [0, -0.2, 1.2] });
-  return s;
-}
-
-function buildUpperArm(): Shape {
-  const s = new Shape();
-  s.ball(0.18, { color: C.jacket, pos: [0, -0.03, 0] });
-  s.cyl(0.3, 0.175, 0.16, 8, { color: C.jacketShade, top: C.jacket, pos: [0, -0.15, 0] });
-  return s;
-}
-
-/** `side` : +1 main gauche, -1 main droite (côté du pouce). */
-function buildForearm(burn: boolean, side: 1 | -1): Shape {
-  const s = new Shape();
-  s.cyl(0.075, 0.175, 0.18, 8, { color: C.jacket, pos: [0, -0.02, 0], shade: 0.05 }); // manche retroussée
-  s.ball(0.155, { color: C.jacket, pos: [0, 0.01, 0], shade: 0.05 });
-  s.cyl(0.26, 0.15, 0.11, 8, { color: C.skin, pos: [0, -0.17, 0], shade: 0.08 });
-  // Main : paume, rangée de doigts repliés et pouce.
-  s.rbox(0.12, 0.13, 0.12, 0.045, { color: C.skin, pos: [0, -0.34, 0], shade: 0.1 });
-  s.rbox(0.07, 0.075, 0.125, 0.032, { color: C.skin, top: shadeHex(C.skin, 1.08), pos: [0.045, -0.375, 0], shade: 0.12 });
-  s.rbox(0.055, 0.09, 0.045, 0.022, { color: C.skin, pos: [0.055, -0.325, -0.058 * side], rot: [0, 0, 0.4], shade: 0.08 });
-  if (burn) s.box(0.06, 0.1, 0.02, { color: C.burn, pos: [0.01, -0.15, -0.062], shade: 0 });
-  return s;
-}
-
-function buildThigh(): Shape {
-  const s = new Shape();
-  s.ball(0.24, { color: C.pants, pos: [0, -0.02, 0] });
-  s.cyl(0.47, 0.24, 0.18, 8, { color: C.pants, pos: [0, -0.24, 0], shade: 0.08 });
-  return s;
-}
-
-function buildShin(): Shape {
-  const s = new Shape();
-  s.ball(0.19, { color: C.pants, pos: [0, 0, 0] });
-  s.cyl(0.42, 0.185, 0.15, 8, { color: C.pants, pos: [0, -0.21, 0] });
-  // Chaussure de sécurité : bout arrondi, semelle.
-  s.rbox(0.36, 0.15, 0.21, 0.07, { color: C.shoes, top: '#2c2c30', pos: [0.07, -0.458, 0], shade: 0.1 });
-  s.rbox(0.385, 0.05, 0.228, 0.022, { color: C.sole, pos: [0.072, -0.535, 0], shade: 0 });
-  return s;
-}
-
-const BLADE_SHAPES: [number, number][][] = [
-  // Couteau de chef XL : dos droit, tranchant courbe vers la pointe (côté +X local).
-  [[-0.035, 0.25], [0.26, 0.25], [0.26, 0.95], [0.2, 1.3], [0.09, 1.52], [-0.035, 1.62]],
-  // Hachoir : large rectangle, coin arrondi.
-  [[-0.035, 0.25], [0.42, 0.25], [0.42, 1.12], [0.34, 1.2], [-0.035, 1.2]],
-  // Santoku : pointe en bec, vers le dos.
-  [[-0.035, 0.25], [0.28, 0.25], [0.28, 1.0], [0.18, 1.32], [-0.035, 1.48]],
-];
-
-function buildKnife(look: HeroLook): Shape {
-  const s = new Shape();
-  s.cyl(0.42, 0.085, 0.095, 8, { color: look.handle, pos: [0, 0.0, 0], shade: 0.1 });
-  s.ball(0.11, { color: C.steel, pos: [0, -0.21, 0], scale: [1, 0.6, 1] }); // pommeau
-  for (const y of [-0.1, 0.03, 0.15]) s.box(0.1, 0.02, 0.02, { color: C.steel, pos: [0, y, 0], shade: 0 });
-  s.rbox(0.13, 0.055, 0.075, 0.022, { color: C.steel, pos: [0.005, 0.23, 0] }); // mitre
-  const pts = BLADE_SHAPES[look.shape] ?? BLADE_SHAPES[0];
-  s.extrude(pts, 0.034, { color: look.blade, top: shadeHex(look.blade, 1.12), shade: 0.12 });
-  // Biseau du tranchant : il suit le contour, de la garde à la pointe.
-  const bevel = shadeHex(look.blade, 1.3);
-  for (let i = 1; i < pts.length - 1; i++) {
-    const [x0, y0] = pts[i];
-    const [x1, y1] = pts[i + 1];
-    const k0 = 0.055;
-    const k1 = i + 1 === pts.length - 1 ? 0.012 : 0.055;
-    s.extrude([[x0 - k0, y0], [x0, y0], [x1, y1], [x1 - k1 * 0.6, y1 - k1 * 0.6]], 0.04, { color: bevel, shade: 0 });
-  }
-  return s;
-}
+// Les pièces sont modelées dans wardrobe*.ts ; ici, seulement le squelette.
 
 /** Tête légèrement agrandie : le visage se lit à la distance de jeu. */
-const HEAD_SCALE = 1.16;
+const HEAD_SCALE = 1.19;
+
+/** Centre et rayon de dégagement de la tête, dans le repère du torse. */
+const HEAD_Y = 1.22;
+const HEAD_R = 0.25;
 
 // --- Gaspard -----------------------------------------------------------------
 
@@ -428,15 +288,20 @@ export class Hero {
   private elR: TransformNode;
   private elL: TransformNode;
   private grip: TransformNode;
+  private handR: TransformNode;
+  private handL: TransformNode;
+  private apronR: TransformNode;
+  private apronL: TransformNode;
   private qR = new Quaternion();
   private qL = new Quaternion();
   private qFK = new Quaternion();
+  private qHandR = new Quaternion();
+  private qHandL = new Quaternion();
+  private qGrip = new Quaternion();
   private look: HeroLook = { ...DEFAULT_LOOK };
-  private torsoMesh!: Mesh;
-  private headMesh!: Mesh;
-  private knifeMesh!: Mesh;
-  /** Lame : même couleurs par sommet, avec un reflet. */
-  private knifeMat: StandardMaterial;
+  /** Un maillage par partie du corps, reconstruit quand l'apparence change. */
+  private meshes = new Map<Part, Mesh>();
+  private joints!: Record<Part, TransformNode>;
   private shadow: Shadow;
 
   private t = 0;
@@ -464,10 +329,7 @@ export class Hero {
   private walkPhase = 0;
 
   constructor(private scene: Scene) {
-    this.mat = vertexColorMaterial(scene, 'heroMat');
-    this.knifeMat = vertexColorMaterial(scene, 'knifeMat');
-    this.knifeMat.specularColor = new Color3(0.55, 0.57, 0.6);
-    this.knifeMat.specularPower = 40;
+    this.mat = materiauHeros(scene, 'heroMat');
     this.shadow = new Shadow(scene, 1.05);
     const s = scene;
     this.root = new TransformNode('gaspard', s);
@@ -477,6 +339,9 @@ export class Hero {
     this.legL = this.node('legL', this.hips, 0, 0, 0.14);
     this.kneeR = this.node('kneeR', this.legR, 0, -0.47, 0);
     this.kneeL = this.node('kneeL', this.legL, 0, -0.47, 0);
+    // Le tablier pend à la hanche, au même pivot que les cuisses.
+    this.apronR = this.node('apronR', this.hips, 0, 0, -0.14);
+    this.apronL = this.node('apronL', this.hips, 0, 0, 0.14);
     this.torso = this.node('torso', this.hips, 0, 0, 0);
     this.head = this.node('head', this.torso, 0.01, 0.86, 0);
     this.shR = this.node('shR', this.torso, 0, 0.74, -0.36);
@@ -484,21 +349,16 @@ export class Hero {
     this.elR = this.node('elR', this.shR, 0, -0.29, 0);
     this.elL = this.node('elL', this.shL, 0, -0.29, 0);
     this.grip = this.node('grip', this.torso, 0, 0, 0);
+    // Les mains sont au bout des avant-bras, mais orientées d'après ce qu'elles tiennent.
+    this.handR = this.node('handR', this.elR, 0, -0.34, 0);
+    this.handL = this.node('handL', this.elL, 0, -0.34, 0);
 
-    this.attach(buildThigh(), this.legR);
-    this.attach(buildThigh(), this.legL);
-    this.attach(buildShin(), this.kneeR);
-    this.attach(buildShin(), this.kneeL);
-    this.torsoMesh = this.attach(buildTorso(this.look), this.torso);
-    this.headMesh = this.attach(buildHead(this.look), this.head);
-    this.headMesh.scaling.setAll(HEAD_SCALE);
-    this.attach(buildUpperArm(), this.shR);
-    this.attach(buildUpperArm(), this.shL);
-    this.attach(buildForearm(true, -1), this.elR);
-    this.attach(buildForearm(false, 1), this.elL);
-    this.knifeMesh = this.attach(buildKnife(this.look), this.grip);
-    this.knifeMesh.material = this.knifeMat;
-    this.knifeMesh.position.y = -0.08; // la main droite tient le haut du manche
+    this.joints = {
+      thighR: this.legR, thighL: this.legL, apronR: this.apronR, apronL: this.apronL, shinR: this.kneeR, shinL: this.kneeL,
+      torso: this.torso, head: this.head, armR: this.shR, armL: this.shL,
+      foreR: this.elR, foreL: this.elL, handR: this.handR, handL: this.handL, knife: this.grip,
+    };
+    this.dress();
   }
 
   private node(name: string, parent: TransformNode, x: number, y: number, z: number): TransformNode {
@@ -508,26 +368,37 @@ export class Hero {
     return n;
   }
 
-  private attach(shape: Shape, parent: TransformNode): Mesh {
-    const m = shape.mesh(`${parent.name}Mesh`, this.scene, this.mat);
-    m.parent = parent;
-    return m;
+  /** (Re)construit tous les maillages selon `look`, en libérant les précédents. */
+  private dress(): void {
+    for (const part of Object.keys(this.joints) as Part[]) {
+      this.meshes.get(part)?.dispose();
+      this.meshes.delete(part);
+      const parent = this.joints[part];
+      const shape = BUILDERS[part](this.look);
+      // Sans tablier ni pan de manteau, rien à dessiner.
+      if (shape.empty) continue;
+      const m = preparer(shape.mesh(`${part}Mesh`, this.scene, this.mat));
+      m.parent = parent;
+      if (part === 'head') m.scaling.setAll(HEAD_SCALE);
+      if (part === 'knife') m.position.y = -0.08; // la main droite tient le haut du manche
+      this.meshes.set(part, m);
+    }
   }
 
-  /** Change l'apparence (équipement) : reconstruit torse, tête et couteau. */
+  /** Change l'apparence (équipement ou Vestiaire). */
   setLook(look: HeroLook): void {
-    const same = JSON.stringify(look) === JSON.stringify(this.look);
-    if (same) return;
+    if (JSON.stringify(look) === JSON.stringify(this.look)) return;
     this.look = { ...look };
-    this.torsoMesh.dispose();
-    this.headMesh.dispose();
-    this.knifeMesh.dispose();
-    this.torsoMesh = this.attach(buildTorso(this.look), this.torso);
-    this.headMesh = this.attach(buildHead(this.look), this.head);
-    this.headMesh.scaling.setAll(HEAD_SCALE);
-    this.knifeMesh = this.attach(buildKnife(this.look), this.grip);
-    this.knifeMesh.material = this.knifeMat;
-    this.knifeMesh.position.y = -0.08;
+    this.dress();
+  }
+
+  /** Point visé par l'aperçu : milieu de la tête, du buste ou de la lame (monde). */
+  anchor(part: 'head' | 'torso' | 'knife'): Vector3 {
+    const m = this.meshes.get(part)!;
+    // Tête : hauteur fixe au-dessus du cou, pour qu'une toque ne décale pas le cadre.
+    if (part === 'head') return Vector3.TransformCoordinates(new Vector3(0, 0.37, 0), m.computeWorldMatrix(true));
+    m.computeWorldMatrix(true);
+    return m.getBoundingInfo().boundingBox.centerWorld.clone();
   }
 
   get busy(): boolean {
@@ -680,7 +551,6 @@ export class Hero {
       this.flash = Math.max(0, this.flash - dt * 6);
     }
     this.mat.emissiveColor.set(this.flash * 0.8, this.flash * 0.5, this.flash * 0.45);
-    this.knifeMat.emissiveColor.copyFrom(this.mat.emissiveColor);
 
     this.body.computeWorldMatrix(true);
     const at = this.body.getAbsolutePosition();
@@ -699,12 +569,16 @@ export class Hero {
     this.legR.rotation.set(0.05, 0, p.hipR);
     this.kneeL.rotation.z = p.kneeL;
     this.kneeR.rotation.z = p.kneeR;
+    this.apronL.rotation.set(-0.05, 0, Math.max(0, p.hipL));
+    this.apronR.rotation.set(0.05, 0, Math.max(0, p.hipR));
     this.shR.position.y = 0.74 + p.shrug * 0.07;
     this.shL.position.y = 0.74 + p.shrug * 0.07;
 
     // Couteau : position et orientation de la poignée (espace du torse).
     this.grip.position.set(p.gx, p.gy, p.gz);
-    this.grip.rotation.set(p.gRx, p.gRy, p.gRz);
+    Quaternion.FromEulerAnglesToRef(p.gRx, p.gRy, p.gRz, this.qGrip);
+    this.clearHead(p);
+    this.grip.rotationQuaternion = this.qGrip;
     this.grip.computeWorldMatrix(true);
 
     // Bras droit : la main suit toujours le haut du manche.
@@ -733,5 +607,58 @@ export class Hero {
       this.shL.rotationQuaternion = this.qL;
       this.elL.rotation.z = p.lElb;
     }
+
+    // Poignets : les poings se ferment autour du manche.
+    const manche = new Vector3(0, 1, 0).applyRotationQuaternion(this.qGrip);
+    this.orientHand(this.handR, this.qHandR, this.shR, this.elR, manche, 1);
+    this.orientHand(this.handL, this.qHandL, this.shL, this.elL, manche, Math.min(1, Math.max(0, p.two)));
+  }
+
+  /**
+   * Quand la lame ou les mains passeraient dans la tête (armés au-dessus du crâne),
+   * on écarte un peu la poignée côté caméra et on incline la lame. L'effet est
+   * continu : pas de saut entre deux images, et les deux mains restent sur le manche.
+   */
+  private clearHead(p: Pose<K>): void {
+    const axe = new Vector3(0, 1, 0).applyRotationQuaternion(this.qGrip);
+    let need = 0;
+    let along = 0.5;
+    for (let i = 0; i <= 14; i++) {
+      // Du bas du manche à la pointe (repère de la poignée).
+      const t = -0.15 + i * 0.11;
+      const x = p.gx + axe.x * t;
+      const y = p.gy + axe.y * t;
+      const z = p.gz + axe.z * t;
+      const d = Math.hypot(x - 0.02, (y - HEAD_Y) * 0.85);
+      // Au-delà de l'oreille opposée, la lame est passée de l'autre côté : on laisse.
+      const n = smooth01((HEAD_R - d) / 0.12) * Math.max(0, z + HEAD_R) * smooth01((0.34 - z) / 0.2);
+      if (n > need) {
+        need = n;
+        along = Math.max(0.35, t);
+      }
+    }
+    if (need <= 0) return;
+    const shift = Math.min(0.1, need);
+    this.grip.position.z -= shift;
+    const tilt = Math.min(0.42, (need - shift) / along);
+    Quaternion.RotationAxis(new Vector3(1, 0, 0), -tilt * Math.sign(axe.y || 1)).multiplyToRef(this.qGrip, this.qGrip);
+  }
+
+  /**
+   * Oriente une main : son axe de prise suit le manche (`tenue` = 1) ou reste celui
+   * d'un poing libre, pouce devant (0). Le poignet arrive toujours de l'avant-bras.
+   */
+  private orientHand(hand: TransformNode, q: Quaternion, sh: TransformNode, el: TransformNode, manche: Vector3, tenue: number): void {
+    const bras = sh.rotationQuaternion!.multiply(Quaternion.RotationAxis(new Vector3(0, 0, 1), el.rotation.z));
+    const axe = manche.applyRotationQuaternion(Quaternion.Inverse(bras));
+    Vector3.LerpToRef(new Vector3(1, 0, 0), axe, tenue, axe);
+    if (axe.lengthSquared() < 1e-4) axe.set(1, 0, 0);
+    axe.normalize();
+    // Direction de l'avant-bras, ramenée à angle droit du manche.
+    const x = new Vector3(0, -1, 0).addInPlace(axe.scale(axe.y));
+    if (x.lengthSquared() < 1e-4) x.set(1, 0, 0).subtractInPlace(axe.scale(axe.x));
+    x.normalize();
+    Quaternion.RotationQuaternionFromAxisToRef(x, axe, Vector3.Cross(x, axe), q);
+    hand.rotationQuaternion = q;
   }
 }

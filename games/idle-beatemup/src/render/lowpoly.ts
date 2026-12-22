@@ -245,9 +245,92 @@ export class Shape {
     return this;
   }
 
+  /**
+   * Repasse sur chaque sommet : position, normale et couleur [r, g, b, a] modifiable
+   * (éclairage peint du décor, voir decor-lumiere.ts).
+   */
+  peindre(f: (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: number[]) => void): this {
+    const c = [0, 0, 0, 0];
+    for (const p of this.parts) {
+      let n = p.normals;
+      if (!n) {
+        n = [];
+        VertexData.ComputeNormals(p.positions, p.indices, n);
+      }
+      for (let i = 0; i < p.positions.length / 3; i++) {
+        for (let k = 0; k < 4; k++) c[k] = p.colors[i * 4 + k];
+        f(p.positions[i * 3], p.positions[i * 3 + 1], p.positions[i * 3 + 2], n[i * 3], n[i * 3 + 1], n[i * 3 + 2], c);
+        for (let k = 0; k < 4; k++) p.colors[i * 4 + k] = c[k];
+      }
+    }
+    return this;
+  }
+
   /** Ajoute les pièces d'une autre forme (ex. parties lumineuses, après `bake`). */
   append(other: Shape): this {
     for (const p of other.parts) this.parts.push(p);
+    return this;
+  }
+
+  /**
+   * Pièce déjà sculptée : positions, couleurs RVBA et normales par sommet, posées
+   * telles quelles (sert au héros, voir hero-forme.ts).
+   */
+  brut(positions: number[], indices: number[], colors: number[], normals: number[]): this {
+    this.parts.push({ positions, indices, colors, normals });
+    return this;
+  }
+
+  /** Nombre de pièces empilées : repère pour `lustrer`. */
+  get taille(): number {
+    return this.parts.length;
+  }
+
+  /**
+   * Note le lustre (0 = mat, 1 = très brillant) des pièces empilées depuis `depuis`
+   * dans l'alpha des couleurs, que lit le matériau du héros. Les pièces à facettes
+   * sont d'abord dépliées pour que `mesh` ne perde pas cette valeur.
+   */
+  lustrer(v: number, depuis = 0): this {
+    for (const p of this.parts.slice(depuis)) {
+      if (!p.normals) {
+        const pos: number[] = [];
+        const col: number[] = [];
+        const idx: number[] = [];
+        for (const i of p.indices) {
+          pos.push(p.positions[i * 3], p.positions[i * 3 + 1], p.positions[i * 3 + 2]);
+          col.push(p.colors[i * 4], p.colors[i * 4 + 1], p.colors[i * 4 + 2], 1);
+          idx.push(idx.length);
+        }
+        const nor: number[] = [];
+        VertexData.ComputeNormals(pos, idx, nor);
+        p.positions = pos;
+        p.colors = col;
+        p.indices = idx;
+        p.normals = nor;
+      }
+      for (let i = 3; i < p.colors.length; i += 4) p.colors[i] = 1 - v;
+    }
+    return this;
+  }
+
+  /** Donne un lustre à la pièce `i` seulement si elle est encore mate. */
+  adoucir(v: number, i: number): this {
+    const p = this.parts[i];
+    if (p && p.colors[3] === 1) {
+      const rest = this.parts.splice(i + 1);
+      this.lustrer(v, i);
+      this.parts.push(...rest);
+    }
+    return this;
+  }
+
+  /** Ajoute une forme mise à l'échelle `k` puis placée en `pos` (un seul maillage). */
+  greffer(other: Shape, pos: V3, k = 1): this {
+    for (const p of other.parts) {
+      const positions = p.positions.map((v, i) => v * k + pos[i % 3]);
+      this.parts.push({ ...p, positions });
+    }
     return this;
   }
 

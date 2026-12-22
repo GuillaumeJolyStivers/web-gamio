@@ -123,7 +123,7 @@ export function affixText(a: Affix): string {
     case 'critMul':
       return `+×${a.v.toFixed(2)}`;
     case 'regen':
-      return `+${(a.v * 100).toFixed(2)} %/s`;
+      return `+${(a.v * 100).toFixed(2)} % des PV/s`;
     case 'reduc':
       return `−${(a.v * 100).toFixed(1)} % de dégâts`;
     default:
@@ -219,7 +219,8 @@ export function applyGear(base: HeroStats, t: GearTotals): HeroStats {
     rate: base.rate * (1 + t.rate),
     crit: Math.min(0.75, base.crit + t.crit),
     critMul: base.critMul + t.critMul,
-    regen: base.regen + t.regen,
+    regen: base.regen,
+    regenPct: (base.regenPct ?? 0) + t.regen,
     reduc: t.reduc,
   };
 }
@@ -227,7 +228,7 @@ export function applyGear(base: HeroStats, t: GearTotals): HeroStats {
 /** Puissance globale (comparaison d'objets) : dégâts × √(survie) × pièces^0,3. */
 export function power(st: HeroStats, coinMul: number): number {
   const dps = st.atk * st.rate * (1 + st.crit * (st.critMul - 1));
-  const ehp = st.maxHp / (1 - (st.reduc ?? 0)) * (1 + st.regen * 30);
+  const ehp = st.maxHp / (1 - (st.reduc ?? 0)) * (1 + 30 * (st.regen / st.maxHp + (st.regenPct ?? 0)));
   return dps * Math.sqrt(ehp) * coinMul ** 0.3;
 }
 

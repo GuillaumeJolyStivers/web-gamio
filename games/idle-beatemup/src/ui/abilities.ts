@@ -57,7 +57,7 @@ export class AbilityBar {
         'aria-label',
         locked ? `${def.name} : verrouillé (${def.lockLabel})` : cd > 0 ? `${def.name} : recharge ${label} s` : def.name,
       );
-      el.title = `${def.name} : ${def.desc} Recharge ${def.cooldown} s.`;
+      el.title = `${def.name} : ${this.abilities.describe(def)} Recharge ${def.cooldown} s.`;
       // Trait d'union insécable : « Stage 1-3 » ne se coupe qu'entre les deux mots.
       b.time.textContent = label.replace('-', '\u2011');
     }

@@ -11,12 +11,18 @@ import { AFFIX_LABEL, KNIVES, RARITY, SLOTS, type Affix, type GearSlot, type Ite
 import { NODE_BY_ID, type NodeId, type Tree } from '../game/prestige';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { STEP_IDS, type GuideState } from '../game/guide';
+import {
+  CAIDS_REGION1, CAIDS_REGION2, COSMETICS, COSMETIC_BY_ID, DEFAULT_ATTITUDES, sanitizeAttitudes, sanitizeChoice, unlocked,
+} from '../content/cosmetics';
+import { BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultProfile, progressOf, rememberLooks, snapshot, type Build, type HeroProfile, type Profiles } from '../game/profile';
+import { TALENT_BY_ID, pointsFor, validTalents, type TalentId } from '../game/talents';
+import { TONE_IDS } from '../game/lines';
 
 export const SLUG = 'idle-beatemup';
 export const KEY_SAVE = `web-gamio:${SLUG}:save`;
 export const KEY_BEST = `web-gamio:${SLUG}:best`;
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface SaveData {
   v: number;
@@ -59,6 +65,11 @@ export interface SaveData {
   volMusic: number;
   /** Prise en main progressive (depuis la v3). */
   guide: GuideState;
+  /** Vestiaire (depuis la v4) : fiche de chaque héros, looks trouvés, caïds battus, nouveautés déjà vues. */
+  heroes: Profiles;
+  looks: string[];
+  caids: string[];
+  seen: string[];
   /** Horodatage de la dernière sauvegarde (ms), pour les gains hors ligne. */
   lastSeen: number;
 }
@@ -68,7 +79,8 @@ export function defaultSave(): SaveData {
     v: SAVE_VERSION, bestStage: 0, prestiges: 0, stage: 1, autoAdvance: true, coins: 0, levels: emptyLevels(), coinRate: 0, killRate: 0,
     totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN],
     slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true,
-    speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false }, lastSeen: Date.now(),
+    speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false },
+    heroes: { gaspard: defaultProfile() }, looks: [], caids: [], seen: [], lastSeen: Date.now(),
   };
 }
 
@@ -229,17 +241,19 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   const tree = obj(d.tree, 'tree');
   for (const id of Object.keys(NODE_BY_ID) as NodeId[]) if (tree[id] !== undefined) out.tree[id] = int(tree[id], 0, `tree.${id}`, 0, NODE_BY_ID[id].max);
 
-  out.rules = list(d.rules, 'rules').slice(0, 8).map((value) => {
-    if (value === null) return null;
-    const r = obj(value, 'rules');
-    const act = obj(r.act, 'rules.act');
-    const cond = CONDITIONS.find((c) => c.id === r.cond)?.id;
-    if (cond && act.kind === 'move' && ALL_MOVES.includes(act.move as AttackMove)) return { cond, act: { kind: 'move', move: act.move as AttackMove } };
-    const role = TARGET_ROLES.find((t) => t.role === act.role)?.role;
-    if (cond && act.kind === 'target' && role) return { cond, act: { kind: 'target', role } };
-    bad('rules');
-    return null;
-  });
+  const rules = (value: unknown, what: string): (Rule | null)[] =>
+    list(value, what).slice(0, 8).map((raw) => {
+      if (raw === null) return null;
+      const r = obj(raw, what);
+      const act = obj(r.act, `${what}.act`);
+      const cond = CONDITIONS.find((c) => c.id === r.cond)?.id;
+      if (cond && act.kind === 'move' && ALL_MOVES.includes(act.move as AttackMove)) return { cond, act: { kind: 'move', move: act.move as AttackMove } };
+      const role = TARGET_ROLES.find((t) => t.role === act.role)?.role;
+      if (cond && act.kind === 'target' && role) return { cond, act: { kind: 'target', role } };
+      bad(what);
+      return null;
+    });
+  out.rules = rules(d.rules, 'rules');
 
   out.muted = bool(d.muted, true, 'muted');
   out.speed = d.speed === 2 ? 2 : 1;
@@ -255,6 +269,89 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   }
   out.lastSeen = num(d.lastSeen, base.lastSeen, 'lastSeen', 0, base.lastSeen);
 
+  // --- Vestiaire (v4) -----------------------------------------------------------
+  /** Liste d'identifiants connus ; en import, un intrus fait tout refuser. */
+  const ids4 = (value: unknown, what: string, known: (x: string) => boolean): string[] => {
+    const raw = value === undefined ? [] : Array.isArray(value) && value.length <= 500 ? value : (bad(what), []);
+    const ok = raw.filter((x): x is string => typeof x === 'string' && known(x));
+    if (ok.length !== raw.length) bad(what);
+    return [...new Set(ok)];
+  };
+  const caidIds = [...CAIDS_REGION1, ...CAIDS_REGION2];
+  out.caids = ids4(d.caids, 'caids', (x) => caidIds.includes(x));
+  out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier):\d{1,2}|rarete:[0-4]|couleur:#[0-9a-f]{6})$/.test(x));
+  for (const it of out.items) rememberLooks(out, it);
+  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
+
+  const budget = pointsFor(caidsBeaten(out), out.moves, out.mastery, []).total;
+  const talents = (value: unknown, what: string): TalentId[] => {
+    const known = ids4(value, what, (x) => Object.hasOwn(TALENT_BY_ID, x)) as TalentId[];
+    // Hors budget ou sans prérequis : on ne garde que ce qui tient.
+    const ok = validTalents(known, budget);
+    if (ok.length !== known.length) bad(what);
+    return ok;
+  };
+  const build = (value: unknown, i: number): Build | null => {
+    if (value === null || value === undefined) return null;
+    const b = obj(value, 'builds');
+    if (!isObj(value)) return null;
+    const equippedRefs: Build['equipped'] = {};
+    const eq = obj(b.equipped, 'builds.equipped');
+    for (const sl of SLOTS) {
+      if (eq[sl] === undefined) continue;
+      const ref = obj(eq[sl], 'builds.equipped');
+      const id = int(ref.id, -1, 'builds.equipped.id', -1);
+      if (id < 0) bad('builds.equipped');
+      else equippedRefs[sl] = { id, name: text(ref.name, 'builds.equipped.name') };
+    }
+    const moves = list(b.chain, 'builds.chain').slice(0, MAX_SLOTS);
+    const chainOk = moves.filter((m): m is AttackMove => ALL_MOVES.includes(m as AttackMove));
+    if (chainOk.length !== moves.length) bad('builds.chain');
+    return {
+      name: text(b.name, 'builds.name').trim().slice(0, BUILD_NAME_MAX) || `Build ${i + 1}`,
+      chain: [...new Set(chainOk)],
+      equipped: equippedRefs,
+      rules: rules(b.rules, 'builds.rules'),
+      talents: talents(b.talents, 'builds.talents'),
+    };
+  };
+  const profile = (value: unknown): HeroProfile => {
+    const h = obj(value, 'heroes');
+    const p = defaultProfile();
+    p.talents = talents(h.talents, 'talents');
+    const builds = list(h.builds, 'builds');
+    p.builds = Array.from({ length: BUILD_SLOTS }, (_, i) => build(builds[i], i));
+    // Apparence et attitudes : identifiants connus seulement (content/cosmetics).
+    const look = obj(h.look, 'look');
+    p.look = sanitizeChoice(look);
+    if (Object.keys(p.look).length !== Object.keys(look).length) bad('look');
+    const attitudes = obj(h.attitudes, 'attitudes');
+    p.attitudes = sanitizeAttitudes(attitudes);
+    for (const [k, v] of Object.entries(attitudes)) if (p.attitudes[k as keyof typeof p.attitudes] !== v) bad('attitudes');
+    if (h.tone !== undefined) {
+      const tone = TONE_IDS.find((t) => t === h.tone);
+      if (tone) p.tone = tone;
+      else bad('tone');
+    }
+    if (h.bar !== undefined) {
+      if (BARS.some((b) => b.id === `barre:${String(h.bar)}`)) p.bar = String(h.bar);
+      else bad('bar');
+    }
+    return p;
+  };
+  const heroes = obj(d.heroes, 'heroes');
+  out.heroes = { gaspard: profile(heroes.gaspard) };
+
+  dropLocked(out);
+
+  // v1, v2, v3 → v4 : la partie en cours devient « Gaspard, build 1 », et rien de ce qui
+  // est déjà débloqué n'est signalé comme nouveau.
+  if (version < 4) {
+    out.heroes.gaspard.builds[0] = snapshot(out, 'Build 1');
+    const progress = progressOf(out);
+    out.seen = [...COSMETICS, ...BARS].filter((c) => unlocked(c, progress)).map((c) => c.id);
+  }
+
   // v1 → v2 : les caïds déjà vaincus et les KO déjà faits donnent leurs fiches.
   if (version < 2) {
     const earned = [
@@ -264,6 +361,26 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     out.sheets = cleanMoves([...out.sheets, ...earned]);
   }
   return out;
+}
+
+/** Retire du look, des attitudes et de la barre ce qui n'est pas (ou pas encore) débloqué. */
+function dropLocked(save: SaveData): void {
+  const progress = progressOf(save);
+  const open = (id: string) => {
+    const c = COSMETIC_BY_ID[id] ?? BARS.find((b) => b.id === id);
+    return !!c && unlocked(c, progress);
+  };
+  for (const h of Object.values(save.heroes)) {
+    if (!h) continue;
+    for (const [field, value] of Object.entries(h.look) as [keyof typeof h.look, string][]) {
+      // Couleurs de cheveux libres (#rrggbb) ; les teintes et métaux sont des pièces.
+      if (value.startsWith('#')) continue;
+      const id = value.includes(':') ? value : `${field}:${value}`;
+      if (!open(id)) delete h.look[field];
+    }
+    for (const k of ['victoire', 'provocation', 'repos'] as const) if (!open(h.attitudes[k])) h.attitudes[k] = DEFAULT_ATTITUDES[k];
+    if (!open(`barre:${h.bar}`)) h.bar = defaultProfile().bar;
+  }
 }
 
 // --- Écriture -----------------------------------------------------------------

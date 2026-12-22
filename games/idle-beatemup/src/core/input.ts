@@ -39,6 +39,8 @@ export class Input {
   private prevPad = new Map<number, boolean>();
   private axisHeld: Action | null = null;
   private axisRepeat = 0;
+  /** Stick droit (-1 à 1), relevé par `pollGamepads` : il fait tourner l'aperçu du Vestiaire. */
+  readonly stick = { x: 0, y: 0 };
 
   constructor() {
     window.addEventListener('keydown', (e) => {
@@ -62,6 +64,8 @@ export class Input {
   private keyAction(e: KeyboardEvent): Action | null {
     // Saisie d'une sauvegarde : le champ garde ses touches, Échap ferme la pause.
     if (e.target instanceof HTMLTextAreaElement && e.key !== 'Escape') return null;
+    // Nom d'un build : de même, mais haut et bas permettent de sortir du champ.
+    if (e.target instanceof HTMLInputElement && e.target.type === 'text' && !['Escape', 'ArrowUp', 'ArrowDown'].includes(e.key)) return null;
     if (e.repeat && (e.key === 'Escape' || e.key === 'p' || e.key === 'P')) return null;
     switch (e.key) {
       case 'Escape':
@@ -94,6 +98,7 @@ export class Input {
   pollGamepads(dt: number): void {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let axis: Action | null = null;
+    this.stick.x = this.stick.y = 0;
     for (const pad of pads) {
       if (!pad) continue;
       for (const [idx, action] of Object.entries(PAD_BUTTONS)) {
@@ -103,6 +108,9 @@ export class Input {
         if (pressed && !this.prevPad.get(key)) this.emit(action);
         this.prevPad.set(key, pressed);
       }
+      const dead = (v: number) => (Math.abs(v) > 0.25 ? v : 0);
+      this.stick.x += dead(pad.axes[2] ?? 0);
+      this.stick.y += dead(pad.axes[3] ?? 0);
       const x = pad.axes[0] ?? 0;
       const y = pad.axes[1] ?? 0;
       if (y < -0.6) axis = 'up';
@@ -127,7 +135,7 @@ export class Input {
 
 /** Déplace le focus parmi les boutons visibles d'un conteneur (clavier / manette). */
 export function moveFocus(container: HTMLElement, dir: 1 | -1): void {
-  const items = Array.from(container.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([type=file]), textarea, a[href]')).filter(
+  const items = Array.from(container.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([type=file]), textarea, a[href], [tabindex="0"]')).filter(
     (el) => el.offsetParent !== null,
   );
   if (!items.length) return;

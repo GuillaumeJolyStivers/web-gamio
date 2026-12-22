@@ -6,11 +6,12 @@
 // coup (ou un emplacement, pour échanger) sur un emplacement. Souris, doigt,
 // clavier et manette (tout est bouton).
 
-import { ALL_MOVES, MOVES, RECIPES, RECIPE_BY_MOVE, SLOT_COSTS, MAX_SLOTS, TAGS, synergyFor, type AttackMove, type MoveTag, type Recipe } from '../game/moves';
+import { ALL_MOVES, MOVES, RECIPES, RECIPE_BY_MOVE, SLOT_COSTS, MAX_SLOTS, TAGS, ULT_GAP, VARIETY_BONUS, varietyMul, synergyFor, type AttackMove, type MoveTag, type Recipe } from '../game/moves';
 import { ING_COLOR, ING_NAME, ING_TYPES, type IngType, type Larder } from '../game/ingredients';
 import { MAX_LEVEL, PERK_LEVELS, lessonCost, masteryOf, perkLabels, type MasteryXp } from '../game/mastery';
 import { canAfford, placeMove, sheetHint } from '../game/collection';
 import { fmt } from '../game/economy';
+import { recommendChain, type Fighter } from '../game/recommend';
 import { CONDITIONS, TARGET_ROLES, decodeAct, defaultRule, encodeAct, type CondId, type Rule } from '../game/rules';
 
 export interface ComboState {
@@ -23,6 +24,8 @@ export interface ComboState {
   coins: number;
   rules: (Rule | null)[];
   ruleSlots: number;
+  /** Critique et talents actuels, pour le combo recommandé. */
+  crit: Fighter;
 }
 
 export interface ComboHooks {
@@ -47,6 +50,8 @@ export class ComboEditor {
   private view: View = 'chain';
   private filter: MoveTag | null = null;
   private note = '';
+  /** Chaîne d'avant le combo recommandé (pour l'annuler), et celle qu'il a posée. */
+  private undo: { from: AttackMove[]; to: string } | null = null;
   private sig = '';
   private drag: { src: DragSrc; ghost: HTMLElement | null; x0: number; y0: number; id: number } | null = null;
   private pressing = false;
@@ -152,7 +157,7 @@ export class ComboEditor {
       }
       out.push(
         `<li><button type="button" class="slot${sel}" data-slot="${i}" data-drag="slot" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
-          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}</span></button></li>`,
+          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}${MOVES[m].ultimate ? ` · <em class="ult-note">ultime : prêt tous les ${ULT_GAP} autres coups</em>` : ''}</span></button></li>`,
       );
       const next = st.chain[(i + 1) % st.chain.length];
       const syn = next === m ? null : synergyFor(m, next);
@@ -170,8 +175,16 @@ export class ComboEditor {
       );
     }
     out.push('</ol>');
+    const bonus = Math.round((varietyMul(st.chain.length) - 1) * 100);
+    out.push(
+      `<p class="variety">Variété : <b>+${bonus} %</b> de dégâts <small>(+${Math.round(VARIETY_BONUS * 100)} % par coup au-delà du troisième)</small></p>`,
+    );
     const hint = this.note || (this.selected === null ? 'Touche un emplacement, puis un coup. Ou glisse un coup sur un emplacement.' : `Emplacement ${this.selected + 1} : choisis un coup.`);
-    out.push(`<p class="cp-hint">${hint}</p>`);
+    out.push(
+      `<div class="reco"><button type="button" class="ibtn" data-reco data-key="reco" title="Compose la meilleure chaîne avec les coups connus">★ Combo recommandé</button>` +
+        (this.undo?.to === st.chain.join() ? '<button type="button" class="ibtn" data-reco-undo data-key="reco-undo">↶ Annuler</button>' : '') +
+        `</div><p class="cp-hint" role="status">${hint}</p>`,
+    );
     return out.join('');
   }
 
@@ -312,6 +325,20 @@ export class ComboEditor {
         // Enchaîne sur l'emplacement suivant : on compose vite au clavier ou au doigt.
         this.selected = this.selected === null ? null : (Math.min(i, st.chain.length) + 1) % st.slots;
       }
+    } else if (d.reco !== undefined) {
+      const r = recommendChain(st.moves, st.slots, st.mastery, st.crit, st.chain);
+      this.selected = null;
+      if (r.chain.join() === st.chain.join()) {
+        this.note = 'Ta chaîne est déjà la meilleure avec ces coups. Gaspard n’a rien à redire. C’est rare.';
+      } else {
+        this.undo = { from: [...st.chain], to: r.chain.join() };
+        this.hooks.setChain(r.chain);
+        this.note = `${r.synergies} synergie${r.synergies > 1 ? 's' : ''}, environ +${Math.max(1, Math.round(r.gain * 100))} % de dégâts.${r.chain.length < Math.min(st.slots, st.moves.length) ? ` Volontairement ${r.chain.length} coups : les plus forts reviennent plus souvent.` : ''} « C’est ce que je disais depuis le début. »`;
+      }
+    } else if (d.recoUndo !== undefined) {
+      if (this.undo) this.hooks.setChain(this.undo.from);
+      this.undo = null;
+      this.note = 'Chaîne précédente remise en place.';
     } else if (d.lesson) {
       this.hooks.lesson(d.lesson as AttackMove);
     } else if (d.cook) {
