@@ -6,11 +6,11 @@
 import * as THREE from 'three';
 import type { CiteKit } from './enemyModels';
 
-export const HOSTS_V2 = new Set<string>(['surgeon', 'choir', 'governor', 'twins', 'matrone', 'firsthost']);
+export const HOSTS_V2 = new Set<string>(['surgeon', 'choir', 'governor', 'twins', 'matrone', 'firsthost', 'macon', 'ecoute', 'ilunga']);
 
 export function buildHost(model: string, k: CiteKit): boolean {
   if (!HOSTS_V2.has(model)) return false;
-  ({ surgeon, choir, governor, twins, matrone, firsthost } as Record<string, (k: CiteKit) => void>)[model](k);
+  ({ surgeon, choir, governor, twins, matrone, firsthost, macon, ecoute, ilunga } as Record<string, (k: CiteKit) => void>)[model](k);
   return true;
 }
 
@@ -398,4 +398,187 @@ function firsthost(k: CiteKit) {
   }
   void cyl;
   k.muzzle.position.set(0, 3.2, 1.2);
+}
+
+// --- Cité ----------------------------------------------------------------------------------------------
+
+// Le Maître-Maçon — « il a muré la ville avec son peuple » : un maçon de pierre, trapu, qui porte sur son dos
+// la dernière dalle du mur (briques liées d'un mortier lumineux), sangles sur les épaules ; masque de pierre
+// aux yeux de braise, truelle géante d'où coule le mortier, marteau ; quelques blocs en orbite.
+function macon(k: CiteKit) {
+  const { mesh, box, sph, cyl, cone, blob, body, mat, dark, trim, glowMat, arms, legs, leg } = k;
+  const cloth = xm(k, 0xb99a52, { rough: 0.9 });
+  // jambes courtes et massives
+  for (const s of [-1, 1]) {
+    const l = leg(s * 0.9, 0, 1.9, 0.6, dark);
+    l.position.set(s * 0.9, 1.9, 0);
+    body.add(l);
+    legs.push(l);
+    body.add(mesh(box(1.2, 0.35, 1.7), mat, s * 0.9, 0.18, 0.2));
+  }
+  // torse, tablier doré, épaules
+  body.add(mesh(box(3.0, 2.3, 1.7), mat, 0, 3.0, 0));
+  body.add(mesh(box(1.8, 1.9, 0.12), cloth, 0, 2.5, 0.92));
+  body.add(mesh(box(2.8, 0.2, 0.2), trim, 0, 3.4, 0.9));
+  for (const s of [-1, 1]) body.add(mesh(blob(0.95, 70 + s), mat, s * 1.85, 4.2, 0));
+  // la dalle portée dans le dos : quatre rangs de briques, joints de mortier lumineux
+  const slab = new THREE.Group();
+  slab.position.set(0, 4.0, -1.35);
+  slab.rotation.x = -0.12;
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 3; c++) {
+      const off = r % 2 ? 0.55 : 0;
+      slab.add(mesh(box(1.0, 0.75, 0.55), (r + c) % 3 === 0 ? dark : mat, -1.1 + c * 1.1 + off - 0.27, -1.2 + r * 0.82, 0));
+    }
+  for (let r = 0; r < 5; r++) slab.add(mesh(box(3.5, 0.07, 0.6), glowMat, 0, -1.6 + r * 0.82, 0));
+  for (let c = 0; c < 4; c++) slab.add(mesh(box(0.07, 3.3, 0.6), glowMat, -1.65 + c * 1.1, 0, 0.02));
+  body.add(slab);
+  for (const s of [-1, 1]) body.add(mesh(box(0.22, 2.6, 0.12), trim, s * 0.9, 4.0, 0.2, 0.15, 0, 0));
+  // masque de pierre : crâne carré, arcade, yeux de braise, barbe de ciseau, diadème
+  body.add(mesh(box(1.0, 1.1, 1.0), mat, 0, 4.2, 0.95));
+  body.add(mesh(box(1.2, 0.25, 0.4), dark, 0, 4.45, 1.5));
+  for (let i = 0; i < 3; i++) body.add(mesh(cone(0.14, 0.7, 4), trim, (i - 1) * 0.28, 3.5, 1.4, Math.PI));
+  for (const s of [-1, 1]) body.add(mesh(box(0.34, 0.12, 0.08), glowMat, s * 0.28, 4.28, 1.48));
+  body.add(mesh(box(1.1, 0.2, 1.1), trim, 0, 4.85, 0.9));
+  // bras droit : marteau ; bras gauche : la truelle géante, d'où goutte le mortier (animés)
+  const ar = new THREE.Group();
+  ar.position.set(1.95, 4.1, 0.2);
+  ar.add(mesh(cyl(0.45, 0.5, 1.6, 6), mat, 0.1, -0.8, 0.1));
+  ar.add(mesh(cyl(0.12, 0.12, 3.0, 5), dark, 0.1, -0.9, 0.9));
+  ar.add(mesh(box(1.4, 0.9, 0.9), trim, 0.1, 0.8, 0.9));
+  body.add(ar);
+  arms.push(ar);
+  const al = new THREE.Group();
+  al.position.set(-1.95, 4.1, 0.2);
+  al.add(mesh(cyl(0.42, 0.46, 1.5, 6), mat, -0.1, -0.75, 0.2));
+  const blade = mesh(cone(1.0, 2.6, 4), trim, -0.1, -1.7, 1.9, Math.PI / 2 + 0.2);
+  blade.scale.set(1, 1, 0.16);
+  al.add(blade);
+  al.add(mesh(cyl(0.08, 0.08, 0.8, 5), dark, -0.1, -1.65, 0.7, Math.PI / 2));
+  for (let i = 0; i < 3; i++) al.add(mesh(sph(0.14 - i * 0.03, 5, 4), glowMat, -0.1, -2.05 - i * 0.35, 2.6));
+  body.add(al);
+  arms.push(al);
+  // quatre blocs en orbite (moins de bruit qu'avant)
+  const g = new THREE.Group();
+  g.position.y = 3.6;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    g.add(mesh(box(0.8, 0.55, 0.55), i % 2 ? mat : dark, Math.cos(a) * 3.4, Math.sin(i * 1.7) * 0.5, Math.sin(a) * 3.4, 0.4 * i, 0.5 * i, 0.2 * i));
+  }
+  k.yspin(g);
+  k.muzzle.position.set(0, 3.0, 1.6);
+}
+
+// L'Écoute — un serpent-Cortex enroulé autour du puits : un seul corps continu en hélice (lisible), des
+// anneaux lumineux le long du corps (les 64 impulsions qui montent), une tête en haut tournée vers le joueur
+// avec une collerette d'écoute ; au centre, le faisceau du signal et l'organe qui pulse (point faible).
+function ecoute(k: CiteKit) {
+  const { mesh, box, sph, cyl, cone, ico, blob, tor, body, mat, dark, trim, glowMat } = k;
+  const crystal = xm(k, 0xe9f3ff, { rough: 0.3, emissive: 0x7fb4e8, ei: 0.6 });
+  // margelle et lueur qui monte du fond
+  body.add(mesh(cyl(1.75, 1.95, 0.9, 12), mat, 0, 0.45, 0));
+  body.add(mesh(tor(1.55, 0.2), trim, 0, 0.92, 0, Math.PI / 2));
+  body.add(mesh(cyl(1.4, 1.4, 0.06, 12), glowMat, 0, 0.8, 0));
+  body.add(mesh(cyl(0.12, 0.25, 4.6, 6), glowMat, 0, 3.1, 0));
+  // le corps : hélice continue (2,4 tours), du sol à la tête
+  const pts: THREE.Vector3[] = [];
+  const N = 48;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const a = t * Math.PI * 2 * 2.4 + Math.PI;
+    const r = 2.2 - t * 0.7;
+    pts.push(V(Math.cos(a) * r, 0.9 + t * 5.2, Math.sin(a) * r));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  body.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.42, 7, false), mat));
+  // anneaux lumineux le long du corps
+  for (let i = 1; i < 16; i++) {
+    const t = i / 16;
+    const p = curve.getPointAt(t);
+    const tg = curve.getTangentAt(t);
+    const ring = mesh(tor(0.46 - t * 0.08, 0.06), i % 4 === 0 ? trim : glowMat, p.x, p.y, p.z);
+    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tg);
+    body.add(ring);
+  }
+  // la tête, en haut, tournée vers l'avant : crâne de cristal, collerette d'écoute, yeux
+  const end = pts[N];
+  const head = new THREE.Group();
+  head.position.set(end.x * 0.5, end.y + 0.4, end.z * 0.5 + 0.7);
+  head.add(mesh(blob(0.75, 281), crystal, 0, 0, 0));
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    head.add(mesh(cone(0.16, 1.1, 4), trim, Math.cos(a) * 0.9, Math.sin(a) * 0.9, -0.3, 0, 0, a - Math.PI / 2));
+  }
+  head.add(mesh(tor(0.95, 0.05), glowMat, 0, 0, -0.25));
+  for (const s of [-1, 1]) head.add(mesh(sph(0.11, 5, 4), glowMat, s * 0.3, 0.1, 0.62));
+  body.add(head);
+  body.add(seg(k, end, V(end.x * 0.5, end.y + 0.4, end.z * 0.5 + 0.7), 0.36, 0.42, mat, 7));
+  // l'organe central qui pulse (point faible) et ses deux anneaux
+  body.add(mesh(ico(0.85, 1), glowMat, 0, 3.4, 0.2));
+  body.add(mesh(tor(1.15, 0.07), trim, 0, 3.4, 0.2));
+  body.add(mesh(tor(1.0, 0.05), trim, 0, 3.4, 0.2, Math.PI / 2));
+  void box;
+  void dark;
+  k.muzzle.position.set(0, 3.3, 1.4);
+}
+
+// --- Puits ---------------------------------------------------------------------------------------------
+
+// Mara Ilunga — l'agronome, grande et centrale (on la voit enfin) : debout sur un tertre, sa combinaison se
+// défait en une robe de racines qui s'évase jusqu'au sol ; bras ouverts, visage pâle levé ; derrière elle,
+// une arche de trois grands arbres de mémoire (troncs d'os, frondaisons de cristal, fruits lumineux).
+function ilunga(k: CiteKit) {
+  const { mesh, cyl, cone, blob, sph, box, tor, body, glowMat, mat, dark, trim, arms } = k;
+  const skin = skinOf(k);
+  const suit = xm(k, 0xc8a070, { rough: 0.95 });
+  const root = xm(k, 0x4a3040, { rough: 1 });
+  const bone = xm(k, 0xe8e0d0, { rough: 0.85 });
+  const leaf = xm(k, 0xffb0d8, { rough: 0.3, emissive: 0xb85090, ei: 0.7 });
+  // tertre et robe de racines
+  const mound = mesh(blob(1.6, 291), root, 0, 0.3, 0);
+  mound.scale.set(1.3, 0.5, 1.3);
+  body.add(mound);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    body.add(seg(k, V(Math.cos(a) * 0.3, 2.6, Math.sin(a) * 0.25), V(Math.cos(a) * 1.7, 0.1, Math.sin(a) * 1.6), 0.1, 0.18, root, 5));
+  }
+  // elle : grande, combinaison agricole, visage pâle
+  const f = figure(k, skin, 1.9, { arms: 'none', legs: false });
+  f.g.position.set(0, 0.95, 0);
+  body.add(f.g);
+  const t = mesh(cyl(0.52, 0.36, 1.2, 7), suit, 0, 3.4, 0);
+  t.scale.set(1, 1, 0.7);
+  body.add(t);
+  body.add(mesh(tor(0.42, 0.06), root, 0, 2.85, 0, Math.PI / 2));
+  for (const s of [-1, 1]) body.add(mesh(box(0.2, 0.13, 0.05), glowMat, s * 0.2, 3.7, 0.38));
+  // capuche rabattue, racines aux tempes
+  const hood = mesh(sph(0.36, 7, 4, ), suit, 0, 4.4, -0.12);
+  hood.scale.set(1.05, 0.9, 1.1);
+  body.add(hood);
+  for (const s of [-1, 1]) body.add(seg(k, V(s * 0.18, 4.55, 0), V(s * 0.75, 5.4, -0.2), 0.05, 0.02, root, 4));
+  // bras ouverts, mains pâles (animés)
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group();
+    a.position.set(s * 0.55, 3.95, 0);
+    a.add(seg(k, V(0, 0, 0), V(s * 0.85, -0.45, 0.35), 0.11, 0.09, suit, 5));
+    a.add(seg(k, V(s * 0.85, -0.45, 0.35), V(s * 1.5, -0.25, 0.75), 0.08, 0.06, skin, 5));
+    a.add(mesh(sph(0.12, 5, 4), glowMat, s * 1.55, -0.2, 0.8));
+    body.add(a);
+    arms.push(a);
+  }
+  // l'arche : trois grands arbres derrière elle
+  for (const [x, z, h, lean] of [[-2.6, -1.4, 5.6, -0.25], [2.6, -1.4, 5.6, 0.25], [0, -2.6, 6.6, 0]] as const) {
+    const top = V(x + lean * 3.2, h, z);
+    body.add(seg(k, V(x, 0, z), V(x + lean * 1.2, h * 0.55, z), 0.32, 0.24, bone, 6));
+    body.add(seg(k, V(x + lean * 1.2, h * 0.55, z), top, 0.24, 0.14, bone, 6));
+    const crown = mesh(blob(1.25, 292 + Math.round(x)), leaf, top.x, top.y + 0.5, top.z);
+    crown.scale.set(1.25, 0.8, 1.1);
+    body.add(crown);
+    for (let i = 0; i < 4; i++) body.add(mesh(sph(0.13, 5, 4), glowMat, top.x + Math.cos(i * 1.6) * 0.9, top.y - 0.1, top.z + Math.sin(i * 1.6) * 0.7));
+  }
+  void cone;
+  void mat;
+  void dark;
+  void trim;
+  k.muzzle.position.set(0, 3.6, 1.0);
 }
