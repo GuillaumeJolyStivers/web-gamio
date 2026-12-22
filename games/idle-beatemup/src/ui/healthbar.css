@@ -188,6 +188,8 @@
 }
 
 /* Rangée fixe et ornement : vides pour la plupart des habillages. */
+/* La rangée est rognée au bord de la vie. */
+.hpbar[data-skin='izakaya'] .hp-fill { overflow: hidden; }
 .hp-row { position: absolute; inset: 0; display: flex; }
 .hp-row svg { flex: 1 1 0; min-width: 0; height: 100%; }
 .hp-row:empty, .hp-deco:empty, .hp-edge:empty { display: none; }
@@ -434,13 +436,21 @@
 
 /* Barres des mondes en petit. */
 @media (max-width: 600px) {
-  .hpbar[data-skin='izakaya'] { --gh: 24px; }
+  .hpbar[data-skin='izakaya'] { --gh: 21px; }
   .hpbar[data-skin='izakaya'] .hp-deco { top: -9px; width: 18px; height: 24px; }
   .hpbar[data-skin='bistrot'] .hp-box { border-width: 3px; padding-bottom: 3px; }
   .hpbar[data-skin='bistrot'] .hp-box::before { height: 5px; }
+  /* Bande ou cordelette en pied : les lignes se resserrent. */
+  .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) { --num: 17px; }
+  .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) .hp-head { height: 14px; border-bottom: 0; }
+  .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) .hp-name { font-size: 12px; }
+  .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) .hp-box { padding-bottom: 4px; row-gap: 1px; }
+  .hpbar[data-skin='bistrot'] { --gh: 19px; }
   .hud:has(.shop.open) .hpbar[data-skin='izakaya'] { --gh: 18px; }
   .hud:has(.shop.open) .hpbar[data-skin='izakaya'] .hp-deco { top: -10px; right: -5px; width: 15px; height: 20px; }
-  .hud:has(.shop.open) .hpbar[data-skin='bistrot'] .hp-box { padding-bottom: 2px; }
+  .hud:has(.shop.open) .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) { --num: 14px; }
+  .hud:has(.shop.open) .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) .hp-box { padding-bottom: 2px; grid-template-rows: 28px var(--gh); }
+  .hud:has(.shop.open) .hpbar[data-skin='bistrot'] { --gh: 16px; }
   .hud:has(.shop.open) .hpbar[data-skin='bistrot'] .hp-box::before { height: 3px; }
   .hud:has(.shop.open) .hpbar[data-skin='bistrot'] .hp-face { padding: 2px; box-shadow: 0 0 0 2px #8a5a30; }
 }
