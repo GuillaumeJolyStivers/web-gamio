@@ -100,7 +100,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
     keys: (() => {
       const corps: P = { two: 0, lIK: 1, lx: -0.28, ly: 0.22, lz: 0.22, hipL: 0.8, kneeL: -0.85, hipR: -0.55, kneeR: -0.4 };
       const arme: P = { ...corps, rootX: -0.04, hipsY: 0.93, lean: -0.02, twist: 0.45, headP: 0.1, gx: 0.04, gy: 1.04, gz: -0.55, gRz: -2.02 };
-      const pique = (i: number, x: number, y: number, z: number): P => ({ ...corps, rootX: 0.16 + i * 0.035, hipsY: 0.8, lean: 0.3, twist: -0.3, headP: 0.2, gx: x, gy: y, gz: z, gRz: -2.12 });
+      const pique = (i: number, x: number, y: number, z: number): P => ({ ...corps, rootX: 0.16 + i * 0.035, hipsY: 0.8, lean: 0.3, twist: -0.3, headP: 0.2, gx: x, gy: y, gz: z, gRz: -2.06 });
       const retrait = (i: number, z: number): P => ({ ...corps, rootX: 0.12 + i * 0.035, hipsY: 0.84, lean: 0.2, twist: 0.08, headP: 0.18, gx: 0.08, gy: 0.98, gz: z, gRz: -1.92 });
       return [
         { t: 0, p: {} },
@@ -118,8 +118,8 @@ const GESTES: Record<SabreMove, ExtraAction> = {
         { t: 0.68, ease: 'out', p: retrait(4, -0.4) },
         { t: 0.72, ease: 'in', p: pique(5, 0.7, 0.55, -0.32) },
         // Il chasse la goutte et garde la pose.
-        { t: 0.83, ease: 'out', p: { ...corps, rootX: 0.24, hipsY: 0.88, lean: 0.06, twist: 0.3, headP: 0.3, gx: 0.3, gy: 0.3, gz: -0.55, gRz: -2.45 } },
-        { t: 0.9, ease: 'lin', p: { ...corps, rootX: 0.23, hipsY: 0.89, lean: 0.05, twist: 0.32, headP: 0.32, gx: 0.29, gy: 0.3, gz: -0.55, gRz: -2.48 } },
+        { t: 0.83, ease: 'out', p: { ...corps, rootX: 0.24, hipsY: 0.88, lean: 0.06, twist: 0.3, headP: 0.3, gx: 0.3, gy: 0.36, gz: -0.55, gRz: -2.3 } },
+        { t: 0.9, ease: 'lin', p: { ...corps, rootX: 0.23, hipsY: 0.89, lean: 0.05, twist: 0.32, headP: 0.32, gx: 0.29, gy: 0.36, gz: -0.55, gRz: -2.33 } },
         { t: 1, ease: 'io', p: { rootX: 0.14, gx: 0.42, gy: 0.4, gRz: -1.1 } },
       ];
     })(),
@@ -197,9 +197,9 @@ const GESTES: Record<SabreMove, ExtraAction> = {
       const debout: P = { hipsY: 0.86, lean: 0.14, two: 0, lIK: 1, lx: -0.35, ly: 0.45, lz: 0.45, hipL: 0.75, kneeL: -0.75, hipR: -0.55, kneeR: -0.3, gRz: PLAT };
       return [
         { t: 0, p: {} },
-        { t: 0.16, ease: 'io', p: { ...braise, gx: 0.62, gy: 0.2 } },
-        { t: 0.27, ease: 'io', p: { ...braise, gx: 0.28, gy: 0.18, twist: 0.3 } },
-        { t: 0.37, ease: 'io', p: { ...braise, gx: 0.64, gy: 0.19, twist: -0.05 } },
+        { t: 0.16, ease: 'io', p: { ...braise, gx: 0.62, gy: 0.26 } },
+        { t: 0.27, ease: 'io', p: { ...braise, gx: 0.28, gy: 0.24, twist: 0.3 } },
+        { t: 0.37, ease: 'io', p: { ...braise, gx: 0.64, gy: 0.25, twist: -0.05 } },
         { t: 0.52, ease: 'io', p: { ...debout, rootX: -0.14, twist: 0.7, headY: -0.3, gx: -0.02, gy: 0.82, gz: -0.55, gRy: 2.75 } },
         { t: 0.56, ease: 'lin', p: { ...debout, rootX: -0.16, twist: 0.75, headY: -0.32, gx: -0.04, gy: 0.83, gz: -0.55, gRy: 2.85 } },
         // Aller…
@@ -259,7 +259,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
         { t: 0, p: {} },
         { t: 0.1, ease: 'io', p: { ...une, rootX: -0.14, hipsY: 0.82, lean: 0.0, twist: 0.6, gx: -0.02, gy: 1.04, gz: -0.55, gRz: 1.15, hipL: 0.7, kneeL: -0.9, hipR: -0.3, kneeR: -0.7 } },
         // 1 : en biais, de l'épaule à la cheville.
-        { t: 0.17, ease: 'in', p: { ...une, rootX: 0.2, hipsY: 0.74, lean: 0.34, twist: -0.4, gx: 0.66, gy: 0.34, gz: -0.3, gRz: -2.0, hipL: 1.0, kneeL: -1.1, hipR: -0.7, kneeR: -0.2 } },
+        { t: 0.17, ease: 'in', p: { ...une, rootX: 0.2, hipsY: 0.74, lean: 0.34, twist: -0.4, gx: 0.66, gy: 0.46, gz: -0.3, gRz: -1.9, hipL: 1.0, kneeL: -1.1, hipR: -0.7, kneeR: -0.2 } },
         // 2 : en remontant.
         { t: 0.25, ease: 'io', p: { ...une, rootX: 0.26, hipsY: 0.92, lean: -0.06, twist: -0.6, gx: 0.5, gy: 1.0, gz: -0.45, gRz: -0.45, hipL: 0.6, kneeL: -0.5, hipR: -0.55, kneeR: -0.2 } },
         // 3 : un tour complet, lame à plat.

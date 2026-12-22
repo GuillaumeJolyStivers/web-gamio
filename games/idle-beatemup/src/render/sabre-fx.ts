@@ -47,8 +47,8 @@ interface Style {
   /** Plan de coupe (normale dans le plan de l'écran) et nombre de tranches. */
   cut: [number, number];
   slices: number;
-  /** Délai avant que la cible s'ouvre (s). */
-  delay: number;
+  /** La cible s'ouvre plus tard que d'ordinaire : part de la durée du geste. */
+  lateAt?: number;
   /** Inclinaisons des entailles sur une cible encore debout, par impact (rad). */
   marks: number[];
   ember?: boolean;
@@ -57,21 +57,21 @@ interface Style {
 const DELAY = 0.15;
 
 const STYLES: Record<SabreMove, Style> = {
-  leveeFilets: { trails: [[0.215, 0.33], [0.45, 0.6], [0.745, 0.9]], cut: [0, 1], slices: 4, delay: DELAY, marks: [0.04, -0.05, 0.02] },
-  couteauHuitre: { trails: [[0.36, 0.74]], cut: [1, 0.15], slices: 2, delay: DELAY, marks: [1.5] },
-  attendri: { trails: [[0.27, 0.73]], cut: [0.7, 0.7], slices: 6, delay: DELAY, marks: [0.8, -0.8, 0.6, -0.6, 1.0, -1.0] },
-  ruban: { trails: [[0.22, 0.86]], cut: [0, 1], slices: 6, delay: DELAY, marks: [0.1, -0.12, 0.08] },
+  leveeFilets: { trails: [[0.215, 0.33], [0.45, 0.6], [0.745, 0.9]], cut: [0, 1], slices: 4, marks: [0.04, -0.05, 0.02] },
+  couteauHuitre: { trails: [[0.36, 0.74]], cut: [1, 0.15], slices: 2, marks: [1.5] },
+  attendri: { trails: [[0.27, 0.73]], cut: [0.7, 0.7], slices: 6, marks: [0.8, -0.8, 0.6, -0.6, 1.0, -1.0] },
+  ruban: { trails: [[0.22, 0.86]], cut: [0, 1], slices: 6, marks: [0.1, -0.12, 0.08] },
   lamesTransparentes: {
-    trails: [[0.175, 0.25], [0.315, 0.39], [0.455, 0.53], [0.595, 0.67], [0.735, 0.81]], cut: [0.9, 0.45], slices: 7, delay: DELAY,
+    trails: [[0.175, 0.25], [0.315, 0.39], [0.455, 0.53], [0.595, 0.67], [0.735, 0.81]], cut: [0.9, 0.45], slices: 7,
     marks: [2.0, 2.0, 2.0, 2.0, 2.0],
   },
-  trancheTiree: { trails: [[0.43, 0.68]], cut: [0.3, 0.95], slices: 3, delay: DELAY, marks: [-0.25] },
-  misACuit: { trails: [[0.56, 0.9]], cut: [1, 0.1], slices: 5, delay: DELAY, marks: [-0.15], ember: true },
-  courant: { trails: [[0.54, 0.76]], cut: [0, 1], slices: 3, delay: DELAY, marks: [0.25] },
+  trancheTiree: { trails: [[0.43, 0.68]], cut: [0.3, 0.95], slices: 3, marks: [-0.25] },
+  misACuit: { trails: [[0.56, 0.9]], cut: [1, 0.1], slices: 5, marks: [-0.15], ember: true },
+  courant: { trails: [[0.54, 0.76]], cut: [0, 1], slices: 3, marks: [0.25] },
   // La cible ne tombe qu'une fois la lame rangée.
-  couteauAuRepos: { trails: [[0.44, 0.56]], cut: [0.12, 1], slices: 2, delay: 0.46, marks: [0.05] },
+  couteauAuRepos: { trails: [[0.44, 0.56]], cut: [0.12, 1], slices: 2, lateAt: 0.35, marks: [0.05] },
   grandPlateau: {
-    trails: [[0.11, 0.62], [0.76, 0.88]], cut: [1, 0], slices: 5, delay: DELAY, marks: [0.75, -0.75, 0.05, -1.1, 1.1, 1.57],
+    trails: [[0.11, 0.62], [0.76, 0.88]], cut: [1, 0], slices: 5, marks: [0.75, -0.75, 0.05, -1.1, 1.1, 1.57],
   },
 };
 
@@ -283,7 +283,8 @@ export class SabreFx {
     solid.backFaceCulling = false;
     this.solid = solid;
     const frozen = solid.clone('sabre-givre') as StandardMaterial;
-    frozen.emissiveColor = new Color3(0.14, 0.28, 0.42);
+    frozen.emissiveColor = new Color3(0.22, 0.42, 0.62);
+    frozen.diffuseColor = new Color3(0.6, 0.75, 0.9);
     this.frozen = frozen;
     this.batch = new Batch(scene, glow, MAX_QUADS);
   }
@@ -487,6 +488,13 @@ export class SabreFx {
     if (!world || u < 0.1 || u > 0.94) return;
     const heat = smooth((u - 0.1) / 0.3) * (1 - smooth((u - 0.82) / 0.12));
     const n = this.low ? 5 : 14;
+    // Un liseré incandescent le long de la lame.
+    const a = Vector3.TransformCoordinates(BLADE_IN, world);
+    const b = Vector3.TransformCoordinates(BLADE_TIP, world);
+    a.z -= 0.09;
+    b.z -= 0.09;
+    this.batch.line(a, b, 0.2 * heat, fade(FIRE, 0.6 * heat));
+    this.batch.line(a, b, 0.07 * heat, fade(HOT, heat));
     const dot = (p: Vector3, r: number, c: Rgba) =>
       this.batch.quad(p.add(new Vector3(0, r * 1.4, 0)), p.add(new Vector3(r, 0, 0)), p.add(new Vector3(0, -r, 0)), p.add(new Vector3(-r, 0, 0)), c, c, c, c);
     for (let i = 0; i < n; i++) {
@@ -494,7 +502,7 @@ export class SabreFx {
       const flick = 0.5 + 0.5 * Math.sin(this.clock * 23 + i * 2.7);
       const at = Vector3.TransformCoordinates(Vector3.Lerp(BLADE_IN, BLADE_TIP, s), world);
       at.z -= 0.1;
-      dot(at, (0.035 + 0.045 * flick) * heat, fade(flick > 0.6 ? HOT : FIRE, heat));
+      dot(at, (0.02 + 0.035 * flick) * heat, fade(flick > 0.6 ? HOT : FIRE, heat));
       // Escarbilles qui montent.
       const rise = (this.clock * 1.7 + i * 0.37) % 1;
       if (i % 2 === 0) dot(at.add(new Vector3(Math.sin(i * 5 + this.clock * 6) * 0.08, rise * 0.55, 0)), 0.022 * (1 - rise), fade(HOT, heat));
@@ -544,10 +552,10 @@ export class SabreFx {
 
   private separate(target: SabreTarget, st: Style, mode: Arrangement, order: number): boolean {
     const n = new Vector3(st.cut[0], st.cut[1], 0).normalize();
-    const tris: { v: Vert[]; body: boolean }[] = [];
+    // Tous les sommets de l'ennemi passés dans le monde, 9 nombres chacun.
+    const parts: { data: Float32Array; idx: ArrayLike<number>; body: boolean }[] = [];
     let lo = Infinity;
     let hi = -Infinity;
-    const p = new Vector3();
     for (const mesh of target.root.getChildMeshes(false)) {
       if (!mesh.isEnabled()) continue;
       const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
@@ -555,57 +563,94 @@ export class SabreFx {
       const col = mesh.getVerticesData(VertexBuffer.ColorKind);
       const idx = mesh.getIndices();
       if (!pos || !nor || !col || !idx) continue;
-      const world = mesh.computeWorldMatrix(true);
+      const m = mesh.computeWorldMatrix(true).m;
       const body = !!mesh.parent?.name.endsWith('-body');
-      const verts: Vert[] = [];
-      for (let i = 0; i < pos.length / 3; i++) {
-        Vector3.TransformCoordinatesFromFloatsToRef(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], world, p);
-        const v = [p.x, p.y, p.z, 0, 0, 0, col[i * 4], col[i * 4 + 1], col[i * 4 + 2]];
-        Vector3.TransformNormalFromFloatsToRef(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], world, p);
-        p.normalize();
-        v[3] = p.x;
-        v[4] = p.y;
-        v[5] = p.z;
-        verts.push(v);
+      const count = pos.length / 3;
+      const data = new Float32Array(count * 9);
+      for (let i = 0; i < count; i++) {
+        const o = i * 9;
+        const x = pos[i * 3];
+        const y = pos[i * 3 + 1];
+        const z = pos[i * 3 + 2];
+        data[o] = x * m[0] + y * m[4] + z * m[8] + m[12];
+        data[o + 1] = x * m[1] + y * m[5] + z * m[9] + m[13];
+        data[o + 2] = x * m[2] + y * m[6] + z * m[10] + m[14];
+        const a = nor[i * 3];
+        const b = nor[i * 3 + 1];
+        const c = nor[i * 3 + 2];
+        const nx = a * m[0] + b * m[4] + c * m[8];
+        const ny = a * m[1] + b * m[5] + c * m[9];
+        const nz = a * m[2] + b * m[6] + c * m[10];
+        const len = Math.hypot(nx, ny, nz) || 1;
+        data[o + 3] = nx / len;
+        data[o + 4] = ny / len;
+        data[o + 5] = nz / len;
+        data[o + 6] = col[i * 4];
+        data[o + 7] = col[i * 4 + 1];
+        data[o + 8] = col[i * 4 + 2];
         if (body) {
-          const d = v[0] * n.x + v[1] * n.y + v[2] * n.z;
+          const d = data[o] * n.x + data[o + 1] * n.y;
           lo = Math.min(lo, d);
           hi = Math.max(hi, d);
         }
       }
-      for (let i = 0; i < idx.length; i += 3) tris.push({ v: [verts[idx[i]], verts[idx[i + 1]], verts[idx[i + 2]]], body });
+      parts.push({ data, idx, body });
     }
-    if (!tris.length || !(hi > lo)) return false;
+    if (!(hi > lo)) return false;
 
     const count = this.low ? Math.min(3, st.slices) : st.slices;
     const cuts = Array.from({ length: count - 1 }, (_, i) => lo + ((hi - lo) * (i + 1)) / count);
-    const soup: Vert[][] = Array.from({ length: count }, () => []);
+    // Chaque tranche : d'abord les sommets d'origine qui y tombent, puis ceux des coupes.
+    const size = new Array<number>(count).fill(0);
+    const tables = parts.map((part) => {
+      const total = part.data.length / 9;
+      const slab = new Uint8Array(total);
+      const local = new Uint32Array(total);
+      for (let i = 0; i < total; i++) {
+        const d = part.data[i * 9] * n.x + part.data[i * 9 + 1] * n.y;
+        let k = 0;
+        while (k < cuts.length && d > cuts[k]) k++;
+        slab[i] = k;
+        local[i] = size[k]++;
+      }
+      return { slab, local };
+    });
+    const whole = size.slice();
+    const extra: number[][] = Array.from({ length: count }, () => []);
+    const faces: number[][] = Array.from({ length: count }, () => []);
     const seams: Vert[][] = cuts.map(() => []);
-    const slabOf = (v: Vert) => {
-      const d = v[0] * n.x + v[1] * n.y + v[2] * n.z;
-      let k = 0;
-      while (k < cuts.length && d > cuts[k]) k++;
-      return k;
+    const add = (k: number, v: Vert): number => {
+      for (let c = 0; c < 9; c++) extra[k].push(v[c]);
+      return size[k]++;
     };
-    for (const t of tris) {
-      const a = slabOf(t.v[0]);
-      const b = slabOf(t.v[1]);
-      const c = slabOf(t.v[2]);
-      if (a === b && b === c) {
-        soup[a].push(...t.v);
-        continue;
+    parts.forEach((part, j) => {
+      const { slab, local } = tables[j];
+      const { data, idx } = part;
+      for (let i = 0; i < idx.length; i += 3) {
+        const i0 = idx[i];
+        const i1 = idx[i + 1];
+        const i2 = idx[i + 2];
+        const a = slab[i0];
+        const b = slab[i1];
+        const c = slab[i2];
+        if (a === b && b === c) {
+          faces[a].push(local[i0], local[i1], local[i2]);
+          continue;
+        }
+        const tri = [i0, i1, i2].map((v) => Array.from(data.subarray(v * 9, v * 9 + 9)));
+        for (let k = Math.min(a, b, c); k <= Math.max(a, b, c); k++) {
+          let poly = tri;
+          if (k > 0) poly = clip(poly, n, cuts[k - 1], 1, null);
+          if (k < cuts.length && poly.length) poly = clip(poly, n, cuts[k], -1, part.body ? seams[k] : null);
+          if (poly.length < 3) continue;
+          const ids = poly.map((v) => add(k, v));
+          for (let f = 2; f < ids.length; f++) faces[k].push(ids[0], ids[f - 1], ids[f]);
+        }
       }
-      for (let k = Math.min(a, b, c); k <= Math.max(a, b, c); k++) {
-        let poly = t.v;
-        if (k > 0) poly = clip(poly, n, cuts[k - 1], 1, null);
-        if (k < cuts.length && poly.length) poly = clip(poly, n, cuts[k], -1, t.body ? seams[k] : null);
-        for (let i = 2; i < poly.length; i++) soup[k].push(poly[0], poly[i - 1], poly[i]);
-      }
-    }
+    });
 
     // Les faces de coupe : peau en couronne, chair au centre.
     const u = new Vector3(-n.y, n.x, 0);
-    const w = new Vector3(0, 0, 1);
     const skin = rgbOf(st.ember ? '#8a4a22' : target.skin);
     const flesh = rgbOf(target.flesh);
     const pale = flesh.map((x) => x + (1 - x) * 0.45) as [number, number, number];
@@ -616,20 +661,21 @@ export class SabreFx {
       if (ring.length < 3) return;
       const mu = ring.reduce((s, q) => s + q[0], 0) / ring.length;
       const mv = ring.reduce((s, q) => s + q[1], 0) / ring.length;
-      const at = (q: [number, number], shrink: number, side: number, color: number[]): Vert => {
-        const a = mu + (q[0] - mu) * shrink;
-        const b = mv + (q[1] - mv) * shrink;
-        const d = cuts[k] - side * 0.004;
-        return [u.x * a + n.x * d, u.y * a + n.y * d, w.z * b, n.x * side, n.y * side, 0, color[0], color[1], color[2]];
-      };
       for (const side of [1, -1]) {
-        const slab = side > 0 ? soup[k] : soup[k + 1];
+        const at = (q: [number, number], shrink: number, color: number[]): number => {
+          const a = mu + (q[0] - mu) * shrink;
+          const b = mv + (q[1] - mv) * shrink;
+          const d = cuts[k] - side * 0.004;
+          return add(side > 0 ? k : k + 1, [u.x * a + n.x * d, u.y * a + n.y * d, b, n.x * side, n.y * side, 0, color[0], color[1], color[2]]);
+        };
+        const list = faces[side > 0 ? k : k + 1];
+        const centre = at([mu, mv], 1, pale);
+        const out = ring.map((q) => at(q, 0.97, skin));
+        const inSkin = ring.map((q) => at(q, 0.8, skin));
+        const inFlesh = ring.map((q) => at(q, 0.8, flesh));
         for (let i = 0; i < ring.length; i++) {
-          const a = ring[i];
-          const b = ring[(i + 1) % ring.length];
-          slab.push(at(a, 0.97, side, skin), at(b, 0.97, side, skin), at(b, 0.8, side, skin));
-          slab.push(at(a, 0.97, side, skin), at(b, 0.8, side, skin), at(a, 0.8, side, skin));
-          slab.push(at(a, 0.8, side, flesh), at(b, 0.8, side, flesh), at([mu, mv], 1, side, pale));
+          const j = (i + 1) % ring.length;
+          list.push(out[i], out[j], inSkin[j], out[i], inSkin[j], inSkin[i], inFlesh[i], inFlesh[j], centre);
         }
       }
       let min = Infinity;
@@ -643,34 +689,37 @@ export class SabreFx {
       lines.push([end(min - 0.18), end(max + 0.18)]);
     });
 
-    const total = soup.reduce((s, x) => s + x.length, 0);
+    const total = size.reduce((s, x) => s + x, 0);
     const base = new Float32Array(total * 3);
     const normals = new Float32Array(total * 3);
     const colors = new Float32Array(total * 4);
-    const indices = new Uint32Array(total);
-    const slices: Slice[] = [];
-    let at = 0;
-    soup.forEach((list) => {
-      if (!list.length) return;
-      const first = at;
-      const min = [Infinity, Infinity, Infinity];
-      const max = [-Infinity, -Infinity, -Infinity];
-      for (const v of list) {
-        for (let c = 0; c < 3; c++) {
-          base[at * 3 + c] = v[c];
-          normals[at * 3 + c] = v[3 + c];
-          colors[at * 4 + c] = v[6 + c];
-          min[c] = Math.min(min[c], v[c]);
-          max[c] = Math.max(max[c], v[c]);
-        }
-        colors[at * 4 + 3] = 1;
-        indices[at] = at;
-        at++;
+    const indices = new Uint32Array(faces.reduce((s, f) => s + f.length, 0));
+    const starts = size.map((_, k) => size.slice(0, k).reduce((s, x) => s + x, 0));
+    const box = size.map(() => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+    const write = (k: number, at: number, src: ArrayLike<number>, o: number) => {
+      const v = starts[k] + at;
+      for (let c = 0; c < 3; c++) {
+        base[v * 3 + c] = src[o + c];
+        normals[v * 3 + c] = src[o + 3 + c];
+        colors[v * 4 + c] = src[o + 6 + c];
+        box[k][c] = Math.min(box[k][c], src[o + c]);
+        box[k][3 + c] = Math.max(box[k][3 + c], src[o + c]);
       }
-      slices.push({
-        first, count: list.length, cx: (min[0] + max[0]) / 2, cy: (min[1] + max[1]) / 2, cz: (min[2] + max[2]) / 2,
-        to: new Vector3(), turn: 0,
-      });
+      colors[v * 4 + 3] = 1;
+    };
+    parts.forEach((part, j) => {
+      const { slab, local } = tables[j];
+      for (let i = 0; i < slab.length; i++) write(slab[i], local[i], part.data, i * 9);
+    });
+    for (let k = 0; k < count; k++) for (let i = 0; i < extra[k].length / 9; i++) write(k, whole[k] + i, extra[k], i * 9);
+    let f = 0;
+    faces.forEach((list, k) => {
+      for (const i of list) indices[f++] = starts[k] + i;
+    });
+    const slices: Slice[] = [];
+    box.forEach((b, k) => {
+      if (!size[k]) return;
+      slices.push({ first: starts[k], count: size[k], cx: (b[0] + b[3]) / 2, cy: (b[1] + b[4]) / 2, cz: (b[2] + b[5]) / 2, to: new Vector3(), turn: 0 });
     });
     this.arrange(slices, base, target, n, mode, order, (hi - lo) / count);
 
@@ -686,7 +735,7 @@ export class SabreFx {
     mesh.material = mode === 'plateau' ? this.frozen : this.solid;
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
-    this.seps.push({ mesh, base, normals, positions, nor, slices, t: 0, delay: st.delay, mode, cut: n, lines });
+    this.seps.push({ mesh, base, normals, positions, nor, slices, t: 0, delay: st.lateAt ? st.lateAt * this.dur : DELAY, mode, cut: n, lines });
     return true;
   }
 
@@ -697,10 +746,10 @@ export class SabreFx {
   private arrange(slices: Slice[], base: Float32Array, target: SabreTarget, n: Vector3, mode: Arrangement, order: number, thick: number): void {
     // Toutes penchées pareil : la face de coupe vers le haut et l'avant.
     const turn = 1.05 - Math.atan2(n.y, n.x);
-    const step = Math.max(0.2, Math.min(0.32, thick * 1.3));
+    const step = Math.max(0.26, Math.min(0.4, thick * 1.6));
     const span = step * (slices.length - 1);
     const h = this.hero.position;
-    const x0 = mode === 'plateau' ? h.x + 1.9 + (order % 3) * 1.25 - span / 2 : target.center.x - span / 2 + 0.25;
+    const x0 = mode === 'plateau' ? h.x + 1.9 + (order % 3) * 1.4 - span / 2 : target.center.x - span / 2 + 0.25;
     const z = mode === 'plateau' ? h.z + (order < 3 ? -0.45 : 0.5) : target.center.z;
     const floor = mode === 'plateau' ? 0.17 : 0.02;
     slices.forEach((s, i) => {
@@ -729,6 +778,8 @@ export class SabreFx {
     }
     if (s.mode === 'plateau' && x > hold) s.mesh.material = this.solid;
     const count = s.slices.length;
+    // Une fois rangées, les tranches ne bougent plus jusqu'à leur disparition.
+    if (x - dt > 0.62 + hold + count * 0.045 && x < life - 0.32) return true;
     s.slices.forEach((sl, i) => {
       const mid = i - (count - 1) / 2;
       // 1. Elle s'ouvre : chaque tranche glisse le long de la coupe.
@@ -768,8 +819,8 @@ export class SabreFx {
     if (!this.plate) {
       const s = new Shape(false);
       // Planche de service laquée sur deux pieds, garnie de gingembre et de wasabi.
-      s.box(4.1, 0.07, 1.85, { color: '#d9a866', top: '#e8bd7c', pos: [0, 0.115, 0], shade: 0 });
-      s.box(4.16, 0.025, 1.91, { color: '#8a2018', pos: [0, 0.083, 0], shade: 0 });
+      s.box(4.4, 0.07, 1.85, { color: '#d9a866', top: '#e8bd7c', pos: [0, 0.115, 0], shade: 0 });
+      s.box(4.46, 0.025, 1.91, { color: '#8a2018', pos: [0, 0.083, 0], shade: 0 });
       for (const x of [-1.5, 1.5]) s.box(0.22, 0.08, 1.6, { color: '#3a1a10', pos: [x, 0.04, 0], shade: 0 });
       for (let i = 0; i < 5; i++) s.cyl(0.02, 0.2, 0.2, 7, { color: '#f4a8b0', pos: [-1.85 + i * 0.035, 0.17 + i * 0.018, -0.55 + i * 0.03], rot: [0.25, 0, 0.2], shade: 0 });
       s.cyl(0.14, 0.02, 0.22, 6, { color: '#7ac048', pos: [-1.75, 0.22, 0.45], shade: 0.1 });
@@ -778,7 +829,7 @@ export class SabreFx {
       this.plate.isPickable = false;
     }
     const h = this.hero.position;
-    this.plateX = h.x + 1.9 + (count > 1 ? Math.min(count - 1, 2) * 0.62 : 0);
+    this.plateX = h.x + 1.9 + (count > 1 ? Math.min(count - 1, 2) * 0.7 : 0);
     this.plateZ = h.z;
     this.plate.setEnabled(true);
     this.plateT = 0;
