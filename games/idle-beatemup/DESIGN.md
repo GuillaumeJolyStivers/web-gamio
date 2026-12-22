@@ -73,7 +73,7 @@ d'un boss.
    découpe en morceaux selon la matière.
    Paramètres de debug : `?galerie` (bestiaire aligné), `?stage=N`, `?vague=10` (caïd),
    `?anim=taille|eclair|pied|epaule|hit|shrug|bandana|wipe|ko`, `?pieces=5000`,
-   `?absence=7200` (simule 2 h d'absence), `?garde-manger` (99 de chaque ingrédient), `?butin` (9 objets de toutes raretés).
+   `?absence=7200` (simule 2 h d'absence), `?garde-manger` (99 de chaque ingrédient), `?butin` (9 objets de toutes raretés), `?etoiles=30`, `?runbest=20` (stage atteint, pour tester le prestige).
 3. ✅ **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
    chaîne de combo jouée en boucle, synergies, vagues, stages de 10 vagues, boss, retour
    au stage précédent en cas d'échec.
@@ -83,7 +83,7 @@ d'un boss.
    par ingrédients.
 6. ✅ **Équipement** : drops de couteaux, bandanas et tabliers avec raretés, inventaire,
    descriptions écrites de la voix de Gaspard.
-7. **Prestige** : étoiles de chef, arbre de bonus permanents, règles « si… alors… ».
+7. ✅ **Prestige** : étoiles de chef, arbre de bonus permanents, règles « si… alors… ».
 8. **Contenu** : région 1 complète, 12 familles et leurs caïds (3 postes) puis le Pot-au-feu
    Suprême à la Passe ; décor par poste ; courbe d'équilibrage sur plusieurs jours.
 9. **Finition** : juice, audio WebAudio + mute, manette, mobile, perfs, `thumb.png`,
@@ -106,6 +106,27 @@ d'un boss.
   caïd). Le bouton Avancer / Farmer bascule le mode.
 - **Difficulté** : PV ×1,55 et dégâts ×1,32 par stage, +7 % de PV par vague. Le stage 1 se
   gagne aux stats de départ ; la suite demandera les améliorations (étape 4).
+
+## Prestige et règles (étape 7)
+
+- **Fermer le restaurant** (bouton ★ sous Avancer, ou Carte du chef) : possible dès le
+  stage 3-2 (10e stage). Étoiles gagnées = ⌊0,05 × (stage atteint − 5)^2,1⌋ : 1 au stage
+  10, 6 au stage 15, 14 au stage 20, 21 au stage 23. Confirmation en deux temps.
+  On perd pièces, améliorations et stage ; on garde coups, chaîne, emplacements,
+  équipement, ingrédients et la carte du chef. Gaspard commente la réouverture.
+- **Carte du chef** (bonus permanents, payés en étoiles), trois branches de trois nœuds,
+  chacun débloqué par le précédent :
+  | Cuisine | Salle | Bureau |
+  |---|---|---|
+  | Mise en place : attaque +25 %/niv. | Bonne adresse : pièces +20 %/niv. | Départ rapide : réouverture au stage 1 + 2/niv. |
+  | Fond de sauce : PV +25 %/niv. | Carnet d'adresses : hors ligne +2 h et +4 % de rendement/niv. | Garde-manger : ingrédients ×(1 + 0,5/niv.) |
+  | Règles de cuisine : 1 à 3 règles | Œil de lynx : chance d'objet +25 %/niv. | Coup de feu : vitesse des coups +5 %/niv. |
+- **Règles « si… alors… »** (onglet Combos), vérifiées avant chaque coup, dans l'ordre :
+  - conditions : un caïd est là, 3 ennemis ou plus au contact, un soutien est debout, un
+    tireur est debout, mes PV sont sous 40 %, un ennemi est étourdi, toujours ;
+  - actions : « jouer <coup connu> » (remplace le coup suivant de la chaîne, repos 5 s),
+    ou « cibler <rôle> » (priorité de cible).
+- **Grand prestige** (libération de la planète) : après la V1, quand il y aura plusieurs régions.
 
 ## Équipement (étape 6)
 

@@ -17,6 +17,7 @@ import { DEFAULT_CHAIN, MOVES, synergyFor, type AttackMove, type MoveDef } from 
 import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyHpMul, familyOf, waveRoles, type Family } from './waves';
 import { LINES, pick } from './lines';
 import { fmt } from './economy';
+import { RULE_COOLDOWN, check, type Rule, type RuleContext } from './rules';
 
 export { fmt };
 
@@ -85,6 +86,9 @@ export class Combat {
   heroHp = BASE_STATS.maxHp;
   chain: AttackMove[] = [...DEFAULT_CHAIN];
   events: CombatEvents = {};
+  /** Règles de cuisine actives (« si… alors… »). */
+  rules: Rule[] = [];
+  private ruleCd: number[] = [];
 
   private enemies: Enemy[] = [];
   private shots: Shot[] = [];
@@ -264,9 +268,21 @@ export class Combat {
     const regen = this.enemies.length === 0 ? 0.1 : st.regen;
     this.heroHp = Math.min(st.maxHp, this.heroHp + st.maxHp * regen * dt);
 
+    // Règles de cuisine : contexte, priorité de cible, coup imposé.
+    const ctx = this.ruleContext(targets);
+    for (let i = 0; i < this.ruleCd.length; i++) this.ruleCd[i] = Math.max(0, this.ruleCd[i] - dt);
+    let priority: string | null = null;
+    let ruleMove: { move: AttackMove; i: number } | null = null;
+    this.rules.forEach((r, i) => {
+      if (!check(r.cond, ctx)) return;
+      if (r.act.kind === 'target' && !priority) priority = r.act.role;
+      if (r.act.kind === 'move' && !ruleMove && (this.ruleCd[i] ?? 0) <= 0) ruleMove = { move: r.act.move, i };
+    });
+
     let target: Enemy | null = null;
     let best = Infinity;
-    for (const e of targets) {
+    const pool = priority && targets.some((e) => e.def.role === priority) ? targets.filter((e) => e.def.role === priority) : targets;
+    for (const e of pool) {
       const dx = e.x - this.heroX;
       if (dx < -1.2) continue;
       const d = Math.abs(dx) + Math.abs(e.z - this.heroZ) * 0.6;
@@ -275,7 +291,8 @@ export class Combat {
         target = e;
       }
     }
-    const move = MOVES[this.chain[this.chainI % this.chain.length]];
+    const rm = ruleMove as { move: AttackMove; i: number } | null;
+    const move = MOVES[rm ? rm.move : this.chain[this.chainI % this.chain.length]];
     const gap = target ? target.x - target.def.radius - this.heroX : Infinity;
     const engaged = target !== null && gap < move.reach - 0.25 && Math.abs(target.z - this.heroZ) < move.width + target.def.radius * 0.5;
     const near = this.enemies.length > 0 && (target ? gap < 8 : true);
@@ -309,7 +326,13 @@ export class Combat {
     hero.walk += ((walking ? 1 : 0) - hero.walk) * Math.min(1, dt * 8);
 
     if (engaged && target && !hero.busy) {
-      this.chainI++;
+      if (rm) {
+        // Le coup imposé par une règle remplace le coup suivant, sans faire avancer la chaîne.
+        this.ruleCd[rm.i] = RULE_COOLDOWN;
+        this.fx.number(new Vector3(this.heroX, 2.6, this.heroZ), `Règle : ${move.name}`, 'loot');
+      } else {
+        this.chainI++;
+      }
       hero.rate = st.rate;
       hero.play(move.id, (i) => this.strike(move, i));
     }
@@ -322,6 +345,22 @@ export class Combat {
         this.spawnWave();
       }
     }
+  }
+
+  private ruleContext(targets: Enemy[]): RuleContext {
+    return {
+      hasCaid: targets.some((e) => e.def.role === 'caid'),
+      melee: targets.filter((e) => e.x - e.def.radius - this.heroX < 2.2 && Math.abs(e.z - this.heroZ) < 1.4).length,
+      hasSoutien: targets.some((e) => e.def.role === 'soutien'),
+      hasTireur: targets.some((e) => e.def.role === 'tireur'),
+      hpRatio: this.heroHp / this.stats.maxHp,
+      hasStunned: targets.some((e) => e.stun > 0),
+    };
+  }
+
+  setRules(rules: Rule[]): void {
+    this.rules = rules.map((r) => ({ ...r }));
+    this.ruleCd = rules.map(() => 0);
   }
 
   /** Le soutien protège les alliés proches (dégâts réduits). */

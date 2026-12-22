@@ -7,6 +7,7 @@
 import { MOVES, RECIPES, SLOT_COSTS, MAX_SLOTS, synergyFor, type AttackMove, type Recipe } from '../game/moves';
 import { ingredientName } from '../game/waves';
 import { fmt } from '../game/economy';
+import { CONDITIONS, TARGET_ROLES, decodeAct, defaultRule, encodeAct, type CondId, type Rule } from '../game/rules';
 
 export interface ComboState {
   chain: AttackMove[];
@@ -14,6 +15,8 @@ export interface ComboState {
   moves: AttackMove[];
   ingredients: Record<string, number>;
   coins: number;
+  rules: (Rule | null)[];
+  ruleSlots: number;
 }
 
 export interface ComboHooks {
@@ -21,6 +24,7 @@ export interface ComboHooks {
   setChain: (chain: AttackMove[]) => void;
   cook: (r: Recipe) => void;
   buySlot: (price: number) => void;
+  setRule: (i: number, r: Rule | null) => void;
 }
 
 type DragSrc = { kind: 'move'; move: AttackMove } | { kind: 'slot'; i: number };
@@ -38,6 +42,7 @@ export class ComboEditor {
     private hooks: ComboHooks,
   ) {
     root.addEventListener('click', (e) => this.onClick(e));
+    root.addEventListener('change', (e) => this.onChange(e));
     root.addEventListener('pointerdown', (e) => this.onDown(e));
     window.addEventListener('pointermove', (e) => this.onMove(e));
     window.addEventListener('pointerup', (e) => this.onUp(e));
@@ -47,9 +52,11 @@ export class ComboEditor {
   /** Reconstruit le panneau si quelque chose a changé. */
   refresh(force = false): void {
     if (this.drag?.ghost) return;
+    // Ne pas reconstruire pendant qu'une liste déroulante est ouverte.
+    if (document.activeElement instanceof HTMLSelectElement && this.root.contains(document.activeElement) && !force) return;
     const st = this.hooks.get();
     const nextSlotPrice = SLOT_COSTS[st.slots - 3];
-    const sig = JSON.stringify([st.chain, st.slots, st.moves, st.ingredients, this.selected, nextSlotPrice !== undefined && st.coins >= nextSlotPrice]);
+    const sig = JSON.stringify([st.chain, st.slots, st.moves, st.ingredients, this.selected, st.rules, st.ruleSlots, nextSlotPrice !== undefined && st.coins >= nextSlotPrice]);
     if (!force && sig === this.sig) return;
     this.sig = sig;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
@@ -86,6 +93,27 @@ export class ComboEditor {
     out.push(
       `<p class="cp-hint">${this.selected === null ? 'Touche un emplacement, puis un coup. Ou glisse un coup sur un emplacement.' : `Emplacement ${this.selected + 1} : choisis un coup.`}</p>`,
     );
+
+    out.push('<p class="cp-title">Règles de cuisine <small>vérifiées avant chaque coup</small></p>');
+    if (st.ruleSlots <= 0) {
+      out.push('<p class="cp-hint">Se débloquent dans la Carte du chef (branche Cuisine, « Règles de cuisine »).</p>');
+    } else {
+      out.push('<div class="rules">');
+      for (let i = 0; i < st.ruleSlots; i++) {
+        const r = st.rules[i] ?? null;
+        const conds = ['<option value="">— règle vide —</option>', ...CONDITIONS.map((c) => `<option value="${c.id}"${r?.cond === c.id ? ' selected' : ''}>${c.label}</option>`)].join('');
+        const cur = r ? encodeAct(r.act) : '';
+        const acts = [
+          ...st.moves.map((m) => `<option value="move:${m}"${cur === `move:${m}` ? ' selected' : ''}>jouer ${MOVES[m].name}</option>`),
+          ...TARGET_ROLES.map((t) => `<option value="target:${t.role}"${cur === `target:${t.role}` ? ' selected' : ''}>cibler ${t.label}</option>`),
+        ].join('');
+        out.push(
+          `<div class="rule"><span class="rn">${i + 1}</span><label>Si <select data-rule-cond="${i}" data-key="rc${i}" aria-label="Condition de la règle ${i + 1}">${conds}</select></label>` +
+            `<label>alors <select data-rule-act="${i}" data-key="ra${i}" aria-label="Action de la règle ${i + 1}"${r ? '' : ' disabled'}>${acts}</select></label></div>`,
+        );
+      }
+      out.push('</div><p class="cp-hint">Une règle « jouer » remplace le coup suivant (repos 5 s) ; « cibler » change la priorité.</p>');
+    }
 
     out.push('<p class="cp-title">Coups connus</p><div class="moves">');
     for (const m of st.moves) {
@@ -149,6 +177,21 @@ export class ComboEditor {
     } else if (t.dataset.buyslot) {
       const price = Number(t.dataset.buyslot);
       if (st.coins >= price) this.hooks.buySlot(price);
+    }
+    this.refresh(true);
+  }
+
+  private onChange(e: Event): void {
+    const sel = e.target as HTMLSelectElement;
+    const st = this.hooks.get();
+    if (sel.dataset.ruleCond !== undefined) {
+      const i = Number(sel.dataset.ruleCond);
+      const cur = st.rules[i] ?? null;
+      this.hooks.setRule(i, sel.value ? { cond: sel.value as CondId, act: cur?.act ?? defaultRule().act } : null);
+    } else if (sel.dataset.ruleAct !== undefined) {
+      const i = Number(sel.dataset.ruleAct);
+      const cur = st.rules[i];
+      if (cur) this.hooks.setRule(i, { cond: cur.cond, act: decodeAct(sel.value) });
     }
     this.refresh(true);
   }

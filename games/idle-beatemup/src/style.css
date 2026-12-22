@@ -649,3 +649,64 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 .ibtn.primary { background: var(--tomato); border-color: var(--tomato); }
 .ibtn:focus-visible { outline: 2px solid #f0c674; }
 .shop.tab-gear .shop-mode { display: none; }
+
+/* --- Prestige : carte du chef --- */
+.stars-chip { background: #3d2a6b; }
+.stars-chip.ready { background: #b8860b; animation: bump 1.2s ease-in-out infinite; }
+.overlay:not(.title) .card.wide { max-width: 860px; max-height: calc(100vh - 90px); overflow-y: auto; }
+.star-count { margin: 0; font-size: 16px; }
+.star-count b { font-size: 26px; color: #ffd34d; }
+.star-count small { opacity: 0.6; }
+.tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; text-align: left; }
+.branch { display: flex; flex-direction: column; align-items: stretch; }
+.branch .cp-title { text-align: center; }
+.nlink { text-align: center; opacity: 0.35; line-height: 1; font-size: 14px; }
+.node {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 2px solid rgba(244, 236, 220, 0.25);
+  border-radius: 5px;
+  background: rgba(244, 236, 220, 0.07);
+  color: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.node.can { opacity: 1; border-color: #ffd34d; background: rgba(255, 211, 77, 0.12); }
+.node.maxed { opacity: 1; border-color: #7ed36b; }
+.node.locked { opacity: 0.35; border-style: dashed; cursor: default; }
+.node:focus-visible { outline: 2px solid #f0c674; outline-offset: 2px; }
+.nhead { display: flex; justify-content: space-between; gap: 6px; font-size: 14px; }
+.nhead span { font-size: 11px; opacity: 0.7; }
+.neff { font-size: 12px; color: #ffd34d; }
+.ndesc { font-size: 11px; font-style: italic; opacity: 0.6; }
+.nprice { font-size: 12px; font-weight: 800; align-self: flex-end; }
+.prestige { width: 100%; padding: 12px; margin-top: 4px; border-top: 2px dashed rgba(244, 236, 220, 0.25); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.prestige p { margin: 0; font-size: 13px; max-width: 60ch; opacity: 0.9; }
+.btn.off { opacity: 0.45; cursor: default; }
+
+/* --- Règles de cuisine --- */
+.rules { display: flex; flex-direction: column; gap: 6px; }
+.rule { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; padding: 6px 8px; border-radius: 4px; background: rgba(244, 236, 220, 0.08); font-size: 12px; }
+.rule .rn { grid-row: 1 / span 2; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #3d2a6b; font-weight: 900; font-size: 11px; }
+.rule label { display: flex; gap: 6px; align-items: center; }
+.rule select {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 1px solid rgba(244, 236, 220, 0.4);
+  border-radius: 3px;
+  background: #2a201b;
+  color: var(--paper);
+  font: inherit;
+  font-size: 12px;
+}
+.rule select:focus-visible { outline: 2px solid #f0c674; }
+
+@media (max-width: 700px) {
+  .tree { grid-template-columns: 1fr; }
+  .ndesc { display: none; }
+}

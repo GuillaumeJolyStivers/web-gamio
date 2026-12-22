@@ -15,13 +15,16 @@ import { Fx } from './ui/fx';
 import { Shop } from './ui/shop';
 import { ComboEditor } from './ui/combos';
 import { GearPanel } from './ui/gear';
+import { StarTree } from './ui/stars';
+import { NODE_BY_ID, PRESTIGE_LINES, PRESTIGE_MIN_STAGE, effects, starsFor } from './game/prestige';
+import type { Rule } from './game/rules';
 import { INVENTORY_SIZE, KNIVES, RARITY, SLOTS, applyGear, makeItem, power, rollDrop, sellValue, totals, type GearSlot, type Item } from './game/gear';
 import { DEFAULT_LOOK, type HeroLook } from './render/hero';
 import { MOVES } from './game/moves';
 import { DROP_CHANCE, ingredientName } from './game/waves';
 import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinMul, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
 
-type State = 'title' | 'play' | 'pause' | 'offline';
+type State = 'title' | 'play' | 'pause' | 'offline' | 'stars';
 
 /** Le héros pivote légèrement vers la caméra (lecture de trois quarts). */
 const HERO_YAW = -0.35;
@@ -44,6 +47,12 @@ const ui = {
   offlineCoins: $('offlineCoins'),
   offlineTime: $('offlineTime'),
   offlineBtn: $<HTMLButtonElement>('offlineBtn'),
+  stars: $('stars'),
+  starsHave: $('starsHave'),
+  starsTotal: $('starsTotal'),
+  prestigeInfo: $('prestigeInfo'),
+  prestigeBtn: $<HTMLButtonElement>('prestigeBtn'),
+  starsClose: $<HTMLButtonElement>('starsClose'),
 };
 
 // Pas d'anticipation d'anticrénelage ni de ratio de pixels : on veut un rendu
@@ -75,6 +84,7 @@ const hud = {
   coins: $('hudCoins'),
   purse: $('purse'),
   shop: $('shop'),
+  starsBtn: $<HTMLButtonElement>('starsBtn'),
 };
 
 const save = loadSave();
@@ -95,8 +105,14 @@ function wornItems(eq: Partial<Record<GearSlot, number>> = save.equipped): Item[
 let gearCoinMul = 1;
 function refreshStats(): void {
   const t = totals(wornItems());
-  gearCoinMul = 1 + t.coins;
-  enc.setStats(applyGear(statsFrom(save.levels), t));
+  const fx3 = effects(save.tree);
+  gearCoinMul = (1 + t.coins) * fx3.coins;
+  const st = applyGear(statsFrom(save.levels), t);
+  st.atk *= fx3.atk;
+  st.maxHp = Math.round(st.maxHp * fx3.hp);
+  st.rate *= fx3.rate;
+  enc.setStats(st);
+  enc.setRules(save.rules.slice(0, fx3.ruleSlots).filter((r): r is Rule => !!r));
   const look: HeroLook = { ...DEFAULT_LOOK };
   for (const it of wornItems()) {
     if (it.slot === 'couteau') {
@@ -129,6 +145,9 @@ function sellItem(id: number): void {
   updateCoins();
 }
 
+// Debug : ?etoiles=30 crédite des étoiles ; ?runbest=20 simule le stage atteint.
+if (params.has('etoiles')) save.stars += Number(params.get('etoiles')) || 0;
+if (params.has('runbest')) save.runBest = Number(params.get('runbest')) || 1;
 // Debug : ?butin donne des objets de chaque rareté.
 if (params.has('butin')) {
   for (let i = 0; i < 9; i++) save.items.push(makeItem(SLOTS[i % 3], Math.min(4, Math.floor(i / 2)), 3, save.nextItemId++));
@@ -161,7 +180,17 @@ const shop = new Shop(
 const comboPanel = $('comboPanel');
 const comboBadge = $('comboBadge');
 const editor = new ComboEditor(comboPanel, {
-  get: () => ({ chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins }),
+  get: () => ({
+    chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins,
+    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots,
+  }),
+  setRule: (i, r) => {
+    while (save.rules.length <= i) save.rules.push(null);
+    save.rules[i] = r;
+    refreshStats();
+    audio.blip(1.1);
+    persist();
+  },
   setChain: (chain) => {
     save.chain = chain;
     enc.setChain(chain);
@@ -332,6 +361,8 @@ enc.events = {
     toast(`Stage ${stageLabel(st)} libéré !`);
     save.bestStage = Math.max(save.bestStage, st);
     save.stage = st + 1;
+    save.runBest = Math.max(save.runBest, st + 1);
+    syncStarsChip();
     persist();
   },
   onFailure: (from, back) => {
@@ -341,7 +372,7 @@ enc.events = {
   },
   onKill: (def, st) => {
     const gain = coinsFor(def.role, st, save.levels) * gearCoinMul;
-    const drop = rollDrop(def.role, st, save.nextItemId);
+    const drop = rollDrop(def.role, st, save.nextItemId, effects(save.tree).itemChance);
     if (drop) {
       save.nextItemId++;
       gainItem(drop);
@@ -352,9 +383,11 @@ enc.events = {
     rateCoins += gain;
     rateKills++;
     // Ingrédient lâché (recettes-coups).
-    if (Math.random() < DROP_CHANCE[def.role]) {
-      save.ingredients[def.id] = (save.ingredients[def.id] ?? 0) + 1;
-      fx.number(enc.lastKillPos.add(new Vector3(0, 0.8, 0)), `+1 ${ingredientName(def.id)}`, 'loot');
+    const expected = DROP_CHANCE[def.role] * effects(save.tree).ingredientMul;
+    const got = Math.floor(expected) + (Math.random() < expected % 1 ? 1 : 0);
+    if (got > 0) {
+      save.ingredients[def.id] = (save.ingredients[def.id] ?? 0) + got;
+      fx.number(enc.lastKillPos.add(new Vector3(0, 0.8, 0)), `+${got} ${ingredientName(def.id)}`, 'loot');
     }
     const n = def.role === 'caid' ? 6 : def.role === 'costaud' ? 3 : 1;
     fx.coins(enc.lastKillPos, n, hud.purse, () => {
@@ -374,6 +407,8 @@ hud.advance.addEventListener('click', () => {
 });
 
 function startRun(): void {
+  save.runBest = Math.max(save.runBest, save.stage);
+  syncStarsChip();
   enc.startStage(save.stage);
   enc.setAutoAdvance(save.autoAdvance);
   // Debug : ?vague=10 démarre directement à la vague du caïd.
@@ -417,7 +452,8 @@ function setState(next: State): void {
   ui.title.hidden = next !== 'title';
   ui.pause.hidden = next !== 'pause';
   ui.offline.hidden = next !== 'offline';
-  ui.hud.hidden = next === 'title' || next === 'offline';
+  ui.stars.hidden = next !== 'stars';
+  ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars';
   ui.pauseBtn.hidden = next !== 'play';
   if (next === 'title') {
     refreshRecord();
@@ -425,6 +461,9 @@ function setState(next: State): void {
   } else if (next === 'pause') {
     ui.resume.focus({ preventScroll: true });
     persist();
+  } else if (next === 'stars') {
+    renderStars();
+    ui.starsClose.focus({ preventScroll: true });
   } else if (next === 'offline') {
     ui.offlineBtn.focus({ preventScroll: true });
   } else {
@@ -446,6 +485,85 @@ function syncMute(): void {
   ui.muteBtn.setAttribute('aria-label', save.muted ? 'Activer le son' : 'Couper le son');
 }
 
+// --- Prestige : carte du chef ---
+const starTree = new StarTree($('tree'), () => ({ tree: save.tree, stars: save.stars }), (id) => {
+  const l = save.tree[id] ?? 0;
+  save.stars -= NODE_BY_ID[id].cost(l);
+  save.tree[id] = l + 1;
+  refreshStats();
+  audio.blip(1.5);
+  persist();
+  renderStars();
+  syncStarsChip();
+});
+let prestigeArmed = false;
+
+function syncStarsChip(): void {
+  const gain = starsFor(save.runBest);
+  hud.starsBtn.textContent = gain > 0 ? `★ Fermer : +${gain}` : `★ ${save.stars}`;
+  hud.starsBtn.classList.toggle('ready', gain > 0);
+}
+
+function renderStars(): void {
+  starTree.render();
+  ui.starsHave.textContent = String(save.stars);
+  ui.starsTotal.textContent = save.prestiges ? `· ${save.starsTotal} gagnées en ${save.prestiges} fermeture${save.prestiges > 1 ? 's' : ''}` : '';
+  const gain = starsFor(save.runBest);
+  const restart = effects(save.tree).startStage;
+  prestigeArmed = false;
+  ui.prestigeBtn.textContent = gain > 0 ? `Fermer le restaurant (+${gain} ★)` : 'Fermer le restaurant';
+  ui.prestigeBtn.setAttribute('aria-disabled', String(gain <= 0));
+  ui.prestigeBtn.classList.toggle('off', gain <= 0);
+  ui.prestigeInfo.innerHTML =
+    gain > 0
+      ? `Meilleur stage de cette partie : <b>${stageLabel(save.runBest)}</b>. Tu repars du stage ${stageLabel(restart)} sans pièces ni améliorations. Tu gardes les coups, la chaîne, l'équipement, les ingrédients et la carte du chef.`
+      : `Atteins le stage ${stageLabel(PRESTIGE_MIN_STAGE)} pour gagner tes premières étoiles (actuel : ${stageLabel(save.runBest)}). Plus tu vas loin, plus tu en gagnes.`;
+}
+
+function doPrestige(): void {
+  const gain = starsFor(save.runBest);
+  if (gain <= 0) return;
+  save.stars += gain;
+  save.starsTotal += gain;
+  save.prestiges++;
+  save.coins = 0;
+  save.levels = { affutage: 0, endurance: 0, cadence: 0, oeil: 0, recup: 0, pourboire: 0 };
+  save.stage = effects(save.tree).startStage;
+  save.runBest = save.stage;
+  save.autoAdvance = true;
+  refreshStats();
+  enc.startStage(save.stage);
+  enc.setAutoAdvance(true);
+  fx.clear();
+  updateCoins();
+  syncStarsChip();
+  persist();
+  setState('play');
+  toast(`Réouverture · +${gain} ★`);
+  setTimeout(() => fx.say(PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)], () => new Vector3(enc.heroX + 0.1, 2.45, enc.heroZ), 3.5), 900);
+}
+
+hud.starsBtn.addEventListener('click', () => {
+  audio.blip();
+  setState('stars');
+});
+ui.starsClose.addEventListener('click', () => {
+  audio.blip(0.8);
+  setState('play');
+});
+ui.prestigeBtn.addEventListener('click', () => {
+  if (starsFor(save.runBest) <= 0) return;
+  if (!prestigeArmed) {
+    // Deux temps : on demande confirmation sur le bouton lui-même.
+    prestigeArmed = true;
+    ui.prestigeBtn.textContent = 'Sûr ? Toucher encore pour fermer';
+    audio.blip(0.7);
+    return;
+  }
+  audio.blip(1.6);
+  doPrestige();
+});
+
 // --- Gains hors ligne ---
 let offlineGain = 0;
 let afterOffline: State = 'title';
@@ -458,15 +576,18 @@ const OFFLINE_NOTES = [
 /** Affiche le récap si l'absence dépasse une minute. */
 function offerOffline(seconds: number, back: State): boolean {
   if (seconds < 60 || save.coinRate <= 0) return false;
-  const s = Math.min(seconds, OFFLINE_CAP_S);
-  offlineGain = save.coinRate * s * OFFLINE_EFFICIENCY;
-  const kills = Math.max(1, Math.round(save.killRate * s * OFFLINE_EFFICIENCY));
+  const tf = effects(save.tree);
+  const cap = OFFLINE_CAP_S * (tf.offlineCapH / 12);
+  const eff = OFFLINE_EFFICIENCY * (tf.offlineEff / 0.6);
+  const s = Math.min(seconds, cap);
+  offlineGain = save.coinRate * s * eff;
+  const kills = Math.max(1, Math.round(save.killRate * s * eff));
   const note = OFFLINE_NOTES[Math.floor(Math.random() * OFFLINE_NOTES.length)].replace('{k}', fmt(kills));
   ui.offlineNote.textContent = `« ${note} »`;
   ui.offlineCoins.textContent = fmt(offlineGain);
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  ui.offlineTime.textContent = `Absence : ${h ? `${h} h ` : ''}${m} min${seconds > OFFLINE_CAP_S ? ' (plafond 12 h)' : ''} · rendement ${Math.round(OFFLINE_EFFICIENCY * 100)} %`;
+  ui.offlineTime.textContent = `Absence : ${h ? `${h} h ` : ''}${m} min${seconds > cap ? ` (plafond ${tf.offlineCapH} h)` : ''} · rendement ${Math.round(eff * 100)} %`;
   afterOffline = back;
   save.totalKills += kills;
   setState('offline');
@@ -524,10 +645,10 @@ input.on((a: Action) => {
   }
   if (a === 'pause') {
     if (state === 'play') setState('pause');
-    else if (state === 'pause') setState('play');
+    else if (state === 'pause' || state === 'stars') setState('play');
     return;
   }
-  const menu = state === 'title' ? ui.title : state === 'pause' ? ui.pause : state === 'play' ? hud.shop : null;
+  const menu = state === 'title' ? ui.title : state === 'pause' ? ui.pause : state === 'stars' ? ui.stars : state === 'play' ? hud.shop : null;
   if (!menu) return;
   if (a === 'up' || a === 'left') moveFocus(menu, -1);
   else if (a === 'down' || a === 'right') moveFocus(menu, 1);
@@ -535,7 +656,7 @@ input.on((a: Action) => {
     const el = document.activeElement;
     if (el instanceof HTMLElement && menu.contains(el)) el.click();
     else moveFocus(menu, 1);
-  } else if (a === 'back' && state === 'pause') setState('play');
+  } else if (a === 'back' && (state === 'pause' || state === 'stars')) setState('play');
 });
 
 // Raccourcis d'achat : 1 à 6, M pour la quantité.
@@ -610,6 +731,7 @@ function update(dt: number, realDt: number): void {
 syncMute();
 syncAdvance();
 updateCoins();
+syncStarsChip();
 if (gallery) enc.gallery();
 setState('title');
 offerOffline((Date.now() - save.lastSeen) / 1000, 'title');

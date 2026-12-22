@@ -157,8 +157,8 @@ function pick<T>(list: T[]): T {
 }
 
 /** Tire (ou non) un objet à la mort d'un ennemi. */
-export function rollDrop(role: Role, stage: number, nextId: number): Item | null {
-  if (Math.random() >= DROP_CHANCE[role]) return null;
+export function rollDrop(role: Role, stage: number, nextId: number, chanceMul = 1): Item | null {
+  if (Math.random() >= DROP_CHANCE[role] * chanceMul) return null;
   return makeItem(pick(SLOTS), pickRarity(role === 'caid'), stage, nextId);
 }
 
