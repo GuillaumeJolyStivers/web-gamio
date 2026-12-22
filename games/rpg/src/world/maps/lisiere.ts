@@ -27,6 +27,7 @@ export const LISIERE: MapDef = {
   exits: [{ x: 0, y: 22, w: 1, h: 2, to: 'vieillemeche', spawn: 'east', dir: 'left' }],
   spawns: { west: { x: 1, y: 22, facing: 'right' } },
   ambient: { color: '#16204a', dark: 0.4 },
+  music: 'lisiere',
   fog: 0.9,
   clouds: 0.06,
 };

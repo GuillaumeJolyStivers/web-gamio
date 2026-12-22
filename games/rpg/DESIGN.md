@@ -77,7 +77,7 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
 5. ✅ **Progression** : 4 classes, XP/niveaux, arbre de compétences, passifs, inventaire,
    équipement, boutiques.
 6. ✅ **Sauvegardes** : emplacements, sauvegarde auto, reprise après game over.
-7. **Audio** : synthé chiptune et bruitages, lecteur MIDI (parseur `.mid` maison),
+7. ✅ **Audio** : synthé chiptune et bruitages, lecteur MIDI (parseur `.mid` maison),
    `tracks.json`, import depuis les options, mute.
 8. **Contenu** : la région, les villages, les 3 donjons, les boss, la trame et les quêtes,
    avec équilibrage.
@@ -149,3 +149,16 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
 - Titre : « Continuer » (la plus récente) et « Charger ». Game over : reprise de la dernière sauvegarde.
 - Record local : plus haut niveau atteint (`web-gamio:rpg:best`), et meilleur temps une fois le jeu fini.
 - Test : `node tests/save.mjs http://localhost:4173/jeu/ <dossier>`.
+
+## Audio (étape 7)
+
+- Synthé chiptune `src/audio/synth.ts` : carrés 12,5/25/50 %, triangle, bruit, cloche, nappe,
+  ADSR, vibrato, écho ; un synthé par morceau pour des fondus enchaînés propres.
+- Compositions originales `src/audio/songs.ts` (notation compacte décrite dans `sequence.ts`) :
+  titre, village (valse), lisière, intérieur, combat, boss, victoire, game over.
+- Lecteur MIDI maison `src/audio/midi.ts` (formats 0/1, tempo, statut courant, canal 10 =
+  batterie, marqueurs `loopStart`/`loopEnd`) et export `.mid`.
+- Priorité des sources : `.mid` importé (Options → Musiques, IndexedDB) > `music/tracks.json`
+  (fichiers dans `public/music/`) > composition intégrée.
+- Test : `node tests/audio.mjs http://localhost:4173/jeu/ <fichier.mid> <dossier>`
+  (rendu hors-ligne de chaque morceau : niveau, crêtes, absence de silence ; import/export).

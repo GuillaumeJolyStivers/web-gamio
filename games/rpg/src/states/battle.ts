@@ -1,5 +1,6 @@
 import { type Action, Battle, type BattleEvent, type Combatant, skillCost } from '../battle/engine';
 import { audio } from '../core/audio';
+import { music } from '../audio/music';
 import { State, type Ctx } from '../core/state';
 import { ELEMENT_COLORS, ITEMS, SKILLS, STATUSES, type StatusId, type TargetKind } from '../data/skills';
 import { party } from '../game/party';
@@ -119,6 +120,7 @@ export class BattleState extends State {
   enter(): void {
     document.body.classList.add('in-battle');
     audio.sfx('encounter');
+    music.play(this.battle.enemies.some((e) => e.enemy?.boss) ? 'boss' : 'combat', 0.25);
   }
 
   exit(): void {
@@ -464,7 +466,7 @@ export class BattleState extends State {
     this.menu = null;
     if (out === 'win') {
       this.phase = 'victory';
-      audio.sfx('victory');
+      music.play('victoire', 0.15);
       this.rewards = [`${rw.xp} XP   ·   ${rw.gold} pièces`];
       party.gold += rw.gold;
       for (const id of rw.drops) {

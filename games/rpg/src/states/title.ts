@@ -1,4 +1,5 @@
 import { audio } from '../core/audio';
+import { music } from '../audio/music';
 import { State, type Ctx } from '../core/state';
 import { storage } from '../core/storage';
 import { PAL } from '../gfx/draw';
@@ -34,6 +35,10 @@ export class TitleState extends State {
     ]);
     // une partie existe : on se place directement sur « Continuer »
     if (latest()) this.menu.index = 1;
+  }
+
+  enter(): void {
+    music.play('titre', 1.5);
   }
 
   private continueGame(): void {

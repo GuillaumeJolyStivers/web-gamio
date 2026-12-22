@@ -1,6 +1,6 @@
 import type { MapDef } from '../map';
 
-const INDOOR = { indoor: true, ambient: { color: '#120a1c', dark: 0.5 }, fog: 0, clouds: 0 } as const;
+const INDOOR = { indoor: true, ambient: { color: '#120a1c', dark: 0.5 }, fog: 0, clouds: 0, music: 'interieur' } as const;
 
 /** Chez Grand-mère Brunelle (maison au toit rouge). */
 export const MAISON_BRUNELLE: MapDef = {

@@ -13,6 +13,7 @@ import { ShopState } from './shop';
 import { SaveMenuState } from './savemenu';
 import { apply, latest, type Position, type SaveData, snapshot, updateBest, write } from '../game/save';
 import { session } from '../game/session';
+import { music } from '../audio/music';
 import { charSheet, type Dir, drawChar } from '../gfx/characters';
 import { drawWindow, PAL } from '../gfx/draw';
 import { drawText, fitScale, wrap } from '../gfx/font';
@@ -129,6 +130,7 @@ export class WorldState extends State {
     this.banner = 0;
     this.walkT = 0;
     this.focus = null;
+    music.play(m.def.music ?? 'village');
   }
 
   enter(): void {
@@ -260,6 +262,7 @@ export class WorldState extends State {
     const bg = foe.def.bg ?? this.map.def.battleBg ?? 'plaine';
     this.c.game.push(
       new BattleState(this.c, foe.def.troop, surprise, bg, (r) => {
+        if (r !== 'lose') music.play(this.map.def.music ?? 'village', 1.2);
         if (r === 'lose') {
           this.gameOver();
           return;

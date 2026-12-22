@@ -4,6 +4,7 @@ import { saveSettings, settings } from '../core/storage';
 import { PAL } from '../gfx/draw';
 import { drawText } from '../gfx/font';
 import { Menu } from '../ui/menu';
+import { MusicOptionsState } from './musicoptions';
 
 const bar = (v: number) => '■'.repeat(v) + '□'.repeat(10 - v);
 const SPEEDS = ['', 'Lente', 'Normale', 'Rapide'];
@@ -58,6 +59,7 @@ export class OptionsState extends State {
         },
         disabled: () => !document.fullscreenEnabled,
       },
+      { label: 'Musiques…', onSelect: () => c.game.push(new MusicOptionsState(c)) },
       { label: 'Retour', onSelect: () => this.close() },
     ]);
     this.menu.onCancel = () => this.close();

@@ -3,9 +3,8 @@ import { settings, saveSettings } from './storage';
 export type Sfx = 'move' | 'confirm' | 'cancel' | 'denied' | 'open' | 'step' | 'door' | 'hit' | 'crit' | 'magic' | 'heal' | 'ko' | 'victory' | 'flee' | 'encounter' | 'levelup';
 
 /**
- * Audio WebAudio minimal pour le socle : bus musique/effets, coupé par défaut,
- * contexte créé seulement après une interaction. Le synthé chiptune complet et le
- * lecteur MIDI arrivent à l'étape 7 et se brancheront sur `musicBus`.
+ * Audio WebAudio : bus musique/effets, coupé par défaut, contexte créé seulement
+ * après une interaction. La musique (synthé chiptune, lecteur MIDI) est dans src/audio/.
  */
 class AudioEngine {
   ctx: AudioContext | null = null;
@@ -13,11 +12,14 @@ class AudioEngine {
   musicBus: GainNode | null = null;
   sfxBus: GainNode | null = null;
   private listeners: Array<() => void> = [];
+  private unlockListeners: Array<() => void> = [];
 
   constructor() {
     const unlock = () => {
+      const fresh = !this.ctx;
       this.ensure();
       if (this.ctx?.state === 'suspended') void this.ctx.resume();
+      if (fresh && this.ctx) for (const fn of this.unlockListeners) fn();
     };
     addEventListener('pointerdown', unlock, { capture: true });
     addEventListener('keydown', unlock, { capture: true });
@@ -35,6 +37,11 @@ class AudioEngine {
     this.sfxBus.connect(this.master);
     this.master.connect(this.ctx.destination);
     this.applyVolumes();
+  }
+
+  /** Appelé une fois, quand le contexte audio existe enfin (premier geste). */
+  onUnlock(fn: () => void): void {
+    this.unlockListeners.push(fn);
   }
 
   onChange(fn: () => void): void {

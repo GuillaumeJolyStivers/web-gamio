@@ -1,3 +1,4 @@
+import { music } from '../audio/music';
 import { State, type Ctx } from '../core/state';
 import { PAL } from '../gfx/draw';
 import { drawText, fitScale } from '../gfx/font';
@@ -18,6 +19,10 @@ export class GameOverState extends State {
       { label: 'Reprendre', onSelect: onRetry },
       { label: 'Écran titre', onSelect: onTitle },
     ]);
+  }
+
+  enter(): void {
+    music.play('gameover', 0.4);
   }
 
   update(dt: number): void {

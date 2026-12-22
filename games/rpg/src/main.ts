@@ -12,6 +12,10 @@ import { exportFlags } from './game/flags';
 import * as partyMod from './game/party';
 import { TitleState } from './states/title';
 import { session } from './game/session';
+import { music } from './audio/music';
+import { compile } from './audio/sequence';
+import { SONGS } from './audio/songs';
+import { Synth } from './audio/synth';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const display = new Display(canvas);
@@ -68,7 +72,13 @@ const loop = new Loop(
 loop.start();
 
 // Accès de test (Playwright) : état courant et injection d'actions.
-const hook = { game, input, display, ...(DEBUG ? { gfx: { charSheet, CLASS_SPECS } } : {}) };
+const hook = {
+  game,
+  input,
+  display,
+  music,
+  ...(DEBUG ? { gfx: { charSheet, CLASS_SPECS }, audioLab: { compile, SONGS, Synth } } : {}),
+};
 Object.defineProperty(hook, 'flags', { get: exportFlags });
 Object.defineProperty(hook, 'party', { get: () => partyMod.party });
 (window as unknown as Record<string, unknown>).__rpg = hook;

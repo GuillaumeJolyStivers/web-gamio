@@ -77,6 +77,8 @@ export interface MapDef {
   foes?: Record<string, FoeDef>;
   /** Décor des combats de la zone. */
   battleBg?: BackdropKind;
+  /** Contexte musical (voir src/audio/songs.ts). */
+  music?: string;
   ambient: Ambient;
   fog: number;
   clouds: number;

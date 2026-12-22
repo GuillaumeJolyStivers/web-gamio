@@ -28,6 +28,7 @@ export const VIEILLE_MECHE: MapDef = {
   exits: [{ x: 63, y: 22, w: 1, h: 2, to: 'lisiere', spawn: 'west', dir: 'right' }],
   spawns: { east: { x: 62, y: 22, facing: 'left' } },
   ambient: { color: '#1a1f5c', dark: 0.32 },
+  music: 'village',
   fog: 0.6,
   clouds: 0.1,
 };
