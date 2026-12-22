@@ -378,37 +378,62 @@ dégâts ; capacités en auto, **+22 %**.
    8 à 10 nouveaux coups. Le stage 14 devient le premier stage de l'izakaya (au lieu de
    rejouer le bistrot). Carte du monde et grand prestige.
 3. **V2.1** : objectifs, succès, bestiaire commenté par Gaspard.
-4. **V3** : deuxième cuistot, **le saucier aux deux pistolets à sauce** (voir plus bas).
+4. **V3** : deuxième cuistot, **Iris « Ravigote »**, la saucière aux deux pistolets (voir plus bas).
 
-### Le saucier (V3, concept)
+### Iris « Ravigote », la saucière (V3)
 
-Demande de l'utilisateur : un saucier qui attaque **à distance** avec **deux pistolets à
-sauce**. Les sauces posent des effets et des malus sur les ennemis, inspirés de la
-**chimie** (la piquante met le feu, l'acide corrode…).
+**Choix validés par l'utilisateur** : attaque à distance avec deux pistolets à sauce,
+effets inspirés de la chimie ; **chaîne de sauces** (3 à 6 tirs, l'ordre déclenche les
+réactions) ; jeune chimiste exaltée ; look pistolero de cuisine ; violet et citron vert ;
+ultime « Réaction en chaîne ! » ; combat **en même temps** que Gaspard ; rejoint l'équipe
+**à la fin du bistrot**, après le Pot-au-feu Suprême, avant l'izakaya.
 
-Proposition : **une sauce par pistolet**. Chaque sauce a son effet ; quand les deux se
-rencontrent sur un ennemi, elles **réagissent**. Choisir la paire, c'est construire son build.
+**Identité.** 25 ans, passionnée de cuisine moléculaire. Elle s'émerveille de chaque
+explosion et prend des notes en plein combat. Gaspard soupire ; elle prend ça pour un
+encouragement. Répliques enthousiastes et précises : « Fascinant ! Il fond ! »
 
-| Sauce | Effet seul | Principe réel |
+**Look.** Long tablier façon cache-poussière **violet**, foulard et doublure **citron
+vert**, holsters à la ceinture, flacons souples de sauce en cartouchière. Clin d'œil : le
+violet du jus de chou rouge, indicateur de pH, vire au rose dans l'acide et au vert dans une
+base. L'embout des pistolets et la cartouchière prennent la couleur de la sauce tirée.
+
+**Combat.** Elle reste en retrait derrière Gaspard et alterne pistolet gauche et droit. Sa
+chaîne se construit dans l'éditeur, comme celle de Gaspard (une seule copie de chaque
+sauce). Chaque tir pose sa sauce sur la cible ; si la cible porte déjà une sauce compatible,
+elles **réagissent** et sont consommées.
+
+| Sauce | Effet posé | Principe réel |
 |---|---|---|
 | Piquante | Brûlure : dégâts dans la durée | la capsaïcine déclenche la sensation de brûlure |
 | Acide (vinaigre, citron) | Corrosion : la garde et l'armure fondent | l'acide attaque et dénature les protéines |
-| Grasse (beurre, huile) | Glissant : l'ennemi dérape, et devient inflammable | les graisses lubrifient et brûlent |
-| Sucrée (caramel) | Collant : l'ennemi ralentit | un sirop concentré est visqueux |
+| Grasse (beurre, huile) | Glissant : dérape, et devient inflammable | les graisses lubrifient et brûlent |
+| Sucrée (caramel) | Collant : ralentit | un sirop concentré est visqueux |
 | Salée (soja, saumure) | Desséché : soins et résistance réduits | le sel tire l'eau par osmose |
-| Mousse au bicarbonate | Gonflé : l'ennemi est repoussé plus loin | une base, qui réagit avec les acides |
+| Mousse au bicarbonate | Gonflé : repoussé plus loin | une base, qui réagit avec les acides |
 
-| Réaction | Effet | Principe réel |
+| Réaction (première → seconde) | Effet | Principe réel |
 |---|---|---|
-| Piquante + grasse : **huile pimentée** | brûlure plus forte et plus longue, qui s'étend | la capsaïcine se dissout dans le gras |
-| Piquante + sucrée : **caramélisation** | l'ennemi durcit sur place, puis casse au coup lourd | le sucre chauffé caramélise et durcit |
-| Acide + bicarbonate : **effervescence** | explosion de mousse en zone | acide et base libèrent du CO₂ |
-| Acide + grasse : **émulsion** | les deux effets passent aux voisins | la vinaigrette disperse l'un dans l'autre |
-| Salée + acide : **marinade** | attendri : dégâts subis en hausse | sel et acide attendrissent les chairs |
+| Grasse → piquante : **huile pimentée** | brûlure forte et longue, qui s'étend | la capsaïcine se dissout dans le gras |
+| Sucrée → piquante : **caramélisation** | durcit sur place, casse au coup lourd | le sucre chauffé caramélise et durcit |
+| Mousse → acide : **effervescence** | explosion de mousse en zone | acide et base libèrent du CO₂ |
+| Acide → grasse : **émulsion** | les deux effets passent aux voisins | la vinaigrette disperse l'un dans l'autre |
+| Salée → acide : **marinade** | attendri : dégâts subis en hausse | sel et acide attendrissent les chairs |
 
-Les **types d'ingrédients** existants servent de sensibilités : l'acide marque davantage les
-protéines, le sel les légumes (il les fait dégorger), le feu les lipides. Avec Gaspard : le
-saucier prépare la cible de loin, Gaspard la tranche au contact.
+Dans l'ordre inverse, la réaction a lieu mais à moitié : l'ordre compte, sans jamais punir.
+
+**Sensibilités par type d'ingrédient** : l'acide marque davantage les protéines, le sel les
+légumes (il les fait dégorger), le feu les lipides, la caramélisation les glucides.
+
+**Duo avec Gaspard.** Elle prépare la cible de loin, il la tranche : un ennemi caramélisé
+éclate sous un coup lourd, un ennemi mariné prend plus de critiques, un ennemi glissant
+part plus loin sous une projection.
+
+**Ultime : « Réaction en chaîne ! »** Elle vide ses deux pistolets en tournoyant : toutes
+les sauces déjà posées sur les ennemis réagissent d'un coup.
+
+**À trancher au moment de la V3** : la façon d'obtenir les sauces (proposition : une par
+caïd de l'izakaya, cuisinées avec les ingrédients par type), son équipement propre, et le
+rééquilibrage, puisque deux héros frappent en même temps.
 
 ## Après la V1
 
