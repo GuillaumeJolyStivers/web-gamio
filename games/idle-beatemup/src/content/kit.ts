@@ -25,7 +25,8 @@
 //    (donner `x` pose le visage à plat à cette profondeur). `eyesAt` = hauteur
 //    relative des yeux (0,6 par défaut). Ne pas modeler d'yeux ni de bouche à part.
 // 5. Bras, gants, jambes, chaussures : automatiques (couleurs `limb`, `shoe`,
-//    `glove`). Ne rien refaire.
+//    `glove`). Ne rien refaire. `offhand` / `projectile` / `fistDeco` : repère de
+//    la main (+X devant, +Y haut) ; l'objet du soutien est redressé pour faire face.
 // 6. Lustre : 0 farine, tissu · 0,2 pâte · 0,4 peau de légume, viande · 0,65
 //    tomate, sauce, caramel · 0,85 métal. Jamais de couleur unie sur un grand
 //    volume, jamais de blanc pur.
@@ -412,7 +413,7 @@ export function shield(color: string, top: string) {
     const rings: [number, number, number][] = [[0.09, 0, 0], [0.085, 0.3, 0.1], [0.1, 0.345, 0.25], [0.15, 0.35, 0.8], [0.17, 0.315, 1], [0.14, 0.28, 0.35], [0.165, 0.18, 0.5], [0.185, 0.11, 0.55], [0.22, 0.07, 1], [0.235, 0, 1]];
     nappe(s, n, rings.length, (i, j) => {
       const a = (i / n) * Math.PI * 2;
-      return [rings[j][0], 0.05 + Math.sin(a) * rings[j][1], Math.cos(a) * rings[j][1]];
+      return [rings[j][0], 0.03 + Math.sin(a) * rings[j][1] * 0.92, Math.cos(a) * rings[j][1] * 0.92];
     }, (p, i, j) => {
       const m = rings[j][2];
       const col: [number, number, number] = [c[0] + (t[0] - c[0]) * m, c[1] + (t[1] - c[1]) * m, c[2] + (t[2] - c[2]) * m];

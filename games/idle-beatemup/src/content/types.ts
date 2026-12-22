@@ -19,6 +19,35 @@ export interface Hull {
   rz: (y: number) => number;
 }
 
+/** Couvercle mobile d'une carapace (render/enemy-lid.ts). Repère du corps avant pivot. */
+export interface LidDef {
+  /** Charnière : axe parallèle à Z. */
+  hinge: [number, number, number];
+  /** Angles depuis l'horizontale avant, ouvert et fermé. */
+  open: number;
+  closed: number;
+  /** Valve mobile, origine à la charnière, angle 0 (vers +X, bombé vers +Y). */
+  build: (s: Shape) => void;
+  /** Une fissure par cran, même repère que `build`. */
+  cracks?: ((s: Shape) => void)[];
+  /** Couleurs des éclats (coque, nacre, jus) ; absent = pas de particules. */
+  chips?: [string, string, string];
+  /** Parties fixes du corps, jamais aplaties (valve basse). */
+  base?: (s: Shape) => void;
+  /** Yeux qui ne paraissent que fermé, dans la fente. */
+  eyes?: (s: Shape) => void;
+  /** Écrasement de la chair une fois fermé, autour de la hauteur `floor`. */
+  squash: { floor: number; sy: number; sx: number; sz: number };
+  /** Hauteur de l'origine du corps quand la coquille est posée. */
+  rest: number;
+  /** Point des étincelles (x, y), largeur, hauteur de tête, sol, taille des éclats. */
+  spark: [number, number];
+  width: number;
+  head: number;
+  ground: number;
+  size: number;
+}
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -49,6 +78,8 @@ export interface EnemyDef {
   offhand?: (s: Shape) => void;
   /** Projectile lancé par un tireur. */
   projectile?: (s: Shape) => void;
+  /** Carapace à couvercle qui se ferme. */
+  lid?: LidDef;
   /** Couleur des gants. */
   glove?: string;
   /** Bagues, gants… ajoutés aux poings. */

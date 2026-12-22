@@ -23,7 +23,7 @@ function racine(sp: Spec, o: Partial<EnemyDef> & { epaule: number }): EnemyDef {
 function fanes(s: Shape, brins: [V3, V3, V3, number][], tigeR: number, tigeC = '#5f9a34', c = GREEN, top = GREEN_TOP): void {
   for (const [a, m, b, l] of brins) {
     const mi: V3 = [(a[0] + m[0]) / 2, (a[1] + m[1]) / 2, (a[2] + m[2]) / 2];
-    tige(s, [a, mi, m], tigeR, tigeR * 0.6, tigeC, c);
+    tige(s, [a, mi, m], tigeR, tigeR * 0.6, tigeC, c, { long: 2, tour: 4 });
     const dz = b[0] - a[0];
     const dx = b[2] - a[2];
     const n = Math.hypot(dz, dx) || 1;
@@ -37,7 +37,7 @@ function radicelles(s: Shape, b: Body, pts: [number, number, number, number][], 
   for (const [y, a, l, d] of pts) {
     const p: V3 = [Math.cos(a) * b.front(y) * 0.95, y, Math.sin(a) * b.half(y) * 0.95];
     const q: V3 = [p[0] + Math.cos(a) * l * 0.7, p[1] - l * d, p[2] + Math.sin(a) * l * 0.7];
-    tige(s, [p, [(p[0] + q[0]) / 2 + Math.cos(a) * l * 0.2, (p[1] + q[1]) / 2 + l * 0.12, (p[2] + q[2]) / 2 + Math.sin(a) * l * 0.2], q], r, 0.002, color, color, { tour: 4, long: 4 });
+    tige(s, [p, [(p[0] + q[0]) / 2 + Math.cos(a) * l * 0.2, (p[1] + q[1]) / 2 + l * 0.12, (p[2] + q[2]) / 2 + Math.sin(a) * l * 0.2], q], r, 0.002, color, color, { tour: 3, long: 3 });
   }
 }
 
@@ -53,15 +53,15 @@ export const CAROTTE: EnemyDef = racine(
     id: 'carotte', name: 'Carotte', role: 'sbire', family: 'racines', matter: 'legume',
     kind: 'cone', w: 0.52, h: 1.09, color: '#d8560e', top: '#ff9526', shape: carotteForme,
     eyesAt: 0.745,
-    face: { size: 1.02, spread: 0.086, mouth: 'dents', iris: '#5a8a2a', lid: '#f07c1c', skinDark: '#3a1604' },
+    face: { size: 1.16, spread: 0.092, mouth: 'dents', iris: '#5a8a2a', lid: '#f07c1c', skinDark: '#3a1604' },
     sculpt: (s, b) => {
       galbe(s, b, {
-        color: '#c94a0a', top: '#ff9526', lustre: 0.38, segments: 20, rangs: 16, bout: 0.05,
+        color: '#e4640e', top: '#ff9e2c', lustre: 0.38, segments: 14, rangs: 10, bout: 0.05,
         // Pointe recourbée vers l'arrière, buste penché en avant.
         cambre: (y) => -0.1 * lisse(0.2, -0.14, y) + 0.015 * lisse(0.4, 0.9, y),
-        peinture: { anneaux: [0.13, 0.25, 0.36, 0.47, 0.93], grain: 0.06, ombre: 0.25 },
+        peinture: { anneaux: [0.13, 0.25, 0.36, 0.47, 0.93], grain: 0.06, ombre: 0.1 },
       });
-      radicelles(s, b, [[0.06, 2.2, 0.09, 0.7], [0.2, -2.4, 0.1, 0.5], [0.34, 2.8, 0.08, 0.6], [0.14, -0.9, 0.06, 0.8], [-0.06, 3.14, 0.08, 1]], '#e89a50');
+      radicelles(s, b, [[0.2, -2.4, 0.1, 0.5], [0.34, 2.8, 0.08, 0.6], [-0.06, 3.14, 0.08, 1]], '#e89a50');
     },
     extra: (s, b) => {
       // Bandeau noir noué derrière, pans au vent.
@@ -78,7 +78,6 @@ export const CAROTTE: EnemyDef = racine(
         [[-0.03, 0.93, -0.07], [-0.12, 1.1, -0.15], [-0.42, 1.19, -0.22], 0.16],
         [[-0.03, 0.93, 0.07], [-0.1, 1.12, 0.14], [-0.38, 1.27, 0.2], 0.15],
         [[0.07, 0.93, -0.03], [0.14, 1.1, -0.07], [0.12, 1.29, -0.14], 0.12],
-        [[-0.08, 0.92, 0], [-0.24, 0.99, 0], [-0.44, 0.93, 0.02], 0.12],
       ], 0.028);
     },
     limb: '#4c7d24', shoe: '#2c2c34', skin: '#e86a14', flesh: '#ffa84a', juice: '#f39a35', leaf: GREEN, hp: 3,
@@ -104,7 +103,7 @@ export const RADIS: EnemyDef = racine(
       const rouge = rgb('#c8143a');
       const vif = rgb('#ee3a48');
       galbe(s, b, {
-        color: '#c8143a', lustre: 0.55, segments: 22, rangs: 16, bout: 0,
+        color: '#c8143a', lustre: 0.55, segments: 18, rangs: 12, bout: 0,
         // Ventre blanc qui remonte en flammes, rouge profond puis vif vers le sommet.
         teinte: (p, t, a) => {
           const flamme = t + 0.05 * Math.sin(a * 9) + 0.03 * bruit(p, 12);
@@ -152,6 +151,8 @@ const panaisForme = profilTable([
   [0.8, 0.21, 0.245], [0.94, 0.2, 0.235], [1.02, 0.11, 0.13], [1.05, 0.04, 0.05],
 ]);
 
+const cambrePanais = (y: number) => 0.09 * lisse(0.25, -0.18, y) - 0.02 * Math.sin(Math.max(0, y) * 3);
+
 /** Ruban de pelure qui s'enroule autour du corps de `y0` à `y1`. */
 function pelure(s: Shape, b: Body, y0: number, y1: number, a0: number, tours: number, large: number): void {
   const pts: V3[] = [];
@@ -160,9 +161,9 @@ function pelure(s: Shape, b: Body, y0: number, y1: number, a0: number, tours: nu
     const u = i / n;
     const y = y0 + (y1 - y0) * u;
     const a = a0 + u * tours * Math.PI * 2;
-    pts.push([Math.cos(a) * (b.front(y) + 0.02), y, Math.sin(a) * (b.half(y) + 0.02)]);
+    pts.push([cambrePanais(y) + Math.cos(a) * (b.front(y) + 0.02), y, Math.sin(a) * (b.half(y) + 0.02)]);
   }
-  feuille(s, pts, large, '#a9904e', '#d8c080', { plat: [0, 1, 0], frise: 0.06, lustre: 0.3 });
+  feuille(s, pts, large, '#f0dc9c', '#fff4cc', { plat: [0, 1, 0], frise: 0.1, lustre: 0.35 });
 }
 
 export const PANAIS: EnemyDef = racine(
@@ -170,19 +171,19 @@ export const PANAIS: EnemyDef = racine(
     id: 'panais', name: 'Panais', role: 'tireur', family: 'racines', matter: 'legume',
     kind: 'cone', w: 0.48, h: 1.23, color: '#c9b47c', top: '#f4e8c0', shape: panaisForme,
     eyesAt: 0.735,
-    face: { size: 0.98, spread: 0.08, mouth: 'rictus', toothpick: true, iris: '#3a6c9a', lid: '#e8dab0', skinDark: '#4a3414' },
+    face: { size: 1.12, spread: 0.09, mouth: 'rictus', toothpick: true, iris: '#3a6c9a', lid: '#e8dab0', skinDark: '#4a3414' },
     sculpt: (s, b) => {
       galbe(s, b, {
-        color: '#bda36a', top: '#f2e5bc', lustre: 0.22, segments: 20, rangs: 18, bout: 0.05,
-        cambre: (y) => 0.09 * lisse(0.25, -0.18, y) - 0.02 * Math.sin(Math.max(0, y) * 3),
+        color: '#d6c088', top: '#f8ecc6', lustre: 0.22, segments: 15, rangs: 11, bout: 0.05,
+        cambre: cambrePanais,
         // Peau ridée et piquetée de terre.
-        peinture: { anneaux: [0.1, 0.19, 0.28, 0.4, 0.5, 0.92], grain: 0.08, taches: ['#8a6c3a', 21], ombre: 0.28 },
+        peinture: { anneaux: [0.1, 0.19, 0.28, 0.4, 0.5, 0.92], grain: 0.08, taches: ['#a08048', 21], ombre: 0.12 },
       });
       radicelles(s, b, [[-0.02, 2.5, 0.13, 0.6], [0.14, -2.2, 0.11, 0.5], [0.28, 0.9, 0.07, 0.8], [0.38, 3.0, 0.12, 0.4]], '#cdb880');
       tige(s, [[0.09, -0.17, 0], [0.13, -0.22, 0], [0.2, -0.2, 0.01]], 0.012, 0.002, '#bda36a');
     },
     extra: (s, b) => {
-      pelure(s, b, 0.14, 0.45, 2.6, 1.3, 0.055);
+      pelure(s, b, 0.02, 0.32, 3.6, 1.6, 0.085);
       // Ceinturon de cuir, boucle et économe à la hanche.
       const y = 0.4;
       ceinture(s, b, y, 0.065, '#5a3320', { ecart: 0.022, lustre: 0.45 });
@@ -229,11 +230,11 @@ export const BETTERAVE: EnemyDef = racine(
     eyesAt: 0.665,
     face: { size: 1.6, spread: 0.165, iris: '#d8641e', lid: '#86164a', skinDark: '#1e0210' },
     sculpt: (s, b) => {
-      const bas = rgb('#430724');
-      const haut = rgb('#a5205a');
+      const bas = rgb('#640c36');
+      const haut = rgb('#b4245e');
       const veine = rgb('#d8508a');
       galbe(s, b, {
-        color: '#5c0c30', lustre: 0.45, segments: 28, rangs: 20, bout: 0.04,
+        color: '#5c0c30', lustre: 0.45, segments: 18, rangs: 11, bout: 0.04,
         // Pectoraux et trapèzes : deux renflements par-dessus la masse.
         bosse: (y, a) => 1 + 0.055 * Math.max(0, Math.cos((a - 0.62) * 2.6), Math.cos((a + 0.62) * 2.6)) * lisse(0.2, 0.34, y) * lisse(0.56, 0.42, y)
           + 0.05 * Math.abs(Math.sin(a)) ** 4 * lisse(0.8, 1.0, y) * lisse(1.25, 1.05, y) + 0.012 * Math.sin(a * 7 + y * 9),
@@ -253,12 +254,12 @@ export const BETTERAVE: EnemyDef = racine(
     },
     extra: (s, b) => {
       // Grosses cicatrices de couteau sur le front et le flanc.
-      for (const [y, z, l] of [[1.07, -0.24, 0.2], [0.55, -0.42, 0.16]]) {
+      for (const [y, z, l] of [[1.07, -0.24, 0.2]]) {
         const p = (dy: number, dz: number): V3 => [b.surf(y + dy, z + dz) + 0.012, y + dy, z + dz];
         tige(s, [p(l / 2, l / 3), p(0, 0), p(-l / 2, -l / 3)], 0.016, 0.012, '#f090b0');
         for (const k of [-0.25, 0.2]) tige(s, [p(l * k - 0.02, l * k * 0.6 + 0.045), p(l * k + 0.02, l * k * 0.6 - 0.045)], 0.009, 0.009, '#f090b0', '#f090b0', { tour: 4 });
       }
-      necklace(s, 0.085, (u) => {
+      necklace(s, 0.095, (u) => {
         const y = 0.5 - (1 - u * u) * 0.2;
         const a = u * 1.65;
         return [(b.front(y) + 0.06) * Math.cos(a), y, (b.half(y) + 0.06) * Math.sin(a)];
@@ -269,7 +270,6 @@ export const BETTERAVE: EnemyDef = racine(
         [[-0.06, 1.25, -0.12], [-0.14, 1.52, -0.32], [-0.46, 1.66, -0.55], 0.42],
         [[-0.06, 1.25, 0.12], [-0.1, 1.55, 0.3], [-0.34, 1.76, 0.54], 0.4],
         [[-0.16, 1.2, 0], [-0.42, 1.42, 0.04], [-0.78, 1.38, 0.08], 0.36],
-        [[0.1, 1.26, -0.08], [0.2, 1.46, -0.18], [0.16, 1.68, -0.34], 0.26],
       ], 0.055, '#c01e58', '#2f5a26', '#5f8f34');
     },
     fistDeco: (s) => {
@@ -296,34 +296,34 @@ export const CELERI: EnemyDef = racine(
     face: { size: 1.14, spread: 0.12, mouth: 'moue', lid: '#c2b47e', skinDark: '#5a4a26', y: 0.55 },
     sculpt: (s, b) => {
       galbe(s, b, {
-        color: '#98844f', top: '#d9cd9c', lustre: 0.14, segments: 30, rangs: 20, bout: 0,
+        color: '#98844f', top: '#d9cd9c', lustre: 0.14, segments: 18, rangs: 11, bout: 0,
         // Peau bosselée, plus lisse autour du visage.
         bosse: (y, a) => {
           const loin = lisse(0.9, 0.3, Math.cos(a)) * 0.8 + 0.2 + lisse(0.34, 0.18, y);
           return 1 + loin * (0.075 * Math.sin(a * 6 + y * 13) * Math.sin(y * 19 + a * 2) + 0.03 * Math.sin(a * 11 - y * 31));
         },
-        peinture: { grain: 0.12, taches: ['#6e5a30', 13], anneaux: [0.2, 0.34], ombre: 0.34 },
+        peinture: { grain: 0.12, taches: ['#7e6838', 13], anneaux: [0.2, 0.34], ombre: 0.2 },
       });
-      for (const [y, a, d] of [[0.2, 2.2, 0.16], [0.62, 2.5, 0.13], [0.5, -2.1, 0.15], [0.16, -1.5, 0.12], [0.34, 1.4, 0.11]]) {
-        globe(s, [Math.cos(a) * b.front(y) * 0.95, y, Math.sin(a) * b.half(y) * 0.95], [d, d * 0.85, d], { color: '#8f7a46', top: '#cbbd8a', lustre: 0.12, segments: 9, rangs: 6 });
+      for (const [y, a, d] of [[0.2, 2.2, 0.16], [0.5, -2.1, 0.15]]) {
+        globe(s, [Math.cos(a) * b.front(y) * 0.95, y, Math.sin(a) * b.half(y) * 0.95], [d, d * 0.85, d], { color: '#8f7a46', top: '#cbbd8a', lustre: 0.12, segments: 7, rangs: 4 });
       }
       // Pattes de radicelles qui débordent en bas.
-      radicelles(s, b, Array.from({ length: 9 }, (_, i): [number, number, number, number] => [0.07 + (i % 3) * 0.04, 0.9 + (i / 8) * 4.5, 0.17 + (i % 2) * 0.07, 0.75]), '#a8905a', 0.022);
+      radicelles(s, b, Array.from({ length: 4 }, (_, i): [number, number, number, number] => [0.07 + (i % 3) * 0.04, 0.9 + (i / 3) * 4.5, 0.17 + (i % 2) * 0.07, 0.75]), '#a8905a', 0.022);
     },
     extra: (s, b) => {
       // Barbe et moustache de vieux, en radicelles blondes.
       const pt = (y: number, z: number, e: number): V3 => [b.surf(y, z) + e, y, z];
-      for (let i = -4; i <= 4; i++) {
-        const z = i * 0.052;
-        const bas = 0.02 + Math.abs(i) * 0.028;
-        tige(s, [pt(0.31 - Math.abs(i) * 0.004, z * 0.85, 0.01), pt(0.2, z * 1.05, 0.07), [b.surf(bas + 0.1, z * 1.2) + 0.08 - Math.abs(i) * 0.008, bas, z * 1.25]], 0.028, 0.003, '#e6dcb8', '#c8b47c', { tour: 5, long: 5 });
+      for (let i = -3; i <= 3; i++) {
+        const z = i * 0.068;
+        const bas = 0.02 + Math.abs(i) * 0.036;
+        tige(s, [pt(0.31 - Math.abs(i) * 0.004, z * 0.85, 0.01), pt(0.2, z * 1.05, 0.07), [b.surf(bas + 0.1, z * 1.2) + 0.08 - Math.abs(i) * 0.008, bas, z * 1.25]], 0.028, 0.003, '#e6dcb8', '#c8b47c', { tour: 4, long: 4 });
       }
       for (const k of [-1, 1]) {
-        tige(s, [pt(0.4, k * 0.01, 0.04), pt(0.385, k * 0.13, 0.065), pt(0.29, k * 0.22, 0.05), pt(0.24, k * 0.3, 0.05)], 0.04, 0.003, '#f0e8c8', '#d8c890', { tour: 6, long: 8 });
+        tige(s, [pt(0.4, k * 0.01, 0.04), pt(0.385, k * 0.13, 0.065), pt(0.29, k * 0.22, 0.05), pt(0.24, k * 0.3, 0.05)], 0.04, 0.003, '#f0e8c8', '#d8c890', { tour: 4, long: 6 });
       }
       // Casquette plate de vieux briscard, à carreaux, visière courte.
       const drap = rgb('#4e5540');
-      const n = seg(22, 12);
+      const n = seg(13, 9);
       const rows: [number, number, number][] = [[0.775, 0.3, 0], [0.815, 0.37, -0.01], [0.855, 0.355, -0.02], [0.9, 0.25, -0.03], [0.925, 0, -0.03]];
       nappe(s, n, rows.length, (i, j) => {
         const a = (i / n) * Math.PI * 2;
@@ -339,33 +339,33 @@ export const CELERI: EnemyDef = racine(
       fanes(s, [
         [[-0.2, 0.78, 0.08], [-0.36, 1.0, 0.14], [-0.54, 1.08, 0.2], 0.17],
         [[-0.2, 0.78, -0.08], [-0.34, 0.95, -0.18], [-0.5, 0.96, -0.3], 0.15],
-        [[-0.14, 0.82, 0], [-0.2, 1.08, 0], [-0.3, 1.22, 0.02], 0.15],
       ], 0.045, '#c4d68a', '#57913a', '#9cc455');
     },
     // Bouclier de radicelles tressées : cercles de racines et brins croisés.
     offhand: (s) => {
-      const c = 0.05;
+      const c = -0.08;
+      const R = 0.82;
       const disque = (r: number) => (y: number) => Math.sqrt(Math.max(0, r * r - (y - c) ** 2));
-      galbe(s, { y0: c - 0.33, y1: c + 0.33, front: (y) => (disque(0.33)(y) > 0 ? 0.035 : 0), half: disque(0.33) }, { color: '#4a3820', lustre: 0.1, bout: 0, pos: [0.1, 0, 0], segments: 16, rangs: 10 });
-      const n = seg(18, 10);
+      galbe(s, { y0: c - 0.33 * R, y1: c + 0.33 * R, front: (y) => (disque(0.33 * R)(y) > 0 ? 0.035 : 0), half: disque(0.33 * R) }, { color: '#4a3820', lustre: 0.1, bout: 0, pos: [0.1, 0, 0], segments: 8, rangs: 3 });
+      const n = seg(13, 9);
       for (const [r, ep, col] of [[0.35, 0.036, '#8f7444'], [0.23, 0.028, '#b89c62'], [0.11, 0.026, '#9a804c']] as const) {
         const pts: V3[] = Array.from({ length: 10 }, (_, i) => {
           const a = (i / 10) * Math.PI * 2;
-          return [0.15 + (i % 2) * 0.02, c + Math.sin(a) * r, Math.cos(a) * r];
+          return [0.15 + (i % 2) * 0.02, c + Math.sin(a) * r * R, Math.cos(a) * r * R];
         });
-        tige(s, [...pts, pts[0]], ep, ep, col, col, { long: n, tour: 5 });
+        tige(s, [...pts, pts[0]], ep, ep, col, col, { long: n, tour: 3 });
       }
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const p = (r: number, d: number, x: number): V3 => [x, c + Math.sin(a + d) * r, Math.cos(a + d) * r];
-        tige(s, [p(0.02, 0, 0.2), p(0.17, 0.25, 0.175), p(0.33, -0.05, 0.185), p(0.43, 0.15, 0.14)], 0.022, 0.004, '#d8c48c', '#8f7444', { tour: 5, long: 7 });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.3;
+        const p = (r: number, d: number, x: number): V3 => [x, c + Math.sin(a + d) * r * R, Math.cos(a + d) * r * R];
+        tige(s, [p(0.02, 0, 0.2), p(0.17, 0.25, 0.175), p(0.33, -0.05, 0.185), p(0.43, 0.15, 0.14)], 0.022, 0.004, '#d8c48c', '#8f7444', { tour: 3, long: 4 });
       }
       globe(s, [0.17, c, 0], [0.09, 0.14, 0.14], { color: '#cdbd86', lustre: 0.3 });
     },
     glove: '#d9ceb0',
     limb: '#7d6e46', shoe: '#4a3624', skin: '#bdb07e', flesh: '#efe8cf', juice: '#e2dcb8', leaf: '#7aa84a', hp: 4,
   },
-  { legLen: 0.34, legW: 0.08, armLen: 0.33, armW: 0.076, fist: 0.132, epaule: 0.36, sliceD: 0.6, radius: 0.45, speed: 1.2, reach: 2.8, cooldown: 3.0, hipSpread: 0.15 },
+  { legLen: 0.34, legW: 0.08, armLen: 0.33, armW: 0.076, fist: 0.132, epaule: 0.2, sliceD: 0.6, radius: 0.45, speed: 1.2, reach: 2.8, cooldown: 3.0, hipSpread: 0.15 },
 );
 
 // --- Big Ruta : le parrain au manteau de fanes -------------------------------------
@@ -380,8 +380,8 @@ const rutaForme = profilTable([
  * devant, puis un col de grandes fanes et de fourrure.
  */
 function manteau(s: Shape, b: Body): void {
-  const n = seg(29, 17);
-  const nv = seg(9, 6);
+  const n = seg(21, 13);
+  const nv = seg(7, 5);
   const sombre = rgb('#1f4a1c');
   const clair = rgb('#4c8a2c');
   const arc = (i: number) => 1.35 + (i / (n - 1)) * (Math.PI * 2 - 2.7);
@@ -416,7 +416,7 @@ function manteau(s: Shape, b: Body): void {
 
 function col(s: Shape, b: Body): void {
   const y = 1.9;
-  const n = 15;
+  const n = 13;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
     const c = Math.cos(a);
@@ -433,8 +433,8 @@ function col(s: Shape, b: Body): void {
     feuille(s, [base, mil, fin], devant ? 0.24 : 0.42, i % 2 ? '#2f6a22' : '#3f8228', i % 2 ? '#6fac3c' : '#98cc48', { plat: [-sn, 0.1, c], frise: 0.32 });
   }
   // Boudin de fourrure vert sombre.
-  const nu = seg(36, 20);
-  const nv = seg(7, 5);
+  const nu = seg(26, 16);
+  const nv = seg(6, 5);
   const poil = rgb('#2c5a20');
   nappe(s, nu, nv, (i, j) => {
     const a = (i / nu) * Math.PI * 2;
@@ -456,14 +456,14 @@ export const BIG_RUTA: EnemyDef = racine(
     id: 'big-ruta', name: 'Big Ruta', role: 'caid', family: 'racines', matter: 'legume', ingredient: 'Fane de Big Ruta',
     kind: 'ball', w: 2.46, h: 2.36, color: '#d9a83c', top: '#6d2a6a', shape: rutaForme,
     eyesAt: 0.625,
-    face: { size: 2.5, spread: 0.27, shades: true, toothpick: true, lid: '#c89640', skinDark: '#35102e', y: 1.43 },
+    face: { size: 2.9, spread: 0.31, shades: true, toothpick: true, lid: '#c89640', skinDark: '#35102e', y: 1.43 },
     sculpt: (s, b) => {
       const jaune = rgb('#e0b446');
       const creme = rgb('#f2d67e');
       const violet = rgb('#762a6c');
       const prune = rgb('#4a1650');
       galbe(s, b, {
-        color: '#d9a83c', lustre: 0.38, segments: 34, rangs: 24, bout: 0.03,
+        color: '#d9a83c', lustre: 0.38, segments: 26, rangs: 18, bout: 0.03,
         // Bajoues et plis : un visage de parrain.
         bosse: (y, a) => 1 + 0.05 * Math.max(0, Math.cos((a - 0.55) * 2.4), Math.cos((a + 0.55) * 2.4)) * lisse(0.45, 0.7, y) * lisse(1.15, 0.9, y) + 0.008 * Math.sin(a * 9 + y * 7),
         teinte: (p, t, a) => {
@@ -475,7 +475,7 @@ export const BIG_RUTA: EnemyDef = racine(
           // Cicatrices de feuilles en haut, pli sous la bouche.
           c = fois(c, 1 - 0.22 * (Math.exp(-(((t - 0.87) / 0.012) ** 2)) + Math.exp(-(((t - 0.94) / 0.012) ** 2))));
           c = fois(c, 1 - 0.2 * Math.max(0, Math.cos(a)) ** 3 * Math.exp(-(((p[1] - 0.45) / 0.04) ** 2)));
-          return fois(c, (0.74 + 0.26 * lisse(0, 0.45, t)) * (1 + bruit(p, 5) * 0.07));
+          return fois(c, (0.88 + 0.12 * lisse(0, 0.45, t)) * (1 + bruit(p, 5) * 0.07));
         },
       });
       tige(s, [[0, 0.06, 0], [-0.05, -0.2, 0], [-0.3, -0.3, 0.05], [-0.6, -0.24, 0.12]], 0.16, 0.012, '#c09030', '#e0b446', { long: 9 });
@@ -483,9 +483,14 @@ export const BIG_RUTA: EnemyDef = racine(
     },
     extra: (s, b) => {
       manteau(s, b);
+      // Moustache fine de parrain.
+      for (const k of [-1, 1]) {
+        const p = (y: number, z: number): V3 => [b.surf(y, z * k) + 0.06, y, z * k];
+        tige(s, [p(1.16, 0.02), p(1.19, 0.2), p(1.13, 0.4), p(1.16, 0.5)], 0.045, 0.006, '#35102e', '#35102e', { tour: 5, long: 8 });
+      }
       col(s, b);
       // Grosse chaîne et médaillon.
-      necklace(s, 0.1, (u) => {
+      necklace(s, 0.125, (u) => {
         const y = 0.9 - (1 - u * u) * 0.34;
         const a = u * 1.45;
         return [(b.front(y) + 0.09) * Math.cos(a), y, (b.half(y) + 0.09) * Math.sin(a)];
@@ -503,8 +508,8 @@ export const BIG_RUTA: EnemyDef = racine(
     },
     // Chevalières en or et manchette de fourrure.
     fistDeco: (s) => {
-      for (const [z, g] of [[-0.12, 0.13], [0.01, 0.15], [0.13, 0.12]]) globe(s, [0.195, -0.09, z], [g, 0.09, 0.11], { color: GOLD, top: '#f6dc7a', lustre: 0.85, segments: 9, rangs: 6 });
-      globe(s, [0.26, -0.09, 0.01], [0.06, 0.07, 0.08], { color: '#b02438', lustre: 0.75, segments: 8, rangs: 5 });
+      for (const [z, g] of [[-0.12, 0.13], [0.01, 0.15], [0.13, 0.12]]) globe(s, [0.195, -0.09, z], [g, 0.09, 0.11], { color: GOLD, top: '#f6dc7a', lustre: 0.85, segments: 7, rangs: 4 });
+      globe(s, [0.26, -0.09, 0.01], [0.06, 0.07, 0.08], { color: '#b02438', lustre: 0.75, segments: 6, rangs: 4 });
     },
     glove: '#e8dcc4',
     limb: '#2c4a1e', shoe: '#1c1418', skin: '#c79a3c', flesh: '#f2d27a', juice: '#e8c25a', leaf: '#3d7a2b', hp: 14,

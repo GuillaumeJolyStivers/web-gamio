@@ -98,8 +98,8 @@ export interface OptsGalbe {
  * `front(y)` et demi-largeur `half(y)`. Un `Body` (kit.ts) convient tel quel.
  */
 export function galbe(s: Shape, f: { y0: number; y1: number; front: (y: number) => number; half: (y: number) => number }, o: OptsGalbe): void {
-  const nu = seg(o.segments ?? 22, 9);
-  const rows = seg(o.rangs ?? 14, 7);
+  const nu = seg(o.segments ?? 22, 5);
+  const rows = seg(o.rangs ?? 14, 3);
   const { y0, y1 } = f;
   const h = y1 - y0 || 1;
   const n = o.n ?? 2;
@@ -134,7 +134,7 @@ export function globe(s: Shape, centre: V3, d: V3, o: Omit<OptsGalbe, 'pos'>): v
   const [rx, ry, rz] = d.map((v) => v / 2);
   const r = (k: number) => (y: number) => k * Math.sqrt(Math.max(0, 1 - (y / ry) ** 2));
   const petit = Math.max(...d) < 0.3;
-  galbe(s, { y0: -ry, y1: ry, front: r(rx), half: r(rz) }, { segments: petit ? 10 : 16, rangs: petit ? 6 : 10, bout: 0, ...o, pos: centre });
+  galbe(s, { y0: -ry, y1: ry, front: r(rx), half: r(rz) }, { segments: petit ? 8 : 14, rangs: petit ? 5 : 8, bout: 0, ...o, pos: centre });
 }
 
 /** Tube effilé le long d'une courbe : tiges, radicelles, queues, liens, doigts. */
@@ -150,7 +150,7 @@ export function tige(s: Shape, pts: V3[], r0: number, r1: number, color: string,
       const r = r0 + (r1 - r0) * t;
       return [r, r];
     },
-    seg(o.long ?? Math.max(3, pts.length * 2), 2), seg(o.tour ?? 7, 4),
+    seg(o.long ?? Math.max(3, pts.length * 2 - 2), 2), seg(o.tour ?? (Math.max(r0, r1) < 0.035 ? 5 : 7), 3),
     (p) => melange(a, b, ((p[0] - y0[0]) * d[0] + (p[1] - y0[1]) * d[1] + (p[2] - y0[2]) * d[2]) / l2),
     { lustre: o.lustre ?? 0.25 },
   );
@@ -161,8 +161,9 @@ export function tige(s: Shape, pts: V3[], r0: number, r1: number, color: string,
  * `large`, avec nervure centrale claire et bords sombres. `plat` = sens de la largeur.
  */
 export function feuille(s: Shape, pts: V3[], large: number, color: string, top = color, o: { plat?: V3; frise?: number; lustre?: number } = {}): void {
-  const nv = seg(9, 5);
-  const nu = 5;
+  const nv = seg(large < 0.2 ? 6 : 7, 5);
+  // Petites feuilles : un seul pli, bien moins de triangles.
+  const nu = large < 0.22 ? 3 : 5;
   const a = rgb(color);
   const b = rgb(top);
   const plat = o.plat ?? [0, 0, 1];
@@ -199,7 +200,7 @@ export function feuille(s: Shape, pts: V3[], large: number, color: string, top =
 
 /** Bande d'étoffe ou de cuir qui fait le tour d'un corps à la hauteur `y`. */
 export function ceinture(s: Shape, f: { front: (y: number) => number; half: (y: number) => number }, y: number, haut: number, color: string, o: { ecart?: number; lustre?: number; penche?: number } = {}): void {
-  const nu = seg(24, 10);
+  const nu = seg(Math.max(f.front(y), f.half(y)) < 0.35 ? 16 : 24, 10);
   const e = o.ecart ?? 0.012;
   const c = rgb(color);
   const rang: [number, number][] = [[-0.5, -0.01], [-0.3, 1], [0.3, 1], [0.5, -0.01]];

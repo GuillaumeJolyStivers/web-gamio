@@ -33,13 +33,15 @@ export function face(s: Shape, o: FaceOpts): void {
   const dark = rgb(o.skinDark ?? '#3a1d12');
   const mood = o.brow ?? 'colere';
   const lid = rgb(o.lid ?? '#8a5a3a');
+  // Petit visage : moins de facettes.
+  const fin = k < 1.3 ? 0.66 : k < 2 ? 0.85 : 1;
   const X = (z: number, y: number): number => (o.surf ? Math.max(o.x - 0.11 * k, Math.min(o.x, o.surf(y, z))) : o.x);
   const P = (z: number, y: number, e: number): V3 => [X(z, y) + e * k, y, z];
   const dedans = (p: V3): V3 => [p[0] - 1, p[1], p[2]];
 
   /** Surface entre deux courbes `bas(u)` et `haut(u)`, z = zc + u·w, bombée de `bombe`. */
   const plaque = (zc: number, w: number, bas: F, haut: F, e: number, c: RGB, lustre = 0, cols = 7, bombe = 0, rangs = 3) => {
-    const nu = seg(cols, 4);
+    const nu = seg(cols * fin, 4);
     nappe(
       s, nu, rangs,
       (i, j) => {
@@ -54,11 +56,11 @@ export function face(s: Shape, o: FaceOpts): void {
   /** Trait arrondi et fuselé passant par des [z, y]. */
   const trait = (pts: [number, number][], r: (t: number) => number, e: number, c: RGB, lustre = 0, long = 7) => {
     tube(
-      s, pts.map(([z, y]) => P(z, y, e)), (t) => [r(t) * k, r(t) * k * 0.62], seg(long, 3), seg(6, 4), c, { plat: [0, 1, 0], lustre },
+      s, pts.map(([z, y]) => P(z, y, e)), (t) => [r(t) * k, r(t) * k * 0.62], seg(long * fin, 3), seg(5 * fin, 4), c, { plat: [0, 1, 0], lustre },
     );
   };
   const disque = (z: number, y: number, r: number, e: number, c: RGB, lustre: number, n = 10) => {
-    const nu = seg(n, 5);
+    const nu = seg(n * fin, 8);
     nappe(
       s, nu, 2,
       (i, j) => {
@@ -85,7 +87,7 @@ export function face(s: Shape, o: FaceOpts): void {
     const paupiere: F = (u) => haut(u) - (haut(u) - bas(u)) * 0.56 * (c0 + (c1 - c0) * (u + 1) / 2);
     if (!o.shades) {
       // Orbite creusée, puis le blanc bombé.
-      plaque(zc, hw * 1.14, P2((u) => bas(u) - 0.01 * k), P2((u) => haut(u) + 0.016 * k), 0.006, fois(lid, 0.74), 0, 8);
+      plaque(zc, hw * 1.1, P2((u) => bas(u) - 0.008 * k), P2((u) => haut(u) + 0.014 * k), 0.006, fois(lid, 0.85), 0, 8);
       plaque(zc, hw, P2(bas), P2(haut), 0.011, rgb('#f7efe2'), 0.55, 9, 0.012, 4);
       const regard = mood === 'sournois' ? 0.014 : -side * 0.007;
       const ir = hh * 0.66;
@@ -129,7 +131,7 @@ export function face(s: Shape, o: FaceOpts): void {
 
   const my = o.y - 0.17 * k;
   const gueule = rgb('#35100c');
-  const dent = rgb('#f4ecd8');
+  const dent = rgb('#fffaea');
   const levre = fois(melange(lid, rgb('#b0524a'), 0.45), 1.02);
   const bouche = o.mouth ?? 'rictus';
   const bord = (w: number, haut: F, bas: F) => {

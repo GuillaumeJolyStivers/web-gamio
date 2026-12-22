@@ -6,7 +6,9 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Shape } from './lowpoly';
+import { Shape, type V3 } from './lowpoly';
+import { materiauEnnemi, preparer } from './matiere';
+import { type RGB, feuille, fois, galbe, globe, melange, nappe, rgb } from '../content/forme-corps';
 import type { EnemyDef } from '../content/types';
 
 export type Cut = 'tranches' | 'julienne' | 'des';
@@ -24,19 +26,81 @@ interface Bit {
 
 const MAX_BITS = 260;
 
+/** Rondelle couchée (axe Y) : peau, liseré clair, chair fibreuse et cœur. */
+function rondelle(s: Shape, def: EnemyDef, d: number): void {
+  const R = d / 2;
+  const e = Math.max(0.045, d * 0.09);
+  const peau = rgb(def.skin);
+  const chair = rgb(def.flesh);
+  const jus = rgb(def.juice);
+  const coeur = melange(chair, jus, 0.6);
+  const clair = melange(chair, [1, 1, 1], 0.3);
+  const n = 14;
+  // [rayon relatif, hauteur relative, couleur], du dessous au centre du dessus.
+  const rangs: [number, number, RGB][] = [
+    [0, -0.5, coeur], [0.9, -0.5, chair], [1, -0.3, fois(peau, 0.8)], [1.01, 0.3, peau], [0.92, 0.52, fois(peau, 0.9)],
+    [0.85, 0.5, clair], [0.66, 0.54, chair], [0.45, 0.52, fois(chair, 0.84)], [0.36, 0.55, clair], [0.2, 0.62, coeur], [0, 0.6, fois(coeur, 0.85)],
+  ];
+  nappe(s, n, rangs.length, (i, j) => {
+    const a = (i / n) * Math.PI * 2;
+    const r = R * rangs[j][0] * (1 + 0.04 * Math.sin(a * 3 + 1));
+    return [Math.cos(a) * r, e * rangs[j][1], Math.sin(a) * r];
+  }, (_p, i, j) => (j >= 5 && j <= 8 && i % 3 === 0 ? melange(rangs[j][2], [1, 1, 1], 0.22) : rangs[j][2]), { boucle: true, lustre: 0.45, dedans: (p) => [p[0] * 0.8, 0, p[2] * 0.8] });
+}
+
+/** Bâtonnet de julienne : chair striée, un flanc garde la peau. */
+function batonnet(s: Shape, def: EnemyDef, l: number, c: number): void {
+  const peau = rgb(def.skin);
+  const chair = rgb(def.flesh);
+  const anneau: [number, number][] = [[1, 0], [0.5, 0.9], [-0.7, 0.75], [-0.7, -0.75], [0.5, -0.9]];
+  const ys: [number, number][] = [[-l / 2, 0], [-l / 2, 0.8], [0, 1], [l / 2, 0.85], [l / 2, 0]];
+  nappe(s, 5, ys.length, (i, j): V3 => [anneau[i][0] * c * 0.55 * ys[j][1] + Math.sin((j / 4) * Math.PI) * c * 0.4, ys[j][0], anneau[i][1] * c * 0.55 * ys[j][1]],
+    (_p, i, j) => (i === 0 ? peau : fois(chair, (i % 2 ? 1.08 : 0.88) * (j === 2 ? 1.05 : 0.95))), { boucle: true, lustre: 0.4, dedans: (p) => [0, p[1] * 0.8, 0] });
+}
+
+/** Quartier de dé : cinq faces de chair fibreuse, une calotte de peau bombée. */
+function quartier(s: Shape, def: EnemyDef, c: number): void {
+  const peau = rgb(def.skin);
+  const h = c / 2;
+  const chair = rgb(def.flesh);
+  galbe(s, { y0: -h, y1: h, front: () => h, half: () => h }, {
+    color: def.flesh, n: 7, segments: 12, rangs: 5, bout: c * 0.12, lustre: 0.4,
+    teinte: (p, t, a) => (p[1] > h * 0.55 ? fois(peau, 0.95 + 0.15 * Math.cos(a * 2)) : fois(chair, 0.82 + 0.22 * t + 0.1 * Math.sin(a * 9))),
+  });
+}
+
+/** Flaque de jus au contour irrégulier, bord plus sombre. */
+function flaque(juice: string): Shape {
+  const s = new Shape(false);
+  const c = rgb(juice);
+  const n = 18;
+  const r = [0, 0.3, 0.44, 0.5];
+  nappe(s, n, 4, (i, j) => {
+    const a = (i / n) * Math.PI * 2;
+    const k = r[j] * (1 + (j > 1 ? 0.11 * Math.sin(a * 5) + 0.09 * Math.sin(a * 3 + 2) : 0));
+    return [Math.cos(a) * k, j === 3 ? 0 : 0.008, Math.sin(a) * k];
+  }, (_p, _i, j) => fois(c, [1.12, 0.95, 0.85, 0.7][j]), { boucle: true, lustre: 0.55, dedans: (p) => [p[0], -1, p[2]] });
+  return s;
+}
+
 export class Pieces {
   private templates = new Map<string, Mesh>();
   private bits: Bit[] = [];
 
+  private mat: StandardMaterial;
+
+  /** `_mat` est gardé pour l'appelant : les morceaux ont la matière des ennemis. */
   constructor(
     private scene: Scene,
-    private mat: StandardMaterial,
-  ) {}
+    _mat?: StandardMaterial,
+  ) {
+    this.mat = materiauEnnemi(scene, 'morceaux');
+  }
 
   private template(key: string, build: () => Shape): Mesh {
     let m = this.templates.get(key);
     if (!m) {
-      m = build().mesh(`tpl-${key}`, this.scene, this.mat);
+      m = preparer(build().mesh(`tpl-${key}`, this.scene, this.mat));
       m.setEnabled(false);
       this.templates.set(key, m);
     }
@@ -47,22 +111,16 @@ export class Pieces {
     return this.template(`${def.id}:${cut}`, () => {
       const s = new Shape(false);
       const d = def.sliceD;
-      if (cut === 'tranches') {
-        s.cyl(0.07, d, d, 7, { color: def.skin, shade: 0 });
-        s.cyl(0.074, d * 0.82, d * 0.82, 7, { color: def.flesh, shade: 0 });
-      } else if (cut === 'julienne') {
-        s.box(0.05, d * 1.1, 0.05, { color: def.flesh, top: def.skin, shade: 0 });
-      } else {
-        const c = Math.max(0.12, d * 0.38);
-        s.box(c, c, c, { color: def.flesh, top: def.skin, shade: 0.1 });
-      }
+      if (cut === 'tranches') rondelle(s, def, d);
+      else if (cut === 'julienne') batonnet(s, def, d * 1.15, 0.055);
+      else quartier(s, def, Math.max(0.13, d * 0.36));
       return s;
     });
   }
 
   private spawn(tpl: Mesh, pos: Vector3, vel: Vector3, life: number, size: number, kind: Bit['kind'], floor: number): Bit {
     if (this.bits.length >= MAX_BITS) this.remove(0);
-    const mesh = tpl.clone(`${tpl.name}-c`, null, true) as Mesh;
+    const mesh = preparer(tpl.clone(`${tpl.name}-c`, null, true) as Mesh);
     mesh.setEnabled(true);
     mesh.position.copyFrom(pos);
     mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
@@ -93,7 +151,11 @@ export class Pieces {
     }
     if (def.leaf) {
       const leaf = this.template(`leaf:${def.leaf}`, () =>
-        new Shape(false).extrude([[0, 0], [0.05, 0.1], [0.04, 0.26], [0, 0.32], [-0.04, 0.26], [-0.05, 0.1]], 0.02, { color: def.leaf!, shade: 0 }),
+        {
+          const s = new Shape(false);
+          feuille(s, [[0, -0.14, 0], [0.02, 0.02, 0], [-0.02, 0.18, 0]], 0.13, def.leaf!, def.leaf!, { plat: [1, 0, 0], frise: 0.3 });
+          return s;
+        },
       );
       for (let i = 0; i < 3; i++) {
         const p = at.add(new Vector3(0, spreadY * 0.7, 0));
@@ -102,7 +164,7 @@ export class Pieces {
     }
     this.splash(def.juice, at, dir, scale, 16);
     // Tache au sol.
-    const stain = this.template(`stain:${def.juice}`, () => new Shape(false).cyl(0.01, 1, 1, 9, { color: def.juice, shade: 0 }));
+    const stain = this.template(`stain:${def.juice}`, () => flaque(def.juice));
     const st = this.spawn(stain, new Vector3(at.x + dir * 0.4, 0.012, at.z), Vector3.Zero(), def.stain ?? 4, (0.6 + Math.random() * 0.3) * scale, 'stain', 0.012);
     st.mesh.rotation.set(0, Math.random() * 6, 0);
     st.spin.setAll(0);
@@ -110,7 +172,11 @@ export class Pieces {
 
   /** Éclaboussure de jus (impact simple ou découpe). */
   splash(color: string, at: Vector3, dir: number, scale = 1, n = 6): void {
-    const drop = this.template(`drop:${color}`, () => new Shape(false).box(0.07, 0.07, 0.07, { color, shade: 0 }));
+    const drop = this.template(`drop:${color}`, () => {
+      const s = new Shape(false);
+      globe(s, [0, 0, 0], [0.085, 0.11, 0.085], { color, lustre: 0.7, segments: 5, rangs: 3 });
+      return s;
+    });
     for (let i = 0; i < n; i++) {
       const v = new Vector3(dir * (1 + Math.random() * 4), 1.5 + Math.random() * 4, (Math.random() - 0.5) * 3);
       this.spawn(drop, at.add(new Vector3(0, (Math.random() - 0.5) * 0.4 * scale, 0)), v, 0.45 + Math.random() * 0.35, (0.7 + Math.random() * 0.8) * Math.min(2, scale), 'drop', 0.03);

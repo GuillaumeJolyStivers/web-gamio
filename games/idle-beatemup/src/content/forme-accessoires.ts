@@ -14,20 +14,17 @@ const METAL = 0.85;
  * courbe `at(u)`, u de -1 à 1, assez serrés pour se toucher.
  */
 export function necklace(s: Shape, size: number, at: (u: number) => [number, number, number]): void {
-  let prev = at(-1);
-  let run = 0;
-  let i = 0;
-  const from = s.taille;
-  for (let k = 0; k <= 240; k++) {
-    const p = at(-1 + k / 120);
-    run += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
-    prev = p;
-    if (k && run < size * 0.66) continue;
-    run = 0;
-    const big = i++ % 2 === 0;
-    s.ball(Math.min(size, 0.1), { color: GOLD, top: '#f6dc7a', pos: p, scale: (big ? [0.85, 1, 1] : [0.65, 0.72, 0.72]).map((v) => v * Math.max(1, size / 0.1)) as V3, shade: 0.2 });
-  }
-  s.lustrer(METAL, from);
+  const pts: V3[] = Array.from({ length: 33 }, (_, i) => at(i / 16 - 1));
+  let l = 0;
+  for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+  // Un tube renflé une section sur deux : des maillons, pour 20 triangles pièce.
+  const n = Math.max(6, Math.round(l / (size * 1.05)));
+  const or = rgb(GOLD);
+  const clair = rgb('#f9e08a');
+  tube(s, pts, (t) => {
+    const r = size * [0.3, 0.52, 0.52][Math.round(t * n * 3) % 3];
+    return [r, r];
+  }, n * 3, 5, (p) => (Math.round(p[2] / (size * 1.9)) % 2 ? or : clair), { lustre: METAL });
 }
 
 /** Cerclage (lunettes, monocle) face à +X : un anneau, l'œil reste visible. */
