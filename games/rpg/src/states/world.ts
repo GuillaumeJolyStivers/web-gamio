@@ -3,7 +3,11 @@ import { audio } from '../core/audio';
 import { State, type Ctx } from '../core/state';
 import { type Dialogue, DIALOGUES } from '../data/dialogues';
 import { SPEAKERS } from '../data/speakers';
-import { resetFlags } from '../game/flags';
+import { check, resetFlags, setFlags } from '../game/flags';
+import { newParty, party } from '../game/party';
+import { flipped } from '../gfx/monsters';
+import { Foe } from '../world/foe';
+import { BattleState, type Surprise } from './battle';
 import { charSheet, type Dir, drawChar } from '../gfx/characters';
 import { drawWindow, PAL } from '../gfx/draw';
 import { drawText, fitScale, wrap } from '../gfx/font';
@@ -31,7 +35,14 @@ const EXTRA_AMBIENTS: Array<{ name: string; a: Ambient }> = [
   { name: 'jour', a: { color: '#1a1f5c', dark: 0 } },
 ];
 
-type Focus = { kind: 'npc'; npc: Npc } | { kind: 'obj'; obj: WorldObject };
+type Focus = { kind: 'npc'; npc: Npc } | { kind: 'obj'; obj: WorldObject } | { kind: 'foe'; foe: Foe };
+
+/** Nouvelle partie : drapeaux et groupe remis à zéro. */
+export function newGame(c: Ctx): WorldState {
+  resetFlags();
+  newParty();
+  return new WorldState(c);
+}
 
 /**
  * Exploration : zones reliées (extérieurs, intérieurs), PNJ, sorties, interactions
@@ -43,6 +54,9 @@ export class WorldState extends State {
   private maps = new Map<string, WorldMap>();
   map!: WorldMap;
   private npcs: Npc[] = [];
+  private foes: Foe[] = [];
+  /** Invulnérabilité après un combat ou une fuite (secondes). */
+  private safe = 0;
   private cam = new Camera();
   private light = new Lighting();
   private heroSheet = charSheet(SPEAKERS.hero.spec);
@@ -69,7 +83,6 @@ export class WorldState extends State {
 
   constructor(c: Ctx, mapId = START_MAP, spawn = 'start') {
     super(c);
-    resetFlags();
     this.loadMap(mapId, spawn);
   }
 
@@ -84,6 +97,8 @@ export class WorldState extends State {
     }
     this.map = m;
     this.npcs = m.npcs.map((s) => new Npc(s));
+    this.foes = m.foes.filter((f) => !(f.def.flag && check(f.def.flag))).map((f) => new Foe(f.def, f.x, f.y));
+    this.safe = 1;
     const sp = m.spawns.get(spawnName) ?? m.spawns.get('start') ?? m.spawns.get('entry') ?? [...m.spawns.values()][0];
     this.x = this.prevX = sp?.px ?? m.width / 2;
     this.y = this.prevY = sp?.py ?? m.height / 2;
@@ -117,7 +132,7 @@ export class WorldState extends State {
       game.set(
         new GameOverState(
           this.c,
-          () => game.fadeTo(() => game.set(new WorldState(this.c))),
+          () => game.fadeTo(() => game.set(newGame(this.c))),
           () => game.fadeTo(() => game.set(new TitleState(this.c))),
         ),
       );
@@ -134,7 +149,16 @@ export class WorldState extends State {
     this.banner += dt;
   };
 
-  startDialogue(dlg: Dialogue, npc?: Npc): void {
+  /** Effets de jeu déclenchés par les dialogues. */
+  private onAction = (name: string): void => {
+    if (name === 'repos') {
+      party.restore();
+      audio.sfx('heal');
+      this.showToast('Le groupe est revigoré : PV et Lueur au maximum.');
+    }
+  };
+
+  startDialogue(dlg: Dialogue, npc?: Npc, onEnd?: () => void): void {
     if (npc) {
       npc.talking = true;
       npc.faceToward(this.x, this.y);
@@ -147,9 +171,48 @@ export class WorldState extends State {
         dlg,
         () => {
           if (npc) npc.talking = false;
+          onEnd?.();
         },
         this.tickAmbient,
+        this.onAction,
       ),
+    );
+  }
+
+  /** Lance un combat contre un groupe de la carte ; la surprise dépend des regards. */
+  startBattle(foe: Foe, forced?: Surprise): void {
+    let surprise: Surprise = forced ?? 'none';
+    if (!forced) {
+      const fdx = foe.facing === 'left' ? -1 : 1;
+      const behindFoe = (this.x - foe.x) * fdx < -4;
+      const hv = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[this.facing];
+      const heroTurned = hv[0] * (foe.x - this.x) + hv[1] * (foe.y - this.y) < 0;
+      if (!foe.noticed && behindFoe) surprise = 'heroes';
+      else if (foe.noticed && heroTurned) surprise = 'ambush';
+    }
+    const disp = this.c.display;
+    const snap = document.createElement('canvas');
+    snap.width = disp.canvas.width;
+    snap.height = disp.canvas.height;
+    snap.getContext('2d')!.drawImage(disp.canvas, 0, 0);
+    this.moving = false;
+    this.walkT = 0;
+    const bg = foe.def.bg ?? this.map.def.battleBg ?? 'plaine';
+    this.c.game.push(
+      new BattleState(this.c, foe.def.troop, surprise, bg, (r) => {
+        if (r === 'lose') {
+          this.gameOver();
+          return;
+        }
+        if (r === 'win') {
+          this.foes = this.foes.filter((f) => f !== foe);
+          if (foe.def.flag) setFlags({ [foe.def.flag]: true });
+          this.safe = 1.2;
+        } else {
+          foe.stun(3);
+          this.safe = 2.5;
+        }
+      }, snap),
     );
   }
 
@@ -213,6 +276,14 @@ export class WorldState extends State {
     }
 
     for (const n of this.npcs) n.update(dt, this.map, this.x, this.y);
+    this.safe = Math.max(0, this.safe - dt);
+    for (const f of this.foes) {
+      f.update(dt, this.map, this.x, this.y, this.safe > 0);
+      if (!f.def.boss && this.safe <= 0 && f.touches(this.x, this.y)) {
+        this.startBattle(f);
+        return;
+      }
+    }
 
     // Sorties : le héros est dans la zone et marche dans la bonne direction
     if (this.moving)
@@ -228,8 +299,13 @@ export class WorldState extends State {
     if (inp.pressed('confirm') && this.focus) {
       inp.consume('confirm');
       audio.sfx('open');
-      if (this.focus.kind === 'npc') this.startDialogue(DIALOGUES[this.focus.npc.def.dialogue], this.focus.npc);
-      else if (this.focus.obj.interact) this.startDialogue(this.focus.obj.interact);
+      const f = this.focus;
+      if (f.kind === 'npc') this.startDialogue(DIALOGUES[f.npc.def.dialogue], f.npc);
+      else if (f.kind === 'foe') {
+        const go = () => this.startBattle(f.foe, 'none');
+        if (f.foe.def.intro) this.startDialogue(DIALOGUES[f.foe.def.intro], undefined, go);
+        else go();
+      } else if (f.obj.interact) this.startDialogue(f.obj.interact);
     }
 
     this.cam.setView(this.c.display.w, this.c.display.h);
@@ -246,6 +322,11 @@ export class WorldState extends State {
       const d = Math.hypot(fx - n.x, fy - (n.y - 4));
       if (d < 22 && (!best || d < best.d)) best = { d, f: { kind: 'npc', npc: n } };
     }
+    for (const f of this.foes) {
+      if (!f.def.boss) continue;
+      const d = Math.hypot(fx - f.x, fy - (f.y - 8));
+      if (d < 34 && (!best || d < best.d)) best = { d, f: { kind: 'foe', foe: f } };
+    }
     if (best) return best.f;
     for (const o of this.map.objects) {
       if (!o.interact) continue;
@@ -259,7 +340,9 @@ export class WorldState extends State {
     const bx = x - HIT_W / 2;
     const by = y - HIT_H;
     if (this.map.boxBlocked(bx, by, HIT_W, HIT_H)) return true;
-    return this.npcs.some((n) => n.blocks(bx, by, HIT_W, HIT_H));
+    if (this.npcs.some((n) => n.blocks(bx, by, HIT_W, HIT_H))) return true;
+    // un boss barre le passage
+    return this.foes.some((f) => f.def.boss && bx < f.x + 18 && bx + HIT_W > f.x - 18 && by < f.y && by + HIT_H > f.y - 14);
   }
 
   /** Déplacement par axe, avec glissement le long des murs et contournement des coins. */
@@ -343,10 +426,32 @@ export class WorldState extends State {
         },
       });
     }
+    for (const f of this.foes) {
+      const fx = Math.round(f.prevX + (f.x - f.prevX) * alpha) - camX;
+      const fy = Math.round(f.prevY + (f.y - f.prevY) * alpha) - camY;
+      const fr = f.frames[Math.floor(f.t * 2.2 + f.x) % 2];
+      items.push({
+        y: f.y,
+        draw: () => {
+          ctx.drawImage(shadow(), fx - 9, fy - 3);
+          const img = f.facing === 'left' ? flipped(fr.c) : fr.c;
+          const ax = f.facing === 'left' ? fr.c.width - fr.ax : fr.ax;
+          if (f.state === 'stunned') ctx.globalAlpha = 0.6;
+          ctx.drawImage(img, fx - ax, fy - fr.ay);
+          ctx.globalAlpha = 1;
+          if (f.state === 'alert' || f.state === 'chase') {
+            const bob = f.state === 'alert' ? -Math.round(Math.abs(Math.sin(this.t * 14)) * 3) : 0;
+            drawText(ctx, '!', fx, fy - fr.ay - 12 + bob, { color: '#ff6b7a', align: 'center', scale: 2 });
+          }
+        },
+      });
+    }
     const frame = this.moving ? Math.floor(this.walkT * 7) % 4 : 0;
+    const blink = this.safe > 0 && this.safe < 2.4 && Math.floor(this.t * 12) % 2 === 0;
     items.push({
       y: hy,
       draw: () => {
+        if (blink) return;
         ctx.drawImage(shadow(), hx - camX - 9, hy - camY - 3);
         drawChar(ctx, this.heroSheet, this.facing, frame, hx - camX, hy - camY);
       },
@@ -369,6 +474,9 @@ export class WorldState extends State {
       if (this.focus.kind === 'npc') {
         bx = this.focus.npc.x;
         by = this.focus.npc.y - 50;
+      } else if (this.focus.kind === 'foe') {
+        bx = this.focus.foe.x;
+        by = this.focus.foe.y - this.focus.foe.frames[0].ay - 14;
       } else {
         const o = this.focus.obj;
         bx = o.ix ?? o.x;

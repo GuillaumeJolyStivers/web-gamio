@@ -42,6 +42,8 @@ export class DialogueState extends State {
     private onEnd?: () => void,
     /** Fait vivre le décor (eau, brume) pendant la conversation. */
     private tickBelow?: (dt: number) => void,
+    /** Effets de jeu des nœuds (`action`). */
+    private onAction?: (name: string) => void,
   ) {
     super(c);
     const start = dlg.start.find(([cond]) => check(cond));
@@ -105,6 +107,7 @@ export class DialogueState extends State {
   private endOfNode(): void {
     const node = this.dlg.nodes[this.nodeId];
     setFlags(node.set);
+    if (node.action) this.onAction?.(node.action);
     this.choices = (node.choices ?? []).filter((ch) => check(ch.if));
     if (this.choices.length) {
       this.menu = new Menu(

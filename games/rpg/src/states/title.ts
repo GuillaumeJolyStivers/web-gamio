@@ -6,7 +6,7 @@ import { drawText, fitScale } from '../gfx/font';
 import { MistBackdrop } from '../gfx/mist';
 import { Menu } from '../ui/menu';
 import { OptionsState } from './options';
-import { WorldState } from './world';
+import { newGame } from './world';
 
 export interface BestRecord {
   /** Meilleur temps de fin, en secondes. */
@@ -40,7 +40,7 @@ export class TitleState extends State {
 
   private newGame(): void {
     audio.sfx('open');
-    this.c.game.fadeTo(() => this.c.game.set(new WorldState(this.c)), 0.8);
+    this.c.game.fadeTo(() => this.c.game.set(newGame(this.c)), 0.8);
   }
 
   update(dt: number): void {

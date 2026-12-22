@@ -18,6 +18,8 @@ export interface DNode {
   choices?: DChoice[];
   next?: string;
   set?: FlagSet;
+  /** Effet de jeu déclenché à la fin du nœud (`repos`…), géré par le monde. */
+  action?: string;
 }
 export interface Dialogue {
   who?: string;
@@ -198,10 +200,12 @@ export const DIALOGUES: Record<string, Dialogue> = {
   lanterne: {
     start: [['vesperin_enigme', 'reconnu'], [null, 'eteinte']],
     nodes: {
-      eteinte: { lines: ['@ Une grande Lanterne, éteinte. Une braise y palpite encore, comme un cœur qui attend.'] },
+      eteinte: { lines: ['@ Une grande Lanterne, éteinte. Une braise y palpite encore, comme un cœur qui attend.'], next: 'repos' },
       reconnu: {
         lines: ['@ La braise frémit quand tu approches la main, comme si elle te reconnaissait.', "@ Il faudra plus qu'une énigme pour la rallumer. Mais c'est un début."],
+        next: 'repos',
       },
+      repos: { lines: ['@ Sa chaleur te gagne. Le groupe reprend des forces.'], action: 'repos' },
     },
   },
 
@@ -213,6 +217,23 @@ export const DIALOGUES: Record<string, Dialogue> = {
   porte_fermee: {
     start: [[null, 'a']],
     nodes: { a: { lines: ['@ La porte est fermée. On entend quelqu’un ronfler derrière.'] } },
+  },
+
+  gardien: {
+    start: [[null, 'a']],
+    nodes: {
+      a: {
+        lines: [
+          '@ Les pierres du cercle frémissent. Une silhouette de mousse et de roc se redresse lentement.',
+          "@ Deux braises s'allument au creux de sa tête. Il ne laissera passer personne.",
+        ],
+      },
+    },
+  },
+
+  gardien_vaincu: {
+    start: [[null, 'a']],
+    nodes: { a: { lines: ['@ Il ne reste du Gardien qu’un tas de pierres moussues. Au centre, la terre est tiède.'] } },
   },
 
   brume_dense: {

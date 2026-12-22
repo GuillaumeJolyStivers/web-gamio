@@ -1,7 +1,9 @@
 import { TILE } from '../config';
 import { DIALOGUES, type Dialogue, narration } from '../data/dialogues';
 import type { Dir } from '../gfx/characters';
+import type { BackdropKind } from '../gfx/backdrop';
 import type { Ambient, Light } from '../gfx/light';
+import type { FoeDef } from './foe';
 import {
   barrel, bed, bookshelf, bush, crate, doorway, fence, greatLantern, hearth, house, type HouseStyle, oak, pine, plant,
   rock, sign, type Sprite, stool, table, well,
@@ -19,7 +21,8 @@ import { CHUNK, type GroundSource, renderGroundChunk, type Shadow, Ter } from '.
  * Objets : `T` chêne · `P` pin · `b` buisson · `r`/`R` rocher · `L` Lanterne · `W` puits ·
  *   `n` panneau · `=` clôture · `x` caisse · `o` tonneau · `S` bibliothèque · `h` âtre ·
  *   `B` lit (2 tuiles de haut) · `t` table · `c` tabouret · `p` plante · `_` porte de sortie ·
- *   `A`–`E` maisons (coin haut-gauche, si déclarées) · `1`–`9` PNJ · `@` départ.
+ *   `A`–`E` maisons (coin haut-gauche, si déclarées) · `1`–`9` PNJ · `@` départ ·
+ *   ennemis : les lettres déclarées dans `foes` (par convention `e g j k q Z`).
  */
 
 export interface HouseDef extends HouseStyle {
@@ -71,6 +74,9 @@ export interface MapDef {
   spawns?: Record<string, SpawnDef>;
   /** Pour un intérieur : où mène la porte `_`. */
   doorExit?: { to: string; spawn: string };
+  foes?: Record<string, FoeDef>;
+  /** Décor des combats de la zone. */
+  battleBg?: BackdropKind;
   ambient: Ambient;
   fog: number;
   clouds: number;
@@ -125,6 +131,7 @@ export class WorldMap implements GroundSource {
   private occ: Uint8Array;
   readonly objects: WorldObject[] = [];
   readonly npcs: NpcSpawn[] = [];
+  readonly foes: Array<{ def: FoeDef; x: number; y: number }> = [];
   readonly lights: Light[] = [];
   readonly shadows: Shadow[] = [];
   readonly exits: Exit[] = [];
@@ -180,6 +187,11 @@ export class WorldMap implements GroundSource {
         const hs = houses[c];
         if (hs) {
           this.addHouse(c, hs, x, y, block);
+          continue;
+        }
+        const foe = def.foes?.[c];
+        if (foe) {
+          this.foes.push({ def: foe, x: cx(x), y: foot(y) });
           continue;
         }
         const npc = npcs[c];

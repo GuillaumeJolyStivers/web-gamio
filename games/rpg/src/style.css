@@ -45,3 +45,6 @@ html, body {
 #sysbuttons { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(48px, calc(env(safe-area-inset-top) + 42px));
   display: flex; gap: 10px; }
 .tsys { position: static; width: 44px; height: 44px; font-size: 16px; border-radius: 10px; }
+
+/* En combat, tout se fait en touchant les menus et les cibles : pas de croix ni de boutons. */
+body.in-battle #touch { display: none !important; }

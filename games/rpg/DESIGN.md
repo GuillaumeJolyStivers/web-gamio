@@ -72,7 +72,7 @@ Explorer le monde → parler aux PNJ et prendre des quêtes → affronter les en
    tramage, ombrage), autotiling, caméra avec zone morte, couches et parallaxe, lumières.
 3. ✅ **Monde** : format de carte (données TS), collisions, transitions entre zones,
    PNJ, système de dialogue avec portraits et choix.
-4. **Combat** : écran de combat par rounds, actions (attaque, compétence, objet,
+4. ✅ **Combat** : écran de combat par rounds, actions (attaque, compétence, objet,
    défense, fuite), IA ennemie simple, éléments, altérations, récompenses.
 5. **Progression** : 4 classes, XP/niveaux, arbre de compétences, passifs, inventaire,
    équipement, boutiques.
@@ -114,3 +114,16 @@ Parcours (dialogues, maisons, zones) : `node tests/world.mjs http://localhost:41
 - Dialogues : `src/data/dialogues.ts` (nœuds, choix, conditions et drapeaux), personnages
   parlants et voix : `src/data/speakers.ts`, portraits générés : `src/gfx/portraits.ts`.
 - PNJ : `src/world/npc.ts` (immobile ou promeneur).
+
+## Combat (étape 4)
+
+- Moteur sans affichage : `src/battle/engine.ts` (rounds : héros par vitesse, puis ennemis ;
+  dégâts, éléments, faiblesses/résistances, critiques, esquive, altérations, IA pondérée).
+- Données : `src/data/skills.ts` (compétences, altérations, objets), `src/data/enemies.ts`
+  (bestiaire), `src/game/party.ts` (classes, statistiques, niveaux).
+- Écran : `src/states/battle.ts` (paysage : formation de côté ; portrait : héros de dos).
+- Ennemis visibles : `src/world/foe.ts`. Surprise si on les touche de dos sans être vu,
+  embuscade s'ils nous rattrapent alors qu'on leur tourne le dos. Repos : la grande Lanterne.
+- Équilibrage vérifié par simulation (300 combats par groupe) : combats courants en ~3 rounds,
+  Gardien moussu au niveau 3 ≈ 50 % de victoires en attaque simple, ~100 % en jouant bien.
+- Test : `node tests/battle.mjs http://localhost:4173/jeu/ <dossier>`.

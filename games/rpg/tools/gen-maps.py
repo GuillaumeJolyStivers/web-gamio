@@ -98,6 +98,8 @@ for c, x, y in [
     ('n', 4, 21), ('n', 42, 14), ('1', 18, 14), ('x', 19, 13), ('o', 20, 13),
     ('T', 22, 9), ('T', 8, 12), ('P', 6, 17), ('b', 24, 20), ('b', 17, 18), ('T', 40, 19), ('P', 25, 5),
     ('b', 9, 26), ('r', 40, 10), ('T', 31, 6),
+    # ennemis (voir foes dans lisiere.ts) et Gardien du cercle
+    ('e', 24, 11), ('g', 20, 20), ('k', 13, 10), ('q', 39, 15), ('j', 8, 19), ('Z', 30, 13),
 ]:
     put(x, y, c)
 dump(g, 'LISIERE_ROWS', 'src/world/maps/lisiere-rows.ts', W)

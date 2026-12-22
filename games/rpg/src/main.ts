@@ -9,6 +9,7 @@ import { setupTouch } from './core/touch';
 import { charSheet, CLASS_SPECS } from './gfx/characters';
 import { drawText } from './gfx/font';
 import { exportFlags } from './game/flags';
+import * as partyMod from './game/party';
 import { TitleState } from './states/title';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
@@ -62,4 +63,5 @@ loop.start();
 // Accès de test (Playwright) : état courant et injection d'actions.
 const hook = { game, input, display, ...(DEBUG ? { gfx: { charSheet, CLASS_SPECS } } : {}) };
 Object.defineProperty(hook, 'flags', { get: exportFlags });
+Object.defineProperty(hook, 'party', { get: () => partyMod.party });
 (window as unknown as Record<string, unknown>).__rpg = hook;
