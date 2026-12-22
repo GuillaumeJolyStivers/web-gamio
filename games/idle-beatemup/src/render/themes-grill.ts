@@ -4,8 +4,7 @@
 
 import { tube as courbeTube } from './hero-forme';
 import {
-  AVANT, MUR, bloc, bruit, carreaux, facade, faces, fois, melange, nappe, plateau, rgb, teinte, tour, tube,
-  type Face, type RGB,
+  AVANT, MUR, bloc, bruit, carreaux, facade, faces, fois, melange, nappe, rgb, teinte, tour, tube,
 } from './decor-outils';
 import type { Shape, V3 } from './lowpoly';
 import type { Deco, Theme } from './themes';
@@ -20,7 +19,7 @@ const BRIQUES = ['#6f4136', '#7a4a3a', '#64392f', '#75503f', '#5a342d'];
 
 /** Langue de feu courbe, orange à la base, jaune pâle en pointe (géométrie lumineuse). */
 function flamme(g: Shape, x: number, y: number, z: number, h: number, r: number, penche = 0): void {
-  const prof: [number, number, string][] = [[0, 0, '#c92c0c'], [0.85, 0.12, '#ef4a10'], [1, 0.3, '#ff7a18'], [0.62, 0.6, '#ffa526'], [0.25, 0.83, '#ffd34a'], [0, 1, '#ffedA0']];
+  const prof: [number, number, string][] = [[0, 0, '#9c2208'], [0.85, 0.12, '#c23a0c'], [1, 0.3, '#de6214'], [0.62, 0.6, '#ea8820'], [0.25, 0.83, '#f0b03c'], [0, 1, '#f4cc78']];
   const cols = prof.map((p) => rgb(p[2]));
   nappe(g, 6, prof.length, (i, j) => {
     const a = (i / 6) * Math.PI * 2;
@@ -28,7 +27,7 @@ function flamme(g: Shape, x: number, y: number, z: number, h: number, r: number,
     return [x + Math.cos(a) * prof[j][0] * r + penche * v * v * h, y + v * h, z + Math.sin(a) * prof[j][0] * r * 0.6];
   }, (_p, _i, j) => cols[j], { boucle: true, dedans: (p) => [x, p[1], z] });
   // Cœur clair, un peu en avant.
-  tour(g, [x, y, z - r * 0.55], [[0, 0, '#ffb434'], [r * 0.42, h * 0.16, '#ffd860'], [0, h * 0.55, '#fff0b8']], 5);
+  tour(g, [x, y, z - r * 0.55], [[0, 0, '#e8962c'], [r * 0.42, h * 0.16, '#f0b848'], [0, h * 0.55, '#f6d890']], 5);
 }
 
 /** Lit de braises : charbons bosselés, certains encore noirs. */
@@ -78,9 +77,9 @@ function fourneau(d: Deco): void {
     if (k % 2) {
       // Foyer : gueule grillagée sur les braises.
       bloc(s, [x, 0.44, 2.3], 1.5, 0.56, 0.08, { color: FONTE, top: FONTE_CLAIRE, lustre: 0.5 });
-      d.g.box(1.18, 0.3, 0.02, { color: '#ff8a1e', top: '#5a1206', pos: [x, 0.42, 2.25], shade: 0 });
+      d.g.box(1.18, 0.3, 0.02, { color: '#b4501a', top: '#350c06', pos: [x, 0.42, 2.25], shade: 0 });
       for (let j = -3; j <= 3; j++) tube(s, [x + j * 0.165, 0.25, 2.22], [x + j * 0.165, 0.6, 2.22], 0.022, '#211e23', 0.55, 5);
-      d.lueur(x, 1.85, 0.9, 0.5, '#ff7a24', 0.2);
+      d.lueur(x, 1.85, 0.9, 0.5, '#ff7a24', 0.14);
     } else {
       facade(s, x, 0.45, 1.62, 0.62, 2.27, '#38343b', 0.5);
       tube(s, [x - 0.4, 0.62, 2.17], [x + 0.4, 0.62, 2.17], 0.028, LAITON, 0.8);
@@ -255,7 +254,7 @@ function brasero(d: Deco): void {
   braises(d.g, 4, 1.13, 2.55, 2.66, 0.46, 34);
   braises(d.g, 4, 1.14, 2.9, 2.6, 0.3, 20);
   d.move('flicker', [4, 1.18, 2.98], (_s, g) => {
-    for (let k = 0; k < 9; k++) flamme(g, -1.15 + k * 0.29, 0, bruit(k, 2) * 0.14 - 0.07, 0.34 + bruit(k * 3, 5) * 0.55, 0.1 + bruit(k, 8) * 0.05, (bruit(k, 4) - 0.5) * 0.4);
+    for (let k = 0; k < 9; k++) flamme(g, -1.15 + k * 0.29, 0, bruit(k, 2) * 0.14 - 0.07, 0.3 + bruit(k * 3, 5) * 0.46, 0.1 + bruit(k, 8) * 0.05, (bruit(k, 4) - 0.5) * 0.4);
   });
   for (let k = 0; k < 14; k++) tube(s, [2.66 + k * 0.206, 1.27, 2.24], [2.66 + k * 0.206, 1.27, 3.02], 0.018, '#6a666e', 0.7, 4);
   steak(s, 3.15, 1.29, 2.5, 0.3);
@@ -364,7 +363,7 @@ function rotissoire(d: Deco): void {
 }
 
 export const grill: Theme = {
-  floor: ['#4a4444', '#554744', '#2a2422'],
+  floor: ['#68605e', '#72625c', '#423a37'],
   wall: ['#6f4136', '#7a4a3a', '#3a1a14'],
   wallTile: 16,
   bg: '#140c0a',

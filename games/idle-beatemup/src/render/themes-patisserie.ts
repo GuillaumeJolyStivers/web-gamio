@@ -17,12 +17,12 @@ const CUIVRE = '#b06a48';
 const CREME = '#dccdb4';
 
 /** Anneau ou demi-anneau dans le plan du mur (cadres, arcs de laiton). */
-function arc(s: Shape, x: number, y: number, z: number, rx: number, ry: number, a0: number, a1: number, r: number, color: string, lustre = 0.8, n = 16): void {
+function arc(s: Shape, x: number, y: number, z: number, rx: number, ry: number, a0: number, a1: number, r: number, color: string, lustre = 0.8, n = 12): void {
   const pts = Array.from({ length: n / 2 + 3 }, (_, i) => {
     const a = a0 + ((a1 - a0) * i) / (n / 2 + 2);
     return [x + Math.cos(a) * rx, y + Math.sin(a) * ry, z] as V3;
   });
-  courbeTube(s, pts, () => [r, r], n, 6, teinte(color), { lustre });
+  courbeTube(s, pts, () => [r, r], n, 5, teinte(color), { lustre });
 }
 
 /** Fond en plein cintre (vitrage, gueule de four, niche), peint de bas en haut. */
@@ -50,16 +50,16 @@ function mur(s: Shape): void {
   bloc(s, [4, 2.04, 3.34], 8, 0.09, 0.09, { color: '#8e6c38', top: LAITON_CLAIR, lustre: 0.75, c: 0.025 });
   // Frise festonnée, comme une bordure de sucre.
   bloc(s, [4, 4.02, 3.33], 8, 0.16, 0.08, { color: CREME, lustre: 0.2 });
-  for (let k = 0; k < 20; k++) {
-    const x = 0.2 + k * 0.4;
-    tour(s, [x, 3.95, 3.34], [[0.17, 0, '#c8b69c'], [0.13, 0.03, CREME], [0, 0.045, '#e4d8c2']], 10, { rot: [-Math.PI / 2, 0, 0], scale: [1, 1, 1], lustre: 0.2 });
+  for (let k = 0; k < 16; k++) {
+    const x = 0.25 + k * 0.5;
+    tour(s, [x, 3.95, 3.34], [[0.21, 0, '#c8b69c'], [0, 0.045, '#e4d8c2']], 8, { rot: [-Math.PI / 2, 0, 0], lustre: 0.2 });
   }
 }
 
 /** Plateau de marbre : veines grises et rosées, chant arrondi. */
 function marbre(s: Shape): void {
   const prof: [number, number, number][] = [[0.9, 2.13, 0.62], [0.93, 2.07, 0.86], [1.0, 2.07, 1.06], [1.02, 2.11, 1.12], [1.02, 2.5, 1], [1.02, 2.95, 0.94], [1.02, 3.38, 0.86]];
-  nappe(s, 57, prof.length, (i, j) => [(i * 8) / 56, prof[j][0], prof[j][1]], (p, _i, j) => {
+  nappe(s, 41, prof.length, (i, j) => [(i * 8) / 40, prof[j][0], prof[j][1]], (p, _i, j) => {
     const veine = Math.abs(Math.sin(p[0] * 2.6 + p[2] * 3.4 + bruit(p[0] * 2.3, p[2] * 3) * 4.5));
     const c = melange(rgb('#8d828a'), rgb('#cfc4bc'), Math.min(1, veine * 2.2));
     return fois(c, prof[j][2] * (0.94 + bruit(p[0] * 7, p[2] * 7) * 0.1));
@@ -98,12 +98,12 @@ function etagere(s: Shape, x: number, y: number, w: number): void {
 
 /** Moule à kouglof ou à cannelé, cuivre côtelé. */
 function moule(s: Shape, p: V3, r: number): void {
-  tour(s, p, [[r * 0.75, 0, '#7a4230'], [r, r * 0.3, CUIVRE], [r * 1.05, r * 1.2, '#c88058'], [r * 1.15, r * 1.3, '#e0a478'], [r * 0.5, r * 1.32, '#6a382a'], [0, r * 1.34, '#c88058']], 16, { lustre: 0.75, cotes: [8, 0.16] });
+  tour(s, p, [[r * 0.75, 0, '#7a4230'], [r, r * 0.3, CUIVRE], [r * 1.05, r * 1.2, '#c88058'], [r * 1.15, r * 1.3, '#e0a478'], [r * 0.5, r * 1.32, '#6a382a'], [0, r * 1.34, '#c88058']], 12, { lustre: 0.75, cotes: [6, 0.16] });
 }
 
 /** Bocal de verre garni, couvercle de laiton. */
 function bocal(s: Shape, x: number, y: number, c: string, h: number, z = 3.16): void {
-  tour(s, [x, y, z], [[0.11, 0, '#8a9a9c'], [0.15, 0.03, c], [0.15, h * 0.72, c], [0.13, h * 0.8, '#b8c8c8'], [0.09, h * 0.9, '#c8d8d4'], [0.12, h * 0.92, LAITON], [0.11, h, LAITON_CLAIR], [0.03, h + 0.02, LAITON], [0.04, h + 0.07, LAITON_CLAIR], [0, h + 0.08, LAITON]], 10, { lustre: 0.65 });
+  tour(s, [x, y, z], [[0.11, 0, '#8a9a9c'], [0.15, 0.03, c], [0.15, h * 0.72, c], [0.09, h * 0.9, '#c8d8d4'], [0.12, h * 0.93, LAITON], [0.1, h, LAITON_CLAIR], [0, h + 0.06, LAITON]], 8, { lustre: 0.65 });
 }
 
 /** Sac de farine : toile affaissée, col noué, étiquette. */
@@ -125,7 +125,7 @@ function presentoir(s: Shape, x: number, y: number, z: number, r: number, h = 0.
 
 /** Étage de gâteau glacé : coulures, rang de perles de crème. */
 function etage(s: Shape, x: number, y: number, z: number, r: number, h: number, biscuit: string, glace: string, coulures = true): void {
-  tour(s, [x, y, z], [[r * 0.98, 0, biscuit], [r, h * 0.45, biscuit], [r * 0.99, h * 0.5, CREME], [r, h * 0.58, biscuit], [r, h * 0.78, glace], [r * 1.04, h, glace], [r * 0.9, h * 1.08, glace], [0, h * 1.1, glace]], 18, { lustre: 0.5 });
+  tour(s, [x, y, z], [[r * 0.98, 0, biscuit], [r, h * 0.45, biscuit], [r * 0.99, h * 0.5, CREME], [r, h * 0.58, biscuit], [r, h * 0.78, glace], [r * 1.04, h, glace], [r * 0.9, h * 1.08, glace], [0, h * 1.1, glace]], 14, { lustre: 0.5 });
   if (!coulures) return;
   for (let k = 0; k < 9; k++) {
     const a = Math.PI * (1.02 + (k / 9) * 0.96);
@@ -148,10 +148,10 @@ function croquembouche(s: Shape, x: number, y: number, z: number): void {
     for (let k = 0; k < n; k++) {
       // Seule la moitié tournée vers la salle est posée.
       const a = Math.PI + (n === 1 ? Math.PI / 2 : (k / (n - 1)) * Math.PI);
-      tour(s, [x + Math.cos(a) * R, y + r * 0.125, z + (n === 1 ? 0 : Math.sin(a) * R)], [[0.05, 0, '#9a6830'], [0.092, 0.06, '#c48e48'], [0.07, 0.13, '#b0742e'], [0, 0.15, '#7a4418']], 8, { lustre: 0.6 });
+      tour(s, [x + Math.cos(a) * R, y + r * 0.125, z + (n === 1 ? 0 : Math.sin(a) * R)], [[0.05, 0, '#9a6830'], [0.092, 0.06, '#c48e48'], [0.07, 0.13, '#b0742e'], [0, 0.15, '#7a4418']], 7, { lustre: 0.6 });
     }
   }
-  courbeTube(s, Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * 1.3) * 0.31 * (1 - i / 12), y + 0.05 + i * 0.066, z - Math.abs(Math.sin(i * 1.3)) * 0.34 * (1 - i / 14)] as V3), () => [0.008, 0.008], 24, 4, teinte('#e8b860'), { lustre: 0.8 });
+  courbeTube(s, Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * 1.3) * 0.31 * (1 - i / 12), y + 0.05 + i * 0.066, z - Math.abs(Math.sin(i * 1.3)) * 0.34 * (1 - i / 14)] as V3), () => [0.008, 0.008], 18, 3, teinte('#e8b860'), { lustre: 0.8 });
 }
 
 /** Religieuse : deux choux glacés et collerette. */
@@ -201,8 +201,8 @@ function tourDeMarbre(d: Deco): void {
       const x = cx - 0.45 + j * 0.45;
       tube(s, [x, 2.38, 3.25], [x, 2.02, 3.25], 0.022, '#a87c58', 0.3, 5);
       if (j === 1) tour(s, [x, 1.72, 3.25], [[0, 0, '#a87c58'], [0.085, 0.09, '#b88c64'], [0.04, 0.26, '#b88c64'], [0, 0.3, '#a87c58']], 8, { scale: [1, 1, 0.4], lustre: 0.3 });
-      else for (let w = 0; w < 3; w++) {
-        const rr = 0.085 - w * 0.03;
+      else for (let w = 0; w < 2; w++) {
+        const rr = 0.085 - w * 0.045;
         courbeTube(s, [[x, 2.03, 3.25], [x - rr, 1.84, 3.25 - w * 0.02], [x, 1.68, 3.25], [x + rr, 1.84, 3.25 - w * 0.02], [x, 2.03, 3.25]], () => [0.007, 0.007], 10, 3, teinte('#a8b0b4'), { lustre: 0.8 });
       }
     }
@@ -281,7 +281,7 @@ function boites(s: Shape, x: number, y: number, z: number, k = 1): void {
     const R = (0.42 - j * 0.085) * k;
     const H = (0.22 - j * 0.02) * k;
     const px = x + (j - 1) * 0.03;
-    tour(s, [px, h, z], [[R * 0.97, 0, c], [R, H * 0.7, c], [R * 1.07, H * 0.72, r], [R * 1.07, H, r], [R * 0.9, H * 1.04, c], [0, H * 1.08, c]], 20, { lustre: 0.3 });
+    tour(s, [px, h, z], [[R * 0.97, 0, c], [R, H * 0.7, c], [R * 1.07, H * 0.72, r], [R * 1.07, H, r], [R * 0.9, H * 1.04, c], [0, H * 1.08, c]], 14, { lustre: 0.3 });
     bloc(s, [px, h + H * 0.45, z - R], 0.09 * k, H * 0.9, 0.03, { color: r, c: 0.01 });
     h += H * 1.08;
   });
@@ -343,7 +343,7 @@ function four(d: Deco): void {
 }
 
 export const patisserie: Theme = {
-  floor: ['#b79098', '#8aa59c', '#6a585c'],
+  floor: ['#a88a90', '#93a09a', '#75666a'],
   wall: ['#b5858a', '#a6737c', '#d8b4b8'],
   wallTile: 8,
   bg: '#2a1a20',
