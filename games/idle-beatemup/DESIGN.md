@@ -63,14 +63,17 @@ d'un boss.
 
 ## Plan V1 (par étapes, chacune vérifiée dans Chromium)
 
-1. **Socle** : projet Vite + TS + Babylon.js (`base: './'`), `game.json` (`hidden: true`
+1. ✅ **Socle** : projet Vite + TS + Babylon.js (`base: './'`), `game.json` (`hidden: true`
    pendant le dev), canvas plein écran, rendu basse résolution, boucle à delta plafonné,
    pause onglet caché, lien « ← Jeux », états titre / jeu / pause.
-2. **Scène et persos low-poly** : décor du poste légumes, Gaspard (couteau XL, bandana,
+2. ✅ **Scène et persos low-poly** : décor du poste légumes, Gaspard (couteau XL, bandana,
    cicatrice) et la famille **Racines** au complet (carotte, radis, panais, betterave,
    céleri-rave, caïd Big Ruta), modèles en code à couleurs par sommet, rig générique
    par rôle, animations procédurales (marche, taillade, recul, KO, attitudes de repos),
-   découpe en morceaux selon la matière.
+   découpe en morceaux selon la matière. Une démo de combat provisoire
+   (`src/game/encounter.ts`) fait tourner tout ça ; elle sera remplacée à l'étape 3.
+   Paramètres de debug : `?galerie` (bestiaire aligné), `?vague=6` (Big Ruta),
+   `?anim=taille|eclair|pied|epaule|hit|shrug|bandana|wipe`.
 3. **Combat auto** : IA d'approche et de ciblage, coups avec portée / dégâts / recharge,
    chaîne de combo jouée en boucle, synergies, vagues, stages de 10 vagues, boss, retour
    au stage précédent en cas d'échec.

@@ -14,6 +14,7 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { flat, metal, texturedMat, tileTexture } from './materials';
+import { Shape, vertexColorMaterial } from './lowpoly';
 
 export const SEG_LEN = 8; // longueur d'un segment de couloir (X)
 const SEG_COUNT = 6;
@@ -30,6 +31,7 @@ interface Mats {
   wood: StandardMaterial;
   shade: StandardMaterial;
   lampGlow: StandardMaterial;
+  props: StandardMaterial;
 }
 
 export class Stage {
@@ -38,6 +40,7 @@ export class Stage {
   private mats: Mats;
   /** Point suivi par la caméra (lissé). */
   private camX = 0;
+  private shakeAmt = 0;
 
   constructor(private scene: Scene) {
     scene.clearColor = Color4.FromHexString(BG + 'ff');
@@ -45,7 +48,7 @@ export class Stage {
     scene.fogMode = SceneClass.FOGMODE_LINEAR;
     scene.fogColor = Color3.FromHexString(BG);
     scene.fogStart = 16;
-    scene.fogEnd = 34;
+    scene.fogEnd = 40;
 
     this.camera = new FreeCamera('cam', new Vector3(0, 4.2, -10), scene);
     this.camera.fov = 0.62;
@@ -62,13 +65,14 @@ export class Stage {
     sun.intensity = 0.65;
 
     this.mats = {
-      floor: texturedMat(scene, 'floor', tileTexture(scene, 32, 8, '#e8dcc4', '#b5452f', '#5b4a3e', 0.07), SEG_LEN / 2, 15 / 2),
+      floor: texturedMat(scene, 'floor', tileTexture(scene, 32, 8, '#e8dcc4', '#b5452f', '#5b4a3e', 0.07), SEG_LEN / 2, 22 / 2),
       wall: texturedMat(scene, 'wall', tileTexture(scene, 32, 8, '#f1efe6', '#e4e1d6', '#9b968a', 0.05), SEG_LEN / 2, 6),
       counter: metal(scene, '#7d858c'),
       steel: metal(scene, '#a9b0b6'),
       wood: flat(scene, '#7a5034'),
       shade: flat(scene, '#2a2522'),
       lampGlow: flat(scene, '#ffd98a'),
+      props: vertexColorMaterial(scene, 'props'),
     };
     this.mats.lampGlow.emissiveColor = new Color3(1, 0.8, 0.45);
 
@@ -81,8 +85,8 @@ export class Stage {
     const root = new TransformNode(`seg${i}`, s);
     root.position.x = (i - 1) * SEG_LEN;
 
-    const floor = CreateGround(`floor${i}`, { width: SEG_LEN, height: 15 }, s);
-    floor.position.set(SEG_LEN / 2, 0, -5);
+    const floor = CreateGround(`floor${i}`, { width: SEG_LEN, height: 22 }, s);
+    floor.position.set(SEG_LEN / 2, 0, -8.5);
     floor.material = m.floor;
     floor.parent = root;
 
@@ -128,7 +132,23 @@ export class Stage {
     bulb.material = m.lampGlow;
     bulb.parent = root;
 
+    // Poste légumes : cagettes sur le plan de travail et au sol, planche à découper.
+    const props = new Shape();
+    crate(props, SEG_LEN * 0.2, 1.03, 2.75, i);
+    crate(props, SEG_LEN * 0.72, 1.03, 2.7, i + 2);
+    crate(props, SEG_LEN * 0.88, 0, 1.95, i + 1);
+    crate(props, SEG_LEN * 0.88, 0.34, 1.95, i + 3);
+    props.box(0.9, 0.05, 0.55, { color: '#b88a55', top: '#d1a46c', pos: [SEG_LEN * 0.46, 1.055, 2.6], shade: 0 });
+    props.box(0.5, 0.02, 0.08, { color: '#d9a05a', pos: [SEG_LEN * 0.46, 1.09, 2.55], rot: [0, 0.4, 0], shade: 0 });
+    const pm = props.mesh(`props${i}`, s, m.props);
+    pm.parent = root;
+
     return root;
+  }
+
+  /** Tremblement de caméra (s'additionne, plafonné). */
+  shake(amount: number): void {
+    this.shakeAmt = Math.min(0.9, this.shakeAmt + amount);
   }
 
   /** Suit la cible et recycle les segments de couloir passés derrière la caméra. */
@@ -139,15 +159,51 @@ export class Stage {
     const aspect = this.scene.getEngine().getAspectRatio(this.camera);
     const portrait = aspect < 1;
     const halfW = Math.tan(this.camera.fov / 2) * aspect;
-    const dist = Math.min(18, Math.max(10.5, (portrait ? 3.1 : 6.5) / halfW));
-    const lead = portrait ? 0.6 : 2.2;
+    const dist = Math.min(22, Math.max(10.5, (portrait ? 3.3 : 6.5) / halfW));
+    const lead = portrait ? 1.5 : 2.2;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3);
     this.camX += (targetX + lead - this.camX) * k;
-    this.camera.position.set(this.camX, 1.2 + dist * 0.29, -dist);
-    this.camera.setTarget(new Vector3(this.camX, portrait ? -1.6 : 1.2, 0));
+    this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.8);
+    const sh = this.shakeAmt * this.shakeAmt;
+    const ox = (Math.random() - 0.5) * sh;
+    const oy = (Math.random() - 0.5) * sh;
+    this.camera.position.set(this.camX + ox, 1.2 + dist * 0.29 + oy, -dist);
+    this.camera.setTarget(new Vector3(this.camX + ox, (portrait ? -1.6 : 1.2) + oy, 0));
 
     for (const seg of this.segments) {
       if (seg.position.x + SEG_LEN < this.camX - 14) seg.position.x += SEG_COUNT * SEG_LEN;
     }
+  }
+}
+
+const VEG: [string, string, 'ball' | 'cone' | 'leafy'][] = [
+  ['#d9651a', '#f08a2a', 'cone'], // carottes
+  ['#b5172f', '#e2344b', 'ball'], // radis
+  ['#4f8f2e', '#8cc152', 'leafy'], // salades
+  ['#c0392b', '#e74c3c', 'ball'], // tomates
+  ['#6b1238', '#8a1a4a', 'ball'], // betteraves
+];
+
+/** Cagette en bois remplie de légumes (variante selon `seed`). */
+function crate(s: Shape, x: number, y: number, z: number, seed: number): void {
+  const w = 0.75;
+  const d = 0.5;
+  const h = 0.32;
+  s.box(w, 0.04, d, { color: '#8a6338', pos: [x, y + 0.02, z], shade: 0 });
+  for (const sy of [0.09, 0.22]) {
+    s.box(w, 0.07, 0.03, { color: '#a87b48', top: '#c09060', pos: [x, y + sy, z - d / 2] });
+    s.box(w, 0.07, 0.03, { color: '#a87b48', top: '#c09060', pos: [x, y + sy, z + d / 2] });
+    s.box(0.03, 0.07, d, { color: '#9a7040', pos: [x - w / 2, y + sy, z] });
+    s.box(0.03, 0.07, d, { color: '#9a7040', pos: [x + w / 2, y + sy, z] });
+  }
+  for (const cx of [-w / 2, w / 2]) for (const cz of [-d / 2, d / 2]) s.box(0.05, h, 0.05, { color: '#7a5530', pos: [x + cx, y + h / 2, z + cz] });
+  const [c, top, kind] = VEG[seed % VEG.length];
+  for (let k = 0; k < 6; k++) {
+    const px = x - w * 0.3 + (k % 3) * w * 0.3;
+    const pz = z + (k < 3 ? -0.1 : 0.1);
+    const py = y + h - 0.02 + ((k * 7) % 3) * 0.015;
+    if (kind === 'cone') s.cyl(0.42, 0.11, 0.02, 6, { color: c, top, pos: [px, py, pz], rot: [Math.PI / 2, 0.3 * (k - 2), 0] });
+    else if (kind === 'leafy') s.ball(0.26, { color: c, top, pos: [px, py + 0.05, pz] }, 0);
+    else s.ball(0.17, { color: c, top, pos: [px, py, pz] }, 0);
   }
 }

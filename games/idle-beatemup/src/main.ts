@@ -4,12 +4,16 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { Stage } from './render/stage';
-import { HeroBlockout } from './render/heroBlockout';
+import { Hero, type HeroAction } from './render/hero';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
 import { loadSave, writeSave } from './core/save';
+import { Encounter } from './game/encounter';
 
 type State = 'title' | 'play' | 'pause';
+
+/** Le héros pivote légèrement vers la caméra (lecture de trois quarts). */
+const HERO_YAW = -0.35;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -31,16 +35,31 @@ const ui = {
 const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
 const scene = new Scene(engine);
 const stage = new Stage(scene);
-const hero = new HeroBlockout(scene);
-hero.root.position.set(0, 0, -0.4);
+const hero = new Hero(scene);
+hero.root.rotation.y = HERO_YAW;
+
+// Debug : ?anim=taille rejoue une action en boucle (captures de contrôle).
+const debugAnim = new URLSearchParams(location.search).get('anim') as HeroAction | null;
+
+
+// Démo de combat de l'étape 2 (Racines). ?galerie : bestiaire aligné.
+const params = new URLSearchParams(location.search);
+const gallery = params.has('galerie');
+const enc = new Encounter(scene, hero, stage);
+const hudWave = $('hudWave');
+const hudStage = $('hudStage');
+hudStage.textContent = 'Stage 1-1 · Racines';
+enc.onWave = (n, boss) => {
+  hudWave.textContent = boss ? 'Caïd : Big Ruta' : `Vague ${((n - 1) % 10) + 1} / 10`;
+};
+if (gallery) enc.gallery();
+if (params.has('vague')) enc.startAt(Number(params.get('vague')));
 
 const save = loadSave();
 const audio = new Audio(save.muted);
 const input = new Input();
 
 let state: State = 'title';
-let heroX = 0;
-let walk = 0; // 0 → 1, mélange repos / marche
 let saveTimer = 0;
 
 /** Hauteur interne visée : ~420 lignes, agrandies au plus proche. */
@@ -100,6 +119,7 @@ ui.resume.addEventListener('click', () => {
 });
 ui.quit.addEventListener('click', () => {
   audio.blip(0.8);
+  if (!gallery) enc.reset();
   setState('title');
 });
 ui.pauseBtn.addEventListener('click', () => {
@@ -145,33 +165,45 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', persist);
 
 // --- Boucle ---
-function update(dt: number): void {
-  input.pollGamepads(dt);
+let titleIdle = 0;
+function update(dt: number, realDt: number): void {
+  input.pollGamepads(realDt);
   const playing = state === 'play';
-  const targetWalk = playing ? 1 : 0;
-  walk += (targetWalk - walk) * Math.min(1, dt * 6);
+  if (state !== 'pause') enc.update(dt, playing && !gallery, realDt);
   if (playing) {
-    heroX += 2.3 * walk * dt;
-    saveTimer += dt;
+    saveTimer += realDt;
     if (saveTimer >= 10) {
       saveTimer = 0;
       persist();
     }
+  } else if (state === 'title') {
+    // Écran titre : Gaspard attend, couteau sur l'épaule, et s'essuie la lame de temps en temps.
+    hero.walk += (0 - hero.walk) * Math.min(1, dt * 6);
+    hero.combat += (0 - hero.combat) * Math.min(1, dt * 4);
+    titleIdle += dt;
+    if (titleIdle > 7 && !hero.busy && !debugAnim) {
+      titleIdle = 0;
+      hero.play(Math.random() < 0.7 ? 'wipe' : 'shrug');
+    }
   }
-  hero.root.position.x = heroX;
-  hero.update(state === 'pause' ? 0 : dt, walk);
+  hero.root.position.set(enc.heroX, 0, enc.heroZ);
+  if (debugAnim) {
+    hero.combat = ['taille', 'eclair', 'pied', 'epaule', 'hit'].includes(debugAnim) ? 1 : 0;
+    if (!hero.busy) hero.play(debugAnim);
+  }
+  hero.update(state === 'pause' ? 0 : dt);
   // Écran titre en paysage : le héros se décale à droite, à côté du titre.
   const titleShift = state === 'title' && window.innerWidth > 600 ? -4.6 : 0;
-  stage.update(dt, heroX + titleShift);
+  stage.update(realDt, gallery ? enc.heroX + 3.2 : enc.heroX + titleShift);
 }
 
 syncMute();
 setState('title');
-stage.update(0, heroX + (window.innerWidth > 600 ? -4.6 : 0), true);
+stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : gallery ? 3.2 : 0), true);
 
 engine.runRenderLoop(() => {
   // Pas de temps plafonné : pas de saut énorme après un ralentissement.
-  const dt = Math.min(engine.getDeltaTime() / 1000, 0.1);
-  update(dt);
+  const realDt = Math.min(engine.getDeltaTime() / 1000, 0.1);
+  update(realDt * enc.timeScale, realDt);
   scene.render();
 });
