@@ -2,6 +2,7 @@
 // dont il parle.
 
 import { CARD_SECONDS, type Guide, type StepId } from '../game/guide';
+import { placeCard } from './guide-place';
 
 /** Élément mis en évidence par chaque présentation. */
 const TARGETS: Record<StepId, string> = {
@@ -21,6 +22,10 @@ const TARGETS: Record<StepId, string> = {
   carapace: '.heropanel',
   encre: '.heropanel',
   nouilles: '.heropanel',
+  iris: '.heropanel',
+  sauces: '.tab[data-tab="combo"]',
+  reactions: '.tab[data-tab="combo"]',
+  irisCapacites: '#irisAbilities',
   tournee: '#starsBtn',
 };
 
@@ -31,6 +36,7 @@ export class GuideCard {
   private time: HTMLElement;
   private target: HTMLElement | null = null;
   private shown: StepId | null = null;
+  private checked = 0;
 
   constructor(
     private root: HTMLElement,
@@ -79,10 +85,22 @@ export class GuideCard {
     this.root.style.animation = '';
     this.target = document.querySelector<HTMLElement>(TARGETS[step.id]);
     this.target?.classList.add('guide-hl');
+    this.place(true);
+  }
+
+  /** Sans place libre, la carte s'efface plutôt que de cacher des commandes. */
+  private place(force = false): void {
+    this.checked = performance.now();
+    this.root.style.visibility = placeCard(this.root, force) ? '' : 'hidden';
   }
 
   /** Jauge du temps restant. */
   tick(): void {
-    if (this.shown) this.time.style.width = `${Math.max(0, this.guide.left / CARD_SECONDS) * 100}%`;
+    if (!this.shown) return;
+    this.time.style.width = `${Math.max(0, this.guide.left / CARD_SECONDS) * 100}%`;
+    // Le HUD bouge sous la carte (tiroir, barre du caïd, taille) : on revérifie sa place.
+    if (performance.now() - this.checked > 300) this.place();
+    // En attente d'une place : la carte garde tout son temps de lecture.
+    if (this.root.style.visibility === 'hidden') this.guide.left = CARD_SECONDS;
   }
 }

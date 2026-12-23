@@ -227,11 +227,18 @@ export function sabreMul(stage: number): number {
  * régulière (PV ×1,33, dégâts ×1,25 par stage) : la Fermeture et la Grande Tournée restent
  * intéressantes sans être obligatoires.
  */
+/** Passé le Pot-au-feu, Iris est là : les ennemis encaissent davantage (le duo frappe ~1,5 fois plus). */
+export const DUO_HP = 1.3;
+/** Au tour suivant : moins fort, pour garder la reprise douce. */
+export const DUO_HP_TOUR = 1.1;
+/** Seul endroit où le numéro de stage décide du renfort « à deux » (izakaya et après). */
+export const duoHpMul = (stage: number): number => (stage > WORLD_LENGTH ? DUO_HP_TOUR : stage > REGION_LENGTH ? DUO_HP : 1);
+
 export function enemyHpMul(stage: number, wave: number): number {
   const first = Math.min(stage, STAGES_PER_CYCLE) - 1;
   const after = Math.max(0, stage - WORLD_LENGTH);
   const tour = after ? 0.75 * 1.33 ** after : 1;
-  return 1.75 ** first * 1.45 ** Math.max(0, stage - STAGES_PER_CYCLE - after) * tour * sabreMul(stage) * (1 + 0.07 * (wave - 1));
+  return 1.75 ** first * 1.45 ** Math.max(0, stage - STAGES_PER_CYCLE - after) * tour * sabreMul(stage) * duoHpMul(stage) * (1 + 0.07 * (wave - 1));
 }
 
 /** Dégâts : ×1,32 par stage au premier tour. Le tout premier est adouci pour être gagnable sans rien acheter. */

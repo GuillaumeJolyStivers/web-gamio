@@ -8,6 +8,8 @@ export type StepId =
   | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles' | 'vestiaire'
   // Région 2 : à la première rencontre de chaque mécanique.
   | 'maree' | 'carapace' | 'encre' | 'nouilles'
+  // Iris, après le Pot-au-feu Suprême.
+  | 'iris' | 'sauces' | 'reactions' | 'irisCapacites'
   // Une fois l'izakaya bouclé : le bon moment pour fermer ou partir en Tournée.
   | 'tournee';
 
@@ -35,6 +37,9 @@ export interface GuideContext {
   ruleSlots: number;
   /** Mécaniques de la région 2 déjà rencontrées en combat. */
   met: { maree: boolean; carapace: boolean; encre: boolean; nouilles: boolean };
+  /** Iris est là et sa scène d'arrivée est terminée. */
+  iris: boolean;
+  irisReaction: boolean;
 }
 
 export interface Step {
@@ -77,6 +82,30 @@ export const STEPS: Step[] = [
     line: 'Ficelé comme un rôti. Pour une fois que c’est moi.',
     todo: 'À trois liens, plus moyen d’avancer. Un coup « rapide » en tranche un, « Flambé » les brûle tous.',
     when: (c) => c.met.nouilles,
+  },
+  {
+    id: 'iris', title: 'Iris « Ravigote »', always: true,
+    line: 'On a une stagiaire. Elle tire des sauces. J’ai demandé un apprenti, pas un laboratoire.',
+    todo: 'Elle combat seule, avec sa barre de vie. À terre, elle se relève : seul le KO de Gaspard perd le combat.',
+    when: (c) => c.iris,
+  },
+  {
+    id: 'sauces', title: 'Ses sauces', always: true, needs: ['iris'],
+    line: 'Sa chaîne à elle. L’ordre compte, paraît-il. Elle a des schémas.',
+    todo: '« Combos » (C), puis « Iris » : choisis et ordonne ses sauces. La « Cuisine » en prépare d’autres.',
+    when: (c) => c.iris,
+  },
+  {
+    id: 'irisCapacites', title: 'Ses capacités', always: true, needs: ['sauces'],
+    line: 'Elle aussi a des boutons. Ne les confonds pas avec les miens.',
+    todo: 'Sa rangée violette (touches U, I, O, L, N ; sur petit écran, le médaillon bascule). « Auto » vaut pour nous deux.',
+    when: (c) => c.iris,
+  },
+  {
+    id: 'reactions', title: 'Réactions', always: true, needs: ['iris'],
+    line: 'Ça a réagi. Elle note. Moi, je recule.',
+    todo: 'Deux sauces dans le bon ordre réagissent. Tes découvertes sont dans le « Carnet » (Combos ou Pause).',
+    when: (c) => c.irisReaction,
   },
   {
     id: 'tournee', title: 'Le bon moment', always: true,
