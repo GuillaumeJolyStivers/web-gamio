@@ -229,7 +229,7 @@ Calcul : (base + améliorations + statistiques) × (1 + bonus).
 
 ## Éditeur de combos (étape 5, revu en V1.1)
 
-- **Chaîne** : 3 emplacements au départ, puis 4e au 10e à 400, 12K, 400K, 5M, 60M, 800M et 10B pièces.
+- **Chaîne** : 3 emplacements au départ, puis 4e au 10e à 400, 12K, 400K, 5M, 40M, 200M et 600M pièces.
   Gaspard la joue en boucle ; l'éditeur affiche la synergie entre chaque paire de coups,
   y compris le retour au début. **Un seul exemplaire de chaque coup** (poser un coup déjà
   présent échange les deux emplacements).
@@ -721,21 +721,26 @@ carte, pour des bonus et de l'argent en proportion. Ce n'est pas un reset.
   vont toujours ensemble : en cas de désaccord, la progression la plus avancée l'emporte.
 - **Équilibrage** : le bistrot V2 et au-delà n'offre aucune fiche au sabre, son renfort de PV
   est donc à part (`sabreMul(niveau, 0)` : ×1 jusqu'au niveau 14, ×0,95 au 22, ×0,75 au 26,
-  ×0,9 à partir du 27). L'izakaya est inchangé.
-- **Simulation** (vrai code de combat sans rendu, joueur automatique, trois graines par profil,
-  sans Fermeture ; un joueur humain sera un peu plus lent), depuis la fin du bistrot V1 :
+  ×1,5 à partir du 27). L'izakaya garde sa rampe. Le renfort « à deux » (`duoHpMul`) est le
+  même dans les deux restaurants.
+- **Simulation à deux** (vrai code de combat sans rendu, Iris et ses sauces comprises, chaîne
+  jusqu'à 10 coups, joueur automatique, trois graines par profil ; un joueur humain sera un
+  peu plus lent). Durées pour 13 stages, puis stage et caïd médians :
 
-| Parcours de 13 stages | Joueur actif | Joueur moyen |
+| Parcours | Joueur actif | Joueur moyen |
 |---|---|---|
-| Bistrot V2 (niveaux 14-26) | 38 à 55 min | 39 à 62 min |
-| Izakaya V1 (niveaux 14-26) | 43 à 50 min | 48 à 66 min |
-| Bistrot V3 après l'izakaya V1 (27-39) | 1 h 40 à 1 h 45 | 1 h 05 à 2 h |
-| Izakaya V2 (27-39) | 1 h 20 à 3 h 05 | 2 h 30 à 7 h |
-| Bistrot V3 sans aucun coup au sabre | 3 h à 4 h 25 | 1 h 30 à 5 h 30 |
+| Bistrot V1 (1-13, Gaspard seul) | 28 à 31 min · 2 min · 15 s | 26 à 29 min · 2 min · 14 s |
+| Izakaya V1 (14-26) | 49 à 65 min · 4,5 min · 41 s | 41 à 65 min · 4 min · 35 s |
+| Bistrot V2 (14-26) | 43 à 61 min · 4 min · 35 s | 42 à 48 min · 3,5 min · 30 s |
+| Bistrot V3 après l'izakaya V1 (27-39) | 51 à 66 min · 4 min · 45 s | 72 à 83 min · 5,5 min · 57 s |
+| Izakaya V2 (27-39) | 1 h 45 à 2 h 05 · 9 min · 94 s | 1 h 15 à 1 h 55 · 6,5 min · 72 s |
+| Bistrot V3 sans être passé à l'izakaya | 68 à 97 min · 6,5 min · 63 s | 73 à 118 min · 7,5 min · 72 s |
 
-  Les caïds de la Passe du bistrot V2 tombent en 1 à 2 min. La Passe V3 reste le point le plus
-  dur (1 à 5 min, parfois après plusieurs échecs ; en joueur moyen, une partie sur trois
-  s'arrête devant elle) : la Fermeture y aide.
+  Toutes les parties franchissent la Passe V3 (boss en 1 à 3 min 30) et la Passe de l'izakaya
+  V2 ; une Fermeture n'a servi que sur les parcours longs (bistrot V3 sans izakaya surtout).
+- **Étoiles** : `runBest` monte d'un niveau par victoire. Après une Fermeture, sauter en V3
+  rapporte moins vite que rejouer depuis le début (87 étoiles en 63 à 70 min, contre 49 à
+  52 min) : pas de boucle rentable.
 
 ### Prochaine version : refonte complète de l'interface téléphone
 

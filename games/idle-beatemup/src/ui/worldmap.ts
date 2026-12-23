@@ -29,14 +29,14 @@ const PER_POST = 4;
 const SAMPLE = 1e6;
 
 /**
- * Ingrédients moyens d'un tour de 10 vagues à une étape, tirés des vraies vagues et du vrai
+ * Ingrédients moyens d'un tour de farm (vagues 1 à 9, sans caïd) à une étape, tirés des vraies vagues et du vrai
  * butin des ennemis. À la Passe, chaque ennemi (sauf le boss) vient d'une des 12 familles.
  */
 function harvest(region: number, step: number, mul: number): Larder {
   const { families } = REGIONS[region];
   const family = families[step - 1];
   const out = emptyLarder();
-  for (let wave = 1; wave <= WAVES_PER_STAGE; wave++) {
+  for (let wave = 1; wave < WAVES_PER_STAGE; wave++) {
     for (const role of waveRoles(wave)) {
       const from = family.mixed && role !== 'caid' ? families.slice(0, REGION_LENGTH - 1) : [family];
       for (const f of from) {

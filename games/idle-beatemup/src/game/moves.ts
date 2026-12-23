@@ -208,7 +208,7 @@ export const DEFAULT_CHAIN: AttackMove[] = ['pied', 'taille', 'eclair'];
 
 /** Emplacements de chaîne : 3 au départ, jusqu'à 10. Prix en pièces du 4e au 10e. */
 export const MAX_SLOTS = 10;
-export const SLOT_COSTS = [400, 12_000, 400_000, 5e6, 60e6, 800e6, 10e9];
+export const SLOT_COSTS = [400, 12_000, 400_000, 5e6, 40e6, 200e6, 600e6];
 
 export interface Recipe {
   move: AttackMove;

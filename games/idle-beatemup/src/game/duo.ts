@@ -325,7 +325,8 @@ export class Duo {
       detonate();
       const steps = this.collect;
       this.collect = null;
-      if (steps.length) this.fx!.ultimate(steps.filter((s) => s.cible.root.isEnabled()));
+      // Le caïd a pu tomber pendant l'explosion : `reset()` a alors vidé la liste.
+      if (steps?.length) this.fx!.ultimate(steps.filter((s) => s.cible.root.isEnabled()));
       this.world.shake(0.9);
       this.world.slowMo(1.1);
     });
