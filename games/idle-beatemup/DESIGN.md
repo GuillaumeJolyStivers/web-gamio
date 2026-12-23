@@ -692,6 +692,19 @@ rééquilibrage, puisque deux héros frappent en même temps.
   plus le renfort ci-dessus. Une carte de Gaspard signale une fois que c'est le bon moment pour
   fermer ou partir en Tournée.
 
+### Prochaine version : refonte complète de l'interface téléphone
+
+Demande de l'utilisateur : revoir **entièrement** l'interface sur téléphone, pas la
+retoucher. À partir de maquettes validées avant de coder. Constats de départ :
+
+- trop d'éléments superposés au combat (ticket, pièces, cinq boutons, capacités, deux
+  barres de vie, onglets) : la mêlée n'occupe qu'une petite part de l'écran ;
+- portrait et paysage à penser séparément, avec des commandes à portée de pouce ;
+- panneaux (Améliorer, Combos, Équipement), Carte, Vestiaire et Pause à revoir comme un
+  seul ensemble, avec une navigation unique ;
+- deux héros dès l'izakaya : barres et capacités doivent rester lisibles ;
+- cibles d'au moins 40 px, encoches respectées, l'ordinateur ne change pas.
+
 ## Après la V1
 
 - Régions suivantes (cuisines du monde), avec une recherche sur les plats typiques de
