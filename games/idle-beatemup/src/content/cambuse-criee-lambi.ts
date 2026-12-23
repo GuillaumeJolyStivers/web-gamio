@@ -6,7 +6,7 @@ import type { Shape } from '../render/lowpoly';
 import type { Body } from './kit';
 import { mk } from './kit';
 import { galbe, profilTable } from './forme-corps';
-import { bille, colonne, corde, courbe, fois, grain, irise, lisse, melange, membre, nappe, pointe, rampe, rgb, voile, type RGB, type V3 } from './cambuse-criee-formes';
+import { bille, colonne, corde, courbe, fois, grain, irise, lisse, melange, membre, pointe, rampe, rgb, voile, type RGB, type V3 } from './cambuse-criee-formes';
 
 // --- Outils de coquille -------------------------------------------------------------
 
@@ -75,7 +75,7 @@ function bigorneau(s: Shape, b: Body): void {
     return irise(fois(melange(noir, nacre, lisse(0.55, 1, sp) * 0.8), 1 + t * 0.6), p, 0.12, 7);
   };
   galbe(s, b, { color: '#1c1624', segments: 16, rangs: 10, bout: 0, lustre: 0.85, teinte: coque });
-  spirale(s, b, 0.08, 0.2, 1, 0.02, 0.035, '#8a70a8', 1.2, 10);
+  spirale(s, b, 0.08, 0.2, 1, 0.02, 0.035, '#8a70a8', 1.2, 9);
   // La spire : trois tours qui montent vers l'arrière, et le bouton de la toupie.
   let y = b.y1 - 0.05;
   for (const [r, h, x] of [[0.23, 0.13, -0.03], [0.155, 0.11, -0.07], [0.09, 0.09, -0.1]]) {
@@ -165,7 +165,7 @@ function corne(s: Shape, b: Body): void {
       return fois(melange(c, rgb('#9a5038'), lisse(0.72, 1, sp) * 0.65), 0.94 + 0.12 * grain(p));
     },
   });
-  spirale(s, b, 0.62, 1.02, 2.4, 0.075, 0.03, '#b87050', 2, 7);
+  spirale(s, b, 0.62, 1.02, 2.4, 0.075, 0.03, '#b87050', 2, 6);
   // Embouchure percée au sommet, cerclée de laiton.
   const y = b.y1;
   membre(s, [[0, y - 0.06, 0], [0.02, y + 0.07, 0], [0.1, y + 0.13, 0]], 0.11, 0.09, rgb('#c89838'), { long: 5, tour: 8, lustre: 0.85 });
@@ -173,11 +173,11 @@ function corne(s: Shape, b: Body): void {
   // Trois ondes du ralliement qui s'échappent.
   for (const [r, c] of [[0.13, '#ffd860'], [0.21, '#f8c848'], [0.29, '#eaa021']] as const) {
     const pts: V3[] = [-0.9, -0.45, 0, 0.45, 0.9].map((a) => [0.1 + Math.cos(a) * r * 0.55, y + 0.14 + Math.cos(a) * r * 0.75, Math.sin(a) * r]);
-    membre(s, pts, 0.02, 0.02, rgb(c), { long: 5, tour: 3, lustre: 0.6 });
+    membre(s, pts, 0.02, 0.02, rgb(c), { long: 4, tour: 3, lustre: 0.6 });
   }
   // Pavillon rose à la base et cordon de portage.
   levre(s, [[0.02, 0.42, -0.26], [0.04, 0.24, -0.27], [0.02, 0.08, -0.18]], [[0.0, 0.52, -0.4], [0.06, 0.3, -0.52], [0.04, 0.02, -0.42], [0.02, -0.02, -0.22]], 4);
-  corde(s, [[-0.06, 0.74, -0.2], [0.16, 0.5, -0.24], [0.3, 0.2, 0], [0.18, 0.3, 0.24], [-0.06, 0.62, 0.22]], 0.045, '#c84030', 12);
+  corde(s, [[-0.06, 0.74, -0.2], [0.16, 0.5, -0.24], [0.3, 0.2, 0], [0.18, 0.3, 0.24], [-0.06, 0.62, 0.22]], 0.045, '#c84030', 9);
 }
 
 function fanion(s: Shape): void {

@@ -178,21 +178,21 @@ function bassine(s: Shape, b: Body): void {
     return [Math.cos(a) * rx * ks[j], b.y1 + 0.012 + (j % 2) * 0.012, Math.sin(a) * rz * ks[j]];
   }, (_p, i, j) => fois(j % 2 ? rgb('#7ac8c8') : rgb('#2f8a9a'), 0.95 + 0.1 * Math.sin(i * 1.7)), { boucle: true, lustre: 0.92, dedans: (p) => [p[0], p[1] - 1, p[2]] });
   // Morceaux qui trempent et grosses gerbes.
-  for (const [x, z, r] of [[-0.14, -0.2, 0.12], [0.06, 0.2, 0.1], [-0.22, 0.16, 0.09]]) {
+  for (const [x, z, r] of [[-0.14, -0.2, 0.12], [0.06, 0.2, 0.1]]) {
     membre(s, [[x - r, b.y1 - 0.01, z], [x, b.y1 + r * 0.9, z + 0.02], [x + r, b.y1, z - 0.02]], r * 1.1, r * 0.7, (p) => fois(rgb('#e2d0a4'), 0.9 + 0.2 * grain(p)), { long: 5, tour: 5, lustre: 0.5, aplati: 0.6 });
   }
   for (const [x, y, z, r] of [[0.28, 0.14, -0.36, 0.05], [0.3, 0.2, 0.34, 0.046]]) goutte(s, [x, b.y1 + y, z], r);
-  for (const k of [-1, 1]) membre(s, [[0.16, b.y1, k * 0.36], [0.22, b.y1 + 0.18, k * 0.45], [0.26, b.y1 + 0.1, k * 0.58]], 0.09, 0.015, rgb('#a8e0dc'), { long: 5, tour: 4, lustre: 0.9, aplati: 0.5 });
+  for (const k of [-1]) membre(s, [[0.16, b.y1, k * 0.36], [0.22, b.y1 + 0.18, k * 0.45], [0.26, b.y1 + 0.1, k * 0.58]], 0.09, 0.015, rgb('#a8e0dc'), { long: 5, tour: 4, lustre: 0.9, aplati: 0.5 });
   // Un torchon à carreaux sur le bord.
   const av = face_(forme(b, 2));
   ruban(s, av, [[0.3, 0.49], [0.35, 0.36], [0.33, 0.22]], () => 0.12, 0.028, rgb('#c84030'), { pas: 5, lustre: 0.05 });
-  ruban(s, av, [[0.31, 0.45], [0.36, 0.35], [0.34, 0.23]], () => 0.025, 0.034, rgb('#e6d8b8'), { pas: 5, lustre: 0.05 });
+  ruban(s, av, [[0.31, 0.45], [0.36, 0.35], [0.34, 0.23]], () => 0.025, 0.034, rgb('#e6d8b8'), { pas: 3, lustre: 0.05 });
 }
 
 /** Louche de bois qui déborde d'eau de trempage. */
 function louche(s: Shape): void {
   membre(s, [[0.02, -0.06, 0], [0.07, 0.16, 0], [0.12, 0.3, 0]], 0.06, 0.055, rgb('#a87840'), { long: 4, tour: 6, lustre: 0.35 });
-  colonne(s, [{ y: 0.29, x: 0.02, z: 0.02, cx: 0.13 }, { y: 0.32, x: 0.11, z: 0.11, cx: 0.14 }, { y: 0.4, x: 0.14, z: 0.14, cx: 0.15 }], 9, (p) => fois(rgb('#b8864a'), 0.8 + p[1]), { lustre: 0.35 });
+  colonne(s, [{ y: 0.29, x: 0.02, z: 0.02, cx: 0.13 }, { y: 0.32, x: 0.11, z: 0.11, cx: 0.14 }, { y: 0.4, x: 0.14, z: 0.14, cx: 0.15 }], 8, (p) => fois(rgb('#b8864a'), 0.8 + p[1]), { lustre: 0.35 });
   bille(s, [0.15, 0.4, 0], 0.125, 0.025, 0.125, rgb('#6ac0c8'), 0.95, 8, 3);
   goutte(s, [0.26, 0.28, 0.05], 0.03);
   goutte(s, [0.24, 0.14, -0.06], 0.024);
@@ -276,7 +276,7 @@ export const MORUE = {
     sculpt: filet,
   }),
   tireur: mk({
-    id: 'saliere-sel', name: 'Salière de gros sel', role: 'tireur', family: 'morue', matter: 'legume', ingredient: 'Gros sel',
+    id: 'saliere', name: 'Salière de gros sel', role: 'tireur', family: 'morue', matter: 'legume', ingredient: 'Gros sel',
     kind: 'drum', w: 0.5, h: 0.7, color: '#9ac4c8', eyesAt: 0.66, face: { brow: 'sournois', mouth: 'moue', lid: '#5f8a94', skinDark: '#10242c', iris: '#c86a20' },
     projectile: poignee,
     limb: '#3a5a66', shoe: '#20303a', skin: '#8ab8c0', flesh: '#eef0e6', juice: '#e8ecec', hp: 2,

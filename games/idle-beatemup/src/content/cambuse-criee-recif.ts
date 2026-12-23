@@ -6,7 +6,7 @@ import type { Shape } from '../render/lowpoly';
 import type { Body } from './kit';
 import { mk } from './kit';
 import { ceinture, galbe, profilTable } from './forme-corps';
-import { bille, colonne, courbe, face_, fois, forme, grain, irise, lisse, melange, membre, nageoire, nappe, pastille, pointe, rampe, rgb, ruban, voile, decaler, type V3 } from './cambuse-criee-formes';
+import { bille, courbe, face_, fois, forme, grain, irise, lisse, melange, membre, nageoire, nappe, pastille, pointe, rampe, rgb, ruban, voile, decaler, type V3 } from './cambuse-criee-formes';
 
 /** Queue fourchue : racine en `c`, lobes étalés vers l'arrière. */
 function queue(s: Shape, c: V3, k: number, haut: V3, racine: string, bout: string): void {
@@ -188,7 +188,7 @@ function citron(s: Shape, b: Body): void {
     const z = Math.sin(a) * r;
     membre(s, [[x, b.y1 + 0.02, z], [x * 1.14, b.y1 - l * 0.5, z * 1.14], [x * 1.18, b.y1 - l, z * 1.18]], 0.035, 0.055, rgb('#d8f070'), { long: 4, tour: 5, lustre: 0.95 });
   }
-  for (const [x, y, z] of [[0.1, 0.78, -0.22], [-0.04, 0.9, 0.04], [0.14, 0.74, 0.22]]) bille(s, [x, y, z], 0.03, 0.045, 0.03, rgb('#e4f890'), 0.95, 7, 4);
+  for (const [x, y, z] of [[0.1, 0.78, -0.22], [-0.04, 0.9, 0.04]]) bille(s, [x, y, z], 0.03, 0.045, 0.03, rgb('#e4f890'), 0.95, 7, 4);
   // Bout de tige et sa feuille.
   membre(s, [[-0.26, 0.4, 0], [-0.4, 0.42, 0.02]], 0.07, 0.05, rgb('#6a7a28'), { long: 2, tour: 6 });
   voile(s, [[-0.38, 0.42, 0.02], [-0.4, 0.45, 0.02]], [[-0.46, 0.62, 0.2], [-0.56, 0.52, 0.32], [-0.46, 0.38, 0.2]], 2, nageoire('#2a5a1c', '#5a9a30'), { feston: 0.08 });

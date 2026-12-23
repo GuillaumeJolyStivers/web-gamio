@@ -58,7 +58,7 @@ function crevette(s: Shape, b: Body): void {
 function crabeTerre(s: Shape, b: Body): void {
   const dos = rampe([0, '#e8b070'], [0.28, '#8a5a8a'], [0.65, '#4c3470'], [1, '#34244c']);
   galbe(s, b, {
-    color: '#4c3470', n: 2.4, segments: 18, rangs: 9, bout: 0, lustre: 0.6,
+    color: '#4c3470', n: 2.4, segments: 16, rangs: 9, bout: 0, lustre: 0.6,
     teinte: (p, t) => {
       const g = grain([Math.round(p[0] * 17), Math.round(p[1] * 17), Math.round(p[2] * 17)], 0.31);
       return fois(melange(dos(t), rgb('#c89858'), g > 0.86 && t > 0.6 ? 0.6 : 0), 0.93 + 0.14 * grain(p));
@@ -148,13 +148,12 @@ function ouassou(s: Shape, b: Body): void {
 
 function matoutou(s: Shape, b: Body): void {
   const fonte = rampe([0, '#5a1c14'], [0.35, '#a83424'], [0.85, '#c8482c'], [1, '#8a2418']);
-  galbe(s, b, { color: '#a83424', n: 2.6, segments: 18, rangs: 7, bout: 0.05, lustre: 0.8, teinte: (p, t) => fois(fonte(t), 0.95 + 0.1 * grain(p)) });
+  galbe(s, b, { color: '#a83424', n: 2.6, segments: 16, rangs: 6, bout: 0.05, lustre: 0.8, teinte: (p, t) => fois(fonte(t), 0.95 + 0.1 * grain(p)) });
   ceinture(s, b, b.y1 - 0.01, 0.08, '#d8582c', { lustre: 0.8, ecart: 0.035 });
-  ceinture(s, b, 0.08, 0.04, '#eaa021', { lustre: 0.5, ecart: 0.012 });
-  for (const k of [-1, 1]) membre(s, [[-0.12, 0.38, k * 0.44], [-0.02, 0.44, k * 0.6], [0.12, 0.38, k * 0.44]], 0.08, 0.08, rgb('#8a2418'), { long: 4, tour: 5, lustre: 0.8 });
+  for (const k of [-1, 1]) membre(s, [[-0.12, 0.38, k * 0.44], [-0.02, 0.44, k * 0.6], [0.12, 0.38, k * 0.44]], 0.08, 0.08, rgb('#8a2418'), { long: 3, tour: 4, lustre: 0.8 });
   // Le riz au crabe, en dôme.
   const y = b.y1;
-  colonne(s, [{ y: y - 0.04, x: 0.4, z: 0.46 }, { y: y + 0.07, x: 0.36, z: 0.42 }, { y: y + 0.14, x: 0.22, z: 0.27 }, { y: y + 0.17, x: 0.01, z: 0.01 }], 14,
+  colonne(s, [{ y: y - 0.04, x: 0.4, z: 0.46 }, { y: y + 0.07, x: 0.36, z: 0.42 }, { y: y + 0.14, x: 0.22, z: 0.27 }, { y: y + 0.17, x: 0.01, z: 0.01 }], 12,
     (p) => fois(melange(rgb('#d89830'), rgb('#f4d878'), lisse(y, y + 0.16, p[1])), grain([Math.round(p[0] * 38), Math.round(p[1] * 38), Math.round(p[2] * 38)], 0.27) > 0.7 ? 1.18 : 0.92), { lustre: 0.45 });
   // Le crabe qui dépasse : deux pinces, des pattes et un brin de cive.
   const crabe = (p: V3) => melange(rgb('#a82c14'), rgb('#ff8c48'), lisse(y, y + 0.35, p[1]));
@@ -165,8 +164,8 @@ function matoutou(s: Shape, b: Body): void {
   membre(s, [[-0.06, y + 0.14, -0.06], [-0.14, y + 0.34, -0.12], [-0.16, y + 0.3, -0.26]], 0.07, 0.015, crabe, { long: 5, tour: 4 });
   membre(s, [[-0.08, y + 0.14, 0.02], [-0.12, y + 0.42, 0.04]], 0.04, 0.012, rgb('#3f8a35'), { long: 2, tour: 4 });
   // Le couvercle, relevé en coiffe à l'arrière.
-  colonne(s, [{ y: y + 0.19, x: 0.3, z: 0.34, cx: -0.3 }, { y: y + 0.25, x: 0.27, z: 0.31, cx: -0.33 }, { y: y + 0.33, x: 0.14, z: 0.16, cx: -0.37 }, { y: y + 0.36, x: 0.01, z: 0.01, cx: -0.38 }], 12, (p) => fois(rgb('#c8482c'), 0.7 + (p[1] - y) * 1.1), { lustre: 0.8 });
-  bille(s, [-0.39, y + 0.4, 0], 0.07, 0.05, 0.07, rgb('#e2b33c'), 0.85, 9, 5);
+  colonne(s, [{ y: y + 0.19, x: 0.3, z: 0.34, cx: -0.3 }, { y: y + 0.25, x: 0.27, z: 0.31, cx: -0.33 }, { y: y + 0.33, x: 0.14, z: 0.16, cx: -0.37 }, { y: y + 0.36, x: 0.01, z: 0.01, cx: -0.38 }], 8, (p) => fois(rgb('#c8482c'), 0.7 + (p[1] - y) * 1.1), { lustre: 0.8 });
+  bille(s, [-0.39, y + 0.4, 0], 0.07, 0.05, 0.07, rgb('#e2b33c'), 0.85, 6, 3);
 }
 
 /** Cuillère en bois chargée de riz. */
