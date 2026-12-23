@@ -15,10 +15,10 @@
 //   rengainer(e, t, main)     la main se vide
 
 import type { Lame } from './noe-lames';
-import { Ecrit, GARDE, type Famille, type NoeActionDef, type NomCoup, bras, frappe, lire, COUPS } from './noe-poses';
+import { Ecrit, GARDE, type Famille, type NoeActionDef, type NomCoup, type FxGeste, type Gerbe, type Lien, type Bloc, type Aliment, type Ancre, type Forme, type P, bras, frappe, lire, COUPS } from './noe-poses';
 
 export { Ecrit, GARDE, COUPS, bras, frappe, lire };
-export type { Famille, Lame, NoeActionDef, NomCoup };
+export type { Famille, Lame, NoeActionDef, NomCoup, FxGeste, Gerbe, Lien, Bloc, Aliment, Ancre, Forme, P };
 
 /** Couteau sorti par défaut pour chaque famille. */
 export const LAME_DE: Record<Famille, Lame> = { eminceur: 'eminceur', petit: 'bec', pain: 'pain', desosseur: 'desosseur', filet: 'filet' };
@@ -111,7 +111,21 @@ export function replacer(e: Ecrit, t0: number, t1: number, premier: 'L' | 'R' = 
   e.pas(second, m - 0.02, t1, GARDE[`a${second}x`], GARDE[`a${second}z`], 0.07);
 }
 
+/** [x, y, z, direction de la lame] d'une main, écrite pour la DROITE (la gauche est en miroir). */
+export type Main = [number, number, number, number, number, number];
+
+/** Une clé des deux mains d'un coup, plus d'autres canaux. */
+export function mains(e: Ecrit, t: number, r: Main | null, l: Main | null, autres: P = {}, courbe: 'io' | 'in' | 'out' | 'lin' = 'io'): void {
+  e.cle(t, { ...(r ? bras('r', r) : {}), ...(l ? bras('l', l) : {}), ...autres }, courbe);
+}
+
 export interface Reglages {
+  /** Effets et sons propres au geste. */
+  fx?: FxGeste;
+  /** Couteau exact en main au départ (économe, canneleur, huîtres…), sinon celui de la famille. */
+  outil?: Lame;
+  /** La durée est celle donnée, sans temps de rengaine ajouté (durées de COUPS.md). */
+  exact?: boolean;
   /** Durée (s). */
   dur: number;
   /** Famille en main au départ et à la fin. */
@@ -135,7 +149,7 @@ export function geste(r: Reglages, ecrire: (e: Ecrit) => void): NoeActionDef {
   const e = new Ecrit();
   ecrire(e);
   const lame = r.lame ?? LAME_DE[r.finit];
-  const rab = RENGAINE[r.finit] ?? 0;
+  const rab = r.exact ? 0 : (RENGAINE[r.finit] ?? 0);
   const dur = r.dur + rab;
   let sortie = r.sortie;
   if (rab) {
@@ -148,5 +162,5 @@ export function geste(r: Reglages, ecrire: (e: Ecrit) => void): NoeActionDef {
   }
   degainer(e, sortie, lame);
   e.retour(1);
-  return { dur, pistes: e.pistes, lames: e.lames, hits: e.hits, from: 'guard', prend: r.prend, finit: r.finit };
+  return { dur, pistes: e.pistes, lames: e.lames, hits: e.hits, from: 'guard', prend: r.prend, finit: r.finit, fx: r.fx, outil: r.outil };
 }

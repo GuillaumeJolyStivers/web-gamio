@@ -15,7 +15,11 @@
 //     moins d'un pas de la garde (`replacer`) ; si la main gauche prend un autre
 //     couteau, lui rendre l'office (`e.lame(t, 'L', 'office')`). Les lames contournent
 //     le corps toutes seules, mais viser devant soi reste plus beau.
-//  5. Vérifier au banc : images, impacts, pieds qui glissent, lames dans le corps.
+//  5. Effets et son : `geste({ …, fx: { timbre, gerbe, liens, blocs, aliment } })`
+//     (types dans noe-poses.ts) ; rien à toucher dans decoupe-fx ni decoupe-sfx.
+//     `outil` : le couteau exact tenu au départ (économe, huîtres…). `exact: true` :
+//     la durée donnée est la durée finale. `langue` : un canal, il tire la langue.
+//  6. Vérifier au banc : images, impacts, pieds qui glissent, lames dans le corps.
 
 import { type NoeActionDef, FAMILLE_DE, LAME_DE } from './noe-briques';
 

@@ -8,6 +8,7 @@
 //   sfx.saut();  sfx.esquive(parfaite);  sfx.degaine();  sfx.chute();  sfx.ultime();
 
 import type { Audio } from './audio';
+import { NOE_ACTIONS } from '../render/noe';
 
 interface Ton {
   type?: OscillatorType;
@@ -65,7 +66,8 @@ export class DecoupeSfx {
 
   /** Impact n° `i` sur `n` : ne sonne qu'aux quatre moments utiles. */
   impact(action: string, i: number, n: number): void {
-    const timbre = TIMBRE[action];
+    // Le timbre vient du geste (`fx.timbre`), sinon de la table.
+    const timbre = NOE_ACTIONS[action]?.fx?.timbre ?? TIMBRE[action];
     if (!timbre) return;
     const [f, choc] = timbre;
     if (action === 'maniAiguise') {

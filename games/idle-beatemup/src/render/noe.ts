@@ -189,7 +189,7 @@ export class Noe {
       node(`hand${c}`, el, 0, -L2 * LONG_BRAS, 0);
     }
     node('index', this.n.get('elL')!, 0, -L2 * LONG_BRAS, 0);
-    for (const nom of ['bouche', 'cri', 'paupieres', 'sourcils', 'brin']) node(nom, head);
+    for (const nom of ['bouche', 'cri', 'paupieres', 'sourcils', 'brin', 'langue']) node(nom, head);
     // Les couteaux sont posés dans le repère du mesh : ils voyagent d'un os à l'autre.
     for (const l of LAMES) node(l, this.root);
 
@@ -270,9 +270,12 @@ export class Noe {
       for (const [c, piste] of Object.entries(def.pistes) as [NoeK, NonNullable<Pistes[NoeK]>][]) {
         prefixe.pistes[c] = piste.map((k) => ({ ...k, t: this.avance + k.t * (1 - this.avance) }));
       }
-      degainer(prefixe, this.avance * 0.6, LAME_DE[def.prend!]);
+      degainer(prefixe, this.avance * 0.6, def.outil ?? LAME_DE[def.prend!]);
       this.pistes = prefixe.pistes;
       this.echanges = [...prefixe.lames, ...this.echanges].sort((x, y) => x.t - y.t);
+    } else if (def.outil && this.tenu.R !== def.outil) {
+      // Même famille, autre lame : un échange éclair au départ.
+      this.prendre('R', def.outil);
     }
     // Les gestes repartent avec l'office à gauche.
     if (def.from === 'guard' && a !== 'releve' && this.tenu.L !== 'office') this.prendre('L', 'office');
@@ -349,6 +352,11 @@ export class Noe {
   /** Avancement (0 à 1) de l'action en cours. */
   get progres(): number {
     return this.action ? Math.min(1, this.actionT) : 0;
+  }
+
+  /** Position (monde) d'un pied. */
+  pied(cote: 'R' | 'L'): Vector3 {
+    return this.n.get(`foot${cote}`)!.computeWorldMatrix(true).getTranslation().clone();
   }
 
   /** Position (monde) d'une main : pour poser un aliment dedans. */
@@ -680,6 +688,7 @@ export class Noe {
     voir('paupieres', p.yeux > 0.5 || this.clignement < 0);
     voir('cri', p.cri > 0.5);
     voir('bouche', p.cri <= 0.5);
+    voir('langue', p.langue > 0.5);
     n('sourcils').position.y = p.sourcils * 0.008;
     // Le brin de ficelle suit avec du retard.
     n('brin').rotation.set(Math.sin(this.t * 3.1) * 0.03 + p.side * 0.12, 0, Math.sin(this.t * 2.3) * 0.04 - p.rootY * 0.12);
@@ -780,6 +789,7 @@ export class Noe {
         ici.p.y += Math.sin(Math.PI * u) * Math.min(0.16, loin * 0.3);
         if (loin > 0.35) ici.q.multiplyInPlace(Quaternion.RotationAxis(new Vector3(0, 0, 1), Math.PI * 2 * u));
       }
+      if (e.u < 1 && dt > 0) this.contourner(ici, PORTEE[nom], Math.sin(Math.PI * u), rel);
       const noeud = n(nom);
       noeud.position.copyFrom(ici.p);
       noeud.rotationQuaternion = noeud.rotationQuaternion ?? new Quaternion();
@@ -790,6 +800,40 @@ export class Noe {
         noeud.position.y += 4 * p.jet * (1 - p.jet) * 0.6;
         noeud.rotationQuaternion.multiplyInPlace(Quaternion.RotationAxis(new Vector3(0, 0, 1), -Math.PI * 4 * p.jet));
       }
+    }
+  }
+
+  /**
+   * En vol, un couteau passe AUTOUR du corps : on l'écarte du buste et de la tête (repère
+   * du mesh). `poids` s'annule aux deux bouts, où il touche l'étui ou la main.
+   */
+  private contourner(l: Lieu, long: number, poids: number, rel: (nom: string) => Matrix): void {
+    const torse = rel('torso');
+    const tete = rel('head');
+    const volumes: [Vector3, Vector3, number][] = [
+      [Vector3.TransformCoordinates(new Vector3(0, -0.04, 0), torse), Vector3.TransformCoordinates(new Vector3(0, 0.6, 0), torse), 0.22],
+      [Vector3.TransformCoordinates(new Vector3(0, 0.22, 0), tete), Vector3.TransformCoordinates(new Vector3(0, 0.45, 0), tete), 0.24],
+    ];
+    const axe = new Vector3(0, long * l.k, 0).applyRotationQuaternion(l.q);
+    const force = Math.min(1, poids * 2.5);
+    for (let tour = 0; tour < 3; tour++) {
+      let pire = 0;
+      const pousse = new Vector3();
+      for (let i = 0; i <= 6; i++) {
+        const q = l.p.add(axe.scale(i / 6));
+        for (const [a, b, rayon] of volumes) {
+          const ab = b.subtract(a);
+          const t = Math.max(0, Math.min(1, Vector3.Dot(q.subtract(a), ab) / (ab.lengthSquared() || 1)));
+          const ecart = q.subtract(a.add(ab.scale(t)));
+          const d = ecart.length();
+          if (rayon - d > pire) {
+            pire = rayon - d;
+            pousse.copyFrom(d > 1e-4 ? ecart.scale(1 / d) : new Vector3(0, 0, -1));
+          }
+        }
+      }
+      if (pire <= 0.005) return;
+      l.p.addInPlace(pousse.scale(pire * force));
     }
   }
 

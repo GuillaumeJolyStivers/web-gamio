@@ -17,7 +17,7 @@ export const OS = [
   'shL', 'shR', 'elL', 'elR', 'handL', 'handR', 'index',
   // Un os par couteau : chacun sort de son étui, vient en main et y retourne.
   'eminceur', 'office', 'bec', 'econome', 'canneleur', 'filet', 'pain', 'desosseur', 'huitres', 'fusil', 'ciseaux',
-  'bouche', 'cri', 'paupieres', 'sourcils', 'brin',
+  'bouche', 'cri', 'paupieres', 'sourcils', 'brin', 'langue',
 ] as const;
 export type Os = (typeof OS)[number];
 

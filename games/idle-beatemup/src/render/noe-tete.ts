@@ -196,6 +196,9 @@ function bouches(s: Patron): void {
   trait(haut, (t) => 0.0025 + 0.0038 * Math.sin(Math.PI * t), 0.0072, levre, 0.2);
   trait(creux, (t) => 0.002 + 0.0078 * Math.sin(Math.PI * t), 0.006, rgb('#a85a4a'), 0.3);
   trait([[-0.073, 0.22], [-0.064, 0.209], [-0.069, 0.196]], (t) => 0.0055 * Math.sin(Math.PI * (0.1 + t * 0.8)), 0.0042, rgb('#7d4230'), 0, 4);
+  // La langue, qui pointe au coin de la bouche quand il s'applique.
+  s.sur('langue');
+  tube(s, [face(-0.02, 0.182, 0.002), face(-0.034, 0.172, 0.022), face(-0.042, 0.16, 0.028)], (t) => [0.014 - 0.006 * t, 0.006], 2, 4, rgb('#e0686a'), { plat: [0, 0, 1], lustre: 0.4 });
   // Le cri : « Derrière ! »
   s.sur('cri');
   const a: [number, number][] = [[-0.056, 0.199], [-0.028, 0.2], [0, 0.197], [0.028, 0.199], [0.05, 0.193]];

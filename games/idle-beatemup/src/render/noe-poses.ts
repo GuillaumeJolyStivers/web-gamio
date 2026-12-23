@@ -18,7 +18,9 @@ export type NoeK =
   /** `jet` : 0→1, la lame d'une main est lancée et rattrapée (`jetL` 1 : main gauche). */
   | 'jet' | 'jetL'
   /** 1 : la main gauche compte, index tendu. */
-  | 'index' | 'cri' | 'yeux' | 'sourcils';
+  | 'index' | 'cri' | 'yeux' | 'sourcils'
+  /** 1 : il tire la langue (application). */
+  | 'langue';
 
 export type P = Partial<Pose<NoeK>>;
 
@@ -28,7 +30,7 @@ export const GARDE: Pose<NoeK> = {
   aLx: 0.3, aLy: 0, aLz: 0.17, aRx: -0.24, aRy: 0, aRz: -0.19, pL: 0, pR: 0,
   rx: 0.46, ry: 0.33, rz: -0.37, rxd: 0.92, ryd: 0.3, rzd: -0.24, rxc: -0.5, ryc: -0.7, rzc: -0.8,
   lx: 0.4, ly: 0.69, lz: 0.23, lxd: 0.4, lyd: 0.91, lzd: 0.04, lxc: -0.3, lyc: -0.9, lzc: 0.8,
-  jet: 0, jetL: 0, index: 0, cri: 0, yeux: 0, sourcils: -0.5,
+  jet: 0, jetL: 0, index: 0, cri: 0, yeux: 0, sourcils: -0.5, langue: 0,
 };
 
 /** Repos : plus droit, déhanché, les deux lames prêtes. */
@@ -56,7 +58,79 @@ export interface Echange {
 
 export type Famille = 'eminceur' | 'petit' | 'pain' | 'desosseur' | 'filet';
 
+// --- Effets et sons propres à un geste (données, lues par decoupe-fx et decoupe-sfx) ------
+
+export type Forme =
+  | 'de' | 'des' | 'copeau' | 'ruban' | 'batonnet' | 'tranche' | 'ecaille' | 'etincelle' | 'laniere' | 'rondelle' | 'miette' | 'noix' | 'crouton' | 'ficelle' | 'zeste';
+
+/** Point d'accroche. 'cible' = `fx.cible`, sinon 0,9 devant Noé à hauteur 0,9. */
+export type Ancre = 'mainR' | 'mainL' | 'pointeR' | 'pointeL' | 'piedR' | 'piedL' | 'cible';
+
+/** Ce qu'un geste arrache à chaque impact (triplé au dernier). */
+export interface Gerbe {
+  forme: Forme;
+  n: number;
+  couleurs: string[];
+  /** Durée de vie (s). */
+  duree?: number;
+  /** Vitesse moyenne [x, y, z] : x devant Noé, z < 0 vers la salle. Remplace le motif. */
+  elan?: [number, number, number];
+  /**
+   * 'gerbe' (défaut) : éclats ; 'ruban' : longue chaîne qui file ; 'spirale' : chaîne en
+   * tire-bouchon ; 'fontaine' : jet vers le haut ; 'file' : posés en file derrière lui ;
+   * 'etoile' ; 'croix' : deux traits croisés ; 'quadrillage' ; 'zigzag' ; 'saut' : un
+   * seul gros morceau qui bondit. 'etincelle' sans motif : au croisement des deux lames.
+   */
+  motif?: 'gerbe' | 'ruban' | 'spirale' | 'fontaine' | 'file' | 'etoile' | 'croix' | 'quadrillage' | 'zigzag' | 'saut';
+}
+
+/** Bout tendu (ficelle, peau, nerf) entre deux accroches, pendant `de` → `a` (progres). */
+export interface Lien {
+  de: number;
+  a: number;
+  p0: Ancre;
+  p1: Ancre;
+  /** Alternées d'un maillon à l'autre. */
+  couleurs: string[];
+  epaisseur: number;
+  /** Affaissement au milieu. */
+  fleche?: number;
+  segments?: number;
+}
+
+/** Bloc animé (couvercle, chapeau) : clés [u = progres, x devant, y, z, rz] depuis l'ancre. */
+export interface Bloc {
+  ancre: Ancre;
+  taille: [number, number, number];
+  couleur: string;
+  cles: [number, number, number, number, number][];
+}
+
+/** Aliment à pans tenu dans la main gauche, qui peut tourner d'un quart à chaque impact. */
+export interface Aliment {
+  teinte: string;
+  t0: number;
+  t1: number;
+  /** Taille (1 : un navet). */
+  k?: number;
+  quarts?: boolean;
+  /** Il saute à partir de cet instant. */
+  saut?: number;
+}
+
+export interface FxGeste {
+  /** [tranchant (Hz), choc (Hz)]. */
+  timbre?: [number, number];
+  gerbe?: Gerbe;
+  liens?: Lien[];
+  blocs?: Bloc[];
+  aliment?: Aliment;
+}
+
 export interface NoeActionDef {
+  fx?: FxGeste;
+  /** Couteau exact tenu au départ (sinon celui par défaut de la famille `prend`). */
+  outil?: Lame;
   dur: number;
   pistes: Pistes;
   lames: Echange[];

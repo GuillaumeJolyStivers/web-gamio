@@ -20,14 +20,16 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MANCHES } from './noe-matiere';
 import type { Lame } from './noe-lames';
-import type { Noe, NoeAction } from './noe';
+import { NOE_ACTIONS, type Noe, type NoeAction } from './noe';
+import type { Aliment, Ancre, Forme, FxGeste, Gerbe } from './noe-poses';
 
-type Forme = 'de' | 'des' | 'copeau' | 'ruban' | 'batonnet' | 'tranche' | 'ecaille' | 'etincelle';
 
 /** Taille (x, y, z) de chaque forme, et masse (les rubans planent). */
 const FORMES: Record<Forme, [number, number, number, number]> = {
   de: [0.085, 0.085, 0.085, 1], des: [0.055, 0.055, 0.055, 1], copeau: [0.15, 0.014, 0.075, 0.45], ruban: [0.12, 0.012, 0.055, 0.25],
   batonnet: [0.19, 0.034, 0.034, 1], tranche: [0.14, 0.02, 0.11, 0.7], ecaille: [0.045, 0.008, 0.045, 0.35], etincelle: [0.11, 0.012, 0.012, 1.4],
+  laniere: [0.3, 0.022, 0.035, 0.8], rondelle: [0.13, 0.03, 0.13, 0.8], miette: [0.035, 0.03, 0.035, 1], noix: [0.16, 0.11, 0.14, 0.9],
+  crouton: [0.09, 0.08, 0.09, 1], ficelle: [0.09, 0.012, 0.012, 0.3], zeste: [0.08, 0.008, 0.02, 0.2],
 };
 
 const LEGUMES = ['#f2862b', '#f6c945', '#7cb83c', '#d8412f', '#f3ead2'];
@@ -70,6 +72,7 @@ interface Echantillon {
 const couleurDe = (l: Lame): Color3 =>
   Color3.FromHexString(l === 'eminceur' ? MANCHES.eminceur : l === 'filet' ? MANCHES.filet : l === 'pain' ? MANCHES.pain : l === 'desosseur' || l === 'huitres' ? MANCHES.desosseur : l === 'fusil' || l === 'ciseaux' ? '#c8d4e0' : MANCHES.petit);
 
+const NAVET: Aliment = { teinte: '#ffffff', t0: 0.08, t1: 0.96, quarts: true, saut: 0.82 };
 const TRACES = 6;
 
 export class DecoupeFx {
@@ -89,7 +92,7 @@ export class DecoupeFx {
   private traces: { a: Vector3; b: Vector3; t: number }[] = [];
   private aliment: Mesh;
   private quart = 0;
-  private quartVise = 0;
+  private fixes = 0;
   private t = 0;
   private avantAction: NoeAction | null = null;
   private avant = new Vector3();
@@ -110,8 +113,10 @@ export class DecoupeFx {
     this.cube.material = this.matMorceaux;
     this.cube.isPickable = false;
     this.cube.alwaysSelectAsActiveMesh = true;
-    this.matrices = new Float32Array(this.max * 16);
-    this.couleurs = new Float32Array(this.max * 4).fill(1);
+    // Après les morceaux : les maillons des liens et les blocs (mêmes instances).
+    this.fixes = o.bas ? 36 : 64;
+    this.matrices = new Float32Array((this.max + this.fixes) * 16);
+    this.couleurs = new Float32Array((this.max + this.fixes) * 4).fill(1);
     this.cube.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
     this.cube.thinInstanceSetBuffer('color', this.couleurs, 4, false);
     this.cube.isVisible = false;
@@ -200,28 +205,147 @@ export class DecoupeFx {
       for (let k = 0; k < 7; k++) this.semer('etincelle', q, new Vector3(hasard(2.4), 0.4 + Math.random() * 1.8, -0.4 + hasard(1.4)), k % 2 ? '#fff3b0' : '#ffb238', 0.3);
       return;
     }
-    const g = GERBES[action];
+    const g: Gerbe | undefined = NOE_ACTIONS[action]?.fx?.gerbe ?? GERBES[action];
     if (!g) return;
+    const fin = i === total - 1;
     const main = i % 2 ? 'L' : 'R';
     const t = this.noe.trait(main) ?? this.noe.trait('R');
-    const p = this.cible ? this.cible.add(new Vector3(hasard(0.3), hasard(0.4), -0.25 + hasard(0.2))) : t ? t.pointe : null;
+    let p = this.cible ? this.cible.add(new Vector3(hasard(0.3), hasard(0.4), -0.25 + hasard(0.2))) : t ? t.pointe : null;
+    if (g.forme === 'etincelle' && !fin) {
+      // Au croisement des deux lames.
+      p = this.ancre('pointeR').add(this.ancre('mainR')).add(this.ancre('pointeL')).add(this.ancre('mainL')).scale(0.25);
+    }
     if (!p) return;
-    const fin = i === total - 1;
-    const sens = this.noe.sens * (this.noe.root.rotation.y > 1.6 ? -1 : 1);
-    if (action === 'peler') {
-      // Un long ruban : une chaîne de maillons qui part loin derrière la lame.
-      const dir = new Vector3(-sens * (1.6 + Math.random()), 1.6 + Math.random(), hasard(0.6));
-      const couleur = g.couleurs[i % 2];
-      for (let k = 0; k < (fin ? 14 : 7); k++) {
-        this.semer('ruban', p.add(dir.scale(k * 0.035)), dir.scale(0.45 + k * 0.09).addInPlaceFromFloats(0, Math.sin(k * 1.3) * 0.35, 0), couleur, 0.75);
-      }
+    this.gerbe(g, p, i, fin);
+  }
+
+  /** « Devant » pour Noé, en monde (il peut s'être retourné). */
+  private get sens(): number {
+    return this.noe.sens * (this.noe.root.rotation.y > 1.6 ? -1 : 1);
+  }
+
+  private gerbe(g: Gerbe, p: Vector3, i: number, fin: boolean): void {
+    const hasard = (a: number) => (Math.random() - 0.5) * a;
+    const sens = this.sens;
+    const c = (k: number) => g.couleurs[(i + k) % g.couleurs.length];
+    const n = g.n * (fin ? 3 : 1);
+    const vie = (d: number) => g.duree ?? d;
+    if (g.elan) {
+      const [x, y, z] = g.elan;
+      for (let k = 0; k < n; k++) this.semer(g.forme, p, new Vector3(sens * x + hasard(0.8), y + hasard(0.8), z + hasard(0.8)), c(k), vie(0.55 + Math.random() * 0.35));
       return;
     }
-    const n = g.n * (fin ? 3 : 1);
-    for (let k = 0; k < n; k++) {
-      const v = new Vector3(sens * (0.4 + Math.random() * 1.6), 0.8 + Math.random() * 2.2, hasard(1.8) - 0.4);
-      this.semer(g.forme, p, v, g.couleurs[(i + k) % g.couleurs.length], 0.55 + Math.random() * 0.45);
+    switch (g.motif ?? 'gerbe') {
+      case 'ruban': {
+        // Un long ruban : une chaîne de maillons qui part loin derrière la lame.
+        const dir = new Vector3(-sens * (1.6 + Math.random()), 1.6 + Math.random(), hasard(0.6));
+        for (let k = 0; k < (fin ? 14 : 7); k++) {
+          this.semer(g.forme, p.add(dir.scale(k * 0.035)), dir.scale(0.45 + k * 0.09).addInPlaceFromFloats(0, Math.sin(k * 1.3) * 0.35, 0), c(0), vie(0.75));
+        }
+        return;
+      }
+      case 'spirale':
+        for (let k = 0; k < (fin ? 22 : 9); k++) {
+          const a = k * 0.9;
+          const q = p.add(new Vector3(-sens * k * 0.025, k * 0.03 + Math.sin(a) * 0.09, Math.cos(a) * 0.09));
+          this.semer(g.forme, q, new Vector3(-sens * 0.5, 0.8 + k * 0.06, Math.cos(a) * 0.5), c(0), vie(0.7));
+        }
+        return;
+      case 'fontaine':
+        for (let k = 0; k < n; k++) this.semer(g.forme, p, new Vector3(hasard(0.9) - sens * 0.2, 2.4 + Math.random() * 1.6, hasard(0.9)), c(k), vie(0.7));
+        return;
+      case 'file': {
+        // Rangés derrière lui, dans l'ordre de la coupe.
+        const corps = this.noe.anchor('torso');
+        for (let k = 0; k < g.n; k++) {
+          const x = corps.x - sens * (0.35 + (i * g.n + k) * 0.13);
+          this.semer(g.forme, new Vector3(x, 0.3, corps.z - 0.25 + hasard(0.08)), new Vector3(0, 0.6, 0), c(k), vie(1.3));
+        }
+        return;
+      }
+      case 'etoile':
+        for (let k = 0; k < Math.max(5, n); k++) {
+          const a = (k / Math.max(5, n)) * Math.PI * 2;
+          this.semer(g.forme, p, new Vector3(Math.cos(a) * 1.3, Math.sin(a) * 1.3 + 0.5, -0.3), c(0), vie(0.45));
+        }
+        return;
+      case 'croix':
+        for (let k = -3; k <= 3; k++) {
+          this.semer(g.forme, p.add(new Vector3(k * 0.07, 0, -0.1)), new Vector3(0, 0.55, 0), c(0), vie(0.35));
+          this.semer(g.forme, p.add(new Vector3(0, k * 0.07, -0.1)), new Vector3(0, 0.55, 0), c(1), vie(0.35));
+        }
+        return;
+      case 'quadrillage':
+        for (let k = 0; k < n; k++) {
+          const x = ((k % 3) - 1) * 0.13, y = ((Math.floor(k / 3) % 3) - 1) * 0.13;
+          this.semer(g.forme, p.add(new Vector3(x, y, -0.1)), new Vector3(x * 2.4, 0.9 + y * 2, -0.2), c(k), vie(0.55));
+        }
+        return;
+      case 'zigzag':
+        for (let k = 0; k < n + 2; k++) this.semer(g.forme, p.add(new Vector3(sens * (k - 2) * 0.09, k % 2 ? 0.12 : -0.12, -0.1)), new Vector3(0, 0.8, 0), c(k), vie(0.4));
+        return;
+      case 'saut':
+        this.semer(g.forme, p, new Vector3(-sens * 0.6, 3 + (fin ? 1 : 0), -0.4), c(0), vie(0.8));
+        for (let k = 0; k < 3; k++) this.semer('miette', p, new Vector3(hasard(2), 1 + Math.random(), hasard(1)), c(1), 0.4);
+        return;
+      default:
+        for (let k = 0; k < n; k++) {
+          this.semer(g.forme, p, new Vector3(sens * (0.4 + Math.random() * 1.6), 0.8 + Math.random() * 2.2, hasard(1.8) - 0.4), c(k), vie(0.55 + Math.random() * 0.45));
+        }
     }
+  }
+
+  /** Une accroche, en monde. */
+  private ancre(a: Ancre): Vector3 {
+    const noe = this.noe;
+    if (a === 'cible') return this.cible?.clone() ?? new Vector3(noe.root.position.x + this.sens * 0.9, 0.9, noe.root.position.z);
+    const main = a.endsWith('R') ? 'R' : 'L';
+    if (a.startsWith('main')) return noe.main(main);
+    if (a.startsWith('pied')) return noe.pied(main);
+    return noe.trait(main)?.pointe ?? noe.main(main);
+  }
+
+  /** Liens et blocs : des instances placées à la main, après les morceaux. */
+  private majFixes(): boolean {
+    const action = this.noe.currentAction;
+    const fx: FxGeste | undefined = action ? NOE_ACTIONS[action]?.fx : undefined;
+    const t = this.noe.progres;
+    const s = new Vector3(), m = new Matrix(), q = new Quaternion();
+    let n = 0;
+    const poser = (milieu: Vector3, couleur: string) => {
+      const i = this.max + n++;
+      Matrix.ComposeToRef(s, q, milieu, m);
+      m.copyToArray(this.matrices, i * 16);
+      const col = Color3.FromHexString(couleur);
+      this.couleurs.set([col.r, col.g, col.b, 1], i * 4);
+    };
+    for (const l of fx?.liens ?? []) {
+      if (t < l.de || t > l.a) continue;
+      const a = this.ancre(l.p0), b = this.ancre(l.p1);
+      const segments = l.segments ?? 8;
+      const point = (u: number) => Vector3.Lerp(a, b, u).addInPlaceFromFloats(0, -(l.fleche ?? 0) * 4 * u * (1 - u), 0);
+      for (let k = 0; k < segments && n < this.fixes; k++) {
+        const x = point(k / segments), y = point((k + 1) / segments);
+        const d = y.subtract(x);
+        const long = d.length() || 1e-3;
+        Quaternion.FromUnitVectorsToRef(new Vector3(1, 0, 0), d.scale(1 / long), q);
+        s.set(long * 1.08, l.epaisseur, l.epaisseur);
+        poser(Vector3.Lerp(x, y, 0.5), l.couleurs[k % l.couleurs.length]);
+      }
+    }
+    for (const b of fx?.blocs ?? []) {
+      const c = b.cles;
+      if (n >= this.fixes || t < c[0][0] || t > c[c.length - 1][0]) continue;
+      let k = 0;
+      while (k < c.length - 2 && t > c[k + 1][0]) k++;
+      const u = Math.min(1, Math.max(0, (t - c[k][0]) / (c[k + 1][0] - c[k][0] || 1)));
+      const v = (j: number) => c[k][j] + (c[k + 1][j] - c[k][j]) * u;
+      Quaternion.FromEulerAnglesToRef(0.12, 0, v(4) * this.sens, q);
+      s.set(...b.taille);
+      poser(this.ancre(b.ancre).addInPlaceFromFloats(v(1) * this.sens, v(2), v(3)), b.couleur);
+    }
+    this.matrices.fill(0, (this.max + n) * 16, (this.max + this.fixes) * 16);
+    return n > 0;
   }
 
   /** Trois traits clairs là où il se tenait, dans le sens du pas. */
@@ -257,19 +381,25 @@ export class DecoupeFx {
 
   private majAliment(dt: number): void {
     const noe = this.noe;
-    const tient = noe.currentAction === 'tourner' && noe.progres > 0.08 && noe.progres < 0.96;
+    const action = noe.currentAction;
+    const def = action ? NOE_ACTIONS[action] : undefined;
+    const al = def?.fx?.aliment ?? (action === 'tourner' ? NAVET : undefined);
+    const t = noe.progres;
+    const tient = !!al && t > al.t0 && t < al.t1;
     this.aliment.setEnabled(tient);
-    if (!tient) {
-      this.quart = this.quartVise = 0;
+    if (!al || !tient) {
+      this.quart = 0;
       return;
     }
-    // Un quart de tour par impact, puis il saute à la fin.
-    const coups = Math.min(7, Math.max(0, Math.floor((noe.progres - 0.14) / 0.09) + 1));
-    this.quartVise = coups * (Math.PI / 2);
-    this.quart += (this.quartVise - this.quart) * Math.min(1, dt * 30);
+    // Un quart de tour par impact passé, puis il saute à la fin.
+    const coups = al.quarts ? (def!.hits ?? []).filter((h) => h <= t).length : 0;
+    this.quart += (coups * (Math.PI / 2) - this.quart) * Math.min(1, dt * 30);
     const p = noe.main('L');
-    const saut = Math.max(0, (noe.progres - 0.78) / 0.18);
-    this.aliment.position.set(p.x + 0.02, p.y + 0.17 + saut * 1.1, p.z);
+    const saut = al.saut === undefined ? 0 : Math.max(0, (t - al.saut) / (al.t1 - al.saut));
+    const k = al.k ?? 1;
+    this.aliment.scaling.setAll(k);
+    this.matAliment.diffuseColor.copyFrom(Color3.FromHexString(al.teinte));
+    this.aliment.position.set(p.x + 0.02, p.y + 0.17 * k + saut * 1.1, p.z);
     this.aliment.rotation.set(0.25, this.quart, saut * 7);
   }
 
@@ -346,8 +476,9 @@ export class DecoupeFx {
         m.copyToArray(this.matrices, i * 16);
       } else this.matrices.fill(0, i * 16, i * 16 + 16);
     }
-    this.cube.isVisible = n > 0;
-    if (n > 0) {
+    const fixes = this.majFixes();
+    this.cube.isVisible = n > 0 || fixes;
+    if (n > 0 || fixes) {
       this.cube.thinInstanceBufferUpdated('matrix');
       this.cube.thinInstanceBufferUpdated('color');
     }
