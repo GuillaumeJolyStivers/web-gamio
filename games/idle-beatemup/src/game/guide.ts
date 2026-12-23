@@ -5,11 +5,7 @@
 
 export type StepId =
   | 'bienvenue' | 'boutique' | 'capacites' | 'avancer' | 'vitesse' | 'chaine'
-  | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles' | 'vestiaire'
-  // Région 2 : à la première rencontre de chaque mécanique.
-  | 'maree' | 'carapace' | 'encre' | 'nouilles'
-  // Une fois l'izakaya bouclé : le bon moment pour fermer ou partir en Tournée.
-  | 'tournee';
+  | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles' | 'vestiaire';
 
 export interface GuideState {
   /** Présentations déjà faites : l'élément correspondant est affiché. */
@@ -33,8 +29,6 @@ export interface GuideContext {
   stars: number;
   prestiges: number;
   ruleSlots: number;
-  /** Mécaniques de la région 2 déjà rencontrées en combat. */
-  met: { maree: boolean; carapace: boolean; encre: boolean; nouilles: boolean };
 }
 
 export interface Step {
@@ -46,44 +40,11 @@ export interface Step {
   todo: string;
   /** Présentations qui doivent avoir eu lieu avant. */
   needs?: StepId[];
-  /** Carte montrée une fois même si le guide a été passé ou coupé (contenu arrivé après). */
-  always?: boolean;
   when: (c: GuideContext) => boolean;
 }
 
 /** Dans l'ordre de priorité quand plusieurs sont prêtes. */
 export const STEPS: Step[] = [
-  // Les mécaniques de l'izakaya passent devant : on les explique quand elles arrivent.
-  {
-    id: 'maree', title: 'Marée de bouillon', always: true,
-    line: 'La cuisine déborde. Littéralement.',
-    todo: 'Surfe-la avec un coup à « charge » ou « Coup de feu ». Après elle, un coup lourd écrase.',
-    when: (c) => c.met.maree,
-  },
-  {
-    id: 'carapace', title: 'Carapaces', always: true,
-    line: 'Celui-là a gardé son emballage.',
-    todo: 'Les segments gris encaissent : coups « lourds », « Service ! » ou « Flambé » les retirent.',
-    when: (c) => c.met.carapace,
-  },
-  {
-    id: 'encre', title: 'Encre', always: true,
-    line: 'De l’encre dans les yeux. Je cuisinais déjà au toucher.',
-    todo: 'Des coups ratent. « Pause café » ou la marée nettoient ; les « balayages » touchent toujours.',
-    when: (c) => c.met.encre,
-  },
-  {
-    id: 'nouilles', title: 'Nouilles', always: true,
-    line: 'Ficelé comme un rôti. Pour une fois que c’est moi.',
-    todo: 'À trois liens, plus moyen d’avancer. Un coup « rapide » en tranche un, « Flambé » les brûle tous.',
-    when: (c) => c.met.nouilles,
-  },
-  {
-    id: 'tournee', title: 'Le bon moment', always: true,
-    line: 'Deux cuisines libérées. C’est le moment idéal pour fermer, ou partir en tournée. Ou dormir, mais on m’a refusé.',
-    todo: '« Fermer » (★) donne des étoiles ; la Grande Tournée part de la « Carte ». Rien ne presse : le service continue.',
-    when: (c) => c.runBest > 26,
-  },
   {
     id: 'bienvenue', title: 'Le service',
     line: 'Je frappe tout seul. Toi, tu gères le reste. C’est à peu près l’inverse d’un vrai restaurant.',
@@ -184,6 +145,7 @@ export class Guide {
   /** `dt` : temps réel passé en jeu (la vitesse ×2 ne presse pas la lecture). */
   update(dt: number, ctx: GuideContext): void {
     const s = this.state();
+    if (s.off) return;
     if (this.current) {
       this.left -= dt;
       if (this.left <= 0) this.dismiss();
@@ -191,7 +153,7 @@ export class Guide {
     }
     this.gap -= dt;
     if (this.gap > 0) return;
-    const next = STEPS.find((x) => (!s.off || x.always) && !s.seen.includes(x.id) && (x.needs ?? []).every((n) => s.seen.includes(n)) && x.when(ctx));
+    const next = STEPS.find((x) => !s.seen.includes(x.id) && (x.needs ?? []).every((n) => s.seen.includes(n)) && x.when(ctx));
     if (!next) {
       this.gap = 0.5;
       return;

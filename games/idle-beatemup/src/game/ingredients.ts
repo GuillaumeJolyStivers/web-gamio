@@ -2,7 +2,6 @@
 // principal et parfois un second, plus rare. Les caïds lâchent en plus des épices.
 
 import type { Role } from '../content/types';
-import { TYPES_IZAKAYA } from '../content/izakaya';
 
 export type IngType = 'legume' | 'fruit' | 'proteine' | 'glucide' | 'lipide' | 'epice';
 
@@ -48,8 +47,6 @@ export const ENEMY_TYPES: Record<string, [IngType, IngType?]> = {
   madeleine: ['glucide'], canele: ['glucide'], croissant: ['glucide', 'lipide'], baba: ['lipide', 'glucide'], 'mille-feuille': ['glucide', 'lipide'], opera: ['glucide', 'lipide'],
   // La Passe
   'pot-au-feu': ['proteine', 'legume'],
-  // Région 2 (content/izakaya.ts).
-  ...TYPES_IZAKAYA,
 };
 
 export function typesOf(id: string): [IngType, IngType?] {

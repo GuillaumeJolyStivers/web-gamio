@@ -113,7 +113,7 @@ export const VOLAILLE = {
     projectile: (s) => {
       fut(s, [[-0.09, 0.005, 0.005], [-0.05, 0.065, 0.065], [0.01, 0.07, 0.07], [0.06, 0.035, 0.035], [0.13, 0.002, 0.002]], '#d89828', '#ffe488', 0.9, 10);
     },
-    limb: '#6a3a1a', skin: '#9a5a2a', flesh: '#d89078', juice: '#e8c060', hp: 2,
+    limb: '#6a3a1a', skin: '#9a5a2a', flesh: '#e8c8a8', juice: '#e8c060', hp: 2,
   }, (s) => {
     const b = bloc(s, {
       profil: CUISSE,
@@ -195,7 +195,7 @@ export const VOLAILLE = {
     id: 'madame-magret', name: 'Madame Magret', role: 'caid', family: 'volaille', matter: V, ingredient: 'Plume de Madame Magret',
     kind: 'slab', w: 2.0, h: 2.2, d: 0.7, color: '#8a2a24', top: '#e8d8c0', acc: [['boucle', '#e2b33c']],
     face: { shades: true, mouth: 'rictus' },
-    limb: '#5a1e1a', skin: '#8a2a24', flesh: '#c84050', juice: SAUCE, scale: 1.2, hp: 14,
+    limb: '#5a1e1a', skin: '#8a2a24', flesh: '#d08078', juice: SAUCE, scale: 1.2, hp: 14,
   }, (s) => {
     // Chair rosée en bas, épaisse peau dorée et quadrillée en capeline sur le haut.
     const chair0 = rgb('#8a2c26');

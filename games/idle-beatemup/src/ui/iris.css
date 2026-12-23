@@ -1,0 +1,90 @@
+/* Interface d'Iris : chaîne, carnet, pastilles, dialogue. Papier, ardoise, violet et citron. */
+.ir-chain, .ir-codex, .ir-intro, .ir-pills, .ir-ghost { --ink: #1d1410; --paper: #f4ecdc; --violet: #7a2fd0; --lime: #c8f53a; box-sizing: border-box; }
+.ir-chain *, .ir-codex *, .ir-intro * { box-sizing: border-box; }
+.ir-ico { display: block; width: 100%; height: 100%; }
+
+.ir-btn { min-height: 40px; min-width: 40px; border: 2px solid var(--paper); border-radius: 4px; background: rgba(244, 236, 220, 0.08); color: var(--paper); font: inherit; font-weight: 800; padding: 6px 12px; cursor: pointer; }
+.ir-btn:focus-visible, .ir-slot:focus-visible, .ir-card:focus-visible, .ir-tab:focus-visible { outline: 3px solid var(--lime); outline-offset: 1px; }
+
+/* --- Chaîne --- */
+.ir-chain { overflow-y: auto; padding: 0 10px 12px; font-size: 13px; color: var(--paper); }
+.ir-title { margin: 10px 0 6px; font-weight: 900; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--lime); }
+.ir-title small { font-weight: 600; text-transform: none; letter-spacing: 0; opacity: 0.75; color: var(--paper); }
+.ir-slots { list-style: none; margin: 0; padding: 0; }
+.ir-slot, .ir-card { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 48px; padding: 4px 8px; border: 2px solid rgba(244, 236, 220, 0.25); border-left: 6px solid var(--sc, rgba(244, 236, 220, 0.25)); border-radius: 4px; background: rgba(244, 236, 220, 0.09); color: var(--paper); font: inherit; text-align: left; cursor: pointer; }
+.ir-slot.empty { border-style: dashed; opacity: 0.75; }
+.ir-slot.selected { border-color: var(--lime); background: rgba(200, 245, 58, 0.16); }
+.ir-slot.over { border-color: #fff; background: rgba(122, 47, 208, 0.5); }
+.ir-slot .ir-ico, .ir-card .ir-ico { width: 30px; height: 38px; flex: none; }
+.ir-grip { flex: none; width: 40px; min-height: 40px; align-self: stretch; display: grid; place-items: center; margin-left: -10px; opacity: 0.55; font-size: 18px; touch-action: none; cursor: grab; }
+.ir-n { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); color: var(--ink); font-weight: 900; font-size: 11px; display: grid; place-items: center; }
+.ir-txt { display: flex; flex-direction: column; min-width: 0; }
+.ir-txt small { font-size: 11px; opacity: 0.75; line-height: 1.25; }
+.ir-txt em { font-style: normal; font-size: 10px; color: var(--lime); }
+.ir-after { color: #ffd34d; font-weight: 800; font-size: 11px; }
+.ir-link { padding: 2px 0 2px 40px; font-size: 11px; min-height: 18px; line-height: 1.3; opacity: 0.55; }
+.ir-link.react { opacity: 1; color: var(--rc); font-weight: 800; }
+.ir-link.react b { text-transform: uppercase; letter-spacing: 0.04em; }
+.ir-link.react em { font-style: normal; font-weight: 600; color: var(--paper); opacity: 0.85; }
+.ir-link.half b { opacity: 0.75; text-decoration: underline dashed; }
+.ir-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ir-btn.reco { flex: 1; background: var(--violet); border-color: #c9a0ff; }
+.ir-hint { margin: 6px 0 0; font-size: 11px; opacity: 0.7; font-style: italic; }
+.ir-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.ir-card.used { opacity: 0.88; }
+.ir-ghost { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; display: flex; align-items: center; gap: 6px; margin: -20px 0 0 -20px; padding: 4px 10px; border-radius: 6px; background: var(--violet); color: #fff; font-size: 13px; box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.4); }
+.ir-ghost .ir-ico { width: 24px; height: 30px; }
+
+/* --- Carnet --- */
+.ir-codex { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 10px; background: rgba(12, 6, 16, 0.72); }
+.ir-codex[hidden], .ir-intro[hidden] { display: none; }
+.ir-book { display: flex; flex-direction: column; width: min(1040px, 100%); max-height: 100%; min-height: 0; background: var(--paper); color: var(--ink); border-radius: 8px; border-left: 14px solid var(--violet); box-shadow: 6px 8px 0 rgba(0, 0, 0, 0.45); overflow: hidden; }
+.ir-book header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 4px 16px; }
+.ir-book h2 { margin: 0; font-size: 20px; }
+.ir-book h2 small { font-size: 13px; color: var(--violet); }
+.ir-book .ir-btn { border-color: var(--ink); color: var(--ink); }
+.ir-book nav { display: flex; gap: 4px; padding: 0 16px; border-bottom: 3px solid var(--violet); }
+.ir-tab { min-height: 40px; padding: 4px 16px; border: 0; border-radius: 6px 6px 0 0; background: rgba(29, 20, 16, 0.1); color: var(--ink); font: inherit; font-weight: 900; cursor: pointer; }
+.ir-tab.active { background: var(--violet); color: #fff; }
+.ir-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-content: start; gap: 10px; padding: 12px; overflow-y: auto; min-height: 0; }
+.ir-pages article { display: grid; grid-template-columns: 62px 1fr; column-gap: 10px; align-content: start; padding: 9px 10px; background: #fffaf0; background-image: repeating-linear-gradient(transparent 0 19px, rgba(122, 47, 208, 0.08) 19px 20px); border: 2px solid var(--ink); border-top: 8px solid var(--sc, #9a8f80); border-radius: 5px; }
+.ir-draw { grid-row: 1 / span 2; width: 62px; height: 62px; }
+.ir-pages h3 { margin: 0; font-size: 16px; align-self: end; }
+.ir-effect { margin: 2px 0 0; font-size: 12px; font-weight: 700; line-height: 1.3; }
+.ir-effect em { display: block; font-style: normal; color: var(--violet); }
+.ir-fact, .ir-note { grid-column: 1 / -1; margin: 7px 0 0; font-size: 12.5px; line-height: 1.4; }
+.ir-fact b { display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 3px; background: var(--lime); font-size: 10px; text-transform: uppercase; }
+.ir-note { font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; color: #54208f; transform: rotate(-0.6deg); }
+.ir-note span { font-size: 11px; opacity: 0.7; }
+.ir-pages article.unknown { opacity: 0.6; border-style: dashed; }
+.ir-pages .unknown .ir-ico { filter: brightness(0) opacity(0.45); }
+
+/* --- Pastilles --- */
+.ir-pills { position: absolute; left: 0; top: 0; display: flex; gap: 3px; pointer-events: none; will-change: transform; }
+.ir-pill { display: grid; place-items: center; width: 24px; height: 24px; padding: 3px; border-radius: 50%; background: radial-gradient(circle, var(--paper) 0 8.500px, transparent 9px), conic-gradient(var(--sc) var(--k, 1turn), rgba(29, 20, 16, 0.85) 0); box-shadow: 0 0 0 1.500px var(--ink), 1px 2px 3px rgba(0, 0, 0, 0.5); }
+.ir-pill .ir-ico { width: 15px; height: 16px; }
+.ir-pill.big { width: 30px; height: 30px; background: radial-gradient(circle, var(--paper) 0 11px, transparent 11.500px), conic-gradient(var(--sc) var(--k, 1turn), rgba(29, 20, 16, 0.85) 0); }
+.ir-pill.big .ir-ico { width: 21px; height: 21px; }
+.ir-pill.ending { animation: irBlink 0.3s steps(2, start) infinite; }
+@keyframes irBlink { to { opacity: 0.45; } }
+
+/* --- Dialogue --- */
+.ir-intro { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 40; display: flex; justify-content: center; padding: 0 10px; pointer-events: none; }
+.ir-say { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 12px; width: min(680px, 100%); padding: 10px 12px; background: var(--paper); color: var(--ink); border-radius: 8px; border-bottom: 6px solid #d23a22; box-shadow: 4px 6px 0 rgba(0, 0, 0, 0.4); animation: irUp 0.22s ease-out; }
+.ir-say.iris { border-bottom-color: var(--violet); }
+.ir-face { flex: none; width: 76px; height: 76px; border-radius: 50%; background: #e7dcc6; border: 2px solid var(--ink); overflow: hidden; }
+.ir-face svg { width: 100%; height: 100%; }
+.ir-say.iris .ir-face { background: #d9f58a; }
+.ir-words { flex: 1; min-width: 0; }
+.ir-words b { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #b02c18; }
+.ir-say.iris .ir-words b { color: var(--violet); }
+.ir-words p { margin: 3px 0 0; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.ir-say .ir-btn { flex: none; align-self: flex-end; border-color: var(--ink); color: var(--ink); font-size: 12px; }
+.ir-say .ir-btn small { display: block; font-size: 9px; opacity: 0.6; }
+@keyframes irUp { from { transform: translateY(14px); opacity: 0; } }
+@media (max-width: 520px) {
+  .ir-face { width: 52px; height: 52px; }
+  .ir-say { gap: 8px; padding: 8px; }
+  .ir-words p { font-size: 14px; }
+  .ir-shelf, .ir-pages { grid-template-columns: 1fr; }
+}

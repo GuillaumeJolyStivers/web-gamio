@@ -30,7 +30,7 @@ export const AGNEAU = {
   sbire: viande({
     id: 'cotelette', name: 'Côtelette', role: 'sbire', family: 'agneau', matter: V,
     kind: 'slab', w: 0.55, h: 0.7, d: 0.22, color: '#a8503a', top: '#cc705a', acc: [['bonnet', '#e8e2d6']],
-    limb: '#5a2a1e', skin: '#a8503c', flesh: '#e06a74', juice: SAUCE, hp: 3,
+    limb: '#5a2a1e', skin: '#a8503c', flesh: '#e0a090', juice: SAUCE, hp: 3,
   }, (s) => {
     // En goutte : la noix ronde en bas, le manche d'os par-dessus l'épaule.
     const b = bloc(s, {
@@ -51,7 +51,7 @@ export const AGNEAU = {
     id: 'noisette', name: "Noisette d'agneau", role: 'rapide', family: 'agneau', matter: V,
     kind: 'drum', w: 0.5, h: 0.36, color: '#b05a44', top: '#cc705a', acc: [['casquette', '#3a5a8a']],
     face: { brow: 'sournois' },
-    limb: '#5a2a1e', skin: '#a8503c', flesh: '#e27078', juice: SAUCE, hp: 2,
+    limb: '#5a2a1e', skin: '#a8503c', flesh: '#e0a090', juice: SAUCE, hp: 2,
   }, (s) => {
     // Petit médaillon bardé et ficelé, saisi dessus et dessous.
     const b = bloc(s, {
@@ -108,7 +108,7 @@ export const AGNEAU = {
     id: 'gigot', name: 'Gigot', role: 'costaud', family: 'agneau', matter: V,
     kind: 'bean', w: 1.15, h: 1.6, color: '#94462e', top: '#bc684a', acc: [],
     face: { mouth: 'dents' },
-    limb: '#5a2a1e', skin: '#9a4a32', flesh: '#d8606a', juice: SAUCE, stain: 6, hp: 7,
+    limb: '#5a2a1e', skin: '#9a4a32', flesh: '#e0a090', juice: SAUCE, stain: 6, hp: 7,
   }, (s, corps) => {
     chaine(s, corps, false);
     // Gros en bas, resserré en manche, doré et piqué d'ail.
@@ -148,7 +148,7 @@ export const AGNEAU = {
       });
       for (const y of [0.14]) tube(s, [[0.215, y, -0.28], [0.23, y + 0.015, 0], [0.215, y, 0.29]], () => [0.014, 0.014], 8, 4, rgb('#e6d3a8'), { lustre: 0.15 });
     },
-    limb: '#5a2a1e', skin: '#a8503c', flesh: '#e06a74', juice: SAUCE, hp: 4,
+    limb: '#5a2a1e', skin: '#a8503c', flesh: '#e0a090', juice: SAUCE, hp: 4,
   }, (s) => {
     const b = bloc(s, {
       profil: [[0, 0.1, 0.26], [0.08, 0.195, 0.4], [0.3, 0.206, 0.44], [0.55, 0.206, 0.44], [0.7, 0.18, 0.39], [0.8, 0.08, 0.22]],
@@ -173,7 +173,7 @@ export const AGNEAU = {
     id: 'la-couronne', name: 'La Couronne', role: 'caid', family: 'agneau', matter: V, ingredient: 'Os de La Couronne',
     kind: 'ring', w: 2.4, h: 2.4, d: 0.5, color: '#a8503a', top: '#c4704a', acc: [], profil: COURONNE, eyesAt: 0.42,
     face: { mouth: 'rictus', brow: 'sournois' },
-    limb: '#5a2a1e', skin: '#9a4a32', flesh: '#d8606a', juice: SAUCE, scale: 1.2, hp: 14,
+    limb: '#5a2a1e', skin: '#9a4a32', flesh: '#e0a090', juice: SAUCE, scale: 1.2, hp: 14,
   }, (s) => {
     // Carré dressé en couronne : onze côtes debout en cercle, soudées en un tambour
     // de viande, manchons et papillotes en haut, noix grillées au pied.

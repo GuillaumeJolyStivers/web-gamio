@@ -156,5 +156,5 @@ export const BOL_SANS_FOND = sculpte({
     for (const [x, z, h, k] of [[-0.6, -1.3, 1.2, -1], [-0.5, 1.15, 1.45, 1], [0.6, -0.2, 0.75, -1], [-1.25, 0.55, 0.95, 1]]) vapeur(s, [x, NIVEAU + 0.25, z], h, k, 0.085);
   },
   projectile: shot.pellet('#e8b040', 0.3),
-  limb: '#7a1212', skin: '#c82828', flesh: '#e8b040', juice: '#e8b040', scale: 1.05, radius: 1.6, stain: 14, hp: 20,
+  limb: '#7a1212', skin: '#c82828', flesh: '#e8b040', juice: '#e8b040', scale: 1.05, radius: 1.6, stain: 14, hp: 30,
 });

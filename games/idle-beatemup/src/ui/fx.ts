@@ -20,9 +20,6 @@ interface Bar {
   el: HTMLElement;
   fill: HTMLElement;
   used: boolean;
-  /** Crans de carapace affichés sous la barre (nombre et total dessinés). */
-  shell?: HTMLElement;
-  drawn: string;
 }
 
 export class Fx {
@@ -36,9 +33,6 @@ export class Fx {
   private ultEl: HTMLElement;
   private ultT = 0;
   private tmp = Vector3.Zero();
-  /** Taches d'encre sur les bords de l'écran, et temps restant. */
-  private inkEl: HTMLElement | null = null;
-  private inkT = 0;
 
   constructor(
     private layer: HTMLElement,
@@ -137,19 +131,18 @@ export class Fx {
   }
 
   /** Barre de vie au-dessus d'un ennemi ; appeler à chaque image, puis `endBars`. */
-  bar(key: object, pos: Vector3, ratio: number, kind: 'enemy' | 'shield' = 'enemy', shell = 0, shellMax = 0): void {
+  bar(key: object, pos: Vector3, ratio: number, kind: 'enemy' | 'shield' = 'enemy'): void {
     let b = this.bars.get(key);
     if (!b) {
       const el = this.make('ebar');
       const fill = document.createElement('i');
       el.appendChild(fill);
-      b = { el, fill, used: true, drawn: '' };
+      b = { el, fill, used: true };
       this.bars.set(key, b);
     }
     b.used = true;
     const s = this.project(pos);
-    // Carapace debout : la barre reste visible, même à pleine vie.
-    if (!s || (ratio >= 0.999 && !shell)) {
+    if (!s || ratio >= 0.999) {
       b.el.style.display = 'none';
       return;
     }
@@ -157,39 +150,6 @@ export class Fx {
     b.el.classList.toggle('shielded', kind === 'shield');
     b.el.style.transform = `translate(${s.x - 22}px, ${s.y}px)`;
     b.fill.style.width = `${Math.max(0, ratio) * 100}%`;
-    const want = shell > 0 ? `${shell}/${shellMax}` : '';
-    if (want === b.drawn) return;
-    b.drawn = want;
-    if (!b.shell) {
-      b.shell = document.createElement('span');
-      b.shell.className = 'eshell';
-      b.el.appendChild(b.shell);
-    }
-    b.shell.innerHTML = shell > 0 ? Array.from({ length: shellMax }, (_, i) => `<s${i < shell ? '' : ' class="gone"'}></s>`).join('') : '';
-  }
-
-  /** Encre : trois ou quatre taches sur les bords, qui fondent ; le centre reste libre. */
-  ink(duration: number): void {
-    this.inkClear();
-    const el = this.make('ink-screen');
-    el.setAttribute('aria-hidden', 'true');
-    el.style.animationDuration = `${duration}s`;
-    // Gauche, droite, haut, bas : une tache par bord, placée au hasard le long de celui-ci.
-    const r = (a: number, b: number) => a + Math.random() * (b - a);
-    const spots = [[0, r(25, 75)], [100, r(20, 70)], [r(15, 45), 0], [r(55, 90), 100]].slice(0, Math.random() < 0.5 ? 3 : 4);
-    for (const [x, y] of spots) {
-      const blot = document.createElement('i');
-      blot.style.cssText = `left:${x}%;top:${y}%;--s:${r(0.8, 1.2).toFixed(2)};--a:${Math.round(r(0, 360))}deg`;
-      el.appendChild(blot);
-    }
-    this.inkEl = el;
-    this.inkT = duration;
-  }
-
-  inkClear(): void {
-    this.inkEl?.remove();
-    this.inkEl = null;
-    this.inkT = 0;
   }
 
   endBars(): void {
@@ -209,16 +169,10 @@ export class Fx {
     this.bubbleEl.hidden = true;
     this.comboEl.hidden = true;
     this.ultEl.hidden = true;
-    this.inkClear();
   }
 
   /** `speed` : en ×2 les chiffres défilent deux fois plus vite ; les répliques, non. */
   update(dt: number, speed = 1): void {
-    // L'encre suit le temps de jeu (vitesse ×2 comprise).
-    if (this.inkT > 0) {
-      this.inkT -= dt * speed;
-      if (this.inkT <= 0) this.inkClear();
-    }
     for (let i = this.floaters.length - 1; i >= 0; i--) {
       const f = this.floaters[i];
       f.t += dt * speed;

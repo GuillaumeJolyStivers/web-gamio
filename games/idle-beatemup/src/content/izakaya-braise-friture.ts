@@ -165,7 +165,7 @@ export const FRITURE = {
       galet(s, { x: 0.36, y: 0.11, z: 0.57, contour: (a) => [Math.cos(a) * 0.14, Math.max(-0.03, Math.sin(a) * 0.14)], avant: 0.05, seg: 16 },
         (_p, sc) => rgb(sc > 0.92 ? '#f4c818' : sc > 0.6 ? '#fdf6c0' : '#fbe458'));
     },
-    limb: '#6a3a10', radius: 0.62, skin: '#c88020', flesh: '#efbfa4', juice: '#a86830', stain: 6, hp: 7,
+    limb: '#6a3a10', radius: 0.62, skin: '#c88020', flesh: '#f4dcc0', juice: '#a86830', stain: 6, hp: 7,
   }),
 
   soutien: sculpte({

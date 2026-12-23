@@ -1,6 +1,6 @@
 // Région 2, l'izakaya : point d'entrée. Les 12 familles puis la Passe, avec les
 // phases des caïds, les répliques de Gaspard, les types nutritionnels et les
-// carapaces (voir ENNEMIS.md, « Région 2 » ; branchement : game/waves.ts).
+// carapaces. Rien n'est encore branché sur le jeu (voir ENNEMIS.md, « Région 2 »).
 
 import type { EnemyDef, Role } from './types';
 import { COQUILLAGES, PINCES, POISSONS, SAUMURE } from './izakaya-cru';

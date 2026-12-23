@@ -8,7 +8,7 @@ import { FAMILY_SHEET, KILL_SHEETS, cleanMoves, ensureStarting, uniqueChain } fr
 import { convertLarder, emptyLarder, type Larder } from '../game/ingredients';
 import type { MasteryXp } from '../game/mastery';
 import { AFFIX_LABEL, KNIVES, RARITY, SLOTS, type Affix, type GearSlot, type Item } from '../game/gear';
-import { NODE_BY_ID, PERK_IDS, type NodeId, type PerkId, type Tree } from '../game/prestige';
+import { NODE_BY_ID, type NodeId, type Tree } from '../game/prestige';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { STEP_IDS, type GuideState } from '../game/guide';
 import {
@@ -22,7 +22,7 @@ export const SLUG = 'idle-beatemup';
 export const KEY_SAVE = `web-gamio:${SLUG}:save`;
 export const KEY_BEST = `web-gamio:${SLUG}:best`;
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 4;
 
 export interface SaveData {
   v: number;
@@ -70,13 +70,6 @@ export interface SaveData {
   looks: string[];
   caids: string[];
   seen: string[];
-  /** Grande Tournée (depuis la v5) : caïds vaincus depuis la dernière (régions libérées),
-   * Tournées faites et secrets de maison pris. `caids`, eux, ne se perdent jamais. */
-  won: string[];
-  grands: number;
-  perks: PerkId[];
-  /** « Le commis » achète (interrupteur du panneau Améliorer). */
-  commisOn: boolean;
   /** Horodatage de la dernière sauvegarde (ms), pour les gains hors ligne. */
   lastSeen: number;
 }
@@ -87,7 +80,7 @@ export function defaultSave(): SaveData {
     totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN],
     slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true,
     speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false },
-    heroes: { gaspard: defaultProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, perks: [], commisOn: true, lastSeen: Date.now(),
+    heroes: { gaspard: defaultProfile() }, looks: [], caids: [], seen: [], lastSeen: Date.now(),
   };
 }
 
@@ -350,20 +343,6 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   out.heroes = { gaspard: profile(heroes.gaspard) };
 
   dropLocked(out);
-
-  // --- Grande Tournée (v5) --------------------------------------------------------
-  // Un caïd « vaincu dans ce monde » est forcément un caïd connu et déjà battu.
-  // Avant la v5 : seuls ceux du bistrot se déduisent du meilleur stage (les stages 14 et
-  // suivants y rejouaient le bistrot, l'izakaya reste donc à libérer).
-  const proven = new Set([...out.caids, ...CAIDS_REGION1.slice(0, Math.min(out.bestStage, CAIDS_REGION1.length))]);
-  out.won = d.won === undefined || version < 5
-    ? CAIDS_REGION1.slice(0, Math.min(out.bestStage, CAIDS_REGION1.length))
-    : ids4(d.won, 'won', (x) => proven.has(x));
-  out.grands = version < 5 ? 0 : int(d.grands, 0, 'grands', 0, 999);
-  const perks = version < 5 ? [] : (ids4(d.perks, 'perks', (x) => (PERK_IDS as string[]).includes(x)) as PerkId[]);
-  if (perks.length > out.grands) bad('perks');
-  out.perks = perks.slice(0, out.grands);
-  out.commisOn = bool(d.commisOn, true, 'commisOn');
 
   // v1, v2, v3 → v4 : la partie en cours devient « Gaspard, build 1 », et rien de ce qui
   // est déjà débloqué n'est signalé comme nouveau.

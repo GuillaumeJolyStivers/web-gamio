@@ -3,8 +3,8 @@
 // Vestiaire relit les valeurs après chaque étape, il ne les recalcule pas à part.
 
 import { coinMul, emptyLevels, statsFrom, UPGRADE_BY_ID, type Levels, type UpgradeId } from './economy';
-import { SLOT_LABEL, applyGear, armorReduction, bonusValue, itemStats, power, sumStats, totals, type AffixKey, type Item, type StatKey } from './gear';
-import { effects, renownOf, type Tree, type TreeEffects } from './prestige';
+import { applyGear, power, totals, SLOT_LABEL, type AffixKey, type Item } from './gear';
+import { effects, type Tree, type TreeEffects } from './prestige';
 import { healPerSecond, REST_MUL, type HeroStats } from './combat';
 import { fmt } from './economy';
 
@@ -12,10 +12,6 @@ export interface StatInput {
   levels: Levels;
   worn: readonly Item[];
   tree: Tree;
-  /** Stage atteint dans le service en cours : bride les statistiques, fixe l'armure. */
-  cap?: number;
-  /** Grandes Tournées faites : la Renommée (game/prestige.ts). */
-  grands?: number;
 }
 
 /** La Carte du chef par-dessus l'équipement. */
@@ -30,16 +26,12 @@ export interface Computed {
   power: number;
 }
 
-export function computeStats({ levels, worn, tree, cap, grands = 0 }: StatInput): Computed {
+export function computeStats({ levels, worn, tree }: StatInput): Computed {
   const gear = totals([...worn]);
-  const fixed = sumStats(worn, cap);
   const fx = effects(tree);
-  const renown = renownOf(grands);
-  const chef = applyTree(applyGear(statsFrom(levels), gear, fixed), fx);
-  const stats = { ...chef, atk: chef.atk * renown };
-  const gearCoins = fixed.coins + gear.coins;
-  const coins = coinMul(levels) * (1 + gearCoins) * fx.coins * renown;
-  return { stats, coins, power: power(stats, coins, cap) };
+  const stats = applyTree(applyGear(statsFrom(levels), gear), fx);
+  const coins = coinMul(levels) * (1 + gear.coins) * fx.coins;
+  return { stats, coins, power: power(stats, coins) };
 }
 
 export interface StatLine {
@@ -54,49 +46,34 @@ const big = (n: number) => (n < 100 ? dec(n, 1) : fmt(Math.round(n)));
 const pct = (n: number, d = 1) => `${dec(n * 100, d)} %`;
 
 export function statLines(input: StatInput): StatLine[] {
-  const { levels, worn, tree, cap } = input;
-  const stage = cap ?? 1;
+  const { levels, worn, tree } = input;
   const s0 = statsFrom(emptyLevels());
   const s1 = statsFrom(levels);
   const fx = effects(tree);
   const end = computeStats(input);
   const up = (id: UpgradeId) => `${UPGRADE_BY_ID[id].name} niv. ${levels[id]}`;
   const gear = (k: AffixKey, show: (v: number) => string) =>
-    worn.flatMap((it) => it.affixes.filter((a) => a.k === k).map((a) => `bonus ${SLOT_LABEL[it.slot].toLowerCase()} ${show(bonusValue(a))}`));
-  /** Part de chaque objet dans une statistique fixe. */
-  const fixed = (k: StatKey, show: (v: number) => string) =>
-    worn.flatMap((it) => {
-      const v = itemStats(it, cap)[k];
-      return v ? [`${SLOT_LABEL[it.slot].toLowerCase()} ${v > 0 ? '+' : '−'}${show(Math.abs(v))}`] : [];
-    });
+    worn.flatMap((it) => it.affixes.filter((a) => a.k === k).map((a) => `${SLOT_LABEL[it.slot].toLowerCase()} ${show(a.v)}`));
   const keep = (list: (string | false)[]) => list.filter((x): x is string => !!x);
   const mulPct = (v: number) => `+${pct(v)}`;
   const chef = (m: number) => m !== 1 && `Carte du chef ×${dec(m)}`;
-  const renowned = !!input.grands && `Renommée ×${dec(renownOf(input.grands))}`;
-
-  const taken = Math.min(0.5, (end.stats.reduc ?? 0) + armorReduction(end.stats.armor ?? 0, stage));
-  const blade = (['heavy', 'quick', 'vsBig'] as const).filter((k) => end.stats[k]);
 
   return [
-    ...blade.map((k) => ({
-      label: { heavy: 'Coups lourds', quick: 'Coups rapides', vsBig: 'Sur les costauds et caïds' }[k],
-      value: `+${pct(end.stats[k]!)}`, origin: fixed(k, pct),
-    })),
     {
       label: 'Attaque', value: big(end.stats.atk),
-      origin: keep([`base ${big(s0.atk)}`, levels.affutage > 0 && `${up('affutage')} +${big(s1.atk - s0.atk)}`, ...fixed('atk', big), ...gear('atk', mulPct), chef(fx.atk), renowned]),
+      origin: keep([`base ${big(s0.atk)}`, levels.affutage > 0 && `${up('affutage')} +${big(s1.atk - s0.atk)}`, ...gear('atk', mulPct), chef(fx.atk)]),
     },
     {
       label: 'PV', value: big(end.stats.maxHp),
-      origin: keep([`base ${big(s0.maxHp)}`, levels.endurance > 0 && `${up('endurance')} +${big(s1.maxHp - s0.maxHp)}`, ...fixed('hp', big), ...gear('hp', mulPct), chef(fx.hp)]),
+      origin: keep([`base ${big(s0.maxHp)}`, levels.endurance > 0 && `${up('endurance')} +${big(s1.maxHp - s0.maxHp)}`, ...gear('hp', mulPct), chef(fx.hp)]),
     },
     {
       label: 'Vitesse des coups', value: `×${dec(end.stats.rate)}`,
-      origin: keep(['base ×1', levels.cadence > 0 && `${up('cadence')} +${dec(s1.rate - s0.rate)}`, ...fixed('rate', (v) => dec(v)), ...gear('rate', mulPct), chef(fx.rate)]),
+      origin: keep(['base ×1', levels.cadence > 0 && `${up('cadence')} +${dec(s1.rate - s0.rate)}`, ...gear('rate', mulPct), chef(fx.rate)]),
     },
     {
       label: 'Chance de critique', value: pct(end.stats.crit),
-      origin: keep([`base ${pct(s0.crit)}`, levels.oeil > 0 && `${up('oeil')} +${pct(s1.crit - s0.crit)}`, ...fixed('crit', (v) => `${dec(v * 100, 1)} pts`), ...gear('crit', (v) => `+${dec(v * 100, 1)} pts`), end.stats.crit >= 0.75 && 'plafond 75 %']),
+      origin: keep([`base ${pct(s0.crit)}`, levels.oeil > 0 && `${up('oeil')} +${pct(s1.crit - s0.crit)}`, ...gear('crit', (v) => `+${dec(v * 100, 1)} pts`), end.stats.crit >= 0.75 && 'plafond 75 %']),
     },
     {
       label: 'Dégâts critiques', value: `×${dec(end.stats.critMul)}`,
@@ -105,20 +82,17 @@ export function statLines(input: StatInput): StatLine[] {
     {
       label: 'Récupération', value: `${big(healPerSecond(end.stats))} PV/s`,
       origin: keep([
-        `base ${dec(s0.regen)} PV/s`, levels.recup > 0 && `${up('recup')} +${big(s1.regen - s0.regen)}`, ...fixed('regen', big),
+        `base ${dec(s0.regen)} PV/s`, levels.recup > 0 && `${up('recup')} +${big(s1.regen - s0.regen)}`,
         ...gear('regen', (v) => `+${dec(v * 100)} % des PV max (+${big(v * end.stats.maxHp)} PV/s)`), `×${REST_MUL} entre deux vagues`,
       ]),
     },
     {
-      label: 'Encaissement', value: taken ? `−${pct(taken)}` : '0 %',
-      origin: keep([
-        'base 0 %', ...gear('reduc', (v) => `−${pct(v)}`), ...fixed('armor', (v) => `${big(v)} d’armure`),
-        !!end.stats.armor && `armure ${big(end.stats.armor)} : −${pct(armorReduction(end.stats.armor, stage))} au stage actuel`, taken >= 0.5 && 'plafond 50 %',
-      ]),
+      label: 'Encaissement', value: end.stats.reduc ? `−${pct(end.stats.reduc)}` : '0 %',
+      origin: keep(['base 0 %', ...gear('reduc', (v) => `−${pct(v)}`), (end.stats.reduc ?? 0) >= 0.5 && 'plafond 50 %']),
     },
     {
       label: 'Pièces', value: `×${dec(end.coins)}`,
-      origin: keep(['base ×1', levels.pourboire > 0 && `${up('pourboire')} +${dec(coinMul(levels) - 1)}`, ...fixed('coins', pct), ...gear('coins', mulPct), chef(fx.coins), renowned]),
+      origin: keep(['base ×1', levels.pourboire > 0 && `${up('pourboire')} +${dec(coinMul(levels) - 1)}`, ...gear('coins', mulPct), chef(fx.coins)]),
     },
   ];
 }

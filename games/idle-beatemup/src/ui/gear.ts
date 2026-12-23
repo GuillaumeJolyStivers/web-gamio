@@ -1,13 +1,9 @@
 // Panneau Équipement : ce que Gaspard porte, l'inventaire, la comparaison avec
 // l'objet porté (puissance globale), équiper, vendre.
 
-import {
-  AFFIX_LABEL, CAP_MARGIN, INVENTORY_SIZE, RARITY, SLOTS, SLOT_LABEL, STAT_KEYS, STAT_LABEL, affixText, armorReduction, itemStats, profileOf,
-  type GearSlot, type Item, type StatKey,
-} from '../game/gear';
+import { AFFIX_LABEL, INVENTORY_SIZE, RARITY, SLOTS, SLOT_LABEL, affixText, type GearSlot, type Item } from '../game/gear';
 import { fmt } from '../game/economy';
 import { LOCK } from './wardrobe-icons';
-import { STAT_ICON } from './gear-icons';
 
 export interface GearHooks {
   items: () => Item[];
@@ -21,20 +17,6 @@ export interface GearHooks {
   equipBest: () => void;
   /** Objets retenus par un build (id → noms) : protégés des ventes groupées. */
   locked: () => Map<number, string[]>;
-  /** Stage atteint dans le service en cours (bride les statistiques). */
-  cap: () => number;
-}
-
-const dec = (n: number, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d });
-/** Valeur d'une statistique, signe compris. */
-function statText(k: StatKey, v: number): string {
-  const sign = v < 0 ? '−' : '+';
-  const a = Math.abs(v);
-  if (k === 'atk' || k === 'hp' || k === 'armor' || k === 'regen') {
-    const n = a < 100 ? dec(a, a < 10 ? 1 : 0) : fmt(Math.round(a));
-    return `${sign}${n}${k === 'regen' ? ' PV/s' : ''}`;
-  }
-  return `${sign}${dec(a * 100)}${k === 'crit' ? ' pts' : ' %'}`;
 }
 
 /** Noms et descriptions viennent de la sauvegarde (importable) : jamais bruts dans le HTML. */
@@ -56,32 +38,12 @@ export class GearPanel {
   refresh(force = false): void {
     const items = this.hooks.items();
     const eq = this.hooks.equipped();
-    const sig = JSON.stringify([items.map((i) => [i.id, i.isNew]), eq, this.selected, this.armed, [...this.hooks.locked()], this.hooks.cap()]);
+    const sig = JSON.stringify([items.map((i) => [i.id, i.isNew]), eq, this.selected, this.armed, [...this.hooks.locked()]]);
     if (!force && sig === this.sig) return;
     this.sig = sig;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
     this.root.innerHTML = this.render(items, eq);
     if (focusKey) this.root.querySelector<HTMLElement>(`[data-key="${focusKey}"]`)?.focus({ preventScroll: true });
-  }
-
-  /** Statistiques en grand, avec l'écart face à l'objet porté au même emplacement. */
-  private statsBlock(it: Item, worn: Item | undefined): string {
-    const cap = this.hooks.cap();
-    const mine = itemStats(it, cap);
-    const theirs = worn && worn.id !== it.id ? itemStats(worn, cap) : null;
-    const rows = STAT_KEYS.filter((k) => mine[k] || theirs?.[k]).map((k) => {
-      const v = mine[k] ?? 0;
-      let diff = '';
-      if (theirs) {
-        const d = v - (theirs[k] ?? 0);
-        const same = Math.abs(d) <= Math.abs(v) * 0.005;
-        diff = same ? '<small class="eq-d">=</small>' : `<small class="${d > 0 ? 'up-d' : 'down-d'}">${d > 0 ? '▲' : '▼'} ${statText(k, d)}</small>`;
-      }
-      const extra = k === 'armor' && v ? `<i>−${dec(armorReduction(v, cap) * 100)} % au stage ${cap}</i>` : '';
-      return `<li>${STAT_ICON[k]}<span>${STAT_LABEL[k]}${extra}</span><b${v < 0 ? ' class="down-d"' : ''}>${v ? statText(k, v) : '—'}</b>${diff}</li>`;
-    });
-    const capped = it.ilvl > cap + CAP_MARGIN ? `<p class="icap">Bridé au niveau ${cap + CAP_MARGIN} depuis la réouverture : il retrouve sa force en avançant.</p>` : '';
-    return `<p class="ihead">Statistiques${theirs ? ' <small>face à l’objet porté</small>' : ''}</p><ul class="istats">${rows.join('')}</ul>${capped}`;
   }
 
   private row(it: Item, equipped: boolean): string {
@@ -101,16 +63,14 @@ export class GearPanel {
       `<button type="button" class="item${sel ? ' selected' : ''}" data-item="${it.id}" data-key="item${it.id}" aria-expanded="${sel}" style="--rc:${r.color}">` +
       `<span class="swatch" style="background:${esc(it.color)}"></span>` +
       `<span class="iname">${it.isNew ? '<i class="new">nouveau</i> ' : ''}${lock}${esc(it.name)}</span>` +
-      `<span class="imeta">${SLOT_LABEL[it.slot]} · <em>${r.name}</em> · niv. ${it.ilvl}${it.bridled ? ` (bridé au niv. ${it.bridled})` : ''}</span>${delta}</button>`;
+      `<span class="imeta">${SLOT_LABEL[it.slot]} · ${r.name} · niv. ${it.ilvl}</span>${delta}</button>`;
     if (sel) {
       html +=
-        `<div class="idetail" style="--rc:${r.color}"><p class="iprofile">« ${profileOf(it).line} »</p>` +
+        `<div class="idetail" style="--rc:${r.color}"><p class="idesc">« ${esc(it.desc)} »</p>` +
         (builds ? `<p class="iwarn">${LOCK} Retenu par ${builds.map((n) => `« ${esc(n)} »`).join(', ')} : jamais vendu en lot.</p>` : '') +
-        (it.bridled ? `<p class="iwarn">Bridé au niveau ${it.bridled} depuis la Grande Tournée : ses bonus remontent avec toi.</p>` : '') +
-        this.statsBlock(it, this.hooks.items().find((x) => x.id === this.hooks.equipped()[it.slot])) +
-        '<p class="ihead">Bonus</p><ul class="ibonus">' +
-        it.affixes.map((a, i) => `<li${i === 0 ? ' class="main"' : ''}><span>${AFFIX_LABEL[a.k]}</span><b>${affixText(a).replace(/(\d)\.(\d)/, '$1,$2')}</b></li>`).join('') +
-        `</ul><p class="idesc">${esc(it.desc)}</p><div class="iact">` +
+        '<ul>' +
+        it.affixes.map((a, i) => `<li${i === 0 ? ' class="main"' : ''}><span>${AFFIX_LABEL[a.k]}</span><b>${affixText(a)}</b></li>`).join('') +
+        '</ul><div class="iact">' +
         (equipped ? '' : `<button type="button" class="ibtn primary" data-equip="${it.id}" data-key="equip${it.id}">Équiper</button>`) +
         (equipped ? '' : `<button type="button" class="ibtn${this.armed === it.id ? ' primary' : ''}" data-sell="${it.id}" data-key="sell${it.id}">${this.armed === it.id ? 'Confirmer la vente' : 'Vendre'} <i class="coin"></i>${fmt(this.hooks.price(it))}</button>`) +
         '</div></div>';
