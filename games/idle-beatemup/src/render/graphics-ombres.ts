@@ -13,8 +13,8 @@ import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTa
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 
-/** Matériaux des personnages et des morceaux (voir hero.ts, enemy.ts, combat.ts, sabre-fx.ts). */
-const PORTEURS = new Set(['heroMat', 'ennemi', 'flash', 'morceaux', 'pieces', 'shots', 'sabre-chair', 'sabre-givre']);
+/** Matériaux des personnages et des morceaux (voir hero.ts, iris.ts, enemy.ts, combat.ts, sabre-fx.ts). */
+const PORTEURS = new Set(['heroMat', 'irisMat', 'ennemi', 'flash', 'morceaux', 'pieces', 'shots', 'sabre-chair', 'sabre-givre']);
 /** Fenêtre couverte au sol : assez large pour tous les formats. */
 const LARGEUR = 34;
 const Z0 = -5.4;
