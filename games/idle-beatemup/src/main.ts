@@ -38,7 +38,7 @@ import { Combat } from './game/combat';
 import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
 import { AbilityBar } from './ui/abilities';
 import { REGIONS, regionOf, stageLabel, WAVES_PER_STAGE, type Family } from './game/waves';
-import { Fx } from './ui/fx';
+import { FxLisible } from './render/degats';
 import { Shop } from './ui/shop';
 import { ComboEditor, type ComboHooks } from './ui/combos';
 import { GearPanel, type GearHooks } from './ui/gear';
@@ -105,8 +105,9 @@ const debugAnim = new URLSearchParams(location.search).get('anim') as HeroAction
 
 const params = new URLSearchParams(location.search);
 const gallery = params.has('galerie');
-const fx = new Fx($('fx'), scene, stage.camera, canvas);
+const fx = new FxLisible($('fx'), scene, stage.camera, canvas);
 const enc = new Combat(scene, hero, stage, fx);
+fx.visages = () => enc.faces();
 const hud = {
   zone: $('hudZone'),
   stage: $('hudStage'),

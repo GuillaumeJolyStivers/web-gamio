@@ -164,6 +164,9 @@ class Lot {
   }
 }
 
+/** Téléphone : moins de gouttes, plus petites. */
+const ecranEtroit = (): boolean => typeof window !== 'undefined' && (window.innerWidth < 600 || window.innerHeight < 500);
+
 const VAPEUR: RGB = [0.86, 0.93, 0.72];
 
 /** Disque face à la salle (plan XY), dense au cœur et fondu au bord, au contour irrégulier. */
@@ -770,22 +773,24 @@ export class SauceFx {
   /** Éclaboussure à l'impact, avec sa flaque. */
   splash(sauce: SauceId, at: Vector3, radius = 0.5): void {
     const t = T[sauce];
-    for (let i = 0; i < this.q(16); i++) {
+    // Éclaboussures contenues : on doit toujours voir le visage de l'ennemi.
+    const net = ecranEtroit() ? 0.6 : 1;
+    for (let i = 0; i < this.q(Math.round(9 * net)); i++) {
       const a = rnd(0, 6.3);
       const v = rnd(1, 3.4);
-      this.bit('drop', at.x, at.y + rnd(-0.1, 0.15), at.z - radius * 0.6, Math.cos(a) * v, rnd(0.6, 4), Math.sin(a) * v * 0.6, rnd(0.45, 0.8), rnd(0.06, 0.15), pick(sauce), { g: 13, stretch: 0.14, stick: true });
+      this.bit('drop', at.x, at.y + rnd(-0.1, 0.15), at.z - radius * 0.6, Math.cos(a) * v, rnd(0.6, 4), Math.sin(a) * v * 0.6, rnd(0.4, 0.65), rnd(0.05, 0.11) * net, pick(sauce), { g: 13, stretch: 0.14, stick: true });
     }
     // Gerbe d'impact : une grosse tache qui s'écrase, des doigts inégaux autour.
-    this.bit('drop', at.x, at.y, at.z - radius * 0.8, 0, 0, 0, 0.11, 0.26, t.c, { grow: 0.6 });
+    this.bit('drop', at.x, at.y, at.z - radius * 0.8, 0, 0, 0, 0.09, 0.17 * net, t.c, { grow: 0.6 });
     const turn = rnd(0, 6.3);
-    for (let i = 0; i < this.q(11); i++) {
-      const a = turn + (i / 11) * 6.283 + rnd(-0.25, 0.25);
+    for (let i = 0; i < this.q(Math.round(6 * net)); i++) {
+      const a = turn + (i / 6) * 6.283 + rnd(-0.25, 0.25);
       const v = rnd(1.6, 4.6);
       this.bit('drop', at.x + Math.cos(a) * 0.1, at.y + Math.sin(a) * 0.1, at.z - radius, Math.cos(a) * v, Math.sin(a) * v, -0.2, rnd(0.12, 0.24), rnd(0.06, 0.12), i % 3 ? t.c : t.l, { g: 6, stretch: 0.32 });
     }
     if (sauce === 'piquante') this.sparks(at, 10);
-    if (sauce === 'mousse') for (let i = 0; i < this.q(9); i++) this.bubble(at.x + rnd(-0.4, 0.4), at.y + rnd(-0.3, 0.4), at.z - radius * rnd(0.6, 1), rnd(0.1, 0.24), rnd(0.5, 1.1));
-    if (sauce === 'acide') for (let i = 0; i < this.q(10); i++) this.fizz(at.x + rnd(-0.4, 0.4), at.y + rnd(-0.3, 0.3), at.z - radius * rnd(0.7, 1.1));
+    if (sauce === 'mousse') for (let i = 0; i < this.q(Math.round(5 * net)); i++) this.bubble(at.x + rnd(-0.4, 0.4), at.y + rnd(-0.3, 0.4), at.z - radius * rnd(0.6, 1), rnd(0.1, 0.24), rnd(0.5, 1.1));
+    if (sauce === 'acide') for (let i = 0; i < this.q(Math.round(3 * net)); i++) this.fizz(at.x + rnd(-0.4, 0.4), at.y + rnd(-0.3, 0.3), at.z - radius * rnd(0.7, 1.1));
     this.pond(t.c, at.x + rnd(-0.2, 0.2), at.z - 0.15, radius * rnd(1.5, 2.1));
   }
 
@@ -801,7 +806,7 @@ export class SauceFx {
 
   /** Acide : une volute qui monte en serpentant (jamais de gouttes). */
   private fizz(x: number, y: number, z: number): void {
-    this.bit('puff', x, y, z, rnd(-0.15, 0.15), rnd(0.45, 1), 0, rnd(0.7, 1.15), rnd(0.17, 0.3), Math.random() < 0.5 ? T.acide.l : VAPEUR, { a: 0.62, grow: 1.5 });
+    this.bit('puff', x, y, z, rnd(-0.15, 0.15), rnd(0.45, 1), 0, rnd(0.6, 0.95), rnd(0.11, 0.19) * (ecranEtroit() ? 0.75 : 1), Math.random() < 0.5 ? T.acide.l : VAPEUR, { a: 0.42, grow: 1.1 });
   }
 
   private flame(x: number, y: number, z: number, size: number): void {
@@ -847,7 +852,8 @@ export class SauceFx {
       aim();
       const u = time / flight;
       const n = sauce === 'sucree' ? 14 : sauce === 'mousse' ? 6 : 9;
-      const base = { piquante: 0.14, acide: 0.135, grasse: 0.2, sucree: 0.11, salee: 0.085, mousse: 0.2 }[sauce];
+      const fin = ecranEtroit() ? 0.65 : 0.82;
+      const base = fin * { piquante: 0.14, acide: 0.135, grasse: 0.2, sucree: 0.11, salee: 0.085, mousse: 0.2 }[sauce];
       for (let i = 0; i < n; i++) {
         const v = u - (i / n) * tail;
         if (v < 0 || v > 1) continue;
@@ -864,8 +870,9 @@ export class SauceFx {
         if (i === 0 && sauce === 'grasse') this.frame.push(['drop', head.x - 0.02, head.y + sz * 0.3, head.z - sz * 0.42, sz * 0.26, sz * 0.26, sz * 0.26, WHITE, 1, null]);
       }
       emit += dt;
-      while (emit > 0.018 && u <= 1) {
-        emit -= 0.018;
+      const step = ecranEtroit() ? 0.06 : 0.035;
+      while (emit > step && u <= 1) {
+        emit -= step;
         at(clamp01(u - rnd(0, 0.3)), head);
         if (sauce === 'piquante') {
           this.bit('glow', head.x, head.y, head.z, rnd(-1.2, 1.2), rnd(-0.3, 1.8), rnd(-0.5, 0.5), rnd(0.15, 0.35), rnd(0.06, 0.12), Math.random() < 0.5 ? FLAME_HOT : FLAME, { g: 6, stretch: 0.5 });
@@ -1378,7 +1385,8 @@ export class SauceFx {
     s.emit = 0;
     const c = this.center(t);
     const R = t.radius;
-    const rx = () => c.x + rnd(-R, R) * 0.9;
+    // Ce qui s'échappe passe sur les côtés, pas devant le visage.
+    const rx = () => c.x + (Math.random() < 0.5 ? -1 : 1) * R * rnd(0.65, 1.1);
     const front = c.z - R * 0.8;
     if (burn > 0) {
       const n = s.burn > 0 ? 4 : 1;
@@ -1390,8 +1398,8 @@ export class SauceFx {
       if (Math.random() < 0.25) this.smoke(rx(), t.height * 1.2, c.z + 0.1, 0.2, [0.22, 0.17, 0.15], 0.35);
     }
     if (has('acide')) {
-      this.fizz(rx(), c.y + rnd(-0.2, 0.6), front);
-      if (Math.random() < 0.5) this.fizz(rx(), t.height * rnd(0.85, 1.05), front - 0.1);
+      if (Math.random() < 0.6) this.fizz(rx(), c.y + rnd(-0.4, 0.3), front);
+      if (Math.random() < 0.25) this.fizz(rx(), t.height * rnd(0.95, 1.15), front - 0.1);
     }
     if (has('grasse') && Math.random() < 0.35) {
       // Un reflet en croix qui claque : ça brille, ça glisse.

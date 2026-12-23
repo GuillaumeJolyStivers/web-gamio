@@ -66,7 +66,10 @@ export interface DuoWorld {
   after(s: number, fn: () => void): void;
   foes(): readonly DuoFoe[];
   shielded(f: DuoFoe): boolean;
-  hurtFoe(id: number, amount: number, color: string | undefined, big: boolean, flinch: boolean): void;
+  /** Renvoie les dégâts faits ; `silent` : pas de chiffre (il sera regroupé). */
+  hurtFoe(id: number, amount: number, color: string | undefined, big: boolean, flinch: boolean, silent?: boolean): number;
+  /** Chiffre discret, pour les dégâts regroupés d'Iris. */
+  smallNumber(f: DuoFoe, amount: number, color: string): void;
   breakShell(id: number, notches: number): void;
   stun(id: number, seconds: number): void;
   hero(): { x: number; z: number; hpRatio: number; regen: number; target: number | null; inked: boolean; links: number; nextHeavy: boolean };
@@ -80,6 +83,9 @@ export interface DuoWorld {
   onSauceHit(s: SauceId): void;
   onReaction(r: ReactionId): void;
 }
+
+/** Les petits dégâts d'Iris sont regroupés en un chiffre par ennemi (s). */
+const SUM_S = 0.5;
 
 /** Durée d'une réplique dans un échange. */
 const LINE_S = 2.4;
@@ -109,6 +115,7 @@ export class Duo {
   private bossSeen = new Set<string>();
   private reactionTalkCd = 0;
   private bannerCd = 0;
+  private sums = new Map<number, { f: DuoFoe; n: number; t: number; color: string }>();
 
   constructor(private world: DuoWorld) {
     const host: IrisHost = {
@@ -143,6 +150,18 @@ export class Duo {
   /** Une conversation est en cours : Gaspard ne place pas une autre réplique. */
   get talking(): boolean {
     return this.talk.length > 0 || this.talkT > 0;
+  }
+
+  /** Sa tête (monde), quand elle est en scène. */
+  get head(): Vector3 | null {
+    return this.active && this.view ? this.view.anchor('head') : null;
+  }
+
+  private flush(id: number): void {
+    const s = this.sums.get(id);
+    if (!s) return;
+    this.sums.delete(id);
+    this.world.smallNumber(s.f, s.n, s.color);
   }
 
   get position(): Vector3 {
@@ -194,6 +213,7 @@ export class Duo {
     this.targets_.clear();
     this.posedAt.clear();
     this.blocking = 0;
+    this.sums.clear();
     this.collect = null;
     this.wasDown = false;
     if (this.view?.currentAction === 'ko') this.view.stop();
@@ -208,6 +228,7 @@ export class Duo {
     this.time += dt;
     this.follow(dt);
     if (playing) this.speak(dt);
+    for (const [id, s] of this.sums) if ((s.t -= dt) <= 0) this.flush(id);
     if (playing && !ko) this.fight(dt);
     const foes = this.world.foes().length > 0;
     view.combat = foes && !ko ? 1 : 0;
@@ -346,7 +367,16 @@ export class Duo {
     if (!f) return;
     const n = this.world.shielded(f) ? amount * (1 - 0.3 * this.brain.engine.mods(id).guardKeep) : amount;
     const color = src === 'brulure' ? '#ff9a3c' : src === 'tir' ? SAUCES[this.view!.currentSauce].color : '#d9a6ff';
-    this.world.hurtFoe(id, Math.max(1, Math.round(n)), color, src === 'reaction', src !== 'brulure');
+    const big = src === 'reaction';
+    const done = this.world.hurtFoe(id, Math.max(1, Math.round(n)), color, big, src !== 'brulure', !big);
+    if (big || !done) return;
+    const s = this.sums.get(id);
+    if (s) {
+      s.n += done;
+      if (src === 'tir') s.color = color;
+    } else this.sums.set(id, { f, n: done, t: SUM_S, color });
+    // Tombé sur ce coup : son total s'affiche tout de suite.
+    if (!this.world.foes().includes(f)) this.flush(id);
   }
 
   mods(id: number): Mods | null {

@@ -33,6 +33,7 @@ import { T, type TalentId } from './talents';
 import { fmt } from './economy';
 import { RULE_COOLDOWN, check, type Rule, type RuleContext } from './rules';
 import { Duo, type DuoSetup, type DuoWorld } from './duo';
+import { FxLisible } from '../render/degats';
 import { IRIS } from './iris';
 import type { ReactionId, SauceId } from './sauces';
 import type { Abilities } from './abilities';
@@ -247,6 +248,14 @@ export class Combat {
   /** Dernière cible de Gaspard (Iris s'en sert). */
   private heroTarget: number | null = null;
 
+  /** Les têtes des deux héros (les bulles passent au-dessus). */
+  faces(): Vector3[] {
+    const out = [this.hero.anchor('head')];
+    const iris = this.duo.head;
+    if (iris) out.push(iris);
+    return out;
+  }
+
   setDuo(setup: DuoSetup | null): void {
     this.duo.configure(setup, this.stats);
     this.stageView.duo = setup !== null;
@@ -263,17 +272,25 @@ export class Combat {
       after: (t, fn) => this.after(t, fn),
       foes: () => this.enemies,
       shielded: (f) => this.shielded(f as Enemy),
-      hurtFoe: (id, amount, color, big, flinch) => {
+      hurtFoe: (id, amount, color, big, flinch, silent) => {
         const e = foe(id);
-        if (!e) return;
+        if (!e) return 0;
         const d = Math.max(1, Math.round(amount * this.nickMul(e)));
         e.hp -= d;
-        this.fx.number(new Vector3(e.x + e.def.radius * 0.3, e.view.centerY() + 0.6 * (e.def.scale ?? 1), e.z), fmt(d), big ? 'crit' : 'dmg', color);
+        if (!silent) this.fx.number(new Vector3(e.x + e.def.radius * 0.3, e.view.centerY() + 0.6 * (e.def.scale ?? 1), e.z), fmt(d), big ? 'crit' : 'dmg', color);
+        const dealt = d;
         if (e.hp <= 0) this.kill(e, 'des');
         else {
           if (flinch) e.view.hurt(false);
           if (e.def.role === 'caid') this.checkPhase(e);
         }
+        return dealt;
+      },
+      smallNumber: (f, amount, color) => {
+        const s = f.def.scale ?? 1;
+        const at = new Vector3(f.x + f.def.radius * 0.6, f.view.centerY() + 0.85 * s, f.z);
+        if (this.fx instanceof FxLisible) this.fx.number(at, fmt(amount), 'dmg', color, true);
+        else this.fx.number(at, fmt(amount), 'dmg', color);
       },
       breakShell: (id, n) => {
         const e = foe(id);
