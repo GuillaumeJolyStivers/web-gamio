@@ -554,5 +554,5 @@ export const COMMODORE: EnemyDef = {
   },
   rig: RIG,
   skin: '#c2502e', flesh: '#f8d0b0', juice: '#e8702a', sliceD: 1.0, stain: 16,
-  hp: 30, speed: 0.8, reach: 1.5, cooldown: 2.5, radius: 1.3, scale: 0.8,
+  hp: 60, speed: 0.8, reach: 1.5, cooldown: 2.5, radius: 1.3, scale: 0.8,
 };
