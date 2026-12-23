@@ -741,6 +741,13 @@ carte, pour des bonus et de l'argent en proportion. Ce n'est pas un reset.
   rapporte moins vite que rejouer depuis le début (87 étoiles en 63 à 70 min, contre 49 à
   52 min) : pas de boucle rentable.
 
+### Demandes en cours : Iris et la troisième zone
+
+- **Iris** : de vraies animations de combat (elle paraît figée quand elle tire), son propre
+  équipement à looter, ses propres améliorations de statistiques.
+- **Région 3 : un restaurant aux Caraïbes**, avec beaucoup de blagues de pirates (pirates
+  génériques et originaux ; on rit de la piraterie et de la cuisine, jamais des gens).
+
 ### Interface téléphone : « le passe-plat » (faite)
 
 Active quand l'écran fait au plus 600 px de large ou 520 px de haut (`body.tel`, puis `tel-p`

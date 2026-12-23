@@ -47,10 +47,7 @@ body.tel #shop .tp-head h2:not([data-for='up']) { display: none; }
 body.tel #shop.tab-combo .tp-head h2[data-for='up'], body.tel #shop.tab-gear .tp-head h2[data-for='up'],
 body.tel #shop.tab-combo .tp-qty, body.tel #shop.tab-gear .tp-qty { display: none; }
 body.tel #shop.tab-combo .tp-head h2[data-for='combo'], body.tel #shop.tab-gear .tp-head h2[data-for='gear'] { display: block; }
-body.tel #shop.tab-combo:has(#heroPick:not([hidden])) .tp-head h2 { display: none; }
-body.tel #shop.tab-combo .tp-pick { display: none; }
-body.tel #shop:not(.tab-combo) .tp-pick:not([hidden]) ~ .tp-qty { margin-left: auto; }
-body.tel #shop .tp-head:has(.tp-pick:not([hidden])) h2 { display: none; }
+body.tel #shop:has(#heroPick:not([hidden])) .tp-head h2 { display: none !important; }
 
 body.tel #shop .tp-qty { display: flex; flex: none; margin-left: auto; border: 2px solid var(--d-trait); border-radius: 8px; overflow: hidden; }
 body.tel #shop .tp-qty button { min-width: 44px; min-height: 40px; height: 44px; padding: 0 4px; border: 0; border-left: 2px solid var(--d-trait); background: var(--d-carte); color: var(--d-encre); font: inherit; font-size: 13px; font-weight: 900; cursor: pointer; }
@@ -65,18 +62,13 @@ body.tel #shop .hero-pick button:first-child { border-radius: 8px 0 0 8px; }
 body.tel #shop .hero-pick button + button { border-left: 0; border-radius: 0 8px 8px 0; }
 body.tel #shop .hero-pick button[aria-pressed='true'] { background: var(--d-encre); color: var(--d-fond); }
 body.tel #shop .hero-pick svg { width: 28px; height: 28px; background: var(--d-fond); }
-body.tel #shop .tp-pick:not([hidden]) { display: flex; }
-body.tel #shop.tab-combo .tp-pick:not([hidden]) { display: none; }
 /* Tiroir étroit : la quantité d'abord, la barre nomme déjà l'écran. */
 body.tel #shop .tp-head { container-type: inline-size; }
 @container (max-width: 235px) {
   body.tel #shop:not(.tab-gear):not(.tab-combo) .tp-head h2[data-for='up'] { display: none; }
 }
 /* Améliorer à deux héros : portraits seuls, pour laisser la quantité. */
-@media (max-width: 429px) {
-  body.tel #shop .tp-pick span { display: none; }
-  body.tel #shop .tp-pick button { padding: 0 6px; justify-content: center; }
-}
+body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick button { font-size: 0; padding: 0 6px; gap: 0; justify-content: center; }
 
 /* --- Zones qui défilent --- */
 body.tel #shop .shop-list, body.tel #shop .combo-wrap, body.tel #shop #gearPanel { flex: 1 1 0; min-height: 0; }
@@ -97,6 +89,9 @@ body.tel #shop .shop-list:has(.commis-btn:not([hidden])) { grid-template-rows: 4
   body.tel #shop .shop-list:has(.commis-btn:not([hidden])) { grid-template-rows: none; }
   body.tel #shop:has(.commis-btn:not([hidden])):not(.tab-combo):not(.tab-gear) .tp-head h2 { display: none; }
 }
+/* Deux héros : la place du haut est prise par leur choix, le commis redescend en première ligne. */
+body.tel #shop:has(#heroPick:not([hidden])) .commis-btn:not([hidden]) { position: static; width: auto; min-height: 36px; height: 44px; }
+body.tel #shop:has(#heroPick:not([hidden])) .shop-list:has(.commis-btn:not([hidden])) { grid-template-rows: 44px; }
 body.tel #shop .up { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0; min-height: 60px; padding: 5px 8px 6px; border: 2px solid var(--d-trait); border-radius: 8px; background: var(--d-carte); color: var(--d-encre); opacity: 1; box-shadow: 0 2px 0 rgba(29, 20, 16, 0.2); }
 body.tel #shop .up:focus-visible { outline: 3px solid var(--d-tomate); outline-offset: 1px; }
 body.tel #shop .up.bought { animation: telBought 0.3s ease-out; }

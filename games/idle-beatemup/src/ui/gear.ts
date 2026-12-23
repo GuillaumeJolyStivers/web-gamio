@@ -1,8 +1,8 @@
-// Panneau Équipement : ce que Gaspard porte, l'inventaire, la comparaison avec
+// Panneau Équipement : ce que le héros affiché (Gaspard ou Iris, ui/gear-hooks.ts) porte, l'inventaire, la comparaison avec
 // l'objet porté (puissance globale), équiper, vendre.
 
 import {
-  AFFIX_LABEL, CAP_MARGIN, INVENTORY_SIZE, RARITY, SLOTS, SLOT_LABEL, STAT_KEYS, STAT_LABEL, affixText, armorReduction, itemStats, profileOf,
+  AFFIX_LABEL, CAP_MARGIN, RARITY, SLOT_LABEL, STAT_KEYS, STAT_LABEL, affixText, armorReduction, itemStats, profileOf,
   type GearSlot, type Item, type StatKey,
 } from '../game/gear';
 import { fmt } from '../game/economy';
@@ -11,6 +11,10 @@ import { STAT_ICON } from './gear-icons';
 import { estTel } from './tel';
 
 export interface GearHooks {
+  hero: () => 'gaspard' | 'iris';
+  slots: () => GearSlot[];
+  /** Sac commun : objets rangés, capacité, partagé avec Iris. */
+  bag: () => { used: number; size: number; shared: boolean };
   items: () => Item[];
   equipped: () => Partial<Record<GearSlot, number>>;
   /** Variation de puissance si on équipe cet objet (0.12 = +12 %). */
@@ -59,10 +63,18 @@ export class GearPanel {
     root.addEventListener('click', (e) => this.onClick(e));
   }
 
+  private shown = '';
+
   refresh(force = false): void {
+    // On a changé de héros : ni sélection ni vente en attente ne suivent.
+    const hero = this.hooks.hero();
+    if (hero !== this.shown) {
+      this.shown = hero;
+      this.selected = this.armed = this.bulk = null;
+    }
     const items = this.hooks.items();
     const eq = this.hooks.equipped();
-    const sig = JSON.stringify([items.map((i) => [i.id, i.isNew]), eq, this.selected, this.armed, this.bulk?.map((i) => i.id), this.hooks.worse().map((i) => i.id), [...this.hooks.locked()], this.hooks.cap()]);
+    const sig = JSON.stringify([hero, this.hooks.bag(), items.map((i) => [i.id, i.isNew]), eq, this.selected, this.armed, this.bulk?.map((i) => i.id), this.hooks.worse().map((i) => i.id), [...this.hooks.locked()], this.hooks.cap()]);
     if (!force && sig === this.sig) return;
     this.sig = sig;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
@@ -128,14 +140,16 @@ export class GearPanel {
   private render(items: Item[], eq: Partial<Record<GearSlot, number>>): string {
     const out: string[] = ['<p class="cp-title">Porté</p><div class="worn">'];
     const wornIds = new Set(Object.values(eq));
-    for (const slot of SLOTS) {
+    for (const slot of this.hooks.slots()) {
       const it = items.find((x) => x.id === eq[slot]);
-      out.push(it ? this.row(it, true) : `<div class="item empty"><span class="iname">${SLOT_LABEL[slot]} de base</span><span class="imeta">Rien de spécial. Comme le menu enfant.</span></div>`);
+      out.push(it ? this.row(it, true) : `<div class="item empty"><span class="iname">${SLOT_LABEL[slot]} de base</span><span class="imeta">${this.hooks.hero() === 'iris' ? 'Rien de spécial. Scientifiquement neutre.' : 'Rien de spécial. Comme le menu enfant.'}</span></div>`);
     }
     out.push('</div>');
     const bag = items.filter((x) => !wornIds.has(x.id)).sort((a, b) => this.hooks.delta(b) - this.hooks.delta(a));
+    const sac = this.hooks.bag();
+    const count = sac.shared ? `${bag.length} ici · sac commun ${sac.used} / ${sac.size}` : `${bag.length} / ${sac.size}`;
     out.push(
-      `<p class="cp-title">Inventaire <small>${bag.length} / ${INVENTORY_SIZE}</small></p>` +
+      `<p class="cp-title">Inventaire <small>${count}</small></p>` +
         // Sur téléphone, ce bloc reste collé en bas du tiroir.
         '<div class="gfoot"><div class="iact top"><button type="button" class="ibtn" data-best="1" data-key="best">Équiper le meilleur</button>' +
         '<button type="button" class="ibtn" data-commons="1" data-key="commons">Vendre les communs</button>' +

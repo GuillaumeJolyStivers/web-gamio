@@ -30,7 +30,9 @@ import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, 
 import { levelOf, placeOf } from './versions';
 import { LINES, pick, type Tone } from './lines';
 import { armorReduction } from './gear';
-import { T, type TalentId } from './talents';
+import { T, activeTalents, ranksOf, type TalentId } from './talents';
+import { TalentRuntime, type Cond, type Stat, type WorldAct } from './talent-effects';
+import { withTalentStats } from './talent-stats';
 import { fmt } from './economy';
 import { RULE_COOLDOWN, check, type Rule, type RuleContext } from './rules';
 import { Duo, type DuoSetup, type DuoWorld } from './duo';
@@ -128,6 +130,8 @@ export interface CombatEvents {
   /** Iris : un tir a touché (maîtrise), une réaction s'est produite (carnet). */
   onSauceHit?: (sauce: SauceId) => void;
   onReaction?: (reaction: ReactionId) => void;
+  /** Pourboire d'un talent : les pièces de `mobs` sbires. */
+  onTalentLoot?: (mobs: number) => void;
 }
 
 /** Au repos (aucun ennemi), la récupération est multipliée. */
@@ -188,8 +192,12 @@ export class Combat {
   /** Règles de cuisine actives (« si… alors… »). */
   rules: Rule[] = [];
   private ruleCd: number[] = [];
-  /** Talents actifs (game/talents.ts) et leurs compteurs. */
-  talents = new Set<TalentId>();
+  /** Talents actifs (game/talents.ts : identifiant → rang) et leurs compteurs. */
+  talents = new Map<TalentId, number>();
+  /** Effets des talents décrits en données (game/talent-effects.ts). */
+  readonly tk = new TalentRuntime();
+  /** Statistiques avant les talents : `stats` les comprend. */
+  private base: HeroStats = BASE_STATS;
   private notches = 0;
   private heavyCount = 0;
   private billotNow = false;
@@ -242,6 +250,7 @@ export class Combat {
     this.family = familyOf(1);
     this.buildRegionFx();
     this.duo = new Duo(this.duoWorld());
+    this.tk.host = { act: (a, rank, name) => this.after(0.08, () => this.talentAct(a, rank, name)), show: (name) => this.fx.combo(`${name} !`) };
   }
 
   // --- Iris (game/duo.ts) -------------------------------------------------------
@@ -308,6 +317,7 @@ export class Combat {
         inked: this.blinded, links: this.aff.links,
         nextHeavy: MOVES[this.chain[this.chainI % this.chain.length]].tags.includes('lourd'),
       }),
+      talentLoot: (mobs) => this.events.onTalentLoot?.(mobs),
       healGaspard: (hp) => {
         if (this.ko > 0 || hp <= 0 || this.heroHp >= this.stats.maxHp) return;
         const before = this.heroHp;
@@ -372,6 +382,7 @@ export class Combat {
     this.headNow = false;
     this.billotNow = false;
     this.bounced = false;
+    this.tk.clear();
   }
 
   /** Relâche une pose de victoire encore figée. */
@@ -381,17 +392,40 @@ export class Combat {
   }
 
   setTalents(ids: readonly TalentId[]): void {
-    this.talents = new Set(ids);
+    this.talents = ranksOf(ids);
+    this.tk.set(activeTalents(ids));
+    // Même part de PV : redistribuer ne soigne pas.
+    const ratio = this.heroHp / this.stats.maxHp;
+    this.applyStats();
+    this.heroHp = ratio * this.stats.maxHp;
   }
 
   /** Applique de nouvelles stats (achat) ; les PV gagnés sont ajoutés tout de suite. */
   setStats(st: HeroStats): void {
-    const gained = st.maxHp - this.stats.maxHp;
-    this.stats = st;
+    this.base = st;
+    const before = this.stats.maxHp;
+    this.applyStats();
+    const gained = this.stats.maxHp - before;
     if (gained > 0) this.heroHp += gained;
-    this.heroHp = Math.min(this.heroHp, st.maxHp);
-    this.hero.rate = st.rate;
+    this.heroHp = Math.min(this.heroHp, this.stats.maxHp);
+    // Iris part des statistiques sans les talents de Gaspard (elle a les siens).
     this.duo.setStats(st);
+  }
+
+  private applyStats(): void {
+    this.stats = withTalentStats(this.base, this.tk);
+    this.heroHp = Math.min(this.heroHp, this.stats.maxHp);
+    this.hero.rate = this.stats.rate;
+  }
+
+  /** Bonus de talents hors combat (pièces, ingrédients, chance d'objet) : les deux héros. */
+  talentMul(s: Stat): number {
+    return 1 + this.tk.stat(s) + this.duo.talentStat(s);
+  }
+
+  /** Une capacité vient d'être lancée (game/abilities.ts). */
+  talentEvent(ev: 'ability'): void {
+    this.tk.fire(ev);
   }
 
   /** Point d'apparition des pièces (centre de l'ennemi). */
@@ -470,6 +504,8 @@ export class Combat {
       const e = this.makeEnemy(def, this.heroX + 10.5 + i * 1.2 + (role === 'caid' ? 1.6 : 0), z);
       this.enemies.push(e);
     });
+    this.tk.fire('wave');
+    this.duo.talentEvent('wave');
     if (boss) {
       this.bossIntro = true;
       this.sfx?.bossIntro();
@@ -522,7 +558,9 @@ export class Combat {
     }
 
     this.aff.update(dt);
+    this.tk.update(dt);
     this.abilities?.update(dt);
+    if (this.tk.stat('cd')) this.abilities?.hasten(dt * this.tk.stat('cd'));
     this.updateTide(dt);
     this.updateHero(dt);
     this.updateBurns(dt);
@@ -555,6 +593,7 @@ export class Combat {
   }
 
   private updateHero(dt: number): void {
+    this.duo.farm = !this.autoAdvance;
     const hero = this.hero;
     const st = this.stats;
     const targets = this.enemies.filter((e) => e.burrow === 'none');
@@ -615,6 +654,9 @@ export class Combat {
     if (this.bossIntro && target && gap < 7 && !hero.busy) {
       // Avant le caïd : il resserre son bandana. Le seul moment sérieux.
       this.bossIntro = false;
+      // Talents « quand un caïd arrive » : il est à portée de voix.
+      this.tk.fire('boss');
+      this.duo.talentEvent('boss');
       hero.play(this.style.taunt);
       const l = LINES[this.style.tone];
       if (!this.duo.bossTalk(this.family.id)) this.say(pick(l.family ? [...this.family.bossLines, ...l.bossStart] : l.bossStart));
@@ -659,7 +701,7 @@ export class Combat {
       }
       this.sinceUlt = move.ultimate ? 0 : this.sinceUlt + 1;
       const quick = this.talents.has('poignet') && move.tags.includes('rapide') ? T.quickRate : 1;
-      hero.rate = st.rate * (this.heroSlow > 0 ? 0.6 : 1) * this.rageRate * quick * (1 - LINKS.slow * this.aff.links);
+      hero.rate = st.rate * (this.heroSlow > 0 ? 0.6 : 1) * this.rageRate * quick * (1 - LINKS.slow * this.aff.links) * this.tk.buffRate;
       this.launchedAt = this.time;
       this.launch(move);
     }
@@ -1196,7 +1238,7 @@ export class Combat {
       // « Grand plateau » : le dernier impact a son propre multiplicateur.
       const power = move.finalDmg !== undefined && hit === anims - 1 ? move.finalDmg : move.dmg;
       let dmg = this.stats.atk * this.rageDmg * (train ? varietyMul(this.chain.length) : 1) * power * share * (syn?.mult ?? 1) * series * sharp * (this.heroTears > 0 ? 0.8 : 1);
-      dmg *= this.moveMul * this.nickMul(e);
+      dmg *= this.moveMul * this.nickMul(e) * this.tk.buffDmg;
       if (big && move.vsBig) dmg *= 1 + move.vsBig;
       dmg *= 1 + (heavy ? this.stats.heavy ?? 0 : 0) + (quick ? this.stats.quick ?? 0 : 0) + (big ? this.stats.vsBig ?? 0 : 0);
       if (billot) dmg *= T.billotMult;
@@ -1228,6 +1270,7 @@ export class Combat {
         e.broken = T.brokenS;
       }
       if (this.shielded(e) && !billot) dmg *= 0.7;
+      dmg *= this.tk.mul((c) => this.talentCond(c, e, move, !!syn, !!crit));
       // Peut briser un caramel (éclats sur les voisins) ou enflammer le gras.
       dmg *= this.duo.gaspardHit(e.id, move.tags, !!crit);
       if (!this.enemies.includes(e)) continue;
@@ -1294,9 +1337,112 @@ export class Combat {
       }
     }
     if (stunned && t.has('souffle')) this.healHero(T.breathS);
+    if (train && hit === 0) {
+      this.tk.fire('move');
+      for (const tag of ['lourd', 'rapide', 'corps'] as const) if (move.tags.includes(tag)) this.tk.fire(tag);
+      if (syn) this.tk.fire('synergy');
+    }
+    if (critical) this.tk.fire('crit');
+    if (stunned) this.tk.fire('stun');
     if (!last) {
       this.hitStop = Math.max(this.hitStop, killed ? 0.09 : heavy ? 0.06 : 0.04);
       this.stageView.shake((killed ? 0.16 : 0.07) + (critical ? 0.14 : 0));
+    }
+  }
+
+  /** Une condition de bonus de talent est-elle vraie pour ce coup sur cette cible ? */
+  private talentCond(c: Cond, e: Enemy, move: MoveDef, syn: boolean, crit: boolean): boolean {
+    switch (c) {
+      case 'lourd': case 'rapide': case 'corps': return move.tags.includes(c);
+      case 'boss': return e.def.role === 'caid';
+      case 'big': return e.def.role === 'caid' || e.def.role === 'costaud';
+      case 'stunned': return e.stun > 0;
+      case 'low': return e.hp < e.maxHp * 0.3;
+      case 'healthy': return e.hp > e.maxHp * 0.8;
+      case 'synergy': return syn;
+      case 'crit': return crit;
+      case 'hurtHero': return this.hpRatio < 0.5;
+      case 'farm': return !this.autoAdvance;
+      case 'crowd': return this.enemies.length >= 3;
+      case 'sauced': return !!this.duo.mods(e.id)?.sauces.length;
+      case 'duo': return this.duo.active;
+      default: return false;
+    }
+  }
+
+  /** La cible d'un effet de talent : celle de Gaspard, sinon la plus proche. */
+  private talentTarget(): Enemy | null {
+    const list = this.enemies.filter((e) => e.burrow === 'none' && e.x - this.heroX < 8);
+    return list.find((e) => e.id === this.heroTarget) ?? list.sort((a, b) => a.x - b.x)[0] ?? null;
+  }
+
+  /** Effet d'un talent sur le terrain (`tk` le déclenche, un instant après sa cause). */
+  private talentAct(a: WorldAct, rank: number, name: string): void {
+    if (this.ko > 0) return;
+    const atk = this.stats.atk * this.tk.buffDmg;
+    const t = this.talentTarget();
+    const tag = (at: Vector3) => this.fx.number(at, name, 'loot', '#ffd46a');
+    const head = () => new Vector3(this.heroX + 0.3, 2.7, this.heroZ);
+    switch (a.a) {
+      case 'zone': {
+        if (!t) return;
+        this.stageView.shake(0.2);
+        tag(head());
+        for (let i = 0; i < 6; i++) this.pieces.splash('#e8f4f0', new Vector3(this.heroX + 0.6 * i, 1, this.heroZ + (Math.random() - 0.5) * 2), 1, 1.6, 3);
+        // Ce que l'effet fauche ne relance pas d'effet (volée → vaincu → volée…).
+        this.tk.quiet(() => this.damageZone(this.heroX - 0.7, this.heroX + 4, this.heroZ, 2.4, atk * a.x * rank));
+        break;
+      }
+      case 'splash': {
+        if (!t) return;
+        const { x, z } = t;
+        tag(new Vector3(x, 2.3, z));
+        this.pieces.splash('#ffd46a', new Vector3(x, 1, z), -1, 1.8, 10);
+        this.tk.quiet(() => this.damageZone(x - 1.6, x + 1.6, z, 1.4, atk * a.x * rank));
+        break;
+      }
+      case 'stun': {
+        const list = a.all ? this.enemies.filter((e) => e.burrow === 'none') : t ? [t] : [];
+        if (!list.length) return;
+        tag(head());
+        for (const e of list) {
+          e.stun = Math.max(e.stun, a.s * rank * (e.def.role === 'caid' ? 0.4 : 1));
+          this.fx.number(new Vector3(e.x, e.view.centerY() + 0.9, e.z), 'Étourdi', 'miss');
+        }
+        break;
+      }
+      case 'heal':
+      case 'ally':
+        if (this.heroHp >= this.stats.maxHp) return;
+        tag(head());
+        this.healHero(a.s * rank);
+        break;
+      case 'hasten':
+        tag(head());
+        this.abilities?.hasten(a.s * rank);
+        break;
+      case 'block':
+        tag(head());
+        this.duo.block(a.s * rank);
+        break;
+      case 'burn': {
+        const list = this.inZone(this.heroX - 0.7, this.heroX + 5, this.heroZ, 2.6);
+        if (!list.length) return;
+        tag(head());
+        for (const e of list) e.burn = { t: a.s, dps: atk * a.x * rank, tick: 0.5 };
+        break;
+      }
+      case 'break':
+        if (!t) return;
+        tag(new Vector3(t.x, t.view.centerY() + 1.1, t.z));
+        this.breakShell(t, a.n * rank);
+        if (t.def.role === 'caid' || t.def.role === 'costaud') t.broken = T.brokenS;
+        this.sfx?.guard();
+        break;
+      case 'loot':
+        tag(head());
+        this.events.onTalentLoot?.(a.x * rank);
+        break;
     }
   }
 
@@ -1349,6 +1495,8 @@ export class Combat {
     this.enemies.splice(this.enemies.indexOf(e), 1);
     this.lastKillPos.set(e.x, e.view.centerY() + 0.4, e.z);
     this.events.onKill?.(e.def, this.stage);
+    this.tk.fire('kill');
+    this.duo.talentEvent('kill');
     if (boss) {
       this.stageView.shake(0.5);
       this.hitStop = Math.max(this.hitStop, 0.25);
@@ -1490,13 +1638,17 @@ export class Combat {
     if (this.ko > 0) return;
     const leather = !this.talents.has('cuir') ? 1 : 1 - (this.leather > 0 ? T.leatherReduc : T.leatherBase);
     const reduc = Math.min(0.5, (this.stats.reduc ?? 0) + armorReduction(this.stats.armor ?? 0, levelOf(this.stage)));
-    const d = Math.max(1, Math.round(dmg * (1 - reduc) * leather));
+    const d = Math.max(1, Math.round(dmg * (1 - reduc) * leather * this.tk.buffTaken));
     this.heroHp -= d;
     this.sfx?.hurt();
     this.fx.number(new Vector3(this.heroX, 2.1, this.heroZ), `-${fmt(d)}`, 'hurt');
     this.hero.hurtFlash();
     this.stageView.shake(shake);
     if (push) this.heroX -= push;
+    if (this.heroHp > 0) {
+      this.tk.fire('hurt');
+      if (this.hpRatio < 0.35) this.tk.fire('lowhp');
+    }
     if (this.heroHp <= 0 && this.talents.has('videur') && !this.bounced) {
       // Videur : il reste debout et tout le monde est sonné.
       this.bounced = true;

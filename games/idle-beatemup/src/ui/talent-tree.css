@@ -1,0 +1,85 @@
+/* Arbre de talents : il remplit son hôte et se règle sur SA taille, pas sur la fenêtre. */
+.tt-host.w-body { display: flex; flex-direction: column; overflow: hidden; padding: 4px; }
+.tt { container: tt / size; flex: 1 1 0; min-height: 290px; width: 100%; position: relative; display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.3; text-align: left; }
+.tt button, .tt input { font: inherit; color: var(--paper); }
+.tt button { cursor: pointer; }
+.tt-head { display: flex; flex-wrap: wrap; gap: 3px; align-items: stretch; }
+.tt-head > * { min-height: 32px; border: 1px solid rgba(244, 236, 220, 0.25); border-radius: 4px; background: rgba(244, 236, 220, 0.07); }
+.wardrobe .tt .tt-head > * { min-height: 32px; }
+.tt-points { flex: 1 1 100%; padding: 2px 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-points b { font-size: 16px; color: #f0c674; }
+.tt-points small { opacity: 0.75; }
+.tt-search { flex: 1 1 70px; min-width: 0; width: 70px; padding: 0 8px; }
+.tt-btn { padding: 0 8px; font-weight: 800; white-space: nowrap; }
+.tt-acts .tt-btn, .wardrobe .tt .tt-acts .tt-btn { min-height: 38px; border: 1px solid rgba(244, 236, 220, 0.35); border-radius: 6px; background: rgba(244, 236, 220, 0.08); }
+.tt [aria-disabled='true'] { opacity: 0.5; cursor: default; }
+.tt-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.tt-tab { min-height: 30px; border: 0; border-bottom: 4px solid var(--bc); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--bc) 22%, transparent); display: flex; justify-content: center; gap: 6px; align-items: center; min-width: 0; }
+.tt-tab b { text-transform: uppercase; font-size: 11px; }
+.tt-tab small { opacity: 0.8; white-space: nowrap; }
+.tt-main { flex: 1 1 0; min-height: 0; position: relative; display: flex; gap: 4px; }
+.tt-view { flex: 1 1 0; min-width: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; background: rgba(10, 6, 4, 0.45); border-radius: 4px; user-select: none; -webkit-user-select: none; }
+.tt-view:active { cursor: grabbing; }
+.tt-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tt-canvas svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+.tt-canvas line { stroke: rgba(244, 236, 220, 0.18); stroke-width: 2; }
+.tt-canvas line.cross { stroke-dasharray: 3 5; }
+.tt-canvas line.open { stroke: color-mix(in srgb, var(--bc) 75%, #f4ecdc); stroke-dasharray: 6 4; }
+.tt-canvas line.on { stroke: var(--bc); stroke-width: 5; stroke-dasharray: none; }
+.tt-canvas line.way { stroke: #ffd46a; stroke-width: 4; stroke-dasharray: none; }
+.tt-title { position: absolute; top: 4px; font-size: 11px; line-height: 1.2; text-align: center; color: rgba(244, 236, 220, 0.75); }
+.tt-title b { color: var(--bc); text-transform: uppercase; display: block; font-size: 13px; }
+.tt-node, .wardrobe .tt .tt-node { position: absolute; width: 66px; height: 56px; min-height: 0; padding: 2px; border: 2px dashed rgba(244, 236, 220, 0.25); border-radius: 8px; background: #231915; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
+.tt-node span { font-size: 9.5px; line-height: 1.1; font-weight: 700; overflow-wrap: anywhere; hyphens: auto; opacity: 0.55; }
+.tt-node i { font-style: normal; font-size: 9px; opacity: 0.8; }
+.tt-node.libre { border: 2px solid var(--bc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bc) 35%, transparent); }
+.tt-node.libre span, .tt-node.pris span, .tt-node.cher span { opacity: 1; }
+.tt-node.cher { border: 2px solid color-mix(in srgb, var(--bc) 55%, #231915); }
+.tt-node.cher span { opacity: 0.75; }
+.tt-node.pris { border: 2px solid #f4ecdc; background: color-mix(in srgb, var(--bc) 62%, #1d1410); }
+.tt-node.pris.more { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bc) 50%, transparent); }
+.tt-node.pris.full i { color: #ffe9a8; font-weight: 800; }
+.tt-node.exclu { border: 2px dashed #d23a22; }
+.tt-node.exclu span { text-decoration: line-through; }
+.tt-node.major { border-width: 4px; border-radius: 16px; }
+.tt-node.summit { border-color: #ffd46a; border-style: double; border-width: 6px; }
+.tt-node.way { border-color: #ffd46a; }
+.tt-node.sel { outline: 3px solid #fff; outline-offset: 2px; }
+.tt-node.hit { outline: 3px solid #7fe0ff; outline-offset: 2px; }
+.tt-node.dim { opacity: 0.25; }
+.tt-zoom { position: absolute; right: 4px; top: 4px; display: flex; flex-direction: column; gap: 3px; }
+.tt-zoom button, .wardrobe .tt .tt-zoom button { width: 32px; height: 32px; min-height: 32px; border: 1px solid rgba(244, 236, 220, 0.35); border-radius: 6px; background: rgba(29, 20, 16, 0.85); font-size: 17px; font-weight: 800; }
+.tt-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px 8px; border-radius: 8px 8px 4px 4px; background: rgba(29, 20, 16, 0.97); border: 1px solid rgba(244, 236, 220, 0.3); box-shadow: 0 -6px 14px var(--shadow, rgba(0, 0, 0, 0.5)); }
+.tt-sheet[hidden] { display: none; }
+.tt-sheet p { margin: 0 0 4px; }
+.tt-sheet ul { margin: 0 0 6px; padding-left: 16px; }
+.tt-sheet dl { margin: 0 0 6px; }
+.tt-sheet dt { font-weight: 800; display: flex; justify-content: space-between; }
+.tt-sheet dd { margin: 0 0 4px; opacity: 0.75; font-size: 11px; }
+.tt-sheet small { opacity: 0.7; font-weight: 700; margin-right: 4px; }
+.tt-close, .wardrobe .tt .tt-close { float: right; width: 32px; height: 32px; min-height: 32px; margin: -2px -4px 2px 6px; border: 0; border-radius: 6px; background: rgba(244, 236, 220, 0.12); font-size: 18px; }
+.tt-name b { font-size: 14px; color: color-mix(in srgb, var(--bc, #f0c674) 55%, #fff); }
+.tt-name em { font-size: 11px; opacity: 0.7; font-style: normal; }
+.tt-need { font-size: 11px; opacity: 0.85; }
+.tt-need .ok { color: #9fe08a; font-weight: 700; }
+.tt-quip { font-style: italic; opacity: 0.7; font-size: 11px; }
+.tt-acts { display: flex; gap: 4px; position: sticky; bottom: -8px; background: rgb(29, 20, 16); padding: 3px 0; }
+.tt-learn { flex: 1; min-height: 38px; border: 2px solid var(--bc, #f0c674); border-radius: 6px; background: color-mix(in srgb, var(--bc, #f0c674) 28%, transparent); font-weight: 800; }
+div.tt-sheet > .tt-learn { display: block; width: 100%; margin-bottom: 4px; padding: 4px 8px; text-align: left; }
+div.tt-sheet > .tt-learn small { display: block; font-weight: 400; }
+
+/* Hôte bas : la tête tient sur une ligne, moins de décor. */
+@container tt (max-height: 380px) {
+  .tt-tab { min-height: 24px; border-bottom-width: 3px; }
+  .wardrobe .tt .tt-head > *, .tt-head > * { min-height: 28px; }
+  .tt-sheet { max-height: 70%; }
+}
+/* Hôte large : la fiche se range à côté du plan. */
+@container tt (min-width: 560px) {
+  .tt-points { flex: 1 1 200px; }
+  .tt-sheet { position: static; flex: 0 0 240px; max-height: none; box-shadow: none; border-radius: 4px; }
+}
+/* Hôte bas et étroit (tiroir de téléphone) : la fiche à côté du plan aussi, si la largeur suffit. */
+@container tt (min-width: 440px) and (max-height: 380px) {
+  .tt-sheet { position: static; flex: 0 0 210px; max-height: none; box-shadow: none; }
+}

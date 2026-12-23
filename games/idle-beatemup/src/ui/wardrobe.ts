@@ -23,7 +23,11 @@ import { chainDps } from '../game/recommend';
 import { BAR_SKINS, GASPARD_PORTRAIT, HealthBar } from './healthbar';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { BACKDROP } from './wardrobe-decor';
-import { MASTERY_POINTS, TALENT_BY_ID, TALENT_TREES, effectText, removeTalent, talentState, type TalentId } from '../game/talents';
+import { TALENT_BY_ID, TALENT_TREES, effectText, ranksOf, talentState, tkOf, type TalentId } from '../game/talents';
+import { withTalentStats } from '../game/talent-stats';
+import { TalentTree } from './talent-tree';
+import { irisPoints } from '../game/iris-shop';
+import type { IrisTalentId } from '../game/talents-iris';
 import { TONES, TONE_IDS, type Tone } from '../game/lines';
 import type { SaveData } from '../core/save';
 import { ComboEditor, type ComboHooks } from './combos';
@@ -39,7 +43,8 @@ export interface WardrobeHooks {
   engine: Engine;
   save: () => SaveData;
   combos: ComboHooks;
-  gear: GearHooks;
+  /** Équipement du héros choisi au Vestiaire (ui/gear-hooks.ts). */
+  gearFor: (hero: () => 'gaspard' | 'iris') => GearHooks;
   iris: IrisPanelHooks;
   abilities: Abilities;
   /** Applique la configuration (chaîne, équipement, talents, apparence…) et sauvegarde. */
@@ -85,7 +90,7 @@ export class Wardrobe {
   private bars: HealthBar[] = [];
   private barT = 0;
   private backdrop = document.createElement('div');
-  private branch = 0;
+  private tree: TalentTree | null = null;
   private compare: number | null = null;
   /** Bouton en attente d'une seconde pression (écraser, effacer). */
   private armed = '';
@@ -105,7 +110,7 @@ export class Wardrobe {
 
   constructor(private hooks: WardrobeHooks) {
     this.combos = new ComboEditor($('wCombo'), hooks.combos);
-    this.gearPanel = new GearPanel($('wGear'), hooks.gear);
+    this.gearPanel = new GearPanel($('wGear'), hooks.gearFor(() => this.hero));
     this.irisPanel = new IrisPanel($('wIris'), hooks.iris);
     this.iris = new IrisWardrobe(hooks.save, (t) => this.toast(t));
     $('wardrobeClose').addEventListener('click', () => hooks.close());
@@ -187,7 +192,6 @@ export class Wardrobe {
     if (hero === this.hero) return;
     this.markSeen();
     this.hero = hero;
-    if (hero === 'iris' && this.section === 'gear') this.section = 'builds';
     this.armed = '';
     this.compare = null;
     this.iris.reset();
@@ -329,6 +333,7 @@ export class Wardrobe {
 
   /** Gauche / droite quand l'aperçu a le focus. */
   turn(dir: 1 | -1): boolean {
+    if (this.tab === 'talents' && this.tree?.turn(dir === 1 ? -1 : 1)) return true;
     if (document.activeElement !== this.view) return false;
     this.preview?.rotate(dir * 0.4);
     return true;
@@ -368,14 +373,19 @@ export class Wardrobe {
     }
     // On ne reconstruit pas pendant la saisie d'un nom.
     if (document.activeElement instanceof HTMLInputElement && this.body.contains(document.activeElement)) return;
+    this.body.classList.toggle('tt-host', this.tab === 'talents');
+    if (this.tab === 'talents') {
+      this.dropBars();
+      this.sig = '';
+      this.talentTree().mount(this.body);
+      return;
+    }
     const html = isIris
-      ? this.tab === 'talents' ? this.iris.talentsHtml() :
-        this.tab === 'look' ? this.iris.lookHtml(progress, hers, this.shownNew) :
+      ? this.tab === 'look' ? this.iris.lookHtml(progress, hers, this.shownNew) :
         this.tab === 'attitude' ? this.iris.attitudeHtml(progress, hers, this.shownNew) :
         this.section === 'abilities' ? this.irisAbilitiesHtml() :
         this.section === 'stats' ? this.iris.statsHtml() : this.iris.buildsHtml(this.armed)
-      : this.tab === 'talents' ? this.talentsHtml() :
-        this.tab === 'look' ? this.lookHtml(progress, fresh) :
+      : this.tab === 'look' ? this.lookHtml(progress, fresh) :
         this.tab === 'attitude' ? this.attitudeHtml(progress, fresh) :
         this.section === 'abilities' ? this.abilitiesHtml() :
         this.section === 'stats' ? this.statsHtml() : this.buildsHtml();
@@ -410,7 +420,7 @@ export class Wardrobe {
   }
 
   private renderSub(): void {
-    const html = SECTIONS.filter(([id]) => this.hero === 'gaspard' || id !== 'gear').map(([id, label]) => `<button type="button" class="w-chip" data-section="${id}" data-key="s-${id}" aria-pressed="${this.section === id}">${label}</button>`).join('');
+    const html = SECTIONS.map(([id, label]) => `<button type="button" class="w-chip" data-section="${id}" data-key="s-${id}" aria-pressed="${this.section === id}">${label}</button>`).join('');
     if (this.sub.dataset.sig === html) return;
     this.sub.dataset.sig = html;
     const key = (document.activeElement as HTMLElement | null)?.dataset?.key;
@@ -445,7 +455,7 @@ export class Wardrobe {
   }
 
   private talentNames(ids: readonly TalentId[]): string {
-    return ids.map((id) => TALENT_BY_ID[id].name).join(', ') || '<i>aucun</i>';
+    return [...ranksOf(ids)].map(([id, n]) => `${TALENT_BY_ID[id].name}${n > 1 ? ` ${n}` : ''}`).join(', ') || '<i>aucun</i>';
   }
 
   private buildsHtml(): string {
@@ -489,7 +499,7 @@ export class Wardrobe {
     const after = statLines({ levels: s.levels, worn: this.worn(res.equipped), tree: s.tree, cap: s.runBest, grands: s.grands });
     const delta = (d: number) =>
       Math.abs(d) < 0.005 ? '<span class="eq-d">égale</span>' : `<span class="${d > 0 ? 'up-d' : 'down-d'}">${d > 0 ? '▲ +' : '▼ '}${Math.round(d * 100)} %</span>`;
-    const dps = (chain: typeof s.chain, st: typeof cur.stats, ids: readonly TalentId[]) => chainDps(chain, s.mastery, { ...st, talents: new Set(ids) });
+    const dps = (chain: typeof s.chain, st: typeof cur.stats, ids: readonly TalentId[]) => chainDps(chain, s.mastery, { ...withTalentStats(st, tkOf(ids)), talents: ranksOf(ids) });
     const hits = dps(then.chain, other.stats, then.talents) / dps(now.chain, cur.stats, now.talents) - 1;
     return (
       '<div class="w-compare"><table><thead><tr><th></th><th>En cours</th><th>Ce build</th></tr></thead><tbody>' +
@@ -523,7 +533,7 @@ export class Wardrobe {
     out.push('<p class="cp-title">En combat, en plus</p><ul class="w-effects">');
     const taken = this.profile.talents;
     const regen = computeStats(input).stats.regen;
-    for (const id of taken) out.push(`<li><b>${TALENT_BY_ID[id].name}</b> ${effectText(TALENT_BY_ID[id], regen)}</li>`);
+    for (const [id, rank] of ranksOf(taken)) out.push(`<li><b>${TALENT_BY_ID[id].name}</b> ${effectText(TALENT_BY_ID[id], regen, rank)}</li>`);
     out.push(`<li><b>Maîtrise</b> chaque coup gagne des dégâts avec son niveau (détail dans « Chaîne »).</li>`);
     out.push('</ul>');
     return out.join('');
@@ -536,40 +546,27 @@ export class Wardrobe {
     return TALENT_TREES.gaspard.some((b) => b.talents.some((t) => talentState(t.id, taken, free) === 'libre'));
   }
 
-  private talentsHtml(): string {
-    const s = this.hooks.save();
-    const p = pointsOf(s);
-    const taken = this.profile.talents;
-    const branches = TALENT_TREES.gaspard;
-    const b = branches[this.branch];
-    const next = p.next
-      ? `Maîtrise : ${p.levels} niveaux gagnés, prochain point à ${p.next}.`
-      : `Maîtrise : les ${MASTERY_POINTS.length} points sont acquis.`;
-    const out = [
-      `<div class="w-points"><p><b>${p.free}</b> point${p.free > 1 ? 's' : ''} libre${p.free > 1 ? 's' : ''} <small>sur ${p.total} · ${p.fromCaids} des caïds, ${p.fromMastery} de maîtrise</small></p>` +
-        `<button type="button" class="ibtn" data-reset="1" data-key="reset" aria-disabled="${!taken.length}">Tout redistribuer</button></div>`,
-      `<p class="w-hint">Un point à la première victoire sur chaque caïd. ${next} Redistribuer est gratuit.</p>`,
-      '<div class="w-branches">',
-      ...branches.map((x, i) => {
-        const n = x.talents.filter((t) => (taken as string[]).includes(t.id)).length;
-        return `<button type="button" class="w-branch" style="--bc:${x.color}" data-branch="${i}" data-key="br${i}" aria-pressed="${this.branch === i}"><b>${x.name}</b><small>${n} / ${x.talents.length}</small></button>`;
-      }),
-      '</div>',
-      `<p class="w-pitch" style="--bc:${b.color}">${b.pitch}</p><ol class="w-tree" style="--bc:${b.color}">`,
-    ];
-    for (const t of b.talents) {
-      const state = talentState(t.id, taken, p.free);
-      const action =
-        state === 'pris' ? '<span class="w-act">Retirer</span>' :
-        state === 'libre' ? `<span class="w-act go">Apprendre (${t.cost} pt${t.cost > 1 ? 's' : ''})</span>` :
-        `<span class="w-act">${state === 'cher' ? `Il faut ${t.cost} pt${t.cost > 1 ? 's' : ''}` : 'Après le précédent'}</span>`;
-      out.push(
-        `<li><button type="button" class="w-talent ${state}${t.major ? ' major' : ''}" data-talent="${t.id}" data-key="t-${t.id}" aria-pressed="${state === 'pris'}" aria-disabled="${state === 'cher' || state === 'bloque'}">` +
-          `<span class="w-thead"><b>${t.name}</b>${t.major ? '<em>majeur</em>' : ''}</span><span class="w-effect">${effectText(t, computeStats({ levels: s.levels, worn: this.worn(), tree: s.tree, cap: s.runBest, grands: s.grands }).stats.regen)}</span><span class="w-quip">« ${t.quip} »</span>${action}</button></li>`,
-      );
-    }
-    out.push('</ol>');
-    return out.join('');
+  /** L'arbre (ui/talent-tree.ts) lit et écrit la fiche du héros choisi. */
+  private talentTree(): TalentTree {
+    return (this.tree ??= new TalentTree({
+      get: () => {
+        const s = this.hooks.save();
+        const iris = this.hero === 'iris';
+        return {
+          hero: this.hero,
+          taken: iris ? s.heroes.iris.talents : this.profile.talents,
+          points: iris ? irisPoints(s) : pointsOf(s),
+          regen: computeStats({ levels: s.levels, worn: this.worn(), tree: s.tree, cap: s.runBest, grands: s.grands }).stats.regen,
+        };
+      },
+      set: (ids) => {
+        if (this.hero === 'iris') this.hooks.save().heroes.iris.talents = ids as IrisTalentId[];
+        else this.profile.talents = ids as TalentId[];
+        this.apply();
+      },
+      toast: (t) => this.toast(t),
+      blip: () => this.hooks.blip(1.1),
+    }));
   }
 
   // --- Apparence ------------------------------------------------------------------
@@ -797,16 +794,6 @@ export class Wardrobe {
     } else if (d.bcomp !== undefined) {
       const i = Number(d.bcomp);
       this.compare = this.compare === i ? null : i;
-    } else if (d.branch !== undefined) {
-      this.branch = Number(d.branch);
-    } else if (d.talent) {
-      const id = d.talent as TalentId;
-      const state = talentState(id, profile.talents, pointsOf(s).free);
-      if (state === 'pris') profile.talents = removeTalent(id, profile.talents);
-      else if (state === 'libre') profile.talents = [...profile.talents, id];
-      else this.toast(state === 'cher' ? 'Pas assez de points.' : 'Il faut d’abord le talent précédent.');
-    } else if (d.reset) {
-      profile.talents = [];
     } else if (d.cat) {
       this.markSeen();
       if (this.hero === 'iris') this.iris.cat = d.cat as LookCat;

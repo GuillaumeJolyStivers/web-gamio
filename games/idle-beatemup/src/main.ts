@@ -9,7 +9,7 @@ import { Graphics } from './render/graphics';
 import { Hero, type HeroAction } from './render/hero';
 import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, CAIDS_REGION2, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
-import { BARS, grantSauceSheets, irisUnlocked, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { BARS, grantSauceSheets, irisUnlocked, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { duoSetup } from './game/duo';
 import { ARRIVAL } from './content/lines-iris';
 import { SAUCES, gainSauceXp } from './game/sauces';
@@ -22,7 +22,7 @@ import { IRIS_ABILITIES, IRIS_CONDITIONS, decodeIrisAct, type IrisAbilityId, typ
 import { STARTING_SAUCES, uniqueSauceChain } from './game/sauces';
 import { PORTRAIT_GASPARD, PORTRAIT_IRIS } from './ui/iris-icons';
 import { IRIS_BAR_HERO } from './render/iris-portrait';
-import { validTalents } from './game/talents';
+import { mergeHonors, validTalents } from './game/talents';
 import type { IrisTalentId } from './game/talents-iris';
 import { Wardrobe } from './ui/wardrobe';
 import { Audio } from './core/audio';
@@ -43,7 +43,7 @@ import { Coque, Raccourcis, estTel, libre, mesurer, suivreFormat, type Ecran } f
 import './ui/tel.css';
 import './ui/tel-panneaux.css';
 import './ui/tel-ecrans.css';
-import { Shop } from './ui/shop';
+import { Shop, type ShopDef } from './ui/shop';
 import { ComboEditor, type ComboHooks } from './ui/combos';
 import { GearPanel, type GearHooks } from './ui/gear';
 import { StarTree } from './ui/stars';
@@ -57,13 +57,16 @@ import {
 } from './game/versions';
 import { RegionScene, WorldMap, type SceneKind } from './ui/worldmap';
 import type { Rule } from './game/rules';
-import { INVENTORY_SIZE, RARITY, SLOTS, makeItem, rollDrop, sellValue, capItem, cappedLevel, type GearSlot, type Item } from './game/gear';
+import { RARITY, SLOTS, makeItem, rollDrop, sellValue, cappedLevel, type Item } from './game/gear';
+import { computeIris, gearDelta, heroOf, equippedOf, irisKit, irisPower, overflowItem, wornIds, wornOf, type HeroPick } from './game/iris-gear';
+import { gearHooks as makeGearHooks } from './ui/gear-hooks';
+import './ui/iris-gear.css';
 import { ALL_MOVES, DEFAULT_CHAIN, MOVES, STARTING_MOVES, type AttackMove } from './game/moves';
 import { ING_COLOR, ING_NAME, ING_TYPES, emptyLarder, rollIngredients } from './game/ingredients';
 import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
 import { cook, freeLesson, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
 import {
-  COIN_GROWTH, OFFLINE_CAP_S, OFFLINE_EFFICIENCY, UPGRADES, affordable, coinMul, coinsFor, emptyLevels, fmt, type UpgradeId,
+  COIN_GROWTH, OFFLINE_CAP_S, OFFLINE_EFFICIENCY, IRIS_UPGRADES, UPGRADES, affordable, coinMul, coinsFor, emptyIrisLevels, emptyLevels, fmt, type AnyUpgradeId, type IrisUpgradeId, type UpgradeId,
 } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe' | 'map' | 'scene';
@@ -156,13 +159,8 @@ if (params.has('absence')) {
   if (save.killRate <= 0) save.killRate = 0.5;
 }
 // --- Équipement : stats finales et apparence ---
-/** L'objet tel qu'il compte : bonus bridés au niveau atteint après une Grande Tournée. */
-function capped(it: Item): Item {
-  return save.grands ? capItem(it, save.runBest) : it;
-}
-function wornItems(eq: Partial<Record<GearSlot, number>> = save.equipped): Item[] {
-  return SLOTS.map((sl) => save.items.find((i) => i.id === eq[sl])).filter((i): i is Item => !!i).map(capped);
-}
+/** Ce que Gaspard porte, tel que ça compte. */
+const wornItems = (): Item[] => wornOf(save, 'gaspard');
 
 // Créée avant le premier calcul des stats : son habillage vient de la sauvegarde.
 const heroBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!);
@@ -190,25 +188,9 @@ function refreshStats(): void {
   hero.setLook(composeLook(wornItems(), profile.look));
   // [C] Iris : en scène dès que le Pot-au-feu Suprême est vaincu (game/duo.ts).
   enc.best = save.bestStage;
-  enc.setDuo(irisUnlocked(save) ? duoSetup(save.heroes.iris, ruleSlotsOf(save.tree, save.perks)) : null);
+  enc.setDuo(irisUnlocked(save) ? duoSetup(save.heroes.iris, ruleSlotsOf(save.tree, save.perks), irisKit(save)) : null);
   // Debug : ?barre=<id> impose un habillage.
   heroBar.setSkin(params.get('barre') ?? profile.bar);
-}
-
-/** Puissance avec un équipement donné. */
-function powerWith(eq: Partial<Record<GearSlot, number>>): number {
-  return computeStats({ levels: save.levels, worn: wornItems(eq), tree: {}, cap: save.runBest }).power;
-}
-
-function gearDelta(it: Item): number {
-  return powerWith({ ...save.equipped, [it.slot]: it.id }) / powerWith(save.equipped) - 1;
-}
-
-/** Objets du sac qui feraient baisser la puissance, hors objets portés et de build. */
-function worseItems(): Item[] {
-  const worn = new Set(Object.values(save.equipped));
-  const keep = lockedItems(save);
-  return save.items.map(capped).filter((i) => !worn.has(i.id) && !keep.has(i.id) && gearDelta(i) < -0.0001);
 }
 
 // Après une Tournée, un vieil objet ne se revend pas plus cher que le niveau atteint.
@@ -216,7 +198,7 @@ const itemPrice = (it: Item) => sellValue(save.grands ? { ...it, ilvl: cappedLev
 
 function sellItem(id: number): void {
   const it = save.items.find((i) => i.id === id);
-  if (!it || Object.values(save.equipped).includes(id)) return;
+  if (!it || wornIds(save).has(id)) return;
   rememberLooks(save, it);
   save.coins += itemPrice(it);
   save.items = save.items.filter((i) => i.id !== id);
@@ -261,19 +243,31 @@ let rateCoins = 0;
 let rateKills = 0;
 let rateTime = 0;
 let shopTimer = 0;
+/** Panneau (Améliorer, Combos, Équipement) : de quel héros on parle. */
+let comboHero: HeroPick = 'gaspard';
 const shop = new Shop(
   hud.shop,
   () => save.coins,
-  () => save.levels,
-  (id: UpgradeId, n: number, price: number) => {
+  () => (comboHero === 'iris' ? save.heroes.iris.levels : save.levels),
+  (id: AnyUpgradeId, n: number, price: number) => {
     save.coins -= price;
-    save.levels[id] += n;
+    addLevels(id, n);
     refreshStats();
     audio.buy();
     updateCoins();
     persist();
   },
 );
+/** Niveaux achetés, par le joueur ou le commis ; elle commente de temps en temps. */
+function addLevels(id: AnyUpgradeId, n: number): void {
+  const hers = IRIS_UPGRADES.find((u) => u.id === id);
+  if (!hers) {
+    save.levels[id as UpgradeId] += n;
+    return;
+  }
+  save.heroes.iris.levels[id as IrisUpgradeId] += n;
+  if (enc.duo.head && !enc.duo.talking && Math.random() < 0.12) fx.say(pick(hers.lines), () => enc.duo.head ?? enc.duo.position, 2);
+}
 
 // --- Éditeur de combos et onglets du panneau ---
 const comboPanel = $('comboPanel');
@@ -325,60 +319,15 @@ const comboHooks: ComboHooks = {
 const editor = new ComboEditor(comboPanel, comboHooks);
 
 const gearBadge = $('gearBadge');
-const gearHooks: GearHooks = {
-  locked: () => lockedItems(save),
-  cap: () => save.runBest,
-  items: () => save.items.map(capped),
-  equipped: () => save.equipped,
-  delta: gearDelta,
+const gearDeps = {
+  save: () => save,
   price: itemPrice,
-  equip: (id) => {
-    const it = save.items.find((i) => i.id === id);
-    if (!it) return;
-    save.equipped[it.slot] = id;
-    refreshStats();
-    audio.blip(1.3);
-    persist();
-  },
-  sell: (id) => {
-    sellItem(id);
-    audio.blip(0.9);
-    persist();
-  },
-  sellCommons: () => {
-    // Les objets d'un build ne partent jamais en lot.
-    const keep = lockedItems(save);
-    for (const it of [...save.items]) if (it.rarity === 0 && !keep.has(it.id)) sellItem(it.id);
-    audio.blip(0.9);
-    persist();
-  },
-  worse: worseItems,
-  sellMany: (ids) => {
-    // La liste montrée a pu changer entre-temps (objet équipé, build enregistré).
-    const ok = new Set(worseItems().map((i) => i.id));
-    for (const id of ids) if (ok.has(id)) sellItem(id);
-    audio.blip(0.9);
-    persist();
-  },
-  equipBest: () => {
-    // Glouton par emplacement : garde ce qui augmente la puissance globale.
-    for (const sl of SLOTS) {
-      let best = save.equipped[sl];
-      let bestP = powerWith(save.equipped);
-      for (const it of save.items.filter((i) => i.slot === sl)) {
-        const p = powerWith({ ...save.equipped, [sl]: it.id });
-        if (p > bestP * 1.0001) {
-          bestP = p;
-          best = it.id;
-        }
-      }
-      if (best !== undefined) save.equipped[sl] = best;
-    }
-    refreshStats();
-    audio.blip(1.3);
-    persist();
-  },
+  sell: sellItem,
+  changed: () => refreshStats(),
+  persist: () => persist(),
+  blip: (p: number) => audio.blip(p),
 };
+const gearHooks: GearHooks = makeGearHooks(gearDeps, () => comboHero);
 const gearPanel = new GearPanel($('gearPanel'), gearHooks);
 
 /** Ajoute un objet tombé ; inventaire plein : on revend le moins utile. */
@@ -386,24 +335,19 @@ function gainItem(it: Item): void {
   rememberLooks(save, it); // le look reste acquis même si l'objet repart aussitôt
   save.items.push(it);
   // « L'habilleur » (Grande Tournée) : ce qui est meilleur s'enfile tout seul.
-  if (save.perks.includes('habilleur') && gearDelta(it) > 0.001) {
-    save.equipped[it.slot] = it.id;
+  if (save.perks.includes('habilleur') && gearDelta(save, it) > 0.001) {
+    equippedOf(save, heroOf(it))[it.slot] = it.id;
     refreshStats();
   }
-  const worn = new Set(Object.values(save.equipped));
-  const bag = save.items.filter((i) => !worn.has(i.id));
-  if (bag.length > INVENTORY_SIZE) {
-    const keep = lockedItems(save);
-    const worst = bag.filter((i) => !keep.has(i.id)).sort((a, b) => gearDelta(a) - gearDelta(b) || a.rarity - b.rarity)[0];
-    sellItem(worst.id);
-  }
+  const worst = overflowItem(save);
+  if (worst) sellItem(worst.id);
   if (save.items.includes(it)) {
     audio.loot(it.rarity);
     fx.number(enc.lastKillPos.add(new Vector3(0, 1.2, 0)), it.name, 'loot', RARITY[it.rarity].color);
     if (tab !== 'gear') gearBadge.hidden = false;
     if (it.rarity >= 3) toast(`${RARITY[it.rarity].name} : ${it.name}`);
     // Téléphone : un objet meilleur se prend d'une touche (l'objet doit être dans le sac pour être comparé).
-    const mieux = gearDelta(it);
+    const mieux = gearDelta(save, it);
     if (mieux > 0.005 && !save.perks.includes('habilleur') && guide.unlocked('equipement'))
       raccourcis.proposer(it.id, it.name, `▲ +${Math.max(1, Math.round(mieux * 100))} %`);
   }
@@ -421,8 +365,8 @@ function setTab(t: 'up' | 'combo' | 'gear'): void {
   for (const p of hud.shop.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== t;
   hud.shop.classList.toggle('tab-combo', t === 'combo');
   hud.shop.classList.toggle('tab-gear', t === 'gear');
+  syncHeroPick();
   if (t === 'combo') {
-    syncHeroPick();
     if (comboHero === 'iris') irisPanel.refresh(true);
     editor.refresh(true);
     comboBadge.hidden = true;
@@ -594,8 +538,8 @@ enc.events = {
       // [C] Fiches de sauce des caïds de l'izakaya.
       for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
     }
-    const gain = coinsFor(def.role, level, save.levels) * gearCoinMul;
-    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance);
+    const gain = coinsFor(def.role, level, save.levels) * gearCoinMul * enc.talentMul('coins');
+    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance * enc.talentMul('item'), irisUnlocked(save));
     if (drop) {
       save.nextItemId++;
       gainItem(drop);
@@ -606,7 +550,7 @@ enc.events = {
     rateCoins += gain;
     rateKills++;
     // Ingrédients lâchés, par type (recettes-coups), et fiches-recettes.
-    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul * loot.ingredients).forEach(([t, got], i) => {
+    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul * loot.ingredients * enc.talentMul('ing')).forEach(([t, got], i) => {
       save.ingredients[t] += got;
       fx.number(enc.lastKillPos.add(new Vector3(0, 0.8 + i * 0.35, 0)), `+${got} ${ING_NAME[t]}`, 'loot', ING_COLOR[t]);
     });
@@ -628,6 +572,17 @@ enc.events = {
       updateCoins();
       bumpPurse();
       audio.coin();
+    });
+  },
+  // Pourboire d'un talent : les pièces de quelques sbires.
+  onTalentLoot: (mobs) => {
+    const gain = coinsFor('sbire', levelOf(enc.stage), save.levels) * gearCoinMul * enc.talentMul('coins') * mobs;
+    save.coins += gain;
+    save.totalCoins += gain;
+    rateCoins += gain;
+    fx.coins(enc.lastKillPos, 2, hud.purse, () => {
+      updateCoins();
+      bumpPurse();
     });
   },
   onAutoAdvance: (on) => {
@@ -875,6 +830,7 @@ function doPrestige(): void {
   save.prestiges++;
   save.coins = 0;
   save.levels = { affutage: 0, endurance: 0, cadence: 0, oeil: 0, recup: 0, pourboire: 0 };
+  save.heroes.iris.levels = emptyIrisLevels();
   save.stage = restartStage(save.tree, save.won);
   save.runBest = levelOf(save.stage);
   save.autoAdvance = true;
@@ -1092,9 +1048,10 @@ const irisHooks: IrisPanelHooks = {
 const irisPanelEl = $('irisPanel');
 const irisPanel = new IrisPanel(irisPanelEl, irisHooks);
 
-/** Combos : de quel héros on parle. */
-let comboHero: 'gaspard' | 'iris' = 'gaspard';
 const heroPick = $('heroPick');
+// Le même sélecteur sert aux trois onglets : il se range au-dessus d'eux.
+hud.shop.querySelector('.shop-list')!.before(heroPick);
+heroPick.setAttribute('aria-label', 'De quel héros');
 heroPick.innerHTML =
   `<button type="button" data-pick="gaspard">${PORTRAIT_GASPARD}Gaspard</button>` +
   `<button type="button" data-pick="iris">${PORTRAIT_IRIS}Iris</button>`;
@@ -1102,6 +1059,7 @@ function syncHeroPick(): void {
   const open = irisUnlocked(save);
   if (!open) comboHero = 'gaspard';
   heroPick.hidden = !open;
+  shop.use(comboHero === 'iris' ? IRIS_UPGRADES : UPGRADES);
   comboPanel.hidden = comboHero !== 'gaspard';
   irisPanelEl.hidden = comboHero !== 'iris';
   for (const b of heroPick.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.pick === comboHero));
@@ -1114,6 +1072,8 @@ heroPick.addEventListener('click', (e) => {
   syncHeroPick();
   if (who === 'iris') irisPanel.refresh(true);
   else editor.refresh(true);
+  shop.refresh();
+  if (tab === 'gear') gearPanel.refresh(true);
 });
 
 let irisBar: HealthBar | null = null;
@@ -1179,7 +1139,7 @@ const wardrobe = new Wardrobe({
   iris: irisHooks,
   save: () => save,
   combos: comboHooks,
-  gear: gearHooks,
+  gearFor: (hero) => makeGearHooks(gearDeps, hero),
   abilities,
   changed: () => {
     enc.setChain(save.chain);
@@ -1300,39 +1260,45 @@ document.querySelector('#hud .heropanel')!.addEventListener('click', (e) => {
 });
 
 /** Achat éclair : le meilleur gain de puissance par pièce, à la quantité choisie (×1, ×10, max). */
-let eclair = -1;
+let eclair: AnyUpgradeId | null = null;
 const raccourcis = new Raccourcis(
   () => {
-    if (eclair >= 0 && state === 'play') shop.buyIndex(eclair);
+    if (eclair && state === 'play') shop.buyId(eclair, UPGRADES.some((u) => u.id === eclair) ? UPGRADES : IRIS_UPGRADES);
     syncRaccourcis();
   },
   (id) => gearHooks.equip(id),
 );
 function syncRaccourcis(): void {
   if (!estTel()) return;
-  eclair = -1;
+  eclair = null;
   let choix: { nom: string; prix: string } | null = null;
   if (guide.unlocked('boutique')) {
     const calcul = { worn: wornItems(), tree: save.tree, cap: save.runBest, grands: save.grands };
     const avant = computeStats({ levels: save.levels, ...calcul }).power;
     let meilleur = -1;
-    UPGRADES.forEach((u, i) => {
-      const lvl = save.levels[u.id];
-      const voulu = shop.mode === 'max' ? Infinity : shop.mode;
-      const { n, price } = affordable(u.id, lvl, save.coins, voulu);
+    const peser = (u: ShopDef, lvl: number, gain: (n: number) => number): void => {
+      const { n, price } = affordable(u.id, lvl, save.coins, shop.mode === 'max' ? Infinity : shop.mode);
       // Comme la boutique : ×10, c'est dix ou rien (sauf au plafond).
       if (n <= 0 || (shop.mode !== 'max' && n < Math.min(shop.mode, u.max === undefined ? Infinity : u.max - lvl))) return;
-      const apres = computeStats({ levels: { ...save.levels, [u.id]: lvl + n }, ...calcul }).power;
-      const rendement = (apres / avant - 1) / Math.max(1, price);
+      const rendement = gain(n) / Math.max(1, price);
       if (rendement > meilleur) {
         meilleur = rendement;
-        eclair = i;
+        eclair = u.id;
         choix = { nom: `${u.name}${n > 1 ? ` ×${n}` : ''}`, prix: fmt(price) };
       }
-    });
+    };
+    for (const u of UPGRADES)
+      peser(u, save.levels[u.id], (n) => computeStats({ levels: { ...save.levels, [u.id]: save.levels[u.id] + n }, ...calcul }).power / avant - 1);
+    if (irisUnlocked(save)) {
+      const iris = save.heroes.iris;
+      const elle = irisPower(computeIris(save));
+      // Elle pèse un peu moins que lui dans la balance : c'est lui qui tient la ligne.
+      for (const u of IRIS_UPGRADES)
+        peser(u, iris.levels[u.id], (n) => 0.6 * (irisPower(computeIris({ ...save, heroes: { ...save.heroes, iris: { ...iris, levels: { ...iris.levels, [u.id]: iris.levels[u.id] + n } } } })) / elle - 1));
+    }
   }
   raccourcis.achat(choix);
-  raccourcis.trier((id) => save.items.some((i) => i.id === id) && !Object.values(save.equipped).includes(id));
+  raccourcis.trier((id) => save.items.some((i) => i.id === id) && !wornIds(save).has(id));
 }
 const badgeOn = (id: string) => !$(id).hidden;
 function syncCoque(): void {
@@ -1725,10 +1691,13 @@ function doGrandTour(perk: PerkId | null): void {
     save.slots = 3;
     save.rules = save.rules.map((r) => (r && (r.act.kind !== 'move' || STARTING_MOVES.includes(r.act.move)) ? r : null));
   }
-  // « Le casier » : le couteau porté, et lui seul.
+  // « Le casier » : le couteau porté, et les pistolets d'Iris.
   const knife = has('casier') ? save.equipped.couteau : undefined;
-  save.items = save.items.filter((i) => i.id === knife);
+  const guns = has('casier') ? save.heroes.iris.equipped.pistolets : undefined;
+  save.items = save.items.filter((i) => i.id === knife || i.id === guns);
   save.equipped = knife === undefined ? {} : { couteau: knife };
+  save.heroes.iris.equipped = guns === undefined ? {} : { pistolets: guns };
+  save.heroes.iris.levels = emptyIrisLevels();
   save.won = [];
   const iris = save.heroes.iris;
   iris.talents = validTalents<IrisTalentId>(iris.talents, irisPoints(save).total, 'iris');
@@ -1736,6 +1705,7 @@ function doGrandTour(perk: PerkId | null): void {
     iris.slots = 3;
     iris.chain = uniqueSauceChain(iris.chain, iris.sauces, 3);
   }
+  save.honors = mergeHonors(save.honors, save.cleared);
   save.cleared = [];
   newVersion = false;
   save.coins = 0;
@@ -1783,14 +1753,17 @@ const regionScene = new RegionScene(endScene);
 /** « Le commis » : achète l'amélioration la moins chère, sans vider la caisse (les emplacements se paient). */
 function commis(): void {
   if (!save.perks.includes('commis') || !save.commisOn) return;
-  let best: { id: UpgradeId; price: number } | null = null;
-  for (const u of UPGRADES) {
-    const { n, price } = affordable(u.id, save.levels[u.id], save.coins * 0.25, 1);
-    if (n && (!best || price < best.price)) best = { id: u.id, price };
+  let best: { id: AnyUpgradeId; price: number } | null = null;
+  const all: [AnyUpgradeId, number][] = UPGRADES.map((u) => [u.id, save.levels[u.id]]);
+  // Iris là : le commis fait aussi ses courses.
+  if (irisUnlocked(save)) all.push(...IRIS_UPGRADES.map((u): [AnyUpgradeId, number] => [u.id, save.heroes.iris.levels[u.id]]));
+  for (const [id, lvl] of all) {
+    const { n, price } = affordable(id, lvl, save.coins * 0.25, 1);
+    if (n && (!best || price < best.price)) best = { id, price };
   }
   if (!best) return;
   save.coins -= best.price;
-  save.levels[best.id]++;
+  addLevels(best.id, 1);
   refreshStats();
   updateCoins();
 }

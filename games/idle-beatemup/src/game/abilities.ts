@@ -263,6 +263,7 @@ export class Abilities {
     }
     this.cd[id] = a.cooldown;
     this.left[id] = a.duration;
+    enc.talentEvent('ability');
     this.host.banner(a.name);
     // Une réplique de temps en temps, pas à chaque fois.
     if (this.quipT <= 0 && id !== 'service' && Math.random() < 0.6) {
