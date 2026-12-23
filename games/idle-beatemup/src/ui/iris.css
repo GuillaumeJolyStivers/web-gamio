@@ -168,3 +168,8 @@
   .hud .abilities.iris:not([hidden]) { transform: translateX(calc(-50% - 27px)); }
   .ir-intro { bottom: 170px; }
 }
+/* Très petit téléphone, tiroir ouvert : les barres prennent la place des boutons de gauche,
+   qui reviennent dès qu'on le referme. */
+@media (max-width: 360px) and (orientation: portrait) {
+  .hud.duo:has(.shop.open) .left-col .chip { display: none; }
+}

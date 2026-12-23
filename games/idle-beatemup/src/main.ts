@@ -511,14 +511,19 @@ let irisIntro: IrisIntro | null = null;
 let arrivalT = 0;
 function checkArrival(dt: number): void {
   if (!irisUnlocked(save) || save.heroes.iris.met) return;
-  // Quelques secondes après la victoire (ou le chargement), hors menus et scènes.
-  if ((arrivalT += dt) < 3) return;
-  save.heroes.iris.met = true;
+  if (irisIntro?.playing) return;
+  // Quelques secondes de jeu après la scène du bistrot et la carte (ou le chargement).
+  if (pendingScene) arrivalT = 0;
+  if (pendingScene || (arrivalT += dt) < 3) return;
+  arrivalT = 0;
   irisIntro ??= new IrisIntro(document.body);
-  irisIntro.play(ARRIVAL);
+  // Notée comme vue une fois finie ou passée : interrompue (Pause, rechargement), elle revient.
+  irisIntro.play(ARRIVAL, () => {
+    save.heroes.iris.met = true;
+    persist();
+  });
   enc.duo.enter();
   enc.duo.quiet(ARRIVAL.length * 2.6);
-  persist();
 }
 
 enc.events = {
@@ -757,7 +762,7 @@ function setState(next: State): void {
   ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars' || next === 'wardrobe' || next === 'map' || next === 'scene';
   if (next !== 'map') worldMap.close();
   if (next !== 'scene') regionScene.close();
-  if (next === 'title') irisIntro?.stop();
+  if (next !== 'play') irisIntro?.cancel();
   document.body.classList.toggle('in-wardrobe', next === 'wardrobe');
   if (next !== 'wardrobe' && wardrobe.isOpen) {
     wardrobe.close();

@@ -53,9 +53,14 @@ export class IrisIntro {
     done?.();
   }
 
-  dispose(): void {
+  /** Coupe le dialogue sans le compter comme vu. */
+  cancel(): void {
     this.done = null;
     this.stop();
+  }
+
+  dispose(): void {
+    this.cancel();
     this.el.remove();
   }
 
