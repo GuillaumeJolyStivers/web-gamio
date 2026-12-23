@@ -157,7 +157,10 @@ const DEFS: Record<AttackMove, Def> = { ...BISTROT, ...SABRE_DEFS };
 export const ULT_GAP = 5;
 /** Bonus de dégâts par emplacement de chaîne rempli au-delà du troisième. */
 export const VARIETY_BONUS = 0.05;
-export const varietyMul = (length: number): number => 1 + VARIETY_BONUS * Math.max(0, length - 3);
+export const varietyMul = (length: number): number =>
+  1 + VARIETY_BONUS * Math.min(3, Math.max(0, length - 3)) + VARIETY_LONG * Math.max(0, length - 6);
+/** Au-delà du sixième coup, chaque coup compte davantage : une longue chaîne dilue les meilleurs. */
+export const VARIETY_LONG = 0.12;
 
 export const MOVES = Object.fromEntries(
   Object.entries(DEFS).map(([id, d]) => [id, { hits: 1, dash: 0, ...d, id: id as AttackMove }]),
@@ -203,9 +206,9 @@ export function synergyFor(prev: AttackMove | null, next: AttackMove): Synergy |
 export const STARTING_MOVES: AttackMove[] = ['taille', 'eclair', 'pied'];
 export const DEFAULT_CHAIN: AttackMove[] = ['pied', 'taille', 'eclair'];
 
-/** Emplacements de chaîne : 3 au départ, jusqu'à 6. Prix en pièces du 4e, 5e, 6e. */
-export const MAX_SLOTS = 6;
-export const SLOT_COSTS = [400, 12000, 400000];
+/** Emplacements de chaîne : 3 au départ, jusqu'à 10. Prix en pièces du 4e au 10e. */
+export const MAX_SLOTS = 10;
+export const SLOT_COSTS = [400, 12_000, 400_000, 5e6, 40e6, 200e6, 600e6];
 
 export interface Recipe {
   move: AttackMove;

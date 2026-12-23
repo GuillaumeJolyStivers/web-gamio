@@ -76,6 +76,11 @@ export function rollIngredients(id: string, role: Role, mul: number): [IngType, 
     if (m > 0) out.push([second, m]);
   }
   if (role === 'caid') out.push(['epice', roll(1.5 * mul)]);
+  // Le farm évite les caïds : les costauds lâchent parfois une épice, environ une tous les deux tours.
+  if (role === 'costaud') {
+    const e = roll(0.12 * mul);
+    if (e > 0) out.push(['epice', e]);
+  }
   return out;
 }
 

@@ -123,9 +123,8 @@ d'un boss.
 ## Contenu de la région 1 (étape 8)
 
 - **13 stages par cycle** : les 12 familles d'ENNEMIS.md (stages « 1-1 » à « 3-4 »), puis
-  « La Passe » (ennemis de toutes les familles et le Pot-au-feu Suprême). Au-delà, la
-  région boucle (« 1-1 ·2 », « 1-1 ·3 »…) avec la difficulté qui continue de monter, en
-  attendant la région 2.
+  « La Passe » (ennemis de toutes les familles et le Pot-au-feu Suprême). Ensuite vient
+  l'izakaya, puis les versions (« Versions des restaurants »).
 - **Fabrique d'ennemis** (`src/content/kit.ts`) : chaque ennemi est une fiche de données
   (forme du corps, couleurs, visage, accessoires de voyou : chapeau, casquette à
   l'envers, chaîne en or, béret, bandana…) ; le squelette dépend du rôle.
@@ -230,7 +229,7 @@ Calcul : (base + améliorations + statistiques) × (1 + bonus).
 
 ## Éditeur de combos (étape 5, revu en V1.1)
 
-- **Chaîne** : 3 emplacements au départ, puis 4e, 5e, 6e à 400, 12K et 400K pièces.
+- **Chaîne** : 3 emplacements au départ, puis 4e au 10e à 400, 12K, 400K, 5M, 40M, 200M et 600M pièces.
   Gaspard la joue en boucle ; l'éditeur affiche la synergie entre chaque paire de coups,
   y compris le retour au début. **Un seul exemplaire de chaque coup** (poser un coup déjà
   présent échange les deux emplacements).
@@ -573,8 +572,8 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
   cloches « Bientôt ». Ouverte depuis le HUD, la Pause, le titre ou la touche T ; le combat
   continue dessous. Une région est **libérée** quand le boss de sa Passe fait partie des caïds
   vaincus depuis la dernière Tournée (`won`). « Aller jouer » : la région en cours se reprend
-  sur place ; une région libérée à son premier stage ; sinon au front (`runBest`) ou au premier
-  caïd pas encore vaincu. Le front ne bouge pas en voyageant.
+  sur place ; sinon à la première étape pas encore libérée de la version choisie (au début si
+  elle est finie). Le front ne bouge pas en voyageant.
 - **Passage** : scène courte et sautable après le Pot-au-feu (départ pour l'izakaya), version
   festive quand les deux cuisines sont libres. Elle s'efface seule (12 s), puis la carte (9 s).
 - **Prestige normal** inchangé. « Départ rapide » ne saute jamais un bistrot pas encore
@@ -602,8 +601,7 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
   avec le commis, 0,6 h avec commis et habilleur ; bloqué au stage 3 sans eux).
 - **Sauvegarde v5** : `won`, `grands`, `perks` (toques disponibles = `grands − perks`).
   Migration v1 à v4 : `won` = caïds du bistrot déduits du meilleur stage ; l'izakaya reste à
-  libérer ; le stage en cours est conservé. Au-delà du stage 26, les deux régions recommencent
-  en plus difficile.
+  libérer ; le stage en cours est conservé.
 
 ### Iris « Ravigote », la saucière (V3)
 
@@ -662,10 +660,9 @@ rééquilibrage, puisque deux héros frappent en même temps.
 
 ### V2 : l'izakaya branchée (stages et mécaniques)
 
-- **Régions** (`game/waves.ts`) : 13 stages chacune. 1 à 13 le bistrot, 14 à 26 l'izakaya.
-  Ensuite on refait le tour des deux régions (27 à 52, libellés « ·2 »), en plus difficile :
-  PV et dégâts continuent simplement de monter avec le stage. Une ancienne partie au-delà du
-  stage 13 garde son numéro de stage et continue à l'izakaya.
+- **Régions** (`game/waves.ts`) : 13 stages chacune, aux niveaux 1 à 13 (bistrot) et 14 à 26
+  (izakaya) en V1. Au-delà, chaque restaurant se rejoue en versions (voir « Versions des
+  restaurants »).
 - **Mécaniques** (`game/mecaniques.ts`, fiche dans ENNEMIS.md) : marée, carapaces, encre,
   nouilles ; caïds à phases `shell`, `ink`, `tangle`, `tide` ; condition « la marée arrive »
   (avec un coup à charge, Gaspard attend la vague pour la surfer).
@@ -691,6 +688,72 @@ rééquilibrage, puisque deux héros frappent en même temps.
 - **Tour 2** : reprise adoucie (PV et dégâts ×0,75 au stage 27, puis ×1,33 et ×1,25 par stage),
   plus le renfort ci-dessus. Une carte de Gaspard signale une fois que c'est le bon moment pour
   fermer ou partir en Tournée.
+
+### Versions des restaurants (V2, V3…)
+
+Demande de l'utilisateur : refaire les restaurants avec une difficulté en plus, depuis la
+carte, pour des bonus et de l'argent en proportion. Ce n'est pas un reset.
+
+- **Chaque restaurant a ses versions, indépendantes.** Finir une version ouvre la suivante de
+  ce restaurant ; finir le bistrot V1 ouvre aussi l'izakaya V1. On peut rejouer une version
+  finie. La **Fermeture** garde les versions ; la **Grande Tournée** les efface (comme la
+  libération des régions) et le dit dans « Tu perds ».
+- **Stage et niveau** (`game/versions.ts`). Le *stage* est un lieu (restaurant, version,
+  étape : bistrot V2 1-1 = 1001, izakaya V3 Passe = 2026). Le *niveau* mesure la difficulté et
+  la récompense : PV, dégâts, pièces, niveau des objets, record et étoiles. Une version vaut
+  13 niveaux : bistrot V2 = niveaux 14-26 (comme l'izakaya V1), bistrot V3 et izakaya V2 =
+  27-39. À l'écran : `1-1 · V2`, `Izakaya 3-4 · V3` ; un record s'écrit « niveau N ».
+- **Bonus de version**, en plus du niveau : ingrédients ×(1 + 0,5 par version après la V1),
+  chance d'objet ×(1 + 0,25 par version après la V1).
+- **Avancée automatique** : après la Passe d'une V1, le restaurant suivant s'il n'est pas
+  libéré, sinon la version suivante. Un repli ne sort jamais du restaurant ni de la version ;
+  à la première étape, on farme sur place.
+- **Choisir son étape** : sur la carte, toute étape libérée (et la première qui reste) se
+  choisit. Une étape libérée se farme (« ⟳ Farmer » : vagues 1 à 9 en boucle, sans caïd) ;
+  « ▶ Avancer » repart vers les suivantes. Le rythme hors ligne est ramené au niveau de
+  l'étape choisie puis remesuré.
+- **Pas d'étoiles gratuites** : voyager ne fait monter ni `runBest` ni le record, seul un
+  stage battu compte.
+- **Sauvegarde** : champ `cleared[région][version - 1]` (0 à 13). Sans ce champ (ancienne
+  partie, quel que soit son numéro), l'ancien stage devient un lieu de même niveau et les
+  versions de niveau inférieur sont ouvertes. Une partie d'avant la V2, jamais passée à
+  l'izakaya, reste au bistrot. `cleared[région][0] = 13` et le boss de la région dans `won`
+  vont toujours ensemble : en cas de désaccord, la progression la plus avancée l'emporte.
+- **Équilibrage** : le bistrot V2 et au-delà n'offre aucune fiche au sabre, son renfort de PV
+  est donc à part (`sabreMul(niveau, 0)` : ×1 jusqu'au niveau 14, ×0,95 au 22, ×0,75 au 26,
+  ×1,5 à partir du 27). L'izakaya garde sa rampe. Le renfort « à deux » (`duoHpMul`) est le
+  même dans les deux restaurants.
+- **Simulation à deux** (vrai code de combat sans rendu, Iris et ses sauces comprises, chaîne
+  jusqu'à 10 coups, joueur automatique, trois graines par profil ; un joueur humain sera un
+  peu plus lent). Durées pour 13 stages, puis stage et caïd médians :
+
+| Parcours | Joueur actif | Joueur moyen |
+|---|---|---|
+| Bistrot V1 (1-13, Gaspard seul) | 28 à 31 min · 2 min · 15 s | 26 à 29 min · 2 min · 14 s |
+| Izakaya V1 (14-26) | 49 à 65 min · 4,5 min · 41 s | 41 à 65 min · 4 min · 35 s |
+| Bistrot V2 (14-26) | 43 à 61 min · 4 min · 35 s | 42 à 48 min · 3,5 min · 30 s |
+| Bistrot V3 après l'izakaya V1 (27-39) | 51 à 66 min · 4 min · 45 s | 72 à 83 min · 5,5 min · 57 s |
+| Izakaya V2 (27-39) | 1 h 45 à 2 h 05 · 9 min · 94 s | 1 h 15 à 1 h 55 · 6,5 min · 72 s |
+| Bistrot V3 sans être passé à l'izakaya | 68 à 97 min · 6,5 min · 63 s | 73 à 118 min · 7,5 min · 72 s |
+
+  Toutes les parties franchissent la Passe V3 (boss en 1 à 3 min 30) et la Passe de l'izakaya
+  V2 ; une Fermeture n'a servi que sur les parcours longs (bistrot V3 sans izakaya surtout).
+- **Étoiles** : `runBest` monte d'un niveau par victoire. Après une Fermeture, sauter en V3
+  rapporte moins vite que rejouer depuis le début (87 étoiles en 63 à 70 min, contre 49 à
+  52 min) : pas de boucle rentable.
+
+### Prochaine version : refonte complète de l'interface téléphone
+
+Demande de l'utilisateur : revoir **entièrement** l'interface sur téléphone, pas la
+retoucher. À partir de maquettes validées avant de coder. Constats de départ :
+
+- trop d'éléments superposés au combat (ticket, pièces, cinq boutons, capacités, deux
+  barres de vie, onglets) : la mêlée n'occupe qu'une petite part de l'écran ;
+- portrait et paysage à penser séparément, avec des commandes à portée de pouce ;
+- panneaux (Améliorer, Combos, Équipement), Carte, Vestiaire et Pause à revoir comme un
+  seul ensemble, avec une navigation unique ;
+- deux héros dès l'izakaya : barres et capacités doivent rester lisibles ;
+- cibles d'au moins 40 px, encoches respectées, l'ordinateur ne change pas.
 
 ## Après la V1
 
@@ -742,3 +805,21 @@ en blague pour ne pas avoir à la subir. Humour sec, jamais méchant envers le j
 **Ultime : « Service ! »**. Un tourbillon de lame découpe tout l'écran en julienne, puis il
 plante le couteau au sol. Ralenti et tremblement de caméra. C'est la capacité débloquée au
 premier caïd ; sa version de chaîne, débloquée tard, s'appelle « Coup de grâce du chef ».
+
+## Options graphiques (menu Pause, volet « Graphismes »)
+
+- **Préréglages** : Auto (par défaut, s'adapte au rythme d'images), Basse, Moyenne, Haute,
+  Ultra (jamais choisi tout seul). Toucher un réglage fin passe en « Personnalisé ».
+  Auto, Basse, Moyenne et Haute sont rendus comme avant, sans passe supplémentaire.
+- **Code** : `render/graphics-reglages.ts` (types, validation, stockage), `render/graphics.ts`
+  (préréglages, application, limite d'images), `render/graphics-chaine.ts` et
+  `graphics-shaders.ts` (tampon MSAA, FXAA, netteté, halo, couleurs), `render/graphics-ombres.ts`
+  (carte d'ombres portées, sol plan), `ui/graphics-panel.ts`, `ui/fps.ts`.
+- **Anticrénelage** : la chaîne n'existe que si un réglage l'exige ; sinon on dessine
+  directement dans le canevas. Les caméras de toutes les scènes (dont l'aperçu du Vestiaire)
+  visent le tampon ; l'alpha est conservé (le décor du Vestiaire est derrière le canevas).
+- **Stockage** : clé `web-gamio:idle-beatemup:gfx`, `{mode, step, reglages?, confort}` ;
+  l'ancien format `{mode, step}` se lit tel quel.
+- **Écartés** : FXAA ajouté au MSAA (aucun gain visible, image un peu plus floue) ;
+  filtrage anisotrope ×16 (indiscernable du ×8) ; flou de mouvement, profondeur de champ,
+  occlusion ambiante (sans intérêt dans ce style, l'ombre des creux est déjà peinte).

@@ -2,19 +2,12 @@
 // rythme d'images réel. Le coût du rendu vient du nombre de pixels : on joue
 // donc surtout sur le ratio de pixels (2 → 1,5 → 1 → 0,75).
 
-export type QualityMode = 'auto' | 'haute' | 'moyenne' | 'basse';
+import { KEY_GFX, lire, type QualityMode } from './graphics-reglages';
 
-export const QUALITY_MODES: { id: QualityMode; label: string }[] = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'haute', label: 'Haute' },
-  { id: 'moyenne', label: 'Moyenne' },
-  { id: 'basse', label: 'Basse' },
-];
-
-const KEY = 'web-gamio:idle-beatemup:gfx';
+export type { QualityMode };
 /** Paliers du mode automatique (ratio de pixels maximal). */
 const STEPS = [2, 1.5, 1, 0.75];
-const FIXED: Record<Exclude<QualityMode, 'auto' | 'moyenne'>, number> = { haute: 2, basse: 0.75 };
+const FIXED = { haute: 2, basse: 0.75 };
 
 /** Sous ce rythme on baisse d'un palier ; au-dessus du second, on remonte. */
 const SLOW_FPS = 40;
@@ -26,7 +19,9 @@ const FAST_WINDOWS = 5;
 export class Quality {
   mode: QualityMode = 'auto';
   /** Palier courant du mode automatique. */
-  private step = 0;
+  protected step = 0;
+  /** Rythme visé : 60, ou la limite d'images choisie (l'Auto ne la prend pas pour une lenteur). */
+  protected cible = 60;
   private warm = WARMUP_S;
   private time = 0;
   private frames = 0;
@@ -40,13 +35,9 @@ export class Quality {
   private onChange: () => void = () => {};
 
   constructor() {
-    try {
-      const d = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { mode?: string; step?: number };
-      if (QUALITY_MODES.some((m) => m.id === d.mode)) this.mode = d.mode as QualityMode;
-      if (Number.isInteger(d.step)) this.step = Math.min(STEPS.length - 1, Math.max(0, d.step!));
-    } catch {
-      // Stockage indisponible ou abîmé : réglage par défaut.
-    }
+    const d = lire();
+    this.mode = d.mode;
+    this.step = d.step;
   }
 
   listen(cb: () => void): void {
@@ -58,7 +49,8 @@ export class Quality {
     const dpr = window.devicePixelRatio || 1;
     // Moyenne : un cran sous l'écran, quel qu'il soit.
     if (this.mode === 'moyenne') return Math.min(dpr * 0.85, 1.25);
-    return Math.min(dpr, this.mode === 'auto' ? STEPS[this.step] : FIXED[this.mode]);
+    // « Ultra » et « Personnalisé » sont calculés par render/graphics.ts.
+    return Math.min(dpr, this.mode === 'auto' ? STEPS[this.step] : this.mode === 'basse' ? FIXED.basse : FIXED.haute);
   }
 
   /** Dernier palier : on coupe aussi contre-jour, brouillard et anisotropie. */
@@ -112,18 +104,20 @@ export class Quality {
       this.capped = true;
       return;
     }
-    if (fps < SLOW_FPS) {
+    const slow = Math.min(SLOW_FPS, (this.cible * 2) / 3);
+    const quick = Math.min(FAST_FPS, this.cible * 0.93);
+    if (fps < slow) {
       this.fast = 0;
       // Palier suivant qui change vraiment quelque chose sur cet écran.
       const dpr = window.devicePixelRatio || 1;
       let next = this.step + 1;
       while (next < STEPS.length - 1 && Math.min(dpr, STEPS[next]) >= this.ratio) next++;
       if (next >= STEPS.length) return;
-      if (fps < SLOW_FPS / 2 && next < STEPS.length - 1) next++;
+      if (fps < slow / 2 && next < STEPS.length - 1) next++;
       this.trial = { from: this.step, fps };
       this.ceiling = Math.max(this.ceiling, this.step + 1);
       this.go(next);
-    } else if (fps >= FAST_FPS) {
+    } else if (fps >= quick) {
       if (++this.fast >= FAST_WINDOWS && this.step > this.ceiling) {
         this.fast = 0;
         this.go(this.step - 1);
@@ -138,9 +132,14 @@ export class Quality {
     this.onChange();
   }
 
-  private save(): void {
+  /** Champs ajoutés à la clé {mode, step} (réglages fins et confort). */
+  protected extra(): object {
+    return {};
+  }
+
+  protected save(): void {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ mode: this.mode, step: this.step }));
+      localStorage.setItem(KEY_GFX, JSON.stringify({ mode: this.mode, step: this.step, ...this.extra() }));
     } catch {
       // Stockage plein ou interdit : le réglage ne survivra pas au rechargement.
     }

@@ -5,11 +5,25 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Stage } from './render/stage';
-import { Quality, QUALITY_MODES, type QualityMode } from './render/quality';
+import { Graphics } from './render/graphics';
 import { Hero, type HeroAction } from './render/hero';
 import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, CAIDS_REGION2, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
-import { BARS, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { BARS, grantSauceSheets, irisUnlocked, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { duoSetup } from './game/duo';
+import { ARRIVAL } from './content/lines-iris';
+import { SAUCES, gainSauceXp } from './game/sauces';
+import { IrisIntro } from './ui/iris-intro';
+import { IrisCodex } from './ui/iris-codex';
+import { IrisPanel, type IrisPanelHooks } from './ui/iris-panel';
+import { IRIS_KEYS, IrisAbilityBar } from './ui/iris-abilities';
+import { buySauceSlot, cookSauce, irisPoints, lessonSauce, sauceReady } from './game/iris-shop';
+import { IRIS_ABILITIES, IRIS_CONDITIONS, decodeIrisAct, type IrisAbilityId, type IrisCondId } from './game/iris';
+import { STARTING_SAUCES, uniqueSauceChain } from './game/sauces';
+import { PORTRAIT_GASPARD, PORTRAIT_IRIS } from './ui/iris-icons';
+import { IRIS_BAR_HERO } from './render/iris-portrait';
+import { validTalents } from './game/talents';
+import type { IrisTalentId } from './game/talents-iris';
 import { Wardrobe } from './ui/wardrobe';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
@@ -24,16 +38,19 @@ import { Combat } from './game/combat';
 import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
 import { AbilityBar } from './ui/abilities';
 import { REGIONS, regionOf, stageLabel, WAVES_PER_STAGE, type Family } from './game/waves';
-import { Fx } from './ui/fx';
+import { FxLisible } from './render/degats';
 import { Shop } from './ui/shop';
 import { ComboEditor, type ComboHooks } from './ui/combos';
 import { GearPanel, type GearHooks } from './ui/gear';
 import { StarTree } from './ui/stars';
 import { LINES, pick } from './game/lines';
 import {
-  NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, regionBoss, regionCaids, regionStatus, restartStage, ruleSlotsOf, starsFor, travelStage, hasteOf,
+  NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, regionBoss, regionCaids, regionStatus, restartStage, ruleSlotsOf, starsFor, hasteOf,
   worldFreed, type PerkId,
 } from './game/prestige';
+import {
+  MAX_VERSION, STEPS, clearStage, clearedIn, entryStage, isVersionDone, levelOf, nextStage, openVersion, placeOf, stageAt, versionLoot,
+} from './game/versions';
 import { RegionScene, WorldMap, type SceneKind } from './ui/worldmap';
 import type { Rule } from './game/rules';
 import { INVENTORY_SIZE, RARITY, SLOTS, makeItem, rollDrop, sellValue, capItem, cappedLevel, type GearSlot, type Item } from './game/gear';
@@ -42,7 +59,7 @@ import { ING_COLOR, ING_NAME, ING_TYPES, emptyLarder, rollIngredients } from './
 import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
 import { cook, freeLesson, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
 import {
-  OFFLINE_CAP_S, OFFLINE_EFFICIENCY, UPGRADES, affordable, coinMul, coinsFor, emptyLevels, fmt, type UpgradeId,
+  COIN_GROWTH, OFFLINE_CAP_S, OFFLINE_EFFICIENCY, UPGRADES, affordable, coinMul, coinsFor, emptyLevels, fmt, type UpgradeId,
 } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe' | 'map' | 'scene';
@@ -77,8 +94,8 @@ const ui = {
 };
 
 // Ratio de pixels et anticrénelage réglés par la qualité graphique (auto par défaut).
-const quality = new Quality();
-const engine = new Engine(canvas, !quality.low, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
+const quality = new Graphics();
+const engine = new Engine(canvas, quality.antialiasCanevas, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
 const scene = new Scene(engine);
 // Aucun objet 3D n'est cliquable : inutile de chercher celui sous le pointeur.
 scene.skipPointerMovePicking = true;
@@ -91,8 +108,9 @@ const debugAnim = new URLSearchParams(location.search).get('anim') as HeroAction
 
 const params = new URLSearchParams(location.search);
 const gallery = params.has('galerie');
-const fx = new Fx($('fx'), scene, stage.camera, canvas);
+const fx = new FxLisible($('fx'), scene, stage.camera, canvas);
 const enc = new Combat(scene, hero, stage, fx);
+fx.visages = () => enc.faces();
 const hud = {
   zone: $('hudZone'),
   stage: $('hudStage'),
@@ -110,8 +128,22 @@ const hud = {
 };
 
 const save = loadSave();
-// Debug : ?stage=3 démarre au stage 3.
-if (params.has('stage')) save.stage = Math.max(1, Number(params.get('stage')) || 1);
+// Debug : ?stage=3 démarre au stage 3 ; ?stage=1001 au bistrot V2 (game/versions.ts).
+if (params.has('stage')) {
+  save.stage = Math.max(1, Math.floor(Number(params.get('stage')) || 1));
+  // Les versions qui précèdent sont notées libérées, pour que la carte reste cohérente.
+  const p = placeOf(save.stage);
+  if (p.region < REGIONS.length && p.version <= MAX_VERSION) {
+    if (p.region > 0 || p.version > 1) {
+      save.cleared[0] = [13, ...(save.cleared[0] ?? []).slice(1)];
+      if (!save.won.includes(regionBoss(0))) save.won.push(regionBoss(0));
+    }
+    const row = (save.cleared[p.region] ??= []);
+    for (let v = 0; v < p.version - 1; v++) row[v] = 13;
+    if (p.version > 1 && !save.won.includes(regionBoss(p.region))) save.won.push(regionBoss(p.region));
+    save.runBest = Math.max(save.runBest, levelOf(save.stage));
+  }
+}
 // Debug : ?pieces=5000 crédite des pièces ; ?absence=3600 simule une absence (s).
 if (params.has('pieces')) save.coins += Number(params.get('pieces')) || 0;
 if (params.has('absence')) {
@@ -120,7 +152,7 @@ if (params.has('absence')) {
   if (save.killRate <= 0) save.killRate = 0.5;
 }
 // --- Équipement : stats finales et apparence ---
-/** L'objet tel qu'il compte : bonus bridés au stage atteint après une Grande Tournée. */
+/** L'objet tel qu'il compte : bonus bridés au niveau atteint après une Grande Tournée. */
 function capped(it: Item): Item {
   return save.grands ? capItem(it, save.runBest) : it;
 }
@@ -152,6 +184,9 @@ function refreshStats(): void {
     tone: profile.tone,
   };
   hero.setLook(composeLook(wornItems(), profile.look));
+  // [C] Iris : en scène dès que le Pot-au-feu Suprême est vaincu (game/duo.ts).
+  enc.best = save.bestStage;
+  enc.setDuo(irisUnlocked(save) ? duoSetup(save.heroes.iris, ruleSlotsOf(save.tree, save.perks)) : null);
   // Debug : ?barre=<id> impose un habillage.
   heroBar.setSkin(params.get('barre') ?? profile.bar);
 }
@@ -165,7 +200,14 @@ function gearDelta(it: Item): number {
   return powerWith({ ...save.equipped, [it.slot]: it.id }) / powerWith(save.equipped) - 1;
 }
 
-// Après une Tournée, un vieil objet ne se revend pas plus cher que le stage atteint.
+/** Objets du sac qui feraient baisser la puissance, hors objets portés et de build. */
+function worseItems(): Item[] {
+  const worn = new Set(Object.values(save.equipped));
+  const keep = lockedItems(save);
+  return save.items.map(capped).filter((i) => !worn.has(i.id) && !keep.has(i.id) && gearDelta(i) < -0.0001);
+}
+
+// Après une Tournée, un vieil objet ne se revend pas plus cher que le niveau atteint.
 const itemPrice = (it: Item) => sellValue(save.grands ? { ...it, ilvl: cappedLevel(it.ilvl, save.runBest) } : it, (st) => coinsFor('sbire', st, save.levels));
 
 function sellItem(id: number): void {
@@ -177,7 +219,7 @@ function sellItem(id: number): void {
   updateCoins();
 }
 
-// Debug : ?etoiles=30 crédite des étoiles ; ?runbest=20 simule le stage atteint.
+// Debug : ?etoiles=30 crédite des étoiles ; ?runbest=20 simule le niveau atteint.
 if (params.has('etoiles')) save.stars += Number(params.get('etoiles')) || 0;
 if (params.has('runbest')) save.runBest = Number(params.get('runbest')) || 1;
 // Debug : ?butin donne des objets de chaque rareté.
@@ -306,6 +348,14 @@ const gearHooks: GearHooks = {
     audio.blip(0.9);
     persist();
   },
+  worse: worseItems,
+  sellMany: (ids) => {
+    // La liste montrée a pu changer entre-temps (objet équipé, build enregistré).
+    const ok = new Set(worseItems().map((i) => i.id));
+    for (const id of ids) if (ok.has(id)) sellItem(id);
+    audio.blip(0.9);
+    persist();
+  },
   equipBest: () => {
     // Glouton par emplacement : garde ce qui augmente la puissance globale.
     for (const sl of SLOTS) {
@@ -364,6 +414,8 @@ function setTab(t: 'up' | 'combo' | 'gear'): void {
   hud.shop.classList.toggle('tab-combo', t === 'combo');
   hud.shop.classList.toggle('tab-gear', t === 'gear');
   if (t === 'combo') {
+    syncHeroPick();
+    if (comboHero === 'iris') irisPanel.refresh(true);
     editor.refresh(true);
     comboBadge.hidden = true;
   }
@@ -405,11 +457,25 @@ function trackRates(dt: number): void {
   if (rateTime < 10) return;
   const c = rateCoins / rateTime;
   const k = rateKills / rateTime;
-  save.coinRate = save.coinRate > 0 ? save.coinRate * 0.7 + c * 0.3 : c;
-  save.killRate = save.killRate > 0 ? save.killRate * 0.7 + k * 0.3 : k;
+  save.coinRate = save.coinRate > 0 && !freshRates ? save.coinRate * 0.7 + c * 0.3 : c;
+  save.killRate = save.killRate > 0 && !freshRates ? save.killRate * 0.7 + k * 0.3 : k;
+  freshRates = false;
   rateCoins = 0;
   rateKills = 0;
   rateTime = 0;
+}
+
+/** Le joueur a changé d'étape par la carte : la prochaine mesure remplace l'ancienne. */
+let freshRates = false;
+/**
+ * Voyage par la carte : les gains hors ligne suivent l'étape choisie. En descendant, le
+ * rythme est ramené tout de suite au niveau visé (les pièces suivent `COIN_GROWTH`), sans
+ * attendre la première mesure.
+ */
+function rebaseRates(from: number, to: number): void {
+  if (to < from) save.coinRate *= COIN_GROWTH ** (to - from);
+  rateCoins = rateKills = rateTime = 0;
+  freshRates = true;
 }
 
 let toastTimer = 0;
@@ -440,7 +506,35 @@ function themeOf(f: Family): number {
   return REGIONS[f.region].themeBase + f.poste;
 }
 
+/** [C] Scène d'arrivée d'Iris : une seule fois, aussi pour les parties qui ont déjà battu la Passe. */
+let irisIntro: IrisIntro | null = null;
+let arrivalT = 0;
+function checkArrival(dt: number): void {
+  if (!irisUnlocked(save) || save.heroes.iris.met) return;
+  if (irisIntro?.playing) return;
+  // Quelques secondes de jeu après la scène du bistrot et la carte (ou le chargement).
+  if (pendingScene) arrivalT = 0;
+  if (pendingScene || (arrivalT += dt) < 3) return;
+  arrivalT = 0;
+  irisIntro ??= new IrisIntro(document.body);
+  // Notée comme vue une fois finie ou passée : interrompue (Pause, rechargement), elle revient.
+  irisIntro.play(ARRIVAL, () => {
+    save.heroes.iris.met = true;
+    persist();
+  });
+  enc.duo.enter();
+  enc.duo.quiet(ARRIVAL.length * 2.6);
+}
+
 enc.events = {
+  onSauceHit: (id) => {
+    const level = gainSauceXp(save.heroes.iris.mastery, id);
+    if (level) toast(`${SAUCES[id].name} : maîtrise ${level}`);
+  },
+  onReaction: (id) => {
+    const seen = save.heroes.iris.reactions;
+    if (!seen.includes(id)) seen.push(id);
+  },
   onWave: (st, wave, family, boss) => {
     hud.zone.textContent = REGIONS[family.region].postes[family.poste];
     stage.setTheme(themeOf(family));
@@ -452,9 +546,19 @@ enc.events = {
   onStageClear: (st) => {
     toast(`Stage ${stageLabel(st)} libéré !`);
     audio.stageClear();
-    save.bestStage = Math.max(save.bestStage, st);
-    save.stage = st + 1;
-    save.runBest = Math.max(save.runBest, st + 1);
+    const level = levelOf(st);
+    save.bestStage = Math.max(save.bestStage, level);
+    // Un niveau à la fois : après une Fermeture, sauter en V3 et battre un seul stage ne
+    // rend pas d'un coup toutes les étoiles de la partie précédente.
+    if (level >= save.runBest) save.runBest++;
+    const { region, version } = placeOf(st);
+    if (clearStage(save.cleared, st)) {
+      // Une version finie en ouvre une nouvelle : pastille sur la carte.
+      if (version < MAX_VERSION) newVersion = true;
+      // La V1 a ses propres scènes (bistrot, puis les deux cuisines).
+      if (version >= 2) pendingScene = { kind: 'version', arg: { region, version }, wait: 3.5 };
+    }
+    save.stage = nextStage(st, save.cleared, REGIONS.length);
     refreshStats();
     syncStarsChip();
     persist();
@@ -471,10 +575,16 @@ enc.events = {
     persist();
   },
   onKill: (def, st) => {
+    const level = levelOf(st);
+    const loot = versionLoot(placeOf(st).version);
     if (def.role === 'caid' && (CAIDS_REGION1.includes(def.id) || CAIDS_REGION2.includes(def.id)) && !save.caids.includes(def.id)) save.caids.push(def.id);
-    if (def.role === 'caid') winCaid(def.id);
-    const gain = coinsFor(def.role, st, save.levels) * gearCoinMul;
-    const drop = rollDrop(def.role, st, save.nextItemId, effects(save.tree).itemChance);
+    if (def.role === 'caid') {
+      winCaid(def.id);
+      // [C] Fiches de sauce des caïds de l'izakaya.
+      for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
+    }
+    const gain = coinsFor(def.role, level, save.levels) * gearCoinMul;
+    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance);
     if (drop) {
       save.nextItemId++;
       gainItem(drop);
@@ -485,7 +595,7 @@ enc.events = {
     rateCoins += gain;
     rateKills++;
     // Ingrédients lâchés, par type (recettes-coups), et fiches-recettes.
-    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul).forEach(([t, got], i) => {
+    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul * loot.ingredients).forEach(([t, got], i) => {
       save.ingredients[t] += got;
       fx.number(enc.lastKillPos.add(new Vector3(0, 0.8 + i * 0.35, 0)), `+${got} ${ING_NAME[t]}`, 'loot', ING_COLOR[t]);
     });
@@ -520,8 +630,11 @@ hud.advance.addEventListener('click', () => {
   persist();
 });
 
+// Même règle quand le combat enchaîne et quand la sauvegarde avance.
+enc.nextStage = (done) => nextStage(done, save.cleared, REGIONS.length);
+
+/** Lance (ou relance) le stage en cours. Ne fait jamais monter `runBest` : seul un stage battu compte. */
 function startRun(): void {
-  save.runBest = Math.max(save.runBest, save.stage);
   syncStarsChip();
   audio.setRegion(regionOf(save.stage).index);
   enc.startStage(save.stage);
@@ -554,7 +667,7 @@ const abilities = new Abilities({
   enc,
   audio,
   scene,
-  reached: () => Math.max(save.bestStage + 1, enc.stage),
+  reached: () => Math.max(save.bestStage + 1, levelOf(enc.stage)),
   banner: (text) => fx.combo(`${text} !`),
   notify: (text) => toast(text),
 });
@@ -608,7 +721,11 @@ function guideContext(): GuideContext {
     stars: save.stars,
     prestiges: save.prestiges,
     ruleSlots: ruleSlotsOf(save.tree, save.perks),
+    freshVersion: isVersionDone(save.cleared, 0, 1) && clearedIn(save.cleared, 0, 2) === 0,
+    worldFreed: worldFreed(save.won),
     met: enc.met,
+    iris: irisUnlocked(save) && save.heroes.iris.met && !irisIntro?.playing,
+    irisReaction: save.heroes.iris.reactions.length > 0,
   };
 }
 
@@ -633,41 +750,8 @@ hud.speed.addEventListener('click', () => {
 let state: State = 'title';
 let saveTimer = 0;
 
-function resize(): void {
-  engine.setHardwareScalingLevel(1 / quality.ratio);
-  engine.resize();
-}
-window.addEventListener('resize', () => {
-  resize();
-  quality.reset();
-});
-
-// --- Qualité graphique (menu Pause) ---
-const qualityBox = $('quality');
-const qualityInfo = $('qualityInfo');
-function syncQuality(): void {
-  resize();
-  stage.setLowDetail(quality.low);
-  enc.setLowDetail(quality.low); // sabre et marée
-  for (const b of qualityBox.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.q === quality.mode));
-  const r = String(Math.round(quality.ratio * 100) / 100).replace('.', ',');
-  qualityInfo.textContent = `Résolution ×${r}${quality.mode === 'auto' ? ', ajustée selon la fluidité' : ''}`;
-}
-for (const { id, label } of QUALITY_MODES) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.dataset.q = id;
-  b.textContent = label;
-  qualityBox.appendChild(b);
-}
-qualityBox.addEventListener('click', (e) => {
-  const q = (e.target as HTMLElement).closest('button')?.dataset.q as QualityMode | undefined;
-  if (!q) return;
-  audio.blip();
-  quality.setMode(q);
-});
-quality.listen(syncQuality);
-syncQuality();
+// --- Qualité graphique (menu Pause, volet Graphismes) ---
+quality.brancher({ engine, scene, stage, combat: enc, blip: () => audio.blip() });
 
 function setState(next: State): void {
   state = next;
@@ -678,6 +762,7 @@ function setState(next: State): void {
   ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars' || next === 'wardrobe' || next === 'map' || next === 'scene';
   if (next !== 'map') worldMap.close();
   if (next !== 'scene') regionScene.close();
+  if (next !== 'play') irisIntro?.cancel();
   document.body.classList.toggle('in-wardrobe', next === 'wardrobe');
   if (next !== 'wardrobe' && wardrobe.isOpen) {
     wardrobe.close();
@@ -711,7 +796,7 @@ function setState(next: State): void {
 function refreshRecord(): void {
   ui.record.textContent =
     save.bestStage > 0
-      ? `Record : stage ${save.bestStage}${save.prestiges ? ` · ${save.prestiges} réouverture(s)` : ''}${save.grands ? ` · ${save.grands} Tournée(s)` : ''} · En salle : stage ${stageLabel(save.stage)}`
+      ? `Record : niveau ${save.bestStage}${save.prestiges ? ` · ${save.prestiges} réouverture(s)` : ''}${save.grands ? ` · ${save.grands} Tournée(s)` : ''} · En salle : stage ${stageLabel(save.stage)}`
       : '';
   $('mapTitleBtn').hidden = save.bestStage <= 0;
 }
@@ -756,8 +841,8 @@ function renderStars(): void {
   ui.prestigeBtn.classList.toggle('off', gain <= 0);
   ui.prestigeInfo.innerHTML =
     gain > 0
-      ? `Meilleur stage de cette partie : <b>${stageLabel(save.runBest)}</b>. Tu repars du stage ${stageLabel(restart)} sans pièces ni améliorations. Tu gardes les coups, la chaîne, l'équipement, les ingrédients et la carte du chef.`
-      : `Atteins le stage ${stageLabel(PRESTIGE_MIN_STAGE)} pour gagner tes premières étoiles (actuel : ${stageLabel(save.runBest)}). Plus tu vas loin, plus tu en gagnes.`;
+      ? `Meilleur niveau de cette partie : <b>niveau ${save.runBest}</b>. Tu repars du stage ${stageLabel(restart)} sans pièces ni améliorations. Tu gardes les coups, la chaîne, l'équipement, les ingrédients, les versions des restaurants et la carte du chef.`
+      : `Atteins le niveau ${PRESTIGE_MIN_STAGE} pour gagner tes premières étoiles (actuel : niveau ${save.runBest}). Plus tu vas loin, plus tu en gagnes.`;
 }
 
 function doPrestige(): void {
@@ -769,7 +854,7 @@ function doPrestige(): void {
   save.coins = 0;
   save.levels = { affutage: 0, endurance: 0, cadence: 0, oeil: 0, recup: 0, pourboire: 0 };
   save.stage = restartStage(save.tree, save.won);
-  save.runBest = save.stage;
+  save.runBest = levelOf(save.stage);
   save.autoAdvance = true;
   refreshStats();
   enc.startStage(save.stage);
@@ -910,8 +995,159 @@ const pauseMenu = new PauseMenu({
 // Le combat continue pendant qu'on s'habille : la simulation tourne, mais la scène du
 // jeu n'est plus dessinée, tout le budget graphique va à l'aperçu (voir la boucle).
 let wardrobeFrom: State = 'play';
+// --- Iris : Combos, barre de vie, capacités, carnet ------------------------------
+const irisChanged = () => {
+  refreshStats();
+  persist();
+};
+const codex = new IrisCodex(document.body, () => ({ sauces: save.heroes.iris.sauces, reactions: save.heroes.iris.reactions }));
+/** Découvertes pas encore lues (les sauces de départ ne comptent pas). */
+const codexUnread = () => {
+  const i = save.heroes.iris;
+  return [...i.sauces.filter((s) => !STARTING_SAUCES.includes(s)), ...i.reactions].filter((id) => !i.read.includes(id)).length;
+};
+function openCodex(): void {
+  const i = save.heroes.iris;
+  i.read = [...new Set([...i.read, ...i.sauces, ...i.reactions])];
+  audio.blip(1.2);
+  codex.open();
+  syncCodexBadge();
+  persist();
+}
+$('codexPauseBtn').addEventListener('click', openCodex);
+function syncCodexBadge(): void {
+  const open = irisUnlocked(save);
+  const n = open ? codexUnread() : 0;
+  $('codexPauseBtn').hidden = !open;
+  $('codexPauseBtn').textContent = `Carnet de chimie${n ? ` (${n} nouveau${n > 1 ? 'x' : ''})` : ''}`;
+}
+
+const IRIS_ABILITY_NAMES = Object.fromEntries(IRIS_ABILITIES.map((a) => [a.id, a.name.replace(/ !$/, '')])) as Record<IrisAbilityId, string>;
+const irisHooks: IrisPanelHooks = {
+  save: () => save,
+  setChain: (c) => {
+    save.heroes.iris.chain = uniqueSauceChain(c, save.heroes.iris.sauces, save.heroes.iris.slots);
+    audio.blip(1.1);
+    irisChanged();
+  },
+  cook: (id) => {
+    if (!cookSauce(save, id)) return;
+    toast(`Nouvelle sauce : ${SAUCES[id].name}`);
+    audio.buy();
+    irisChanged();
+  },
+  lesson: (id) => {
+    const level = lessonSauce(save, id);
+    if (level === false) return;
+    if (level) toast(`${SAUCES[id].name} : maîtrise ${level}`);
+    else audio.blip(1.4);
+    irisChanged();
+  },
+  buySlot: () => {
+    if (!buySauceSlot(save)) return;
+    updateCoins();
+    toast(`Iris : emplacement ${save.heroes.iris.slots} débloqué`);
+    audio.buy();
+    irisChanged();
+  },
+  setRule: (i, r) => {
+    const rules = save.heroes.iris.rules;
+    while (rules.length < i) rules.push(null);
+    rules[i] = r && IRIS_CONDITIONS.some((c) => c.id === r.cond) ? { cond: r.cond as IrisCondId, act: decodeIrisAct(r.act) } : null;
+    irisChanged();
+  },
+  ruleSlots: () => ruleSlotsOf(save.tree, save.perks),
+  openCodex,
+  unread: codexUnread,
+};
+const irisPanelEl = $('irisPanel');
+const irisPanel = new IrisPanel(irisPanelEl, irisHooks);
+
+/** Combos : de quel héros on parle. */
+let comboHero: 'gaspard' | 'iris' = 'gaspard';
+const heroPick = $('heroPick');
+heroPick.innerHTML =
+  `<button type="button" data-pick="gaspard">${PORTRAIT_GASPARD}Gaspard</button>` +
+  `<button type="button" data-pick="iris">${PORTRAIT_IRIS}Iris</button>`;
+function syncHeroPick(): void {
+  const open = irisUnlocked(save);
+  if (!open) comboHero = 'gaspard';
+  heroPick.hidden = !open;
+  comboPanel.hidden = comboHero !== 'gaspard';
+  irisPanelEl.hidden = comboHero !== 'iris';
+  for (const b of heroPick.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.pick === comboHero));
+}
+heroPick.addEventListener('click', (e) => {
+  const who = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset.pick as 'gaspard' | 'iris' | undefined;
+  if (!who) return;
+  comboHero = who;
+  audio.blip();
+  syncHeroPick();
+  if (who === 'iris') irisPanel.refresh(true);
+  else editor.refresh(true);
+});
+
+let irisBar: HealthBar | null = null;
+let irisSkin = '';
+/** Sur petit écran : quelle rangée de capacités est montrée. */
+let showIris = false;
+const irisAbilityBox = $('irisAbilities');
+function useIrisAbility(id: IrisAbilityId): void {
+  if (state !== 'play' || gallery || !irisUnlocked(save)) return;
+  if (enc.duo.abilities.use(id)) fx.combo(`${IRIS_ABILITY_NAMES[id]} !`);
+  else audio.blip(0.5);
+}
+const irisAbilityBar = new IrisAbilityBar(irisAbilityBox, () => enc.duo.abilities, useIrisAbility, () => {
+  abilities.toggleAuto();
+  abilityBar.refresh();
+});
+for (const [box, face] of [[hud.abilities, PORTRAIT_IRIS], [irisAbilityBox, PORTRAIT_GASPARD]] as const) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ab-switch';
+  b.innerHTML = face;
+  b.setAttribute('aria-label', face === PORTRAIT_IRIS ? 'Voir les capacités d’Iris' : 'Voir les capacités de Gaspard');
+  b.addEventListener('click', () => {
+    showIris = !showIris;
+    audio.blip();
+    ui.hud.classList.toggle('show-iris', showIris);
+    (showIris ? irisAbilityBox : hud.abilities).querySelector<HTMLElement>('.ab-switch')!.focus({ preventScroll: true });
+  });
+  box.prepend(b);
+}
+window.addEventListener('keydown', (e) => {
+  const id = IRIS_KEYS[e.key.toLowerCase()];
+  const t = e.target;
+  if (!id || e.repeat || e.ctrlKey || e.metaKey || e.altKey || t instanceof HTMLSelectElement || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
+  useIrisAbility(id);
+});
+
+/** Barre de vie, capacités et pastilles : tout ce qu'Iris ajoute au HUD. */
+function updateIrisHud(dt: number): void {
+  const open = irisUnlocked(save) && enc.duo.active;
+  ui.hud.classList.toggle('duo', open);
+  irisAbilityBox.hidden = !open || hud.abilities.hidden;
+  for (const b of document.querySelectorAll<HTMLElement>('.ab-switch')) b.hidden = !open;
+  if (!open) {
+    irisBar?.dispose();
+    irisBar = null;
+    return;
+  }
+  if (!irisBar) {
+    irisBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!);
+    irisBar.setHero(IRIS_BAR_HERO);
+    irisSkin = '';
+  }
+  if (irisSkin !== save.heroes.iris.bar) irisBar.setSkin((irisSkin = save.heroes.iris.bar));
+  const b = enc.duo.brain;
+  irisBar.update(b.isDown ? 0 : b.hp, b.stats.maxHp, dt);
+  enc.duo.abilities.auto = abilities.auto;
+  irisAbilityBar.refresh(abilities.auto);
+}
+
 const wardrobe = new Wardrobe({
   engine,
+  iris: irisHooks,
   save: () => save,
   combos: comboHooks,
   gear: gearHooks,
@@ -987,6 +1223,14 @@ input.on((a: Action) => {
   if (a === 'mute') {
     toggleMute();
     pauseMenu.sync();
+    return;
+  }
+  if (codex.isOpen) {
+    const book = document.querySelector<HTMLElement>('.ir-codex')!;
+    if (a === 'back' || a === 'pause') codex.close();
+    else if (a === 'up' || a === 'left') moveFocus(book, -1);
+    else if (a === 'down' || a === 'right') moveFocus(book, 1);
+    else if (a === 'confirm' && document.activeElement instanceof HTMLButtonElement) document.activeElement.click();
     return;
   }
   if (state === 'offline') {
@@ -1155,10 +1399,12 @@ function update(realDt: number): void {
   for (let i = 0; i < speed; i++) step(realDt);
   if (playing) {
     updateHud(realDt);
+    updateIrisHud(realDt);
     abilityBar.refresh();
     trackRates(realDt * speed);
     if (state === 'play' && !gallery && !debugAnim) {
       guide.update(realDt, guideContext());
+      checkArrival(realDt);
       guideCard.tick();
     }
     shopTimer -= realDt;
@@ -1168,7 +1414,11 @@ function update(realDt: number): void {
       commis();
       syncMapBadge();
       shop.refresh();
-      editor.refresh();
+      syncHeroPick();
+      if (comboHero === 'gaspard') editor.refresh();
+      else if (tab === 'combo') irisPanel.refresh();
+      if (irisUnlocked(save) && tab !== 'combo' && (sauceReady(save) || codexUnread())) comboBadge.hidden = false;
+      syncCodexBadge();
       if (tab === 'gear') gearPanel.refresh();
       checkRecipesReady();
       checkWardrobe();
@@ -1190,7 +1440,9 @@ function update(realDt: number): void {
 
 // --- Carte du monde, passages de région et Grande Tournée ---
 /** Scène en attente (on laisse finir la mort du boss, ou fermer un menu). */
-let pendingScene: { kind: SceneKind; wait: number } | null = null;
+let pendingScene: { kind: SceneKind; arg?: { region: number; version: number }; wait: number } | null = null;
+/** Une version vient de s'ouvrir et la carte n'a pas été ouverte depuis. */
+let newVersion = false;
 /** D'où la carte a été ouverte. */
 let mapFrom: State = 'play';
 
@@ -1207,12 +1459,12 @@ function winCaid(id: string): void {
   persist();
 }
 
-/** Pastille : une région ouverte dont aucun caïd n'est encore tombé. */
+/** Pastille : une version qui vient de s'ouvrir, ou une région ouverte dont aucun caïd n'est encore tombé. */
 function syncMapBadge(): void {
   const fresh = REGIONS.some(
     (r) => r.index > 0 && regionStatus(save.won, save.runBest, r.index) === 'cours' && !regionCaids(r.index).some((c) => save.won.includes(c)),
   );
-  $('mapBadge').hidden = !(fresh && regionOf(save.stage).index === 0) && !worldFreed(save.won);
+  $('mapBadge').hidden = !newVersion && !(fresh && regionOf(save.stage).index === 0) && !worldFreed(save.won);
 }
 
 function openMap(auto = false): void {
@@ -1220,6 +1472,8 @@ function openMap(auto = false): void {
   mapFrom = state === 'scene' ? 'play' : state;
   setState('map');
   worldMap.open(auto);
+  newVersion = false;
+  syncMapBadge();
 }
 
 function closeMap(): void {
@@ -1229,25 +1483,37 @@ function closeMap(): void {
   if (mapFrom === 'pause') $('mapPauseBtn').focus({ preventScroll: true });
 }
 
-/** « Aller jouer » : on reprend dans la région choisie ; le front (`runBest`) ne bouge pas. */
-function travel(region: number): void {
-  if (regionStatus(save.won, save.runBest, region) === 'verrou') return;
-  // Déjà dans cette région : on reprend là où on en est, sans recommencer le stage.
-  const here = regionOf(mapFrom === 'title' ? save.stage : enc.stage).index === region;
-  const target = here ? save.stage : travelStage(save.won, save.runBest, region);
+/**
+ * « Aller jouer » : le restaurant et la version choisis, et au besoin une étape précise
+ * (1 à la dernière libérée, plus une). Une étape déjà libérée se farme : l'avance est coupée
+ * à la demande du joueur, « Avancer » la relance. Sans étape, on reprend où on en est, ou à la
+ * première étape pas encore libérée. Voyager ne fait monter ni le record ni `runBest`.
+ */
+function travel(region: number, version = 1, step?: number): void {
+  if (!Number.isInteger(version) || version < 1 || !REGIONS[region] || version > openVersion(save.cleared, region)) return;
+  const done = clearedIn(save.cleared, region, version);
+  if (step !== undefined && (!Number.isInteger(step) || step < 1 || step > Math.min(STEPS, done + 1))) return;
+  const current = mapFrom === 'title' ? save.stage : enc.stage;
+  const now = placeOf(current);
+  // Déjà là et sans étape demandée : on reprend, sans recommencer le stage.
+  const here = step === undefined && now.region === region && now.version === version;
+  const target = here ? save.stage : step === undefined ? entryStage(save.cleared, region, version) : stageAt(region, version, step);
   pendingScene = null;
   audio.blip(1.2);
   audio.startMusic();
   setState('play');
   if (here && mapFrom !== 'title') return;
+  if (!here) {
+    rebaseRates(levelOf(current), levelOf(target));
+    save.autoAdvance = step === undefined || step > done;
+  }
   save.stage = target;
-  save.autoAdvance = true;
   fx.clear();
   if (!gallery) startRun();
   syncAdvance();
   syncMapBadge();
   persist();
-  toast(`En route : stage ${stageLabel(target)}`);
+  toast(`En route : stage ${stageLabel(target)}${save.autoAdvance ? '' : ' · farm'}`);
 }
 
 /** Grande Tournée : tout repart, sauf ce que DESIGN.md promet de garder. */
@@ -1273,6 +1539,14 @@ function doGrandTour(perk: PerkId | null): void {
   save.items = save.items.filter((i) => i.id === knife);
   save.equipped = knife === undefined ? {} : { couteau: knife };
   save.won = [];
+  const iris = save.heroes.iris;
+  iris.talents = validTalents<IrisTalentId>(iris.talents, irisPoints(save).total, 'iris');
+  if (!has('memoire')) {
+    iris.slots = 3;
+    iris.chain = uniqueSauceChain(iris.chain, iris.sauces, 3);
+  }
+  save.cleared = [];
+  newVersion = false;
   save.coins = 0;
   save.levels = emptyLevels();
   save.ingredients = emptyLarder();
@@ -1355,11 +1629,11 @@ function worldUpdate(dt: number): void {
   if (!pendingScene || state !== 'play' || gallery) return;
   pendingScene.wait -= dt;
   if (pendingScene.wait > 0) return;
-  const { kind } = pendingScene;
+  const { kind, arg } = pendingScene;
   pendingScene = null;
   audio.stageClear();
   setState('scene');
-  regionScene.show(kind);
+  regionScene.show(kind, arg);
 }
 
 $('mapBtn').addEventListener('click', () => {
@@ -1399,15 +1673,17 @@ if (params.has('carte')) openMap();
 stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : gallery ? 3.2 : 0), true);
 
 engine.runRenderLoop(() => {
+  const dt = quality.cadence(); // null : la limite d'images fait sauter ce tour
+  if (dt === null) return;
   // Pas de temps plafonné : pas de saut énorme après un ralentissement.
-  const realDt = Math.min(engine.getDeltaTime() / 1000, 0.1);
+  const realDt = Math.min(dt, 0.1);
   update(realDt);
   if (state === 'wardrobe') {
-    wardrobe.frame(realDt, input.stick);
+    quality.dessiner(() => wardrobe.frame(realDt, input.stick));
     return;
   }
   // La carte et la scène couvrent l'écran : inutile de dessiner derrière.
   if (state === 'map' || state === 'scene') return;
-  scene.render();
-  quality.sample(engine.getDeltaTime() / 1000);
+  quality.dessiner(() => scene.render());
+  quality.sample(dt);
 });

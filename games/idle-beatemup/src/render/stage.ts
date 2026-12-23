@@ -71,6 +71,8 @@ export class Stage {
   private rim: DirectionalLight;
   private low = false;
   private vignette: HTMLDivElement | null = null;
+  /** Réglages graphiques (render/graphics.ts), appliqués par `appliquerReglages`. */
+  readonly reglages = { vignette: true, vapeur: true, aniso: 8, secousses: 1 };
   /** Point suivi par la caméra (lissé). */
   private camX = 0;
   private shakeAmt = 0;
@@ -190,7 +192,6 @@ export class Stage {
     this.rim.setEnabled(!low);
     this.scene.fogEnabled = !low;
     for (const mats of this.themeMats.values()) this.filtering(mats);
-    if (this.vignette) this.vignette.hidden = low;
     // Décor reconstruit : volumes allégés, sans voile, vapeur réduite.
     const t = this.theme;
     this.theme = -1;
@@ -198,7 +199,15 @@ export class Stage {
   }
 
   private filtering(mats: { floor: StandardMaterial; wall: StandardMaterial }): void {
-    for (const m of [mats.floor, mats.wall]) m.diffuseTexture!.anisotropicFilteringLevel = DECOR_QUALITE[this.low ? 'bas' : 'haut'].anisotropie;
+    for (const m of [mats.floor, mats.wall]) m.diffuseTexture!.anisotropicFilteringLevel = this.reglages.aniso;
+  }
+
+  appliquerReglages(): void {
+    if (this.vignette) this.vignette.hidden = !this.reglages.vignette;
+    for (const mats of this.themeMats.values()) this.filtering(mats);
+    for (const p of this.parts) {
+      for (const m of p.movers) if (m.kind === 'steam' || m.kind === 'bubble') m.mesh.setEnabled(this.reglages.vapeur);
+    }
   }
 
   /** Décor du poste : index dans THEMES (voir themes.ts). */
@@ -292,6 +301,7 @@ export class Stage {
     p.voile = voile.mesh(`voile${t}-${i}`, scene);
     p.voile.parent = root;
     p.voile.setEnabled(!this.low);
+    for (const m of p.movers) if (m.kind === 'steam' || m.kind === 'bubble') m.mesh.setEnabled(this.reglages.vapeur);
     this.animate();
   }
 
@@ -352,6 +362,9 @@ export class Stage {
     this.shakeAmt = Math.min(0.9, this.shakeAmt + amount);
   }
 
+  /** Deux héros : en portrait, on recule un peu et on cadre plus à gauche (Iris est derrière). */
+  duo = false;
+
   /** Suit la cible et recycle les segments de couloir passés derrière la caméra. */
   update(dt: number, targetX: number, snap = false, hud: 'none' | 'closed' | 'open' = 'none'): void {
     // Cadrage adapté au format : en portrait, on recule pour garder une largeur
@@ -361,18 +374,18 @@ export class Stage {
     const aspect = this.scene.getEngine().getAspectRatio(this.camera);
     const portrait = aspect < 1;
     const halfW = Math.tan(this.camera.fov / 2) * aspect;
-    const dist = Math.min(22, Math.max(10.5, (portrait ? 3.3 : 6.5) / halfW));
+    const dist = Math.min(22, Math.max(10.5, (portrait ? (this.duo ? 3.75 : 3.3) : 6.5) / halfW));
     // Téléphone en paysage, panneau ouvert à droite : l'action se décale à gauche.
     const short = !portrait && this.scene.getEngine().getRenderingCanvas()!.clientHeight <= 520;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3);
-    const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) : short && hud === 'open' ? 4.4 : 2.8;
+    const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) - (this.duo ? 1.05 : 0) : short && hud === 'open' ? 4.4 : 2.8;
     // Paysage bas : un peu plus haut à l'écran, au-dessus des capacités.
     const lookY = portrait ? (hud === 'closed' ? 0.9 : -1.6) : short ? 0.7 : 1.2;
     this.lead += (lead - this.lead) * k;
     this.lookY += (lookY - this.lookY) * k;
     this.camX += (targetX + this.lead - this.camX) * k;
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.8);
-    const sh = this.shakeAmt * this.shakeAmt;
+    const sh = this.shakeAmt * this.shakeAmt * this.reglages.secousses;
     const ox = (Math.random() - 0.5) * sh;
     const oy = (Math.random() - 0.5) * sh;
     this.camera.position.set(this.camX + ox, 1.2 + dist * 0.29 + oy, -dist);

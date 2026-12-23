@@ -27,11 +27,16 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
+import { levelOf, placeOf } from './versions';
 import { LINES, pick, type Tone } from './lines';
 import { armorReduction } from './gear';
 import { T, type TalentId } from './talents';
 import { fmt } from './economy';
 import { RULE_COOLDOWN, check, type Rule, type RuleContext } from './rules';
+import { Duo, type DuoSetup, type DuoWorld } from './duo';
+import { FxLisible } from '../render/degats';
+import { IRIS } from './iris';
+import type { ReactionId, SauceId } from './sauces';
 import type { Abilities } from './abilities';
 
 export { fmt };
@@ -106,6 +111,8 @@ interface Shot {
   vel: Vector3;
   life: number;
   dmg: number;
+  /** Elle vise Iris. */
+  iris?: boolean;
   /** Projectile qui aveugle (encre) ou qui attache (nouilles). */
   kind?: 'ink' | 'link';
 }
@@ -118,6 +125,9 @@ export interface CombatEvents {
   onAutoAdvance?: (on: boolean) => void;
   /** Un impact d'un coup a touché : expérience de maîtrise (`xp` : 1 par coup entier). */
   onImpact?: (move: AttackMove, xp: number) => void;
+  /** Iris : un tir a touché (maîtrise), une réaction s'est produite (carnet). */
+  onSauceHit?: (sauce: SauceId) => void;
+  onReaction?: (reaction: ReactionId) => void;
 }
 
 /** Au repos (aucun ennemi), la récupération est multipliée. */
@@ -152,6 +162,8 @@ export class Combat {
   heroX = 0;
   heroZ = HERO_Z;
   stage = 1;
+  /** Stage qui suit un caïd vaincu (le jeu y branche `nextStage` de game/versions.ts). */
+  nextStage: (done: number) => number = (done) => done + 1;
   wave = 1;
   autoAdvance = true;
   /** Tours de farm restants avant la revanche automatique (0 : farm choisi par le joueur, ou avance). */
@@ -229,6 +241,95 @@ export class Combat {
     this.shotMat = vertexColorMaterial(scene, 'shots');
     this.family = familyOf(1);
     this.buildRegionFx();
+    this.duo = new Duo(this.duoWorld());
+  }
+
+  // --- Iris (game/duo.ts) -------------------------------------------------------
+
+  /** Iris : sans effet tant que `setDuo` ne l'a pas fait entrer. */
+  readonly duo: Duo;
+  /** Dernière cible de Gaspard (Iris s'en sert). */
+  private heroTarget: number | null = null;
+
+  /** Les têtes des deux héros (les bulles passent au-dessus). */
+  faces(): Vector3[] {
+    const out = [this.hero.anchor('head')];
+    const iris = this.duo.head;
+    if (iris) out.push(iris);
+    return out;
+  }
+
+  setDuo(setup: DuoSetup | null): void {
+    this.duo.configure(setup, this.stats);
+    this.stageView.duo = setup !== null;
+  }
+
+  private duoWorld(): DuoWorld {
+    const foe = (id: number) => this.enemies.find((e) => e.id === id);
+    return {
+      scene: this.scene,
+      fx: this.fx,
+      sfx: () => this.sfx,
+      shake: (n) => this.stageView.shake(n),
+      slowMo: (t) => (this.slowMo = Math.max(this.slowMo, t)),
+      after: (t, fn) => this.after(t, fn),
+      foes: () => this.enemies,
+      shielded: (f) => this.shielded(f as Enemy),
+      hurtFoe: (id, amount, color, big, flinch, silent) => {
+        const e = foe(id);
+        if (!e) return 0;
+        const d = Math.max(1, Math.round(amount * this.nickMul(e)));
+        e.hp -= d;
+        if (!silent) this.fx.number(new Vector3(e.x + e.def.radius * 0.3, e.view.centerY() + 0.6 * (e.def.scale ?? 1), e.z), fmt(d), big ? 'crit' : 'dmg', color);
+        const dealt = d;
+        if (e.hp <= 0) this.kill(e, 'des');
+        else {
+          if (flinch) e.view.hurt(false);
+          if (e.def.role === 'caid') this.checkPhase(e);
+        }
+        return dealt;
+      },
+      smallNumber: (f, amount, color) => {
+        const s = f.def.scale ?? 1;
+        const at = new Vector3(f.x + f.def.radius * 0.6, f.view.centerY() + 0.85 * s, f.z);
+        if (this.fx instanceof FxLisible) this.fx.number(at, fmt(amount), 'dmg', color, true);
+        else this.fx.number(at, fmt(amount), 'dmg', color);
+      },
+      breakShell: (id, n) => {
+        const e = foe(id);
+        if (e) this.breakShell(e, n);
+      },
+      stun: (id, t) => {
+        const e = foe(id);
+        if (e) e.stun = Math.max(e.stun, t);
+      },
+      hero: () => ({
+        x: this.heroX, z: this.heroZ, hpRatio: this.hpRatio, regen: this.stats.regen, target: this.heroTarget,
+        inked: this.blinded, links: this.aff.links,
+        nextHeavy: MOVES[this.chain[this.chainI % this.chain.length]].tags.includes('lourd'),
+      }),
+      healGaspard: (hp) => {
+        if (this.ko > 0 || hp <= 0 || this.heroHp >= this.stats.maxHp) return;
+        const before = this.heroHp;
+        this.heroHp = Math.min(this.stats.maxHp, this.heroHp + hp);
+        this.fx.number(new Vector3(this.heroX, 2.3, this.heroZ), `+${fmt(Math.max(1, Math.round(this.heroHp - before)))}`, 'heal');
+      },
+      cleanInk: () => this.clearInk(),
+      cutLinks: (n) => this.cutLinks(n),
+      hastenGaspard: (t) => this.abilities?.hasten(t),
+      reached: () => this.irisReached(),
+      say: (text, at, dur) => this.fx.say(text, at, dur),
+      onSauceHit: (x) => this.events.onSauceHit?.(x),
+      onReaction: (x) => this.events.onReaction?.(x),
+    };
+  }
+
+  /** Record connu (fourni par main.ts) : débloque les capacités d'Iris. */
+  best = 0;
+
+  /** Le « stage atteint » vu par Iris : le seul usage d'un numéro de stage dans ses capacités. */
+  private irisReached(): number {
+    return Math.max(this.best + 1, levelOf(this.stage));
   }
 
   get timeScale(): number {
@@ -290,6 +391,7 @@ export class Combat {
     if (gained > 0) this.heroHp += gained;
     this.heroHp = Math.min(this.heroHp, st.maxHp);
     this.hero.rate = st.rate;
+    this.duo.setStats(st);
   }
 
   /** Point d'apparition des pièces (centre de l'ennemi). */
@@ -318,6 +420,7 @@ export class Combat {
     for (const s of this.shots) s.mesh.dispose();
     this.shots = [];
     this.timers = [];
+    this.duo.reset();
     this.bossIntro = false;
     this.hitStop = 0;
     this.slowMo = 0;
@@ -343,11 +446,13 @@ export class Combat {
 
   private makeEnemy(def: EnemyDef, x: number, z: number): Enemy {
     const view = new EnemyView(this.scene, def);
-    // Le caïd n'a pas le bonus de vague : sa difficulté vient du stage seul.
-    const maxHp = Math.round(def.hp * HP_UNIT * enemyHpMul(this.stage, def.role === 'caid' ? 1 : this.wave));
+    // Le caïd n'a pas le bonus de vague : sa difficulté vient du niveau seul.
+    const level = levelOf(this.stage);
+    const region = this.family.region;
+    const maxHp = Math.round(def.hp * HP_UNIT * enemyHpMul(level, def.role === 'caid' ? 1 : this.wave, region));
     return {
       id: this.nextId++, view, def, x, z, hp: maxHp, maxHp,
-      dmg: ROLE_DMG[def.role] * enemyDmgMul(this.stage),
+      dmg: ROLE_DMG[def.role] * enemyDmgMul(level, region),
       cd: 1 + Math.random(), kb: 0, phase: 1, special: null, specialCd: 0, spdMul: 1, dash: 0,
       burrow: 'none', burrowT: 0, sink: 0, stun: 0,
       shell: CARAPACES[def.id], shellMax: CARAPACES[def.id],
@@ -388,6 +493,7 @@ export class Combat {
         this.place(e);
         e.view.update(dt);
       }
+      this.duo.update(dt, false, false);
       this.fx.endBars();
       return;
     }
@@ -402,6 +508,7 @@ export class Combat {
         e.view.update(dt);
       }
       if (this.ko <= 0) this.recover();
+      this.duo.update(dt, true, true);
       this.fx.endBars();
       return;
     }
@@ -421,6 +528,7 @@ export class Combat {
     this.updateBurns(dt);
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
     this.separate(dt);
+    this.duo.update(dt, true, false);
     for (const e of this.enemies) {
       if (e.shell) this.met.carapace = true;
       const s = e.def.scale ?? 1;
@@ -491,6 +599,7 @@ export class Combat {
       }
     }
     const surf = surfMove as { move: AttackMove; i: number } | null;
+    this.heroTarget = target ? (target as Enemy).id : null;
     const rm = surf ?? (ruleMove as { move: AttackMove; i: number } | null);
     // L'ultime n'est prêt qu'après `ULT_GAP` autres coups : en attendant, on passe au suivant.
     let at = this.chainI;
@@ -508,7 +617,7 @@ export class Combat {
       this.bossIntro = false;
       hero.play(this.style.taunt);
       const l = LINES[this.style.tone];
-      this.say(pick(l.family ? [...this.family.bossLines, ...l.bossStart] : l.bossStart));
+      if (!this.duo.bossTalk(this.family.id)) this.say(pick(l.family ? [...this.family.bossLines, ...l.bossStart] : l.bossStart));
     }
     const intro = hero.currentAction === this.style.taunt;
 
@@ -720,6 +829,7 @@ export class Combat {
   }
 
   setLowDetail(low: boolean): void {
+    this.duo.setLowDetail(low);
     this.tideView.setLowDetail(low);
     this.sabre.setLowDetail(low);
   }
@@ -834,6 +944,7 @@ export class Combat {
     }
     e.stun = Math.max(e.stun, TIDE.stun);
     e.burn = undefined;
+    this.duo.rinse(e.id);
     const to = Math.max(e.x - TIDE.carry, this.heroX + e.def.radius + 0.3);
     e.carry = Math.max(0, e.x - to);
     e.view.hurt(false);
@@ -843,6 +954,7 @@ export class Combat {
   private washHero(): void {
     this.clearInk();
     this.aff.cut();
+    this.duo.wash();
     if (this.surfing) {
       this.fx.combo('Il surfe !');
       this.sfx?.combo();
@@ -1096,7 +1208,8 @@ export class Combat {
         dmg *= 1 + T.cutBonus * (e.cuts ?? 0);
         e.cuts = Math.min(T.cutMax, (e.cuts ?? 0) + 1);
       }
-      const crit = !this.blinded && (syn?.crit || (this.heroTears <= 0 && (this.sureCrit || Math.random() < this.stats.crit + (move.crit ?? 0))));
+      const sauced = this.duo.mods(e.id);
+      const crit = !this.blinded && (syn?.crit || (this.heroTears <= 0 && (this.sureCrit || Math.random() < this.stats.crit + (move.crit ?? 0) + (sauced?.critBonus ?? 0))));
       if (crit) dmg *= this.stats.critMul + (heavy && t.has('trancheNette') ? T.heavyCritMul : 0);
       let kind: 'dmg' | 'crit' | 'guard' = crit ? 'crit' : 'dmg';
       // Les gros gabarits encaissent : seuls les coups lourds brisent leur garde.
@@ -1106,7 +1219,7 @@ export class Combat {
         dmg *= mul;
         if (mul < 1 && !crit) kind = 'guard';
       } else if (big && !heavy) {
-        const guard = e.def.role === 'caid' ? 0.75 : 0.6;
+        const guard = 1 - (1 - (e.def.role === 'caid' ? 0.75 : 0.6)) * (sauced?.guardKeep ?? 1);
         dmg *= e.broken ? 1 - (1 - guard) * T.brokenGuard : guard;
         if (!crit) kind = 'guard';
       }
@@ -1115,6 +1228,9 @@ export class Combat {
         e.broken = T.brokenS;
       }
       if (this.shielded(e) && !billot) dmg *= 0.7;
+      // Peut briser un caramel (éclats sur les voisins) ou enflammer le gras.
+      dmg *= this.duo.gaspardHit(e.id, move.tags, !!crit);
+      if (!this.enemies.includes(e)) continue;
       dmg = Math.max(1, Math.round(dmg));
       e.hp -= dmg;
       // « Le grand plateau » : personne ne tombe avant la dernière découpe, pour que
@@ -1167,6 +1283,7 @@ export class Combat {
     }
     if (sabre) {
       // Avant de retirer les vues : les effets photographient les cibles.
+      for (const e of hits) this.duo.release(e.id);
       const sliced = this.sabre.impact(hit, targets);
       // Le caïd en dernier : sa chute emporte tous ceux qui restent.
       fallen.sort((a, b) => Number(a.e.def.role === 'caid') - Number(b.e.def.role === 'caid'));
@@ -1206,7 +1323,7 @@ export class Combat {
       if (Math.random() < dt * 7) this.pieces.splash(Math.random() < 0.5 ? '#ff7a2a' : '#ffd34d', new Vector3(e.x, e.view.centerY() + 0.2, e.z), Math.random() < 0.5 ? 1 : -1, 0.8, 1);
       if (b.tick <= 0) {
         b.tick += 0.5;
-        const dmg = Math.max(1, Math.round(b.dps * 0.5 * this.nickMul(e) * (e.shell ? SHELL.burn : 1)));
+        const dmg = Math.max(1, Math.round(b.dps * 0.5 * this.nickMul(e) * (e.shell ? SHELL.burn : 1) * (this.duo.mods(e.id)?.taken ?? 1)));
         e.hp -= dmg;
         this.fx.number(new Vector3(e.x, e.view.centerY() + 0.5 * (e.def.scale ?? 1), e.z), fmt(dmg), 'dmg', '#ff9a3c');
         if (e.hp <= 0) {
@@ -1220,6 +1337,9 @@ export class Combat {
   }
 
   private kill(e: Enemy, cut: 'tranches' | 'julienne' | 'des', sliced = false): void {
+    if (!this.enemies.includes(e)) return;
+    this.duo.foeDies(e.id);
+    if (!this.enemies.includes(e)) return;
     const boss = e.def.role === 'caid';
     this.sfx?.cut(e.def.matter);
     // Déjà séparé en tranches par le sabre : pas de morceaux en double, le jus seul.
@@ -1235,6 +1355,7 @@ export class Combat {
       this.slowMo = 0.7;
       // Les sbires restants n'y survivent pas : découpés dans la foulée.
       for (const o of [...this.enemies]) {
+        this.duo.release(o.id);
         this.sfx?.cut(o.def.matter);
         this.pieces.burst(o.def, 'des', new Vector3(o.x, o.view.centerY(), o.z), 1, 1);
         o.view.dispose();
@@ -1252,7 +1373,7 @@ export class Combat {
       const done = this.stage;
       this.failures = 0;
       this.events.onStageClear?.(done);
-      this.say(pick(LINES[this.style.tone].stageClear));
+      if (!this.duo.victory()) this.say(pick(LINES[this.style.tone].stageClear));
       const pose = this.style.victory;
       if (pose) {
         this.after(0.5, () => {
@@ -1264,12 +1385,13 @@ export class Combat {
       }
       this.notches = this.heavyCount = this.series = this.synCount = 0;
       this.bounced = false;
-      this.stage++;
+      this.stage = this.nextStage(done);
       this.family = familyOf(this.stage);
       this.wave = 1;
       this.heroHp = this.stats.maxHp;
       this.spawnIn = 3;
       this.resetRegion();
+      this.duo.reset();
       // Les dernières tranches ont le temps d'être admirées, puis on range le sabre.
       this.after(2.8, () => this.sabre.clear());
       return;
@@ -1335,7 +1457,7 @@ export class Combat {
     const hits = this.inZone(x0, x1, z, halfW);
     for (const e of hits) {
       if (!this.enemies.includes(e)) continue;
-      const d = Math.max(1, Math.round(dmg * this.rageDmg * this.nickMul(e) * (this.shielded(e) ? 0.7 : 1) * (e.shell ? SHELL.burn : 1)));
+      const d = Math.max(1, Math.round(dmg * this.rageDmg * this.nickMul(e) * (this.shielded(e) ? 0.7 : 1) * (e.shell ? SHELL.burn : 1) * (this.duo.mods(e.id)?.taken ?? 1)));
       e.hp -= d;
       this.fx.number(new Vector3(e.x, e.view.centerY() + 0.5 * (e.def.scale ?? 1), e.z), fmt(d), 'dmg');
       if (e.hp <= 0) this.kill(e, 'des');
@@ -1367,7 +1489,7 @@ export class Combat {
   private heroDamage(dmg: number, shake = 0.06, push = 0): void {
     if (this.ko > 0) return;
     const leather = !this.talents.has('cuir') ? 1 : 1 - (this.leather > 0 ? T.leatherReduc : T.leatherBase);
-    const reduc = Math.min(0.5, (this.stats.reduc ?? 0) + armorReduction(this.stats.armor ?? 0, this.stage));
+    const reduc = Math.min(0.5, (this.stats.reduc ?? 0) + armorReduction(this.stats.armor ?? 0, levelOf(this.stage)));
     const d = Math.max(1, Math.round(dmg * (1 - reduc) * leather));
     this.heroHp -= d;
     this.sfx?.hurt();
@@ -1394,7 +1516,7 @@ export class Combat {
       this.resetRegion();
       this.hero.play('ko');
       this.stageView.shake(0.4);
-      this.say(pick(LINES[this.style.tone].failure), 2.6);
+      if (!this.duo.defeat()) this.say(pick(LINES[this.style.tone].failure), 2.6);
     } else if (!this.hero.busy) {
       this.hero.play('hit');
     }
@@ -1402,7 +1524,8 @@ export class Combat {
 
   private recover(): void {
     const from = this.stage;
-    const back = Math.max(1, this.stage - 1);
+    // Le repli reste dans le restaurant et la version : à la première étape, on farme sur place.
+    const back = placeOf(this.stage).step > 1 ? this.stage - 1 : this.stage;
     this.events.onFailure?.(from, back);
     this.failures++;
     // Un farm choisi par le joueur reste un farm.
@@ -1418,13 +1541,16 @@ export class Combat {
 
   private place(e: Enemy): void {
     const s = e.def.scale ?? 1;
-    e.view.root.position.set(e.x, -e.sink * (e.def.legLen + 2.6) * s, e.z);
+    // « Gonflé » : il décolle de quelques centimètres, sans bouger de place.
+    const lift = this.duo.mods(e.id)?.lifted ? 0.12 + Math.sin(this.time * 6 + e.id) * 0.03 : 0;
+    e.view.root.position.set(e.x, lift - e.sink * (e.def.legLen + 2.6) * s, e.z);
   }
 
   private updateEnemy(e: Enemy, dt: number): void {
     const d = e.def;
     const v = e.view;
-    e.cd -= dt;
+    const sauced = this.duo.mods(e.id);
+    e.cd -= dt * (sauced?.attack ?? 1);
     if (e.broken) e.broken = Math.max(0, e.broken - dt);
 
     if (e.vuln) e.vuln = Math.max(0, e.vuln - dt);
@@ -1461,6 +1587,13 @@ export class Combat {
       this.place(e);
       v.update(dt);
       if (e.stun <= 0) e.view.root.rotation.z = 0;
+      return;
+    }
+    // Figé dans le caramel : ni geste ni déplacement.
+    if (sauced && sauced.move === 0 && sauced.attack === 0) {
+      v.moving = 0;
+      this.place(e);
+      v.update(0);
       return;
     }
     if (e.special) {
@@ -1510,11 +1643,13 @@ export class Combat {
     const gapNow = e.x - d.radius - this.heroX;
     if (!melee && dx > 0 && gapNow > 0.1 && gapNow < 3) dx = 0;
     const dist = Math.hypot(dx, dz);
-    if (!v.attacking && e.kb <= 0 && dist > 0.12) {
+    const pace = sauced?.move ?? 1;
+    if (!v.attacking && e.kb <= 0 && dist > 0.12 && pace > 0) {
+      if (sauced?.slippery) this.duo.step(e.id); // gras au sol : il tombe
       // Anti-blocage : distancé par les charges de Gaspard, un ennemi resté derrière lui
       // (donc hors d'atteinte) revient en courant au lieu de traîner jusqu'à `WAVE_LIMIT`.
       const behind = e.x - d.radius < this.heroX - 0.3;
-      const sp = Math.max(d.speed * e.spdMul * Math.min(1, dist + 0.3), behind ? 7 : 0);
+      const sp = Math.max(d.speed * e.spdMul * pace * Math.min(1, dist + 0.3), behind ? 7 : 0);
       e.x += (dx / dist) * sp * dt;
       e.z += (dz / dist) * sp * dt;
       v.moving = Math.min(1, sp / Math.max(0.5, d.speed));
@@ -1556,7 +1691,7 @@ export class Combat {
       const tired = Math.max(0, 1 - Math.max(0, this.waveT - 30) / 30);
       for (const o of this.enemies) {
         if (tired <= 0 || o.hp >= o.maxHp || Math.hypot(o.x - e.x, o.z - e.z) > 3) continue;
-        const heal = Math.round(o.maxHp * 0.15 * tired);
+        const heal = Math.round(o.maxHp * 0.15 * tired * (this.duo.mods(e.id)?.heal ?? 1) * (this.duo.mods(o.id)?.heal ?? 1));
         o.hp = Math.min(o.maxHp, o.hp + heal);
         const s = o.def.scale ?? 1;
         this.fx.number(new Vector3(o.x, o.view.centerY() + 0.6 * s, o.z), `+${fmt(heal)}`, 'heal');
@@ -1725,8 +1860,12 @@ export class Combat {
           this.after(0.8, () => {
             if (!this.enemies.includes(e) || e.stun > 0 || this.ko > 0) return;
             for (let i = 0; i < 8; i++) this.pieces.splash('#161022', new Vector3(e.x + (this.heroX - e.x) * (i / 8), 1.8, e.z + (this.heroZ - e.z) * (i / 8)), -1, 1.4, 3);
-            this.blind();
-            this.heroDamage(e.dmg * 0.5, 0.1);
+            // Parfois, le jet part vers Iris.
+            if (this.duo.standing && Math.random() < 0.3) this.duo.hurt(e.dmg * 0.5, 'ink');
+            else {
+              this.blind();
+              this.heroDamage(e.dmg * 0.5, 0.1);
+            }
           });
         }
         return false;
@@ -1734,7 +1873,8 @@ export class Combat {
         if (e.specialCd <= 0 && Math.abs(dx) < 6) {
           e.specialCd = 6;
           this.fx.number(new Vector3(e.x, 3.2, e.z), 'Fil à la patte !', 'miss', '#ffd84a');
-          this.tie(2);
+          if (this.duo.standing && Math.random() < 0.3) this.duo.hurt(e.dmg * 0.3, 'link');
+          else this.tie(2);
         }
         return false;
       case 'tide':
@@ -1800,12 +1940,15 @@ export class Combat {
     const mesh = tpl.clone('shot', null, true) as Mesh;
     mesh.setEnabled(true);
     const from = new Vector3(e.x - 0.3, d.legLen + d.shoulder[1] + 0.2, e.z);
-    const to = new Vector3(this.heroX + 0.1, 1.3, this.heroZ + zOff);
+    // Une part des projectiles vise Iris, au fond.
+    const iris = this.duo.standing && Math.random() < IRIS.aimShare;
+    const at = iris ? this.duo.position : new Vector3(this.heroX + 0.1, 0, this.heroZ);
+    const to = new Vector3(at.x, 1.3, at.z + zOff);
     const T = 0.7;
     const vel = new Vector3((to.x - from.x) / T, (to.y - from.y) / T + 0.5 * 9 * T, (to.z - from.z) / T);
     mesh.position.copyFrom(from);
     const kind = ENCREURS.includes(d.id) ? 'ink' : FICELEURS.includes(d.id) ? 'link' : undefined;
-    this.shots.push({ mesh, pos: from, vel, life: T, dmg: e.dmg * mul, kind });
+    this.shots.push({ mesh, pos: from, vel, life: T, dmg: e.dmg * mul, kind, iris });
   }
 
   private updateShots(dt: number): void {
@@ -1817,10 +1960,18 @@ export class Combat {
       s.mesh.position.copyFrom(s.pos);
       s.mesh.rotation.z += dt * 18;
       s.mesh.rotation.x += dt * 7;
+      // « Paravent de mousse » : arrêté en vol.
+      if (this.duo.blocking > 0 && s.life < 0.3) {
+        this.pieces.splash('#f4f1ea', s.pos, -1, 1.2, 5);
+        s.mesh.dispose();
+        this.shots.splice(i, 1);
+        continue;
+      }
       if (s.life <= 0) {
         s.mesh.dispose();
         this.shots.splice(i, 1);
-        if (Math.abs(s.pos.x - this.heroX) < 1.2) {
+        if (s.iris) this.duo.hurt(s.dmg, s.kind);
+        else if (Math.abs(s.pos.x - this.heroX) < 1.2) {
           this.heroDamage(s.dmg, 0.04);
           if (this.ko <= 0 && s.kind === 'ink') this.blind();
           if (this.ko <= 0 && s.kind === 'link') this.tie(1);
@@ -1864,6 +2015,7 @@ export class Combat {
   }
 
   private say(text: string, dur = 3.2): void {
+    if (this.duo.talking) return; // une seule bulle à la fois
     this.fx.say(text, () => new Vector3(this.heroX + 0.1, 2.45, this.heroZ), dur);
   }
 }

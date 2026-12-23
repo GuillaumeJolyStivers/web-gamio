@@ -13,6 +13,9 @@ import { SLOTS, SLOT_LABEL, type Item, capItem } from '../game/gear';
 import { MOVES } from '../game/moves';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { ABILITIES, type Abilities } from '../game/abilities';
+import { IRIS_ABILITIES } from '../game/iris';
+import { stageLabel } from '../game/waves';
+import { levelOf } from '../game/versions';
 import { computeStats, statLines } from '../game/stats';
 import { fmt } from '../game/economy';
 import { BARS, BUILD_NAME_MAX, pointsOf, progressOf, resolveBuild, snapshot, type Build } from '../game/profile';
@@ -26,12 +29,18 @@ import type { SaveData } from '../core/save';
 import { ComboEditor, type ComboHooks } from './combos';
 import { GearPanel, type GearHooks } from './gear';
 import { icon, outfitIcon, LOCK } from './wardrobe-icons';
+import { IRIS_LOOK_CATS, IrisWardrobe } from './wardrobe-iris';
+import { IRIS_BACKDROP } from './wardrobe-iris-art';
+import { IrisPanel, type IrisPanelHooks } from './iris-panel';
+import { IRIS_BAR_HERO } from '../render/iris-portrait';
+import { irisUnlocked } from '../game/profile';
 
 export interface WardrobeHooks {
   engine: Engine;
   save: () => SaveData;
   combos: ComboHooks;
   gear: GearHooks;
+  iris: IrisPanelHooks;
   abilities: Abilities;
   /** Applique la configuration (chaîne, équipement, talents, apparence…) et sauvegarde. */
   changed: () => void;
@@ -44,6 +53,7 @@ const TABS: Tab[] = ['build', 'talents', 'look', 'attitude'];
 /** Catégories du volet Apparence : les pièces, puis la barre de vie. */
 type LookCat = Category | 'barre';
 type Section = 'combo' | 'gear' | 'abilities' | 'stats' | 'builds';
+type HeroPick = 'gaspard' | 'iris';
 const SECTIONS: [Section, string][] = [['builds', 'Mes builds'], ['combo', 'Chaîne'], ['gear', 'Équipement'], ['abilities', 'Capacités'], ['stats', 'Stats']];
 
 const LOOK_CATS: LookCat[] = ['panoplie', 'coiffe', 'tenue', 'tablier', 'arme', 'coiffure', 'barbe', 'accessoire', 'barre'];
@@ -89,10 +99,15 @@ export class Wardrobe {
   private shownNew = new Set<string>();
   private combos: ComboEditor;
   private gearPanel: GearPanel;
+  private hero: HeroPick = 'gaspard';
+  private iris: IrisWardrobe;
+  private irisPanel: IrisPanel;
 
   constructor(private hooks: WardrobeHooks) {
     this.combos = new ComboEditor($('wCombo'), hooks.combos);
     this.gearPanel = new GearPanel($('wGear'), hooks.gear);
+    this.irisPanel = new IrisPanel($('wIris'), hooks.iris);
+    this.iris = new IrisWardrobe(hooks.save, (t) => this.toast(t));
     $('wardrobeClose').addEventListener('click', () => hooks.close());
     this.root.querySelector('.w-face')!.innerHTML = GASPARD_PORTRAIT;
     // Le décor passe sous le canvas, qui est effacé en transparent autour de Gaspard.
@@ -115,18 +130,66 @@ export class Wardrobe {
   open(): void {
     if (this.preview) return;
     this.root.hidden = false;
-    this.preview = new HeroPreview(this.hooks.engine, { element: this.view, fond: '#2a1d17', pleinEcran: true });
+    if (!irisUnlocked(this.hooks.save())) this.hero = 'gaspard';
+    this.backdrop.hidden = false;
+    this.armed = '';
+    this.compare = null;
+    this.iris.reset();
+    this.toast('');
+    this.mountPreview();
+    this.syncHeroes();
+    this.show(this.tab);
+  }
+
+  private mountPreview(): void {
+    this.preview?.dispose();
+    this.preview = new HeroPreview(this.hooks.engine, { element: this.view, fond: '#2a1d17', pleinEcran: true, heros: this.hero });
     // Contournement : HeroPreview n'accepte qu'un fond opaque, or le décor est dessous.
     (this.preview as unknown as { bg: Color4 }).bg = new Color4(0, 0, 0, 0);
     this.preview.attach();
-    this.backdrop.hidden = false;
+    this.backdrop.innerHTML = this.hero === 'iris' ? IRIS_BACKDROP : BACKDROP;
+    this.view.setAttribute('aria-label', `Aperçu ${this.hero === 'iris' ? 'd’Iris' : 'de Gaspard'} : glisser ou flèches pour le faire tourner`);
     this.look = '';
     this.idleT = 0;
     this.poseT = 0;
+    this.syncLook();
+  }
+
+  /** Les deux emplacements de héros ; avant son arrivée, le second ne dit rien. */
+  private syncHeroes(): void {
+    const slot = this.root.querySelectorAll<HTMLElement>('.w-hero')[1];
+    const open = irisUnlocked(this.hooks.save());
+    if (open && slot.dataset.hero !== 'iris') {
+      slot.dataset.hero = 'iris';
+      slot.classList.remove('locked');
+      slot.removeAttribute('aria-disabled');
+      slot.removeAttribute('aria-label');
+      slot.innerHTML = `<span class="w-face">${IRIS_BAR_HERO.portrait}</span><span>Iris</span>`;
+    } else if (!open && slot.dataset.hero !== '?') {
+      slot.dataset.hero = '?';
+      slot.classList.add('locked');
+      slot.setAttribute('aria-disabled', 'true');
+      slot.setAttribute('aria-label', 'Emplacement de héros verrouillé');
+      slot.textContent = '?';
+    }
+    for (const b of this.root.querySelectorAll<HTMLElement>('.w-hero')) b.setAttribute('aria-pressed', String(b.dataset.hero === this.hero));
+    this.root.classList.toggle('hero-iris', this.hero === 'iris');
+    this.backdrop.classList.toggle('iris', this.hero === 'iris');
+    const gear = this.root.querySelector<HTMLElement>('[data-cam="lame"]')!;
+    gear.textContent = this.hero === 'iris' ? 'Pistolets' : 'Lame';
+  }
+
+  private switchHero(hero: HeroPick): void {
+    if (hero === this.hero) return;
+    this.markSeen();
+    this.hero = hero;
+    if (hero === 'iris' && this.section === 'gear') this.section = 'builds';
     this.armed = '';
     this.compare = null;
-    this.toast('');
-    this.syncLook();
+    this.iris.reset();
+    this.sub.dataset.sig = '';
+    this.mountPreview();
+    this.syncHeroes();
     this.show(this.tab);
   }
 
@@ -153,7 +216,7 @@ export class Wardrobe {
     } else {
       this.idleT += dt;
       if (this.idleT > 7 && !pv.hero.busy) {
-        const a = COSMETIC_BY_ID[this.profile.attitudes.repos]?.action;
+        const a = this.hero === 'iris' ? this.iris.attitude('repos') : COSMETIC_BY_ID[this.profile.attitudes.repos]?.action;
         if (a) pv.play(a);
         this.idleT = 0;
       }
@@ -190,6 +253,7 @@ export class Wardrobe {
     this.dropBars();
     for (const el of this.body.querySelectorAll<HTMLElement>('[data-bar]')) {
       const bar = new HealthBar(el);
+      if (el.dataset.barhero === 'iris') bar.setHero(IRIS_BAR_HERO);
       bar.setSkin(el.dataset.bar!);
       bar.update(100, 100, 0);
       this.bars.push(bar);
@@ -220,7 +284,7 @@ export class Wardrobe {
   }
 
   private syncLook(): void {
-    const look = composeLook(this.worn(), this.profile.look);
+    const look = this.hero === 'iris' ? this.iris.look() : composeLook(this.worn(), this.profile.look);
     const sig = JSON.stringify(look);
     if (sig === this.look) return;
     this.look = sig;
@@ -245,7 +309,7 @@ export class Wardrobe {
     this.tab = tab;
     this.armed = '';
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-wtab]')) b.setAttribute('aria-selected', String(b.dataset.wtab === tab));
-    this.frameZone(tab === 'look' ? ZONES[this.cat]! : 'corps');
+    this.frameZone(tab === 'look' ? ZONES[this.lookCat]! : 'corps');
     this.body.scrollTop = 0;
     this.sig = '';
     this.refresh();
@@ -269,16 +333,21 @@ export class Wardrobe {
     const s = this.hooks.save();
     this.syncLook();
     const progress = progressOf(s);
-    const fresh = this.fresh(progress);
+    const isIris = this.hero === 'iris';
+    this.syncHeroes();
+    const fresh = isIris ? [] : this.fresh(progress);
+    const hers = isIris ? this.iris.fresh(progress) : [];
+    const news: { category: string }[] = isIris ? hers : fresh;
     const points = pointsOf(s);
-    this.dot('look', fresh.some((c) => LOOK_CATS.includes(c.category)));
-    this.dot('attitude', fresh.some((c) => !LOOK_CATS.includes(c.category) && c.category !== 'teinte' && c.category !== 'metal'));
-    this.dot('talents', points.free > 0 && this.canLearn(points.free));
+    this.dot('look', news.some((c) => (isIris ? IRIS_LOOK_CATS : LOOK_CATS).includes(c.category as LookCat)));
+    this.dot('attitude', news.some((c) => ['victoire', 'provocation', 'repos'].includes(c.category)));
+    this.dot('talents', isIris ? this.iris.canLearn() : points.free > 0 && this.canLearn(points.free));
 
     const editor = this.tab === 'build' && (this.section === 'combo' || this.section === 'gear');
     this.sub.hidden = this.tab !== 'build';
-    $('wCombo').hidden = !(editor && this.section === 'combo');
+    $('wCombo').hidden = !(editor && this.section === 'combo' && !isIris);
     $('wGear').hidden = !(editor && this.section === 'gear');
+    $('wIris').hidden = !(editor && this.section === 'combo' && isIris);
     this.body.hidden = editor;
     if (editor) {
       this.dropBars();
@@ -286,18 +355,24 @@ export class Wardrobe {
     }
     if (this.tab === 'build') this.renderSub();
     if (editor) {
-      if (this.section === 'combo') this.combos.refresh();
-      else this.gearPanel.refresh();
+      if (this.section === 'gear') this.gearPanel.refresh();
+      else if (isIris) this.irisPanel.refresh();
+      else this.combos.refresh();
       return;
     }
     // On ne reconstruit pas pendant la saisie d'un nom.
     if (document.activeElement instanceof HTMLInputElement && this.body.contains(document.activeElement)) return;
-    const html =
-      this.tab === 'talents' ? this.talentsHtml() :
-      this.tab === 'look' ? this.lookHtml(progress, fresh) :
-      this.tab === 'attitude' ? this.attitudeHtml(progress, fresh) :
-      this.section === 'abilities' ? this.abilitiesHtml() :
-      this.section === 'stats' ? this.statsHtml() : this.buildsHtml();
+    const html = isIris
+      ? this.tab === 'talents' ? this.iris.talentsHtml() :
+        this.tab === 'look' ? this.iris.lookHtml(progress, hers, this.shownNew) :
+        this.tab === 'attitude' ? this.iris.attitudeHtml(progress, hers, this.shownNew) :
+        this.section === 'abilities' ? this.irisAbilitiesHtml() :
+        this.section === 'stats' ? this.iris.statsHtml() : this.iris.buildsHtml(this.armed)
+      : this.tab === 'talents' ? this.talentsHtml() :
+        this.tab === 'look' ? this.lookHtml(progress, fresh) :
+        this.tab === 'attitude' ? this.attitudeHtml(progress, fresh) :
+        this.section === 'abilities' ? this.abilitiesHtml() :
+        this.section === 'stats' ? this.statsHtml() : this.buildsHtml();
     if (html === this.sig) return;
     this.sig = html;
     const active = document.activeElement as HTMLElement | null;
@@ -316,8 +391,20 @@ export class Wardrobe {
     this.root.querySelector<HTMLElement>(`[data-wtab="${tab}"] .w-dot`)!.hidden = !on;
   }
 
+  private irisAbilitiesHtml(): string {
+    const reached = Math.max(this.hooks.save().bestStage + 1, levelOf(this.hooks.save().stage));
+    const ab = this.hooks.abilities;
+    return [
+      `<button type="button" class="w-toggle" data-auto="1" data-key="auto" aria-pressed="${ab.auto}">Lancement automatique (les deux héros) : <b>${ab.auto ? 'oui' : 'non'}</b></button>`,
+      ...IRIS_ABILITIES.map((a) => {
+        const open = reached >= a.unlockStage;
+        return `<article class="w-row${open ? '' : ' locked'}"><b>${open ? '' : LOCK}${a.name}</b><span class="w-small">${open ? `Recharge ${a.cooldown} s` : `Stage ${stageLabel(a.unlockStage)}`}</span><p>${a.desc}</p></article>`;
+      }),
+    ].join('');
+  }
+
   private renderSub(): void {
-    const html = SECTIONS.map(([id, label]) => `<button type="button" class="w-chip" data-section="${id}" data-key="s-${id}" aria-pressed="${this.section === id}">${label}</button>`).join('');
+    const html = SECTIONS.filter(([id]) => this.hero === 'gaspard' || id !== 'gear').map(([id, label]) => `<button type="button" class="w-chip" data-section="${id}" data-key="s-${id}" aria-pressed="${this.section === id}">${label}</button>`).join('');
     if (this.sub.dataset.sig === html) return;
     this.sub.dataset.sig = html;
     const key = (document.activeElement as HTMLElement | null)?.dataset?.key;
@@ -458,7 +545,7 @@ export class Wardrobe {
       `<p class="w-hint">Un point à la première victoire sur chaque caïd. ${next} Redistribuer est gratuit.</p>`,
       '<div class="w-branches">',
       ...branches.map((x, i) => {
-        const n = x.talents.filter((t) => taken.includes(t.id)).length;
+        const n = x.talents.filter((t) => (taken as string[]).includes(t.id)).length;
         return `<button type="button" class="w-branch" style="--bc:${x.color}" data-branch="${i}" data-key="br${i}" aria-pressed="${this.branch === i}"><b>${x.name}</b><small>${n} / ${x.talents.length}</small></button>`;
       }),
       '</div>',
@@ -617,6 +704,10 @@ export class Wardrobe {
     this.refresh();
   }
 
+  private get lookCat(): LookCat {
+    return this.hero === 'iris' ? this.iris.cat : this.cat;
+  }
+
   /** Cadre une zone ; pour la tête, on tourne Gaspard afin que la lame ne la cache pas. */
   private frameZone(zone: ApercuZone): void {
     this.preview?.focus(zone);
@@ -628,7 +719,7 @@ export class Wardrobe {
 
   private onClick(e: MouseEvent): void {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button');
-    if (!t || !this.root.contains(t) || t.closest('#wCombo, #wGear')) {
+    if (!t || !this.root.contains(t) || t.closest('#wCombo, #wGear, #wIris')) {
       // Les éditeurs de chaîne et d'équipement se gèrent eux-mêmes.
       if (t) queueMicrotask(() => this.syncLook());
       return;
@@ -652,6 +743,24 @@ export class Wardrobe {
     }
     if (d.hero !== undefined) {
       if (d.hero === '?') this.toast('Cet emplacement est fermé à clé. Pour l’instant.');
+      else {
+        this.hooks.blip();
+        this.switchHero(d.hero as HeroPick);
+      }
+      return;
+    }
+    if (this.hero === 'iris' && !d.section && !d.auto && !d.cat) {
+      const res = this.iris.click(d, armed);
+      if (!res) return;
+      this.armed = res.armed;
+      if (res.play) {
+        this.frameZone('corps');
+        this.preview!.play(res.play);
+        this.poseT = 2.8;
+        this.idleT = 0;
+      }
+      this.hooks.blip(1.1);
+      this.apply();
       return;
     }
     if (d.section) {
@@ -659,6 +768,7 @@ export class Wardrobe {
       this.body.scrollTop = 0;
       this.combos.refresh(true);
       this.gearPanel.refresh(true);
+      if (this.hero === 'iris') this.irisPanel.refresh(true);
     } else if (d.auto) {
       this.hooks.abilities.toggleAuto();
     } else if (d.bsave !== undefined) {
@@ -693,8 +803,9 @@ export class Wardrobe {
       profile.talents = [];
     } else if (d.cat) {
       this.markSeen();
-      this.cat = d.cat as LookCat;
-      this.frameZone(ZONES[this.cat]!);
+      if (this.hero === 'iris') this.iris.cat = d.cat as LookCat;
+      else this.cat = d.cat as LookCat;
+      this.frameZone(ZONES[this.lookCat]!);
     } else if (d.follow) {
       profile.look = {};
     } else if (d.barpick) {
@@ -768,7 +879,7 @@ export class Wardrobe {
     const input = e.target as HTMLInputElement;
     if (input.dataset.bname === undefined) return;
     const i = Number(input.dataset.bname);
-    const b = this.profile.builds[i];
+    const b = (this.hero === 'iris' ? this.hooks.save().heroes.iris : this.profile).builds[i];
     if (!b) return;
     // eslint-disable-next-line no-control-regex
     b.name = input.value.replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, BUILD_NAME_MAX) || `Build ${i + 1}`;

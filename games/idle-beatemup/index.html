@@ -64,7 +64,11 @@
             <button class="shop-toggle" type="button" aria-expanded="false" aria-label="Ouvrir ou fermer le panneau"></button>
           </div>
           <div class="shop-list" data-panel="up"></div>
-          <div id="comboPanel" class="combo-panel" data-panel="combo" hidden></div>
+          <div class="combo-wrap" data-panel="combo" hidden>
+            <div id="heroPick" class="hero-pick" role="group" aria-label="Combos de quel héros" hidden></div>
+            <div id="comboPanel" class="combo-panel"></div>
+            <div id="irisPanel" class="combo-panel iris-panel" hidden></div>
+          </div>
           <div id="gearPanel" class="combo-panel gear-panel" data-panel="gear" hidden></div>
         </aside>
       </div>
@@ -103,6 +107,7 @@
       </button>
       <button id="autoBtn" class="ab-auto" type="button" aria-pressed="false" title="Lancer les capacités automatiquement (touche K)">Auto</button>
     </div>
+    <div id="irisAbilities" class="abilities iris" role="group" aria-label="Capacités d’Iris" hidden></div>
     <div class="heropanel"></div>
     <div id="toast" class="toast" role="status" hidden></div>
   </div>
@@ -151,12 +156,14 @@
         <p class="quip">« Cinq minutes. Le temps que la carotte réfléchisse à ses choix. »</p>
         <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
         <button id="wardrobePauseBtn" class="btn" type="button">Vestiaire</button>
+        <button id="codexPauseBtn" class="btn p-codex" type="button" hidden>Carnet de chimie</button>
         <button id="mapPauseBtn" class="btn" type="button">Carte du monde</button>
         <button id="quitBtn" class="btn" type="button">Retour au titre</button>
       </div>
       <div class="p-side">
         <div class="p-tabs" role="tablist">
           <button type="button" role="tab" data-ptab="reglages" aria-selected="true">Réglages</button>
+          <button type="button" role="tab" data-ptab="graphismes" aria-selected="false">Graphismes</button>
           <button type="button" role="tab" data-ptab="aide" aria-selected="false">Aide</button>
           <button type="button" role="tab" data-ptab="sauvegarde" aria-selected="false">Sauvegarde</button>
         </div>
@@ -165,11 +172,9 @@
             <button id="muteToggle" class="ibtn" type="button">Son coupé — activer</button>
             <label class="vol"><span>Bruitages</span><input id="volSfx" type="range" min="0" max="100" step="5" value="100"><output id="volSfxOut">100 %</output></label>
             <label class="vol"><span>Musique</span><input id="volMusic" type="range" min="0" max="100" step="5" value="100"><output id="volMusicOut">100 %</output></label>
-            <div class="gfx">
-              <span id="qualityLabel">Qualité :</span>
-              <div id="quality" class="seg" role="group" aria-labelledby="qualityLabel"></div>
-              <p id="qualityInfo" class="hint"></p>
-            </div>
+          </div>
+          <div data-ppanel="graphismes" role="tabpanel" hidden>
+            <div id="gfxPanel" class="gx"></div>
           </div>
           <div data-ppanel="aide" role="tabpanel" hidden>
             <div id="helpList" class="help"></div>
@@ -252,6 +257,7 @@
       <div id="wSub" class="w-sub" role="group" aria-label="Partie du build"></div>
       <div id="wCombo" class="combo-panel" hidden></div>
       <div id="wGear" class="combo-panel gear-panel" hidden></div>
+      <div id="wIris" class="combo-panel iris-panel" hidden></div>
       <div id="wBody" class="w-body"></div>
     </div>
   </section>

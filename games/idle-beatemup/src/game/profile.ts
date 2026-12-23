@@ -3,7 +3,7 @@
 // restent à la racine de la sauvegarde ; chaque héros aura sa fiche dans `heroes`.
 
 import {
-  CAIDS_REGION1, DEFAULT_ATTITUDES, lookKeys, progressFrom, type AttitudeChoice, type Category, type Cosmetic, type HeroId,
+  CAIDS_REGION1, DEFAULT_ATTITUDES, lookKeys, progressFrom, type AttitudeChoice, type Category, type Cosmetic,
   type LookChoice, type Progress,
 } from '../content/cosmetics';
 import { BAR_SKINS } from '../ui/healthbar';
@@ -15,6 +15,11 @@ import type { AttackMove } from './moves';
 import type { Rule } from './rules';
 import type { MasteryXp } from './mastery';
 import type { Tone } from './lines';
+import { DEFAULT_SAUCE_CHAIN, MIN_CHAIN, SAUCE_SHEETS, STARTING_SAUCES, type ReactionId, type SauceId, type SauceMasteryXp } from './sauces';
+import type { IrisRule } from './iris';
+import type { IrisTalentId } from './talents-iris';
+import { IRIS_DEFAULT_ATTITUDES } from '../content/cosmetics-iris';
+import type { IrisTone } from '../content/lines-iris';
 
 export const BUILD_SLOTS = 3;
 export const BUILD_NAME_MAX = 24;
@@ -47,7 +52,69 @@ export const BARS: Cosmetic[] = BAR_SKINS.map((s) => ({
   id: `barre:${s.id}`, hero: 'gaspard', category: 'barre' as Category, name: s.name, desc: s.description, unlock: s.unlock,
 }));
 
-export type Profiles = { gaspard: HeroProfile } & Partial<Record<HeroId, HeroProfile>>;
+// --- Iris ---------------------------------------------------------------------
+
+export interface IrisBuild {
+  name: string;
+  chain: SauceId[];
+  rules: (IrisRule | null)[];
+  talents: IrisTalentId[];
+}
+
+/** Fiche d'Iris : la même que celle de Gaspard, plus sa chaîne de sauces et sa collection. */
+export interface IrisProfile {
+  talents: IrisTalentId[];
+  builds: (IrisBuild | null)[];
+  look: LookChoice;
+  attitudes: AttitudeChoice;
+  tone: IrisTone;
+  bar: string;
+  /** Chaîne de sauces en cours, emplacements (3 à 6). */
+  chain: SauceId[];
+  slots: number;
+  /** Sauces connues (cuisinées), et fiches obtenues. */
+  sauces: SauceId[];
+  sheets: SauceId[];
+  mastery: SauceMasteryXp;
+  /** Règles « si… alors… » (même nombre d'emplacements que Gaspard). */
+  rules: (IrisRule | null)[];
+  /** Carnet de chimie : réactions déjà provoquées, et pages déjà consultées. */
+  reactions: ReactionId[];
+  read: string[];
+  /** La scène d'arrivée a été jouée. */
+  met: boolean;
+}
+
+export function defaultIrisProfile(): IrisProfile {
+  return {
+    talents: [], builds: Array(BUILD_SLOTS).fill(null), look: {}, attitudes: { ...IRIS_DEFAULT_ATTITUDES }, tone: 'exaltee',
+    bar: BAR_SKINS[0].id, chain: [...DEFAULT_SAUCE_CHAIN], slots: MIN_CHAIN, sauces: [...STARTING_SAUCES], sheets: [], mastery: {},
+    rules: [], reactions: [], read: [], met: false,
+  };
+}
+
+/**
+ * Iris a rejoint l'équipe : le Pot-au-feu Suprême est vaincu dans ce monde (après une
+ * Grande Tournée, elle revient quand il retombe). Sa fiche, elle, est toujours là.
+ */
+export const irisUnlocked = (s: { won: readonly string[] }): boolean => s.won.includes('pot-au-feu');
+
+export type Profiles = { gaspard: HeroProfile; iris: IrisProfile };
+
+/** Caïd de l'izakaya dont la victoire donne chaque fiche de sauce (voir `SAUCE_SHEETS`). */
+export const SHEET_CAID: Record<string, string> = { poissons: 'capitaine-daurade', saumure: 'pere-saumure', soja: 'colonel-caille' };
+
+/** Donne les fiches des caïds déjà battus ; renvoie les nouvelles (à annoncer). */
+export function grantSauceSheets(s: { caids: readonly string[]; heroes: Profiles }): SauceId[] {
+  const out: SauceId[] = [];
+  const her = s.heroes.iris;
+  for (const [family, sauce] of SAUCE_SHEETS) {
+    if (!s.caids.includes(SHEET_CAID[family]) || her.sheets.includes(sauce) || her.sauces.includes(sauce)) continue;
+    her.sheets.push(sauce);
+    out.push(sauce);
+  }
+  return out;
+}
 
 /** La part de la sauvegarde dont le Vestiaire se sert. */
 export interface WardrobeState {

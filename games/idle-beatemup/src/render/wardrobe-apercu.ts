@@ -11,7 +11,23 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Hero, type HeroAction, type HeroLook } from './hero';
+import { Iris } from './iris';
+import type { IrisAction } from './iris-poses';
+import type { IrisLook } from './iris-wardrobe';
+
+/** Ce que l'aperçu demande à un héros ; `Hero` et `Iris` le remplissent tels quels. */
+export interface HeroVisuel {
+  readonly root: TransformNode;
+  combat: number;
+  readonly busy: boolean;
+  setLook(look: HeroLook | IrisLook): void;
+  play(a: HeroAction | IrisAction): void;
+  stop(): void;
+  update(dt: number): void;
+  anchor(part: 'head' | 'torso' | 'knife'): Vector3;
+}
 
 export type ApercuZone = 'corps' | 'tete' | 'buste' | 'lame';
 
@@ -33,10 +49,12 @@ export interface ApercuOptions {
   fond?: string;
   /** Efface tout le canvas avec le fond (le jeu n'est alors pas dessiné derrière). */
   pleinEcran?: boolean;
+  /** Héros montré (Gaspard par défaut). Pour en changer : recréer l'aperçu. */
+  heros?: 'gaspard' | 'iris';
 }
 
 export class HeroPreview {
-  readonly hero: Hero;
+  readonly hero: HeroVisuel;
   private scene: Scene;
   private camera: FreeCamera;
   private zone: ApercuZone = 'corps';
@@ -77,15 +95,15 @@ export class HeroPreview {
     rim.specular = new Color3(0.3, 0.35, 0.5);
     rim.intensity = 0.55;
 
-    this.hero = new Hero(this.scene);
+    this.hero = (opts.heros === 'iris' ? new Iris(this.scene) : new Hero(this.scene)) as unknown as HeroVisuel;
   }
 
-  setLook(look: HeroLook): void {
+  setLook(look: HeroLook | IrisLook): void {
     this.hero.setLook(look);
   }
 
   /** Joue une action (attitude ou coup) ; les victoires restent figées. */
-  play(a: HeroAction): void {
+  play(a: HeroAction | IrisAction): void {
     this.hero.stop();
     this.hero.combat = 0;
     this.hero.play(a);
@@ -163,7 +181,8 @@ export class HeroPreview {
 
     // Cadrage : la zone demandée tient en hauteur ET en largeur.
     const f = FRAMES[this.zone];
-    const goal = new Vector3(0, 1.4, 0);
+    // Iris est plus petite d'environ 0,2.
+    const goal = new Vector3(0, this.opts.heros === 'iris' ? 1.3 : 1.4, 0);
     if (this.zone === 'tete') goal.copyFrom(this.hero.anchor('head'));
     else if (this.zone === 'buste') goal.copyFrom(this.hero.anchor('torso'));
     else if (this.zone === 'lame') goal.copyFrom(this.hero.anchor('knife'));

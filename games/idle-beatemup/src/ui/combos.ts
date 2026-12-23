@@ -1,4 +1,4 @@
-// Éditeur de combos, en deux volets. « Chaîne » : les emplacements (3 à 6, un seul
+// Éditeur de combos, en deux volets. « Chaîne » : les emplacements (3 à 10, un seul
 // exemplaire de chaque coup), les règles et les coups connus avec leur maîtrise.
 // « Cuisine » : le garde-manger par type, les fiches-recettes à cuisiner et les
 // fiches encore à découvrir.
@@ -6,7 +6,7 @@
 // coup (ou un emplacement, pour échanger) sur un emplacement. Souris, doigt,
 // clavier et manette (tout est bouton).
 
-import { ALL_MOVES, MOVES, RECIPES, RECIPE_BY_MOVE, SLOT_COSTS, MAX_SLOTS, TAGS, ULT_GAP, VARIETY_BONUS, varietyMul, synergyFor, type AttackMove, type MoveTag, type Recipe } from '../game/moves';
+import { ALL_MOVES, MOVES, RECIPES, RECIPE_BY_MOVE, SLOT_COSTS, MAX_SLOTS, TAGS, ULT_GAP, VARIETY_BONUS, VARIETY_LONG, varietyMul, synergyFor, type AttackMove, type MoveTag, type Recipe } from '../game/moves';
 import { ING_COLOR, ING_NAME, ING_TYPES, type IngType, type Larder } from '../game/ingredients';
 import { MAX_LEVEL, PERK_LEVELS, lessonCost, masteryOf, perkLabels, type MasteryXp } from '../game/mastery';
 import { canAfford, placeMove, sheetHint } from '../game/collection';
@@ -177,7 +177,7 @@ export class ComboEditor {
     out.push('</ol>');
     const bonus = Math.round((varietyMul(st.chain.length) - 1) * 100);
     out.push(
-      `<p class="variety">Variété : <b>+${bonus} %</b> de dégâts <small>(+${Math.round(VARIETY_BONUS * 100)} % par coup au-delà du troisième)</small></p>`,
+      `<p class="variety">Variété : <b>+${bonus} %</b> de dégâts <small>(+${Math.round(VARIETY_BONUS * 100)} % par coup dès le 4e, +${Math.round(VARIETY_LONG * 100)} % dès le 7e)</small></p>`,
     );
     const hint = this.note || (this.selected === null ? 'Touche un emplacement, puis un coup. Ou glisse un coup sur un emplacement.' : `Emplacement ${this.selected + 1} : choisis un coup.`);
     out.push(

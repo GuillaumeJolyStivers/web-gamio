@@ -326,6 +326,14 @@ svg.lock { width: 14px; height: 14px; vertical-align: -2px; flex: none; }
   .w-cam { gap: 3px; }
   .w-cam button { padding: 0 6px; }
 }
+/* Petits téléphones : le héros choisi garde son nom, l'autre se réduit à son visage. */
+@media (max-width: 400px) {
+  .w-head { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .w-head h2 { font-size: 15px; min-width: 0; }
+  .w-heroes { gap: 4px; }
+  .w-hero:not(.locked) { padding: 3px 9px 3px 3px; gap: 4px; font-size: 11px; }
+  .w-hero[aria-pressed='false']:not(.locked), .w-hero[aria-selected='false']:not(.locked) { padding: 3px; font-size: 0; gap: 0; }
+}
 /* --- Téléphone en paysage --- */
 @media (max-height: 520px) and (orientation: landscape) {
   .wardrobe { grid-template-columns: minmax(0, 1fr) clamp(340px, 56vw, 500px); }

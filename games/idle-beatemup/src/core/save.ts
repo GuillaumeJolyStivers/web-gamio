@@ -2,34 +2,44 @@
 // Tout ce qui est relu (stockage ou texte importé) passe par `sanitizeSave` : types
 // vérifiés, valeurs bornées, identifiants connus, aucun balisage dans les textes.
 
+import { MAX_VERSION, STEPS, entryStage, fromLinear, openVersion, placeOf, stageAt, type Cleared } from '../game/versions';
+import { REGIONS, isRegionFree } from '../game/waves';
 import { UPGRADES, emptyLevels, type Levels } from '../game/economy';
 import { ALL_MOVES, DEFAULT_CHAIN, MAX_SLOTS, STARTING_MOVES, type AttackMove } from '../game/moves';
 import { FAMILY_SHEET, KILL_SHEETS, cleanMoves, ensureStarting, uniqueChain } from '../game/collection';
 import { convertLarder, emptyLarder, type Larder } from '../game/ingredients';
 import type { MasteryXp } from '../game/mastery';
 import { AFFIX_LABEL, KNIVES, RARITY, SLOTS, type Affix, type GearSlot, type Item } from '../game/gear';
-import { NODE_BY_ID, PERK_IDS, type NodeId, type PerkId, type Tree } from '../game/prestige';
+import { NODE_BY_ID, PERK_IDS, regionCaids, type NodeId, type PerkId, type Tree } from '../game/prestige';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { STEP_IDS, type GuideState } from '../game/guide';
 import {
   CAIDS_REGION1, CAIDS_REGION2, COSMETICS, COSMETIC_BY_ID, DEFAULT_ATTITUDES, sanitizeAttitudes, sanitizeChoice, unlocked,
 } from '../content/cosmetics';
-import { BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultProfile, progressOf, rememberLooks, snapshot, type Build, type HeroProfile, type Profiles } from '../game/profile';
-import { TALENT_BY_ID, pointsFor, validTalents, type TalentId } from '../game/talents';
+import {
+  BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultIrisProfile, defaultProfile, grantSauceSheets, progressOf, rememberLooks, snapshot,
+  type Build, type HeroProfile, type IrisBuild, type IrisProfile, type Profiles,
+} from '../game/profile';
+import { IRIS_COSMETICS, IRIS_COSMETIC_BY_ID, irisUnlocked as cosmeticOpen, sanitizeIrisChoice } from '../content/cosmetics-iris';
+import { IRIS_TONE_IDS } from '../content/lines-iris';
+import { MAX_CHAIN, MIN_CHAIN, REACTION_IDS, SAUCE_IDS, STARTING_SAUCES, uniqueSauceChain, type SauceId } from '../game/sauces';
+import { IRIS_CONDITIONS, type IrisRule } from '../game/iris';
+import type { IrisTalentId } from '../game/talents-iris';
+import { TALENT_TREES, pointsFor, validTalents, type TalentId } from '../game/talents';
 import { TONE_IDS } from '../game/lines';
 
 export const SLUG = 'idle-beatemup';
 export const KEY_SAVE = `web-gamio:${SLUG}:save`;
 export const KEY_BEST = `web-gamio:${SLUG}:best`;
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export interface SaveData {
   v: number;
-  /** Stage le plus avancé jamais atteint (le « meilleur score » d'un idle). */
+  /** Niveau le plus haut jamais battu (le « meilleur score » d'un idle). */
   bestStage: number;
   prestiges: number;
-  /** Stage en cours et mode d'avancée (farm si false). */
+  /** Stage en cours (un lieu, game/versions.ts) et mode d'avancée (farm si false). */
   stage: number;
   autoAdvance: boolean;
   coins: number;
@@ -51,7 +61,7 @@ export interface SaveData {
   items: Item[];
   equipped: Partial<Record<GearSlot, number>>;
   nextItemId: number;
-  /** Prestige : étoiles à dépenser, total gagné, carte du chef, meilleur stage de la partie. */
+  /** Prestige : étoiles à dépenser, total gagné, carte du chef, meilleur niveau de la partie. */
   stars: number;
   starsTotal: number;
   tree: Tree;
@@ -75,6 +85,8 @@ export interface SaveData {
   won: string[];
   grands: number;
   perks: PerkId[];
+  /** Stages libérés par restaurant et par version. La Fermeture les garde, la Grande Tournée les efface. */
+  cleared: Cleared;
   /** « Le commis » achète (interrupteur du panneau Améliorer). */
   commisOn: boolean;
   /** Horodatage de la dernière sauvegarde (ms), pour les gains hors ligne. */
@@ -87,7 +99,7 @@ export function defaultSave(): SaveData {
     totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN],
     slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true,
     speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false },
-    heroes: { gaspard: defaultProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, perks: [], commisOn: true, lastSeen: Date.now(),
+    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, perks: [], cleared: [], commisOn: true, lastSeen: Date.now(),
   };
 }
 
@@ -115,8 +127,10 @@ export class SaveError extends Error {}
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
-/** Stage maximal accepté : au-delà, les multiplicateurs de difficulté débordent. */
-const MAX_STAGE = 1500;
+/** Niveau maximal accepté : au-delà, les multiplicateurs de difficulté débordent. */
+const MAX_LEVEL = 1500;
+/** Numéro de stage maximal (dernière version). */
+const MAX_STAGE = stageAt(REGIONS.length - 1, MAX_VERSION, STEPS);
 
 /**
  * Reconstruit une sauvegarde sûre à partir de données quelconques, et migre les
@@ -178,10 +192,10 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   };
 
   const out = defaultSave();
-  out.bestStage = int(d.bestStage, 0, 'bestStage', 0, MAX_STAGE);
+  out.bestStage = int(d.bestStage, 0, 'bestStage', 0, MAX_LEVEL);
   out.prestiges = int(d.prestiges, 0, 'prestiges');
   out.stage = int(d.stage, 1, 'stage', 1, MAX_STAGE);
-  out.runBest = int(d.runBest, 1, 'runBest', 1, MAX_STAGE);
+  out.runBest = int(d.runBest, 1, 'runBest', 1, MAX_LEVEL);
   out.autoAdvance = bool(d.autoAdvance, true, 'autoAdvance');
   out.coins = num(d.coins, 0, 'coins');
   out.coinRate = num(d.coinRate, 0, 'coinRate');
@@ -228,7 +242,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     ids.add(id);
     out.items.push({
       id, slot, base: itemBase, rarity, color, affixes,
-      ilvl: int(it.ilvl, 1, 'items.ilvl', 1, MAX_STAGE),
+      ilvl: int(it.ilvl, 1, 'items.ilvl', 1, MAX_LEVEL),
       name: text(it.name, 'items.name'),
       desc: text(it.desc, 'items.desc'),
       isNew: bool(it.isNew, false, 'items.isNew'),
@@ -288,11 +302,11 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   out.caids = ids4(d.caids, 'caids', (x) => caidIds.includes(x));
   out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier):\d{1,2}|rarete:[0-4]|couleur:#[0-9a-f]{6})$/.test(x));
   for (const it of out.items) rememberLooks(out, it);
-  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
+  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || Object.hasOwn(IRIS_COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
 
   const budget = pointsFor(caidsBeaten(out), out.moves, out.mastery, []).total;
   const talents = (value: unknown, what: string): TalentId[] => {
-    const known = ids4(value, what, (x) => Object.hasOwn(TALENT_BY_ID, x)) as TalentId[];
+    const known = ids4(value, what, (x) => TALENT_TREES.gaspard.some((b) => b.talents.some((t) => t.id === x))) as TalentId[];
     // Hors budget ou sans prérequis : on ne garde que ce qui tient.
     const ok = validTalents(known, budget);
     if (ok.length !== known.length) bad(what);
@@ -346,8 +360,76 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     }
     return p;
   };
+  // --- Iris (v6) : absente des anciennes sauvegardes, elle prend ses valeurs de départ.
+  const irisRules = (value: unknown, what: string): (IrisRule | null)[] =>
+    list(value, what).slice(0, 8).map((raw) => {
+      if (raw === null) return null;
+      const r = obj(raw, what);
+      const act = obj(r.act, `${what}.act`);
+      const cond = IRIS_CONDITIONS.find((c) => c.id === r.cond)?.id;
+      if (cond && act.kind === 'gaspard') return { cond, act: { kind: 'gaspard' } };
+      if (cond && act.kind === 'sauce' && SAUCE_IDS.includes(act.sauce as SauceId)) return { cond, act: { kind: 'sauce', sauce: act.sauce as SauceId } };
+      const role = TARGET_ROLES.find((t) => t.role === act.role)?.role;
+      if (cond && act.kind === 'target' && role) return { cond, act: { kind: 'target', role } };
+      bad(what);
+      return null;
+    });
+  const irisProfile = (value: unknown): IrisProfile => {
+    const h = obj(value, 'heroes.iris');
+    const p = defaultIrisProfile();
+    const sauceList = (v: unknown, what: string) => ids4(v, what, (x) => SAUCE_IDS.includes(x as SauceId)) as SauceId[];
+    p.sauces = [...new Set([...STARTING_SAUCES, ...sauceList(h.sauces, 'iris.sauces')])];
+    p.sheets = sauceList(h.sheets, 'iris.sheets');
+    const xp = obj(h.mastery, 'iris.mastery');
+    for (const s of SAUCE_IDS) if (xp[s] !== undefined) p.mastery[s] = num(xp[s], 0, `iris.mastery.${s}`);
+    p.slots = int(h.slots, MIN_CHAIN, 'iris.slots', MIN_CHAIN, MAX_CHAIN);
+    if (h.chain !== undefined) p.chain = uniqueSauceChain(sauceList(h.chain, 'iris.chain'), p.sauces, p.slots);
+    const max = pointsFor(caidsBeaten(out), p.sauces, p.mastery, []).total;
+    const herTalents = (v: unknown, what: string): IrisTalentId[] => {
+      const known = ids4(v, what, (x) => TALENT_TREES.iris.some((b) => b.talents.some((t) => t.id === x)));
+      const ok = validTalents<IrisTalentId>(known, max, 'iris');
+      if (ok.length !== known.length) bad(what);
+      return ok;
+    };
+    p.talents = herTalents(h.talents, 'iris.talents');
+    const builds = list(h.builds, 'iris.builds');
+    p.builds = Array.from({ length: BUILD_SLOTS }, (_, i): IrisBuild | null => {
+      if (builds[i] === null || builds[i] === undefined) return null;
+      const b = obj(builds[i], 'iris.builds');
+      if (!isObj(builds[i])) return null;
+      return {
+        name: text(b.name, 'iris.builds.name').trim().slice(0, BUILD_NAME_MAX) || `Build ${i + 1}`,
+        chain: sauceList(b.chain, 'iris.builds.chain').slice(0, MAX_CHAIN),
+        rules: irisRules(b.rules, 'iris.builds.rules'),
+        talents: herTalents(b.talents, 'iris.builds.talents'),
+      };
+    });
+    const look = obj(h.look, 'iris.look');
+    p.look = sanitizeIrisChoice(look);
+    if (Object.keys(p.look).length !== Object.keys(look).length) bad('iris.look');
+    const attitudes = obj(h.attitudes, 'iris.attitudes');
+    for (const [k, v] of Object.entries(attitudes)) {
+      if ((k === 'victoire' || k === 'provocation' || k === 'repos') && typeof v === 'string' && Object.hasOwn(IRIS_COSMETIC_BY_ID, v) && IRIS_COSMETIC_BY_ID[v].category === k) p.attitudes[k] = v;
+      else bad('iris.attitudes');
+    }
+    if (h.tone !== undefined) {
+      const tone = IRIS_TONE_IDS.find((t) => t === h.tone);
+      if (tone) p.tone = tone;
+      else bad('iris.tone');
+    }
+    if (h.bar !== undefined) {
+      if (BARS.some((b) => b.id === `barre:${String(h.bar)}`)) p.bar = String(h.bar);
+      else bad('iris.bar');
+    }
+    p.rules = irisRules(h.rules, 'iris.rules');
+    p.reactions = ids4(h.reactions, 'iris.reactions', (x) => (REACTION_IDS as string[]).includes(x)) as IrisProfile['reactions'];
+    p.read = ids4(h.read, 'iris.read', (x) => (REACTION_IDS as string[]).includes(x) || (SAUCE_IDS as string[]).includes(x));
+    p.met = bool(h.met, false, 'iris.met');
+    return p;
+  };
   const heroes = obj(d.heroes, 'heroes');
-  out.heroes = { gaspard: profile(heroes.gaspard) };
+  out.heroes = { gaspard: profile(heroes.gaspard), iris: irisProfile(heroes.iris) };
+  grantSauceSheets(out);
 
   dropLocked(out);
 
@@ -364,6 +446,19 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   if (perks.length > out.grands) bad('perks');
   out.perks = perks.slice(0, out.grands);
   out.commisOn = bool(d.commisOn, true, 'commisOn');
+
+  // --- Versions des restaurants ---------------------------------------------------
+  // La présence du champ suffit (pas le numéro de sauvegarde) : sans lui, c'est une
+  // partie d'avant les versions, dont `stage` compte des tours de 26 stages.
+  if (d.cleared === undefined) {
+    out.cleared = clearedFromOld(out);
+    if (out.stage > REGIONS.length * STEPS) {
+      // Avant la V2 (izakaya jamais libéré), tout se passait au bistrot : on y reste.
+      out.stage = isRegionFree(1, out.won) ? fromLinear(out.stage) : bistrotStage(out.stage);
+    }
+  } else out.cleared = sanitizeCleared(d.cleared, bad);
+  syncFreed(out);
+  out.stage = openStage(out.stage, out.cleared);
 
   // v1, v2, v3 → v4 : la partie en cours devient « Gaspard, build 1 », et rien de ce qui
   // est déjà débloqué n'est signalé comme nouveau.
@@ -384,6 +479,103 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   return out;
 }
 
+/** Stages libérés relus : 0 à 13 par version, et une version ne s'entame qu'après la précédente. */
+function sanitizeCleared(value: unknown, bad: (what: string) => void): Cleared {
+  if (!Array.isArray(value) || value.length > REGIONS.length) {
+    bad('cleared');
+    if (!Array.isArray(value)) return [];
+  }
+  return (value as unknown[]).slice(0, REGIONS.length).map((row) => {
+    if (row === null) return []; // trou laissé par JSON.stringify
+    if (!Array.isArray(row) || row.length > MAX_VERSION) {
+      bad('cleared');
+      return [];
+    }
+    const out: number[] = [];
+    for (const n of row as unknown[]) {
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > STEPS || (n > 0 && out.length > 0 && out[out.length - 1] < STEPS)) {
+        bad('cleared');
+        break;
+      }
+      out.push(n);
+    }
+    return out;
+  });
+}
+
+/**
+ * Une V1 libérée se lit à deux endroits, qui doivent s'accorder : 13 stages dans `cleared`
+ * (la carte, les versions) et le boss de sa Passe dans `won` (la Grande Tournée, les looks).
+ * En cas de désaccord, la progression la plus avancée l'emporte.
+ */
+function syncFreed(save: SaveData): void {
+  for (const r of REGIONS) {
+    const i = r.index;
+    const boss = regionCaids(i)[STEPS - 1];
+    const won = save.won.includes(boss);
+    if (!won && (save.cleared[i]?.[0] ?? 0) < STEPS) continue;
+    if (!won) {
+      save.won.push(boss);
+      if (!save.caids.includes(boss)) save.caids.push(boss);
+    }
+    // Les régions d'avant gardent leur place dans le tableau (pas de trou).
+    for (let k = 0; k <= i; k++) save.cleared[k] ??= [];
+    save.cleared[i][0] = STEPS;
+  }
+}
+
+/** Même niveau qu'un ancien numéro de stage, mais au bistrot (versions successives). */
+const bistrotStage = (level: number): number =>
+  stageAt(0, Math.min(MAX_VERSION, Math.floor((level - 1) / STEPS) + 1), ((level - 1) % STEPS) + 1);
+
+/**
+ * Stages libérés d'une partie d'avant les versions, à partir des caïds vaincus, du stage
+ * en cours et du meilleur niveau de la partie (`stage` porte encore son ancien numéro).
+ */
+function clearedFromOld(save: SaveData): Cleared {
+  const c: Cleared = REGIONS.map(() => [0]);
+  const front = Math.max(save.stage, save.runBest);
+  for (const r of REGIONS) {
+    const i = r.index;
+    const beaten = regionCaids(i).map((id) => save.won.includes(id)).lastIndexOf(true) + 1;
+    // Étapes prouvées par la position : le stage en cours et le front, s'ils sont dans ce restaurant.
+    const at = [save.stage, front].filter((s) => s <= REGIONS.length * STEPS && placeOf(s).region === i).map((s) => placeOf(s).step - 1);
+    c[i][0] = isRegionFree(i, save.won) ? STEPS : Math.max(beaten, ...at);
+  }
+  // Au-delà de l'izakaya (stage 27 et plus) : tous les niveaux inférieurs au front sont battus.
+  if (front <= REGIONS.length * STEPS) {
+    if (front > STEPS) c[0][0] = STEPS;
+    return c;
+  }
+  const done = front - 1;
+  const world = isRegionFree(1, save.won);
+  const frontPlace = placeOf(world ? fromLinear(front) : bistrotStage(front));
+  for (const r of REGIONS) {
+    // Izakaya jamais libéré (partie d'avant la V2) : il reste à faire.
+    if (r.index > 0 && !world) continue;
+    const row: number[] = [];
+    for (let v = 1; v <= MAX_VERSION; v++) {
+      const below = (v - 1 + r.index) * STEPS;
+      if (done >= below + STEPS) row.push(STEPS);
+      else {
+        if (frontPlace.region === r.index && frontPlace.version === v) row.push(Math.max(0, done - below));
+        break;
+      }
+    }
+    c[r.index] = row.length ? row : [0];
+  }
+  c[0][0] = STEPS;
+  return c;
+}
+
+/** Un stage d'une version fermée (ou d'une région inconnue) revient à une entrée ouverte. */
+function openStage(stage: number, c: Cleared): number {
+  const p = placeOf(stage);
+  if (p.region < REGIONS.length && p.version <= openVersion(c, p.region)) return stage;
+  const region = p.region < REGIONS.length && openVersion(c, p.region) > 0 ? p.region : 0;
+  return entryStage(c, region, openVersion(c, region));
+}
+
 /** Retire du look, des attitudes et de la barre ce qui n'est pas (ou pas encore) débloqué. */
 function dropLocked(save: SaveData): void {
   const progress = progressOf(save);
@@ -391,8 +583,20 @@ function dropLocked(save: SaveData): void {
     const c = COSMETIC_BY_ID[id] ?? BARS.find((b) => b.id === id);
     return !!c && unlocked(c, progress);
   };
-  for (const h of Object.values(save.heroes)) {
-    if (!h) continue;
+  // Iris : mêmes verrous sur sa propre garde-robe.
+  const her = save.heroes.iris;
+  const herOpen = (id: string) => {
+    const c = IRIS_COSMETICS.find((x) => x.id === id);
+    return !!c && cosmeticOpen(c, progress);
+  };
+  for (const [field, value] of Object.entries(her.look) as [keyof typeof her.look, string][]) {
+    if (value.startsWith('#')) continue;
+    const id = value.includes(':') ? value : `${field}:${value}`;
+    if (!herOpen(id)) delete her.look[field];
+  }
+  for (const k of ['victoire', 'provocation', 'repos'] as const) if (!herOpen(her.attitudes[k])) her.attitudes[k] = defaultIrisProfile().attitudes[k];
+  if (!open(`barre:${her.bar}`)) her.bar = defaultProfile().bar;
+  for (const h of [save.heroes.gaspard]) {
     for (const [field, value] of Object.entries(h.look) as [keyof typeof h.look, string][]) {
       // Couleurs de cheveux libres (#rrggbb) ; les teintes et métaux sont des pièces.
       if (value.startsWith('#')) continue;
