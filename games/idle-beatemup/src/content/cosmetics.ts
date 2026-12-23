@@ -4,6 +4,7 @@
 //
 // Les identifiants (« coiffe:toque ») sont stables : ils vont dans les sauvegardes.
 
+import { isIrisSlot } from '../game/iris-items';
 import type { HeroAction, HeroLook } from '../render/hero';
 import { KNIVES, type GearSlot, type Item } from '../game/gear';
 
@@ -318,7 +319,10 @@ export interface Progress {
 /** Clés de look qu'un objet débloque pour toujours. */
 export function lookKeys(it: Pick<Item, 'slot' | 'base' | 'color' | 'rarity'>): string[] {
   const keys = [`${it.slot}:${it.base}`];
-  if (it.slot === 'couteau') for (let r = 0; r <= it.rarity; r++) keys.push(`rarete:${r}`);
+  // Objets d'Iris : des couleurs à part, qui n'ouvrent rien à Gaspard.
+  if (isIrisSlot(it.slot)) {
+    if (it.slot !== 'pistolets') keys.push(`teinte-iris:${it.color.toLowerCase()}`);
+  } else if (it.slot === 'couteau') for (let r = 0; r <= it.rarity; r++) keys.push(`rarete:${r}`);
   else keys.push(`couleur:${it.color.toLowerCase()}`);
   return keys;
 }

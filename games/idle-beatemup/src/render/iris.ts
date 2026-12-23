@@ -6,8 +6,8 @@
 //   iris.setLook(composeIrisLook(choix));     // content/cosmetics-iris.ts
 //   iris.setSauce('piquante');                // avant chaque tir : réservoirs, becs, flacons, reflet
 //   iris.combat = 1;                          // 0 : carnet ; 1 : pistolets (dégainé automatique)
-//   iris.walk = 0..1; iris.rate = vitesse de tir;
-//   iris.play('tirD', (i) => { const b = iris.bec(coteDuTir('tirD', i)); tirer(b.position, b.direction); });
+//   iris.walk = 0..1; iris.run = 0..1; iris.rate = vitesse de tir;
+//   iris.play('tirAcideD', (i) => { const b = iris.bec(coteDuTir('tirAcideD', i)); tirer(b.position, b.direction); });
 //   iris.update(dt);                          // chaque image
 // Victoires et `ko` restent figées jusqu'à `play('releve')`, `play(…)` ou `stop()`.
 // Instants de tir : en-tête de iris-poses.ts. Portrait : iris-portrait.ts.
@@ -121,6 +121,8 @@ export class Iris {
   rate = 1;
   /** 0 = immobile, 1 = marche. */
   walk = 0;
+  /** 0 = marche, 1 = course (avec `walk` à 1). */
+  run = 0;
   private action: IrisAction | null = null;
   private actionT = 0;
   private attitudeProps: AttitudeProps | null = null;
@@ -289,6 +291,7 @@ export class Iris {
   private deplier(p: Pose<IrisK>): Pose<IrisK> {
     const tour = (v: number, ref: number) => ref + Math.atan2(Math.sin(v - ref), Math.cos(v - ref));
     p.twist = tour(p.twist, this.base.twist);
+    p.yaw = tour(p.yaw, 0);
     p.rS = tour(p.rS, 0);
     p.lS = tour(p.lS, 0);
     return p;
@@ -339,28 +342,44 @@ export class Iris {
     b.twist += Math.sin(t * 1.45) * 0.05 * c * still;
     b.shrug += (br + 1) * 0.06 * still;
 
+    // En garde, elle sautille d'un appui sur l'autre.
+    const saut = Math.abs(Math.sin(t * 4.2)) * c * still;
+    b.hipsY += saut * 0.022;
+    b.rootX += Math.sin(t * 2.1) * 0.035 * c * still;
+
     if (w <= 0.001) {
       this.walkPhase = 0;
       return;
     }
-    this.walkPhase += dt * 9.4;
+    const r = smooth01(this.run);
+    this.walkPhase += dt * (9.4 + 3 * r);
+    this.enjambee(b, w, r);
     const ph = this.walkPhase;
     const sw = Math.sin(ph);
     const co = Math.cos(ph);
-    b.hipL += sw * 0.6 * w;
-    b.hipR -= sw * 0.6 * w;
-    b.kneeL -= (Math.max(0, co) ** 2 * 1.0 + Math.max(0, -co) * 0.12) * w;
-    b.kneeR -= (Math.max(0, -co) ** 2 * 1.0 + Math.max(0, co) * 0.12) * w;
-    b.hipsY += (-Math.cos(ph * 2) * 0.034 - 0.012) * w;
-    b.lean += (0.09 + Math.cos(ph * 2 - 0.7) * 0.025) * w;
+    const amp = w * (1 + r);
+    b.hipsY += (-Math.cos(ph * 2) * 0.034 - 0.012) * amp;
+    b.rootY += Math.max(0, -Math.cos(ph * 2)) * 0.07 * r * w;
+    b.lean += (0.09 + Math.cos(ph * 2 - 0.7) * 0.025) * w + 0.22 * r * w;
     b.hipT += sw * 0.13 * w;
-    b.twist -= sw * 0.16 * w;
+    b.twist -= sw * 0.16 * amp;
     b.side += co * 0.05 * w;
-    b.headP -= Math.cos(ph * 2 - 1.1) * 0.04 * w;
-    b.rx += sw * 0.09 * w;
-    b.lx -= sw * 0.09 * w;
-    b.ry += (-Math.cos(ph * 2 - 0.9) * 0.02) * w;
-    b.ly += (-Math.cos(ph * 2 - 1.3) * 0.02) * w;
+    b.headP -= Math.cos(ph * 2 - 1.1) * 0.04 * w + 0.1 * r * w;
+    b.rx += sw * 0.09 * amp;
+    b.lx -= sw * 0.09 * amp;
+    b.ry += (-Math.cos(ph * 2 - 0.9) * 0.02) * amp;
+    b.ly += (-Math.cos(ph * 2 - 1.3) * 0.02) * amp;
+  }
+
+  /** Le mouvement des jambes seul : marche, course, et petit pas pendant un tir. */
+  private enjambee(p: Pose<IrisK>, w: number, r: number): void {
+    const sw = Math.sin(this.walkPhase);
+    const co = Math.cos(this.walkPhase);
+    const long = (0.6 + 0.4 * r) * w;
+    p.hipL += sw * long;
+    p.hipR -= sw * long;
+    p.kneeL -= (Math.max(0, co) ** 2 * (1 + 0.6 * r) + Math.max(0, -co) * 0.12) * w;
+    p.kneeR -= (Math.max(0, -co) ** 2 * (1 + 0.6 * r) + Math.max(0, co) * 0.12) * w;
   }
 
   update(dt: number): void {
@@ -379,11 +398,25 @@ export class Iris {
         sampleKeys(this.keys, Math.min(1, Math.max(0, at + (sec / def.dur) * ramp)), this.lag);
         for (const k of noms) p[k] = this.lag[k];
       }
-      while (def.hits && this.nextHit < def.hits.length && at >= def.hits[this.nextHit]) {
+      // Petit pas de placement sans lâcher le geste.
+      if (def.hits && this.walk > 0.05) this.enjambee(p, this.walk * 0.55, 0);
+    } else if (this.tail) {
+      this.tailT += (dt * this.rate) / TAIL;
+      lerpPose(this.tail, this.base, smooth01(this.tailT), this.pose);
+      if (this.tailT >= 1) this.tail = null;
+    } else Object.assign(this.pose, this.base);
+    this.apply(this.pose, dt);
+
+    // Les tirs partent après la mise en pose : le bec est bien là où on le voit.
+    if (this.action) {
+      const def = IRIS_ACTIONS[this.action];
+      const geste = this.action;
+      const at = Math.min(1, this.actionT);
+      while (def.hits && this.action === geste && this.nextHit < def.hits.length && at >= def.hits[this.nextHit]) {
         const i = this.nextHit++;
         this.onHit?.(i);
       }
-      if (this.actionT >= 1) {
+      if (this.action === geste && this.actionT >= 1) {
         if (def.hold) this.actionT = 1;
         else {
           const done = this.onDone;
@@ -393,12 +426,7 @@ export class Iris {
           done?.();
         }
       }
-    } else if (this.tail) {
-      this.tailT += (dt * this.rate) / TAIL;
-      lerpPose(this.tail, this.base, smooth01(this.tailT), this.pose);
-      if (this.tailT >= 1) this.tail = null;
-    } else Object.assign(this.pose, this.base);
-    this.apply(this.pose, dt);
+    }
 
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 6);
     this.mat.emissiveColor.set(this.flash * 0.8, this.flash * 0.5, this.flash * 0.45);
@@ -410,7 +438,9 @@ export class Iris {
 
   private apply(p: Pose<IrisK>, dt: number): void {
     const n = (nom: string) => this.n.get(nom)!;
-    n('body').position.set(p.rootX, p.rootY, 0);
+    const body = n('body');
+    body.position.set(p.rootX, p.rootY, 0);
+    body.rotation.y = p.yaw;
     const hips = n('hips');
     hips.position.y = p.hipsY;
     hips.position.z = p.side * 0.25;
@@ -418,8 +448,8 @@ export class Iris {
     const torso = n('torso');
     torso.rotation.set(p.side, p.twist - p.hipT, -p.lean);
     n('head').rotation.set(-p.side * 0.7 + p.headR, p.headY - p.twist * 0.45, -p.headP);
-    n('legL').rotation.set(-0.05, 0, p.hipL);
-    n('legR').rotation.set(0.05, 0, p.hipR);
+    n('legL').rotation.set(-0.05 - p.ecart, 0, p.hipL);
+    n('legR').rotation.set(0.05 + p.ecart, 0, p.hipR);
     n('kneeL').rotation.z = p.kneeL;
     n('kneeR').rotation.z = p.kneeR;
 
@@ -508,10 +538,10 @@ export class Iris {
     const q = Vector3.TransformCoordinates(h, this.root.getWorldMatrix().clone().invert());
     const d = Math.max(dt, 1e-3);
     const borne = (v: number, m: number) => Math.min(m, Math.max(-m, v));
-    const tourne = dt ? borne((p.twist - this.avant.twist) / d, 24) : 0;
+    const tourne = dt ? borne(Math.atan2(Math.sin(p.twist + p.yaw - this.avant.twist), Math.cos(p.twist + p.yaw - this.avant.twist)) / d, 24) : 0;
     const vx = dt ? borne((q.x - this.avant.x) / d, 4) : 0;
     const vy = dt ? borne((q.y - this.avant.y) / d, 4) : 0;
-    this.avant.twist = p.twist;
+    this.avant.twist = p.twist + p.yaw;
     this.avant.x = q.x;
     this.avant.y = q.y;
     const bas = smooth01((-p.lean - 0.45) / 0.8);

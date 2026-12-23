@@ -292,6 +292,13 @@ export class Cambuse {
     combat.blague('butin');
   }
 
+  /** « La grande marmite » : des cases de Grogne d'un coup (à la Cambuse seulement). */
+  fill(n: number): void {
+    if (!this.on) return;
+    this.grogne = Math.min(this.cases, this.grogne + n);
+    this.hud();
+  }
+
   private spill(x: number, z: number, max: number): void {
     if (this.purses.length >= max) return;
     const zz = Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.3, z));

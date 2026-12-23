@@ -1,0 +1,411 @@
+/* Téléphone : la boutique (Améliorer, Combos, Équipement) posée dans le tiroir.
+   « body.tel #shop » place le tiroir et ses défilements ; « body.tel :is(#shop, #wardrobe) »
+   habille les éditeurs, les mêmes au Vestiaire. L'ordinateur n'est pas touché. */
+
+/* Éléments ajoutés pour le téléphone. */
+.tp-head, .iquote, .tel-info, .tel-lessons, .torules, .ir-telbuy { display: none; }
+
+/* ===================== Le tiroir ===================== */
+body.tel #shop {
+  position: fixed;
+  top: var(--d-top);
+  left: var(--d-left);
+  right: auto;
+  bottom: auto;
+  width: var(--d-width);
+  height: var(--d-height);
+  max-height: none;
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--d-encre);
+  text-align: left;
+}
+body.tel-l #shop { padding: var(--sa-t) 0 var(--sa-b); }
+body.tel #shop:not(.open), body.tel #shop[hidden] { display: none; }
+body.tel #shop .tabs, body.tel #shop .shop-mode, body.tel #shop .shop-toggle { display: none; }
+
+/* --- Rangée du haut : titre ou héros, quantité ; la place de droite est à la coque. --- */
+body.tel #shop .shop-head {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--d-tete);
+  margin: 0;
+  padding: 6px calc(var(--d-boutons) + 6px) 0 10px;
+  border-bottom: 2px dashed rgba(29, 20, 16, 0.25);
+}
+body.tel #shop .tp-head { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: space-between; gap: 6px; }
+body.tel #shop .tp-head h2 { margin: 0; font-size: 16px; font-weight: 900; white-space: nowrap; }
+body.tel #shop .tp-head h2:not([data-for='up']) { display: none; }
+body.tel #shop.tab-combo .tp-head h2[data-for='up'], body.tel #shop.tab-gear .tp-head h2[data-for='up'],
+body.tel #shop.tab-combo .tp-qty, body.tel #shop.tab-gear .tp-qty { display: none; }
+body.tel #shop.tab-combo .tp-head h2[data-for='combo'], body.tel #shop.tab-gear .tp-head h2[data-for='gear'] { display: block; }
+body.tel #shop:has(#heroPick:not([hidden])) .tp-head h2 { display: none !important; }
+
+body.tel #shop .tp-qty { display: flex; flex: none; margin-left: auto; border: 2px solid var(--d-trait); border-radius: 8px; overflow: hidden; }
+body.tel #shop .tp-qty button { min-width: 44px; min-height: 40px; height: 44px; padding: 0 4px; border: 0; border-left: 2px solid var(--d-trait); background: var(--d-carte); color: var(--d-encre); font: inherit; font-size: 13px; font-weight: 900; cursor: pointer; }
+body.tel #shop .tp-qty button:first-child { border-left: 0; }
+body.tel #shop .tp-qty button[aria-pressed='true'] { background: var(--d-encre); color: var(--d-fond); }
+
+body.tel #shop .hero-pick { gap: 0; padding: 0; }
+body.tel #shop #heroPick { position: absolute; z-index: 3; top: 6px; left: 10px; max-width: calc(100% - var(--d-boutons) - 16px); }
+body.tel-l #shop #heroPick { top: calc(var(--sa-t) + 6px); }
+body.tel #shop .hero-pick button { flex: none; min-width: 44px; height: 44px; min-height: 44px; padding: 0 10px 0 6px; gap: 5px; border: 2px solid var(--d-trait); border-radius: 0; background: var(--d-carte); color: var(--d-encre); font-size: 13px; }
+body.tel #shop .hero-pick button:first-child { border-radius: 8px 0 0 8px; }
+body.tel #shop .hero-pick button + button { border-left: 0; border-radius: 0 8px 8px 0; }
+body.tel #shop .hero-pick button[aria-pressed='true'] { background: var(--d-encre); color: var(--d-fond); }
+body.tel #shop .hero-pick svg { width: 28px; height: 28px; background: var(--d-fond); }
+/* Tiroir étroit : la quantité d'abord, la barre nomme déjà l'écran. */
+body.tel #shop .tp-head { container-type: inline-size; }
+@container (max-width: 235px) {
+  body.tel #shop:not(.tab-gear):not(.tab-combo) .tp-head h2[data-for='up'] { display: none; }
+}
+/* Améliorer à deux héros : portraits seuls, pour laisser la quantité. */
+body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick button { font-size: 0; padding: 0 6px; gap: 0; justify-content: center; }
+
+/* --- Zones qui défilent --- */
+body.tel #shop .shop-list, body.tel #shop .combo-wrap, body.tel #shop #gearPanel { flex: 1 1 0; min-height: 0; }
+body.tel #shop .combo-wrap { display: flex; flex-direction: column; }
+body.tel #shop .combo-wrap > .combo-panel { flex: 1 1 0; min-height: 0; }
+body.tel #shop .combo-panel, body.tel #shop .shop-list { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* ===================== Améliorer ===================== */
+body.tel #shop .shop-list { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(min-content, 1fr); align-content: stretch; gap: 6px; padding: 6px 10px 8px; }
+body.tel #shop .commis-btn { grid-column: 1 / -1; min-height: 44px; font-size: 13px; }
+body.tel #shop .commis-btn[aria-pressed='true'] { background: var(--d-vert); border-color: var(--d-vert); color: #fff; }
+body.tel #shop .shop-list:has(.commis-btn:not([hidden])) { grid-template-rows: 44px; }
+/* S'il y a la place, le commis monte dans la rangée du haut : les six cartes tiennent. */
+@media (orientation: portrait) and (min-width: 360px), (orientation: landscape) and (min-width: 760px) {
+  body.tel #shop .commis-btn { position: absolute; z-index: 3; top: 6px; left: 10px; width: calc(100% - var(--d-boutons) - 162px); height: 44px; padding: 0 2px; font-size: 12px; line-height: 1.15; }
+  body.tel-l #shop .commis-btn { top: calc(var(--sa-t) + 6px); }
+  body.tel #shop.tab-combo .commis-btn, body.tel #shop.tab-gear .commis-btn { display: none; }
+  body.tel #shop .shop-list:has(.commis-btn:not([hidden])) { grid-template-rows: none; }
+  body.tel #shop:has(.commis-btn:not([hidden])):not(.tab-combo):not(.tab-gear) .tp-head h2 { display: none; }
+}
+/* Deux héros : la place du haut est prise par leur choix, le commis redescend en première ligne. */
+body.tel #shop:has(#heroPick:not([hidden])) .commis-btn:not([hidden]) { position: static; width: auto; min-height: 36px; height: 44px; }
+body.tel #shop:has(#heroPick:not([hidden])) .shop-list:has(.commis-btn:not([hidden])) { grid-template-rows: 44px; }
+body.tel #shop .up { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0; min-height: 60px; padding: 5px 8px 6px; border: 2px solid var(--d-trait); border-radius: 8px; background: var(--d-carte); color: var(--d-encre); opacity: 1; box-shadow: 0 2px 0 rgba(29, 20, 16, 0.2); }
+body.tel #shop .up:focus-visible { outline: 3px solid var(--d-tomate); outline-offset: 1px; }
+body.tel #shop .up.bought { animation: telBought 0.3s ease-out; }
+@keyframes telBought { 40% { background: #ffe08a; } }
+body.tel #shop .up-top { align-items: baseline; justify-content: space-between; gap: 4px; font-size: 14px; }
+body.tel #shop .up-top b { flex: 0 1 auto; min-width: 0; line-height: 1.15; }
+body.tel #shop .up-lvl { flex: none; font-size: 12px; color: var(--d-doux); opacity: 1; white-space: nowrap; }
+body.tel #shop .up-key, body.tel #shop .up-desc { display: none; }
+body.tel #shop .up-bottom { flex-direction: column; gap: 3px; font-size: 12px; }
+body.tel #shop .up-eff { opacity: 1; line-height: 1.2; }
+body.tel #shop .up-cost { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 24px; border: 2px dashed var(--d-doux); border-radius: 6px; color: var(--d-doux); font-size: 13px; }
+body.tel #shop .up.can .up-cost { border: 2px solid var(--d-tomate); background: var(--d-tomate); color: #fff; }
+body.tel #shop .up-cost small { opacity: 1; font-size: 12px; }
+body.tel #shop .up-cost .coin { margin: 0; }
+body.tel.tiroir-plein #shop .up-desc { display: block; font-size: 12px; font-style: italic; opacity: 1; color: var(--d-doux); }
+body.tel.tiroir-plein #shop .shop-list { grid-auto-rows: min-content; align-content: start; }
+body.tel.tiroir-plein #shop .up { justify-content: flex-start; gap: 5px; padding-block: 9px; }
+body.tel.tiroir-plein #shop .up-bottom { margin-top: auto; }
+body.tel-l.tiroir-plein #shop .shop-list { grid-template-columns: repeat(3, 1fr); }
+
+/* Peu de hauteur : cartes resserrées, les six restent visibles. */
+@media (max-height: 700px) {
+  body.tel:not(.tiroir-plein) #shop .up { padding: 2px 6px 3px; gap: 1px; min-height: 48px; }
+  body.tel:not(.tiroir-plein) #shop .up-top { font-size: 13px; }
+  body.tel:not(.tiroir-plein) #shop .up-eff { line-height: 1.1; }
+  body.tel:not(.tiroir-plein) #shop .up-cost { min-height: 20px; }
+}
+@media (max-height: 700px) and (min-width: 360px) and (orientation: portrait) {
+  body.tel:not(.tiroir-plein) #shop .up { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; column-gap: 4px; }
+  body.tel:not(.tiroir-plein) #shop :is(.up-top, .up-bottom) { display: contents; }
+  body.tel:not(.tiroir-plein) #shop .up-top b { grid-area: 1 / 1; font-size: 13px; }
+  body.tel:not(.tiroir-plein) #shop .up-cost { grid-area: 1 / 2; padding: 0 6px; }
+  body.tel:not(.tiroir-plein) #shop .up-eff { grid-area: 2 / 1; font-size: 12px; }
+  body.tel:not(.tiroir-plein) #shop .up-lvl { grid-area: 2 / 2; justify-self: end; align-self: end; }
+}
+
+/* ===================== Commun aux éditeurs ===================== */
+body.tel :is(#shop, #wardrobe) .combo-panel { padding: 0 10px 12px; font-size: 13px; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) :is(.cp-title, .ir-title) { margin: 12px 0 6px; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) :is(.cp-title, .ir-title) small { color: var(--d-doux); opacity: 1; font-size: 12px; }
+body.tel :is(#shop, #wardrobe) :is(.cp-hint, .ir-hint) { margin: 6px 0 0; font-size: 12px; font-style: normal; line-height: 1.3; color: var(--d-doux); opacity: 1; }
+body.tel :is(#shop, #wardrobe) .views { background: var(--d-fond); gap: 0; margin: 0 -10px; padding: 6px 10px; }
+body.tel :is(#shop, #wardrobe) .vtab { flex: 1; min-width: 0; min-height: 44px; padding: 2px 4px; border: 2px solid var(--d-trait); border-radius: 0; background: var(--d-carte); color: var(--d-encre); font-size: 13px; }
+body.tel :is(#shop, #wardrobe) .vtab:first-child { border-radius: 8px 0 0 8px; }
+body.tel :is(#shop, #wardrobe) .vtab + .vtab { border-left: 0; }
+body.tel :is(#shop, #wardrobe) .vtab:last-child { border-radius: 0 8px 8px 0; }
+body.tel :is(#shop, #wardrobe) .vtab.active { background: var(--d-encre); color: var(--d-fond); }
+body.tel :is(#shop, #wardrobe) .vcount { background: var(--d-tomate); color: #fff; font-size: 12px; }
+body.tel :is(#shop, #wardrobe) :is(.ibtn, .ir-btn, .cook, .lesson, .fchip) { min-height: 44px; min-width: 44px; border: 2px solid var(--d-trait); border-radius: 8px; background: var(--d-carte); color: var(--d-encre); font-size: 12px; font-weight: 900; }
+body.tel :is(#shop, #wardrobe) :is(.ibtn, .ir-btn, .cook, .lesson, .fchip, .vtab, .slot, .move-card, .item, .ir-slot, .ir-card, select):focus-visible { outline: 3px solid var(--d-tomate); outline-offset: 1px; }
+body.tel :is(#shop, #wardrobe) .ibtn.primary { background: var(--d-tomate); border-color: var(--d-tomate); color: #fff; }
+body.tel :is(#shop, #wardrobe) .ibtn:disabled { opacity: 1; border-style: dashed; color: var(--d-doux); background: none; }
+body.tel :is(#shop, #wardrobe) :is(.cook, .lesson) { opacity: 1; border-style: dashed; border-color: var(--d-doux); background: none; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) :is(.cook, .lesson).can { border: 2px solid var(--d-vert); background: var(--d-vert); color: #fff; }
+body.tel :is(#shop, #wardrobe) .lesson small { font-size: 12px; font-weight: 600; }
+body.tel :is(#shop, #wardrobe) .maxed { color: var(--d-vert); font-size: 12px; }
+body.tel :is(#shop, #wardrobe) :is(.slot, .move-card, .item, .ir-slot, .ir-card) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+body.tel :is(#shop, #wardrobe) :is(.grip, .ir-grip) { display: none; }
+
+/* Règles « si… alors… » */
+body.tel :is(#shop, #wardrobe) .rule { background: var(--d-carte); border: 2px solid var(--d-trait); border-radius: 8px; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .rule label { min-width: 0; font-size: 13px; font-weight: 800; }
+body.tel :is(#shop, #wardrobe) .rule .rn { background: var(--d-encre); color: var(--d-fond); font-size: 12px; width: 24px; height: 24px; }
+body.tel :is(#shop, #wardrobe) .rule select { min-height: 44px; border: 2px solid var(--d-trait); border-radius: 6px; background: #fff; color: var(--d-encre); font-size: 13px; }
+
+/* ===================== Combos de Gaspard ===================== */
+body.tel :is(#shop, #wardrobe) .chain-view:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: row dense; column-gap: 8px; align-content: start; }
+body.tel :is(#shop, #wardrobe) .chain-view > * { grid-column: 1 / -1; min-width: 0; }
+body.tel :is(#shop, #wardrobe) .chain-view > .cp-title:first-child { display: none; }
+body.tel :is(#shop, #wardrobe) .chain-view > .chain { order: 1; }
+body.tel :is(#shop, #wardrobe) .chain-view > .cp-hint { order: 2; grid-column: 1; align-self: center; margin: 8px 0 0; font-weight: 700; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .chain-view > .reco { order: 2; grid-column: 2; align-self: center; flex-direction: column; margin-top: 8px; gap: 4px; }
+body.tel :is(#shop, #wardrobe) .reco [data-reco] { background: #ffe08a; border-color: var(--d-trait); color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .chain-view > .cp-title { order: 3; }
+body.tel :is(#shop, #wardrobe) .chain-view > .filters { order: 3; }
+body.tel :is(#shop, #wardrobe) .chain-view > .moves { order: 3; }
+body.tel :is(#shop, #wardrobe) .chain-view > .variety { order: 4; margin-top: 10px; }
+body.tel :is(#shop, #wardrobe) .chain-view > .rules-sec { order: 5; }
+body.tel :is(#shop, #wardrobe) .tel-info { display: block; font-weight: 600; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .tel-info b { color: var(--d-tomate); }
+body.tel :is(#shop, #wardrobe) .variety { font-size: 12px; }
+body.tel :is(#shop, #wardrobe) .variety b { color: var(--d-vert); }
+body.tel :is(#shop, #wardrobe) .variety small { opacity: 1; color: var(--d-doux); font-size: 12px; }
+
+body.tel :is(#shop, #wardrobe) :is(.slot, .ir-slot) .long { display: none; }
+
+/* Grille des emplacements ; les liaisons deviennent des étiquettes (tiroir plein). */
+body.tel :is(#shop, #wardrobe) .chain { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 0; }
+body.tel :is(#shop, #wardrobe) .chain > li:not(.link) { flex: 0 0 calc((100% - 20px) / 5); min-width: 0; display: flex; }
+body.tel :is(#shop, #wardrobe) .chain::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+body.tel :is(#shop, #wardrobe) .chain > .link { display: none; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .chain > .link.syn { display: block; order: 2; min-height: 0; margin-top: 2px; padding: 3px 8px; border: 2px solid var(--d-trait); border-radius: 999px; background: var(--d-carte); color: var(--d-tomate); font-size: 12px; font-weight: 800; opacity: 1; }
+body.tel :is(#shop, #wardrobe) .chain > .link::before { content: attr(data-pair) ' '; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .larr { display: none; }
+body.tel :is(#shop, #wardrobe) .slot { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0; width: 100%; min-height: 58px; padding: 15px 2px 3px; border: 2px solid var(--d-trait); border-radius: 8px; background: var(--d-carte); color: var(--d-encre); text-align: center; opacity: 1; touch-action: pan-y; }
+body.tel :is(#shop, #wardrobe) .slot b { display: block; max-width: 100%; font-size: 12px; line-height: 1.1; font-weight: 800; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
+body.tel :is(#shop, #wardrobe) .slot .slot-n { position: absolute; top: 2px; left: 5px; width: auto; height: auto; background: none; font-size: 12px; line-height: 1; color: inherit; }
+body.tel :is(#shop, #wardrobe) .slot .lv { position: absolute; top: 2px; right: 5px; margin: 0; font-size: 12px; line-height: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .slot .tags { display: none; }
+body.tel :is(#shop, #wardrobe) .slot.selected { background: var(--d-encre); color: var(--d-fond); border-color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .slot.selected .lv { color: var(--d-fond); }
+body.tel :is(#shop, #wardrobe) .slot.over { background: #cfeec4; color: var(--d-encre); border: 3px solid var(--d-vert); }
+body.tel :is(#shop, #wardrobe) .slot.over .lv { color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .slot.empty, body.tel :is(#shop, #wardrobe) .slot.locked { border-style: dashed; color: var(--d-doux); background: none; }
+body.tel :is(#shop, #wardrobe) .slot.empty.selected { background: var(--d-encre); color: var(--d-fond); }
+body.tel :is(#shop, #wardrobe) .slot.empty b { font-size: 12px; }
+body.tel :is(#shop, #wardrobe) .slot.locked b { display: none; }
+body.tel :is(#shop, #wardrobe) .slot.locked .price { font-size: 12px; color: inherit; }
+body.tel :is(#shop, #wardrobe) .slot.locked.can { border-color: var(--d-vert); color: var(--d-encre); background: #e4f2d9; }
+/* Lien de synergie avec le suivant : une pastille à cheval sur les deux cases. */
+body.tel :is(#shop, #wardrobe) .slot.to-syn::after { content: '▸'; position: absolute; z-index: 1; right: -10px; top: 50%; width: 17px; height: 17px; margin-top: -9px; border-radius: 50%; background: var(--d-tomate); color: #fff; font-size: 12px; line-height: 16px; text-align: center; box-shadow: 0 0 0 1px var(--d-carte); }
+@media (max-width: 359px) {
+  body.tel :is(#shop, #wardrobe) .chain > li:not(.link) { flex-basis: calc((100% - 15px) / 4); }
+}
+body.tel-l :is(#shop, #wardrobe) .chain > li:not(.link) { flex-basis: calc((100% - 20px) / 5); }
+@media (max-width: 759px) {
+  body.tel-l :is(#shop, #wardrobe) .chain > li:not(.link) { flex-basis: calc((100% - 15px) / 4); }
+}
+
+/* Coups connus */
+body.tel :is(#shop, #wardrobe) .filters { flex-wrap: nowrap; overflow-x: auto; gap: 5px; margin: 0 -10px 6px; padding: 2px 10px; scrollbar-width: none; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .filters { flex-wrap: wrap; overflow-x: visible; }
+body.tel :is(#shop, #wardrobe) .fchip { flex: none; padding: 2px 12px; border-radius: 999px; }
+body.tel :is(#shop, #wardrobe) .fchip.active { background: var(--d-encre); color: var(--d-fond); }
+body.tel :is(#shop, #wardrobe) .torules { display: block; border-style: dashed; }
+body.tel :is(#shop, #wardrobe) .moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+body.tel :is(#shop, #wardrobe) .mcard { display: flex; flex-direction: column; min-width: 0; background: var(--d-carte); border: 2px solid var(--d-trait); border-radius: 8px; }
+body.tel :is(#shop, #wardrobe) .mcard.used { background: #efe2c4; }
+body.tel :is(#shop, #wardrobe) .move-card { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 52px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--d-encre); touch-action: pan-y; }
+body.tel :is(#shop, #wardrobe) .move-card b { font-size: 13px; line-height: 1.2; }
+body.tel :is(#shop, #wardrobe) .move-card .tags { font-size: 12px; text-transform: none; letter-spacing: 0; opacity: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .move-card .msyn { font-size: 12px; color: var(--d-tomate); }
+body.tel :is(#shop, #wardrobe) .move-card .mdesc { display: none; }
+body.tel :is(#shop, #wardrobe) .inchain { display: inline-block; font-size: 12px; text-transform: none; background: var(--d-encre); color: var(--d-fond); padding: 0 5px; border-radius: 4px; }
+body.tel :is(#shop, #wardrobe) .mast { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0 8px 6px; font-size: 12px; }
+body.tel :is(#shop, #wardrobe) .mast b { color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .xpbar { flex: 1; min-width: 30px; background: rgba(29, 20, 16, 0.16); }
+body.tel :is(#shop, #wardrobe) .xpbar i { background: #a86a00; }
+body.tel :is(#shop, #wardrobe) .mast :is(.lesson, .maxed) { display: none; }
+body.tel :is(#shop, #wardrobe) .perk { font-size: 12px; opacity: 1; color: var(--d-doux); padding: 0 8px 6px; }
+body.tel :is(#shop, #wardrobe) .mcard .perk { display: none; }
+/* Tiroir plein : descriptions, citations, prochains bonus et leçon sur la carte. */
+body.tel.tiroir-plein :is(#shop, #wardrobe) .move-card .mdesc { display: block; font-size: 12px; font-style: italic; opacity: 1; color: var(--d-doux); line-height: 1.3; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .mcard .perk { display: block; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .mast .lesson { display: flex; justify-content: center; flex: 1 0 100%; padding: 2px 4px; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .mast .maxed { display: inline; }
+body.tel .no-mastery .mast, body.tel .no-mastery .perk, body.tel .no-mastery .slot .lv, body.tel .no-mastery .tel-lessons { display: none !important; }
+body.tel .no-kitchen .views { display: none; }
+body.tel .no-rules .rules-sec.none { display: none; }
+
+/* Cuisine */
+body.tel :is(#shop, #wardrobe) .gauges { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+body.tel :is(#shop, #wardrobe) .gauge { font-size: 12px; padding: 4px 6px; border: 2px solid var(--d-trait); border-radius: 8px; background: var(--d-carte); align-content: start; }
+body.tel :is(#shop, #wardrobe) .gauge b { color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .gbar { background: rgba(29, 20, 16, 0.16); }
+body.tel :is(#shop, #wardrobe) :is(.recipe, .lrow) { background: var(--d-carte); border: 2px solid var(--d-trait); border-radius: 8px; }
+body.tel :is(#shop, #wardrobe) .recipe { padding: 6px 8px; }
+body.tel :is(#shop, #wardrobe) .recipe .needs { font-size: 12px; opacity: 1; color: var(--d-tomate); font-weight: 700; }
+body.tel :is(#shop, #wardrobe) .recipe .needs .got { color: var(--d-vert); }
+body.tel :is(#shop, #wardrobe) .recipe .rdesc { font-size: 12px; opacity: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .tel-lessons { display: block; }
+body.tel :is(#shop, #wardrobe) .lrow { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; padding: 5px 6px 5px 8px; font-size: 12px; }
+body.tel :is(#shop, #wardrobe) .lname { flex: 1; min-width: 0; }
+body.tel :is(#shop, #wardrobe) .lname b { font-size: 13px; margin-right: 4px; }
+body.tel :is(#shop, #wardrobe) .lname .xpbar { display: block; margin-top: 3px; }
+body.tel :is(#shop, #wardrobe) .lname .perk { display: block; padding: 2px 0 0; }
+body.tel :is(#shop, #wardrobe) .lrow .lesson { flex: none; max-width: 48%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2px 8px; }
+body.tel :is(#shop, #wardrobe) .ghost-card { font-size: 12px; background: none; border-color: var(--d-doux); color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .ghost-card :is(b, span) { opacity: 1; }
+
+/* ===================== Iris ===================== */
+body.tel :is(#shop, #wardrobe) .iris-panel .ir-chain { color: var(--d-encre); font-size: 13px; padding: 0; overflow: visible; display: flex; flex-direction: column; }
+body.tel :is(#shop, #wardrobe) .ir-chain > .ir-title:first-child { display: none; }
+body.tel :is(#shop, #wardrobe) .ir-slots { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+body.tel :is(#shop, #wardrobe) .ir-slots > li:not(.ir-link) { flex: 0 0 calc((100% - 20px) / 6); min-width: 0; display: flex; }
+body.tel :is(#shop, #wardrobe) .ir-slots::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+body.tel :is(#shop, #wardrobe) .ir-telbuy { display: flex; }
+body.tel :is(#shop, #wardrobe) .ir-buy { display: none; }
+body.tel :is(#shop, #wardrobe) .ir-slot { position: relative; flex-direction: column; justify-content: center; gap: 1px; width: 100%; min-height: 72px; padding: 14px 1px 3px; border: 2px solid var(--d-trait); border-radius: 8px; background: var(--d-carte); color: var(--d-encre); text-align: center; opacity: 1; touch-action: pan-y; }
+body.tel :is(#shop, #wardrobe) .ir-slot .ir-ico { width: 24px; height: 30px; }
+body.tel :is(#shop, #wardrobe) .ir-slot .ir-txt { max-width: 100%; }
+body.tel :is(#shop, #wardrobe) .ir-slot b { font-size: 12px; line-height: 1.15; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+body.tel :is(#shop, #wardrobe) .ir-slot small { display: none; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .ir-slot:not(.locked):not(.empty) small { display: block; font-size: 12px; opacity: 1; line-height: 1.15; letter-spacing: -0.04em; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
+body.tel :is(#shop, #wardrobe) .ir-slot .ir-n { position: absolute; top: 2px; left: 5px; width: auto; height: auto; background: none; color: inherit; font-size: 12px; line-height: 1; }
+body.tel :is(#shop, #wardrobe) .ir-slot.selected { background: var(--d-encre); color: var(--d-fond); border-color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .ir-slot.selected .ir-ico { background: var(--d-fond); border-radius: 4px; }
+body.tel :is(#shop, #wardrobe) .ir-slot.over { border: 3px solid var(--d-vert); background: #cfeec4; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .ir-slot.empty, body.tel :is(#shop, #wardrobe) .ir-slot.locked { border-style: dashed; color: var(--d-doux); background: none; }
+body.tel :is(#shop, #wardrobe) .ir-slot.empty.selected { background: var(--d-encre); color: var(--d-fond); }
+body.tel :is(#shop, #wardrobe) .ir-slot.locked.can { border-color: var(--d-vert); background: #e4f2d9; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .ir-telbuy .ir-slot small { display: block; font-size: 12px; opacity: 1; }
+body.tel :is(#shop, #wardrobe) .ir-slot .coin { width: 9px; height: 9px; margin-right: 3px; }
+body.tel :is(#shop, #wardrobe) .ir-slot.to-react::after { content: '✦'; position: absolute; z-index: 1; right: -10px; top: 50%; width: 17px; height: 17px; margin-top: -9px; border-radius: 50%; background: #6a22bf; color: #fff; font-size: 12px; line-height: 17px; text-align: center; box-shadow: 0 0 0 1px var(--d-carte); }
+body.tel :is(#shop, #wardrobe) .ir-slot.to-react.half::after { background: var(--d-carte); color: #6a22bf; border: 1px solid #6a22bf; }
+@media (max-width: 359px) {
+  body.tel :is(#shop, #wardrobe) .ir-slots > li:not(.ir-link) { flex-basis: calc((100% - 10px) / 3); }
+}
+@media (max-width: 759px) {
+  body.tel-l :is(#shop, #wardrobe) .ir-slots > li:not(.ir-link) { flex-basis: calc((100% - 10px) / 3); }
+}
+body.tel :is(#shop, #wardrobe) .ir-link { display: none; }
+body.tel :is(#shop, #wardrobe) .ir-link.react { display: block; order: 2; min-height: 0; padding: 3px 9px; border: 2px solid var(--d-trait); border-left: 7px solid var(--rc); border-radius: 999px; background: var(--d-carte); color: var(--d-encre); font-size: 12px; font-weight: 800; }
+body.tel :is(#shop, #wardrobe) .ir-link::before { content: attr(data-pair) ' '; }
+body.tel :is(#shop, #wardrobe) .ir-link.half b { opacity: 1; }
+body.tel :is(#shop, #wardrobe) .ir-link em { display: none; }
+body.tel :is(#shop, #wardrobe) .ir-link.half::after { content: ' à moitié'; color: var(--d-doux); font-weight: 600; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .ir-link.react { order: 2; flex-basis: 100%; border-radius: 8px; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .ir-link.react em { display: inline; color: var(--d-doux); opacity: 1; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .ir-link.half::after { content: none; }
+body.tel :is(#shop, #wardrobe) .ir-actions { gap: 5px; margin-top: 8px; }
+body.tel :is(#shop, #wardrobe) .ir-btn.reco { flex: 1; text-align: center; background: #ffe08a; color: var(--d-encre); border-color: var(--d-trait); }
+body.tel :is(#shop, #wardrobe) .ir-hint { font-weight: 700; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .ir-shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+body.tel :is(#shop, #wardrobe) .ir-card { align-items: center; gap: 6px; min-width: 0; min-height: 56px; padding: 5px 6px; border: 2px solid var(--d-trait); border-left: 7px solid var(--sc); border-radius: 8px; background: var(--d-carte); color: var(--d-encre); touch-action: pan-y; }
+body.tel :is(#shop, #wardrobe) .ir-card.used { opacity: 1; background: #efe2c4; }
+body.tel :is(#shop, #wardrobe) .ir-card .ir-ico { width: 26px; height: 34px; }
+body.tel :is(#shop, #wardrobe) .ir-card b { font-size: 13px; line-height: 1.2; }
+body.tel :is(#shop, #wardrobe) .ir-card small { font-size: 12px; opacity: 1; color: var(--d-doux); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .ir-card small { display: block; }
+body.tel :is(#shop, #wardrobe) .ir-card em { display: inline-block; font-size: 12px; color: var(--d-fond); background: var(--d-encre); padding: 0 5px; border-radius: 4px; }
+body.tel :is(#shop, #wardrobe) .ir-after { display: block; font-size: 12px; color: #6a22bf; }
+@media (max-width: 359px) {
+  body.tel :is(#shop, #wardrobe) .ir-shelf { grid-template-columns: 1fr; }
+}
+body.tel :is(#shop, #wardrobe) .ir-larder li { font-size: 12px; background: var(--d-carte); border: 2px solid var(--d-trait); padding: 3px 9px; }
+body.tel :is(#shop, #wardrobe) .ir-larder i { border: 1px solid var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .ir-recipe { border: 2px solid var(--d-trait); border-left: 7px solid var(--sc); border-radius: 8px; background: var(--d-carte); }
+body.tel :is(#shop, #wardrobe) .ir-recipe > span small { font-size: 12px; opacity: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .ir-recipe em { color: var(--d-tomate); font-weight: 700; }
+body.tel :is(#shop, #wardrobe) .ir-recipe em.got { color: var(--d-vert); }
+body.tel :is(#shop, #wardrobe) .ir-recipe button { min-height: 44px; flex: none; max-width: 46%; }
+body.tel :is(#shop, #wardrobe) .ir-recipe .w-small { font-size: 12px; opacity: 1; }
+body.tel :is(#shop, #wardrobe) .ir-hints { font-size: 12px; opacity: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .ir-gear { font-size: 12px; background: var(--d-carte); border-left-color: #6a22bf; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .ir-gear * { font-size: max(12px, 1em); color: var(--d-encre); opacity: 1; }
+
+/* Fantôme du glisser : au-dessus du doigt. */
+body.tel .drag-ghost { margin: -64px 0 0 -50px; border-radius: 8px; font-size: 14px; background: var(--d-tomate); color: #fff; }
+body.tel .ir-ghost { margin: -72px 0 0 -40px; font-size: 14px; }
+
+/* Carnet de chimie : tout l'écran, papier. */
+body.tel .ir-codex { padding: calc(var(--sa-t) + 6px) calc(var(--sa-r) + 6px) calc(var(--sa-b) + 6px) calc(var(--sa-l) + 6px); }
+body.tel .ir-book { height: 100%; border-left-width: 6px; }
+body.tel .ir-book :is(.ir-btn, .ir-tab) { min-width: 44px; min-height: 44px; }
+body.tel .ir-book h2 { font-size: 18px; }
+body.tel .ir-pages { grid-template-columns: 1fr; padding: 8px; overscroll-behavior: contain; }
+body.tel-l .ir-pages { grid-template-columns: 1fr 1fr; }
+body.tel .ir-pages :is(.ir-effect, .ir-fact, .ir-note) { font-size: 13px; }
+body.tel .ir-fact b, body.tel .ir-note span, body.tel .ir-book h2 small { font-size: 12px; }
+body.tel .ir-pages article.unknown { opacity: 1; color: #5c4c40; background: #efe6d3; }
+
+/* ===================== Équipement ===================== */
+body.tel :is(#shop, #wardrobe) .gear-panel { display: flex; flex-direction: column; padding-bottom: 0; }
+body.tel :is(#shop, #wardrobe) .gear-panel > * { flex: none; }
+body.tel :is(#shop, #wardrobe) .gear-panel > .cp-title:first-child { margin-top: 8px; }
+body.tel :is(#shop, #wardrobe) .worn { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+body.tel :is(#shop, #wardrobe) .worn > .idetail { grid-column: 1 / -1; order: 1; }
+body.tel :is(#shop, #wardrobe) .bag { gap: 6px; padding-bottom: 8px; }
+body.tel :is(#shop, #wardrobe) .item { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; min-height: 52px; padding: 5px 9px; border: 2px solid var(--d-trait); border-left: 7px solid var(--rc, var(--d-doux)); border-radius: 8px; background: var(--d-carte); color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .item.selected { background: #efe2c4; box-shadow: inset 0 0 0 2px var(--d-trait); }
+body.tel :is(#shop, #wardrobe) .item .swatch { display: none; }
+body.tel :is(#shop, #wardrobe) .item .iname { grid-column: 1; font-size: 13px; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .item .imeta { grid-column: 1; font-size: 12px; text-transform: none; letter-spacing: 0; opacity: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .imeta em { color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .item > span:last-child:not(.imeta) { grid-column: 2; grid-row: 1 / span 2; font-size: 14px; }
+body.tel :is(#shop, #wardrobe) .item .eq-tag { font-size: 12px !important; opacity: 1; }
+body.tel :is(#shop, #wardrobe) .worn .item { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 5px 6px; }
+body.tel :is(#shop, #wardrobe) .worn .item .iname { overflow-wrap: anywhere; font-size: 12px; }
+body.tel :is(#shop, #wardrobe) .worn .item > .eq-tag { display: none; }
+body.tel :is(#shop, #wardrobe) .item.empty { opacity: 1; border-style: dashed; border-left-style: dashed; background: none; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .item.empty .iname { color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .item.empty { border-left-width: 2px; }
+/* Peu de hauteur : les trois objets portés en bref, pour que le sac se voie. */
+@media (max-height: 640px) {
+  body.tel:not(.tiroir-plein) :is(#shop, #wardrobe) .worn .item .imeta { display: none; }
+  body.tel:not(.tiroir-plein) :is(#shop, #wardrobe) .worn .item { min-height: 44px; }
+}
+body.tel .new { font-size: 12px; text-transform: none; }
+body.tel .ilock svg { width: 13px; height: 13px; }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .iquote { display: block; grid-column: 1 / -1; grid-row: 3; font-size: 12px; font-style: italic; color: var(--d-doux); line-height: 1.3; }
+body.tel :is(#shop, #wardrobe) :is(.up-d) { color: var(--d-vert); }
+body.tel :is(#shop, #wardrobe) :is(.down-d) { color: var(--d-tomate); }
+body.tel :is(#shop, #wardrobe) .eq-d { opacity: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .idetail { display: flex; flex-direction: column; margin: 0; padding: 8px 10px; border: 2px solid var(--d-trait); border-left: 7px solid var(--rc); border-radius: 8px; background: #fff; color: var(--d-encre); font-size: 13px; }
+body.tel :is(#shop, #wardrobe) .idetail :is(.idesc, .iprofile, .icap) { font-size: 12px; opacity: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .iwarn { font-size: 12px; color: var(--d-tomate); font-weight: 700; }
+body.tel :is(#shop, #wardrobe) .iwarn svg { width: 12px; height: 12px; }
+body.tel :is(#shop, #wardrobe) .ihead { font-size: 12px; color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .ihead small { color: var(--d-doux); opacity: 1; font-size: 12px; }
+body.tel :is(#shop, #wardrobe) .istats i { font-size: 12px; opacity: 1; color: var(--d-doux); }
+body.tel :is(#shop, #wardrobe) .istats li small { font-size: 12px; }
+body.tel :is(#shop, #wardrobe) .idetail .istats li { border-bottom-color: rgba(29, 20, 16, 0.15); }
+body.tel :is(#shop, #wardrobe) .idetail li.main b { color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .idetail .ibonus { opacity: 1; }
+/* Équiper et Vendre en tête de fiche : visibles sans défiler. */
+body.tel :is(#shop, #wardrobe) .idetail .iact { order: -1; margin-bottom: 6px; }
+body.tel :is(#shop, #wardrobe) .idetail .iact .ibtn { flex: 1; }
+/* Les actions restent en bas, toujours sous le pouce. */
+body.tel :is(#shop, #wardrobe) .gfoot { order: 2; position: sticky; bottom: 0; z-index: 2; margin: auto -10px 0; padding: 6px 10px; background: var(--d-fond); border-top: 2px solid var(--d-trait); }
+body.tel :is(#shop, #wardrobe) .gfoot .iact.top { display: grid; grid-template-columns: 1.15fr 0.85fr 1fr; gap: 6px; margin: 0; }
+body.tel :is(#shop, #wardrobe) .gfoot .iact.top .ibtn { padding: 2px 4px; line-height: 1.15; }
+body.tel :is(#shop, #wardrobe) .gfoot [data-best] { background: var(--d-tomate); border-color: var(--d-tomate); color: #fff; }
+body.tel :is(#shop, #wardrobe) .ibulk { display: flex; flex-direction: column; margin: 0 0 6px; background: var(--d-carte); border-color: var(--d-tomate); }
+body.tel :is(#shop, #wardrobe) .ibulk b { color: var(--d-encre) !important; }
+body.tel :is(#shop, #wardrobe) .ibulk .iact .ibtn { flex: 1; }
+body.tel .coin { flex: none; }
+/* Très petit téléphone, tiroir à mi-hauteur : les volets défilent avec le reste. */
+@media (max-height: 640px) and (orientation: portrait) {
+  body.tel:not(.tiroir-plein) #shop .views { position: static; }
+}
+/* Paysage étroit : choix du héros et quantité tiennent côte à côte dans l'en-tête. */
+@media (orientation: landscape) and (max-width: 720px) {
+  body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick { left: 6px; }
+  body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick button { min-width: 41px; padding: 0 3px; }
+  body.tel #shop .tp-qty button { min-width: 38px; padding: 0 2px; font-size: 12px; }
+}

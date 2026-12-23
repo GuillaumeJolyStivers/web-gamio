@@ -9,6 +9,7 @@ import {
   MAX_CHAIN, SAUCES, gainSauceXp, sauceLessonCost, sauceLessonXp, sauceLevel, uniqueSauceChain, type SauceId,
 } from './sauces';
 import { MAX_LEVEL } from './mastery';
+import { IRIS_SLOTS, type GearSlot } from './gear';
 import { ING_TYPES, type IngType } from './ingredients';
 import { pointsFor, validTalents, type Points } from './talents';
 import type { IrisTalentId } from './talents-iris';
@@ -16,7 +17,7 @@ import type { IrisTalentId } from './talents-iris';
 /** Prix en pièces des 4e au 9e emplacement de sauce. */
 export const IRIS_SLOT_COSTS = [150_000, 3_000_000, 80_000_000, 300e6, 800e6, 2e9];
 
-export const irisPoints = (s: SaveData): Points => pointsFor(caidsBeaten(s), s.heroes.iris.sauces, s.heroes.iris.mastery, s.heroes.iris.talents);
+export const irisPoints = (s: SaveData): Points => pointsFor(caidsBeaten(s), s.heroes.iris.sauces, s.heroes.iris.mastery, s.heroes.iris.talents, 'iris', s);
 
 const pay = (s: SaveData, needs: Partial<Record<IngType, number>>) => {
   for (const t of ING_TYPES) s.ingredients[t] -= needs[t] ?? 0;
@@ -59,17 +60,37 @@ export function buySauceSlot(s: SaveData): boolean {
 
 const copyRules = (r: (IrisRule | null)[]) => r.map((x) => (x ? { cond: x.cond, act: { ...x.act } } : null));
 
-export const irisSnapshot = (s: SaveData, name: string): IrisBuild => ({
-  name,
-  chain: [...s.heroes.iris.chain],
-  rules: copyRules(s.heroes.iris.rules),
-  talents: [...s.heroes.iris.talents],
-});
+export const irisSnapshot = (s: SaveData, name: string): IrisBuild => {
+  const equipped: NonNullable<IrisBuild['equipped']> = {};
+  for (const sl of IRIS_SLOTS) {
+    const it = s.items.find((i) => i.id === s.heroes.iris.equipped[sl]);
+    if (it) equipped[sl] = { id: it.id, name: it.name };
+  }
+  return {
+    name,
+    chain: [...s.heroes.iris.chain],
+    rules: copyRules(s.heroes.iris.rules),
+    talents: [...s.heroes.iris.talents],
+    equipped,
+  };
+};
 
 /** Ce que donnerait le build aujourd'hui, sans rien modifier. */
-export function irisResolve(s: SaveData, b: IrisBuild): { chain: SauceId[]; rules: (IrisRule | null)[]; talents: IrisTalentId[] } {
+export function irisResolve(s: SaveData, b: IrisBuild): {
+  chain: SauceId[];
+  rules: (IrisRule | null)[];
+  talents: IrisTalentId[];
+  equipped: Partial<Record<GearSlot, number>>;
+} {
   const iris = s.heroes.iris;
+  // Un objet vendu depuis est remplacé par celui qu'elle porte.
+  const equipped = { ...iris.equipped };
+  for (const sl of IRIS_SLOTS) {
+    const ref = b.equipped?.[sl];
+    if (ref && s.items.some((i) => i.id === ref.id && i.slot === sl)) equipped[sl] = ref.id;
+  }
   return {
+    equipped,
     chain: uniqueSauceChain(b.chain, iris.sauces, iris.slots),
     rules: copyRules(b.rules),
     talents: validTalents<IrisTalentId>(b.talents, irisPoints(s).total, 'iris'),

@@ -7,7 +7,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { EnemyDef } from '../content/types';
 import type { EnemyView } from '../render/enemy';
 import { Iris } from '../render/iris';
-import type { IrisAction as IrisPose } from '../render/iris-poses';
+import { coteDuTir, type IrisAction as IrisPose } from '../render/iris-poses';
+import { mainDuTir, nomDuTir } from '../render/iris-tirs';
 import type { IrisLook } from '../render/iris-wardrobe';
 import { SauceFx, type SauceTarget, type UltimateStep } from '../render/sauce-fx';
 import { FLOOR_Z_MAX, FLOOR_Z_MIN } from '../render/stage';
@@ -18,7 +19,7 @@ import { StatusPills, type Pill } from '../ui/iris-status';
 import {
   BOSS_TALKS, DEFEAT_TALKS, IRIS_LINES, REACTION_TALKS, VICTORY_TALKS, type IrisTone, type Speaker, type Talk,
 } from '../content/lines-iris';
-import { IRIS, IrisAbilities, IrisBrain, irisStats, type IrisContext, type IrisHost, type IrisRule, type IrisShot } from './iris';
+import { IRIS, IrisAbilities, IrisBrain, irisStats, type IrisContext, type IrisHost, type IrisKit, type IrisRule, type IrisShot } from './iris';
 import { type DamageSource, type Mods, type ReactionTarget, type SauceEvent } from './reactions';
 import { REACTIONS, SAUCES, sauceLevel, type ReactionId, type SauceId } from './sauces';
 import { IRIS_COSMETIC_BY_ID, composeIrisLook } from '../content/cosmetics-iris';
@@ -27,6 +28,8 @@ import type { IrisTalentId } from './talents-iris';
 import { typesOf } from './ingredients';
 import type { HeroStats } from './combat';
 import { fmt } from './economy';
+import { talentAct } from './talents-iris-acts';
+import type { Stat } from './talent-effects';
 
 /** Ce que la sauvegarde dit d'Iris (préparé par main.ts). */
 export interface DuoSetup {
@@ -37,6 +40,8 @@ export interface DuoSetup {
   rules: IrisRule[];
   levelOf: (s: SauceId) => number;
   look: IrisLook;
+  /** Ses améliorations et son équipement (game/iris.ts). */
+  kit?: IrisKit;
   tone: IrisTone;
   /** Gestes choisis au Vestiaire. */
   victory?: IrisPose;
@@ -77,6 +82,7 @@ export interface DuoWorld {
   cleanInk(): void;
   cutLinks(n: number): void;
   hastenGaspard(s: number): void;
+  talentLoot(mobs: number): void;
   /** Record : débloque ses capacités. */
   reached(): number;
   say(text: string, at: () => Vector3, dur: number): void;
@@ -86,6 +92,18 @@ export interface DuoWorld {
 
 /** Les petits dégâts d'Iris sont regroupés en un chiffre par ennemi (s). */
 const SUM_S = 0.5;
+
+/** Le petit pas de placement de chaque sauce : [avant/arrière, fond/salle] (m). */
+const PAS: Record<SauceId, [number, number]> = {
+  piquante: [0.12, 0], acide: [-0.3, 0.1], grasse: [0.32, -0.05], sucree: [0, -0.3], salee: [-0.1, 0.25], mousse: [-0.18, -0.1],
+  chien: [0.22, 0.12], cocoGivree: [-0.08, 0.14], boucanee: [-0.34, 0.05],
+};
+
+/** Geste joué pour chaque capacité (l'ultime a sa mise en scène à part). */
+const SCENES = { doubleDose: 'capDouble', nappage: 'capNappage', bouillon: 'capBouillon', paravent: 'capParavent' } as const;
+
+/** Un tir peut couper ces gestes ; les autres se terminent (les jets partent quand même). */
+const coupable = (a: IrisPose | null) => !a || /^(tir|embout|repos|degaine|victoire)/.test(a);
 
 /** Durée d'une réplique dans un échange. */
 const LINE_S = 2.4;
@@ -107,6 +125,8 @@ export class Duo {
   private sauceTargets = new Map<number, SauceTarget>();
   private posedAt = new Map<string, number>();
   private collect: UltimateStep[] | null = null;
+  /** Gaspard est en farm (talents). */
+  farm = false;
   /** Secondes pendant lesquelles les projectiles sont arrêtés (paravent de mousse). */
   blocking = 0;
   private talk: Talk = [];
@@ -116,6 +136,15 @@ export class Duo {
   private reactionTalkCd = 0;
   private bannerCd = 0;
   private sums = new Map<number, { f: DuoFoe; n: number; t: number; color: string }>();
+  // --- Mise en scène ---
+  /** Le jet du geste en cours, pas encore parti. */
+  private enJoue: { geste: IrisPose; partir: () => void } | null = null;
+  private pas: [number, number] = [0, 0];
+  private derniere: SauceId | null = null;
+  private depuisEmbout = 0;
+  private boucles = 0;
+  private reactionPose = 0;
+  private recharges: Partial<Record<keyof typeof SCENES, number>> = {};
 
   constructor(private world: DuoWorld) {
     const host: IrisHost = {
@@ -135,11 +164,29 @@ export class Duo {
     this.abilities = new IrisAbilities(this.brain);
     // L'ultime ne part pas à la première seconde.
     this.abilities.cd.chaine = 20;
+    this.brain.tk.host = {
+      act: (a, rank, name) => world.after(0.08, () => this.brain.tk.quiet(() => talentAct(this, this.brain, world, a, rank, name))),
+      show: (name) => world.fx.combo(`${name} !`),
+    };
     this.brain.onHit = (s) => world.onSauceHit(s);
   }
 
   get active(): boolean {
     return this.setup !== null;
+  }
+
+  /** Bonus permanent de ses talents (pièces, ingrédients, chance d'objet). */
+  talentStat(s: Stat): number {
+    return this.active ? this.brain.tk.stat(s) : 0;
+  }
+
+  talentEvent(ev: 'kill' | 'wave' | 'boss'): void {
+    if (this.active) this.brain.tk.fire(ev);
+  }
+
+  /** La mousse arrête les projectiles pendant `seconds`. */
+  block(seconds: number): void {
+    if (this.active) this.blocking = Math.max(this.blocking, seconds);
   }
 
   /** Debout, et donc visable par les projectiles. */
@@ -187,7 +234,7 @@ export class Duo {
       this.placed = false;
     }
     this.view.setLook(setup.look);
-    this.brain.setStats(irisStats(stats));
+    this.brain.setStats(irisStats(stats, setup.kit));
     this.brain.setChain(setup.chain, setup.known, setup.slots);
     this.brain.setTalents(setup.talents);
     this.brain.levelOf = setup.levelOf;
@@ -196,7 +243,7 @@ export class Duo {
   }
 
   setStats(stats: HeroStats): void {
-    if (this.active) this.brain.setStats(irisStats(stats));
+    if (this.active) this.brain.setStats(irisStats(stats, this.setup!.kit));
   }
 
   setLowDetail(low: boolean): void {
@@ -216,7 +263,11 @@ export class Duo {
     this.sums.clear();
     this.collect = null;
     this.wasDown = false;
-    if (this.view?.currentAction === 'ko') this.view.stop();
+    this.enJoue = null;
+    this.derniere = null;
+    this.pas = [0, 0];
+    const a = this.view?.currentAction;
+    if (a === 'ko' || a?.startsWith('victoire')) this.view!.stop();
   }
 
   // --- Chaque image -----------------------------------------------------------
@@ -233,6 +284,8 @@ export class Duo {
     const foes = this.world.foes().length > 0;
     view.combat = foes && !ko ? 1 : 0;
     view.update(dt);
+    // Geste coupé avant son pic (coup reçu, ultime…) : le jet part quand même.
+    if (this.enJoue && view.currentAction !== this.enJoue.geste) this.enJoue.partir();
     this.fx?.update(dt);
     if (playing) this.drawPills();
   }
@@ -241,8 +294,12 @@ export class Duo {
   private follow(dt: number): void {
     const view = this.view!;
     const h = this.world.hero();
-    const tx = h.x + IRIS.offsetX;
-    const tz = Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.1, h.z + IRIS.offsetZ));
+    const combat = this.world.foes().length > 0;
+    // Téléphone debout : elle est au bord du cadre, elle serre les rangs et ne recule pas.
+    const etroit = typeof window !== 'undefined' && window.innerWidth < 600 && window.innerHeight > window.innerWidth;
+    const avance = combat ? this.pas[0] : 0;
+    const tx = h.x + IRIS.offsetX + (etroit ? 0.16 + Math.max(0, avance) * 0.4 : avance);
+    const tz = Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.1, h.z + IRIS.offsetZ + (combat ? this.pas[1] : 0)));
     if (!this.placed || Math.abs(tx - this.x) > 6) {
       this.x = tx;
       this.z = tz;
@@ -254,7 +311,11 @@ export class Duo {
     this.x += dx;
     this.z += dz;
     const speed = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
-    view.walk += (Math.min(1, speed / 1.8) - view.walk) * Math.min(1, dt * 8);
+    view.walk += (Math.min(1, speed / 1.2) - view.walk) * Math.min(1, dt * 8);
+    view.run += (Math.min(1, Math.max(0, speed - 2.4) / 1.6) - view.run) * Math.min(1, dt * 6);
+    // Ni victoire ni bavardage en glissant : dès qu'elle repart, elle marche.
+    const a = view.currentAction;
+    if (speed > 1 && a && /^(repos|victoire)/.test(a)) view.stop();
     view.root.position.set(this.x, 0, this.z);
     view.root.rotation.y = -0.35;
   }
@@ -270,41 +331,91 @@ export class Duo {
   private fight(dt: number): void {
     const view = this.view!;
     const ctx = this.ctx();
+    this.brain.engine.env.farm = this.farm;
     this.blocking = Math.max(0, this.blocking - dt);
     this.reactionTalkCd = Math.max(0, this.reactionTalkCd - dt);
     this.bannerCd = Math.max(0, this.bannerCd - dt);
     const shots = this.brain.update(dt, ctx);
     this.abilities.reached = this.world.reached();
     this.abilities.update(dt, ctx);
+    this.stageAbilities(dt);
     for (const s of shots) this.fire(s);
 
     if (this.brain.isDown !== this.wasDown) {
       this.wasDown = this.brain.isDown;
       view.play(this.wasDown ? 'ko' : 'releve');
       this.line('iris', this.pick(this.wasDown ? 'down' : 'revive'));
-    } else if (!this.world.foes().length && !view.busy && this.setup!.idle && Math.random() < dt * 0.12) view.play(this.setup!.idle);
+    } else if (!this.world.foes().length && !view.busy && view.walk < 0.2 && Math.random() < dt * 0.3) {
+      // Attente : surtout le geste choisi au Vestiaire, parfois ses lunettes ou une fiole.
+      const autres = ['reposLunettes', 'reposLunettes', 'reposFlacon', 'reposGribouille'] as const;
+      view.play(this.setup!.idle && Math.random() < 0.55 ? this.setup!.idle : autres[Math.floor(Math.random() * autres.length)]);
+    }
+  }
+
+  /** Une capacité vient de partir (bouton ou automatique) : son geste. */
+  private stageAbilities(dt: number): void {
+    this.reactionPose = Math.max(0, this.reactionPose - dt);
+    for (const id of Object.keys(SCENES) as (keyof typeof SCENES)[]) {
+      const cd = this.abilities.cd[id];
+      if (cd > (this.recharges[id] ?? cd) + 1 && this.standing && this.view!.currentAction !== 'ultime') this.view!.play(SCENES[id]);
+      this.recharges[id] = cd;
+    }
   }
 
   private fire(s: IrisShot): void {
     const view = this.view!;
+    // Le geste précédent n'a pas eu le temps de lâcher son jet.
+    this.enJoue?.partir();
     view.setSauce(s.sauce);
-    view.rate = Math.max(1, Iris.duration('tirD') / Math.max(0.15, s.dur));
-    const a = view.currentAction;
-    if (!a || a.startsWith('tir') || a.startsWith('repos') || a === 'degaine') view.play(s.hand === 'g' ? 'tirG' : 'tirD');
-    this.world.after(Math.min(0.2, s.dur * 0.34), () => {
+    // Boucle terminée (retour à la première sauce) : une fois sur deux, elle change d'embout.
+    this.depuisEmbout++;
+    const tour = this.brain.chain.length > 1 && s.sauce === this.brain.chain[0] && this.derniere !== s.sauce && this.depuisEmbout > 2;
+    this.derniere = s.sauce;
+    if (tour) {
+      this.depuisEmbout = 0;
+      this.boucles++;
+    }
+    const boucle = tour && this.boucles % 2 === 0;
+    // Toutes les deux boucles les mains s'échangent : chaque sauce se voit des deux côtés.
+    const gauche = (s.hand === 'g') !== (this.boucles % 4 >= 2);
+    const main = mainDuTir(s.sauce, gauche ? 'G' : 'D');
+    this.pas = [PAS[s.sauce][0], PAS[s.sauce][1] + (main === 'G' ? 0.07 : -0.07)];
+
+    let parti = false;
+    const partir = () => {
+      if (parti) return;
+      parti = true;
+      if (this.enJoue?.partir === partir) this.enJoue = null;
+      this.launch(s, main);
+    };
+    if (!this.standing || !coupable(view.currentAction)) {
+      this.world.after(Math.min(0.2, s.dur * 0.34), partir);
+      return;
+    }
+    const geste: IrisPose = boucle ? `embout${main}` : nomDuTir(s.sauce, main);
+    view.rate = Math.max(0.85, Iris.duration(geste) / Math.max(0.15, s.dur));
+    view.play(geste, (i) => {
+      if (i === 0) return partir();
+      // Second bec (piquante, mousse) : le jet pour l'œil, sans dégâts.
       const t = this.sauceTarget(s.targetId);
-      if (!t || !this.standing) return;
-      const bec = view.bec(s.hand === 'g' ? 'G' : 'D');
-      this.sound()?.shot(s.sauce);
-      if (s.miss) {
-        this.world.fx.number(new Vector3(this.x + 0.6, 1.8, this.z), 'Raté !', 'miss');
-        return;
-      }
-      const flight = this.fx!.shoot(s.sauce, bec.position, t);
-      this.world.after(flight, () => {
-        this.sound()?.splat(s.sauce);
-        this.brain.impact(s);
-      });
+      if (t && !s.miss) this.fx!.shoot(s.sauce, view.bec(coteDuTir(geste, i)).position, t);
+    });
+    this.enJoue = { geste, partir };
+  }
+
+  private launch(s: IrisShot, main: 'D' | 'G'): void {
+    const t = this.sauceTarget(s.targetId);
+    if (!t || !this.standing) return;
+    const bec = this.view!.bec(main);
+    this.sound()?.shot(s.sauce);
+    if (s.miss) {
+      this.world.fx.number(new Vector3(this.x + 0.6, 1.8, this.z), 'Raté !', 'miss');
+      return;
+    }
+    const flight = this.fx!.shoot(s.sauce, bec.position, t);
+    this.world.after(flight, () => {
+      this.sound()?.splat(s.sauce);
+      this.brain.impact(s);
     });
   }
 
@@ -440,6 +551,11 @@ export class Duo {
           this.world.fx.combo(`${REACTIONS[ev.reaction].name} !`);
         }
         this.reactionTalk(ev.reaction);
+        // De temps en temps, elle s'émerveille (ou bondit, si ça saute autour).
+        if (ev.full && this.reactionPose <= 0 && this.standing && coupable(this.view!.currentAction)) {
+          this.reactionPose = 7;
+          this.view!.play(ev.spread.length >= 2 ? 'sursaut' : 'emerveille');
+        }
         break;
       }
       case 'spread': {
@@ -501,7 +617,7 @@ export class Duo {
     this.world.fx.number(new Vector3(this.x, 1.9, this.z), `-${fmt(Math.max(1, Math.round(dmg)))}`, 'hurt');
     view.hurtFlash();
     if (down) return;
-    if (!view.busy) view.play('hit');
+    if (coupable(view.currentAction)) view.play('hit');
     if (kind === 'ink' && this.brain.blind()) this.world.fx.number(new Vector3(this.x, 2.2, this.z), 'Aveuglée !', 'miss', '#b9a8ff');
     if (kind === 'link' && this.brain.tie()) this.world.fx.number(new Vector3(this.x, 1.4, this.z), 'Attachée !', 'miss', '#ffd84a');
   }
@@ -609,7 +725,7 @@ export class Duo {
 
 
 /** La fiche d'Iris (`heroes.iris`) telle que le combat la lit. */
-export function duoSetup(p: IrisProfile, ruleSlots: number): DuoSetup {
+export function duoSetup(p: IrisProfile, ruleSlots: number, kit?: IrisKit): DuoSetup {
   const gesture = (id: string) => IRIS_COSMETIC_BY_ID[id]?.action;
   return {
     chain: p.chain,
@@ -618,7 +734,8 @@ export function duoSetup(p: IrisProfile, ruleSlots: number): DuoSetup {
     talents: p.talents,
     rules: p.rules.slice(0, ruleSlots).filter((r): r is IrisRule => !!r),
     levelOf: (s) => sauceLevel(p.mastery, s),
-    look: composeIrisLook(p.look),
+    look: composeIrisLook(p.look, kit?.worn),
+    kit,
     tone: p.tone,
     victory: gesture(p.attitudes.victoire),
     taunt: gesture(p.attitudes.provocation),

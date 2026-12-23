@@ -358,58 +358,19 @@
 
 /* --- Portrait --- */
 @media (max-width: 600px) {
-  .hud { --bar-h: 68px; }
-  .hud:has(.hpbar + .hpbar) { --bars: 2; }
-  .hud .heropanel { width: min(344px, calc(100vw - 20px)); left: 10px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); }
   .hpbar { --face: 50px; --gh: 22px; --num: 19px; }
   .hp-box { gap: 1px 8px; }
-  .hud .bossbar { padding: 2px 5px 4px; border-width: 2px; }
   .bb-gauge { height: 15px; margin-top: 2px; }
   .bb-cap svg { height: 17px; }
   .bb-track { height: 15px; border-width: 1.5px; }
   .bb-num { font-size: 10px; right: 6px; }
   .bb-marks i::after { width: 7px; height: 7px; margin-top: -3.5px; left: -2px; }
-  .hud .abilities { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px + var(--bar-h) * var(--bars, 1) + 10px); }
-  .hud:not(:has(.shop.open)) .guide { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 130px + var(--bar-h) * var(--bars, 1)); }
 
   /* Tiroir ouvert : barre compacte à gauche des capacités, pour ne pas cacher la mêlée. */
-  /* La fiche d'aide se pose au-dessus, sauf si elle montre un bouton de la colonne. */
-  .hud:has(.shop.open):not(:has(.left-col .guide-hl)) .guide { top: auto; bottom: calc(48vh + var(--bar-h) + 18px); }
-  .hud:has(.shop.open) { --bar-h: 58px; }
-  .hud:has(.shop.open) .heropanel { left: 6px; width: calc(100vw - 250px); bottom: calc(48vh + 6px); }
-  .hud:has(.shop.open) .abilities { right: 6px; bottom: calc(48vh + 6px); gap: 3px; }
-  .hud:has(.shop.open) .ability { width: 42px; height: 42px; }
-  .hud:has(.shop.open) .ab-auto { width: 42px; height: 42px; margin-bottom: 0; }
-  .hud:has(.shop.open) .hpbar { --face: 30px; --gh: 16px; --num: 14px; }
-  .hud:has(.shop.open) .hp-box { grid-template-columns: var(--face) minmax(0, 1fr); grid-template-rows: 30px var(--gh); gap: 2px 4px; padding: 0 3px; border-width: 2px; }
-  .hud:has(.shop.open) .hp-face { grid-row: 1; padding: 2px; }
-  .hud:has(.shop.open) .hp-head { display: none; }
-  .hud:has(.shop.open) .hp-gauge { grid-row: 2; grid-column: 1 / -1; }
-  .hud:has(.shop.open) .hp-cap { display: none; }
-  .hud:has(.shop.open) .hp-foot { grid-row: 1; grid-column: 2; align-self: center; }
-  .hud:has(.shop.open) .hp-num { flex-direction: column; align-items: flex-start; gap: 0; }
-  .hud:has(.shop.open) .hp-word { display: none; }
-  /* Plus de place pour le mot : un « ! » sur le portrait. */
-  .hud:has(.shop.open) .hpbar:is([data-state='mi'], [data-state='bas']) .hp-face::after {
-    content: '!';
-    position: absolute;
-    right: -3px;
-    bottom: -2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--bas);
-    color: #fff;
-    border: 1.5px solid #fff;
-    font: 900 11px/11px sans-serif;
-    text-align: center;
-  }
 }
 
 /* --- Téléphone en paysage : la barre dans le coin, les capacités au-dessus --- */
 @media (max-height: 520px) and (min-width: 601px) {
-  .hud { --bar-h: 58px; }
-  .hud .heropanel { width: 172px; bottom: max(8px, env(safe-area-inset-bottom)); }
   .hpbar { --face: 40px; --gh: 17px; --num: 17px; }
   .hpbar.long { --num: 14px; }
   .hp-box { gap: 1px 5px; padding: 0 5px; border-width: 2px; }
@@ -420,18 +381,14 @@
   .hp-gauge { grid-row: 2; grid-column: 2; }
   .hp-cap { display: none; }
   .hp-word { display: none; }
-  .hud .abilities { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px); }
 }
 
 @media (max-height: 520px) and (min-width: 601px), (max-width: 600px) {
-  .hud:has(.shop.open) .hpbar[data-state='ko'] .hp-word,
-  .hpbar[data-state='ko'] .hp-word { font-size: 13px; }
 }
 @media (max-height: 520px) and (min-width: 601px) {
   .hpbar[data-state='ko'] .hp-word { display: inline-block; position: absolute; right: 6px; bottom: 6px; }
 }
 @media (max-width: 600px) {
-  .hud:has(.shop.open) .hpbar[data-state='ko'] .hp-word { display: inline-block; position: absolute; right: 4px; bottom: 4px; }
 }
 
 /* Barres des mondes en petit. */
@@ -446,13 +403,6 @@
   .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) .hp-name { font-size: 12px; }
   .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) .hp-box { padding-bottom: 4px; row-gap: 1px; }
   .hpbar[data-skin='bistrot'] { --gh: 19px; }
-  .hud:has(.shop.open) .hpbar[data-skin='izakaya'] { --gh: 18px; }
-  .hud:has(.shop.open) .hpbar[data-skin='izakaya'] .hp-deco { top: -10px; right: -5px; width: 15px; height: 20px; }
-  .hud:has(.shop.open) .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) { --num: 14px; }
-  .hud:has(.shop.open) .hpbar:is([data-skin='bistrot'], [data-skin='izakaya']) .hp-box { padding-bottom: 2px; grid-template-rows: 28px var(--gh); }
-  .hud:has(.shop.open) .hpbar[data-skin='bistrot'] { --gh: 16px; }
-  .hud:has(.shop.open) .hpbar[data-skin='bistrot'] .hp-box::before { height: 3px; }
-  .hud:has(.shop.open) .hpbar[data-skin='bistrot'] .hp-face { padding: 2px; box-shadow: 0 0 0 2px #8a5a30; }
 }
 @media (max-height: 520px) and (min-width: 601px) {
   .hpbar[data-skin='izakaya'] { --gh: 19px; }

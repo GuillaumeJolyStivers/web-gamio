@@ -3,6 +3,7 @@
 
 import { CARD_SECONDS, type Guide, type StepId } from '../game/guide';
 import { placeCard } from './guide-place';
+import { estTel, consigne } from './tel';
 
 /** Élément mis en évidence par chaque présentation. */
 const TARGETS: Record<StepId, string> = {
@@ -33,6 +34,24 @@ const TARGETS: Record<StepId, string> = {
   irisCapacites: '#irisAbilities',
   tournee: '#starsBtn',
   version: '#mapBtn',
+};
+
+/** Sur téléphone, les entrées sont dans la barre de navigation. */
+const TARGETS_TEL: Partial<Record<StepId, string>> = {
+  boutique: '#telNav [data-nav="up"]',
+  chaine: '#telNav [data-nav="combo"]',
+  cuisine: '#telNav [data-nav="combo"]',
+  maitrise: '#telNav [data-nav="combo"]',
+  regles: '#telNav [data-nav="combo"]',
+  sauces: '#telNav [data-nav="combo"]',
+  reactions: '#telNav [data-nav="combo"]',
+  equipement: '#telNav [data-nav="gear"]',
+  vestiaire: '#telNav [data-nav="wardrobe"]',
+  version: '#telNav [data-nav="map"]',
+  maree: '#hud .ticket',
+  vitesse: '#pauseBtn',
+  etoiles: '#pauseBtn',
+  tournee: '#pauseBtn',
 };
 
 export class GuideCard {
@@ -84,12 +103,12 @@ export class GuideCard {
     }
     this.title.textContent = step.title;
     this.line.textContent = `« ${step.line} »`;
-    this.todo.textContent = step.todo;
+    this.todo.textContent = consigne(step.id, step.todo);
     this.root.hidden = false;
     this.root.style.animation = 'none';
     void this.root.offsetWidth;
     this.root.style.animation = '';
-    this.target = document.querySelector<HTMLElement>(TARGETS[step.id]);
+    this.target = document.querySelector<HTMLElement>((estTel() && TARGETS_TEL[step.id]) || TARGETS[step.id]);
     this.target?.classList.add('guide-hl');
     this.place(true);
   }
@@ -97,6 +116,13 @@ export class GuideCard {
   /** Sans place libre, la carte s'efface plutôt que de cacher des commandes. */
   private place(force = false): void {
     this.checked = performance.now();
+    // Téléphone : la carte a sa place réservée (tel.css).
+    if (estTel()) {
+      this.root.classList.remove('mini');
+      Object.assign(this.root.style, { left: '', top: '', right: '', bottom: '', width: '' });
+      this.root.style.visibility = document.body.classList.contains('tiroir-plein') ? 'hidden' : '';
+      return;
+    }
     this.root.style.visibility = placeCard(this.root, force) ? '' : 'hidden';
   }
 

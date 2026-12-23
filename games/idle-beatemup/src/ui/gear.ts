@@ -1,15 +1,20 @@
-// Panneau Équipement : ce que Gaspard porte, l'inventaire, la comparaison avec
+// Panneau Équipement : ce que le héros affiché (Gaspard ou Iris, ui/gear-hooks.ts) porte, l'inventaire, la comparaison avec
 // l'objet porté (puissance globale), équiper, vendre.
 
 import {
-  AFFIX_LABEL, CAP_MARGIN, INVENTORY_SIZE, RARITY, SLOTS, SLOT_LABEL, STAT_KEYS, STAT_LABEL, affixText, armorReduction, itemStats, profileOf,
+  AFFIX_LABEL, CAP_MARGIN, RARITY, SLOT_LABEL, STAT_KEYS, STAT_LABEL, affixText, armorReduction, itemStats, profileOf,
   type GearSlot, type Item, type StatKey,
 } from '../game/gear';
 import { fmt } from '../game/economy';
 import { LOCK } from './wardrobe-icons';
 import { STAT_ICON } from './gear-icons';
+import { estTel } from './tel';
 
 export interface GearHooks {
+  hero: () => 'gaspard' | 'iris';
+  slots: () => GearSlot[];
+  /** Sac commun : objets rangés, capacité, partagé avec Iris. */
+  bag: () => { used: number; size: number; shared: boolean };
   items: () => Item[];
   equipped: () => Partial<Record<GearSlot, number>>;
   /** Variation de puissance si on équipe cet objet (0.12 = +12 %). */
@@ -58,10 +63,18 @@ export class GearPanel {
     root.addEventListener('click', (e) => this.onClick(e));
   }
 
+  private shown = '';
+
   refresh(force = false): void {
+    // On a changé de héros : ni sélection ni vente en attente ne suivent.
+    const hero = this.hooks.hero();
+    if (hero !== this.shown) {
+      this.shown = hero;
+      this.selected = this.armed = this.bulk = null;
+    }
     const items = this.hooks.items();
     const eq = this.hooks.equipped();
-    const sig = JSON.stringify([items.map((i) => [i.id, i.isNew]), eq, this.selected, this.armed, this.bulk?.map((i) => i.id), this.hooks.worse().map((i) => i.id), [...this.hooks.locked()], this.hooks.cap()]);
+    const sig = JSON.stringify([hero, this.hooks.bag(), items.map((i) => [i.id, i.isNew]), eq, this.selected, this.armed, this.bulk?.map((i) => i.id), this.hooks.worse().map((i) => i.id), [...this.hooks.locked()], this.hooks.cap()]);
     if (!force && sig === this.sig) return;
     this.sig = sig;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
@@ -106,7 +119,8 @@ export class GearPanel {
       `<button type="button" class="item${sel ? ' selected' : ''}" data-item="${it.id}" data-key="item${it.id}" aria-expanded="${sel}" style="--rc:${r.color}">` +
       `<span class="swatch" style="background:${esc(it.color)}"></span>` +
       `<span class="iname">${it.isNew ? '<i class="new">nouveau</i> ' : ''}${lock}${esc(it.name)}</span>` +
-      `<span class="imeta">${SLOT_LABEL[it.slot]} · <em>${r.name}</em> · niv. ${it.ilvl}${it.bridled ? ` (bridé au niv. ${it.bridled})` : ''}</span>${delta}</button>`;
+      `<span class="imeta">${SLOT_LABEL[it.slot]} · <em>${r.name}</em> · niv. ${it.ilvl}${it.bridled ? ` (bridé au niv. ${it.bridled})` : ''}</span>` +
+      `<span class="iquote">« ${profileOf(it).line} »</span>${delta}</button>`;
     if (sel) {
       html +=
         `<div class="idetail" style="--rc:${r.color}"><p class="iprofile">« ${profileOf(it).line} »</p>` +
@@ -126,18 +140,21 @@ export class GearPanel {
   private render(items: Item[], eq: Partial<Record<GearSlot, number>>): string {
     const out: string[] = ['<p class="cp-title">Porté</p><div class="worn">'];
     const wornIds = new Set(Object.values(eq));
-    for (const slot of SLOTS) {
+    for (const slot of this.hooks.slots()) {
       const it = items.find((x) => x.id === eq[slot]);
-      out.push(it ? this.row(it, true) : `<div class="item empty"><span class="iname">${SLOT_LABEL[slot]} de base</span><span class="imeta">Rien de spécial. Comme le menu enfant.</span></div>`);
+      out.push(it ? this.row(it, true) : `<div class="item empty"><span class="iname">${SLOT_LABEL[slot]} de base</span><span class="imeta">${this.hooks.hero() === 'iris' ? 'Rien de spécial. Scientifiquement neutre.' : 'Rien de spécial. Comme le menu enfant.'}</span></div>`);
     }
     out.push('</div>');
     const bag = items.filter((x) => !wornIds.has(x.id)).sort((a, b) => this.hooks.delta(b) - this.hooks.delta(a));
+    const sac = this.hooks.bag();
+    const count = sac.shared ? `${bag.length} ici · sac commun ${sac.used} / ${sac.size}` : `${bag.length} / ${sac.size}`;
     out.push(
-      `<p class="cp-title">Inventaire <small>${bag.length} / ${INVENTORY_SIZE}</small></p>` +
-        '<div class="iact top"><button type="button" class="ibtn" data-best="1" data-key="best">Équiper le meilleur</button>' +
+      `<p class="cp-title">Inventaire <small>${count}</small></p>` +
+        // Sur téléphone, ce bloc reste collé en bas du tiroir.
+        '<div class="gfoot"><div class="iact top"><button type="button" class="ibtn" data-best="1" data-key="best">Équiper le meilleur</button>' +
         '<button type="button" class="ibtn" data-commons="1" data-key="commons">Vendre les communs</button>' +
         this.worseButton() + '</div>',
-      this.worseConfirm(),
+      this.worseConfirm() + '</div>',
     );
     out.push('<div class="bag">');
     out.push(bag.length ? bag.map((it) => this.row(it, false)).join('') : '<p class="cp-hint">Vide. Les caïds lâchent toujours quelque chose ; les autres, parfois.</p>');
@@ -199,5 +216,25 @@ export class GearPanel {
       this.bulk = null;
     }
     this.refresh(true);
+    if (t.dataset.item && this.selected !== null) this.reveal(this.selected);
+  }
+
+  /** Téléphone : la fiche qui vient de s'ouvrir est ramenée dans le tiroir. */
+  private reveal(id: number): void {
+    if (!estTel()) return;
+    const row = this.root.querySelector<HTMLElement>(`[data-item="${id}"]`);
+    const card = row?.parentElement?.querySelector<HTMLElement>('.idetail');
+    if (!row || !card) return;
+    let box: HTMLElement | null = this.root;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (!box) return;
+    const r = box.getBoundingClientRect();
+    const foot = this.root.querySelector<HTMLElement>('.gfoot')?.offsetHeight ?? 0;
+    const low = r.bottom - foot;
+    // La fiche entière si possible, le nom de l'objet restant en vue ; à défaut, au moins ses boutons.
+    const whole = Math.min(card.getBoundingClientRect().bottom - low, row.getBoundingClientRect().top - r.top - 4);
+    const actions = (card.querySelector('.iact')?.getBoundingClientRect().bottom ?? 0) - low;
+    const by = Math.max(whole, actions);
+    if (by > 0) box.scrollTop += by;
   }
 }

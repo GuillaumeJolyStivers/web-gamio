@@ -14,7 +14,7 @@
 import { ING_TYPES, type IngType } from './ingredients';
 import { MAX_LEVEL, DMG_PER_LEVEL, masteryOf, xpToNext } from './mastery';
 
-/** Les six gestes de tir dessinés pour Iris (render/iris-poses.ts). */
+/** Les six formes de jet (et sons de tir) : render/sauce-fx.ts, core/sauce-sfx.ts. */
 export type SauceGeste = 'piquante' | 'acide' | 'grasse' | 'sucree' | 'salee' | 'mousse';
 export type SauceId = SauceGeste | 'chien' | 'cocoGivree' | 'boucanee';
 export type ReactionId =
@@ -46,8 +46,8 @@ export interface SauceDef {
   /** Ingrédients par type (vide : sauce connue dès l'arrivée). */
   recipe: Partial<Record<IngType, number>>;
   /**
-   * Geste de tir : la sauce a le sien (son identifiant) ou emprunte le plus proche des
-   * six dessinés. Les gestes propres des sauces de la Cambuse restent à faire.
+   * Forme du jet et son du tir : la sauce a les siens (son identifiant) ou emprunte la plus
+   * proche des six. Le geste d'Iris, lui, est propre à chacune (render/iris-tirs.ts).
    */
   geste?: SauceGeste;
 }
@@ -89,7 +89,7 @@ export const S = {
   smokeMissBoss: 0.15,
 };
 
-/** Le geste joué par Iris pour cette sauce. */
+/** La forme de jet de cette sauce. */
 export const gesteDe = (id: SauceId): SauceGeste => SAUCES[id].geste ?? (id as SauceGeste);
 
 export const SAUCES: Record<SauceId, SauceDef> = {

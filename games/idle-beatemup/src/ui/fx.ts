@@ -212,6 +212,11 @@ export class Fx {
     this.inkClear();
   }
 
+  /** Où un chiffre a le droit de se poser (voir render/degats.ts). */
+  protected borner(x: number, y: number): [number, number] {
+    return [x, y];
+  }
+
   /** `speed` : en ×2 les chiffres défilent deux fois plus vite ; les répliques, non. */
   update(dt: number, speed = 1): void {
     // L'encre suit le temps de jeu (vitesse ×2 comprise).
@@ -230,9 +235,9 @@ export class Fx {
       }
       const s = this.project(f.pos);
       if (!s) continue;
-      const y = s.y - f.rise * (1 - (1 - k) ** 2);
+      const [x, y] = this.borner(s.x, s.y - f.rise * (1 - (1 - k) ** 2));
       const sc = k < 0.15 ? 0.6 + (k / 0.15) * 0.6 : 1.2 - Math.min(0.2, (k - 0.15) * 0.5);
-      f.el.style.transform = `translate(-50%, -50%) translate(${s.x}px, ${y}px) scale(${sc})`;
+      f.el.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${sc})`;
       f.el.style.opacity = String(k > 0.7 ? (1 - k) / 0.3 : 1);
     }
     if (this.bubbleT > 0) {

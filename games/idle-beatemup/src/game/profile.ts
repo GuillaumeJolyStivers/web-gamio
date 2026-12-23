@@ -7,11 +7,13 @@ import {
   type LookChoice, type Progress,
 } from '../content/cosmetics';
 import { BAR_SKINS } from '../ui/healthbar';
-import { SLOTS, type GearSlot, type Item } from './gear';
+import { IRIS_SLOTS, SLOTS, type GearSlot, type Item } from './gear';
+import { emptyIrisLevels, type IrisLevels } from './economy';
 import { uniqueChain } from './collection';
 import { pointsFor, validTalents, type Points, type TalentId } from './talents';
 import { STAGES_PER_CYCLE } from './waves';
 import type { AttackMove } from './moves';
+import type { Cleared } from './versions';
 import type { Rule } from './rules';
 import type { MasteryXp } from './mastery';
 import type { Tone } from './lines';
@@ -59,6 +61,8 @@ export interface IrisBuild {
   chain: SauceId[];
   rules: (IrisRule | null)[];
   talents: IrisTalentId[];
+  /** Objets retenus ; absent d'un build d'avant son équipement : rien ne change. */
+  equipped?: Build['equipped'];
 }
 
 /** Fiche d'Iris : la même que celle de Gaspard, plus sa chaîne de sauces et sa collection. */
@@ -83,13 +87,16 @@ export interface IrisProfile {
   read: string[];
   /** La scène d'arrivée a été jouée. */
   met: boolean;
+  /** Ses améliorations (game/economy.ts) et ce qu'elle porte (le sac est commun). */
+  levels: IrisLevels;
+  equipped: Partial<Record<GearSlot, number>>;
 }
 
 export function defaultIrisProfile(): IrisProfile {
   return {
     talents: [], builds: Array(BUILD_SLOTS).fill(null), look: {}, attitudes: { ...IRIS_DEFAULT_ATTITUDES }, tone: 'exaltee',
     bar: BAR_SKINS[0].id, chain: [...DEFAULT_SAUCE_CHAIN], slots: MIN_CHAIN, sauces: [...STARTING_SAUCES], sheets: [], mastery: {},
-    rules: [], reactions: [], read: [], met: false,
+    rules: [], reactions: [], read: [], met: false, levels: emptyIrisLevels(), equipped: {},
   };
 }
 
@@ -132,6 +139,11 @@ export interface WardrobeState {
   caids: string[];
   seen: string[];
   heroes: Profiles;
+  /** Ce qui donne aussi des points de talent (game/talents.ts). */
+  won?: string[];
+  grands?: number;
+  cleared?: Cleared;
+  honors?: Cleared;
 }
 
 export function progressOf(s: WardrobeState): Progress {
@@ -151,15 +163,15 @@ export function caidsBeaten(s: { caids: readonly string[]; bestStage: number }):
 }
 
 export function pointsOf(s: WardrobeState): Points {
-  return pointsFor(caidsBeaten(s), s.moves, s.mastery, s.heroes.gaspard.talents);
+  return pointsFor(caidsBeaten(s), s.moves, s.mastery, s.heroes.gaspard.talents, 'gaspard', s);
 }
 
 /** Objets retenus par au moins un build : id → noms des builds. */
 export function lockedItems(s: { heroes: Profiles }): Map<number, string[]> {
   const out = new Map<number, string[]>();
-  for (const b of s.heroes.gaspard.builds) {
-    if (!b) continue;
-    for (const sl of SLOTS) {
+  for (const b of [...s.heroes.gaspard.builds, ...s.heroes.iris.builds]) {
+    if (!b?.equipped) continue;
+    for (const sl of [...SLOTS, ...IRIS_SLOTS]) {
       const ref = b.equipped[sl];
       if (ref) out.set(ref.id, [...(out.get(ref.id) ?? []), b.name]);
     }

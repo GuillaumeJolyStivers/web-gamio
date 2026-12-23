@@ -4,31 +4,32 @@
 // canon vers +X), et trois interrupteurs : `G` pistolet en main (sinon à l'étui),
 // `H` poignet orienté par la pose (sinon dans le prolongement du bras), `S` moulinet.
 //
-// INSTANTS DE TIR (fraction de la durée ; `onHit(i)` est appelé à chacun) :
-//   tirG, tirD : 0,34 (un projectile, bec gauche ou droit) ;
-//   tirDouble  : 0,40 (i = 0 bec droit) et 0,42 (i = 1 bec gauche) ;
-//   ultime     : huit tirs de 0,22 à 0,71, i pair = droit, impair = gauche,
-//                puis le neuvième (i = 8) à 0,86 : la réaction en chaîne.
-// `coteDuTir` donne le bec à employer.
+// `yaw` fait pivoter tout le corps (pirouettes, face à la salle).
+//
+// TIRS (iris-tirs.ts) : un geste par sauce et par main, `tirPiquanteD`… ; `onHit(0)`
+// au pic du geste (bec de la main nommée), `onHit(1)` pour l'autre bec (piquante,
+// mousse). Ultime : huit tirs de 0,22 à 0,71 (i pair = droit), puis le neuvième à
+// 0,86 : la réaction en chaîne. `coteDuTir` donne le bec à employer.
 
 import { type Key, type Pose, resolveKeys } from './pose';
+import { IRIS_SCENES, IRIS_TIRS, type IrisScene, type IrisTir } from './iris-tirs';
 
 export type IrisK =
-  | 'rootX' | 'rootY' | 'hipsY' | 'lean' | 'twist' | 'side' | 'hipT' | 'headP' | 'headY' | 'headR' | 'shrug'
+  | 'yaw' | 'ecart' | 'rootX' | 'rootY' | 'hipsY' | 'lean' | 'twist' | 'side' | 'hipT' | 'headP' | 'headY' | 'headR' | 'shrug'
   | 'hipL' | 'kneeL' | 'hipR' | 'kneeR'
   | 'rx' | 'ry' | 'rz' | 'rRx' | 'rRy' | 'rRz' | 'rG' | 'rH' | 'rS'
   | 'lx' | 'ly' | 'lz' | 'lRx' | 'lRy' | 'lRz' | 'lG' | 'lH' | 'lS'
   | 'carnet' | 'crayon' | 'f1' | 'f1x' | 'f1y' | 'f1z' | 'f2' | 'f2x' | 'f2y' | 'f2z' | 'bouche' | 'yeux' | 'sourcils';
 
 export type IrisAction =
-  | 'tirG' | 'tirD' | 'tirDouble' | 'recharge' | 'degaine' | 'rengaine' | 'emerveille' | 'hit' | 'ko' | 'releve'
+  | IrisTir | IrisScene | 'recharge' | 'degaine' | 'rengaine' | 'emerveille' | 'hit' | 'ko' | 'releve'
   | 'victoireEclat' | 'victoireNote' | 'provocation' | 'arrivee' | 'ultime'
   | 'reposGribouille' | 'reposFlacon' | 'reposObserve'
   | 'victoireDrapeau' | 'provocMaracas' | 'reposPerroquet';
 
 /** Repos : elle gribouille dans son carnet. */
 export const REPOS: Pose<IrisK> = {
-  rootX: 0, rootY: 0, hipsY: 0.928, lean: 0.01, twist: -0.06, side: 0.035, hipT: 0, headP: 0.2, headY: 0.06, headR: -0.06, shrug: 0,
+  yaw: 0, ecart: 0, rootX: 0, rootY: 0, hipsY: 0.928, lean: 0.01, twist: -0.06, side: 0.035, hipT: 0, headP: 0.2, headY: 0.06, headR: -0.06, shrug: 0,
   hipL: 0.08, kneeL: -0.12, hipR: -0.05, kneeR: -0.01,
   rx: 0.27, ry: 0.4, rz: -0.07, rRx: 0, rRy: 0, rRz: 0, rG: 0, rH: 0, rS: 0,
   lx: 0.24, ly: 0.33, lz: 0.13, lRx: 0, lRy: 0, lRz: 0, lG: 0, lH: 0, lS: 0,
@@ -38,10 +39,10 @@ export const REPOS: Pose<IrisK> = {
 /** Garde : de trois quarts, un pistolet pointé, l'autre prêt. */
 export const GARDE: Pose<IrisK> = {
   ...REPOS,
-  hipsY: 0.875, lean: 0.11, twist: 0.04, side: 0, headP: -0.02, headY: -0.04, headR: 0.05,
-  hipL: 0.44, kneeL: -0.58, hipR: -0.3, kneeR: -0.28,
-  rx: 0.36, ry: 0.36, rz: -0.39, rRy: 0.14, rRz: 0.02, rG: 1, rH: 1,
-  lx: 0.33, ly: 0.53, lz: 0.2, lRy: -0.04, lRz: 0.14, lG: 1, lH: 1,
+  hipsY: 0.85, lean: 0.12, twist: 0.04, side: 0, headP: -0.02, headY: -0.04, headR: 0.05,
+  hipL: 0.55, kneeL: -0.72, hipR: -0.38, kneeR: -0.34,
+  rx: 0.36, ry: 0.34, rz: -0.39, rRy: 0.14, rRz: 0.02, rG: 1, rH: 1,
+  lx: 0.24, ly: 0.7, lz: 0.26, lRy: -0.04, lRz: 1.15, lG: 1, lH: 1,
   carnet: 0, crayon: 0,
 };
 
@@ -57,22 +58,6 @@ export interface IrisActionDef {
 const ETUIS = { rx: 0.09, ry: 0.1, rz: -0.22, rRz: -1.57, rRy: 0, rH: 1, lx: 0.09, ly: 0.1, lz: 0.22, lRz: -1.57, lRy: 0, lH: 1 };
 // Armes à la main, au repos haut : pour les attitudes jouées hors combat.
 const ARMEE = { rG: 1, rH: 1, lG: 1, lH: 1, carnet: 0, crayon: 0 };
-
-const tir = (p: 'r' | 'l'): IrisActionDef => {
-  const s = p === 'r' ? -1 : 1;
-  const k = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([n, v]) => [n.startsWith('$') ? p + n.slice(1) : n, v]));
-  const bas = p === 'r' ? 0 : 0.14;
-  return {
-    dur: 0.44, from: 'guard', hits: [0.34],
-    keys: [
-      { t: 0, p: {} },
-      { t: 0.2, ease: 'out', p: k({ $x: 0.25, $y: 0.42 + bas, $z: 0.3 * s, $Rz: 0.3, twist: 0.22 * s + 0.04, lean: 0.05, hipsY: 0.89 }) },
-      { t: 0.34, ease: 'in', p: k({ $x: 0.52, $y: 0.47 + bas * 0.6, $z: 0.2 * s, $Rz: 0.0, $Ry: -0.04 * s, twist: -0.3 * s + 0.04, lean: 0.17, rootX: 0.07, hipsY: 0.855, headY: 0.08 * s, bouche: 0 }) },
-      { t: 0.5, ease: 'out', p: k({ $x: 0.33, $y: 0.55 + bas * 0.6, $z: 0.22 * s, $Rz: 0.62, twist: -0.16 * s + 0.04, lean: 0.0, rootX: -0.05, hipsY: 0.885, headP: -0.1 }) },
-      { t: 1, ease: 'io', p: {} },
-    ],
-  };
-};
 
 /** Huit tirs en toupie : les bras s'écartent, le corps fait quatre tours. */
 function ultime(): IrisActionDef {
@@ -100,18 +85,8 @@ function ultime(): IrisActionDef {
 }
 
 export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
-  tirD: tir('r'),
-  tirG: tir('l'),
-  tirDouble: {
-    dur: 0.66, from: 'guard', hits: [0.4, 0.42],
-    keys: [
-      { t: 0, p: {} },
-      { t: 0.24, ease: 'io', p: { rx: 0.16, ry: 0.5, rz: -0.24, rRz: 0.6, lx: 0.16, ly: 0.56, lz: 0.22, lRz: 0.6, lean: -0.06, hipsY: 0.9, twist: 0, sourcils: -0.4 } },
-      { t: 0.4, ease: 'in', p: { rx: 0.52, ry: 0.44, rz: -0.19, rRz: 0, rRy: 0, lx: 0.52, ly: 0.5, lz: 0.19, lRz: 0, lRy: 0, lean: 0.24, rootX: 0.1, hipsY: 0.82, twist: 0, headP: 0.06, bouche: 1 } },
-      { t: 0.6, ease: 'out', p: { rx: 0.22, ry: 0.62, rz: -0.4, rRz: 0.95, lx: 0.22, ly: 0.66, lz: 0.4, lRz: 0.95, lean: -0.16, rootX: -0.18, rootY: 0.06, hipsY: 0.89, headP: -0.14, bouche: 1, sourcils: 0.8 } },
-      { t: 1, ease: 'io', p: {} },
-    ],
-  },
+  ...IRIS_TIRS,
+  ...IRIS_SCENES,
   // Elle rengaine, jongle avec deux flacons, les vide dans les réservoirs, dégaine.
   recharge: {
     dur: 1.7, from: 'guard',
@@ -153,23 +128,24 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
   },
   // Une réaction ! Elle sautille, les yeux ronds.
   emerveille: {
-    dur: 1.6, from: 'guard',
+    dur: 1.05, from: 'guard',
     keys: [
       { t: 0, p: {} },
-      { t: 0.12, ease: 'io', p: { hipsY: 0.82, lean: 0.14, hipL: 0.3, kneeL: -0.7, hipR: -0.2, kneeR: -0.55, bouche: 1, sourcils: 1 } },
-      { t: 0.28, ease: 'out', p: { hipsY: 0.95, rootY: 0.2, lean: -0.1, twist: -0.12, rx: 0.14, ry: 0.7, rz: -0.54, rRz: 1.4, lx: 0.14, ly: 0.7, lz: 0.54, lRz: 1.5, lRy: 0, rRy: 0, headP: -0.2, headR: 0.14, hipL: 0.1, kneeL: -0.9, hipR: -0.05, kneeR: -0.15, bouche: 1, sourcils: 1.2 } },
-      { t: 0.44, ease: 'in', p: { hipsY: 0.85, rootY: 0, lean: 0.12, rx: 0.18, ry: 0.6, rz: -0.5, rRz: 1.3, lx: 0.18, ly: 0.6, lz: 0.5, lRz: 1.4, headP: -0.05, hipL: 0.3, kneeL: -0.6, hipR: -0.2, kneeR: -0.45, bouche: 1, sourcils: 1 } },
-      { t: 0.6, ease: 'out', p: { hipsY: 0.94, rootY: 0.09, lean: -0.04, rx: 0.14, ry: 0.72, rz: -0.54, rRz: 1.45, lx: 0.14, ly: 0.72, lz: 0.54, lRz: 1.5, headP: -0.14, headR: -0.12, hipL: 0.1, kneeL: -0.2, hipR: -0.1, kneeR: -0.1, bouche: 1, sourcils: 1.2 } },
-      { t: 0.78, ease: 'io', p: { hipsY: 0.9, rootY: 0, lean: 0.14, rx: 0.3, ry: 0.55, rz: -0.3, rRz: 1.0, lx: 0.3, ly: 0.55, lz: 0.3, lRz: 1.0, headP: 0.08, headR: -0.05, bouche: 0, sourcils: 0.6 } },
+      { t: 0.12, ease: 'io', p: { yaw: 0.95, hipsY: 0.82, lean: 0.14, hipL: 0.3, kneeL: -0.7, hipR: -0.2, kneeR: -0.55, bouche: 1, sourcils: 1 } },
+      { t: 0.28, ease: 'out', p: { yaw: 0.95, hipsY: 0.95, rootY: 0.2, lean: -0.1, twist: -0.12, rx: 0.14, ry: 0.7, rz: -0.54, rRz: 1.4, lx: 0.14, ly: 0.7, lz: 0.54, lRz: 1.5, lRy: 0, rRy: 0, headP: -0.2, headR: 0.14, hipL: 0.1, kneeL: -0.9, hipR: -0.05, kneeR: -0.15, bouche: 1, sourcils: 1.2 } },
+      { t: 0.44, ease: 'in', p: { yaw: 0.95, hipsY: 0.85, rootY: 0, lean: 0.12, rx: 0.18, ry: 0.6, rz: -0.5, rRz: 1.3, lx: 0.18, ly: 0.6, lz: 0.5, lRz: 1.4, headP: -0.05, hipL: 0.3, kneeL: -0.6, hipR: -0.2, kneeR: -0.45, bouche: 1, sourcils: 1 } },
+      { t: 0.6, ease: 'out', p: { yaw: 0.95, hipsY: 0.94, rootY: 0.09, lean: -0.04, rx: 0.14, ry: 0.72, rz: -0.54, rRz: 1.45, lx: 0.14, ly: 0.72, lz: 0.54, lRz: 1.5, headP: -0.14, headR: -0.12, hipL: 0.1, kneeL: -0.2, hipR: -0.1, kneeR: -0.1, bouche: 1, sourcils: 1.2 } },
+      { t: 0.78, ease: 'io', p: { yaw: 0.95, hipsY: 0.9, rootY: 0, lean: 0.14, rx: 0.3, ry: 0.55, rz: -0.3, rRz: 1.0, lx: 0.3, ly: 0.55, lz: 0.3, lRz: 1.0, headP: 0.08, headR: -0.05, bouche: 0, sourcils: 0.6 } },
       { t: 1, ease: 'io', p: {} },
     ],
   },
   hit: {
-    dur: 0.42, from: 'guard',
+    dur: 0.6, from: 'guard',
     keys: [
       { t: 0, p: {} },
-      { t: 0.24, ease: 'out', p: { rootX: -0.24, lean: -0.34, headP: -0.3, headR: 0.2, hipsY: 0.9, twist: -0.2, rx: 0.14, ry: 0.5, rz: -0.54, rRz: 0.9, lx: 0.2, ly: 0.56, lz: 0.5, lRz: 0.7, bouche: 2, yeux: 1, sourcils: -0.5 } },
-      { t: 0.6, ease: 'io', p: { rootX: -0.12, lean: 0.2, headP: 0.14, hipsY: 0.83, twist: 0.16, bouche: 2, yeux: 1 } },
+      { t: 0.2, ease: 'out', p: { rootX: -0.4, rootY: 0.07, lean: -0.6, headP: -0.45, headR: 0.3, hipsY: 0.9, twist: -0.45, hipL: 1.15, kneeL: -1.3, hipR: -0.25, kneeR: -0.35, rx: 0.1, ry: 0.95, rz: -0.56, rRz: 1.7, lx: 0.3, ly: 0.3, lz: 0.56, lRz: -0.7, bouche: 2, yeux: 1, sourcils: -0.5 } },
+      { t: 0.5, ease: 'io', p: { rootX: -0.3, lean: 0.34, headP: 0.24, headR: -0.2, hipsY: 0.74, twist: 0.2, hipL: 0.75, kneeL: -1.25, hipR: -0.45, kneeR: -0.75, rx: 0.2, ry: 0.22, rz: -0.34, lx: 0.2, ly: 0.3, lz: 0.34, lRz: -0.2, bouche: 2, yeux: 1 } },
+      { t: 0.74, ease: 'io', p: { rootX: -0.1, headR: 0.22, bouche: 1, sourcils: -0.6 } },
       { t: 1, ease: 'io', p: {} },
     ],
   },
@@ -202,10 +178,10 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
     keys: [
       { t: 0, p: {} },
       { t: 0.16, ease: 'io', p: { ...ARMEE, hipsY: 0.76, lean: 0.24, rx: 0.3, ry: 0.3, rz: -0.2, lx: 0.3, ly: 0.3, lz: 0.2, hipL: 0.5, kneeL: -1.0, hipR: -0.35, kneeR: -0.8 } },
-      { t: 0.36, ease: 'out', p: { ...ARMEE, rootY: 0.34, hipsY: 0.95, lean: -0.14, twist: -0.3, rx: -0.04, ry: 0.84, rz: -0.64, rRz: 1.35, lx: -0.04, ly: 0.98, lz: 0.56, lRz: 1.45, headP: -0.26, hipL: 0.7, kneeL: -1.6, hipR: -0.1, kneeR: -1.3, bouche: 1, sourcils: 1, rS: 6.283, lS: 6.283 } },
-      { t: 0.56, ease: 'in', p: { ...ARMEE, rootY: 0, hipsY: 0.83, lean: 0.1, twist: -0.36, rx: 0.02, ry: 0.66, rz: -0.58, rRz: 1.4, lx: 0.24, ly: 0.4, lz: 0.34, lRz: -0.2, hipL: 0.45, kneeL: -0.7, hipR: -0.2, kneeR: -0.5, rS: 6.283, lS: 6.283 } },
-      { t: 0.76, ease: 'out', p: { ...ARMEE, hipsY: 0.93, side: 0.1, lean: -0.06, twist: -0.4, rx: 0.0, ry: 0.62, rz: -0.6, rRz: 1.42, lx: 0.04, ly: 0.16, lz: 0.32, lRz: -0.9, headY: 0.55, headR: 0.2, headP: -0.08, hipL: 0.16, kneeL: -0.1, hipR: -0.25, kneeR: -0.3, rS: 6.283, lS: 6.283 } },
-      { t: 1, ease: 'io', p: { ...ARMEE, hipsY: 0.932, side: 0.11, lean: -0.07, twist: -0.4, rx: 0.0, ry: 0.61, rz: -0.6, rRz: 1.44, lx: 0.04, ly: 0.16, lz: 0.32, lRz: -0.9, headY: 0.57, headR: 0.22, headP: -0.1, hipL: 0.16, kneeL: -0.1, hipR: -0.26, kneeR: -0.32, rS: 6.283, lS: 6.283 } },
+      { t: 0.36, ease: 'out', p: { ...ARMEE, yaw: 1.35, rootY: 0.34, hipsY: 0.95, lean: -0.14, twist: -0.3, rx: -0.04, ry: 0.84, rz: -0.64, rRz: 1.35, lx: -0.04, ly: 0.98, lz: 0.56, lRz: 1.45, headP: -0.26, hipL: 0.7, kneeL: -1.6, hipR: -0.1, kneeR: -1.3, bouche: 1, sourcils: 1, rS: 6.283, lS: 6.283 } },
+      { t: 0.56, ease: 'in', p: { ...ARMEE, yaw: 1.35, rootY: 0, hipsY: 0.83, lean: 0.1, twist: -0.36, rx: 0.02, ry: 0.66, rz: -0.58, rRz: 1.4, lx: 0.24, ly: 0.4, lz: 0.34, lRz: -0.2, hipL: 0.45, kneeL: -0.7, hipR: -0.2, kneeR: -0.5, rS: 6.283, lS: 6.283 } },
+      { t: 0.76, ease: 'out', p: { ...ARMEE, yaw: 1.35, hipsY: 0.93, side: 0.1, lean: -0.06, twist: -0.4, rx: 0.0, ry: 0.62, rz: -0.6, rRz: 1.42, lx: 0.04, ly: 0.16, lz: 0.32, lRz: -0.9, headY: 0.55, headR: 0.2, headP: -0.08, hipL: 0.16, kneeL: -0.1, hipR: -0.25, kneeR: -0.3, rS: 6.283, lS: 6.283 } },
+      { t: 1, ease: 'io', p: { ...ARMEE, yaw: 1.35, hipsY: 0.932, side: 0.11, lean: -0.07, twist: -0.4, rx: 0.0, ry: 0.61, rz: -0.6, rRz: 1.44, lx: 0.04, ly: 0.16, lz: 0.32, lRz: -0.9, headY: 0.57, headR: 0.22, headP: -0.1, hipL: 0.16, kneeL: -0.1, hipR: -0.26, kneeR: -0.32, rS: 6.283, lS: 6.283 } },
     ],
   },
   // Victoire 2 : vite, c'est noté ! Elle écrit, puis brandit le carnet.
@@ -213,15 +189,15 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
     dur: 2.3, from: 'rest', hold: true,
     keys: [
       { t: 0, p: {} },
-      { t: 0.14, ease: 'io', p: { headP: 0.34, lean: 0.14, hipsY: 0.9, rx: 0.28, ry: 0.42, rz: -0.04, carnet: 1, crayon: 1, sourcils: 0.5 } },
-      { t: 0.22, ease: 'io', p: { headP: 0.36, lean: 0.15, rx: 0.3, ry: 0.4, rz: 0.04, carnet: 1, crayon: 1 } },
-      { t: 0.3, ease: 'io', p: { headP: 0.34, lean: 0.14, rx: 0.27, ry: 0.43, rz: -0.08, carnet: 1, crayon: 1 } },
-      { t: 0.38, ease: 'io', p: { headP: 0.36, lean: 0.15, rx: 0.3, ry: 0.4, rz: 0.04, carnet: 1, crayon: 1 } },
-      { t: 0.46, ease: 'io', p: { headP: 0.34, lean: 0.14, rx: 0.27, ry: 0.43, rz: -0.06, carnet: 1, crayon: 1 } },
+      { t: 0.14, ease: 'io', p: { yaw: 0.9, headP: 0.34, lean: 0.14, hipsY: 0.9, rx: 0.28, ry: 0.42, rz: -0.04, carnet: 1, crayon: 1, sourcils: 0.5 } },
+      { t: 0.22, ease: 'io', p: { yaw: 0.9, headP: 0.36, lean: 0.15, rx: 0.3, ry: 0.4, rz: 0.04, carnet: 1, crayon: 1 } },
+      { t: 0.3, ease: 'io', p: { yaw: 0.9, headP: 0.34, lean: 0.14, rx: 0.27, ry: 0.43, rz: -0.08, carnet: 1, crayon: 1 } },
+      { t: 0.38, ease: 'io', p: { yaw: 0.9, headP: 0.36, lean: 0.15, rx: 0.3, ry: 0.4, rz: 0.04, carnet: 1, crayon: 1 } },
+      { t: 0.46, ease: 'io', p: { yaw: 0.9, headP: 0.34, lean: 0.14, rx: 0.27, ry: 0.43, rz: -0.06, carnet: 1, crayon: 1 } },
       // Point final, puis le bond.
-      { t: 0.58, ease: 'io', p: { headP: 0.1, lean: 0.04, rx: 0.3, ry: 0.5, rz: -0.02, hipsY: 0.8, hipL: 0.4, kneeL: -0.9, hipR: -0.3, kneeR: -0.7, carnet: 1, crayon: 1, bouche: 1, sourcils: 1 } },
-      { t: 0.76, ease: 'out', p: { rootY: 0.26, hipsY: 0.94, lean: -0.1, twist: -0.3, headP: -0.2, headY: 0.35, lx: 0.28, ly: 0.98, lz: 0.36, rx: 0.14, ry: 0.96, rz: -0.44, hipL: 0.5, kneeL: -1.3, hipR: 0, kneeR: -0.9, carnet: 1, crayon: 1, bouche: 1, sourcils: 1.2 } },
-      { t: 1, ease: 'in', p: { hipsY: 0.93, side: 0.08, lean: -0.05, twist: -0.34, headP: -0.08, headY: 0.45, headR: 0.18, lx: 0.3, ly: 0.82, lz: 0.32, rx: 0.14, ry: 0.86, rz: -0.44, hipL: 0.18, kneeL: -0.14, hipR: -0.22, kneeR: -0.3, carnet: 1, crayon: 1, bouche: 0, sourcils: 0.5 } },
+      { t: 0.58, ease: 'io', p: { yaw: 0.9, headP: 0.1, lean: 0.04, rx: 0.3, ry: 0.5, rz: -0.02, hipsY: 0.8, hipL: 0.4, kneeL: -0.9, hipR: -0.3, kneeR: -0.7, carnet: 1, crayon: 1, bouche: 1, sourcils: 1 } },
+      { t: 0.76, ease: 'out', p: { yaw: 1.35, rootY: 0.26, hipsY: 0.94, lean: -0.1, twist: -0.3, headP: -0.2, headY: 0.35, lx: 0.28, ly: 0.98, lz: 0.36, rx: 0.14, ry: 0.96, rz: -0.44, hipL: 0.5, kneeL: -1.3, hipR: 0, kneeR: -0.9, carnet: 1, crayon: 1, bouche: 1, sourcils: 1.2 } },
+      { t: 1, ease: 'in', p: { yaw: 1.35, hipsY: 0.93, side: 0.08, lean: -0.05, twist: -0.34, headP: -0.08, headY: 0.45, headR: 0.18, lx: 0.3, ly: 0.82, lz: 0.32, rx: 0.14, ry: 0.86, rz: -0.44, hipL: 0.18, kneeL: -0.14, hipR: -0.22, kneeR: -0.3, carnet: 1, crayon: 1, bouche: 0, sourcils: 0.5 } },
     ],
   },
   // « Cobaye numéro un ! » : moulinet, puis elle vise, l'autre pistolet sur l'épaule.
@@ -229,11 +205,11 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
     dur: 1.8, from: 'rest',
     keys: [
       { t: 0, p: {} },
-      { t: 0.14, ease: 'io', p: { ...ETUIS, carnet: 0, crayon: 0, rG: 0, lG: 0, hipsY: 0.87, lean: 0.1 } },
-      { t: 0.18, ease: 'lin', p: { ...ETUIS, ...ARMEE } },
-      { t: 0.4, ease: 'out', p: { ...ARMEE, rx: 0.34, ry: 0.55, rz: -0.34, rRz: 0.1, lx: 0.3, ly: 0.5, lz: 0.3, rS: 12.566, lS: 6.283, hipsY: 0.92 } },
-      { t: 0.54, ease: 'in', p: { ...ARMEE, rootX: 0.1, rx: 0.54, ry: 0.55, rz: -0.24, rRz: 0, lx: -0.02, ly: 0.64, lz: 0.3, lRz: 2.1, twist: 0.3, lean: 0.08, headY: -0.2, headR: -0.14, hipsY: 0.89, hipL: 0.45, kneeL: -0.45, hipR: -0.4, kneeR: -0.15, rS: 12.566, lS: 6.283, sourcils: -0.5 } },
-      { t: 0.82, ease: 'io', p: { ...ARMEE, rootX: 0.12, rx: 0.55, ry: 0.56, rz: -0.24, rRz: 0.04, lx: -0.02, ly: 0.65, lz: 0.3, lRz: 2.15, twist: 0.32, lean: 0.09, headY: -0.2, headR: -0.16, hipsY: 0.885, hipL: 0.46, kneeL: -0.46, hipR: -0.4, kneeR: -0.15, rS: 12.566, lS: 6.283, sourcils: -0.5, yeux: 0 } },
+      { t: 0.14, ease: 'io', p: { yaw: 0.8, ...ETUIS, carnet: 0, crayon: 0, rG: 0, lG: 0, hipsY: 0.87, lean: 0.1 } },
+      { t: 0.18, ease: 'lin', p: { yaw: 0.8, ...ETUIS, ...ARMEE } },
+      { t: 0.4, ease: 'out', p: { yaw: 0.8, ...ARMEE, rx: 0.34, ry: 0.55, rz: -0.34, rRz: 0.1, lx: 0.3, ly: 0.5, lz: 0.3, rS: 12.566, lS: 6.283, hipsY: 0.92 } },
+      { t: 0.54, ease: 'in', p: { yaw: 0.8, ...ARMEE, rootX: 0.1, rx: 0.54, ry: 0.55, rz: -0.24, rRz: 0, lx: -0.02, ly: 0.64, lz: 0.3, lRz: 2.1, twist: 0.3, lean: 0.08, headY: -0.2, headR: -0.14, hipsY: 0.89, hipL: 0.45, kneeL: -0.45, hipR: -0.4, kneeR: -0.15, rS: 12.566, lS: 6.283, sourcils: -0.5 } },
+      { t: 0.82, ease: 'io', p: { yaw: 0.8, ...ARMEE, rootX: 0.12, rx: 0.55, ry: 0.56, rz: -0.24, rRz: 0.04, lx: -0.02, ly: 0.65, lz: 0.3, lRz: 2.15, twist: 0.32, lean: 0.09, headY: -0.2, headR: -0.16, hipsY: 0.885, hipL: 0.46, kneeL: -0.46, hipR: -0.4, kneeR: -0.15, rS: 12.566, lS: 6.283, sourcils: -0.5, yeux: 0 } },
       { t: 1, ease: 'io', p: { rS: 12.566, lS: 6.283 } },
     ],
   },
@@ -247,11 +223,11 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
       { t: 0.24, ease: 'lin', p: { rootX: -0.95, rootY: 0.1, lean: 0.26, hipL: -0.6, kneeL: -1.0, hipR: 0.7, kneeR: -0.3, rx: 0.3, ry: 0.5, rz: -0.3, lx: -0.14, ly: 0.3, lz: 0.34, carnet: 0, crayon: 0, bouche: 1 } },
       // Dérapage.
       { t: 0.36, ease: 'out', p: { rootX: 0.16, lean: -0.3, hipsY: 0.78, hipL: 0.85, kneeL: -0.2, hipR: -0.3, kneeR: -1.2, rx: 0.1, ry: 0.7, rz: -0.6, lx: 0.1, ly: 0.7, lz: 0.6, carnet: 0, crayon: 0, bouche: 1, sourcils: 1 } },
-      { t: 0.48, ease: 'io', p: { ...ETUIS, carnet: 0, crayon: 0, rootX: 0, hipsY: 0.85, lean: 0.14, rG: 0, lG: 0 } },
-      { t: 0.51, ease: 'lin', p: { ...ETUIS, ...ARMEE, hipsY: 0.85 } },
-      { t: 0.66, ease: 'out', p: { ...ARMEE, rx: 0.3, ry: 0.9, rz: -0.4, rRz: 1.3, lx: 0.3, ly: 0.9, lz: 0.4, lRz: 1.3, rS: 12.566, lS: 12.566, rootY: 0.22, hipsY: 0.94, lean: -0.1, headP: -0.2, hipL: 0.4, kneeL: -1.1, hipR: -0.1, kneeR: -0.7, bouche: 1, sourcils: 1 } },
-      { t: 0.8, ease: 'io', p: { ...ARMEE, rx: 0.08, ry: 0.78, rz: -0.48, rRz: 1.5, lx: 0.14, ly: 0.2, lz: 0.34, lRz: -0.8, rS: 12.566, lS: 12.566, hipsY: 0.93, side: 0.1, twist: -0.36, headY: 0.5, headR: 0.2, hipL: 0.16, kneeL: -0.1, hipR: -0.24, kneeR: -0.3, bouche: 0 } },
-      { t: 0.9, ease: 'io', p: { ...ARMEE, rx: 0.08, ry: 0.8, rz: -0.5, rRz: 1.2, lx: 0.14, ly: 0.2, lz: 0.34, lRz: -0.8, rS: 12.566, lS: 12.566, hipsY: 0.93, side: 0.1, twist: -0.36, headY: 0.5, headR: 0.2, hipL: 0.16, hipR: -0.24, yeux: 0 } },
+      { t: 0.48, ease: 'io', p: { yaw: 1.0, ...ETUIS, carnet: 0, crayon: 0, rootX: 0, hipsY: 0.85, lean: 0.14, rG: 0, lG: 0 } },
+      { t: 0.51, ease: 'lin', p: { yaw: 1.0, ...ETUIS, ...ARMEE, hipsY: 0.85 } },
+      { t: 0.66, ease: 'out', p: { yaw: 1.0, ...ARMEE, rx: 0.3, ry: 0.9, rz: -0.4, rRz: 1.3, lx: 0.3, ly: 0.9, lz: 0.4, lRz: 1.3, rS: 12.566, lS: 12.566, rootY: 0.22, hipsY: 0.94, lean: -0.1, headP: -0.2, hipL: 0.4, kneeL: -1.1, hipR: -0.1, kneeR: -0.7, bouche: 1, sourcils: 1 } },
+      { t: 0.8, ease: 'io', p: { yaw: 1.0, ...ARMEE, rx: 0.08, ry: 0.78, rz: -0.48, rRz: 1.5, lx: 0.14, ly: 0.2, lz: 0.34, lRz: -0.8, rS: 12.566, lS: 12.566, hipsY: 0.93, side: 0.1, twist: -0.36, headY: 0.5, headR: 0.2, hipL: 0.16, kneeL: -0.1, hipR: -0.24, kneeR: -0.3, bouche: 0 } },
+      { t: 0.9, ease: 'io', p: { yaw: 1.0, ...ARMEE, rx: 0.08, ry: 0.8, rz: -0.5, rRz: 1.2, lx: 0.14, ly: 0.2, lz: 0.34, lRz: -0.8, rS: 12.566, lS: 12.566, hipsY: 0.93, side: 0.1, twist: -0.36, headY: 0.5, headR: 0.2, hipL: 0.16, hipR: -0.24, yeux: 0 } },
       { t: 1, ease: 'io', p: { rS: 12.566, lS: 12.566 } },
     ],
   },
@@ -261,14 +237,14 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
     dur: 2.8, from: 'rest',
     keys: [
       { t: 0, p: {} },
-      { t: 0.12, ease: 'io', p: { headP: 0.36, lean: 0.12, rx: 0.3, ry: 0.4, rz: 0.04 } },
-      { t: 0.2, ease: 'io', p: { headP: 0.38, lean: 0.13, rx: 0.26, ry: 0.43, rz: -0.09 } },
-      { t: 0.28, ease: 'io', p: { headP: 0.36, lean: 0.12, rx: 0.3, ry: 0.4, rz: 0.03 } },
-      { t: 0.36, ease: 'io', p: { headP: 0.38, lean: 0.13, rx: 0.26, ry: 0.43, rz: -0.08 } },
+      { t: 0.12, ease: 'io', p: { yaw: 0.8, headP: 0.36, lean: 0.12, rx: 0.3, ry: 0.4, rz: 0.04 } },
+      { t: 0.2, ease: 'io', p: { yaw: 0.8, headP: 0.38, lean: 0.13, rx: 0.26, ry: 0.43, rz: -0.09 } },
+      { t: 0.28, ease: 'io', p: { yaw: 0.8, headP: 0.36, lean: 0.12, rx: 0.3, ry: 0.4, rz: 0.03 } },
+      { t: 0.36, ease: 'io', p: { yaw: 0.8, headP: 0.38, lean: 0.13, rx: 0.26, ry: 0.43, rz: -0.08 } },
       // Le crayon au menton : une idée…
-      { t: 0.54, ease: 'io', p: { headP: -0.2, headY: 0.3, headR: 0.16, rx: 0.18, ry: 0.72, rz: -0.08, sourcils: 0.8, lean: -0.04 } },
-      { t: 0.7, ease: 'io', p: { headP: -0.24, headY: 0.34, headR: 0.18, rx: 0.19, ry: 0.73, rz: -0.08, sourcils: 1, lean: -0.05 } },
-      { t: 0.8, ease: 'out', p: { headP: 0.3, rx: 0.3, ry: 0.42, rz: -0.02, bouche: 1, sourcils: 1, rootY: 0.05, lean: 0.1 } },
+      { t: 0.54, ease: 'io', p: { yaw: 0.8, headP: -0.2, headY: 0.3, headR: 0.16, rx: 0.18, ry: 0.72, rz: -0.08, sourcils: 0.8, lean: -0.04 } },
+      { t: 0.7, ease: 'io', p: { yaw: 0.8, headP: -0.24, headY: 0.34, headR: 0.18, rx: 0.19, ry: 0.73, rz: -0.08, sourcils: 1, lean: -0.05 } },
+      { t: 0.8, ease: 'out', p: { yaw: 0.8, headP: 0.3, rx: 0.3, ry: 0.42, rz: -0.02, bouche: 1, sourcils: 1, rootY: 0.05, lean: 0.1 } },
       { t: 1, ease: 'io', p: {} },
     ],
   },
@@ -276,14 +252,14 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
     dur: 2.6, from: 'rest',
     keys: [
       { t: 0, p: {} },
-      { t: 0.16, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.24, ry: 0.56, rz: -0.34, f1: 1, f1x: 0.26, f1y: 0.58, f1z: -0.34, lx: 0.02, ly: 0.14, lz: 0.3, headP: 0 } },
-      { t: 0.24, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.26, ry: 0.72, rz: -0.34, f1: 1, f1x: 0.28, f1y: 0.76, f1z: -0.34, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.35 } },
-      { t: 0.32, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.24, ry: 0.54, rz: -0.32, f1: 1, f1x: 0.26, f1y: 0.54, f1z: -0.32, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.35 } },
-      { t: 0.4, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.26, ry: 0.72, rz: -0.34, f1: 1, f1x: 0.28, f1y: 0.76, f1z: -0.34, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.36 } },
-      { t: 0.48, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.24, ry: 0.54, rz: -0.32, f1: 1, f1x: 0.26, f1y: 0.54, f1z: -0.32, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.36 } },
+      { t: 0.16, ease: 'io', p: { yaw: 0.85, carnet: 0, crayon: 0, rx: 0.24, ry: 0.56, rz: -0.34, f1: 1, f1x: 0.26, f1y: 0.58, f1z: -0.34, lx: 0.02, ly: 0.14, lz: 0.3, headP: 0 } },
+      { t: 0.24, ease: 'io', p: { yaw: 0.85, carnet: 0, crayon: 0, rx: 0.26, ry: 0.72, rz: -0.34, f1: 1, f1x: 0.28, f1y: 0.76, f1z: -0.34, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.35 } },
+      { t: 0.32, ease: 'io', p: { yaw: 0.85, carnet: 0, crayon: 0, rx: 0.24, ry: 0.54, rz: -0.32, f1: 1, f1x: 0.26, f1y: 0.54, f1z: -0.32, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.35 } },
+      { t: 0.4, ease: 'io', p: { yaw: 0.85, carnet: 0, crayon: 0, rx: 0.26, ry: 0.72, rz: -0.34, f1: 1, f1x: 0.28, f1y: 0.76, f1z: -0.34, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.36 } },
+      { t: 0.48, ease: 'io', p: { yaw: 0.85, carnet: 0, crayon: 0, rx: 0.24, ry: 0.54, rz: -0.32, f1: 1, f1x: 0.26, f1y: 0.54, f1z: -0.32, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.36 } },
       // Elle regarde au travers, ravie.
-      { t: 0.66, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.34, ry: 0.78, rz: -0.18, f1: 1, f1x: 0.37, f1y: 0.82, f1z: -0.17, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.14, headP: -0.14, headR: -0.14, sourcils: 1, bouche: 1, lean: -0.05 } },
-      { t: 0.84, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.35, ry: 0.79, rz: -0.18, f1: 1, f1x: 0.38, f1y: 0.83, f1z: -0.17, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.14, headP: -0.16, headR: -0.16, sourcils: 1, bouche: 0, lean: -0.06 } },
+      { t: 0.66, ease: 'io', p: { yaw: 0.85, carnet: 0, crayon: 0, rx: 0.34, ry: 0.78, rz: -0.18, f1: 1, f1x: 0.37, f1y: 0.82, f1z: -0.17, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.14, headP: -0.14, headR: -0.14, sourcils: 1, bouche: 1, lean: -0.05 } },
+      { t: 0.84, ease: 'io', p: { yaw: 0.85, carnet: 0, crayon: 0, rx: 0.35, ry: 0.79, rz: -0.18, f1: 1, f1x: 0.38, f1y: 0.83, f1z: -0.17, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.14, headP: -0.16, headR: -0.16, sourcils: 1, bouche: 0, lean: -0.06 } },
       { t: 1, ease: 'io', p: {} },
     ],
   },
@@ -335,10 +311,10 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
     dur: 2.6, from: 'rest',
     keys: [
       { t: 0, p: {} },
-      { t: 0.22, ease: 'io', p: { lean: 0.36, hipsY: 0.85, headP: -0.3, headY: -0.3, hipL: 0.4, kneeL: -0.5, hipR: -0.2, kneeR: -0.3, lx: 0.14, ly: 0.2, lz: 0.26, rx: 0.2, ry: 0.72, rz: -0.14, carnet: 1, sourcils: -0.3 } },
-      { t: 0.42, ease: 'io', p: { lean: 0.38, hipsY: 0.84, headP: -0.32, headY: -0.5, headR: 0.18, hipL: 0.4, kneeL: -0.5, hipR: -0.2, kneeR: -0.3, lx: 0.14, ly: 0.2, lz: 0.26, rx: 0.2, ry: 0.72, rz: -0.14, sourcils: 0.6 } },
-      { t: 0.62, ease: 'io', p: { lean: 0.38, hipsY: 0.84, headP: -0.3, headY: 0.1, headR: -0.2, hipL: 0.4, kneeL: -0.5, hipR: -0.2, kneeR: -0.3, lx: 0.14, ly: 0.2, lz: 0.26, rx: 0.2, ry: 0.72, rz: -0.14, sourcils: 1, bouche: 1 } },
-      { t: 0.82, ease: 'io', p: { headP: 0.32, lean: 0.1, rx: 0.29, ry: 0.41, rz: 0.02, bouche: 0 } },
+      { t: 0.22, ease: 'io', p: { yaw: 0.6, lean: 0.36, hipsY: 0.85, headP: -0.3, headY: -0.3, hipL: 0.4, kneeL: -0.5, hipR: -0.2, kneeR: -0.3, lx: 0.14, ly: 0.2, lz: 0.26, rx: 0.2, ry: 0.72, rz: -0.14, carnet: 1, sourcils: -0.3 } },
+      { t: 0.42, ease: 'io', p: { yaw: 0.6, lean: 0.38, hipsY: 0.84, headP: -0.32, headY: -0.5, headR: 0.18, hipL: 0.4, kneeL: -0.5, hipR: -0.2, kneeR: -0.3, lx: 0.14, ly: 0.2, lz: 0.26, rx: 0.2, ry: 0.72, rz: -0.14, sourcils: 0.6 } },
+      { t: 0.62, ease: 'io', p: { yaw: 0.6, lean: 0.38, hipsY: 0.84, headP: -0.3, headY: 0.1, headR: -0.2, hipL: 0.4, kneeL: -0.5, hipR: -0.2, kneeR: -0.3, lx: 0.14, ly: 0.2, lz: 0.26, rx: 0.2, ry: 0.72, rz: -0.14, sourcils: 1, bouche: 1 } },
+      { t: 0.82, ease: 'io', p: { yaw: 0.6, headP: 0.32, lean: 0.1, rx: 0.29, ry: 0.41, rz: 0.02, bouche: 0 } },
       { t: 1, ease: 'io', p: {} },
     ],
   },
@@ -350,6 +326,7 @@ export const IRIS_POSES = Object.fromEntries(
 
 /** Bec d'où part le tir `i` de l'action `a`. */
 export function coteDuTir(a: IrisAction, i: number): 'D' | 'G' {
-  if (a === 'tirG') return 'G';
-  return i % 2 === 0 ? 'D' : 'G';
+  if (a === 'ultime') return i % 2 === 0 ? 'D' : 'G';
+  const main = a.endsWith('G') ? 'G' : 'D';
+  return i % 2 === 0 ? main : main === 'D' ? 'G' : 'D';
 }

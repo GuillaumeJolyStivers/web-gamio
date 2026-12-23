@@ -4,12 +4,12 @@
 
 import { MAX_VERSION, STEPS, entryStage, fromLinear, openVersion, placeOf, stageAt, type Cleared } from '../game/versions';
 import { REGIONS, isRegionFree } from '../game/waves';
-import { UPGRADES, emptyLevels, type Levels } from '../game/economy';
+import { IRIS_UPGRADES, UPGRADES, emptyLevels, type Levels } from '../game/economy';
 import { ALL_MOVES, DEFAULT_CHAIN, MAX_SLOTS, STARTING_MOVES, type AttackMove } from '../game/moves';
 import { FAMILY_SHEET, KILL_SHEETS, cleanMoves, ensureStarting, uniqueChain } from '../game/collection';
 import { convertLarder, emptyLarder, type Larder } from '../game/ingredients';
 import type { MasteryXp } from '../game/mastery';
-import { AFFIX_LABEL, KNIVES, RARITY, SLOTS, type Affix, type GearSlot, type Item } from '../game/gear';
+import { AFFIX_LABEL, ALL_SLOTS, IRIS_ONLY, IRIS_SLOTS, RARITY, SLOTS, baseCount, isIrisSlot, type Affix, type GearSlot, type Item } from '../game/gear';
 import { NODE_BY_ID, PERK_IDS, regionCaids, type NodeId, type PerkId, type Tree } from '../game/prestige';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { STEP_IDS, type GuideState } from '../game/guide';
@@ -25,7 +25,7 @@ import { IRIS_TONE_IDS } from '../content/lines-iris';
 import { MAX_CHAIN, MIN_CHAIN, REACTION_IDS, SAUCE_IDS, STARTING_SAUCES, uniqueSauceChain, type SauceId } from '../game/sauces';
 import { IRIS_CONDITIONS, type IrisRule } from '../game/iris';
 import type { IrisTalentId } from '../game/talents-iris';
-import { TALENT_TREES, pointsFor, validTalents, type TalentId } from '../game/talents';
+import { TALENT_BY_ID, TALENT_TREES, mergeHonors, pointsFor, validTalents, type AnyTalentId, type TalentId } from '../game/talents';
 import { TONE_IDS } from '../game/lines';
 
 export const SLUG = 'idle-beatemup';
@@ -89,6 +89,8 @@ export interface SaveData {
   perks: PerkId[];
   /** Stages libérés par restaurant et par version. La Fermeture les garde, la Grande Tournée les efface. */
   cleared: Cleared;
+  /** Le maximum jamais libéré (la Grande Tournée ne l'efface pas) : points de talent. */
+  honors: Cleared;
   /** « Le commis » achète (interrupteur du panneau Améliorer). */
   commisOn: boolean;
   /** Horodatage de la dernière sauvegarde (ms), pour les gains hors ligne. */
@@ -101,7 +103,7 @@ export function defaultSave(): SaveData {
     totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN],
     slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true,
     speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false },
-    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, tourDue: false, perks: [], cleared: [], commisOn: true, lastSeen: Date.now(),
+    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, tourDue: false, perks: [], cleared: [], honors: [], commisOn: true, lastSeen: Date.now(),
   };
 }
 
@@ -233,12 +235,13 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     const affixes: Affix[] = [];
     for (const a of list(it.affixes, 'items.affixes')) {
       const af = obj(a, 'items.affixes');
-      if (typeof af.k !== 'string' || !Object.hasOwn(AFFIX_LABEL, af.k)) bad('items.affixes');
+      // Les bonus propres à Iris ne vont que sur ses objets.
+      if (typeof af.k !== 'string' || !Object.hasOwn(AFFIX_LABEL, af.k) || (!isIrisSlot(String(slot)) && IRIS_ONLY.includes(af.k as Affix['k']))) bad('items.affixes');
       else affixes.push({ k: af.k as Affix['k'], v: num(af.v, 0, 'items.affixes', 0, 1000) });
     }
     if (
-      !SLOTS.includes(slot) || id < 0 || ids.has(id) || rarity < 0 || rarity >= RARITY.length || itemBase < 0 ||
-      (slot === 'couteau' && itemBase >= KNIVES.length) || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color) || !affixes.length
+      !ALL_SLOTS.includes(slot) || id < 0 || ids.has(id) || rarity < 0 || rarity >= RARITY.length || itemBase < 0 ||
+      itemBase >= baseCount(slot) || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color) || !affixes.length
     ) {
       bad('items');
       continue;
@@ -304,31 +307,36 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   };
   const caidIds = REGIONS.flatMap((r) => r.families.map((f) => f.roster.caid.id));
   out.caids = ids4(d.caids, 'caids', (x) => caidIds.includes(x));
-  out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier):\d{1,2}|rarete:[0-4]|couleur:#[0-9a-f]{6})$/.test(x));
+  out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier|pistolets|lunettes|manteau):\d{1,2}|rarete:[0-4]|(couleur|teinte-iris):#[0-9a-f]{6})$/.test(x));
   for (const it of out.items) rememberLooks(out, it);
   out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || Object.hasOwn(IRIS_COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
 
-  const budget = pointsFor(caidsBeaten(out), out.moves, out.mastery, []).total;
-  const talents = (value: unknown, what: string): TalentId[] => {
-    const known = ids4(value, what, (x) => TALENT_TREES.gaspard.some((b) => b.talents.some((t) => t.id === x))) as TalentId[];
-    // Hors budget ou sans prérequis : on ne garde que ce qui tient.
-    const ok = validTalents(known, budget);
-    if (ok.length !== known.length) bad(what);
+  /** Talents relus : identifiants connus du héros, les rangs sont des répétitions. */
+  const talentList = <Id extends AnyTalentId>(value: unknown, what: string, hero: 'gaspard' | 'iris'): Id[] => {
+    const raw = value === undefined ? [] : Array.isArray(value) && value.length <= 500 ? value : (bad(what), []);
+    const ok = raw.filter((x): x is Id => typeof x === 'string' && TALENT_TREES[hero].some((b) => b.talents.some((t) => t.id === x)));
+    if (ok.length !== raw.length) bad(what);
     return ok;
   };
-  const build = (value: unknown, i: number): Build | null => {
-    if (value === null || value === undefined) return null;
-    const b = obj(value, 'builds');
-    if (!isObj(value)) return null;
+  const talents = (value: unknown, what: string): TalentId[] => talentList<TalentId>(value, what, 'gaspard');
+  /** Objets retenus par un build : identifiant et nom. */
+  const buildGear = (value: unknown, slots: GearSlot[]): Build['equipped'] => {
     const equippedRefs: Build['equipped'] = {};
-    const eq = obj(b.equipped, 'builds.equipped');
-    for (const sl of SLOTS) {
+    const eq = obj(value, 'builds.equipped');
+    for (const sl of slots) {
       if (eq[sl] === undefined) continue;
       const ref = obj(eq[sl], 'builds.equipped');
       const id = int(ref.id, -1, 'builds.equipped.id', -1);
       if (id < 0) bad('builds.equipped');
       else equippedRefs[sl] = { id, name: text(ref.name, 'builds.equipped.name') };
     }
+    return equippedRefs;
+  };
+  const build = (value: unknown, i: number): Build | null => {
+    if (value === null || value === undefined) return null;
+    const b = obj(value, 'builds');
+    if (!isObj(value)) return null;
+    const equippedRefs = buildGear(b.equipped, SLOTS);
     const moves = list(b.chain, 'builds.chain').slice(0, MAX_SLOTS);
     const chainOk = moves.filter((m): m is AttackMove => ALL_MOVES.includes(m as AttackMove));
     if (chainOk.length !== moves.length) bad('builds.chain');
@@ -388,13 +396,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     for (const s of SAUCE_IDS) if (xp[s] !== undefined) p.mastery[s] = num(xp[s], 0, `iris.mastery.${s}`);
     p.slots = int(h.slots, MIN_CHAIN, 'iris.slots', MIN_CHAIN, MAX_CHAIN);
     if (h.chain !== undefined) p.chain = uniqueSauceChain(sauceList(h.chain, 'iris.chain'), p.sauces, p.slots);
-    const max = pointsFor(caidsBeaten(out), p.sauces, p.mastery, []).total;
-    const herTalents = (v: unknown, what: string): IrisTalentId[] => {
-      const known = ids4(v, what, (x) => TALENT_TREES.iris.some((b) => b.talents.some((t) => t.id === x)));
-      const ok = validTalents<IrisTalentId>(known, max, 'iris');
-      if (ok.length !== known.length) bad(what);
-      return ok;
-    };
+    const herTalents = (v: unknown, what: string): IrisTalentId[] => talentList<IrisTalentId>(v, what, 'iris');
     p.talents = herTalents(h.talents, 'iris.talents');
     const builds = list(h.builds, 'iris.builds');
     p.builds = Array.from({ length: BUILD_SLOTS }, (_, i): IrisBuild | null => {
@@ -406,6 +408,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
         chain: sauceList(b.chain, 'iris.builds.chain').slice(0, MAX_CHAIN),
         rules: irisRules(b.rules, 'iris.builds.rules'),
         talents: herTalents(b.talents, 'iris.builds.talents'),
+        equipped: buildGear(b.equipped, IRIS_SLOTS),
       };
     });
     const look = obj(h.look, 'iris.look');
@@ -429,6 +432,16 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     p.reactions = ids4(h.reactions, 'iris.reactions', (x) => (REACTION_IDS as string[]).includes(x)) as IrisProfile['reactions'];
     p.read = ids4(h.read, 'iris.read', (x) => (REACTION_IDS as string[]).includes(x) || (SAUCE_IDS as string[]).includes(x));
     p.met = bool(h.met, false, 'iris.met');
+    // Ses améliorations et son équipement : absents d'une partie d'avant, elle part de zéro.
+    const levels = obj(h.levels, 'iris.levels');
+    for (const u of IRIS_UPGRADES) p.levels[u.id] = int(levels[u.id], 0, `iris.levels.${u.id}`, 0, u.max);
+    const worn = obj(h.equipped, 'iris.equipped');
+    for (const sl of IRIS_SLOTS) {
+      const id = worn[sl];
+      if (id === undefined) continue;
+      if (out.items.some((i) => i.id === id && i.slot === sl)) p.equipped[sl] = id as number;
+      else bad('iris.equipped');
+    }
     return p;
   };
   const heroes = obj(d.heroes, 'heroes');
@@ -465,6 +478,8 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   // Sans le champ, la partie date d'avant la Cambuse : deux restaurants libérés donnaient
   // droit à la Tournée, ce droit lui reste une fois.
   out.tourDue = d.tourDue === undefined ? isRegionFree(0, out.won) && isRegionFree(1, out.won) : bool(d.tourDue, false, 'tourDue');
+  out.honors = mergeHonors(d.honors === undefined ? [] : sanitizeCleared(d.honors, bad), out.cleared);
+  checkTalents(out, bad);
   out.stage = openStage(out.stage, out.cleared);
 
   // v1, v2, v3 → v4 : la partie en cours devient « Gaspard, build 1 », et rien de ce qui
@@ -484,6 +499,27 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     out.sheets = cleanMoves([...out.sheets, ...earned]);
   }
   return out;
+}
+
+/**
+ * Talents hors budget, sans prérequis ou en trop : on ne garde que ce qui tient. Le budget
+ * se calcule sur la progression réelle (caïds, versions finies, maîtrise, objectifs).
+ */
+function checkTalents(save: SaveData, bad: (what: string) => void): void {
+  const her = save.heroes.iris;
+  const fit = <Id extends AnyTalentId>(ids: Id[], hero: 'gaspard' | 'iris', what: string): Id[] => {
+    const moves = hero === 'iris' ? her.sauces : save.moves;
+    const xp = hero === 'iris' ? her.mastery : save.mastery;
+    const budget = pointsFor(caidsBeaten(save), moves, xp, [], hero, save).total;
+    const ok = validTalents<Id>(ids, budget, hero);
+    if (ok.length !== ids.length || ids.some((id) => !TALENT_BY_ID[id])) bad(what);
+    return ok;
+  };
+  const g = save.heroes.gaspard;
+  g.talents = fit(g.talents, 'gaspard', 'talents');
+  for (const b of g.builds) if (b) b.talents = fit(b.talents, 'gaspard', 'builds.talents');
+  her.talents = fit(her.talents, 'iris', 'iris.talents');
+  for (const b of her.builds) if (b) b.talents = fit(b.talents, 'iris', 'iris.builds.talents');
 }
 
 /** Stages libérés relus : 0 à 13 par version, et une version ne s'entame qu'après la précédente. */
@@ -630,6 +666,7 @@ export function savesFrozen(): boolean {
 
 export function writeSave(data: SaveData): void {
   if (frozen) return;
+  data.honors = mergeHonors(data.honors, data.cleared);
   data.lastSeen = Date.now();
   const s = storage();
   if (!s) return;

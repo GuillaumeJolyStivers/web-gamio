@@ -9,7 +9,7 @@ import { Graphics } from './render/graphics';
 import { Hero, type HeroAction } from './render/hero';
 import { COSMETICS, COSMETIC_BY_ID, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
-import { BARS, grantSauceSheets, irisUnlocked, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { BARS, grantSauceSheets, irisUnlocked, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { duoSetup } from './game/duo';
 import { ARRIVAL } from './content/lines-iris';
 import { SAUCES, gainSauceXp } from './game/sauces';
@@ -22,7 +22,7 @@ import { IRIS_ABILITIES, IRIS_CONDITIONS, decodeIrisAct, type IrisAbilityId, typ
 import { STARTING_SAUCES, uniqueSauceChain } from './game/sauces';
 import { PORTRAIT_GASPARD, PORTRAIT_IRIS } from './ui/iris-icons';
 import { IRIS_BAR_HERO } from './render/iris-portrait';
-import { validTalents } from './game/talents';
+import { mergeHonors, validTalents } from './game/talents';
 import type { IrisTalentId } from './game/talents-iris';
 import { Wardrobe } from './ui/wardrobe';
 import { Audio } from './core/audio';
@@ -40,7 +40,11 @@ import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
 import { AbilityBar } from './ui/abilities';
 import { REGIONS, regionOf, stageLabel, WAVES_PER_STAGE, type Family } from './game/waves';
 import { FxLisible } from './render/degats';
-import { Shop } from './ui/shop';
+import { Coque, Raccourcis, estTel, libre, mesurer, suivreFormat, type Ecran } from './ui/tel';
+import './ui/tel.css';
+import './ui/tel-panneaux.css';
+import './ui/tel-ecrans.css';
+import { Shop, type ShopDef } from './ui/shop';
 import { ComboEditor, type ComboHooks } from './ui/combos';
 import { GearPanel, type GearHooks } from './ui/gear';
 import { StarTree } from './ui/stars';
@@ -54,13 +58,16 @@ import {
 } from './game/versions';
 import { RegionScene, WorldMap, type SceneKind } from './ui/worldmap';
 import type { Rule } from './game/rules';
-import { INVENTORY_SIZE, RARITY, SLOTS, makeItem, rollDrop, sellValue, capItem, cappedLevel, type GearSlot, type Item } from './game/gear';
+import { RARITY, SLOTS, makeItem, rollDrop, sellValue, cappedLevel, type Item } from './game/gear';
+import { computeIris, gearDelta, heroOf, equippedOf, irisKit, irisPower, overflowItem, wornIds, wornOf, type HeroPick } from './game/iris-gear';
+import { gearHooks as makeGearHooks } from './ui/gear-hooks';
+import './ui/iris-gear.css';
 import { ALL_MOVES, DEFAULT_CHAIN, MOVES, STARTING_MOVES, type AttackMove } from './game/moves';
 import { ING_COLOR, ING_NAME, ING_TYPES, emptyLarder, rollIngredients } from './game/ingredients';
 import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
 import { cook, freeLesson, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
 import {
-  COIN_GROWTH, OFFLINE_CAP_S, OFFLINE_EFFICIENCY, UPGRADES, affordable, coinMul, coinsFor, emptyLevels, fmt, type UpgradeId,
+  COIN_GROWTH, OFFLINE_CAP_S, OFFLINE_EFFICIENCY, IRIS_UPGRADES, UPGRADES, affordable, coinMul, coinsFor, emptyIrisLevels, emptyLevels, fmt, type AnyUpgradeId, type IrisUpgradeId, type UpgradeId,
 } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe' | 'map' | 'scene';
@@ -153,13 +160,8 @@ if (params.has('absence')) {
   if (save.killRate <= 0) save.killRate = 0.5;
 }
 // --- Équipement : stats finales et apparence ---
-/** L'objet tel qu'il compte : bonus bridés au niveau atteint après une Grande Tournée. */
-function capped(it: Item): Item {
-  return save.grands ? capItem(it, save.runBest) : it;
-}
-function wornItems(eq: Partial<Record<GearSlot, number>> = save.equipped): Item[] {
-  return SLOTS.map((sl) => save.items.find((i) => i.id === eq[sl])).filter((i): i is Item => !!i).map(capped);
-}
+/** Ce que Gaspard porte, tel que ça compte. */
+const wornItems = (): Item[] => wornOf(save, 'gaspard');
 
 // Créée avant le premier calcul des stats : son habillage vient de la sauvegarde.
 const heroBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!);
@@ -187,25 +189,9 @@ function refreshStats(): void {
   hero.setLook(composeLook(wornItems(), profile.look));
   // [C] Iris : en scène dès que le Pot-au-feu Suprême est vaincu (game/duo.ts).
   enc.best = save.bestStage;
-  enc.setDuo(irisUnlocked(save) ? duoSetup(save.heroes.iris, ruleSlotsOf(save.tree, save.perks)) : null);
+  enc.setDuo(irisUnlocked(save) ? duoSetup(save.heroes.iris, ruleSlotsOf(save.tree, save.perks), irisKit(save)) : null);
   // Debug : ?barre=<id> impose un habillage.
   heroBar.setSkin(params.get('barre') ?? profile.bar);
-}
-
-/** Puissance avec un équipement donné. */
-function powerWith(eq: Partial<Record<GearSlot, number>>): number {
-  return computeStats({ levels: save.levels, worn: wornItems(eq), tree: {}, cap: save.runBest }).power;
-}
-
-function gearDelta(it: Item): number {
-  return powerWith({ ...save.equipped, [it.slot]: it.id }) / powerWith(save.equipped) - 1;
-}
-
-/** Objets du sac qui feraient baisser la puissance, hors objets portés et de build. */
-function worseItems(): Item[] {
-  const worn = new Set(Object.values(save.equipped));
-  const keep = lockedItems(save);
-  return save.items.map(capped).filter((i) => !worn.has(i.id) && !keep.has(i.id) && gearDelta(i) < -0.0001);
 }
 
 // Après une Tournée, un vieil objet ne se revend pas plus cher que le niveau atteint.
@@ -213,7 +199,7 @@ const itemPrice = (it: Item) => sellValue(save.grands ? { ...it, ilvl: cappedLev
 
 function sellItem(id: number): void {
   const it = save.items.find((i) => i.id === id);
-  if (!it || Object.values(save.equipped).includes(id)) return;
+  if (!it || wornIds(save).has(id)) return;
   rememberLooks(save, it);
   save.coins += itemPrice(it);
   save.items = save.items.filter((i) => i.id !== id);
@@ -258,19 +244,31 @@ let rateCoins = 0;
 let rateKills = 0;
 let rateTime = 0;
 let shopTimer = 0;
+/** Panneau (Améliorer, Combos, Équipement) : de quel héros on parle. */
+let comboHero: HeroPick = 'gaspard';
 const shop = new Shop(
   hud.shop,
   () => save.coins,
-  () => save.levels,
-  (id: UpgradeId, n: number, price: number) => {
+  () => (comboHero === 'iris' ? save.heroes.iris.levels : save.levels),
+  (id: AnyUpgradeId, n: number, price: number) => {
     save.coins -= price;
-    save.levels[id] += n;
+    addLevels(id, n);
     refreshStats();
     audio.buy();
     updateCoins();
     persist();
   },
 );
+/** Niveaux achetés, par le joueur ou le commis ; elle commente de temps en temps. */
+function addLevels(id: AnyUpgradeId, n: number): void {
+  const hers = IRIS_UPGRADES.find((u) => u.id === id);
+  if (!hers) {
+    save.levels[id as UpgradeId] += n;
+    return;
+  }
+  save.heroes.iris.levels[id as IrisUpgradeId] += n;
+  if (enc.duo.head && !enc.duo.talking && Math.random() < 0.12) fx.say(pick(hers.lines), () => enc.duo.head ?? enc.duo.position, 2);
+}
 
 // --- Éditeur de combos et onglets du panneau ---
 const comboPanel = $('comboPanel');
@@ -322,60 +320,15 @@ const comboHooks: ComboHooks = {
 const editor = new ComboEditor(comboPanel, comboHooks);
 
 const gearBadge = $('gearBadge');
-const gearHooks: GearHooks = {
-  locked: () => lockedItems(save),
-  cap: () => save.runBest,
-  items: () => save.items.map(capped),
-  equipped: () => save.equipped,
-  delta: gearDelta,
+const gearDeps = {
+  save: () => save,
   price: itemPrice,
-  equip: (id) => {
-    const it = save.items.find((i) => i.id === id);
-    if (!it) return;
-    save.equipped[it.slot] = id;
-    refreshStats();
-    audio.blip(1.3);
-    persist();
-  },
-  sell: (id) => {
-    sellItem(id);
-    audio.blip(0.9);
-    persist();
-  },
-  sellCommons: () => {
-    // Les objets d'un build ne partent jamais en lot.
-    const keep = lockedItems(save);
-    for (const it of [...save.items]) if (it.rarity === 0 && !keep.has(it.id)) sellItem(it.id);
-    audio.blip(0.9);
-    persist();
-  },
-  worse: worseItems,
-  sellMany: (ids) => {
-    // La liste montrée a pu changer entre-temps (objet équipé, build enregistré).
-    const ok = new Set(worseItems().map((i) => i.id));
-    for (const id of ids) if (ok.has(id)) sellItem(id);
-    audio.blip(0.9);
-    persist();
-  },
-  equipBest: () => {
-    // Glouton par emplacement : garde ce qui augmente la puissance globale.
-    for (const sl of SLOTS) {
-      let best = save.equipped[sl];
-      let bestP = powerWith(save.equipped);
-      for (const it of save.items.filter((i) => i.slot === sl)) {
-        const p = powerWith({ ...save.equipped, [sl]: it.id });
-        if (p > bestP * 1.0001) {
-          bestP = p;
-          best = it.id;
-        }
-      }
-      if (best !== undefined) save.equipped[sl] = best;
-    }
-    refreshStats();
-    audio.blip(1.3);
-    persist();
-  },
+  sell: sellItem,
+  changed: () => refreshStats(),
+  persist: () => persist(),
+  blip: (p: number) => audio.blip(p),
 };
+const gearHooks: GearHooks = makeGearHooks(gearDeps, () => comboHero);
 const gearPanel = new GearPanel($('gearPanel'), gearHooks);
 
 /** Ajoute un objet tombé ; inventaire plein : on revend le moins utile. */
@@ -383,22 +336,21 @@ function gainItem(it: Item): void {
   rememberLooks(save, it); // le look reste acquis même si l'objet repart aussitôt
   save.items.push(it);
   // « L'habilleur » (Grande Tournée) : ce qui est meilleur s'enfile tout seul.
-  if (save.perks.includes('habilleur') && gearDelta(it) > 0.001) {
-    save.equipped[it.slot] = it.id;
+  if (save.perks.includes('habilleur') && gearDelta(save, it) > 0.001) {
+    equippedOf(save, heroOf(it))[it.slot] = it.id;
     refreshStats();
   }
-  const worn = new Set(Object.values(save.equipped));
-  const bag = save.items.filter((i) => !worn.has(i.id));
-  if (bag.length > INVENTORY_SIZE) {
-    const keep = lockedItems(save);
-    const worst = bag.filter((i) => !keep.has(i.id)).sort((a, b) => gearDelta(a) - gearDelta(b) || a.rarity - b.rarity)[0];
-    sellItem(worst.id);
-  }
+  const worst = overflowItem(save);
+  if (worst) sellItem(worst.id);
   if (save.items.includes(it)) {
     audio.loot(it.rarity);
     fx.number(enc.lastKillPos.add(new Vector3(0, 1.2, 0)), it.name, 'loot', RARITY[it.rarity].color);
     if (tab !== 'gear') gearBadge.hidden = false;
     if (it.rarity >= 3) toast(`${RARITY[it.rarity].name} : ${it.name}`);
+    // Téléphone : un objet meilleur se prend d'une touche (l'objet doit être dans le sac pour être comparé).
+    const mieux = gearDelta(save, it);
+    if (mieux > 0.005 && !save.perks.includes('habilleur') && guide.unlocked('equipement'))
+      raccourcis.proposer(it.id, it.name, `▲ +${Math.max(1, Math.round(mieux * 100))} %`);
   }
 }
 
@@ -414,8 +366,8 @@ function setTab(t: 'up' | 'combo' | 'gear'): void {
   for (const p of hud.shop.querySelectorAll<HTMLElement>('[data-panel]')) p.hidden = p.dataset.panel !== t;
   hud.shop.classList.toggle('tab-combo', t === 'combo');
   hud.shop.classList.toggle('tab-gear', t === 'gear');
+  syncHeroPick();
   if (t === 'combo') {
-    syncHeroPick();
     if (comboHero === 'iris') irisPanel.refresh(true);
     editor.refresh(true);
     comboBadge.hidden = true;
@@ -570,6 +522,9 @@ enc.events = {
     hud.stage.textContent = `Stage ${stageLabel(st)} · ${family.name}`;
     hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : enc.retrying ? ' · farm, puis revanche' : ' · farm'}`;
     hud.bossName.textContent = boss ? `${boss.name} — caïd ${ofGang(family.gang)}` : '';
+    const ticket = hud.wave.parentElement!;
+    ticket.style.setProperty('--vague', String(wave));
+    ticket.classList.toggle('caid', !!boss);
   },
   onStageClear: (st) => {
     toast(`Stage ${stageLabel(st)} libéré !`);
@@ -611,8 +566,8 @@ enc.events = {
       // [C] Fiches de sauce des caïds de l'izakaya.
       for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
     }
-    const gain = coinsFor(def.role, level, save.levels) * gearCoinMul;
-    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance);
+    const gain = coinsFor(def.role, level, save.levels) * gearCoinMul * enc.talentMul('coins');
+    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance * enc.talentMul('item'), irisUnlocked(save));
     if (drop) {
       save.nextItemId++;
       gainItem(drop);
@@ -623,7 +578,7 @@ enc.events = {
     rateCoins += gain;
     rateKills++;
     // Ingrédients lâchés, par type (recettes-coups), et fiches-recettes.
-    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul * loot.ingredients).forEach(([t, got], i) => {
+    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul * loot.ingredients * enc.talentMul('ing')).forEach(([t, got], i) => {
       save.ingredients[t] += got;
       fx.number(enc.lastKillPos.add(new Vector3(0, 0.8 + i * 0.35, 0)), `+${got} ${ING_NAME[t]}`, 'loot', ING_COLOR[t]);
     });
@@ -645,6 +600,17 @@ enc.events = {
       updateCoins();
       bumpPurse();
       audio.coin();
+    });
+  },
+  // Pourboire d'un talent : les pièces de quelques sbires.
+  onTalentLoot: (mobs) => {
+    const gain = coinsFor('sbire', levelOf(enc.stage), save.levels) * gearCoinMul * enc.talentMul('coins') * mobs;
+    save.coins += gain;
+    save.totalCoins += gain;
+    rateCoins += gain;
+    fx.coins(enc.lastKillPos, 2, hud.purse, () => {
+      updateCoins();
+      bumpPurse();
     });
   },
   onAutoAdvance: (on) => {
@@ -701,9 +667,11 @@ const abilities = new Abilities({
 });
 enc.abilities = abilities;
 abilities.haste = hasteOf(save.perks);
+/** Le combat est à l'écran et jouable (sur téléphone, la carte à mi-hauteur le laisse visible). */
+const enCombat = (): boolean => state === 'play' || (estTel() && state === 'map');
 /** Déclenchement par le joueur (bouton, clavier ou manette). */
 function useAbility(id: AbilityId): void {
-  if (state !== 'play' || gallery || !guide.unlocked('capacites')) return;
+  if (!enCombat() || gallery || !guide.unlocked('capacites')) return;
   if (!abilities.use(id)) audio.blip(0.5);
   abilityBar.refresh();
 }
@@ -787,7 +755,10 @@ function setState(next: State): void {
   ui.pause.hidden = next !== 'pause';
   ui.offline.hidden = next !== 'offline';
   ui.stars.hidden = next !== 'stars';
-  ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars' || next === 'wardrobe' || next === 'map' || next === 'scene';
+  syncHudVisible();
+  // La Pause et la carte du chef prennent tout le tiroir ; en sortant, il reprend sa mi-hauteur.
+  if (estTel() && (next === 'pause' || next === 'stars')) coque.agrandir(true);
+  else if (estTel() && next === 'play') coque.agrandir(false);
   if (next !== 'map') worldMap.close();
   if (next !== 'scene') regionScene.close();
   if (next !== 'play') irisIntro?.cancel();
@@ -797,7 +768,6 @@ function setState(next: State): void {
     // Le décor reprend directement là où Gaspard en est.
     stage.update(0, enc.heroX, true);
   }
-  ui.pauseBtn.hidden = next !== 'play';
   if (next === 'title') {
     refreshRecord();
     ui.play.focus({ preventScroll: true });
@@ -819,6 +789,13 @@ function setState(next: State): void {
   } else {
     (document.activeElement as HTMLElement | null)?.blur();
   }
+}
+
+/** Sur téléphone, la carte et le vestiaire s'ouvrent dans le tiroir : le HUD reste. */
+function syncHudVisible(): void {
+  ui.hud.hidden = state === 'title' || state === 'offline' || state === 'stars' || state === 'scene' || (state === 'map' && mapFrom === 'title') || (!estTel() && (state === 'wardrobe' || state === 'map'));
+  // Sur téléphone, la Pause reste à portée depuis la carte et le vestiaire.
+  ui.pauseBtn.hidden = state !== 'play' && !(estTel() && (state === 'map' || state === 'wardrobe'));
 }
 
 function refreshRecord(): void {
@@ -881,6 +858,7 @@ function doPrestige(): void {
   save.prestiges++;
   save.coins = 0;
   save.levels = { affutage: 0, endurance: 0, cadence: 0, oeil: 0, recup: 0, pourboire: 0 };
+  save.heroes.iris.levels = emptyIrisLevels();
   save.stage = restartStage(save.tree, save.won);
   save.runBest = levelOf(save.stage);
   save.autoAdvance = true;
@@ -979,7 +957,7 @@ ui.quit.addEventListener('click', () => {
   audio.stopMusic();
   if (!gallery) enc.startStage(save.stage);
   fx.clear();
-  setState('title');
+setState('title');
 });
 ui.pauseBtn.addEventListener('click', () => {
   audio.blip(0.8);
@@ -1017,6 +995,13 @@ const pauseMenu = new PauseMenu({
     persist();
   },
   blip: (p) => audio.blip(p),
+  // Téléphone : la Pause reprend les boutons rangés du HUD.
+  vitesse: () => {
+    save.speed = save.speed === 2 ? 1 : 2;
+    syncSpeed();
+    persist();
+  },
+  carteDuChef: () => setState('stars'),
 });
 
 // --- Vestiaire ---
@@ -1091,9 +1076,10 @@ const irisHooks: IrisPanelHooks = {
 const irisPanelEl = $('irisPanel');
 const irisPanel = new IrisPanel(irisPanelEl, irisHooks);
 
-/** Combos : de quel héros on parle. */
-let comboHero: 'gaspard' | 'iris' = 'gaspard';
 const heroPick = $('heroPick');
+// Le même sélecteur sert aux trois onglets : il se range au-dessus d'eux.
+hud.shop.querySelector('.shop-list')!.before(heroPick);
+heroPick.setAttribute('aria-label', 'De quel héros');
 heroPick.innerHTML =
   `<button type="button" data-pick="gaspard">${PORTRAIT_GASPARD}Gaspard</button>` +
   `<button type="button" data-pick="iris">${PORTRAIT_IRIS}Iris</button>`;
@@ -1101,6 +1087,7 @@ function syncHeroPick(): void {
   const open = irisUnlocked(save);
   if (!open) comboHero = 'gaspard';
   heroPick.hidden = !open;
+  shop.use(comboHero === 'iris' ? IRIS_UPGRADES : UPGRADES);
   comboPanel.hidden = comboHero !== 'gaspard';
   irisPanelEl.hidden = comboHero !== 'iris';
   for (const b of heroPick.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.pick === comboHero));
@@ -1113,6 +1100,8 @@ heroPick.addEventListener('click', (e) => {
   syncHeroPick();
   if (who === 'iris') irisPanel.refresh(true);
   else editor.refresh(true);
+  shop.refresh();
+  if (tab === 'gear') gearPanel.refresh(true);
 });
 
 let irisBar: HealthBar | null = null;
@@ -1121,7 +1110,7 @@ let irisSkin = '';
 let showIris = false;
 const irisAbilityBox = $('irisAbilities');
 function useIrisAbility(id: IrisAbilityId): void {
-  if (state !== 'play' || gallery || !irisUnlocked(save)) return;
+  if (!enCombat() || gallery || !irisUnlocked(save)) return;
   if (enc.duo.abilities.use(id)) fx.combo(`${IRIS_ABILITY_NAMES[id]} !`);
   else audio.blip(0.5);
 }
@@ -1178,7 +1167,7 @@ const wardrobe = new Wardrobe({
   iris: irisHooks,
   save: () => save,
   combos: comboHooks,
-  gear: gearHooks,
+  gearFor: (hero) => makeGearHooks(gearDeps, hero),
   abilities,
   changed: () => {
     enc.setChain(save.chain);
@@ -1203,6 +1192,164 @@ function closeWardrobe(): void {
   if (wardrobeFrom === 'pause') $('wardrobePauseBtn').focus({ preventScroll: true });
 }
 $('wardrobeBtn').addEventListener('click', openWardrobe);
+
+// --- Téléphone : barre de navigation et tiroir (ui/tel.ts) ---
+/** Ce qu'affiche le tiroir : déduit de l'état du jeu, jamais tenu à part. */
+function ecranTel(): Ecran | null {
+  if (state === 'pause') return 'pause';
+  if (state === 'stars') return 'pause';
+  if (state === 'map') return 'map';
+  if (state === 'wardrobe') return 'wardrobe';
+  return state === 'play' && hud.shop.classList.contains('open') && !hud.shop.hidden ? tab : null;
+}
+function fermerTiroir(): void {
+  hud.shop.classList.remove('open');
+  coque.agrandir(false);
+  // La carte regardée depuis le titre ramène au titre.
+  if (state === 'map' && mapFrom === 'title') closeMap();
+  else if (state !== 'play') setState('play');
+  if (tab === 'gear') for (const it of save.items) it.isNew = false;
+  syncCoque();
+}
+/** D'un écran à l'autre sans repasser par le combat ; toucher l'écran ouvert le referme. */
+function allerTel(e: Exclude<Ecran, 'pause'>): void {
+  if (ecranTel() === e) {
+    audio.blip(0.8);
+    fermerTiroir();
+    return;
+  }
+  if (state !== 'play' && state !== 'pause' && state !== 'stars' && state !== 'map' && state !== 'wardrobe') return;
+  if (ecranTel() === 'pause' || ecranTel() === null) coque.agrandir(false);
+  audio.blip(1.1);
+  if (e === 'map' || e === 'wardrobe') {
+    hud.shop.classList.remove('open');
+    if (e === 'map') {
+      mapFrom = 'play';
+      setState('map');
+      worldMap.open(false);
+      newVersion = false;
+      syncMapBadge();
+    } else {
+      wardrobeFrom = 'play';
+      setState('wardrobe');
+    }
+  } else {
+    if (state !== 'play') setState('play');
+    setTab(e);
+    hud.shop.classList.add('open');
+    shop.refresh();
+  }
+  syncCoque();
+}
+const coque = new Coque({ aller: allerTel, fermer: () => { audio.blip(0.8); fermerTiroir(); }, taille: () => recadrer() });
+
+/** La place libre du combat, mesurée quelques fois par seconde et à chaque changement d'écran. */
+let cadreT = 0;
+function recadrer(): void {
+  cadreT = 0;
+}
+function cadrage(dt: number): void {
+  const b = enc.boss;
+  stage.boss = b && {
+    droite: Math.min(6.2, Math.max(3.4, b.x - enc.heroX + b.def.radius * (b.def.scale ?? 1) * 2.1 + 0.3)),
+    sommet: Math.min(6.2, Math.max(2.8, b.view.centerY() * 2.9)),
+  };
+  if ((cadreT -= dt) <= 0) {
+    cadreT = 0.25;
+    const places = mesurer();
+    if (places || !estTel()) stage.places = places;
+    if (state === 'title' || state === 'offline' || state === 'scene') stage.places = null;
+  }
+  const p = stage.place;
+  if (!p) Object.assign(libre, { x0: 0, y0: 0, x1: window.innerWidth, y1: window.innerHeight });
+  else if (p.x0 !== libre.x0 || p.y0 !== libre.y0 || p.x1 !== libre.x1 || p.y1 !== libre.y1) {
+    Object.assign(libre, p);
+    const c = document.body.style;
+    c.setProperty('--l-haut', `${Math.round(p.y0)}px`);
+    c.setProperty('--l-bas', `${Math.round(p.y1)}px`);
+    c.setProperty('--l-x', `${Math.round((p.x0 + p.x1) / 2)}px`);
+  }
+}
+
+// Raccourcis : le ticket mène à la carte, les pièces aux améliorations, une barre de vie aux combos.
+const touche = (e: Exclude<Ecran, 'pause'>, ouverte: boolean) => {
+  if (estTel() && ouverte && ecranTel() !== e) allerTel(e);
+};
+document.querySelector('#hud .ticket')!.addEventListener('click', () => touche('map', guide.unlocked('avancer')));
+hud.purse.addEventListener('click', () => touche('up', guide.unlocked('boutique')));
+document.querySelector('#hud .heropanel')!.addEventListener('click', (e) => {
+  const barre = (e.target as HTMLElement).closest('.hpbar');
+  if (!estTel() || !barre || !guide.unlocked('boutique') || !guide.unlocked('chaine')) return;
+  comboHero = barre.previousElementSibling ? 'iris' : 'gaspard';
+  if (ecranTel() !== 'combo') allerTel('combo');
+  syncHeroPick();
+  if (comboHero === 'iris') irisPanel.refresh(true);
+  else editor.refresh(true);
+});
+
+/** Achat éclair : le meilleur gain de puissance par pièce, à la quantité choisie (×1, ×10, max). */
+let eclair: AnyUpgradeId | null = null;
+const raccourcis = new Raccourcis(
+  () => {
+    if (eclair && state === 'play') shop.buyId(eclair, UPGRADES.some((u) => u.id === eclair) ? UPGRADES : IRIS_UPGRADES);
+    syncRaccourcis();
+  },
+  (id) => gearHooks.equip(id),
+);
+function syncRaccourcis(): void {
+  if (!estTel()) return;
+  eclair = null;
+  let choix: { nom: string; prix: string } | null = null;
+  if (guide.unlocked('boutique')) {
+    const calcul = { worn: wornItems(), tree: save.tree, cap: save.runBest, grands: save.grands };
+    const avant = computeStats({ levels: save.levels, ...calcul }).power;
+    let meilleur = -1;
+    const peser = (u: ShopDef, lvl: number, gain: (n: number) => number): void => {
+      const { n, price } = affordable(u.id, lvl, save.coins, shop.mode === 'max' ? Infinity : shop.mode);
+      // Comme la boutique : ×10, c'est dix ou rien (sauf au plafond).
+      if (n <= 0 || (shop.mode !== 'max' && n < Math.min(shop.mode, u.max === undefined ? Infinity : u.max - lvl))) return;
+      const rendement = gain(n) / Math.max(1, price);
+      if (rendement > meilleur) {
+        meilleur = rendement;
+        eclair = u.id;
+        choix = { nom: `${u.name}${n > 1 ? ` ×${n}` : ''}`, prix: fmt(price) };
+      }
+    };
+    for (const u of UPGRADES)
+      peser(u, save.levels[u.id], (n) => computeStats({ levels: { ...save.levels, [u.id]: save.levels[u.id] + n }, ...calcul }).power / avant - 1);
+    if (irisUnlocked(save)) {
+      const iris = save.heroes.iris;
+      const elle = irisPower(computeIris(save));
+      // Elle pèse un peu moins que lui dans la balance : c'est lui qui tient la ligne.
+      for (const u of IRIS_UPGRADES)
+        peser(u, iris.levels[u.id], (n) => 0.6 * (irisPower(computeIris({ ...save, heroes: { ...save.heroes, iris: { ...iris, levels: { ...iris.levels, [u.id]: iris.levels[u.id] + n } } } })) / elle - 1));
+    }
+  }
+  raccourcis.achat(choix);
+  raccourcis.trier((id) => save.items.some((i) => i.id === id) && !wornIds(save).has(id));
+}
+const badgeOn = (id: string) => !$(id).hidden;
+function syncCoque(): void {
+  // Étoiles à prendre : une étoile sur le bouton Pause (la Fermeture est rangée dedans).
+  ui.pauseBtn.classList.toggle('etoiles', guide.unlocked('etoiles') && starsFor(save.runBest) > 0);
+  coque.sync({
+    barre: state === 'play' || state === 'pause' || state === 'stars' || (state === 'map' && mapFrom !== 'title') || state === 'wardrobe',
+    ecran: ecranTel(),
+    ouvertes: {
+      up: guide.unlocked('boutique'),
+      combo: guide.unlocked('boutique') && guide.unlocked('chaine'),
+      gear: guide.unlocked('boutique') && guide.unlocked('equipement'),
+      map: guide.unlocked('avancer'),
+      wardrobe: guide.unlocked('vestiaire'),
+    },
+    pastilles: { up: false, combo: badgeOn('comboBadge'), gear: badgeOn('gearBadge'), map: badgeOn('mapBadge'), wardrobe: badgeOn('wardrobeBadge') },
+  });
+}
+/** Bascule téléphone / ordinateur / rotation, écran ouvert compris. */
+function changerFormat(): void {
+  syncHudVisible();
+  syncCoque();
+}
 $('wardrobePauseBtn').addEventListener('click', openWardrobe);
 
 // Nouveautés du Vestiaire : annoncées une fois, discrètement, puis signalées par une pastille.
@@ -1238,7 +1385,8 @@ function cycleTab(dir: 1 | -1): void {
   const order = (['up', 'combo', 'gear'] as const).filter((t) => t === 'up' || guide.unlocked(t === 'combo' ? 'chaine' : 'equipement'));
   setTab(order[(order.indexOf(tab) + dir + order.length) % order.length]);
   hud.shop.classList.add('open');
-  hud.shop.querySelector<HTMLElement>('.tab.active')?.focus({ preventScroll: true });
+  // Sur téléphone les onglets sont masqués : le focus va à l'entrée de la barre.
+  document.querySelector<HTMLElement>(estTel() ? `#telNav [data-nav="${tab}"]` : '#shop .tab.active')?.focus({ preventScroll: true });
 }
 
 function stepSelect(el: HTMLSelectElement, dir: 1 | -1): void {
@@ -1248,6 +1396,11 @@ function stepSelect(el: HTMLSelectElement, dir: 1 | -1): void {
 }
 
 input.on((a: Action) => {
+  // Téléphone : Échap ou « retour » referment d'abord le tiroir ouvert en combat.
+  if (estTel() && state === 'play' && !codex.isOpen && hud.shop.classList.contains('open') && (a === 'pause' || a === 'back')) {
+    fermerTiroir();
+    return;
+  }
   if (a === 'mute') {
     toggleMute();
     pauseMenu.sync();
@@ -1443,6 +1596,7 @@ function update(realDt: number): void {
       commis();
       syncMapBadge();
       shop.refresh();
+      syncRaccourcis();
       syncHeroPick();
       if (comboHero === 'gaspard') editor.refresh();
       else if (tab === 'combo') irisPanel.refresh();
@@ -1459,6 +1613,8 @@ function update(realDt: number): void {
     }
   }
   worldUpdate(realDt);
+  syncCoque();
+  cadrage(realDt);
   fx.update(state === 'pause' ? 0 : realDt, speed);
   if (playing) audio.setMusicIntensity(enc.boss ? 1 : 0);
   // Écran titre en paysage : le héros se décale à droite, à côté du titre.
@@ -1501,6 +1657,7 @@ function syncMapBadge(): void {
 function openMap(auto = false): void {
   if (state !== 'play' && state !== 'pause' && state !== 'title' && state !== 'scene') return;
   mapFrom = state === 'scene' ? 'play' : state;
+  if (estTel()) coque.agrandir(auto || mapFrom === 'title');
   setState('map');
   worldMap.open(auto);
   newVersion = false;
@@ -1566,10 +1723,13 @@ function doGrandTour(perk: PerkId | null): void {
     save.slots = 3;
     save.rules = save.rules.map((r) => (r && (r.act.kind !== 'move' || STARTING_MOVES.includes(r.act.move)) ? r : null));
   }
-  // « Le casier » : le couteau porté, et lui seul.
+  // « Le casier » : le couteau porté, et les pistolets d'Iris.
   const knife = has('casier') ? save.equipped.couteau : undefined;
-  save.items = save.items.filter((i) => i.id === knife);
+  const guns = has('casier') ? save.heroes.iris.equipped.pistolets : undefined;
+  save.items = save.items.filter((i) => i.id === knife || i.id === guns);
   save.equipped = knife === undefined ? {} : { couteau: knife };
+  save.heroes.iris.equipped = guns === undefined ? {} : { pistolets: guns };
+  save.heroes.iris.levels = emptyIrisLevels();
   save.won = [];
   const iris = save.heroes.iris;
   iris.talents = validTalents<IrisTalentId>(iris.talents, irisPoints(save).total, 'iris');
@@ -1577,6 +1737,7 @@ function doGrandTour(perk: PerkId | null): void {
     iris.slots = 3;
     iris.chain = uniqueSauceChain(iris.chain, iris.sauces, 3);
   }
+  save.honors = mergeHonors(save.honors, save.cleared);
   save.cleared = [];
   newVersion = false;
   save.coins = 0;
@@ -1624,14 +1785,17 @@ const regionScene = new RegionScene(endScene);
 /** « Le commis » : achète l'amélioration la moins chère, sans vider la caisse (les emplacements se paient). */
 function commis(): void {
   if (!save.perks.includes('commis') || !save.commisOn) return;
-  let best: { id: UpgradeId; price: number } | null = null;
-  for (const u of UPGRADES) {
-    const { n, price } = affordable(u.id, save.levels[u.id], save.coins * 0.25, 1);
-    if (n && (!best || price < best.price)) best = { id: u.id, price };
+  let best: { id: AnyUpgradeId; price: number } | null = null;
+  const all: [AnyUpgradeId, number][] = UPGRADES.map((u) => [u.id, save.levels[u.id]]);
+  // Iris là : le commis fait aussi ses courses.
+  if (irisUnlocked(save)) all.push(...IRIS_UPGRADES.map((u): [AnyUpgradeId, number] => [u.id, save.heroes.iris.levels[u.id]]));
+  for (const [id, lvl] of all) {
+    const { n, price } = affordable(id, lvl, save.coins * 0.25, 1);
+    if (n && (!best || price < best.price)) best = { id, price };
   }
   if (!best) return;
   save.coins -= best.price;
-  save.levels[best.id]++;
+  addLevels(best.id, 1);
   refreshStats();
   updateCoins();
 }
@@ -1699,6 +1863,7 @@ updateCoins();
 syncStarsChip();
 // Debug : ?galerie aligne le bestiaire (?galerie&stage=N pour la famille du stage N).
 if (gallery) stage.setTheme(themeOf(enc.gallery(save.stage)));
+suivreFormat(changerFormat);
 setState('title');
 offerOffline((Date.now() - save.lastSeen) / 1000, 'title');
 if (params.has('carte')) openMap();
@@ -1715,7 +1880,8 @@ engine.runRenderLoop(() => {
     return;
   }
   // La carte et la scène couvrent l'écran : inutile de dessiner derrière.
-  if (state === 'map' || state === 'scene') return;
+  // Sur téléphone, la carte à mi-hauteur laisse voir le combat.
+  if (state === 'scene' || (state === 'map' && (!estTel() || coque.plein))) return;
   quality.dessiner(() => scene.render());
   quality.sample(dt);
 });

@@ -17,7 +17,9 @@
 
 import type { IrisAction } from '../render/iris-poses';
 import { IRIS_LOOK, type IrisLook } from '../render/iris-wardrobe';
-import { colorOf, unlocked, type Category, type Condition, type Cosmetic, type LookChoice, type Progress } from './cosmetics';
+import { IRIS_MODELS, isIrisSlot, type IrisSlot } from '../game/iris-items';
+import type { Item } from '../game/gear';
+import { colorOf, conditionText, unlocked, type Category, type Condition, type Cosmetic, type LookChoice, type Progress } from './cosmetics';
 
 export type IrisCosmetic = Omit<Cosmetic, 'action'> & { action?: IrisAction };
 
@@ -153,10 +155,28 @@ export const IRIS_HAIR_COLORS = [
   { name: 'Blanc azote', color: '#e9e2f2' },
 ];
 
-/** Condition remplie, ou pièce d'une panoplie gagnée. */
+/** Emplacement de butin qui montre chaque sorte de pièce. */
+const LOOT_SLOT: Partial<Record<Category, IrisSlot>> = { arme: 'pistolets', coiffe: 'lunettes', tenue: 'manteau' };
+const pieceKey = (c: IrisCosmetic) => c.id.slice(c.category.length + 1).replace('iris-', '');
+
+/** Vrai si un objet déjà trouvé (même vendu) montre cette pièce ou cette couleur. */
+function found(c: IrisCosmetic, progress: Progress): boolean {
+  if (c.category === 'teinte') return progress.looks.has(`teinte-iris:${c.color}`);
+  const slot = LOOT_SLOT[c.category];
+  return !!slot && IRIS_MODELS[slot].some((m, i) => m.look === pieceKey(c) && progress.looks.has(`${slot}:${i}`));
+}
+
+/** Comment obtenir la pièce : sa condition, et le butin qui la donne aussi. */
+export function irisCondition(c: IrisCosmetic): string {
+  const slot = LOOT_SLOT[c.category];
+  const loot = c.category === 'teinte' || (!!slot && IRIS_MODELS[slot].some((m) => m.look === pieceKey(c)));
+  return `${conditionText(c.unlock)}${loot ? ' (ou en butin)' : ''}`;
+}
+
+/** Condition remplie, pièce trouvée en butin, ou pièce d'une panoplie gagnée. */
 export function irisUnlocked(c: IrisCosmetic, progress: Progress): boolean {
   const met = (x: IrisCosmetic) => unlocked({ ...x, action: undefined }, progress);
-  if (met(c)) return true;
+  if (met(c) || found(c, progress)) return true;
   const key = c.id.slice(c.category.length + 1);
   return IRIS_PANOPLIES.some((p) => (p.pieces as Record<string, string>)[c.category] === key && met(p));
 }
@@ -166,9 +186,32 @@ const couleur = (v: string | undefined): string | undefined => (v ? (IRIS_COSMET
 const piece = (category: Category, k: string | undefined): IrisCosmetic | undefined => (k ? IRIS_COSMETIC_BY_ID[`${category}:${k}`] : undefined);
 const nu = (k: string) => k.replace('iris-', '');
 
-/** Apparence finale : les choix du joueur par-dessus l'Iris d'origine. */
-export function composeIrisLook(choice: LookChoice = {}): IrisLook {
+/** L'Iris d'origine, habillée de ce qu'elle porte (modèle, couleur, métal de rareté). */
+export function irisLookFromGear(worn: readonly Item[] = []): IrisLook {
   const look: IrisLook = { ...IRIS_LOOK };
+  for (const it of worn) {
+    if (!isIrisSlot(it.slot)) continue;
+    const key = IRIS_MODELS[it.slot][it.base]?.look;
+    if (!key) continue;
+    if (it.slot === 'pistolets') {
+      look.pistolets = key;
+      look.pistoletMetal = it.color;
+    } else if (it.slot === 'lunettes') {
+      look.lunettes = key;
+      look.monture = it.color;
+    } else {
+      look.manteau = key;
+      look.manteauColor = it.color;
+      look.pistoletColor = it.color;
+    }
+  }
+  return look;
+}
+
+/** Apparence finale : les choix du joueur par-dessus ce qu'elle porte. */
+export function composeIrisLook(choice: LookChoice = {}, worn: readonly Item[] = []): IrisLook {
+  const look = irisLookFromGear(worn);
+  const glasses = worn.some((i) => i.slot === 'lunettes');
   if (piece('coiffure', choice.coiffure)) look.coiffure = nu(choice.coiffure!);
   if (piece('coiffe', choice.coiffe)) {
     const k = nu(choice.coiffe!);
@@ -193,7 +236,7 @@ export function composeIrisLook(choice: LookChoice = {}): IrisLook {
   look.foulardColor = couleur(choice.accColor) ?? look.foulardColor;
   look.monture = couleur(choice.coiffeColor) ?? look.monture;
   look.pistoletMetal = couleur(choice.metal) ?? look.pistoletMetal;
-  if (!choice.coiffeColor) look.monture = look.pistoletMetal;
+  if (!choice.coiffeColor && !glasses) look.monture = look.pistoletMetal;
   look.cheveux = couleur(choice.hairColor) ?? look.cheveux;
   return look;
 }
