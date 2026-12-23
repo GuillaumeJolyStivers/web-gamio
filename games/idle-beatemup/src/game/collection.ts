@@ -58,7 +58,7 @@ export const LELE_SHEET: typeof FAMILY_SHEET = [
   ['racines-pays', 'coupPilon', 'Barbe-Manioc'],
   ['bananes', 'roulerDombre', 'le Commandant Plantain'],
   ['fruits', 'ouvrirCoco', 'le Quartier-Maître Coco'],
-  ['epices-iles', 'roussir', 'le Sieur Bondamanjak'],
+  ['epices', 'roussir', 'le Sieur Bondamanjak'],
   ['frits', 'lacherCuillere', 'le Gros Bokit'],
   ['passe-cambuse', 'grandeMarmite', 'le Commodore Court-Bouillon'],
 ];
@@ -72,7 +72,7 @@ const GIFTS: AttackMove[] = ['leveeFilets', 'tourLele'];
 export const GIFT_MOVE: AttackMove = 'leveeFilets';
 
 /** Caïds sans fiche à l'izakaya : ils laissent une leçon de maîtrise gratuite. */
-export const LESSON_FAMILIES = ['soja', 'champignons', 'garnis', 'lambi', 'courges', 'boucane', 'doux'];
+export const LESSON_FAMILIES = ['soja', 'champignons', 'garnis', 'lambi', 'courges', 'boucaniere', 'doux-amers'];
 
 /** Les autres fiches : trouvées sur les ennemis (rare) ou acquises au nombre de KO. */
 export const KILL_SHEETS: [move: AttackMove, kills: number][] = [
@@ -174,7 +174,7 @@ export function freeLesson(c: Collection, family: string): { move: AttackMove; u
   if (!LESSON_FAMILIES.includes(family)) return null;
   const open = c.moves.filter((m) => masteryOf(c.mastery[m] ?? 0).level < MAX_LEVEL);
   // L'école de la région d'abord : lélé à la Cambuse, sabre à l'izakaya.
-  const school = open.filter((m) => MOVES[m].tags.includes(['lambi', 'courges', 'boucane', 'doux'].includes(family) ? 'lele' : 'sabre'));
+  const school = open.filter((m) => MOVES[m].tags.includes(['lambi', 'courges', 'boucaniere', 'doux-amers'].includes(family) ? 'lele' : 'sabre'));
   const move = [...(school.length ? school : open)].sort((a, b) => (c.mastery[a] ?? 0) - (c.mastery[b] ?? 0))[0];
   if (!move) return null;
   return { move, up: gainXp(c, move, lessonXp(masteryOf(c.mastery[move] ?? 0).level)) };

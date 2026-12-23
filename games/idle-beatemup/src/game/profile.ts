@@ -109,7 +109,10 @@ export const irisUnlocked = (s: { won: readonly string[] }): boolean => s.won.in
 export type Profiles = { gaspard: HeroProfile; iris: IrisProfile };
 
 /** Caïd de l'izakaya dont la victoire donne chaque fiche de sauce (voir `SAUCE_SHEETS`). */
-export const SHEET_CAID: Record<string, string> = { poissons: 'capitaine-daurade', saumure: 'pere-saumure', soja: 'colonel-caille' };
+export const SHEET_CAID: Record<string, string> = {
+  poissons: 'capitaine-daurade', saumure: 'pere-saumure', soja: 'colonel-caille',
+  morue: 'grand-dessale', fruits: 'quartier-maitre-coco', boucaniere: 'boucan-fume',
+};
 
 /** Donne les fiches des caïds déjà battus ; renvoie les nouvelles (à annoncer). */
 export function grantSauceSheets(s: { caids: readonly string[]; heroes: Profiles }): SauceId[] {

@@ -189,7 +189,7 @@ export const SAUCE_SHEETS: [family: string, sauce: SauceId, boss: string][] = [
   ['soja', 'mousse', 'le Colonel Caillé'],
   ['morue', 'chien', 'le Grand Dessalé'],
   ['fruits', 'cocoGivree', 'le Quartier-Maître Coco'],
-  ['boucane', 'boucanee', 'Boucan le Fumé'],
+  ['boucaniere', 'boucanee', 'Boucan le Fumé'],
 ];
 
 export const sensitivity = (sauce: SauceId, ing: IngType): number => SAUCES[sauce].sens[ing] ?? 1;
