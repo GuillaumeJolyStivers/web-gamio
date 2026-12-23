@@ -8,6 +8,7 @@ import {
   type AnyTalentId, type Branch, type Points, type Talent,
 } from '../game/talents';
 import { effectLine, type Effect } from '../game/talent-effects';
+import { backdrop, frame, frameOf, talentIcon } from './talent-icons';
 import type { HeroId } from '../content/cosmetics';
 
 export interface TreeView {
@@ -26,16 +27,19 @@ export interface TreeHooks {
 }
 
 /** Une case du plan : largeur et hauteur d'une colonne et d'une rangée (px à l'échelle 1). */
-const CW = 72;
-const RH = 70;
-const NW = 66;
-const NH = 56;
-const GAP = 28;
-const HEAD = 34;
+const CW = 78;
+const RH = 90;
+/** La case touchable : le cadre, puis le nom. */
+const NW = 74;
+const NH = 84;
+/** Centre du cadre, mesuré depuis le haut de la case (les liens y arrivent). */
+const CY = 29;
+const GAP = 26;
+const HEAD = 40;
 const BW = CW * 5;
 const ROWS = 11;
 const WIDTH = BW * 3 + GAP * 2;
-const HEIGHT = HEAD + RH * ROWS;
+const HEIGHT = HEAD + RH * ROWS + 6;
 const MAX_ZOOM = 1.6;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -127,24 +131,27 @@ export class TalentTree {
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('width', String(WIDTH));
     svg.setAttribute('height', String(HEIGHT));
+    svg.innerHTML = this.trees
+      .map((b, i) => `<g transform="translate(${i * (BW + GAP)} 0)" style="--bc:${b.color}"><svg class="tt-bg" width="${BW}" height="${HEIGHT}"><rect class="tt-board" width="${BW}" height="${HEIGHT}" rx="16"/><g>${backdrop(b.id, BW, HEIGHT)}</g></svg></g>`)
+      .join('');
     this.canvas.append(svg);
     this.trees.forEach((b, bi) => {
       const left = bi * (BW + GAP);
       const title = document.createElement('div');
       title.className = 'tt-title';
-      title.style.cssText = `left:${left}px;width:${BW}px;--bc:${b.color}`;
-      title.innerHTML = `<b>${b.name}</b> ${esc(b.pitch)}`;
+      title.style.cssText = `left:${left + 6}px;width:${BW - 12}px;--bc:${b.color}`;
+      title.innerHTML = `<b>${b.name}</b><span>${esc(b.pitch)}</span>`;
       this.canvas.append(title);
       for (const t of b.talents) {
         const x = left + t.col * CW + CW / 2;
-        const y = HEAD + t.row * RH + RH / 2;
+        const y = HEAD + t.row * RH + CY + 3;
         this.at.set(t.id, { x, y, b: bi, t });
         const n = document.createElement('button');
         n.type = 'button';
         n.dataset.ttId = t.id;
         n.dataset.key = `tt-${t.id}`;
-        n.style.cssText = `left:${x - NW / 2}px;top:${y - NH / 2}px;--bc:${b.color}`;
-        n.innerHTML = `<span>${t.name}</span><i></i>`;
+        n.style.cssText = `left:${x - NW / 2}px;top:${y - CY}px;--bc:${b.color}`;
+        n.innerHTML = `<span class="tt-shape ${frameOf(t)}">${frame(t)}${talentIcon(t)}<i></i></span><span class="tt-label">${t.name}</span>`;
         n.addEventListener('focus', () => n.matches(':focus-visible') && this.select(t.id, true));
         this.canvas.append(n);
         this.nodes.set(t.id, n);
@@ -161,7 +168,9 @@ export class TalentTree {
         line.setAttribute('y2', String(b.y));
         line.style.setProperty('--bc', this.trees[b.b].color);
         if (a.b !== b.b) line.classList.add('cross');
-        svg.append(line);
+        const under = line.cloneNode() as SVGLineElement;
+        under.setAttribute('class', `under${a.b !== b.b ? ' cross' : ''}`);
+        svg.append(under, line);
         this.edges.push({ from, to, line });
       }
     }
@@ -221,7 +230,10 @@ export class TalentTree {
       const more = rank > 0 && talentState(id, taken, points.free, hero) === 'libre';
       n.className = `tt-node ${state}${more ? ' more' : ''}${t.major ? ' major' : ''}${t.summit ? ' summit' : ''}${rank === t.ranks ? ' full' : ''}` +
         `${id === this.selected ? ' sel' : ''}${way.includes(id) ? ' way' : ''}${this.query ? (this.matches(id) ? ' hit' : ' dim') : ''}`;
-      n.querySelector('i')!.textContent = t.ranks > 1 ? `${rank}/${t.ranks}` : t.excl ? '◆' : t.summit ? '★' : t.major ? '✦' : rank ? '✓' : '';
+      // Rangs en points ; un talent d'un seul rang pris porte une coche.
+      const pips = t.ranks > 1 ? Array.from({ length: t.ranks }, (_, i) => `<b${i < rank ? ' class="on"' : ''}></b>`).join('') : rank ? '<em>✓</em>' : '';
+      const i = n.querySelector('i')!;
+      if (i.innerHTML !== pips) i.innerHTML = pips;
       const word = { pris: 'pris', libre: 'disponible', cher: 'trop cher', bloque: 'bloqué', exclu: 'exclu' }[state];
       n.setAttribute('aria-label', `${t.name}, ${word}${t.ranks > 1 ? `, rang ${rank} sur ${t.ranks}` : ''}`);
       n.setAttribute('aria-pressed', String(rank > 0));
@@ -230,7 +242,9 @@ export class TalentTree {
       const on = !!ranks.get(e.from) && !!ranks.get(e.to);
       const open = !!ranks.get(e.from) && !ranks.get(e.to);
       const onWay = way.indexOf(e.to) > 0 && way[way.indexOf(e.to) - 1] === e.from;
-      e.line.setAttribute('class', `${e.line.classList.contains('cross') ? 'cross ' : ''}${on ? 'on' : open ? 'open' : ''}${onWay ? ' way' : ''}`);
+      const cls = `${e.line.classList.contains('cross') ? 'cross ' : ''}${on ? 'on' : open ? 'open' : ''}${onWay ? ' way' : ''}`;
+      e.line.setAttribute('class', cls);
+      (e.line.previousElementSibling as SVGElement).setAttribute('class', `under ${cls}`);
     }
     const q = this.root.querySelector<HTMLElement>('.tt-points')!;
     q.innerHTML = `<b>${points.free}</b> ${points.free > 1 ? 'points libres' : 'point libre'} <small>sur ${points.total} · ${esc(this.nextPoint())}</small>`;
@@ -532,15 +546,26 @@ export class TalentTree {
     const clamp = (v: number, size: number, room: number) => (size <= room ? (room - size) / 2 : Math.min(12, Math.max(room - size - 12, v)));
     this.x = clamp(this.x, WIDTH * this.k, w);
     this.y = clamp(this.y, HEIGHT * this.k, h);
+    // De loin, les noms s'effacent : il reste les formes, les icônes et les liens.
+    this.canvas.classList.toggle('far', this.k < 0.66);
     this.canvas.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.k})`;
   }
 
-  /** Cadre une branche en entier sur sa largeur, depuis le haut. */
+  /**
+   * Cadre une branche à une échelle où les noms se lisent, centrée sur la zone utile : la
+   * première case achetable, sinon le dernier talent pris, sinon le haut.
+   */
   private showBranch(i: number): void {
     const w = this.view.clientWidth;
-    this.k = Math.max(0.62, Math.min(1.15, w / (BW + 16)));
+    const h = this.view.clientHeight;
+    this.k = Math.max(0.92, Math.min(1.2, w / (BW + 10)));
     this.x = w / 2 - (i * (BW + GAP) + BW / 2) * this.k;
-    this.y = 4;
+    const ranks = ranksOf(this.data.taken);
+    const mine = this.trees[i].talents;
+    const open = mine.filter((t) => !ranks.get(t.id) && talentState(t.id, this.data.taken, this.data.points.free, this.data.hero) === 'libre');
+    const row = open.length ? Math.min(...open.map((t) => t.row)) : Math.max(0, ...mine.filter((t) => ranks.get(t.id)).map((t) => t.row));
+    // Une rangée au-dessus reste visible ; tout en haut, le titre de la branche aussi.
+    this.y = row <= 2 ? 2 : h * 0.4 - (HEAD + row * RH + CY) * this.k;
     this.move();
   }
 
@@ -556,7 +581,7 @@ export class TalentTree {
     const px = this.x + a.x * this.k;
     const py = this.y + a.y * this.k;
     const mx = (NW / 2) * this.k + 4;
-    const my = (NH / 2) * this.k + 4;
+    const my = (NH - CY) * this.k + 4;
     if (center || px < mx || px > w - mx) this.x += w / 2 - px;
     let dy = 0;
     if (center || py < my || py > h - my) dy = h / 2 - py;
