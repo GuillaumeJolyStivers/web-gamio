@@ -567,7 +567,7 @@ enc.events = {
       for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
     }
     const gain = coinsFor(def.role, level, save.levels) * gearCoinMul * enc.talentMul('coins');
-    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance * enc.talentMul('item'), irisUnlocked(save));
+    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance * enc.talentMul('item'), irisUnlocked(save), regionOf(st).id === 'cambuse');
     if (drop) {
       save.nextItemId++;
       gainItem(drop);

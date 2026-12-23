@@ -778,7 +778,7 @@ export function sauceLoop(chain: readonly SauceId[], xp: SauceMasteryXp = {}, ta
 
 /** Ce que les talents ajoutent à un tir ou à une réaction, pour le classement. */
 const TALENT_WEIGHT: Partial<Record<IrisTalentId, Partial<Record<SauceId | ReactionId, number>>>> = {
-  braise: { piquante: 1.5, huilePimentee: 1.3 },
+  braise: { piquante: 1.5, huilePimentee: 1.3, boucanee: 1.08 },
   ip_espelette: { piquante: 1.03 },
   ip_artificiere: { huilePimentee: 1.16, caramelisation: 1.16, effervescence: 1.16, emulsion: 1.16 },
   ip_eruption: { huilePimentee: 1.4, caramelisation: 1.4 },
@@ -792,7 +792,8 @@ const TALENT_WEIGHT: Partial<Record<IrisTalentId, Partial<Record<SauceId | React
   bulles: { effervescence: 1.3 },
   geyser: { effervescence: 1.45 },
   marinadeExpress: { marinade: 1.5 },
-  onctueuse: { emulsion: 1.8 },
+  onctueuse: { emulsion: 1.8, cocoGivree: 1.08 },
+  goutez: { chien: 1.08 },
   nappe: { grasse: 1.3, emulsion: 1.2 },
 };
 

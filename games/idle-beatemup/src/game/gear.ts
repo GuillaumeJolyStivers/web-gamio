@@ -7,7 +7,7 @@
 import type { Role } from '../content/types';
 import type { HeroStats } from './combat';
 import {
-  IRIS_DESCS, IRIS_ITEM_COLORS, IRIS_METAL, IRIS_MODELS, IRIS_PROFILES, IRIS_QUAL, IRIS_SLOTS, isIrisSlot, type IrisSlot,
+  IRIS_CAMBUSE_NAMES, IRIS_DESCS, IRIS_ITEM_COLORS, IRIS_METAL, IRIS_MODELS, IRIS_PROFILES, IRIS_QUAL, IRIS_SLOTS, isIrisSlot, type IrisSlot,
 } from './iris-items';
 
 export { IRIS_SLOTS, isIrisSlot, type IrisSlot };
@@ -196,14 +196,14 @@ function pick<T>(list: T[]): T {
 export const DUO_DROPS = 1.7;
 export const HER_SHARE = 0.4;
 
-export function rollDrop(role: Role, stage: number, nextId: number, chanceMul = 1, duo = false): Item | null {
+export function rollDrop(role: Role, stage: number, nextId: number, chanceMul = 1, duo = false, cambuse = false): Item | null {
   if (Math.random() >= DROP_CHANCE[role] * chanceMul * (duo ? DUO_DROPS : 1)) return null;
   // Gaspard garde ainsi à peu près ses butins d'avant ; sans elle, rien ne change.
   const slots = duo && Math.random() < HER_SHARE ? (IRIS_SLOTS as GearSlot[]) : SLOTS;
-  return makeItem(pick(slots), pickRarity(role === 'caid'), stage, nextId);
+  return makeItem(pick(slots), pickRarity(role === 'caid'), stage, nextId, cambuse);
 }
 
-export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: number): Item {
+export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: number, cambuse = false): Item {
   const affixes: Affix[] = [{ k: PRIMARY[slot], v: affixValue(PRIMARY[slot], rarity, ilvl) }];
   const pool = [...SECONDARY[slot]];
   for (let i = 0; i < RARITY[rarity].extra && pool.length; i++) {
@@ -215,12 +215,13 @@ export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: numbe
   let color: string;
   if (isIrisSlot(slot)) {
     base = Math.floor(Math.random() * IRIS_MODELS[slot].length);
-    name = `${IRIS_MODELS[slot][base].name} ${IRIS_QUAL[slot][rarity]}`;
+    const model = cambuse ? IRIS_CAMBUSE_NAMES[slot][base] : IRIS_MODELS[slot][base].name;
+    name = `${model} ${IRIS_QUAL[slot][rarity]}`;
     if (slot === 'pistolets') color = IRIS_METAL[rarity];
     else {
       const c = pick(IRIS_ITEM_COLORS);
       color = c.hex;
-      name = `${IRIS_MODELS[slot][base].name} ${c.name} ${IRIS_QUAL[slot][rarity]}`;
+      name = `${model} ${c.name} ${IRIS_QUAL[slot][rarity]}`;
     }
   } else if (slot === 'couteau') {
     base = Math.floor(Math.random() * KNIVES.length);

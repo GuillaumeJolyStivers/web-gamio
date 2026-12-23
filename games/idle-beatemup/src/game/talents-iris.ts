@@ -50,6 +50,8 @@ export const IT = {
   filetCd: 20,
   onctueuseMore: 2,
   onctueuseDur: 1.5,
+  /** Braise : ratés de l'ennemi enfumé, en plus. */
+  braiseSmoke: 1.35,
   tandem: 0.5,
 };
 
@@ -58,7 +60,7 @@ export const IRIS_TALENTS: Branch<IrisTalentId>[] = buildBranches<IrisTalentId>(
     id: 'pyromane', name: 'Pyromane', color: '#ff6a1f', pitch: 'Le feu se propage et le caramel vole en éclats.',
     old: [
       ['meche', 'Mèche courte', 'L’huile pimentée gagne un voisin de plus, et le feu d’un ennemi qui tombe saute sur le plus proche.', 'La flamme ne meurt pas. Elle déménage.'],
-      ['braise', 'Braise tenace', 'Brûlures +70 %. Tirer piquante sur un ennemi déjà en feu les attise : +80 % par tir (2 fois au plus).', 'Une deuxième dose. Pour la science.'],
+      ['braise', 'Braise tenace', 'Brûlures +70 %. Tirer piquante sur un ennemi déjà en feu les attise : +80 % par tir (2 fois au plus). Un ennemi enfumé (Boucanée) rate un tiers de fois plus.', 'Une deuxième dose. Pour la science.'],
       ['caramelCroquant', 'Caramel croquant', 'Le caramel casse aussi sur un coup critique de Gaspard, même léger, et sa casse fait 40 % de plus.', 'Cent soixante-dix degrés : cassant. Exactement.'],
       ['sucreFlambe', 'Sucre flambé', 'Les éclats de caramel mettent le feu aux voisins.', 'Des éclats chauds. Tout le monde en aura !'],
       ['retourFlamme', 'Retour de flamme', 'Après une huile pimentée ou une caramélisation, le tir suivant part deux fois plus vite.', 'Je suis inspirée. Ne me parlez pas.'],
@@ -124,9 +126,9 @@ export const IRIS_TALENTS: Branch<IrisTalentId>[] = buildBranches<IrisTalentId>(
     id: 'liante', name: 'Liante', color: '#9a5cd0', pitch: 'Contrôle, émulsions et coups de main à Gaspard.',
     old: [
       ['nappe', 'Nappe d’huile', 'Un ennemi qui tombe se fait mal (1,2 × attaque) et éclabousse : ses voisins à 1,6 m deviennent glissants.', 'Effet domino. En beurre.'],
-      ['goutez', 'Goûte-moi ça', 'Les coups de Gaspard sur un ennemi saucé font +8 % et lui rendent {1} PV (toutes les 4 s au plus).', 'Gaspard ! C’est nourrissant ! Probablement !'],
+      ['goutez', 'Goûte-moi ça', 'Les coups de Gaspard sur un ennemi saucé font +8 % et lui rendent {1} PV (toutes les 4 s au plus). Le Mordant (Chien) tient un coup de plus.', 'Gaspard ! C’est nourrissant ! Probablement !'],
       ['filet', 'Filet de secours', 'Gaspard sous 35 % des PV : Iris noie ses assaillants de mousse (toutes les 20 s).', 'Plan B comme bicarbonate.'],
-      ['onctueuse', 'Émulsion onctueuse', 'L’émulsion atteint deux voisins de plus, dure moitié plus longtemps et frappe 80 % plus fort.', 'Plus stable qu’une vinaigrette. Plus stable que moi.'],
+      ['onctueuse', 'Émulsion onctueuse', 'L’émulsion atteint deux voisins de plus, dure moitié plus longtemps et frappe 80 % plus fort. Le givre de la Coco givrée dure aussi moitié plus.', 'Plus stable qu’une vinaigrette. Plus stable que moi.'],
       ['tandem', 'Tandem', 'Chaque réaction avance d’une demi-seconde les capacités des deux cuistots.', 'On forme un excellent mélange. Ne fais pas cette tête.'],
       ['liaison', 'Liaison parfaite', 'Une réaction sur deux ne consomme que la première sauce : la seconde reste et peut réagir à son tour.', 'Une liaison qui tient. Du jamais vu depuis la béarnaise.'],
     ],

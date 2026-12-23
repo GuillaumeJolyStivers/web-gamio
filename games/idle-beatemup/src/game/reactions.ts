@@ -353,7 +353,9 @@ export class SauceEngine {
   }
 
   private pose(s: State, t: ReactionTarget, sauce: SauceId, o: { atk: number; duration?: number; potency?: number }): void {
-    const dur = (o.duration ?? SAUCES[sauce].duration) * (1 + (this.tk?.stat('dur') ?? 0));
+    // « Émulsion onctueuse » : le lait de coco prend aussi, le givre tient plus longtemps.
+    const frost = sauce === 'cocoGivree' && this.talents.has('onctueuse') ? IT.onctueuseDur : 1;
+    const dur = (o.duration ?? SAUCES[sauce].duration) * frost * (1 + (this.tk?.stat('dur') ?? 0));
     const old = s.posed.find((p) => p.sauce === sauce);
     if (old) {
       // Resservie, elle repasse au-dessus.
@@ -369,7 +371,8 @@ export class SauceEngine {
       if (s.posed.length > R.layers) s.posed.shift();
       if (sauce === 'mousse') this.puff(s, t, S.puffFloatS);
     }
-    if (sauce === 'chien') s.bite = { n: S.biteHits, t: S.biteS };
+    // « Goûte-moi ça » : le Mordant tient un coup de plus.
+    if (sauce === 'chien') s.bite = { n: S.biteHits + (this.talents.has('goutez') ? 1 : 0), t: S.biteS };
     if (sauce === 'cocoGivree') {
       // Le froid éteint ce qui brûle sur lui.
       s.hot = undefined;
@@ -678,7 +681,8 @@ export class SauceEngine {
       sauces: s.posed.map((p) => p.sauce),
       quench: has('cocoGivree'),
       smoked,
-      miss: smoked ? (boss ? S.smokeMissBoss : S.smokeMiss) : 0,
+      // « Braise tenace » : la fumée est plus épaisse.
+      miss: smoked ? (boss ? S.smokeMissBoss : S.smokeMiss) * (this.talents.has('braise') ? IT.braiseSmoke : 1) : 0,
       bitten: !!s.bite && s.bite.n > 0,
     };
   }

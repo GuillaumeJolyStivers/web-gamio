@@ -29,6 +29,16 @@ export const IRIS_MODELS: Record<IrisSlot, { name: string; look: string }[]> = {
   ],
 };
 
+/**
+ * Ce qu'on ramasse à la Cambuse porte un nom d'ici. Même ordre et mêmes apparences que
+ * `IRIS_MODELS` : seul le nom change, l'objet reste le même.
+ */
+export const IRIS_CAMBUSE_NAMES: Record<IrisSlot, string[]> = {
+  pistolets: ['Pompes de fond de cale', 'Biberons à sirop de canne', 'Siphons à lait de coco', 'Poches en toile à voile', 'Fioles à la longue-vue'],
+  lunettes: ['Lunettes de vigie', 'Lunettes de cartographe', 'Lunettes de boucanier', 'Visière contre les embruns'],
+  manteau: ['Cache-poussière de gabière', 'Blouse en sac de farine', 'Vareuse de la Criée', 'Redingote du second', 'Ciré de gros temps'],
+};
+
 /** Qualificatifs par rareté (invariables : ils vont à tous les modèles). */
 export const IRIS_QUAL: Record<IrisSlot, string[]> = {
   pistolets: ['de fond de tiroir', 'de travaux pratiques', 'de cheffe de partie', 'de compétition', 'du prix Nobel'],
