@@ -14,7 +14,9 @@ import { Shape, type V3 } from './lowpoly';
 
 export const OS = [
   'hips', 'torso', 'head', 'legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR',
-  'shL', 'shR', 'elL', 'elR', 'handL', 'handR', 'index', 'lameL', 'lameR',
+  'shL', 'shR', 'elL', 'elR', 'handL', 'handR', 'index',
+  // Un os par couteau : chacun sort de son étui, vient en main et y retourne.
+  'eminceur', 'office', 'bec', 'econome', 'canneleur', 'filet', 'pain', 'desosseur', 'huitres', 'fusil', 'ciseaux',
   'bouche', 'cri', 'paupieres', 'sourcils', 'brin',
 ] as const;
 export type Os = (typeof OS)[number];

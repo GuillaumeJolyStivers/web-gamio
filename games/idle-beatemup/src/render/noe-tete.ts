@@ -235,7 +235,7 @@ function cheveux(s: Patron): void {
   const reflet = rgb('#4c3a5c');
   s.sur('head');
   // Calotte tirée vers le chignon, tempes plus courtes (peintes plus claires).
-  const seg = s.n(22, 16);
+  const seg = s.n(21, 16);
   const rangs = s.n(6, 4);
   const infos: [number, number][] = [];
   nappe(s, seg, rangs + 2, (i, j) => {
