@@ -48,6 +48,7 @@
         <button id="advanceBtn" class="chip" type="button" aria-pressed="true">▶ Avancer</button>
         <button id="speedBtn" class="chip speed-chip" type="button" aria-pressed="false">×1</button>
         <button id="starsBtn" class="chip stars-chip" type="button">★ Carte du chef</button>
+        <button id="mapBtn" class="chip map-chip" type="button" title="Carte du monde (touche T)">Carte<span id="mapBadge" class="badge" hidden>!</span></button>
         <button id="wardrobeBtn" class="chip wardrobe-chip" type="button" title="Vestiaire (touche B)">Vestiaire<span id="wardrobeBadge" class="badge" hidden>!</span></button>
       </div>
       <div class="right-col">
@@ -112,8 +113,9 @@
       <h1 id="titleName">Cuisine<br>en guerre</h1>
       <p class="pitch">La cuisine s'est révoltée. Chef Gaspard « Julienne » reprend la sienne, couteau XL en main.</p>
       <button id="playBtn" class="btn primary" type="button">Ouvrir le service</button>
+      <button id="mapTitleBtn" class="btn" type="button" hidden>Carte du monde</button>
       <p id="titleRecord" class="record"></p>
-      <p class="hint">Combat automatique, capacités à toi · améliorations : souris, touches 1-6, M pour la quantité, C les combos, E l'équipement, B le Vestiaire · capacités : F Coup de feu, G Pause café, H Flambé, J Service !, K lancement auto, V vitesse ×2 · Échap / P : pause · manette : Start (pause), LB / RB (onglets), Y (avancer), Select (son), B (vitesse), LT / X / RT / R3 (capacités), L3 (auto)</p>
+      <p class="hint">Combat automatique, capacités à toi · améliorations : souris, touches 1-6, M pour la quantité, C les combos, E l'équipement, B le Vestiaire, T la carte · capacités : F Coup de feu, G Pause café, H Flambé, J Service !, K lancement auto, V vitesse ×2 · Échap / P : pause · manette : Start (pause), LB / RB (onglets), Y (avancer), Select (son), B (vitesse), LT / X / RT / R3 (capacités), L3 (auto)</p>
     </div>
   </section>
 
@@ -149,6 +151,7 @@
         <p class="quip">« Cinq minutes. Le temps que la carotte réfléchisse à ses choix. »</p>
         <button id="resumeBtn" class="btn primary" type="button">Reprendre</button>
         <button id="wardrobePauseBtn" class="btn" type="button">Vestiaire</button>
+        <button id="mapPauseBtn" class="btn" type="button">Carte du monde</button>
         <button id="quitBtn" class="btn" type="button">Retour au titre</button>
       </div>
       <div class="p-side">

@@ -56,7 +56,7 @@ const glisse: P = {
 
 const GESTES: Record<SabreMove, ExtraAction> = {
   leveeFilets: {
-    dur: 1.28, from: 'guard', hits: [0.27, 0.52, 0.8],
+    dur: 1.0, from: 'guard', hits: [0.27, 0.52, 0.8],
     keys: [
       { t: 0, p: {} },
       // Premier filet, à hauteur de poitrine.
@@ -80,7 +80,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
   // Pointe à la charnière : la main gauche tient la coquille, estoc court, le
   // poignet tourne (gRx roule la lame autour de son axe), puis fait levier.
   couteauHuitre: {
-    dur: 1.0, from: 'guard', hits: [0.46],
+    dur: 0.8, from: 'guard', hits: [0.46],
     keys: [
       { t: 0, p: {} },
       { t: 0.18, ease: 'io', p: { rootX: -0.08, hipsY: 0.8, lean: 0.3, twist: 0.45, headP: 0.24, two: 0, lIK: 1, lx: 0.58, ly: 0.52, lz: 0.16, gx: -0.02, gy: 0.5, gz: -0.48, gRz: -1.4, hipL: 0.75, kneeL: -0.95, hipR: -0.3, kneeR: -0.75 } },
@@ -96,7 +96,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
 
   // Mille entailles : lame tenue haut, pointe vers le bas, qui pique six fois.
   attendri: {
-    dur: 1.18, from: 'guard', hits: [0.32, 0.4, 0.48, 0.56, 0.64, 0.72],
+    dur: 0.92, from: 'guard', hits: [0.32, 0.4, 0.48, 0.56, 0.64, 0.72],
     keys: (() => {
       const corps: P = { two: 0, lIK: 1, lx: -0.28, ly: 0.22, lz: 0.22, hipL: 0.8, kneeL: -0.85, hipR: -0.55, kneeR: -0.4 };
       const arme: P = { ...corps, rootX: -0.04, hipsY: 0.93, lean: -0.02, twist: 0.45, headP: 0.1, gx: 0.04, gy: 1.04, gz: -0.55, gRz: -2.02 };
@@ -128,7 +128,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
   // Pelage au ruban : trois tours qui montent, des chevilles aux épaules, main
   // gauche écartée pour l'équilibre.
   ruban: {
-    dur: 1.3, from: 'guard', hits: [0.34, 0.53, 0.72],
+    dur: 0.95, from: 'guard', hits: [0.34, 0.53, 0.72],
     keys: (() => {
       const bras: P = { two: 0, lIK: 1, lx: -0.25, ly: 0.7, lz: 0.85, gRz: PLAT };
       return [
@@ -149,7 +149,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
   // Tranches transparentes : penché sur la planche, main gauche à plat, cinq traits
   // en biais tirés vers soi, lame couchée.
   lamesTransparentes: {
-    dur: 1.2, from: 'guard', hits: [0.23, 0.37, 0.51, 0.65, 0.79],
+    dur: 0.9, from: 'guard', hits: [0.23, 0.37, 0.51, 0.65, 0.79],
     keys: (() => {
       const corps: P = { two: 0, lIK: 1, lx: 0.46, ly: 0.34, lz: 0.16, hipL: 0.75, kneeL: -0.95, hipR: -0.45, kneeR: -0.5, gRx: 1.3 };
       const leve = (i: number): P => ({ ...corps, rootX: i * 0.06, hipsY: 0.82, lean: 0.34, twist: -0.18, headP: 0.22, gx: 0.6, gy: 0.96, gz: -0.36, gRy: -0.1, gRz: -0.3 });
@@ -176,7 +176,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
   // Tranche tirée : lame posée loin devant, immobile, puis une seule longue
   // traction jusque derrière la hanche, comme on bande un arc.
   trancheTiree: {
-    dur: 1.3, from: 'guard', hits: [0.56],
+    dur: 1.0, from: 'guard', hits: [0.56],
     keys: [
       { t: 0, p: {} },
       { t: 0.2, ease: 'io', p: { ...posee, gy: 0.82, gRz: -0.7 } },
@@ -191,7 +191,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
   // Aller-retour mi-cuit : à genoux, il passe la lame sur la braise, puis un trait
   // ardent à l'aller et un autre au retour.
   misACuit: {
-    dur: 1.3, from: 'guard', hits: [0.62],
+    dur: 1.0, from: 'guard', hits: [0.62],
     keys: (() => {
       const braise: P = { rootX: -0.04, hipsY: 0.57, lean: 0.34, twist: 0.1, headP: 0.3, two: 0, lIK: 1, lx: 0.42, ly: 0.4, lz: 0.36, hipL: 1.4, kneeL: -1.75, hipR: -0.15, kneeR: -1.6, gz: -0.4, gRz: PLAT, gRy: -0.2 };
       const debout: P = { hipsY: 0.86, lean: 0.14, two: 0, lIK: 1, lx: -0.35, ly: 0.45, lz: 0.45, hipL: 0.75, kneeL: -0.75, hipR: -0.55, kneeR: -0.3, gRz: PLAT };
@@ -216,7 +216,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
   // Contre-courant : il s'aplatit, glisse sous les coups lame derrière lui, et le
   // trait sort à l'arrivée.
   courant: {
-    dur: 1.15, from: 'guard', hits: [0.62],
+    dur: 0.85, from: 'guard', hits: [0.62],
     keys: [
       { t: 0, p: {} },
       { t: 0.16, ease: 'io', p: { ...glisse, rootX: -0.3, hipsY: 0.62, lean: 0.4 } },
@@ -232,7 +232,7 @@ const GESTES: Record<SabreMove, ExtraAction> = {
 
   // Lame au repos : rangée, silence, un éclair, rengainée. La cible tombe après.
   couteauAuRepos: {
-    dur: 1.3, from: 'guard', hits: [0.49],
+    dur: 1.0, from: 'guard', hits: [0.49],
     keys: [
       { t: 0, p: {} },
       { t: 0.16, ease: 'io', p: range },

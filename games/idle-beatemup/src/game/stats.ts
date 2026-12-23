@@ -4,7 +4,7 @@
 
 import { coinMul, emptyLevels, statsFrom, UPGRADE_BY_ID, type Levels, type UpgradeId } from './economy';
 import { SLOT_LABEL, applyGear, armorReduction, bonusValue, itemStats, power, sumStats, totals, type AffixKey, type Item, type StatKey } from './gear';
-import { effects, type Tree, type TreeEffects } from './prestige';
+import { effects, renownOf, type Tree, type TreeEffects } from './prestige';
 import { healPerSecond, REST_MUL, type HeroStats } from './combat';
 import { fmt } from './economy';
 
@@ -14,6 +14,8 @@ export interface StatInput {
   tree: Tree;
   /** Stage atteint dans le service en cours : bride les statistiques, fixe l'armure. */
   cap?: number;
+  /** Grandes Tournées faites : la Renommée (game/prestige.ts). */
+  grands?: number;
 }
 
 /** La Carte du chef par-dessus l'équipement. */
@@ -28,13 +30,15 @@ export interface Computed {
   power: number;
 }
 
-export function computeStats({ levels, worn, tree, cap }: StatInput): Computed {
+export function computeStats({ levels, worn, tree, cap, grands = 0 }: StatInput): Computed {
   const gear = totals([...worn]);
   const fixed = sumStats(worn, cap);
   const fx = effects(tree);
-  const stats = applyTree(applyGear(statsFrom(levels), gear, fixed), fx);
+  const renown = renownOf(grands);
+  const chef = applyTree(applyGear(statsFrom(levels), gear, fixed), fx);
+  const stats = { ...chef, atk: chef.atk * renown };
   const gearCoins = fixed.coins + gear.coins;
-  const coins = coinMul(levels) * (1 + gearCoins) * fx.coins;
+  const coins = coinMul(levels) * (1 + gearCoins) * fx.coins * renown;
   return { stats, coins, power: power(stats, coins, cap) };
 }
 
@@ -68,6 +72,7 @@ export function statLines(input: StatInput): StatLine[] {
   const keep = (list: (string | false)[]) => list.filter((x): x is string => !!x);
   const mulPct = (v: number) => `+${pct(v)}`;
   const chef = (m: number) => m !== 1 && `Carte du chef ×${dec(m)}`;
+  const renowned = !!input.grands && `Renommée ×${dec(renownOf(input.grands))}`;
 
   const taken = Math.min(0.5, (end.stats.reduc ?? 0) + armorReduction(end.stats.armor ?? 0, stage));
   const blade = (['heavy', 'quick', 'vsBig'] as const).filter((k) => end.stats[k]);
@@ -79,7 +84,7 @@ export function statLines(input: StatInput): StatLine[] {
     })),
     {
       label: 'Attaque', value: big(end.stats.atk),
-      origin: keep([`base ${big(s0.atk)}`, levels.affutage > 0 && `${up('affutage')} +${big(s1.atk - s0.atk)}`, ...fixed('atk', big), ...gear('atk', mulPct), chef(fx.atk)]),
+      origin: keep([`base ${big(s0.atk)}`, levels.affutage > 0 && `${up('affutage')} +${big(s1.atk - s0.atk)}`, ...fixed('atk', big), ...gear('atk', mulPct), chef(fx.atk), renowned]),
     },
     {
       label: 'PV', value: big(end.stats.maxHp),
@@ -113,7 +118,7 @@ export function statLines(input: StatInput): StatLine[] {
     },
     {
       label: 'Pièces', value: `×${dec(end.coins)}`,
-      origin: keep(['base ×1', levels.pourboire > 0 && `${up('pourboire')} +${dec(coinMul(levels) - 1)}`, ...fixed('coins', pct), ...gear('coins', mulPct), chef(fx.coins)]),
+      origin: keep(['base ×1', levels.pourboire > 0 && `${up('pourboire')} +${dec(coinMul(levels) - 1)}`, ...fixed('coins', pct), ...gear('coins', mulPct), chef(fx.coins), renowned]),
     },
   ];
 }

@@ -85,7 +85,7 @@ const ajitama = bouillon({
   id: 'ajitama', name: 'Ajitama', role: 'tireur', family: 'garnis', matter: P,
   kind: 'ball', w: 0.66, h: 0.9, d: 0.56, color: '#b87838', top: '#e0b070',
   face: { mouth: 'moue' },
-  limb: '#7a4a1a', skin: '#d8a060', flesh: '#fffaf0', juice: '#ffb020', hp: 2,
+  limb: '#7a4a1a', skin: '#f4dcb0', flesh: '#ffac18', juice: '#ffb020', hp: 2,
   vx: 0.332, vr: 0.32, lid: '#b47434',
   sculpte: (s) => {
     // Œuf mariné, tranché en biais au sommet.

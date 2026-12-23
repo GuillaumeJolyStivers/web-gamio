@@ -101,11 +101,12 @@ export class GearPanel {
       `<button type="button" class="item${sel ? ' selected' : ''}" data-item="${it.id}" data-key="item${it.id}" aria-expanded="${sel}" style="--rc:${r.color}">` +
       `<span class="swatch" style="background:${esc(it.color)}"></span>` +
       `<span class="iname">${it.isNew ? '<i class="new">nouveau</i> ' : ''}${lock}${esc(it.name)}</span>` +
-      `<span class="imeta">${SLOT_LABEL[it.slot]} · <em>${r.name}</em> · niv. ${it.ilvl}</span>${delta}</button>`;
+      `<span class="imeta">${SLOT_LABEL[it.slot]} · <em>${r.name}</em> · niv. ${it.ilvl}${it.bridled ? ` (bridé au niv. ${it.bridled})` : ''}</span>${delta}</button>`;
     if (sel) {
       html +=
         `<div class="idetail" style="--rc:${r.color}"><p class="iprofile">« ${profileOf(it).line} »</p>` +
         (builds ? `<p class="iwarn">${LOCK} Retenu par ${builds.map((n) => `« ${esc(n)} »`).join(', ')} : jamais vendu en lot.</p>` : '') +
+        (it.bridled ? `<p class="iwarn">Bridé au niveau ${it.bridled} depuis la Grande Tournée : ses bonus remontent avec toi.</p>` : '') +
         this.statsBlock(it, this.hooks.items().find((x) => x.id === this.hooks.equipped()[it.slot])) +
         '<p class="ihead">Bonus</p><ul class="ibonus">' +
         it.affixes.map((a, i) => `<li${i === 0 ? ' class="main"' : ''}><span>${AFFIX_LABEL[a.k]}</span><b>${affixText(a).replace(/(\d)\.(\d)/, '$1,$2')}</b></li>`).join('') +

@@ -170,7 +170,7 @@ d'un boss.
     tireur est debout, mes PV sont sous 40 %, un ennemi est étourdi, toujours ;
   - actions : « jouer <coup connu> » (remplace le coup suivant de la chaîne, repos 5 s),
     ou « cibler <rôle> » (priorité de cible).
-- **Grand prestige** (libération de la planète) : après la V1, quand il y aura plusieurs régions.
+- **Grand prestige** : la Grande Tournée (voir « V2 : carte du monde, passages et Grande Tournée »).
 
 ## Équipement (étape 6, statistiques ajoutées en V1.4)
 
@@ -567,6 +567,44 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
   « Build 1 » et rien de déjà débloqué n'est signalé comme nouveau. Import strict :
   identifiants connus, talents dans le budget, `<` et `>` retirés des noms.
 
+### V2 : carte du monde, passages et Grande Tournée
+
+- **Carte** (`ui/worldmap.ts`) : une nappe, un plat par région (13 stages chacune), deux
+  cloches « Bientôt ». Ouverte depuis le HUD, la Pause, le titre ou la touche T ; le combat
+  continue dessous. Une région est **libérée** quand le boss de sa Passe fait partie des caïds
+  vaincus depuis la dernière Tournée (`won`). « Aller jouer » : la région en cours se reprend
+  sur place ; une région libérée à son premier stage ; sinon au front (`runBest`) ou au premier
+  caïd pas encore vaincu. Le front ne bouge pas en voyageant.
+- **Passage** : scène courte et sautable après le Pot-au-feu (départ pour l'izakaya), version
+  festive quand les deux cuisines sont libres. Elle s'efface seule (12 s), puis la carte (9 s).
+- **Prestige normal** inchangé. « Départ rapide » ne saute jamais un bistrot pas encore
+  libéré (réouverture au stage 13 au plus).
+- **Grande Tournée** (grand prestige), depuis la carte, quand les deux régions sont libérées,
+  avec double confirmation :
+  - on **perd** pièces, améliorations, stages, étoiles et Carte du chef, ingrédients, coups
+    cuisinés, chaîne et emplacements, équipement, libération des régions ;
+  - on **garde** apparences, barres de vie, fiches-recettes, maîtrise, Vestiaire (talents,
+    builds, attitudes), caïds au palmarès, record, KO, fermetures, secrets de maison ;
+  - on **gagne** une toque d'or et la Renommée (+50 % d'attaque et de pièces par Tournée).
+- **Secrets de maison** (une toque chacun, choisi avant de partir) : Le commis (achat
+  automatique des améliorations les moins chères, au quart de la caisse au plus), La mémoire
+  des mains (coups, chaîne et emplacements conservés), Le casier cadenassé (couteau porté
+  conservé), L'habilleur (le meilleur objet s'enfile seul), Les consignes de la maison (capacités rechargées 50 % plus vite et une
+  règle « si… alors… » offerte, 3 au plus). Le commis a un interrupteur dans « Améliorer ».
+- **Bride des objets** (même mécanisme que les statistiques fixes, `game/gear.ts`) : un objet
+  compte au plus au niveau du stage atteint dans le service + 2. Après une Tournée, les bonus
+  en % (`capItem`) et le prix de vente sont bridés aussi, et remontent avec la progression.
+- **Simulation** (vrai code, 5 graines, joueur automatique actif) : les deux régions libérées en
+  4,2 h au premier tour, 2,6 h au deuxième sans secret (3,8 h avec l'ancienne Renommée de 25 %) ;
+  couteau du casier −19 %, mémoire −17 %, consignes −14 % (dispersé). Le casier qui gardait tout
+  l'équipement divisait le temps par deux : réduit au couteau. Commis et habilleur ne changent
+  rien pour un joueur actif : ils servent à la partie qui tourne seule (bistrot libéré en 1,9 h
+  avec le commis, 0,6 h avec commis et habilleur ; bloqué au stage 3 sans eux).
+- **Sauvegarde v5** : `won`, `grands`, `perks` (toques disponibles = `grands − perks`).
+  Migration v1 à v4 : `won` = caïds du bistrot déduits du meilleur stage ; l'izakaya reste à
+  libérer ; le stage en cours est conservé. Au-delà du stage 26, les deux régions recommencent
+  en plus difficile.
+
 ### Iris « Ravigote », la saucière (V3)
 
 **Choix validés par l'utilisateur** : attaque à distance avec deux pistolets à sauce,
@@ -621,6 +659,29 @@ les sauces déjà posées sur les ennemis réagissent d'un coup.
 **À trancher au moment de la V3** : la façon d'obtenir les sauces (proposition : une par
 caïd de l'izakaya, cuisinées avec les ingrédients par type), son équipement propre, et le
 rééquilibrage, puisque deux héros frappent en même temps.
+
+### V2 : l'izakaya branchée (stages et mécaniques)
+
+- **Régions** (`game/waves.ts`) : 13 stages chacune. 1 à 13 le bistrot, 14 à 26 l'izakaya.
+  Ensuite on refait le tour des deux régions (27 à 52, libellés « ·2 »), en plus difficile :
+  PV et dégâts continuent simplement de monter avec le stage. Une ancienne partie au-delà du
+  stage 13 garde son numéro de stage et continue à l'izakaya.
+- **Mécaniques** (`game/mecaniques.ts`, fiche dans ENNEMIS.md) : marée, carapaces, encre,
+  nouilles ; caïds à phases `shell`, `ink`, `tangle`, `tide` ; condition « la marée arrive »
+  (avec un coup à charge, Gaspard attend la vague pour la surfer).
+- **Réglages issus de la simulation** : Bol Sans Fond à 20 PV de base (au lieu de 30) ; les
+  projectiles en rafale de l'izakaya font les dégâts d'un tireur.
+- **Simulation** (vrai code de combat en Babylon sans rendu, joueur automatique, capacités en
+  auto, sans fermeture) : stages 14 à 26 en 1 h 10 à 1 h 15 de jeu, 3 à 8 min par stage, aucun
+  échec ; combats de caïd de 19 à 100 s.
+- **Tour 2** : reprise adoucie (PV et dégâts ×0,75 au stage 27, puis ×1,33 et ×1,25 par stage).
+  Mesuré : 7 à 11 min par stage du 27 au 32. Une carte de Gaspard signale une fois que c'est
+  le bon moment pour fermer ou partir en Tournée.
+- **Coups au sabre** : au premier tour, un joueur n'a pas de quoi les cuisiner (environ un
+  millier d'ingrédients gagnés au total au stage 26, contre 2 500 à 16 500 par recette). Offerts
+  au stage 18 pour mesurer : deux coups divisent à peu près par deux la durée des stages 18 à
+  26 (caïds en 17 à 41 s), les dix la divisent par trois (16 à 32 s). Prix des recettes à
+  revoir ensemble avec leur puissance.
 
 ## Après la V1
 

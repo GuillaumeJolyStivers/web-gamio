@@ -56,12 +56,12 @@ export const CHOUX = {
     id: 'paris-brest', name: 'Paris-Brest', role: 'costaud', family: 'choux', matter: P,
     kind: 'ring', w: 1.45, h: 1.45, d: 0.4, color: '#c98a3a', top: '#e8d0a8',
     speed: 1.3, limb: '#6a4a2a',
-    skin: '#c98a3a', flesh: '#e8d0a8', juice: '#d8b888', hp: 7,
+    skin: '#c98a3a', flesh: '#d8a060', juice: '#d8b888', hp: 7,
   }, choux.parisBrest, 0.64),
   soutien: sculpte({
     id: 'religieuse', name: 'Religieuse', role: 'soutien', family: 'choux', matter: P,
     kind: 'dome', w: 0.78, h: 0.72, color: '#7a4a2a', top: '#5a3020',
-    limb: '#4a2a1a', skin: '#8a5a3a', flesh: '#f0e0c0', juice: CREME, hp: 4,
+    limb: '#4a2a1a', skin: '#8a5a3a', flesh: '#c89466', juice: CREME, hp: 4,
   }, choux.religieuse, 0.8),
   caid: sculpte({
     id: 'saint-honore', girth: 0.08, name: 'Saint-Honoré', role: 'caid', family: 'choux', matter: P, ingredient: 'Caramel du Saint-Honoré',
