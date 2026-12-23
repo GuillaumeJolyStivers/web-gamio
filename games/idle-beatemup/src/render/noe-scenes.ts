@@ -4,7 +4,7 @@
 import { Ecrit, GARDE, REPOS, type NoeActionDef, bras, frappe } from './noe-poses';
 
 export type NoeScene =
-  | 'saut' | 'retour' | 'esquive' | 'esquiveBasse' | 'esquiveArriere' | 'riposte' | 'touche' | 'ko' | 'releve' | 'victoire'
+  | 'saut' | 'retour' | 'esquive' | 'esquiveFond' | 'esquiveBasse' | 'esquiveArriere' | 'riposte' | 'touche' | 'ko' | 'releve' | 'victoire'
   | 'maniJongle' | 'maniAiguise' | 'maniCompte';
 
 const def = (e: Ecrit, dur: number, o: Partial<NoeActionDef> = {}): NoeActionDef => ({ dur, pistes: e.pistes, lames: e.lames, hits: e.hits, from: 'guard', ...o });
@@ -49,24 +49,29 @@ const retour = (): NoeActionDef => {
   return def(e, 1.15, { vol: [0.22, 0.74], demiTour: true });
 };
 
-/** Esquive de côté : le buste casse, un pied se lève, une lame reste en couverture. */
-const esquive = (): NoeActionDef => {
+/**
+ * Esquive de côté : un pas CROISÉ en profondeur (vers la salle, ou vers le mur), le
+ * buste qui s'incline à l'opposé. `s` = 1 : vers -Z du corps ; -1 : vers +Z.
+ */
+const pasDeCote = (s: 1 | -1): NoeActionDef => {
   const e = new Ecrit();
-  e.cle(0.06, { hy: 0.74 });
-  e.cle(0.28, {
-    lean: -0.45, side: 0.45, hz: 0.24, hy: 0.76, hx: -0.14, twist: 0.3, headP: 0.2, headR: -0.3, headY: 0.1, sourcils: 0.7,
-    pR: -0.35, ...bras('r', [0.46, 0.46, -0.24, 0.7, 0.68, 0.2]), ...bras('l', [-0.28, 0.66, 0.6, -0.85, 0.4, 0.35]),
+  // Le pied du côté du coup passe DEVANT l'autre ; l'autre suit et le dépasse.
+  const croise: 'L' | 'R' = s === 1 ? 'L' : 'R';
+  const suit: 'L' | 'R' = s === 1 ? 'R' : 'L';
+  e.cle(0.05, { hy: 0.76 });
+  e.pas(croise, 0.0, 0.2, 0.34, -s * 0.66, 0.2);
+  e.pas(suit, 0.16, 0.36, -0.22, -s * 1.0, 0.16);
+  e.cle(0.12, { side: s * 0.2 });
+  e.cle(0.3, {
+    hz: -s * 0.78, hx: -0.04, hy: 0.7, side: s * 0.55, lean: 0.25, twist: 0.2 + s * 0.6, hipT: s * 0.5, headP: -0.1, headY: -s * 0.5, headR: -s * 0.25, sourcils: 0.7,
+    ...bras('r', [0.42, 0.74, -0.3, 0.45, 0.88, -0.15]), ...bras('l', [-0.2, 0.85, 0.55, -0.6, 0.75, 0.2]),
   }, 'out');
-  e.pas('L', 0.04, 0.3, -0.02, 0.42, 0.08);
-  // Le pied droit se repose devant, puis se relève haut.
-  e.pas('R', 0.0, 0.18, 0.3, -0.3, 0.12);
-  e.cle(0.36, { aRy: 0.42 }, 'out').cle(0.55, { aRy: 0.36 });
-  e.cle(0.55, { lean: -0.36, side: 0.38, hz: 0.27 });
-  e.cle(0.78, { aRy: 0, pR: 0 }).pas('L', 0.6, 0.86, GARDE.aLx, GARDE.aLz, 0.1);
-  e.pas('R', 0.8, 1, GARDE.aRx, GARDE.aRz, 0.08);
-  e.cle(0.8, { hz: 0, side: 0, hy: 0.76, lean: 0.55 });
+  e.cle(0.56, { hz: -s * 0.82, side: s * 0.42 });
+  e.pas(suit, 0.6, 0.82, GARDE[`a${suit}x`], GARDE[`a${suit}z`], 0.14);
+  e.pas(croise, 0.76, 0.98, GARDE[`a${croise}x`], GARDE[`a${croise}z`], 0.18);
+  e.cle(0.9, { hz: 0, side: 0, hipT: GARDE.hipT });
   e.retour(1);
-  return def(e, 0.55);
+  return def(e, 0.7);
 };
 
 /** Esquive basse : il s'efface sous le coup, presque au sol. */
@@ -219,6 +224,6 @@ const maniCompte = (): NoeActionDef => {
 };
 
 export const SCENES: Record<NoeScene, NoeActionDef> = {
-  saut: saut(), retour: retour(), esquive: esquive(), esquiveBasse: esquiveBasse(), esquiveArriere: esquiveArriere(), riposte: riposte(),
+  saut: saut(), retour: retour(), esquive: pasDeCote(1), esquiveFond: pasDeCote(-1), esquiveBasse: esquiveBasse(), esquiveArriere: esquiveArriere(), riposte: riposte(),
   touche: touche(), ko: ko(), releve: releve(), victoire: victoire(), maniJongle: maniJongle(), maniAiguise: maniAiguise(), maniCompte: maniCompte(),
 };

@@ -26,20 +26,35 @@ export const FAMILLE_DE: Partial<Record<Lame, Famille>> = {
   eminceur: 'eminceur', office: 'petit', bec: 'petit', econome: 'petit', canneleur: 'petit', pain: 'pain', desosseur: 'desosseur', filet: 'filet',
 };
 
-/** Où la main droite va chercher chaque lame (les absentes : à la poitrine). */
+/** Prise en main à l'étui : [x, y, z, direction de la lame] (repère du torse). */
 const PRISE: Partial<Record<Lame, [number, number, number, number, number, number]>> = {
-  filet: [-0.04, 0.95, -0.44, 0.2, -0.75, 0.6],
-  pain: [-0.02, 0.98, -0.3, -0.3, -0.6, -0.7],
+  // Les trois que l'on voit le plus : la main se pose exactement sur le manche rangé.
+  eminceur: [-0.19, 0.31, -0.22, -0.16, -0.7, 0.7],
+  filet: [-0.29, 0.82, -0.34, 0.27, -0.71, 0.65],
+  pain: [-0.5, 0.72, 0.35, 0.65, -0.45, -0.61],
   desosseur: [0.16, 0.14, -0.3, 0.3, -0.95, 0],
   huitres: [0.16, 0.14, -0.3, 0.3, -0.95, 0],
-  eminceur: [-0.14, 0.34, -0.38, -0.2, -0.6, 0.75],
   fusil: [0.14, 0.08, -0.32, -0.1, -1, 0],
 };
 
-/** La main droite part vers l'étui ; à `t` + `apres`, la lame jaillit. */
-export function degainer(e: Ecrit, t: number, lame: Lame, apres = 0): void {
-  e.cle(t, bras('r', PRISE[lame] ?? [0.3, 0.46, -0.06, 0.05, 1, -0.1]));
-  e.lame(t + apres, 'R', lame);
+/** La main part vers l'étui ; à `t` elle y est, et la lame la suit. */
+export function degainer(e: Ecrit, t: number, lame: Lame): void {
+  const prise = PRISE[lame] ?? [0.3, 0.46, -0.06, 0.05, 1, -0.1];
+  if (lame === 'pain') {
+    // Le manche est derrière l'épaule gauche : la gauche le tire, puis le passe.
+    const [x, y, z, dx, dy, dz] = prise;
+    e.cle(t, { lx: x, ly: y, lz: z, lxd: dx, lyd: dy, lzd: dz });
+    e.lame(t, 'L', 'pain');
+    const u = Math.min(0.985, t + 0.075);
+    e.cle(u, { lx: 0.34, ly: 0.66, lz: 0.04, lxd: 0.1, lyd: 1, lzd: -0.1, ...bras('r', [0.36, 0.56, -0.08, 0.15, 0.98, 0]) });
+    e.lame(u, 'R', 'pain');
+    e.lame(u + 0.004, 'L', 'office');
+    return;
+  }
+  e.cle(t, bras('r', prise));
+  e.lame(t, 'R', lame);
+  // La main reste un instant sur le manche.
+  if (t < 0.97) e.cle(t + 0.02, bras('r', prise));
 }
 
 export function rengainer(e: Ecrit, t: number, main: 'R' | 'L' = 'L'): void {
@@ -108,11 +123,30 @@ export interface Reglages {
   lame?: Lame;
 }
 
-/** Un geste : `ecrire` pose les clés ; la sortie de lame et le retour en garde sont ajoutés. */
+/** Temps ajouté à la fin d'un geste pour aller chercher la lame à son étui (s). */
+const RENGAINE: Partial<Record<Famille, number>> = { eminceur: 0.16, filet: 0.16, pain: 0.24 };
+
+/**
+ * Un geste : `ecrire` pose les clés (de 0 à 1 sur `dur`) ; la sortie de la lame de fin
+ * et le retour en garde sont ajoutés. Quand cette lame a un étui visible (éminceur,
+ * filet, pain), le geste s'allonge juste assez pour que la main aille l'y prendre.
+ */
 export function geste(r: Reglages, ecrire: (e: Ecrit) => void): NoeActionDef {
   const e = new Ecrit();
   ecrire(e);
-  degainer(e, r.sortie, r.lame ?? LAME_DE[r.finit]);
+  const lame = r.lame ?? LAME_DE[r.finit];
+  const rab = RENGAINE[r.finit] ?? 0;
+  const dur = r.dur + rab;
+  let sortie = r.sortie;
+  if (rab) {
+    const k = r.dur / dur;
+    for (const piste of Object.values(e.pistes)) for (const c of piste!) c.t *= k;
+    for (const l of e.lames) l.t *= k;
+    for (let i = 0; i < e.hits.length; i++) e.hits[i] *= k;
+    // Le temps de retirer la main du dernier coup, puis d'atteindre le manche.
+    sortie = Math.min(0.9, Math.max(r.sortie * k, e.hits[e.hits.length - 1] + 0.13 / dur));
+  }
+  degainer(e, sortie, lame);
   e.retour(1);
-  return { dur: r.dur, pistes: e.pistes, lames: e.lames, hits: e.hits, from: 'guard', prend: r.prend, finit: r.finit };
+  return { dur, pistes: e.pistes, lames: e.lames, hits: e.hits, from: 'guard', prend: r.prend, finit: r.finit };
 }

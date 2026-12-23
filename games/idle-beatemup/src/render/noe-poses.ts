@@ -182,9 +182,11 @@ export const bras = (m: 'r' | 'l', v: Main): P => {
  */
 function redresse(v: Main, lean: number): Main {
   const tourne = (x: number, y: number, a: number): [number, number] => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
-  const [x, y] = tourne(v[0], v[1] - 0.62, lean * 0.55);
+  // Extrêmes amplifiés : la main part plus loin de l'épaule (l'IK borne le bras), pour
+  // que le geste se lise encore à 390 px.
+  const [x, y] = tourne(v[0] * 1.14, (v[1] - 0.62) * 1.18, lean * 0.55);
   const [dx, dy] = tourne(v[3], v[4], lean * 0.9);
-  return [x, y + 0.62, v[2], dx, dy, v[5]];
+  return [x, y + 0.62, -0.27 + (v[2] + 0.27) * 1.15, dx, dy, v[5]];
 }
 
 /**
@@ -197,9 +199,9 @@ export function frappe(e: Ecrit, t: number, main: 'r' | 'l', nom: NomCoup, av: n
   const f = o.force ?? 1;
   const l0 = 0.5 - (c.lean - 0.5) * 0.5;
   const l1 = 0.5 + (c.lean - 0.5) * f * 1.25;
-  e.cle(t - av, { ...bras(main, redresse(c.arme, l0)), twist: c.tw[0] * s * f * 1.15, lean: l0, hx: -0.08 * f }, 'io');
+  e.cle(t - av, { ...bras(main, redresse(c.arme, l0)), twist: c.tw[0] * s * f * 1.4, lean: l0 - 0.06, hx: -0.12 * f }, 'io');
   // Impact claqué, tenu un instant (il se lit), puis le bras file.
-  e.cle(t, { ...bras(main, redresse(c.impact, l1)), twist: c.tw[1] * s * f * 1.15, lean: l1, hx: 0.13 * f }, 'in');
+  e.cle(t, { ...bras(main, redresse(c.impact, l1)), twist: c.tw[1] * s * f * 1.4, lean: l1, hx: 0.17 * f }, 'in');
   e.cle(t + ap * 0.45, bras(main, redresse(c.impact, l1)), 'lin');
   e.cle(t + ap * 1.35, bras(main, redresse(c.suivi, l1)), 'io');
   if (!o.muet) e.hits.push(t);

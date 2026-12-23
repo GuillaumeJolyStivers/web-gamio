@@ -32,7 +32,8 @@ import { torse } from './noe-torse';
 import { ETUIS, harnais } from './noe-harnais';
 import { CUISSE, L1, L2, PIED_H, TIBIA, bras, index, jambe } from './noe-membres';
 import { PORTEE, couteau, type Lame } from './noe-lames';
-import { GARDE, REPOS, lire, type NoeActionDef, type NoeK, type Echange, type Famille } from './noe-poses';
+import { Ecrit, GARDE, REPOS, lire, type NoeActionDef, type NoeK, type Echange, type Famille, type Pistes } from './noe-poses';
+import { degainer } from './noe-briques';
 import { FAMILLE_DE, GESTES, LAME_DE, type NoeGeste } from './noe-gestes';
 import { SCENES, type NoeScene } from './noe-scenes';
 
@@ -143,6 +144,10 @@ export class Noe {
   /** Part de la durée prise par le dégainage, avant le geste lui-même. */
   private avance = 0;
   private echanges: Echange[] = [];
+  /** Pistes de l'action en cours (avec, s'il le faut, le dégainage en tête). */
+  private pistes: Pistes = {};
+  /** Appelé à chaque impact, quel que soit `onHit` : effets et sons (decoupe-fx). */
+  readonly impacts: ((action: NoeAction, i: number, total: number) => void)[] = [];
   private nextHit = 0;
   private onHit: ((i: number) => void) | null = null;
   private onDone: (() => void) | null = null;
@@ -258,13 +263,28 @@ export class Noe {
     this.dur = def.dur + (raccord ? 0 : DEGAINAGE);
     this.avance = raccord ? 0 : DEGAINAGE / this.dur;
     this.echanges = def.lames.map((e) => ({ ...e, t: this.avance + e.t * (1 - this.avance) }));
-    if (!raccord) this.echanges.unshift({ t: this.avance * 0.35, main: 'R', lame: LAME_DE[def.prend!] });
+    this.pistes = def.pistes;
+    if (!raccord) {
+      // La main va d'abord chercher le couteau de départ à son étui.
+      const prefixe = new Ecrit();
+      for (const [c, piste] of Object.entries(def.pistes) as [NoeK, NonNullable<Pistes[NoeK]>][]) {
+        prefixe.pistes[c] = piste.map((k) => ({ ...k, t: this.avance + k.t * (1 - this.avance) }));
+      }
+      degainer(prefixe, this.avance * 0.6, LAME_DE[def.prend!]);
+      this.pistes = prefixe.pistes;
+      this.echanges = [...prefixe.lames, ...this.echanges].sort((x, y) => x.t - y.t);
+    }
     // Les gestes repartent avec l'office à gauche.
     if (def.from === 'guard' && a !== 'releve' && this.tenu.L !== 'office') this.prendre('L', 'office');
     this.actionT = 0;
     this.nextHit = 0;
     this.onHit = onHit ?? null;
     this.onDone = onDone ?? null;
+  }
+
+  /** Pas de côté, vers la salle (la caméra) ou vers le mur, selon la place. */
+  esquiver(vers: 'salle' | 'mur', onDone?: () => void): void {
+    this.play((vers === 'salle') === (this.sens === 1) ? 'esquive' : 'esquiveFond', undefined, onDone);
   }
 
   stop(): void {
@@ -309,7 +329,34 @@ export class Noe {
     this.tenu[main] = lame;
   }
 
-  /** Bout de la lame tenue (monde), pour les traînées du lot 4. */
+  /** Couteau tenu par une main (null : main vide). */
+  couteauEn(main: 'R' | 'L'): Lame | null {
+    return this.tenu[main];
+  }
+
+  /** Segment de la lame tenue (monde), du tiers à la pointe ; null s'il vole encore. */
+  trait(main: 'R' | 'L'): { lame: Lame; base: Vector3; pointe: Vector3 } | null {
+    const l = this.tenu[main];
+    if (!l || this.lames.get(l)!.u < 1) return null;
+    const m = this.n.get(l)!.computeWorldMatrix(true);
+    return {
+      lame: l,
+      base: Vector3.TransformCoordinates(new Vector3(0, PORTEE[l] * 0.55, 0), m),
+      pointe: Vector3.TransformCoordinates(new Vector3(0, PORTEE[l], 0), m),
+    };
+  }
+
+  /** Avancement (0 à 1) de l'action en cours. */
+  get progres(): number {
+    return this.action ? Math.min(1, this.actionT) : 0;
+  }
+
+  /** Position (monde) d'une main : pour poser un aliment dedans. */
+  main(cote: 'R' | 'L'): Vector3 {
+    return this.n.get(`hand${cote}`)!.computeWorldMatrix(true).getTranslation().clone();
+  }
+
+  /** Bout de la lame tenue (monde). */
   pointe(cote: 'D' | 'G'): Vector3 {
     const l = this.tenu[cote === 'D' ? 'R' : 'L'];
     if (!l) return this.anchor('torso');
@@ -418,6 +465,23 @@ export class Noe {
     }
   }
 
+  /**
+   * Tient la pose d'impact un instant (environ deux images de plus), puis rattrape :
+   * les instants d'impact et la durée du geste ne changent pas.
+   */
+  private tenir(t: number, def: NoeActionDef): number {
+    const hits = def.hits;
+    if (!hits?.length) return t;
+    let i = hits.length - 1;
+    while (i >= 0 && hits[i] > t) i--;
+    if (i < 0) return t;
+    const suivant = hits[i + 1] ?? 1;
+    const d = Math.min(0.045 / this.dur, (suivant - hits[i]) * 0.3);
+    const u = t - hits[i];
+    if (u >= d * 2.2 || d <= 0) return t;
+    return u < d ? hits[i] : hits[i] + (u - d) * ((d * 2.2) / (d * 1.2));
+  }
+
   update(dt: number): void {
     this.t += dt;
     this.updateBase(dt);
@@ -430,11 +494,14 @@ export class Noe {
       this.actionT += (dt * (def.hits?.length ? this.rate : 1)) / this.dur;
       const at = Math.min(1, this.actionT);
       const local = Math.max(0, (at - this.avance) / (1 - this.avance));
+      const vu = this.tenir(local, def);
+      // Canaux animés : lus au temps « tenu » ; les autres rejoignent la base.
       for (const c of CANAUX) {
-        const piste = def.pistes[c];
+        const piste = this.pistes[c];
         const depart = this.from[c];
-        // Canal non animé : il rejoint la base en douceur.
-        p[c] = piste ? lire(piste, local, depart) : depart + (this.base[c] - depart) * smooth01((at * this.dur) / 0.2);
+        // Pendant le dégainage de tête (at < avance), le temps n'est pas borné.
+        const t = !this.avance ? vu : at < this.avance ? at : this.avance + vu * (1 - this.avance);
+        p[c] = piste ? lire(piste, t, depart) : depart + (this.base[c] - depart) * smooth01((at * this.dur) / 0.2);
       }
       // La respiration ne s'arrête jamais, même pose tenue.
       p.lean += Math.sin(this.t * 2.9) * 0.018;
@@ -478,6 +545,7 @@ export class Noe {
       while (this.action === geste && this.nextHit < hits.length && at >= this.avance + hits[this.nextHit] * (1 - this.avance)) {
         // L'index avance même sans `onHit` (`onHit?.(i++)` ne l'évaluerait pas).
         const i = this.nextHit++;
+        for (const f of this.impacts) f(geste, i, hits.length);
         this.onHit?.(i);
       }
       if (this.action === geste && this.actionT >= 1 && !def.hold) {
@@ -707,9 +775,10 @@ export class Noe {
       Quaternion.SlerpToRef(e.de.q, cible.q, u, ici.q);
       ici.k = e.de.k + (cible.k - e.de.k) * u;
       if (e.u < 1) {
-        // Il jaillit en cloche et fait un tour sur lui-même.
-        ici.p.y += Math.sin(Math.PI * u) * 0.16;
-        ici.q.multiplyInPlace(Quaternion.RotationAxis(new Vector3(0, 0, 1), Math.PI * 2 * u));
+        // La main est à l'étui : il en sort droit. Sinon il jaillit en cloche et tourne.
+        const loin = Vector3.Distance(e.de.p, cible.p);
+        ici.p.y += Math.sin(Math.PI * u) * Math.min(0.16, loin * 0.3);
+        if (loin > 0.35) ici.q.multiplyInPlace(Quaternion.RotationAxis(new Vector3(0, 0, 1), Math.PI * 2 * u));
       }
       const noeud = n(nom);
       noeud.position.copyFrom(ici.p);

@@ -1,6 +1,6 @@
 // Gestes qui partent du désosseur.
 
-import { bras, frappe, geste, rafale, replacer, type NoeActionDef } from './noe-briques';
+import { bras, geste, rafale, replacer, type NoeActionDef } from './noe-briques';
 
 export const gestes: Record<string, NoeActionDef> = {
   // Piqués droits, en fente d'escrimeur, de plus en plus profonde.
@@ -11,23 +11,27 @@ export const gestes: Record<string, NoeActionDef> = {
     e.pas('R', 0.42, 0.56, -0.08);
     replacer(e, 0.78, 0.97, 'R');
   }),
-  // Peler à vif : une spirale continue qui s'accélère, et l'arrachée finale.
-  peler: geste({ dur: 1.1, prend: 'desosseur', finit: 'pain', sortie: 0.91 }, (e) => {
-    e.cle(0.08, { hy: 0.78, sourcils: -1, headP: -0.3 }).pas('L', 0.02, 0.14, 0.42, 0.2);
-    let t = 0.15;
+  // Peler à vif : il arrache de grands rubans loin du corps, jambes très écartées,
+  // buste cambré, tête renversée. De plus en plus vite, puis tout d'un coup.
+  peler: geste({ dur: 1.15, prend: 'desosseur', finit: 'pain', sortie: 0.9 }, (e) => {
+    e.cle(0.07, { hy: 0.74, sourcils: -1 }).pas('L', 0.02, 0.12, 0.5, 0.2).pas('R', 0.05, 0.15, -0.46, -0.24);
+    let t = 0.17;
     for (let i = 0; i < 10; i++) {
-      const main = i % 2 ? 'l' : 'r';
-      const s = i % 2 ? -1 : 1;
-      const d = 0.07 - i * 0.0028;
-      e.cle(t - d * 0.6, bras(main, [0.4, 0.68 - i * 0.04, -0.34, 0.6, 0.6, -0.55]));
-      e.cle(t, { ...bras(main, [0.56, 0.6 - i * 0.04, -0.14, 0.9, -0.1, 0.4]), twist: -s * 0.3, hz: Math.sin(i * 2.1) * 0.05, hy: 0.78 - i * 0.016 }, 'in');
-      e.cle(t + d * 0.4, bras(main, [0.4, 0.5 - i * 0.035, 0, 0.5, -0.5, 0.7]), 'out');
+      const droite = i % 2 === 0;
+      const d = 0.082 - i * 0.0042;
+      // La lame mord devant, puis file très loin : en haut derrière, ou haut devant.
+      const mord = droite ? bras('r', [0.56, 0.5, -0.2, 0.95, -0.3, 0.1]) : bras('l', [0.54, 0.45, -0.18, 0.95, -0.3, 0.1]);
+      const tire = droite ? bras('r', [-0.46, 1.04, -0.6, -0.85, 0.5, -0.15]) : bras('l', [0.34, 1.2, -0.45, 0.3, 0.95, -0.1]);
+      e.cle(t - d * 0.55, mord);
+      e.cle(t, { ...tire, lean: -0.24, headP: -0.55, twist: droite ? 0.65 : -0.25, hy: 0.76 - i * 0.008, hx: droite ? -0.08 : 0.04 }, 'out');
+      e.cle(t + d * 0.3, tire);
       e.hits.push(t);
       t += d;
     }
-    e.cle(t + 0.015, { ...bras('r', [0.1, 0.2, -0.45, 0.6, -0.5, -0.6]), hy: 0.6, twist: 0.7, lean: 0.8 });
-    frappe(e, 0.82, 'r', 'cuillere', 0.0001, 0.06, { force: 1.6 });
-    e.cle(0.82, { hy: 0.96, rootY: 0.12, aLy: 0.1, aRy: 0.1, cri: 1, lean: 0.1 }, 'in').cle(0.9, { rootY: 0, aLy: 0, aRy: 0, cri: 0, hy: 0.76 }, 'in');
-    e.pas('L', 0.91, 0.99, 0.3, 0.17);
+    // L'arrachée : ramassé, puis les deux bras écartés en grand, en l'air.
+    e.cle(0.8, { ...bras('r', [0.45, 0.3, -0.12, 0.8, -0.5, 0.2]), ...bras('l', [0.45, 0.34, 0.12, 0.8, -0.5, -0.2]), hy: 0.58, lean: 0.85, headP: 0.2, twist: 0.1, rootY: 0, aLy: 0, aRy: 0 });
+    e.cle(0.87, { ...bras('r', [-0.52, 0.86, -0.6, -0.95, 0.3, 0]), ...bras('l', [0.6, 1.08, 0.2, 0.75, 0.65, 0]), hy: 0.95, lean: -0.3, headP: -0.65, rootY: 0.3, aLy: 0.14, aRy: 0.08, cri: 1, twist: 0.45 }, 'out');
+    e.hits.push(0.87);
+    e.cle(0.95, { rootY: 0, aLy: 0, aRy: 0, hy: 0.72, cri: 0, headP: -0.3 }, 'in');
   }),
 };
