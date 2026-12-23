@@ -19,6 +19,8 @@ export interface Pose3 {
   t: V3;
   /** Échelle. */
   k?: number;
+  /** Longueur ajoutée au bas du manche (les deux grands, dans le dos). */
+  rab?: number;
 }
 
 const unite = (a: V3): V3 => {
@@ -65,18 +67,18 @@ function fer(s: Patron, m: ReturnType<typeof repere>, stations: number[][], tein
   );
 }
 
-function manche(s: Patron, m: ReturnType<typeof repere>, hex: string, long: number, gros: number, k: number, rivets = true): void {
+function manche(s: Patron, m: ReturnType<typeof repere>, hex: string, long: number, gros: number, k: number, rivets = true, rab = 0): void {
   const c = rgb(hex);
   const h = long / 2;
-  tube(s, [m(-0.004, -h, 0), m(0, -h * 0.4, 0), m(0, h * 0.3, 0), m(0, h, 0)], (t) => {
+  tube(s, [m(-0.004, -h - rab, 0), m(0, -h * 0.4 - rab * 0.6, 0), m(0, h * 0.3, 0), m(0, h, 0)], (t) => {
     const [r] = table([[0, 1.16], [0.14, 1.04], [0.5, 0.9], [0.82, 1.02], [1, 0.96]], t);
     return [gros * r * k, gros * r * 0.72 * k];
-  }, s.n(4, 3), s.n(7, 5), (p, _i, j) => fois(c, 0.92 + 0.1 * ((j + (p[0] > 0 ? 1 : 0)) % 2)), { plat: sousVecteur(m, [1, 0, 0]), lustre: 0.45 });
+  }, 3, s.n(7, 5), (p, _i, j) => fois(c, 0.92 + 0.1 * ((j + (p[0] > 0 ? 1 : 0)) % 2)), { plat: sousVecteur(m, [1, 0, 0]), lustre: 0.45 });
   // Virole d'acier.
   tube(s, [m(0, h - 0.002, 0), m(0, h + 0.022, 0)], () => [gros * 1.12 * k, gros * 0.66 * k], 1, s.n(7, 5), ACIER, { plat: sousVecteur(m, [1, 0, 0]), lustre: METAL });
-  if (rivets && !s.bas) {
+  if (rivets && !s.bas && k > 1.05) {
     for (const y of [-h * 0.45, h * 0.4]) {
-      tube(s, [m(0, y, -gros * 0.8), m(0, y, gros * 0.8)], () => [0.0065 * k, 0.0065 * k], 1, 4, [0.95, 0.93, 0.88], { plat: sousVecteur(m, [0, 1, 0]), lustre: 0.8 });
+      tube(s, [m(0, y, -gros * 0.8), m(0, y, gros * 0.8)], () => [0.0065 * k, 0.0065 * k], 1, 3, [0.95, 0.93, 0.88], { plat: sousVecteur(m, [0, 1, 0]), lustre: 0.8 });
     }
   }
 }
@@ -123,13 +125,13 @@ export function couteau(s: Patron, type: Lame, p: Pose3): void {
     }), () => [0.009 * k, 0.006 * k], n, 4, ACIER, { ferme: true, plat: sousVecteur(m, [0, 0, 1]), lustre: METAL });
     tube(s, [m(0.02, 0.16, 0), m(0.04, 0.178, 0)], (t) => [(0.008 - 0.006 * t) * k, 0.005 * k], 1, 4, ACIER, { plat, lustre: METAL });
   } else if (type === 'filet') {
-    manche(s, m, MANCHES.filet, 0.16, 0.029, k);
+    manche(s, m, MANCHES.filet, 0.16, 0.031, k, true, p.rab);
     // Étroit et souple : la lame se cambre.
     fer(s, m, [[0.098, 0.026, -0.018, 0.006], [0.19, 0.02, -0.02, 0.006], [0.3, 0.012, -0.026, 0.005], [0.4, 0.008, -0.026, 0.004], [0.48, 0.008, -0.016, 0.003], [0.54, 0.012, 0.008, 0.0005]]);
   } else if (type === 'pain') {
-    manche(s, m, MANCHES.pain, 0.16, 0.03, k);
+    manche(s, m, MANCHES.pain, 0.16, 0.032, k, true, p.rab);
     const st: number[][] = [];
-    const n = s.n(12, 8);
+    const n = s.n(11, 8);
     for (let i = 0; i <= n; i++) {
       const y = 0.098 + (i / n) * 0.4;
       st.push([y, i % 2 ? 0.052 : 0.028, -0.026, 0.006]);
@@ -154,7 +156,7 @@ export function couteau(s: Patron, type: Lame, p: Pose3): void {
   } else {
     // Ciseaux à volaille : deux anneaux, deux lames croisées et leur vis.
     for (const c of [-1, 1]) {
-      const n = s.n(8, 6);
+      const n = 6;
       tube(s, Array.from({ length: n }, (_, i): V3 => {
         const a = (i / n) * Math.PI * 2;
         return m(c * 0.036 + Math.sin(a) * 0.026, -0.035 + Math.cos(a) * 0.034, c * 0.004);

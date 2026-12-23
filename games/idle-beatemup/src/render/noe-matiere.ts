@@ -7,7 +7,7 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { materiauHeros } from './hero-matiere';
 
-export const PEAU = '#c58a63';
+export const PEAU = '#cd9068';
 export const POIL = '#1d171f';
 
 /** Couleurs que le Vestiaire pourra changer. */

@@ -49,7 +49,7 @@ export class Patron extends Shape {
 
   /** Nombre de segments selon la qualité. */
   n(v: number, min = 3): number {
-    return this.bas ? Math.max(min, Math.round(v * 0.68)) : v;
+    return Math.max(min, Math.round(v * (this.bas ? 0.58 : 0.84)));
   }
 
   override brut(pos: number[], idx: number[], col: number[], nor: number[]): this {

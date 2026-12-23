@@ -15,10 +15,10 @@ const PROFIL = [
   [0.18, 0.002, 0.089, 0.09, 0.13, 2.4],
   [0.28, 0.006, 0.108, 0.098, 0.157, 2.5],
   [0.38, 0.01, 0.136, 0.114, 0.19, 2.6],
-  [0.46, 0.01, 0.14, 0.122, 0.214, 2.7],
-  [0.54, 0.002, 0.122, 0.118, 0.238, 2.5],
-  [0.59, -0.004, 0.1, 0.11, 0.24, 2.2],
-  [0.63, -0.008, 0.084, 0.096, 0.188, 2],
+  [0.46, 0.01, 0.142, 0.124, 0.232, 2.7],
+  [0.54, 0.002, 0.126, 0.12, 0.264, 2.5],
+  [0.59, -0.004, 0.104, 0.112, 0.268, 2.2],
+  [0.63, -0.008, 0.086, 0.098, 0.208, 2],
   [0.665, -0.01, 0.07, 0.08, 0.118, 2],
   [0.7, -0.01, 0.058, 0.066, 0.068, 2],
 ];
@@ -63,8 +63,8 @@ export function torse(s: Patron, look: NoeLook): void {
     return fois(veste, k);
   };
   // La veste, courte : elle s'arrête au-dessus de la ceinture.
-  const ys = s.bas ? [0.135, 0.22, 0.34, 0.46, 0.56, 0.63, 0.695] : [0.135, 0.17, 0.23, 0.31, 0.39, 0.47, 0.54, 0.6, 0.645, 0.695];
-  const seg = s.n(22, 14);
+  const ys = s.bas ? [0.135, 0.22, 0.34, 0.46, 0.56, 0.63, 0.695] : [0.135, 0.18, 0.25, 0.33, 0.41, 0.48, 0.545, 0.6, 0.645, 0.695];
+  const seg = s.n(20, 14);
   nappe(s, seg, ys.length, (i, j) => buste((i / seg) * Math.PI * 2, ys[j], 0.012), (_p, i, j) => teinte((i / seg) * Math.PI * 2, ys[j]),
     { boucle: true, lustre: 0.12, dedans: centreBuste });
   // Bord-côte du bas.
@@ -81,18 +81,19 @@ export function torse(s: Patron, look: NoeLook): void {
   // Col droit derrière la nuque.
   nappe(s, 9, 3, (i, j) => {
     const a = (55 + i * 31.25) * RAD;
-    const r = [1.06, 1.02, 1.2][j];
-    return [-0.012 + Math.cos(a) * 0.074 * r, [0.66, 0.695, 0.74][j], Math.sin(a) * 0.088 * r];
+    const r = [1.06, 0.98, 1.08][j];
+    return [-0.012 + Math.cos(a) * 0.074 * r, [0.655, 0.69, 0.724][j], Math.sin(a) * 0.088 * r];
   }, (_p, _i, j) => fois(ecru, 0.8 + 0.1 * j), { double: true, dedans: (p) => [0, p[1], 0] });
   // Boutons de cuisine, sous la sangle.
   if (!s.bas) for (const y of [0.195, 0.27]) pastille(s, devant, -0.052, y, 0.013, 0.013, 0.015, ecru, { seg: 6, bombe: 0.008, lustre: 0.4 });
   // Taille du pantalon.
   const toile = rgb(look.pantalon);
-  s.sur('hips', (p) => [Math.atan2(p[2], p[0]) * 0.13, p[1]]);
-  const n2 = s.n(16, 12);
+  s.sur('hips', (p) => [Math.abs(Math.atan2(p[2], p[0])) * 0.132, p[1]]);
+  // Nombre pair : la couture du motif (dos) tombe sur une arête.
+  const n2 = s.n(14, 8);
   nappe(s, n2, 5, (i, j) => buste((i / n2) * Math.PI * 2, [-0.09, -0.055, 0, 0.07, 0.15][j], 0.002),
     (p) => fois(toile, 0.86 + 0.6 * Math.min(0.15, p[1] + 0.05)), { boucle: true, dedans: (p) => [0, p[1], 0] });
   // Fond de culotte, entre les deux cuisses.
-  s.sur('hips', (p) => [p[2], p[0] + p[1]]);
-  colonne(s, [{ y: -0.14, x: 0.035, z: 0.03 }, { y: -0.11, x: 0.07, z: 0.075 }, { y: -0.075, x: 0.082, z: 0.11 }], s.n(10, 8), fois(toile, 0.7));
+  s.sur('hips');
+  colonne(s, [{ y: -0.14, x: 0.035, z: 0.03 }, { y: -0.11, x: 0.07, z: 0.075 }, { y: -0.075, x: 0.082, z: 0.11 }], s.n(9, 7), [toile[0] * 0.3, toile[1] * 0.34, toile[2] * 0.48]);
 }

@@ -14,9 +14,15 @@ const DORE = '#e8d9a8';
 /** Emplacement de l'office dans la poitrine gauche (repère du torse) : il y retourne à la victoire. */
 export const ETUI_OFFICE: Pose3 = { o: [0.17, 0.405, 0.135], d: [0.05, 1, 0.14], t: [0, 0, 1], k: 0.92 };
 
+/** Les deux lames qui pendent à la ceinture (repère des hanches), bien à l'écart des cuisses. */
+export const CEINTURE: Record<'desosseur' | 'huitres', Pose3> = {
+  desosseur: { o: [0.075, 0.075, 0.212], d: [0.02, -1, 0.2], t: [1, 0, 0], k: 0.95 },
+  huitres: { o: [0.075, 0.075, -0.205], d: [0.05, -1, -0.16], t: [1, 0, 0], k: 1.15 },
+};
+
 /** Les deux grands manches du dos : prise, direction de la lame. */
-export const DOS_FILET: Pose3 = { o: [-0.166, 0.73, -0.285], d: [0, -0.8, 0.6], t: [0, 0.6, 0.8], k: 1.12 };
-export const DOS_PAIN: Pose3 = { o: [-0.2, 0.73, 0.285], d: [0, -0.8, -0.6], t: [0, -0.6, 0.8], k: 1.12 };
+export const DOS_FILET: Pose3 = { o: [-0.29, 0.76, -0.33], d: [0.27, -0.71, 0.65], t: [0, 0.67, 0.74], k: 1.22, rab: 0.09 };
+export const DOS_PAIN: Pose3 = { o: [-0.53, 0.66, 0.34], d: [0.65, -0.45, -0.61], t: [0, -0.8, 0.59], k: 1.22, rab: 0.09 };
 
 function cuirDe(look: NoeLook): (p: V3) => RGB {
   const c = rgb(look.harnais);
@@ -36,7 +42,7 @@ function couture(s: Patron, pts: V3[], n: number): void {
 }
 
 function boucle(s: Patron, c: V3, r: number, plat: V3 = [1, 0, 0]): void {
-  const n = s.n(8, 6);
+  const n = 6;
   tube(s, Array.from({ length: n }, (_, i): V3 => {
     const a = (i / n) * Math.PI * 2 + Math.PI / 4;
     return [c[0], c[1] + Math.sin(a) * r, c[2] + Math.cos(a) * r];
@@ -79,20 +85,25 @@ export function harnais(s: Patron, look: NoeLook): void {
   // --- Dans le dos : les deux grands couteaux croisés ------------------------------
   couteau(s, 'filet', DOS_FILET);
   couteau(s, 'pain', DOS_PAIN);
-  fourreau(s, look, DOS_FILET, 0.25, 0.63, 0.05);
-  fourreau(s, look, DOS_PAIN, 0.25, 0.61, 0.066);
+  fourreau(s, look, DOS_FILET, 0.26, 0.59, 0.043);
+  fourreau(s, look, DOS_PAIN, 0.25, 0.57, 0.056);
+  // Les pattes de cuir qui tiennent les fourreaux écartés du dos.
+  for (const p of [DOS_FILET, DOS_PAIN]) {
+    const q = repere(p)(0, 0.3, 0);
+    tube(s, [dos(q[2] * 0.5, 0.45, 0.014), q], () => [0.03, 0.012], 1, 4, fois(c, 0.7), { plat: [0, 0, 1], lustre: 0.3 });
+  }
 
   // --- Bretelles : de la ceinture, par-dessus l'épaule, jusqu'au dos ----------------
   for (const k of [-1, 1]) {
     const face: V3[] = [devant(k * 0.082, 0.08, 0.03), devant(k * 0.084, 0.2, 0.026), devant(k * 0.094, 0.33, 0.026), devant(k * 0.11, 0.46, 0.024), devant(k * 0.122, 0.56, 0.022), devant(k * 0.122, 0.625, 0.02)];
     const chemin: V3[] = [...face, [-0.008, 0.668, k * 0.135], dos(k * 0.112, 0.61, 0.022), dos(k * 0.07, 0.48, 0.022), dos(-k * 0.03, 0.3, 0.022), dos(-k * 0.09, 0.14, 0.024)];
-    tube(s, chemin, () => [0.028, 0.0095], s.n(20, 12), 4, cuir, { plat: [0, 0, 1], lustre: 0.35 });
-    couture(s, face, 9);
+    tube(s, chemin, () => [0.028, 0.0095], s.n(18, 12), 4, cuir, { plat: [0, 0, 1], lustre: 0.35 });
+    couture(s, face, 4);
     boucle(s, devant(k * 0.119, 0.53, 0.034), 0.022);
   }
   // Sangle de poitrine.
   const sangle = Array.from({ length: 16 }, (_, i) => buste((i / 16) * Math.PI * 2, 0.3, 0.022));
-  tube(s, sangle, () => [0.026, 0.0095], s.n(20, 14), 4, fois(c, 0.86), { ferme: true, plat: [0, 1, 0], lustre: 0.35 });
+  tube(s, sangle, () => [0.026, 0.0095], s.n(17, 14), 4, fois(c, 0.86), { ferme: true, plat: [0, 1, 0], lustre: 0.35 });
   boucle(s, devant(0, 0.3, 0.036), 0.026);
 
   // --- Poitrine : à gauche l'office et le bec d'oiseau, à droite l'économe et le canneleur ---
@@ -111,11 +122,8 @@ export function harnais(s: Patron, look: NoeLook): void {
   pastille(s, devant, 0, 0.085, 0.022, 0.021, 0.052, rgb('#8a6a3a'), { seg: 6, bombe: 0.004, lustre: 0.8 });
   // Étuis de ceinture : désosseur à gauche, couteau à huîtres à droite.
   s.sur('hips');
-  for (const [type, a, k] of [['desosseur', 56, 0.95], ['huitres', -56, 1.15]] as const) {
-    const r = (a * Math.PI) / 180;
-    const o = buste(r, 0.075, 0.058);
-    const d: V3 = [0.08, -1, Math.sin(r) * 0.2];
-    const pose: Pose3 = { o, d, t: [1, 0, 0], k };
+  for (const type of ['desosseur', 'huitres'] as const) {
+    const pose = CEINTURE[type];
     couteau(s, type, pose);
     if (type === 'desosseur') fourreau(s, look, pose, 0.12, 0.29, 0.034);
     else {
@@ -127,22 +135,22 @@ export function harnais(s: Patron, look: NoeLook): void {
   // --- Cuisses : fusil à droite, ciseaux à gauche -----------------------------------
   for (const k of [-1, 1] as const) {
     s.sur(k < 0 ? 'legR' : 'legL');
-    const n = s.n(12, 8);
-    for (const y of [-0.15, -0.245]) {
+    const n = s.n(9, 7);
+    for (const y of [-0.175]) {
       tube(s, Array.from({ length: n }, (_, i): V3 => {
         const a = (i / n) * Math.PI * 2;
-        const r = y < -0.2 ? 0.083 : 0.092;
+        const r = 0.09;
         return [0.006 + Math.cos(a) * r, y + Math.cos(a) * 0.008, Math.sin(a) * (r - 0.006)];
       }), () => [0.019, 0.008], n, 4, fois(c, 0.9), { ferme: true, plat: [0, 1, 0], lustre: 0.35 });
     }
     // Montant qui remonte à la ceinture.
     tube(s, [[0.02, -0.15, k * 0.092], [0.028, -0.06, k * 0.078], [0.03, 0.03, k * 0.058]], () => [0.017, 0.007], 3, 4, fois(c, 0.8), { plat: [1, 0, 0], lustre: 0.35 });
     if (k < 0) {
-      couteau(s, 'fusil', { o: [0.03, -0.085, -0.112], d: [-0.06, -1, -0.02], t: [1, 0, 0] });
+      couteau(s, 'fusil', { o: [0.04, -0.09, -0.116], d: [-0.06, -1, -0.02], t: [1, 0, 0], k: 1.12 });
       tube(s, [[0.02, -0.14, -0.106], [0.012, -0.265, -0.102]], () => [0.028, 0.015], 1, s.n(8, 6), fois(c, 0.62), { plat: [1, 0, 0], lustre: 0.35 });
     } else {
-      couteau(s, 'ciseaux', { o: [0.02, -0.11, 0.112], d: [-0.05, -1, 0.02], t: [1, 0, 0], k: 1.05 });
-      tube(s, [[0.016, -0.17, 0.11], [0.008, -0.31, 0.098]], (t) => [0.034 - 0.016 * t, 0.015], 2, s.n(8, 6), melange(c, [0, 0, 0], 0.35), { plat: [1, 0, 0], lustre: 0.35 });
+      couteau(s, 'ciseaux', { o: [0.104, -0.14, 0.05], d: [-0.05, -1, 0.05], t: [0, 0, 1], k: 1.2 });
+      tube(s, [[0.096, -0.225, 0.056], [0.078, -0.32, 0.056]], (t) => [0.03 - 0.014 * t, 0.015], 2, s.n(8, 6), melange(c, [0, 0, 0], 0.35), { plat: [0, 0, 1], lustre: 0.35 });
     }
   }
   s.sur('torso');

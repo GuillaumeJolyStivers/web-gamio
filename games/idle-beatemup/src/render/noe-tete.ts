@@ -14,17 +14,17 @@ const MENTON = 0.1;
 
 /** [y, avant, arrière, demi-largeur, exposant]. */
 const PROFIL = [
-  [MENTON, 0.136, 0.0, 0.052, 2.8],
-  [0.118, 0.168, 0.045, 0.092, 3.2],
-  [0.148, 0.163, 0.08, 0.133, 3.4],
-  [0.188, 0.149, 0.115, 0.144, 2.8],
-  [0.235, 0.149, 0.14, 0.144, 2.4],
+  [MENTON, 0.134, 0.0, 0.04, 2.6],
+  [0.118, 0.164, 0.045, 0.076, 2.9],
+  [0.148, 0.16, 0.08, 0.116, 3.1],
+  [0.188, 0.15, 0.115, 0.141, 2.7],
+  [0.235, 0.152, 0.14, 0.15, 2.4],
   [0.28, 0.155, 0.158, 0.155, 2.5],
   [0.325, 0.153, 0.168, 0.155, 2.4],
   [0.362, 0.167, 0.173, 0.156, 2.4],
-  [0.402, 0.161, 0.171, 0.153, 2.3],
-  [0.442, 0.135, 0.153, 0.137, 2.2],
-  [0.474, 0.093, 0.111, 0.098, 2.1],
+  [0.402, 0.17, 0.171, 0.153, 2.3],
+  [0.442, 0.154, 0.153, 0.137, 2.2],
+  [0.474, 0.114, 0.111, 0.098, 2.1],
   [SOMMET, 0.02, 0.035, 0.026, 2],
 ];
 
@@ -32,9 +32,9 @@ function relief(z: number, y: number): number {
   const az = Math.abs(z);
   return (
     -0.016 * cloche(az - 0.063, 0.033) * cloche(y - 0.315, 0.025) + // orbites
-    0.013 * cloche(y - 0.36, 0.019) * cloche(z, 0.1) + // arcade
-    0.012 * cloche(az - 0.104, 0.03) * cloche(y - 0.264, 0.028) - // pommettes
-    0.009 * cloche(az - 0.092, 0.032) * cloche(y - 0.205, 0.032) + // joues
+    0.008 * cloche(y - 0.36, 0.019) * cloche(z, 0.1) + // arcade
+    0.008 * cloche(az - 0.104, 0.03) * cloche(y - 0.264, 0.028) - // pommettes
+    0.002 * cloche(az - 0.092, 0.032) * cloche(y - 0.205, 0.032) + // joues
     0.006 * cloche(z, 0.048) * cloche(y - 0.19, 0.028) + // bouche
     0.012 * cloche(z, 0.036) * cloche(y - 0.128, 0.02) // menton
   );
@@ -78,13 +78,13 @@ const pt = (deg: number, y: number, e = 0.012): V3 => crane(deg * RAD, y, e);
 
 // --- Peau, nez, oreilles ------------------------------------------------------------
 
-const AZIMUTS = [0, 9, 18, 28, 40, 53, 68, 86, 108, 138, 180];
-const HAUTEURS = [MENTON, 0.115, 0.135, 0.158, 0.183, 0.21, 0.238, 0.262, 0.288, 0.315, 0.34, 0.362, 0.4, 0.44, 0.475, SOMMET];
+const AZIMUTS = [0, 10, 21, 34, 50, 68, 92, 130, 180];
+const HAUTEURS = [MENTON, 0.118, 0.148, 0.178, 0.205, 0.235, 0.262, 0.29, 0.318, 0.345, 0.37, 0.405, 0.44, 0.475, SOMMET];
 
 function peauTete(s: Patron): void {
   const peau = rgb(PEAU);
   s.sur('head');
-  colonne(s, [{ y: -0.04, x: 0.078, z: 0.086, cx: -0.016 }, { y: 0.05, x: 0.065, z: 0.07, cx: -0.01 }, { y: 0.19, x: 0.07, z: 0.078, cx: -0.004 }],
+  colonne(s, [{ y: -0.07, x: 0.082, z: 0.1, cx: -0.018 }, { y: -0.01, x: 0.064, z: 0.07, cx: -0.014 }, { y: 0.05, x: 0.056, z: 0.06, cx: -0.01 }, { y: 0.19, x: 0.064, z: 0.07, cx: -0.004 }],
     s.n(10, 8), (p) => fois(peau, 0.95 - 0.3 * lisse(0.01, 0.12, p[1])), { lustre: 0.18 });
   const az = s.bas ? [0, 12, 28, 48, 75, 108, 140, 180] : AZIMUTS;
   const tour = [...az, ...az.slice(1, -1).reverse().map((d) => 360 - d)].map((d) => d * RAD);
@@ -97,7 +97,7 @@ function peauTete(s: Patron): void {
       let c = fois(peau, 1 - 0.2 * lisse(0.15, 0.105, p[1]));
       // Arêtes du visage : pommettes claires, joues et mâchoire ombrées.
       c = melange(c, rgb('#d7775a'), 0.24 * cloche(z - 0.1, 0.035) * cloche(p[1] - 0.25, 0.026) * devantK);
-      c = fois(c, 1 + 0.07 * cloche(z - 0.102, 0.03) * cloche(p[1] - 0.272, 0.018) - 0.1 * cloche(z - 0.105, 0.035) * cloche(p[1] - 0.2, 0.026));
+      c = fois(c, 1 + 0.07 * cloche(z - 0.102, 0.03) * cloche(p[1] - 0.272, 0.018) - 0.02 * cloche(z - 0.105, 0.035) * cloche(p[1] - 0.2, 0.026));
       c = melange(c, rgb('#8a5440'), 0.34 * cloche(z - 0.064, 0.038) * cloche(p[1] - 0.34, 0.017) * devantK);
       // Ombre de barbe du soir.
       const barbe = lisse(0.205, 0.165, p[1]) * lisse(-0.02, 0.06, p[0]) * (1 - 0.5 * cloche(z, 0.045) * cloche(p[1] - 0.188, 0.02));
@@ -110,16 +110,16 @@ function peauTete(s: Patron): void {
 function nezEtOreilles(s: Patron): void {
   const peau = rgb(PEAU);
   s.sur('head');
-  const teinte = (p: V3): RGB => melange(fois(peau, p[1] < 0.243 ? 0.78 : p[2] > 0.008 ? 0.9 : 1.05), rgb('#c96a50'), cloche(p[1] - 0.252, 0.018) * 0.22);
+  const teinte = (p: V3): RGB => melange(fois(peau, p[1] < 0.258 ? 0.84 : p[2] > 0.008 ? 0.96 : 1.0), rgb('#c96a50'), cloche(p[1] - 0.252, 0.018) * 0.22);
   // Arête droite et nette, bout ferme.
-  tube(s, [[0.152, 0.338, 0], [0.174, 0.31, 0], [0.19, 0.283, 0], [0.208, 0.254, 0], [0.19, 0.238, 0], [0.155, 0.24, 0]],
+  tube(s, [[0.151, 0.33, 0], [0.159, 0.31, 0], [0.167, 0.29, 0], [0.175, 0.269, 0], [0.166, 0.256, 0], [0.148, 0.257, 0]],
     (t) => {
-      const [z, x] = table([[0, 0.01, 0.007], [0.25, 0.013, 0.012], [0.5, 0.017, 0.016], [0.66, 0.027, 0.022], [0.83, 0.022, 0.014], [1, 0.012, 0.008]], t);
+      const [z, x] = table([[0, 0.008, 0.005], [0.25, 0.01, 0.008], [0.5, 0.012, 0.01], [0.66, 0.02, 0.015], [0.83, 0.017, 0.011], [1, 0.01, 0.006]], t);
       return [z, x];
-    }, s.n(7, 5), s.n(8, 6), teinte, { lustre: 0.22 });
+    }, s.n(7, 5), s.n(8, 6), teinte, { lustre: 0.1 });
   for (const c of [-1, 1]) {
-    tube(s, [[0.16, 0.253, 0.022 * c], [0.178, 0.246, 0.029 * c], [0.165, 0.238, 0.031 * c]], (t) => {
-      const r = 0.005 + 0.01 * Math.sin(Math.PI * (0.15 + t * 0.7));
+    tube(s, [[0.152, 0.267, 0.017 * c], [0.163, 0.261, 0.022 * c], [0.152, 0.255, 0.023 * c]], (t) => {
+      const r = 0.004 + 0.007 * Math.sin(Math.PI * (0.15 + t * 0.7));
       return [r, r];
     }, 2, s.n(5, 4), teinte, { lustre: 0.2 });
     const p = (x: number, y: number, z: number): V3 => [x, y, z * c];
@@ -142,12 +142,12 @@ function yeux(s: Patron): void {
   const trait = rgb('#2a161a');
   for (const cote of [-1, 1]) {
     const zc = 0.063 * cote;
-    const l = 0.038;
+    const l = 0.041;
     const YY = 0.313;
     const dedans = (u: number) => zc + u * l * cote; // u = +1 : coin externe
     const pente = (u: number) => 0.0035 * u;
-    const haut = (u: number) => YY + 0.0162 * Math.max(0, 1 - u * u) ** 0.6 + pente(u);
-    const bas = (u: number) => YY - 0.0128 * Math.max(0, 1 - u * u) ** 0.8 + pente(u);
+    const haut = (u: number) => YY + 0.019 * Math.max(0, 1 - u * u) ** 0.6 + pente(u);
+    const bas = (u: number) => YY - 0.0145 * Math.max(0, 1 - u * u) ** 0.8 + pente(u);
     const bande = (y0: (u: number) => number, y1: (u: number) => number, e: number, c: RGB, lustre = 0, col = 6, large = 1, rangs = 3) =>
       nappe(s, s.n(col, 5), rangs, (i, j) => {
         const u = ((i / (s.n(col, 5) - 1)) * 2 - 1) * large;
@@ -156,9 +156,9 @@ function yeux(s: Patron): void {
     s.sur('head');
     bande(bas, haut, 0.0048, rgb('#f7f0e8'), 0.55, 7, 1, 4);
     const zi = zc - 0.004 * cote;
-    pastille(s, face, zi, YY + 0.0018, 0.0152, 0.0153, 0.0082, rgb('#4a2a0c'), { seg: s.n(10, 7), lustre: 0.6 });
-    pastille(s, face, zi, YY + 0.0014, 0.0124, 0.0126, 0.0098, rgb('#b06c16'), { seg: s.n(10, 7), bombe: 0.001, lustre: 0.75 });
-    pastille(s, face, zi, YY + 0.002, 0.0066, 0.0075, 0.0116, rgb('#140a0c'), { seg: 7, lustre: 0.92 });
+    pastille(s, face, zi, YY + 0.0018, 0.0172, 0.0174, 0.0082, rgb('#4a2a0c'), { seg: s.n(10, 7), lustre: 0.6 });
+    pastille(s, face, zi, YY + 0.0014, 0.0142, 0.0145, 0.0098, rgb('#b06c16'), { seg: s.n(10, 7), bombe: 0.001, lustre: 0.75 });
+    pastille(s, face, zi, YY + 0.002, 0.0075, 0.0086, 0.0116, rgb('#140a0c'), { seg: 7, lustre: 0.92 });
     pastille(s, face, zi - 0.0065, YY + 0.0085, 0.0045, 0.0044, 0.0136, [1, 1, 1], { seg: 6, lustre: 1 });
     // Paupière nette, un simple trait en haut (presque pas de cils).
     bande((u) => haut(u) - 0.0012, (u) => haut(u) + 0.0105, 0.0102, fois(peau, 0.86), 0.1, 7, 1.06);
@@ -175,11 +175,11 @@ function sourcils(s: Patron): void {
   const c = rgb('#171016');
   // Épais, droits, plongeant vers le nez ; le droit (côté caméra) se relève.
   const formes: [number, [number, number][]][] = [
-    [-1, [[0.016, 0.3455], [0.046, 0.364], [0.083, 0.381], [0.117, 0.367]]],
-    [1, [[0.016, 0.344], [0.048, 0.356], [0.084, 0.3655], [0.115, 0.357]]],
+    [-1, [[0.018, 0.354], [0.048, 0.372], [0.083, 0.386], [0.117, 0.368]]],
+    [1, [[0.018, 0.351], [0.048, 0.362], [0.084, 0.368], [0.115, 0.357]]],
   ];
   for (const [cote, pts] of formes) {
-    ruban(s, face, pts.map(([z, y]) => [z * cote, y]), (t) => 0.0215 * (1 - t * 0.55) * Math.min(1, 0.7 + t * 3), 0.0165, c, { pas: s.n(7, 5), travers: 3 });
+    ruban(s, face, pts.map(([z, y]) => [z * cote, y]), (t) => 0.0195 * (1 - t * 0.55) * Math.min(1, 0.7 + t * 3), 0.0165, c, { pas: s.n(7, 5), travers: 3 });
   }
 }
 
@@ -210,15 +210,16 @@ function bouches(s: Patron): void {
 /** Pansement bleu de cuisine sur la pommette droite. */
 function pansement(s: Patron): void {
   s.sur('head');
-  const bleu = rgb('#2e86e0');
+  // Au-delà de 1 : il doit rester bleu vif même dans l'ombre de la joue.
+  const bleu: RGB = [0.25, 0.9, 1.9];
   const chemin: [number, number][] = [[-0.134, 0.248], [-0.105, 0.259], [-0.072, 0.272]];
-  ruban(s, face, chemin, (t) => 0.029 * Math.min(1, 0.55 + 4 * Math.min(t, 1 - t)), 0.0105, bleu, { pas: s.n(7, 5), travers: 2, lustre: 0.3 });
-  ruban(s, face, [[-0.115, 0.2555], [-0.094, 0.2635]], () => 0.022, 0.0128, rgb('#8ec6ff'), { pas: 2, lustre: 0.3 });
+  ruban(s, face, chemin, (t) => 0.029 * Math.min(1, 0.55 + 4 * Math.min(t, 1 - t)), 0.0115, bleu, { pas: s.n(7, 5), travers: 2, lustre: 0.3 });
+  ruban(s, face, [[-0.115, 0.2555], [-0.094, 0.2635]], () => 0.022, 0.0138, [1.1, 1.6, 2] as RGB, { pas: 2, lustre: 0.3 });
 }
 
 // --- Cheveux et chignon -------------------------------------------------------------
 
-const LIGNE = [[0, 0.428], [28, 0.432], [50, 0.405], [66, 0.36], [76, 0.29], [86, 0.338], [104, 0.318], [125, 0.23], [180, 0.186]];
+const LIGNE = [[0, 0.415], [28, 0.42], [50, 0.398], [66, 0.36], [76, 0.29], [86, 0.338], [104, 0.318], [125, 0.23], [180, 0.186]];
 export const CHIGNON: V3 = [-0.062, 0.572, 0];
 
 function meche(s: Patron, pts: V3[], large: number, c: RGB, o: { epais?: number; seg?: number; tour?: number; plat?: V3 } = {}): void {
@@ -234,7 +235,7 @@ function cheveux(s: Patron): void {
   const reflet = rgb('#4c3a5c');
   s.sur('head');
   // Calotte tirée vers le chignon, tempes plus courtes (peintes plus claires).
-  const seg = s.n(26, 16);
+  const seg = s.n(22, 16);
   const rangs = s.n(6, 4);
   const infos: [number, number][] = [];
   nappe(s, seg, rangs + 2, (i, j) => {
@@ -253,15 +254,16 @@ function cheveux(s: Patron): void {
   }, { boucle: true, lustre: 0.42, dedans: (p) => [0, p[1] > 0.4 ? 0.29 : p[1], 0] });
   // Mèches tirées en arrière, du front vers le chignon.
   for (const [d, c] of [[-34, reflet], [6, poil], [38, poil]] as [number, RGB][]) {
-    meche(s, [pt(d, 0.425, 0.012), pt(d * 0.9, 0.475, 0.04), [0.015, 0.54, d * 0.0012], [-0.045, 0.535, d * 0.0008]], 0.032, c, { epais: 0.012, plat: [0, 0, 1], seg: 5 });
+    meche(s, [pt(d, 0.425, 0.012), pt(d * 0.9, 0.47, 0.026), [0.012, 0.522, d * 0.0012], [-0.045, 0.53, d * 0.0008]], 0.021, c, { epais: 0.008, plat: [0, 0, 1], seg: 5 });
   }
   // La mèche rebelle qui retombe sur le front.
-  meche(s, [pt(16, 0.47, 0.03), pt(31, 0.455, 0.052), pt(42, 0.41, 0.036), pt(48, 0.355, 0.03)], 0.021, poil, { seg: 6, tour: 5, plat: [0, 1, 0] });
-  meche(s, [pt(10, 0.47, 0.024), pt(26, 0.45, 0.046), pt(32, 0.412, 0.03)], 0.012, reflet, { plat: [0, 1, 0] });
+  meche(s, [pt(8, 0.465, 0.026), pt(17, 0.446, 0.04), pt(32, 0.392, 0.03), pt(46, 0.33, 0.034)], 0.028, poil, { seg: 6, tour: 5, plat: [0, 1, 0] });
+  meche(s, [pt(4, 0.462, 0.026), pt(14, 0.432, 0.034), pt(17, 0.4, 0.022)], 0.013, reflet, { plat: [0, 1, 0] });
   // Pattes.
   for (const c of [-1, 1]) meche(s, [pt(70 * c, 0.36, 0.012), pt(73 * c, 0.3, 0.012), pt(70 * c, 0.235, 0.008)], 0.018, poil);
 
-  // Le chignon : une boule torsadée, haute, un peu en arrière.
+  // Le chignon : une boule torsadée, haute, un peu en arrière (grossie d'un bloc).
+  const depuis = s.morceaux.length;
   const [cx, cy, cz] = CHIGNON;
   const profilC: [number, number][] = [[-0.085, 0.05], [-0.06, 0.066], [-0.034, 0.092], [0.012, 0.108], [0.056, 0.092], [0.086, 0.054], [0.097, 0.012]];
   const n = s.n(14, 10);
@@ -273,6 +275,10 @@ function cheveux(s: Patron): void {
   }, (_p, i, j) => melange(poil, reflet, (i % 3 === 0 ? 0.65 : 0.05) * (j > 1 ? 1 : 0.4)), { boucle: true, lustre: 0.45, dedans: (p) => [cx, p[1] > cy ? cy : p[1], cz] });
   meche(s, [[cx - 0.03, cy + 0.08, 0.02], [cx + 0.03, cy + 0.14, 0], [cx + 0.085, cy + 0.11, -0.03]], 0.022, poil, { plat: [0, 0, 1] });
 
+  // Deux mèches échappées, qui retombent : elles cassent le contour du chignon.
+  for (const c of [-1, 1]) {
+    meche(s, [[cx - 0.06, cy + 0.035, 0.05 * c], [cx - 0.135, cy + 0.035, 0.085 * c], [cx - 0.155, cy - 0.055, 0.1 * c]], 0.022, c < 0 ? poil : reflet, { seg: 3, tour: 3 });
+  }
   // La ficelle alimentaire, rouge et blanche : un tour au pied, deux autour.
   const rouge = rgb('#e03a2c');
   const blanc = rgb('#fbf5ea');
@@ -281,22 +287,23 @@ function cheveux(s: Patron): void {
   const tour = (dy: number, r: number, gros: number) => boucle(Array.from({ length: 10 }, (_, i): V3 => {
     const a = (i / 10) * Math.PI * 2;
     return [cx + Math.cos(a) * r, cy + dy, cz + Math.sin(a) * r];
-  }), s.n(20, 12), gros);
-  tour(-0.06, 0.075, 0.015);
-  tour(0.014, 0.115, 0.0085);
+  }), s.n(15, 10), gros);
+  tour(-0.06, 0.075, 0.0115);
   // Le tour vertical, de face à la nuque : c'est lui qui fait « rôti ».
-  for (const z of s.bas ? [0] : [-0.042, 0.042]) {
+  for (const z of [-0.036, 0.036]) {
     const k = Math.sqrt(1 - (z / 0.112) ** 2);
     boucle(Array.from({ length: 10 }, (_, i): V3 => {
       const a = (i / 10) * Math.PI * 2;
       return [cx + Math.sin(a) * 0.111 * k, cy + 0.005 + Math.cos(a) * 0.101 * k, z];
-    }), s.n(16, 10), 0.0072);
+    }), s.n(13, 9), 0.0062);
   }
+  const K = 1.02;
+  for (const m of s.morceaux.slice(depuis)) m.pos = m.pos.map((v, i) => CHIGNON[i % 3] + (v - CHIGNON[i % 3]) * K + [-0.012, 0.012, 0][i % 3]);
   // Le nœud et ses deux brins ; le long pend devant l'oreille droite.
   s.sur('brin');
   tube(s, [[cx + 0.06, cy - 0.052, -0.05], [cx + 0.088, cy - 0.062, -0.068]], () => [0.018, 0.018], 1, 6, blanc, { plat: [0, 1, 0] });
   tube(s, [[cx + 0.078, cy - 0.058, -0.064], [0.075, 0.515, -0.128], [0.082, 0.45, -0.182], [0.052, 0.375, -0.196], [0.066, 0.3, -0.196]],
-    () => [0.0072, 0.0072], s.n(12, 8), 4, raye, { plat: [1, 0, 0] });
+    () => [0.0055, 0.0055], s.n(12, 8), 4, raye, { plat: [1, 0, 0] });
   tube(s, [[cx + 0.078, cy - 0.058, -0.064], [0.05, 0.56, -0.09], [0.07, 0.545, -0.125]], () => [0.0065, 0.0065], s.n(4, 3), 4, raye, { plat: [1, 0, 0] });
   tube(s, [[0.066, 0.302, -0.196], [0.067, 0.286, -0.196]], (t) => [0.0085 + 0.004 * t, 0.0085 + 0.004 * t], 1, 5, rouge, { plat: [1, 0, 0] });
 }

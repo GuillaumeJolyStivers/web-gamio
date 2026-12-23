@@ -27,9 +27,19 @@ import { NOE_POSES, REPOS, type NoeK, type NoePose } from './noe-poses';
 
 export { NOE_LOOK, type NoeLook, type NoePose };
 
-const HEAD_SCALE = 1.16;
-const EPAULE: [number, number] = [0.575, 0.235];
+/** Même rapport tête / corps que Gaspard (un peu moins d'un cinquième). */
+const HEAD_SCALE = 1.04;
+/** Buste et bras allongés : les morceaux sont sculptés puis étirés en hauteur. */
+const LONG_BUSTE = 1.08;
+const LONG_BRAS = 1.075;
+const ETIRE: Partial<Record<Os, number>> = { torso: LONG_BUSTE, shL: LONG_BRAS, shR: LONG_BRAS, elL: LONG_BRAS, elR: LONG_BRAS };
+const EPAULE: [number, number] = [0.575 * LONG_BUSTE, 0.268];
 const HANCHE = 0.096;
+/** Un peu plus petit que Gaspard, chignon compris. */
+const TAILLE = 0.95;
+/** Les deux lames en main, agrandies pour se lire en combat. */
+const LAME_D = 1.46;
+const LAME_G = 1.75;
 
 /** Sculpte tout le personnage. Les lames en main sont dans le repère de leur os. */
 export function tailler(look: NoeLook, bas = false): Patron {
@@ -44,9 +54,13 @@ export function tailler(look: NoeLook, bas = false): Patron {
   index(s);
   // La paume tient le haut du manche : la lame commence au-dessus du poing.
   s.sur('lameR');
-  couteau(s, 'eminceur', { o: [0, 0, 0], d: [0, 1, 0], t: [1, 0, 0] });
+  couteau(s, 'eminceur', { o: [0, 0, 0], d: [0, 1, 0], t: [1, 0, 0], k: LAME_D });
   s.sur('lameL');
-  couteau(s, 'office', { o: [0, 0, 0], d: [0, 1, 0], t: [1, 0, 0] });
+  couteau(s, 'office', { o: [0, 0, 0], d: [0, 1, 0], t: [1, 0, 0], k: LAME_G });
+  for (const m of s.morceaux) {
+    const k = ETIRE[m.os];
+    if (k) m.pos = m.pos.map((v, i) => (i % 3 === 1 ? v * k : v));
+  }
   return s;
 }
 
@@ -77,7 +91,7 @@ export class Noe {
   constructor(private scene: Scene, o: { bas?: boolean } = {}) {
     this.bas = o.bas ?? false;
     this.mat = materiauNoe(scene);
-    this.shadow = new Shadow(scene, 0.92);
+    this.shadow = new Shadow(scene, 0.9);
     this.root = new TransformNode('noe', scene);
     const node = (nom: string, parent: TransformNode, x = 0, y = 0, z = 0) => {
       const n = new TransformNode(`noe-${nom}`, scene);
@@ -87,20 +101,21 @@ export class Noe {
       return n;
     };
     const body = node('body', this.root);
+    body.scaling.setAll(TAILLE);
     const hips = node('hips', body, 0, 0.95, 0);
     const torso = node('torso', hips);
-    const head = node('head', torso, 0.006, 0.66, 0);
+    const head = node('head', torso, 0.008, 0.648 * LONG_BUSTE, 0);
     head.scaling.setAll(HEAD_SCALE);
     for (const [c, s] of [['L', 1], ['R', -1]] as const) {
       const leg = node(`leg${c}`, hips, 0, -0.01, HANCHE * s);
       const knee = node(`knee${c}`, leg, 0, -CUISSE, 0);
       node(`foot${c}`, knee, 0, -TIBIA, 0);
       const sh = node(`sh${c}`, torso, 0, EPAULE[0], EPAULE[1] * s);
-      const el = node(`el${c}`, sh, 0, -L1, 0);
-      node(`hand${c}`, el, 0, -L2, 0);
+      const el = node(`el${c}`, sh, 0, -L1 * LONG_BRAS, 0);
+      node(`hand${c}`, el, 0, -L2 * LONG_BRAS, 0);
       node(`lame${c}`, torso);
     }
-    node('index', this.n.get('elL')!, 0, -L2, 0);
+    node('index', this.n.get('elL')!, 0, -L2 * LONG_BRAS, 0);
     for (const nom of ['bouche', 'cri', 'paupieres', 'sourcils']) node(nom, head);
     // Le brin de ficelle pivote à son nœud.
     node('brin', head);
@@ -164,7 +179,7 @@ export class Noe {
   /** Bout d'une lame en main (monde). */
   pointe(cote: 'D' | 'G'): Vector3 {
     const m = this.n.get(cote === 'D' ? 'lameR' : 'lameL')!.computeWorldMatrix(true);
-    return Vector3.TransformCoordinates(new Vector3(0, PORTEE[cote === 'D' ? 'eminceur' : 'office'], 0), m);
+    return Vector3.TransformCoordinates(new Vector3(0, cote === 'D' ? PORTEE.eminceur * LAME_D : PORTEE.office * LAME_G, 0), m);
   }
 
   /** Point visé par l'aperçu : tête, buste, ou éminceur (« knife », comme `Hero`). */
@@ -217,9 +232,9 @@ export class Noe {
       const el = n(`el${c}`);
       sh.position.y = EPAULE[0] + br * 0.004;
       const tic = c === 'L' ? compte * Math.abs(Math.sin(this.t * 7)) * 0.022 : 0;
-      const cible = new Vector3(p[`${r}x`] + tic, p[`${r}y`] + br * 0.006, p[`${r}z`] - tic * (c === 'L' ? 3 : 0));
+      const cible = new Vector3(p[`${r}x`] + tic, p[`${r}y`] + 0.03 + br * 0.006, p[`${r}z`] - tic * (c === 'L' ? 3 : 0));
       const q = sh.rotationQuaternion ?? new Quaternion();
-      el.rotation.z = solveTwoBone(sh, el, cible, new Vector3(p[`${r}xc`], p[`${r}yc`], p[`${r}zc`]), L1, L2, q);
+      el.rotation.z = solveTwoBone(sh, el, cible, new Vector3(p[`${r}xc`], p[`${r}yc`], p[`${r}zc`]), L1 * LONG_BRAS, L2 * LONG_BRAS, q);
       sh.rotationQuaternion = q;
       const bras = q.multiply(Quaternion.RotationAxis(new Vector3(0, 0, 1), el.rotation.z));
       const avant = new Vector3(0, -1, 0).applyRotationQuaternion(bras);
@@ -232,7 +247,7 @@ export class Noe {
       const tenu = Quaternion.RotationQuaternionFromAxis(x.clone(), d.clone(), Vector3.Cross(x, d));
       const main = n(`hand${c}`);
       main.rotationQuaternion = Quaternion.Inverse(bras).multiply(tenu);
-      const paume = sh.position.add(new Vector3(0, -L1, 0).applyRotationQuaternion(q)).addInPlace(new Vector3(0, -L2, 0).applyRotationQuaternion(bras));
+      const paume = sh.position.add(new Vector3(0, -L1 * LONG_BRAS, 0).applyRotationQuaternion(q)).addInPlace(new Vector3(0, -L2 * LONG_BRAS, 0).applyRotationQuaternion(bras));
 
       const lame = n(`lame${c}`);
       // La prise de la lame est un peu au-dessus du centre du poing.
@@ -245,10 +260,10 @@ export class Noe {
           const dd = new Vector3(...ETUI_OFFICE.d).normalize();
           const t = new Vector3(...ETUI_OFFICE.t);
           t.subtractInPlace(dd.scale(Vector3.Dot(t, dd))).normalize();
-          lame.position.set(...ETUI_OFFICE.o);
+          lame.position.set(ETUI_OFFICE.o[0], ETUI_OFFICE.o[1] * LONG_BUSTE, ETUI_OFFICE.o[2]);
           lame.rotationQuaternion = Quaternion.RotationQuaternionFromAxis(t.clone(), dd.clone(), Vector3.Cross(t, dd));
         }
-        lame.scaling.setAll(range ? (ETUI_OFFICE.k ?? 1) : 1);
+        lame.scaling.setAll(range ? (ETUI_OFFICE.k ?? 1) / LAME_G : 1);
         // Index tendu vers les étuis, à la place du poing.
         const vise = new Vector3(-0.3, -0.25, -1).normalize();
         const haut = new Vector3(0, 1, 0);
