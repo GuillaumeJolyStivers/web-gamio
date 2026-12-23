@@ -15,6 +15,7 @@ import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { ABILITIES, type Abilities } from '../game/abilities';
 import { IRIS_ABILITIES } from '../game/iris';
 import { stageLabel } from '../game/waves';
+import { levelOf } from '../game/versions';
 import { computeStats, statLines } from '../game/stats';
 import { fmt } from '../game/economy';
 import { BARS, BUILD_NAME_MAX, pointsOf, progressOf, resolveBuild, snapshot, type Build } from '../game/profile';
@@ -391,7 +392,7 @@ export class Wardrobe {
   }
 
   private irisAbilitiesHtml(): string {
-    const reached = Math.max(this.hooks.save().bestStage + 1, this.hooks.save().stage);
+    const reached = Math.max(this.hooks.save().bestStage + 1, levelOf(this.hooks.save().stage));
     const ab = this.hooks.abilities;
     return [
       `<button type="button" class="w-toggle" data-auto="1" data-key="auto" aria-pressed="${ab.auto}">Lancement automatique (les deux héros) : <b>${ab.auto ? 'oui' : 'non'}</b></button>`,

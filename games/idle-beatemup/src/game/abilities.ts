@@ -23,7 +23,7 @@ export interface AbilityDef {
   cooldown: number;
   /** Durée de l'effet (s), 0 si immédiat. */
   duration: number;
-  /** Stage à atteindre pour débloquer (le record compte : le prestige ne reverrouille pas). */
+  /** Niveau à atteindre pour débloquer (le record compte : le prestige ne reverrouille pas). */
   unlockStage: number;
   lockLabel: string;
   desc: string;
@@ -172,7 +172,7 @@ export interface AbilityHost {
   enc: Combat;
   audio: Audio;
   scene: Scene;
-  /** Stage le plus loin atteint (record ou stage en cours). */
+  /** Niveau le plus loin atteint (record ou niveau en cours). */
   reached: () => number;
   /** Nom de la capacité en grand. */
   banner: (text: string) => void;

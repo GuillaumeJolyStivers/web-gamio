@@ -27,6 +27,7 @@ const TARGETS: Record<StepId, string> = {
   reactions: '.tab[data-tab="combo"]',
   irisCapacites: '#irisAbilities',
   tournee: '#starsBtn',
+  version: '#mapBtn',
 };
 
 export class GuideCard {

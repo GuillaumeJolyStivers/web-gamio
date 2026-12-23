@@ -6,7 +6,7 @@
 // libérées, on repart de zéro contre une toque d'or, dépensée dans un « secret de
 // maison » qui change la façon de jouer.
 
-import { REGIONS, REGION_LENGTH, firstStage, isRegionFree, regionOf, tourOf } from './waves';
+import { REGIONS, REGION_LENGTH, isRegionFree } from './waves';
 
 export type NodeId =
   | 'miseEnPlace' | 'fondDeSauce' | 'regles'
@@ -55,7 +55,7 @@ export const NODES: StarNode[] = [
   },
   {
     id: 'departRapide', name: 'Départ rapide', branch: 2, max: 10, cost: (l) => 2 + l,
-    show: (l) => `Réouverture au stage ${1 + 2 * l}`, desc: 'On saute l’échauffement. Les carottes, je les connais par cœur.',
+    show: (l) => `Réouverture au niveau ${1 + 2 * l}`, desc: 'On saute l’échauffement. Les carottes, je les connais par cœur.',
   },
   {
     id: 'gardeManger', name: 'Garde-manger', branch: 2, max: 10, cost: (l) => 1 + l, req: 'departRapide',
@@ -73,10 +73,10 @@ export type Tree = Partial<Record<NodeId, number>>;
 
 export const lvl = (t: Tree, id: NodeId) => t[id] ?? 0;
 
-/** Stage à atteindre pour gagner au moins une étoile. */
+/** Niveau à atteindre pour gagner au moins une étoile. */
 export const PRESTIGE_MIN_STAGE = 10;
 
-/** Étoiles gagnées en fermant le restaurant, selon le stage atteint pendant la partie. */
+/** Étoiles gagnées en fermant le restaurant, selon le niveau atteint pendant la partie. */
 export function starsFor(runBest: number): number {
   if (runBest < PRESTIGE_MIN_STAGE) return 0;
   return Math.floor(0.05 * (runBest - 5) ** 2.1);
@@ -134,23 +134,8 @@ export type RegionStatus = 'libre' | 'cours' | 'verrou';
 /** Une région s'ouvre quand la précédente est libérée (ou que la partie y est déjà). */
 export function regionStatus(won: readonly string[], runBest: number, region: number): RegionStatus {
   if (isRegionFree(region, won)) return 'libre';
-  if (region === 0 || isRegionFree(region - 1, won) || runBest >= firstStage(region)) return 'cours';
+  if (region === 0 || isRegionFree(region - 1, won) || runBest > region * REGION_LENGTH) return 'cours';
   return 'verrou';
-}
-
-/**
- * Stage où « Aller jouer » dépose Gaspard. La région où se trouve le front (`runBest`) :
- * on y retourne. Une région libérée : son premier stage, au tour le plus avancé atteint.
- * Sinon : le premier caïd pas encore vaincu.
- */
-export function travelStage(won: readonly string[], runBest: number, region: number): number {
-  if (regionOf(runBest).index === region) return runBest;
-  const last = tourOf(runBest);
-  const tour = firstStage(region, last) <= runBest ? last : Math.max(0, last - 1);
-  const first = firstStage(region, tour);
-  if (isRegionFree(region, won) || first > runBest) return first;
-  const next = regionCaids(region).findIndex((id) => !won.includes(id));
-  return first + Math.max(0, next);
 }
 
 // --- Grande Tournée ------------------------------------------------------------
@@ -206,7 +191,7 @@ export function ruleSlotsOf(tree: Tree, perks: readonly PerkId[]): number {
   return Math.min(3, lvl(tree, 'regles') + (perks.includes('consignes') ? 1 : 0));
 }
 
-/** Réouverture : « Départ rapide » ne saute jamais un bistrot pas encore libéré. */
+/** Réouverture (toujours en V1) : « Départ rapide » ne saute jamais un bistrot pas encore libéré. */
 export function restartStage(tree: Tree, won: readonly string[]): number {
   const s = effects(tree).startStage;
   return isRegionFree(0, won) ? s : Math.min(s, REGION_LENGTH);

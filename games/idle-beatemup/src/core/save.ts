@@ -2,13 +2,15 @@
 // Tout ce qui est relu (stockage ou texte importé) passe par `sanitizeSave` : types
 // vérifiés, valeurs bornées, identifiants connus, aucun balisage dans les textes.
 
+import { MAX_VERSION, STEPS, entryStage, fromLinear, openVersion, placeOf, stageAt, type Cleared } from '../game/versions';
+import { REGIONS, isRegionFree } from '../game/waves';
 import { UPGRADES, emptyLevels, type Levels } from '../game/economy';
 import { ALL_MOVES, DEFAULT_CHAIN, MAX_SLOTS, STARTING_MOVES, type AttackMove } from '../game/moves';
 import { FAMILY_SHEET, KILL_SHEETS, cleanMoves, ensureStarting, uniqueChain } from '../game/collection';
 import { convertLarder, emptyLarder, type Larder } from '../game/ingredients';
 import type { MasteryXp } from '../game/mastery';
 import { AFFIX_LABEL, KNIVES, RARITY, SLOTS, type Affix, type GearSlot, type Item } from '../game/gear';
-import { NODE_BY_ID, PERK_IDS, type NodeId, type PerkId, type Tree } from '../game/prestige';
+import { NODE_BY_ID, PERK_IDS, regionCaids, type NodeId, type PerkId, type Tree } from '../game/prestige';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { STEP_IDS, type GuideState } from '../game/guide';
 import {
@@ -34,10 +36,10 @@ export const SAVE_VERSION = 6;
 
 export interface SaveData {
   v: number;
-  /** Stage le plus avancé jamais atteint (le « meilleur score » d'un idle). */
+  /** Niveau le plus haut jamais battu (le « meilleur score » d'un idle). */
   bestStage: number;
   prestiges: number;
-  /** Stage en cours et mode d'avancée (farm si false). */
+  /** Stage en cours (un lieu, game/versions.ts) et mode d'avancée (farm si false). */
   stage: number;
   autoAdvance: boolean;
   coins: number;
@@ -59,7 +61,7 @@ export interface SaveData {
   items: Item[];
   equipped: Partial<Record<GearSlot, number>>;
   nextItemId: number;
-  /** Prestige : étoiles à dépenser, total gagné, carte du chef, meilleur stage de la partie. */
+  /** Prestige : étoiles à dépenser, total gagné, carte du chef, meilleur niveau de la partie. */
   stars: number;
   starsTotal: number;
   tree: Tree;
@@ -83,6 +85,8 @@ export interface SaveData {
   won: string[];
   grands: number;
   perks: PerkId[];
+  /** Stages libérés par restaurant et par version. La Fermeture les garde, la Grande Tournée les efface. */
+  cleared: Cleared;
   /** « Le commis » achète (interrupteur du panneau Améliorer). */
   commisOn: boolean;
   /** Horodatage de la dernière sauvegarde (ms), pour les gains hors ligne. */
@@ -95,7 +99,7 @@ export function defaultSave(): SaveData {
     totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN],
     slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true,
     speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false },
-    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, perks: [], commisOn: true, lastSeen: Date.now(),
+    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, perks: [], cleared: [], commisOn: true, lastSeen: Date.now(),
   };
 }
 
@@ -123,8 +127,10 @@ export class SaveError extends Error {}
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
-/** Stage maximal accepté : au-delà, les multiplicateurs de difficulté débordent. */
-const MAX_STAGE = 1500;
+/** Niveau maximal accepté : au-delà, les multiplicateurs de difficulté débordent. */
+const MAX_LEVEL = 1500;
+/** Numéro de stage maximal (dernière version). */
+const MAX_STAGE = stageAt(REGIONS.length - 1, MAX_VERSION, STEPS);
 
 /**
  * Reconstruit une sauvegarde sûre à partir de données quelconques, et migre les
@@ -186,10 +192,10 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   };
 
   const out = defaultSave();
-  out.bestStage = int(d.bestStage, 0, 'bestStage', 0, MAX_STAGE);
+  out.bestStage = int(d.bestStage, 0, 'bestStage', 0, MAX_LEVEL);
   out.prestiges = int(d.prestiges, 0, 'prestiges');
   out.stage = int(d.stage, 1, 'stage', 1, MAX_STAGE);
-  out.runBest = int(d.runBest, 1, 'runBest', 1, MAX_STAGE);
+  out.runBest = int(d.runBest, 1, 'runBest', 1, MAX_LEVEL);
   out.autoAdvance = bool(d.autoAdvance, true, 'autoAdvance');
   out.coins = num(d.coins, 0, 'coins');
   out.coinRate = num(d.coinRate, 0, 'coinRate');
@@ -236,7 +242,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     ids.add(id);
     out.items.push({
       id, slot, base: itemBase, rarity, color, affixes,
-      ilvl: int(it.ilvl, 1, 'items.ilvl', 1, MAX_STAGE),
+      ilvl: int(it.ilvl, 1, 'items.ilvl', 1, MAX_LEVEL),
       name: text(it.name, 'items.name'),
       desc: text(it.desc, 'items.desc'),
       isNew: bool(it.isNew, false, 'items.isNew'),
@@ -441,6 +447,19 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   out.perks = perks.slice(0, out.grands);
   out.commisOn = bool(d.commisOn, true, 'commisOn');
 
+  // --- Versions des restaurants ---------------------------------------------------
+  // La présence du champ suffit (pas le numéro de sauvegarde) : sans lui, c'est une
+  // partie d'avant les versions, dont `stage` compte des tours de 26 stages.
+  if (d.cleared === undefined) {
+    out.cleared = clearedFromOld(out);
+    if (out.stage > REGIONS.length * STEPS) {
+      // Avant la V2 (izakaya jamais libéré), tout se passait au bistrot : on y reste.
+      out.stage = isRegionFree(1, out.won) ? fromLinear(out.stage) : bistrotStage(out.stage);
+    }
+  } else out.cleared = sanitizeCleared(d.cleared, bad);
+  syncFreed(out);
+  out.stage = openStage(out.stage, out.cleared);
+
   // v1, v2, v3 → v4 : la partie en cours devient « Gaspard, build 1 », et rien de ce qui
   // est déjà débloqué n'est signalé comme nouveau.
   if (version < 4) {
@@ -458,6 +477,103 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     out.sheets = cleanMoves([...out.sheets, ...earned]);
   }
   return out;
+}
+
+/** Stages libérés relus : 0 à 13 par version, et une version ne s'entame qu'après la précédente. */
+function sanitizeCleared(value: unknown, bad: (what: string) => void): Cleared {
+  if (!Array.isArray(value) || value.length > REGIONS.length) {
+    bad('cleared');
+    if (!Array.isArray(value)) return [];
+  }
+  return (value as unknown[]).slice(0, REGIONS.length).map((row) => {
+    if (row === null) return []; // trou laissé par JSON.stringify
+    if (!Array.isArray(row) || row.length > MAX_VERSION) {
+      bad('cleared');
+      return [];
+    }
+    const out: number[] = [];
+    for (const n of row as unknown[]) {
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > STEPS || (n > 0 && out.length > 0 && out[out.length - 1] < STEPS)) {
+        bad('cleared');
+        break;
+      }
+      out.push(n);
+    }
+    return out;
+  });
+}
+
+/**
+ * Une V1 libérée se lit à deux endroits, qui doivent s'accorder : 13 stages dans `cleared`
+ * (la carte, les versions) et le boss de sa Passe dans `won` (la Grande Tournée, les looks).
+ * En cas de désaccord, la progression la plus avancée l'emporte.
+ */
+function syncFreed(save: SaveData): void {
+  for (const r of REGIONS) {
+    const i = r.index;
+    const boss = regionCaids(i)[STEPS - 1];
+    const won = save.won.includes(boss);
+    if (!won && (save.cleared[i]?.[0] ?? 0) < STEPS) continue;
+    if (!won) {
+      save.won.push(boss);
+      if (!save.caids.includes(boss)) save.caids.push(boss);
+    }
+    // Les régions d'avant gardent leur place dans le tableau (pas de trou).
+    for (let k = 0; k <= i; k++) save.cleared[k] ??= [];
+    save.cleared[i][0] = STEPS;
+  }
+}
+
+/** Même niveau qu'un ancien numéro de stage, mais au bistrot (versions successives). */
+const bistrotStage = (level: number): number =>
+  stageAt(0, Math.min(MAX_VERSION, Math.floor((level - 1) / STEPS) + 1), ((level - 1) % STEPS) + 1);
+
+/**
+ * Stages libérés d'une partie d'avant les versions, à partir des caïds vaincus, du stage
+ * en cours et du meilleur niveau de la partie (`stage` porte encore son ancien numéro).
+ */
+function clearedFromOld(save: SaveData): Cleared {
+  const c: Cleared = REGIONS.map(() => [0]);
+  const front = Math.max(save.stage, save.runBest);
+  for (const r of REGIONS) {
+    const i = r.index;
+    const beaten = regionCaids(i).map((id) => save.won.includes(id)).lastIndexOf(true) + 1;
+    // Étapes prouvées par la position : le stage en cours et le front, s'ils sont dans ce restaurant.
+    const at = [save.stage, front].filter((s) => s <= REGIONS.length * STEPS && placeOf(s).region === i).map((s) => placeOf(s).step - 1);
+    c[i][0] = isRegionFree(i, save.won) ? STEPS : Math.max(beaten, ...at);
+  }
+  // Au-delà de l'izakaya (stage 27 et plus) : tous les niveaux inférieurs au front sont battus.
+  if (front <= REGIONS.length * STEPS) {
+    if (front > STEPS) c[0][0] = STEPS;
+    return c;
+  }
+  const done = front - 1;
+  const world = isRegionFree(1, save.won);
+  const frontPlace = placeOf(world ? fromLinear(front) : bistrotStage(front));
+  for (const r of REGIONS) {
+    // Izakaya jamais libéré (partie d'avant la V2) : il reste à faire.
+    if (r.index > 0 && !world) continue;
+    const row: number[] = [];
+    for (let v = 1; v <= MAX_VERSION; v++) {
+      const below = (v - 1 + r.index) * STEPS;
+      if (done >= below + STEPS) row.push(STEPS);
+      else {
+        if (frontPlace.region === r.index && frontPlace.version === v) row.push(Math.max(0, done - below));
+        break;
+      }
+    }
+    c[r.index] = row.length ? row : [0];
+  }
+  c[0][0] = STEPS;
+  return c;
+}
+
+/** Un stage d'une version fermée (ou d'une région inconnue) revient à une entrée ouverte. */
+function openStage(stage: number, c: Cleared): number {
+  const p = placeOf(stage);
+  if (p.region < REGIONS.length && p.version <= openVersion(c, p.region)) return stage;
+  const region = p.region < REGIONS.length && openVersion(c, p.region) > 0 ? p.region : 0;
+  return entryStage(c, region, openVersion(c, region));
 }
 
 /** Retire du look, des attitudes et de la barre ce qui n'est pas (ou pas encore) débloqué. */
