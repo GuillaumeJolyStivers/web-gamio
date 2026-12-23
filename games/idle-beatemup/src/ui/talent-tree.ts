@@ -247,7 +247,7 @@ export class TalentTree {
       (e.line.previousElementSibling as SVGElement).setAttribute('class', `under ${cls}`);
     }
     const q = this.root.querySelector<HTMLElement>('.tt-points')!;
-    q.innerHTML = `<b>${points.free}</b> ${points.free > 1 ? 'points libres' : 'point libre'} <small>sur ${points.total} · ${esc(this.nextPoint())}</small>`;
+    q.innerHTML = `<b>${points.free}</b> ${points.free > 1 ? 'points' : 'point'}<span> libre${points.free > 1 ? 's' : ''}</span> <small>sur ${points.total} · ${esc(this.nextPoint())}</small>`;
     this.trees.forEach((b, i) => {
       const small = this.root.querySelector(`[data-tt-branch="${i}"] small`)!;
       small.textContent = pl(spentIn(b, ranks), 'pt');
@@ -565,7 +565,7 @@ export class TalentTree {
     const open = mine.filter((t) => !ranks.get(t.id) && talentState(t.id, this.data.taken, this.data.points.free, this.data.hero) === 'libre');
     const row = open.length ? Math.min(...open.map((t) => t.row)) : Math.max(0, ...mine.filter((t) => ranks.get(t.id)).map((t) => t.row));
     // Une rangée au-dessus reste visible ; tout en haut, le titre de la branche aussi.
-    this.y = row <= 2 ? 2 : h * 0.4 - (HEAD + row * RH + CY) * this.k;
+    this.y = row <= 2 && h >= 240 ? 2 : h * 0.45 - (HEAD + row * RH + CY) * this.k;
     this.move();
   }
 

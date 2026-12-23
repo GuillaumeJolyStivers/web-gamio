@@ -139,3 +139,17 @@ div.tt-sheet > .tt-learn small { display: block; font-weight: 400; }
 @container tt (min-width: 440px) and (max-height: 380px) {
   .tt-sheet { position: static; flex: 0 0 210px; max-height: none; box-shadow: none; }
 }
+
+/* Tiroir du téléphone (ui/tel-ecrans.css) : l'arbre prend toute la place sous les onglets, sans faire défiler le tiroir. */
+body.tel #wardrobe .w-panel:has(> .w-body.tt-host:not([hidden])) { display: flex; flex-direction: column; }
+body.tel #wardrobe .w-body.tt-host:not([hidden]) { display: flex; flex-direction: column; flex: 1 1 0; min-height: min(250px, calc(var(--d-height) - var(--d-tete))); overflow: hidden; padding: 2px 6px 6px; }
+body.tel .tt { min-height: 240px; }
+/* Très bas (tiroir à moitié ouvert) : points, recherche et boutons sur une seule ligne. */
+@container tt (max-height: 290px) {
+  .tt-head { flex-wrap: nowrap; }
+  .tt-points { flex: 0 0 auto; padding: 0 6px; }
+  .tt-points :is(span, small) { display: none; }
+  .tt-search { flex: 1 1 40px; width: 40px; padding: 0 5px; }
+  .tt-btn { padding: 0 6px; }
+  .tt-tab { min-height: 22px; }
+}
