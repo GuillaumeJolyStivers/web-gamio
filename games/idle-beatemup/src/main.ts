@@ -7,14 +7,14 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Stage } from './render/stage';
 import { Quality, QUALITY_MODES, type QualityMode } from './render/quality';
 import { Hero, type HeroAction } from './render/hero';
-import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, composeLook, unlocked } from './content/cosmetics';
+import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, CAIDS_REGION2, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
 import { BARS, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { Wardrobe } from './ui/wardrobe';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
 import { loadSave, writeSave } from './core/save';
-import { Guide, type GuideContext } from './game/guide';
+import { Guide, STEP_IDS, type GuideContext } from './game/guide';
 import { GuideCard } from './ui/guide';
 import { BossBar, HealthBar } from './ui/healthbar';
 import { PauseMenu } from './ui/pause';
@@ -23,23 +23,29 @@ import { canAfford } from './game/collection';
 import { Combat } from './game/combat';
 import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
 import { AbilityBar } from './ui/abilities';
-import { POSTES, stageLabel, WAVES_PER_STAGE } from './game/waves';
+import { REGIONS, regionOf, stageLabel, WAVES_PER_STAGE, type Family } from './game/waves';
 import { Fx } from './ui/fx';
 import { Shop } from './ui/shop';
 import { ComboEditor, type ComboHooks } from './ui/combos';
 import { GearPanel, type GearHooks } from './ui/gear';
 import { StarTree } from './ui/stars';
 import { LINES, pick } from './game/lines';
-import { NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, starsFor } from './game/prestige';
+import {
+  NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, regionBoss, regionCaids, regionStatus, restartStage, ruleSlotsOf, starsFor, travelStage, hasteOf,
+  worldFreed, type PerkId,
+} from './game/prestige';
+import { RegionScene, WorldMap, type SceneKind } from './ui/worldmap';
 import type { Rule } from './game/rules';
-import { INVENTORY_SIZE, RARITY, SLOTS, makeItem, rollDrop, sellValue, type GearSlot, type Item } from './game/gear';
-import { ALL_MOVES, MOVES, type AttackMove } from './game/moves';
-import { ING_COLOR, ING_NAME, ING_TYPES, rollIngredients } from './game/ingredients';
+import { INVENTORY_SIZE, RARITY, SLOTS, makeItem, rollDrop, sellValue, capItem, cappedLevel, type GearSlot, type Item } from './game/gear';
+import { ALL_MOVES, DEFAULT_CHAIN, MOVES, STARTING_MOVES, type AttackMove } from './game/moves';
+import { ING_COLOR, ING_NAME, ING_TYPES, emptyLarder, rollIngredients } from './game/ingredients';
 import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
-import { cook, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
-import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinMul, coinsFor, fmt, type UpgradeId } from './game/economy';
+import { cook, freeLesson, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
+import {
+  OFFLINE_CAP_S, OFFLINE_EFFICIENCY, UPGRADES, affordable, coinMul, coinsFor, emptyLevels, fmt, type UpgradeId,
+} from './game/economy';
 
-type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe';
+type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe' | 'map' | 'scene';
 
 /** Le héros pivote légèrement vers la caméra (lecture de trois quarts). */
 const HERO_YAW = -0.35;
@@ -114,8 +120,12 @@ if (params.has('absence')) {
   if (save.killRate <= 0) save.killRate = 0.5;
 }
 // --- Équipement : stats finales et apparence ---
+/** L'objet tel qu'il compte : bonus bridés au stage atteint après une Grande Tournée. */
+function capped(it: Item): Item {
+  return save.grands ? capItem(it, save.runBest) : it;
+}
 function wornItems(eq: Partial<Record<GearSlot, number>> = save.equipped): Item[] {
-  return SLOTS.map((sl) => save.items.find((i) => i.id === eq[sl])).filter((i): i is Item => !!i);
+  return SLOTS.map((sl) => save.items.find((i) => i.id === eq[sl])).filter((i): i is Item => !!i).map(capped);
 }
 
 // Créée avant le premier calcul des stats : son habillage vient de la sauvegarde.
@@ -123,7 +133,7 @@ const heroBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!
 let gearCoinMul = 1;
 function refreshStats(): void {
   // Même calcul que le détail affiché au Vestiaire (game/stats.ts).
-  const built = computeStats({ levels: save.levels, worn: wornItems(), tree: save.tree, cap: save.runBest });
+  const built = computeStats({ levels: save.levels, worn: wornItems(), tree: save.tree, cap: save.runBest, grands: save.grands });
   gearCoinMul = built.coins / coinMul(save.levels);
   const st = built.stats;
   // Debug : ?force=50 multiplie l'attaque et les PV de Gaspard.
@@ -131,7 +141,7 @@ function refreshStats(): void {
   st.atk *= force;
   st.maxHp = Math.round(st.maxHp * force);
   enc.setStats(st);
-  enc.setRules(save.rules.slice(0, effects(save.tree).ruleSlots).filter((r): r is Rule => !!r));
+  enc.setRules(save.rules.slice(0, ruleSlotsOf(save.tree, save.perks)).filter((r): r is Rule => !!r));
   const profile = save.heroes.gaspard;
   enc.setTalents(profile.talents);
   const action = (id: string) => COSMETIC_BY_ID[id].action!;
@@ -155,7 +165,8 @@ function gearDelta(it: Item): number {
   return powerWith({ ...save.equipped, [it.slot]: it.id }) / powerWith(save.equipped) - 1;
 }
 
-const itemPrice = (it: Item) => sellValue(it, (st) => coinsFor('sbire', st, save.levels));
+// Après une Tournée, un vieil objet ne se revend pas plus cher que le stage atteint.
+const itemPrice = (it: Item) => sellValue(save.grands ? { ...it, ilvl: cappedLevel(it.ilvl, save.runBest) } : it, (st) => coinsFor('sbire', st, save.levels));
 
 function sellItem(id: number): void {
   const it = save.items.find((i) => i.id === id);
@@ -193,7 +204,8 @@ function announceLevel(up: LevelUp): void {
 }
 
 function announceSheet(m: AttackMove): void {
-  toast(`Fiche-recette : ${MOVES[m].name}`);
+  // Un coup déjà cuisiné à l'arrivée de sa fiche est un cadeau du caïd.
+  toast(save.moves.includes(m) ? `Coup offert : ${MOVES[m].name}` : `Fiche-recette : ${MOVES[m].name}`);
   audio.loot(3);
   if (tab !== 'combo') comboBadge.hidden = false;
 }
@@ -223,7 +235,7 @@ const comboBadge = $('comboBadge');
 const comboHooks: ComboHooks = {
   get: () => ({
     chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins,
-    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery, crit: { crit: enc.stats.crit, critMul: enc.stats.critMul, talents: enc.talents, heavy: enc.stats.heavy, quick: enc.stats.quick },
+    rules: save.rules, ruleSlots: ruleSlotsOf(save.tree, save.perks), sheets: save.sheets, mastery: save.mastery, crit: { crit: enc.stats.crit, critMul: enc.stats.critMul, talents: enc.talents, heavy: enc.stats.heavy, quick: enc.stats.quick },
   }),
   setRule: (i, r) => {
     while (save.rules.length <= i) save.rules.push(null);
@@ -270,7 +282,7 @@ const gearBadge = $('gearBadge');
 const gearHooks: GearHooks = {
   locked: () => lockedItems(save),
   cap: () => save.runBest,
-  items: () => save.items,
+  items: () => save.items.map(capped),
   equipped: () => save.equipped,
   delta: gearDelta,
   price: itemPrice,
@@ -319,6 +331,11 @@ const gearPanel = new GearPanel($('gearPanel'), gearHooks);
 function gainItem(it: Item): void {
   rememberLooks(save, it); // le look reste acquis même si l'objet repart aussitôt
   save.items.push(it);
+  // « L'habilleur » (Grande Tournée) : ce qui est meilleur s'enfile tout seul.
+  if (save.perks.includes('habilleur') && gearDelta(it) > 0.001) {
+    save.equipped[it.slot] = it.id;
+    refreshStats();
+  }
   const worn = new Set(Object.values(save.equipped));
   const bag = save.items.filter((i) => !worn.has(i.id));
   if (bag.length > INVENTORY_SIZE) {
@@ -418,10 +435,16 @@ function ofGang(g: string): string {
   return g.replace(/^Les /, 'des ').replace(/^Le /, 'du ').replace(/^La /, 'de la ').replace(/^Tout /, 'de tout ');
 }
 
+/** Décor d'une famille : le poste, décalé selon la région. */
+function themeOf(f: Family): number {
+  return REGIONS[f.region].themeBase + f.poste;
+}
+
 enc.events = {
   onWave: (st, wave, family, boss) => {
-    hud.zone.textContent = POSTES[family.poste];
-    stage.setTheme(family.poste);
+    hud.zone.textContent = REGIONS[family.region].postes[family.poste];
+    stage.setTheme(themeOf(family));
+    audio.setRegion(family.region);
     hud.stage.textContent = `Stage ${stageLabel(st)} · ${family.name}`;
     hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : enc.retrying ? ' · farm, puis revanche' : ' · farm'}`;
     hud.bossName.textContent = boss ? `${boss.name} — caïd ${ofGang(family.gang)}` : '';
@@ -448,7 +471,8 @@ enc.events = {
     persist();
   },
   onKill: (def, st) => {
-    if (def.role === 'caid' && CAIDS_REGION1.includes(def.id) && !save.caids.includes(def.id)) save.caids.push(def.id);
+    if (def.role === 'caid' && (CAIDS_REGION1.includes(def.id) || CAIDS_REGION2.includes(def.id)) && !save.caids.includes(def.id)) save.caids.push(def.id);
+    if (def.role === 'caid') winCaid(def.id);
     const gain = coinsFor(def.role, st, save.levels) * gearCoinMul;
     const drop = rollDrop(def.role, st, save.nextItemId, effects(save.tree).itemChance);
     if (drop) {
@@ -469,6 +493,14 @@ enc.events = {
     for (const m of sheetsOnKill(save, def.role, def.family, save.totalKills)) {
       if (def.role === 'caid') enc.after(2.7, () => announceSheet(m));
       else announceSheet(m);
+    }
+    // Les caïds de l'izakaya sans fiche laissent une leçon de maîtrise gratuite.
+    const given = def.role === 'caid' ? freeLesson(save, def.family) : null;
+    if (given) {
+      enc.after(2.7, () => {
+        if (given.up) announceLevel(given.up);
+        else toast(`Leçon gratuite : ${MOVES[given.move].name}`);
+      });
     }
     const n = def.role === 'caid' ? 6 : def.role === 'costaud' ? 3 : 1;
     fx.coins(enc.lastKillPos, n, hud.purse, () => {
@@ -491,6 +523,7 @@ hud.advance.addEventListener('click', () => {
 function startRun(): void {
   save.runBest = Math.max(save.runBest, save.stage);
   syncStarsChip();
+  audio.setRegion(regionOf(save.stage).index);
   enc.startStage(save.stage);
   enc.setAutoAdvance(save.autoAdvance);
   // Debug : ?vague=10 démarre directement à la vague du caïd.
@@ -505,7 +538,7 @@ function updateHud(dt: number): void {
   const status = enc.hudState;
   heroBar.update(enc.heroHp, enc.stats.maxHp, dt);
   heroBar.setEffects(status);
-  bossBar.update(enc.boss ? enc.bossRatio : null, status.bossMarks, dt);
+  bossBar.update(enc.boss ? enc.bossRatio : null, status.bossMarks, dt, enc.boss?.shell, enc.boss?.shellMax);
   if (toastTimer > 0) {
     toastTimer -= dt;
     if (toastTimer <= 0) hud.toast.hidden = true;
@@ -526,6 +559,7 @@ const abilities = new Abilities({
   notify: (text) => toast(text),
 });
 enc.abilities = abilities;
+abilities.haste = hasteOf(save.perks);
 /** Déclenchement par le joueur (bouton, clavier ou manette). */
 function useAbility(id: AbilityId): void {
   if (state !== 'play' || gallery || !guide.unlocked('capacites')) return;
@@ -537,7 +571,7 @@ const input = new Input();
 
 // --- Prise en main progressive ---
 // Debug : ?guide=off affiche tout sans présentations.
-if (params.get('guide') === 'off') save.guide.off = true;
+if (params.get('guide') === 'off') Object.assign(save.guide, { off: true, seen: [...STEP_IDS] });
 const guide = new Guide(() => save.guide, syncGuide);
 const guideCard = new GuideCard($('guide'), guide, () => audio.blip(1.2));
 
@@ -551,6 +585,7 @@ function syncGuide(): void {
   hud.advance.hidden = !u('avancer');
   hud.speed.hidden = !u('vitesse');
   hud.starsBtn.hidden = !u('etoiles');
+  $('mapBtn').hidden = !u('avancer');
   $('wardrobeBtn').hidden = !u('vestiaire');
   comboPanel.classList.toggle('no-kitchen', !u('cuisine'));
   comboPanel.classList.toggle('no-mastery', !u('maitrise'));
@@ -572,7 +607,8 @@ function guideContext(): GuideContext {
     items: save.items.length,
     stars: save.stars,
     prestiges: save.prestiges,
-    ruleSlots: effects(save.tree).ruleSlots,
+    ruleSlots: ruleSlotsOf(save.tree, save.perks),
+    met: enc.met,
   };
 }
 
@@ -612,6 +648,7 @@ const qualityInfo = $('qualityInfo');
 function syncQuality(): void {
   resize();
   stage.setLowDetail(quality.low);
+  enc.setLowDetail(quality.low); // sabre et marée
   for (const b of qualityBox.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.q === quality.mode));
   const r = String(Math.round(quality.ratio * 100) / 100).replace('.', ',');
   qualityInfo.textContent = `Résolution ×${r}${quality.mode === 'auto' ? ', ajustée selon la fluidité' : ''}`;
@@ -638,7 +675,9 @@ function setState(next: State): void {
   ui.pause.hidden = next !== 'pause';
   ui.offline.hidden = next !== 'offline';
   ui.stars.hidden = next !== 'stars';
-  ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars' || next === 'wardrobe';
+  ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars' || next === 'wardrobe' || next === 'map' || next === 'scene';
+  if (next !== 'map') worldMap.close();
+  if (next !== 'scene') regionScene.close();
   document.body.classList.toggle('in-wardrobe', next === 'wardrobe');
   if (next !== 'wardrobe' && wardrobe.isOpen) {
     wardrobe.close();
@@ -660,6 +699,8 @@ function setState(next: State): void {
   } else if (next === 'stars') {
     renderStars();
     ui.starsClose.focus({ preventScroll: true });
+  } else if (next === 'map' || next === 'scene') {
+    persist(); // la carte et la scène se focalisent elles-mêmes à l'ouverture
   } else if (next === 'offline') {
     ui.offlineBtn.focus({ preventScroll: true });
   } else {
@@ -669,7 +710,10 @@ function setState(next: State): void {
 
 function refreshRecord(): void {
   ui.record.textContent =
-    save.bestStage > 0 ? `Record : stage ${save.bestStage}${save.prestiges ? ` · ${save.prestiges} réouverture(s)` : ''}` : '';
+    save.bestStage > 0
+      ? `Record : stage ${save.bestStage}${save.prestiges ? ` · ${save.prestiges} réouverture(s)` : ''}${save.grands ? ` · ${save.grands} Tournée(s)` : ''} · En salle : stage ${stageLabel(save.stage)}`
+      : '';
+  $('mapTitleBtn').hidden = save.bestStage <= 0;
 }
 
 function persist(): void {
@@ -705,7 +749,7 @@ function renderStars(): void {
   ui.starsHave.textContent = String(save.stars);
   ui.starsTotal.textContent = save.prestiges ? `· ${save.starsTotal} gagnées en ${save.prestiges} fermeture${save.prestiges > 1 ? 's' : ''}` : '';
   const gain = starsFor(save.runBest);
-  const restart = effects(save.tree).startStage;
+  const restart = restartStage(save.tree, save.won);
   prestigeArmed = false;
   ui.prestigeBtn.textContent = gain > 0 ? `Fermer le restaurant (+${gain} ★)` : 'Fermer le restaurant';
   ui.prestigeBtn.setAttribute('aria-disabled', String(gain <= 0));
@@ -724,7 +768,7 @@ function doPrestige(): void {
   save.prestiges++;
   save.coins = 0;
   save.levels = { affutage: 0, endurance: 0, cadence: 0, oeil: 0, recup: 0, pourboire: 0 };
-  save.stage = effects(save.tree).startStage;
+  save.stage = restartStage(save.tree, save.won);
   save.runBest = save.stage;
   save.autoAdvance = true;
   refreshStats();
@@ -784,7 +828,8 @@ function offerOffline(seconds: number, back: State): boolean {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   ui.offlineTime.textContent = `Absence : ${h ? `${h} h ` : ''}${m} min${seconds > cap ? ` (plafond ${tf.offlineCapH} h)` : ''} · rendement ${Math.round(eff * 100)} %`;
-  afterOffline = back;
+  // La carte et la scène ne se rouvrent pas derrière le récap : retour au service.
+  afterOffline = back === 'map' || back === 'scene' ? 'play' : back;
   save.totalKills += kills;
   setState('offline');
   return true;
@@ -948,6 +993,24 @@ input.on((a: Action) => {
     if (a === 'confirm') ui.offlineBtn.click();
     return;
   }
+  if (state === 'scene') {
+    if (a === 'confirm' || a === 'back' || a === 'pause') endScene();
+    return;
+  }
+  if (state === 'map') {
+    worldMap.stay();
+    const root = worldMap.focusRoot;
+    const el = document.activeElement;
+    if (a === 'pause' || a === 'back') {
+      if (!worldMap.back()) closeMap();
+    } else if (a === 'up' || a === 'left') moveFocus(root, -1);
+    else if (a === 'down' || a === 'right') moveFocus(root, 1);
+    else if (a === 'confirm') {
+      if (el instanceof HTMLButtonElement && root.contains(el)) el.click();
+      else moveFocus(root, 1);
+    }
+    return;
+  }
   if (a === 'pause') {
     if (state === 'play') setState('pause');
     else if (state === 'pause' || state === 'stars') setState('play');
@@ -1062,7 +1125,7 @@ let titleIdle = 0;
 function step(realDt: number): void {
   const dt = realDt * enc.timeScale;
   // Au Vestiaire, le service continue.
-  const playing = state === 'play' || state === 'wardrobe';
+  const playing = state === 'play' || state === 'wardrobe' || state === 'map' || state === 'scene';
   if (state !== 'pause') enc.update(dt, playing && !gallery, realDt);
   if (state === 'title') {
     // Écran titre : Gaspard attend, couteau sur l'épaule, et s'essuie la lame de temps en temps.
@@ -1080,11 +1143,13 @@ function step(realDt: number): void {
     if (!hero.busy) hero.play(debugAnim);
   }
   hero.update(state === 'pause' ? 0 : dt);
+  // Effets du sabre : après la pose de Gaspard, pour suivre sa lame.
+  enc.sabre.update(state === 'pause' ? 0 : dt);
 }
 
 function update(realDt: number): void {
   input.pollGamepads(realDt);
-  const playing = state === 'play' || state === 'wardrobe';
+  const playing = state === 'play' || state === 'wardrobe' || state === 'map' || state === 'scene';
   // ×2 : deux pas ordinaires plutôt qu'un pas doublé (impacts et collisions identiques).
   const speed = playing ? save.speed : 1;
   for (let i = 0; i < speed; i++) step(realDt);
@@ -1099,6 +1164,9 @@ function update(realDt: number): void {
     shopTimer -= realDt;
     if (shopTimer <= 0) {
       shopTimer = 0.25;
+      syncCommis();
+      commis();
+      syncMapBadge();
       shop.refresh();
       editor.refresh();
       if (tab === 'gear') gearPanel.refresh();
@@ -1111,6 +1179,7 @@ function update(realDt: number): void {
       persist();
     }
   }
+  worldUpdate(realDt);
   fx.update(state === 'pause' ? 0 : realDt, speed);
   if (playing) audio.setMusicIntensity(enc.boss ? 1 : 0);
   // Écran titre en paysage : le héros se décale à droite, à côté du titre.
@@ -1119,6 +1188,203 @@ function update(realDt: number): void {
   stage.update(realDt, gallery ? enc.heroX + 3.2 : enc.heroX + titleShift, false, panel);
 }
 
+// --- Carte du monde, passages de région et Grande Tournée ---
+/** Scène en attente (on laisse finir la mort du boss, ou fermer un menu). */
+let pendingScene: { kind: SceneKind; wait: number } | null = null;
+/** D'où la carte a été ouverte. */
+let mapFrom: State = 'play';
+
+/** Un caïd tombe : il compte pour la région, et peut la libérer. */
+function winCaid(id: string): void {
+  if (save.won.includes(id)) return;
+  const region = REGIONS.findIndex((_, i) => regionCaids(i).includes(id));
+  if (region < 0) return;
+  save.won.push(id);
+  if (id !== regionBoss(region)) return;
+  if (worldFreed(save.won)) pendingScene = { kind: 'monde', wait: 3.5 };
+  else if (region === 0) pendingScene = { kind: 'bistrot', wait: 3.5 };
+  syncMapBadge();
+  persist();
+}
+
+/** Pastille : une région ouverte dont aucun caïd n'est encore tombé. */
+function syncMapBadge(): void {
+  const fresh = REGIONS.some(
+    (r) => r.index > 0 && regionStatus(save.won, save.runBest, r.index) === 'cours' && !regionCaids(r.index).some((c) => save.won.includes(c)),
+  );
+  $('mapBadge').hidden = !(fresh && regionOf(save.stage).index === 0) && !worldFreed(save.won);
+}
+
+function openMap(auto = false): void {
+  if (state !== 'play' && state !== 'pause' && state !== 'title' && state !== 'scene') return;
+  mapFrom = state === 'scene' ? 'play' : state;
+  setState('map');
+  worldMap.open(auto);
+}
+
+function closeMap(): void {
+  if (state !== 'map') return;
+  audio.blip(0.8);
+  setState(mapFrom);
+  if (mapFrom === 'pause') $('mapPauseBtn').focus({ preventScroll: true });
+}
+
+/** « Aller jouer » : on reprend dans la région choisie ; le front (`runBest`) ne bouge pas. */
+function travel(region: number): void {
+  if (regionStatus(save.won, save.runBest, region) === 'verrou') return;
+  // Déjà dans cette région : on reprend là où on en est, sans recommencer le stage.
+  const here = regionOf(mapFrom === 'title' ? save.stage : enc.stage).index === region;
+  const target = here ? save.stage : travelStage(save.won, save.runBest, region);
+  pendingScene = null;
+  audio.blip(1.2);
+  audio.startMusic();
+  setState('play');
+  if (here && mapFrom !== 'title') return;
+  save.stage = target;
+  save.autoAdvance = true;
+  fx.clear();
+  if (!gallery) startRun();
+  syncAdvance();
+  syncMapBadge();
+  persist();
+  toast(`En route : stage ${stageLabel(target)}`);
+}
+
+/** Grande Tournée : tout repart, sauf ce que DESIGN.md promet de garder. */
+function doGrandTour(perk: PerkId | null): void {
+  if (!worldFreed(save.won)) return;
+  save.grands++;
+  if (perk && !save.perks.includes(perk)) save.perks.push(perk);
+  const has = (p: PerkId) => save.perks.includes(p);
+  // Les looks d'abord : ils survivent à l'inventaire.
+  for (const it of save.items) {
+    rememberLooks(save, it);
+    it.isNew = false;
+  }
+  for (const m of save.moves) if (!save.sheets.includes(m) && !STARTING_MOVES.includes(m)) save.sheets.push(m);
+  if (!has('memoire')) {
+    save.moves = [...STARTING_MOVES];
+    save.chain = [...DEFAULT_CHAIN];
+    save.slots = 3;
+    save.rules = save.rules.map((r) => (r && (r.act.kind !== 'move' || STARTING_MOVES.includes(r.act.move)) ? r : null));
+  }
+  // « Le casier » : le couteau porté, et lui seul.
+  const knife = has('casier') ? save.equipped.couteau : undefined;
+  save.items = save.items.filter((i) => i.id === knife);
+  save.equipped = knife === undefined ? {} : { couteau: knife };
+  save.won = [];
+  save.coins = 0;
+  save.levels = emptyLevels();
+  save.ingredients = emptyLarder();
+  save.stars = 0;
+  save.tree = {};
+  save.stage = 1;
+  save.runBest = 1;
+  save.autoAdvance = true;
+  save.coinRate = save.killRate = 0;
+  rateCoins = rateKills = rateTime = 0;
+  offlineGain = 0;
+  pendingScene = null;
+  enc.setChain(save.chain);
+  refreshStats();
+  abilities.haste = hasteOf(save.perks);
+  abilityBar.refresh();
+  audio.setRegion(0);
+  audio.startMusic();
+  fx.clear();
+  if (!gallery) startRun();
+  syncAdvance();
+  updateCoins();
+  syncStarsChip();
+  syncMapBadge();
+  editor.refresh(true);
+  gearPanel.refresh(true);
+  persist();
+  setState('play');
+  audio.prestige();
+  toast('Grande Tournée · +1 toque d’or');
+  enc.after(0.9, () => fx.say(pick(LINES[save.heroes.gaspard.tone].prestige), () => new Vector3(enc.heroX + 0.1, 2.45, enc.heroZ), 3.5));
+}
+
+const worldMap = new WorldMap({ save: () => save, travel, grandTour: doGrandTour, close: closeMap, blip: (p) => audio.blip(p) });
+
+function endScene(): void {
+  if (state !== 'scene') return;
+  audio.blip(1.1);
+  openMap(true); // la carte se refermera d'elle-même
+}
+const regionScene = new RegionScene(endScene);
+
+/** « Le commis » : achète l'amélioration la moins chère, sans vider la caisse (les emplacements se paient). */
+function commis(): void {
+  if (!save.perks.includes('commis') || !save.commisOn) return;
+  let best: { id: UpgradeId; price: number } | null = null;
+  for (const u of UPGRADES) {
+    const { n, price } = affordable(u.id, save.levels[u.id], save.coins * 0.25, 1);
+    if (n && (!best || price < best.price)) best = { id: u.id, price };
+  }
+  if (!best) return;
+  save.coins -= best.price;
+  save.levels[best.id]++;
+  refreshStats();
+  updateCoins();
+}
+
+// Interrupteur du commis, en tête du panneau Améliorer.
+const commisBtn = document.createElement('button');
+commisBtn.type = 'button';
+commisBtn.id = 'commisBtn';
+commisBtn.className = 'ibtn commis-btn';
+hud.shop.querySelector('.shop-list')!.prepend(commisBtn);
+function syncCommis(): void {
+  commisBtn.hidden = !save.perks.includes('commis');
+  commisBtn.textContent = save.commisOn ? 'Le commis : il achète' : 'Le commis : au repos';
+  commisBtn.setAttribute('aria-pressed', String(save.commisOn));
+}
+commisBtn.addEventListener('click', () => {
+  save.commisOn = !save.commisOn;
+  audio.blip(save.commisOn ? 1.3 : 0.8);
+  syncCommis();
+  persist();
+});
+
+function worldUpdate(dt: number): void {
+  if (state === 'map') worldMap.tick(dt);
+  if (state === 'scene' && regionScene.tick(dt)) endScene();
+  // La scène attend qu'on soit en jeu : jamais par-dessus un menu ouvert par le joueur.
+  if (!pendingScene || state !== 'play' || gallery) return;
+  pendingScene.wait -= dt;
+  if (pendingScene.wait > 0) return;
+  const { kind } = pendingScene;
+  pendingScene = null;
+  audio.stageClear();
+  setState('scene');
+  regionScene.show(kind);
+}
+
+$('mapBtn').addEventListener('click', () => {
+  audio.blip(1.2);
+  openMap();
+});
+$('mapPauseBtn').addEventListener('click', () => {
+  audio.blip(1.2);
+  openMap();
+});
+$('mapTitleBtn').addEventListener('click', () => {
+  audio.blip(1.2);
+  openMap();
+});
+// T : ouvre et referme la carte (la « tournée »).
+window.addEventListener('keydown', (e) => {
+  if ((e.key !== 't' && e.key !== 'T') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.type === 'text')) return;
+  if (state === 'map') closeMap();
+  else if (state === 'play' && !ui.hud.querySelector<HTMLElement>('#mapBtn')!.hidden) openMap();
+});
+syncMapBadge();
+// Debug : ?scene=bistrot|monde joue un passage (?carte ouvre la carte, plus bas).
+if (params.has('scene')) pendingScene = { kind: params.get('scene') === 'monde' ? 'monde' : 'bistrot', wait: 1 };
+
 syncMute();
 syncAdvance();
 syncSpeed();
@@ -1126,9 +1392,10 @@ syncGuide();
 updateCoins();
 syncStarsChip();
 // Debug : ?galerie aligne le bestiaire (?galerie&stage=N pour la famille du stage N).
-if (gallery) stage.setTheme(enc.gallery(save.stage).poste);
+if (gallery) stage.setTheme(themeOf(enc.gallery(save.stage)));
 setState('title');
 offerOffline((Date.now() - save.lastSeen) / 1000, 'title');
+if (params.has('carte')) openMap();
 stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : gallery ? 3.2 : 0), true);
 
 engine.runRenderLoop(() => {
@@ -1139,6 +1406,8 @@ engine.runRenderLoop(() => {
     wardrobe.frame(realDt, input.stick);
     return;
   }
+  // La carte et la scène couvrent l'écran : inutile de dessiner derrière.
+  if (state === 'map' || state === 'scene') return;
   scene.render();
   quality.sample(engine.getDeltaTime() / 1000);
 });

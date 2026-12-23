@@ -50,6 +50,7 @@ export function perkLabels(m: AttackMove): [string, string, string] {
 export function tuned(m: AttackMove, level: number): MoveDef {
   const d = { ...MOVES[m] };
   d.dmg *= 1 + DMG_PER_LEVEL * (level - 1);
+  if (d.finalDmg) d.finalDmg *= 1 + DMG_PER_LEVEL * (level - 1);
   if (level >= 3) {
     if (d.targets < 99) d.targets += 1;
     else d.reach *= 1.15;
@@ -60,7 +61,10 @@ export function tuned(m: AttackMove, level: number): MoveDef {
     else d.crit = (d.crit ?? 0) + 0.08;
   }
   if (level >= 10) {
-    if (MOVES[m].stun || d.ultimate) d.dmg *= 1.15;
+    if (MOVES[m].stun || d.ultimate) {
+      d.dmg *= 1.15;
+      if (d.finalDmg) d.finalDmg *= 1.15;
+    }
     else d.stun = 0.5;
   }
   return d;
@@ -70,7 +74,8 @@ export function tuned(m: AttackMove, level: number): MoveDef {
 export function lessonCost(m: AttackMove, level: number): Partial<Record<IngType, number>> {
   const needs = RECIPE_BY_MOVE[m]?.needs;
   const main = (needs && ING_TYPES.find((t) => t !== 'epice' && needs[t] === Math.max(...Object.values(needs)))) ?? 'legume';
-  return { epice: Math.ceil(level / 2), [main]: 15 * level };
+  // À l'échelle des prix des recettes (quelques dizaines d'ingrédients).
+  return { epice: Math.ceil(level / 3), [main]: 4 * level };
 }
 
 /** Une leçon apporte le quart du niveau en cours. */

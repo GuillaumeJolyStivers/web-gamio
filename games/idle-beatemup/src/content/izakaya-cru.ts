@@ -23,14 +23,14 @@ export const POISSONS = {
     id: 'sardine', name: 'Sardine', role: 'rapide', family: 'poissons', matter: MER,
     kind: 'bean', w: 0.4, h: 0.8, color: '#9ab4c8', top: '#4a6a90', acc: [],
     face: { brow: 'sournois', mouth: 'dents' }, limb: '#2a4a70',
-    skin: '#7a96b0', flesh: '#e8b8a8', juice: '#c8d8e8', hp: 2,
+    skin: '#7a96b0', flesh: '#d8907c', juice: '#c8d8e8', hp: 2,
     sculpt: po.sardine,
   }),
   tireur: mk({
     id: 'ikura', name: 'Ikura', role: 'tireur', family: 'poissons', matter: MER,
     kind: 'ball', w: 0.6, h: 0.6, color: '#f26418', top: '#ff8a28', face: { mouth: 'moue' },
     projectile: po.oeufLance,
-    limb: '#8a3008', skin: '#f0600e', flesh: '#ffb040', juice: '#ff8a20', hp: 2,
+    limb: '#8a3008', skin: '#f0600e', flesh: '#ff9420', juice: '#ff8a20', hp: 2,
     sculpt: po.ikura,
   }),
   costaud: mk({
@@ -63,7 +63,7 @@ export const COQUILLAGES = {
     ...mk({
     id: 'palourde', name: 'Palourde', role: 'sbire', family: 'coquillages', matter: MER,
     kind: 'ball', w: 0.6, h: 0.52, d: 0.56, color: '#f4ac98', top: '#ffd0bc', acc: [],
-    limb: '#5a4636', radius: 0.43, skin: '#a8927a', flesh: '#f0e0c8', juice: '#d8d0b8', hp: 3,
+    limb: '#5a4636', radius: 0.43, skin: '#a8927a', flesh: '#f4cc98', juice: '#d8d0b8', hp: 3,
     sculpt: co.palourde,
   }),
     lid: co.COUVERCLE_PALOURDE,

@@ -27,6 +27,8 @@ export interface Item {
   name: string;
   desc: string;
   isNew?: boolean;
+  /** Posé par `capItem` sur une copie bridée : le niveau qui compte. Jamais sauvegardé. */
+  bridled?: number;
 }
 
 export const SLOTS: GearSlot[] = ['couteau', 'bandana', 'tablier'];
@@ -201,6 +203,26 @@ export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: numbe
   return { id, slot, base, rarity, ilvl, affixes, color, name, desc: pick(DESCS[slot][rarity]), isNew: true };
 }
 
+// --- Bride du niveau d'objet ----------------------------------------------------
+// Même mécanisme que les statistiques fixes (`itemStats(it, cap)`) : `cap` est le stage atteint
+// dans le service en cours, et un objet compte au plus au niveau `cap + CAP_MARGIN`. Après une
+// Grande Tournée, les bonus en % sont bridés de la même façon (`capItem`).
+
+export const CAP_MARGIN = 2;
+
+export const cappedLevel = (ilvl: number, cap: number): number => Math.min(ilvl, cap + CAP_MARGIN);
+
+/** Croissance des bonus avec le niveau d'objet (voir `affixValue`). */
+const ilvlScale = (ilvl: number) => 1 + 0.07 * (ilvl - 1);
+
+/** Copie aux bonus bridés ; `ilvl` reste le vrai niveau, `bridled` celui qui compte. */
+export function capItem(it: Item, cap: number): Item {
+  const level = cappedLevel(it.ilvl, cap);
+  if (level >= it.ilvl) return it;
+  const k = ilvlScale(level) / ilvlScale(it.ilvl);
+  return { ...it, bridled: level, affixes: it.affixes.map((a) => ({ k: a.k, v: a.v * k })) };
+}
+
 // --- Statistiques -----------------------------------------------------------------
 // Valeurs fixes tirées du modèle, du niveau et de la rareté : rien n'est sauvegardé,
 // les objets déjà possédés en ont donc aussi. Elles s'ajoutent à la base et aux
@@ -273,7 +295,7 @@ export const profileOf = (it: Pick<Item, 'slot' | 'base'>): Profile => PROFILES[
  */
 export function itemStats(it: Pick<Item, 'slot' | 'base' | 'ilvl' | 'rarity'>, cap = Infinity): ItemStats {
   const p = profileOf(it);
-  const ref = reference(Math.min(it.ilvl, cap + CAP_MARGIN));
+  const ref = reference(cappedLevel(it.ilvl, cap));
   const q = QUALITY[it.rarity] ?? 1;
   const out: ItemStats = {};
   if (p.atk) out.atk = p.atk * q * ref.atk;
@@ -287,8 +309,6 @@ export function itemStats(it: Pick<Item, 'slot' | 'base' | 'ilvl' | 'rarity'>, c
   }
   return out;
 }
-
-export const CAP_MARGIN = 2;
 
 /** Part des dégâts arrêtée par l'armure face aux ennemis d'un stage. */
 export const armorReduction = (armor: number, stage: number): number => (armor > 0 ? armor / (armor + reference(stage).hp) : 0);
