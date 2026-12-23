@@ -170,6 +170,21 @@ const ICONS: Record<string, string> = {
   'repos:affutage': dude('M39 29l8 10-9 1', 'M25 29l-8 10 7 3', held(23, 42, 60, 34) + hand(37, 39) + hand(24, 42) + spark('M48 28l5-6M54 30l7-2M45 26l1-7')),
   'repos:baillement': dude('M39 29l12-8 3-15', 'M25 29l-8 9 6 4', hand(54, 6) + held(23, 42, 10, 56) + `<g font-size="13" font-weight="900" fill="${GOLD}" stroke="${INK}" stroke-width="3" paint-order="stroke"><text x="7" y="20">z</text><text x="1" y="10" font-size="10">z</text></g>`),
 
+  // --- La Cambuse ---
+  'coiffe:vigie': head(o('M13 28q-2-23 19-23t19 23q-19-10-38 0z', TINT) + l('M15 18q17-8 34 0M20 11q12-5 24 0', '#f0e4c8', 3) + o('M14 26L4 40l8-2 1 8 7-18z', TINT, 1.5)),
+  'coiffe:hibiscus': head(SHORT_HAIR + o('M13 21q19-8 38 0v8q-19-8-38 0z', TINT) + [[45, 14], [52, 18], [50, 26], [42, 26], [39, 18]].map(([x, y]) => c(x, y, 5.2, '#e0382c', 1.3)).join('') + c(46, 21, 3, GOLD, 1)),
+  'tenue:boucanier': torso(sleeves + o('M20 22l-8 8-3 34h17l1-30zM44 22l8 8 3 34H38l-1-30z', '#7a4a24', 1.8) + l('M27 40l10 6M37 40l-10 6M27 50l10 6M37 50l-10 6', INK, 1.6) + c(25, 46, 2.2, GOLD, 1) + c(39, 46, 2.2, GOLD, 1), TINT),
+  'tablier:voile': strap + apron('M14 17h36l7 45H7z') + l('M21 18l-5 43M43 18l5 43M10 42q22 6 44 0', '#8a7a58', 1.4) + o('M9 17h46v7H9z', '#c8a870', 1.5) + c(17, 28, 2.4, '#aab4bc', 1.2) + c(47, 28, 2.4, '#aab4bc', 1.2),
+  'tablier:farine': strap + apron('M14 17h36l5 43H9z') + l('M20 18l-3 41M44 18l3 41', '#3a6a9a', 3.5) + c(32, 40, 9, '#b84a32') + c(32, 40, 6, '#efe4c8', 0) + l('M32 44v-8M29 37l3 3 3-3', '#a87820', 1.8),
+  'arme:coco': knife(o('M23 27h16q6-14 18-12l-2 8 6 2q1 14-14 16H23z', STEEL), shade('M23 34h38q-3 7-14 7H23z')),
+  'arme:ecailler': knife(o('M23 29h28q8 0 11-6-1 14-11 16H23z', STEEL) + l('M27 29l3-4 3 4 3-4 3 4 3-4 3 4 3-4 3 4', INK, 1.6), c(52, 33, 2.4, INK)),
+  'accessoire:louche': o('M4 24q28 8 56 0v13q-28 8-56 0z', '#5a3418') + c(26, 33, 12, TINT, 2) + c(26, 33, 7, 'none', 1.4) + l('M36 30q16-4 17-13t-7-7', INK, 8) + l('M36 30q16-4 17-13t-7-7', '#d8a840', 4.5),
+  'accessoire:longuevue': `<g transform="rotate(-38 32 32)">${o('M6 24h22v16H6z', TINT)}${o('M28 27h17v11H28z', '#7a4a24')}${o('M45 29h13v7H45z', TINT)}${o('M3 22h7v20H3z', '#8a6420')}${l('M12 28h14', '#fff', 1.8)}</g>`,
+  'accessoire:grille': o('M10 10h44v46H10z', 'none', 6) + [19, 28, 37, 46].map((x) => l(`M${x} 11v44`, INK, 5.5) + l(`M${x} 11v44`, TINT, 2.6)).join('') + l('M11 33h42', INK, 6) + l('M11 33h42', TINT, 3) + l('M22 10q10-12 20 0', INK, 3),
+  'victoire:mat': dude('M39 29l12 1-10-14', 'M25 29l-9 6 0 8', limb('M15 62V8', '#b07c48', 3.5) + l('M15 8l-7-6M15 8l7-6M15 8V1', '#c8915a', 3.5) + hand(16, 43) + hand(39, 14), 'M28 44l-6 17M36 44l6 17', [33, 17]),
+  'provocation:lele': dude('M39 29l12 7 9 0', 'M25 29l-9 8 3 6', limb('M19 56V16', '#b07c48', 3.5) + l('M19 16l-7-6M19 16l7-6M19 16V7', '#c8915a', 3.5) + spark('M6 16q13 10 26 0') + hand(19, 43) + hand(59, 36)),
+  'repos:coco': dude('M39 29l10 6-9-10', 'M25 29l-8 10 3 8', c(41, 26, 8, '#5c9a30') + l('M39 20l-4-8-5-1', '#e0483a', 2.4) + o('M44 14q9-4 12 6l-13 1z', GOLD, 1.3) + hand(41, 33) + hand(20, 48)),
+
   // --- Tons ---
   'ton:las': bubble(f('M15 19h12v6H15zM37 19h12v6H37z', WHITE) + l('M15 19l12 3M49 19l-12 3', INK, 3.5) + c(21, 24, 2.2, INK) + c(43, 24, 2.2, INK) + l('M22 35h20', '#6e241a', 3)),
   'ton:sarcastique': bubble(l('M14 20q6-3 12 1M38 15q6-4 12 1', INK, 3.5) + c(21, 25, 2.2, INK) + c(43, 24, 2.2, INK) + l('M20 35q14 6 24-5', '#6e241a', 3)),

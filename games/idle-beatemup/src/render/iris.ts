@@ -51,6 +51,7 @@ import { Shadow } from './shadow';
 import { type Pose, lerpPose, sampleKeys, solveTwoBone } from './pose';
 import { Peau, Squelette, type Os } from './iris-squelette';
 import { IRIS_LOOK, type IrisLook, tailler } from './iris-wardrobe';
+import { AttitudeProps } from './attitude-props';
 import { GARDE, IRIS_ACTIONS, IRIS_POSES, REPOS, type IrisAction, type IrisK } from './iris-poses';
 import { BEC, ETUI } from './iris-equip';
 import { PAN_A, PAN_B } from './iris-corps';
@@ -122,6 +123,7 @@ export class Iris {
   walk = 0;
   private action: IrisAction | null = null;
   private actionT = 0;
+  private attitudeProps: AttitudeProps | null = null;
   private onHit: ((i: number) => void) | null = null;
   private onDone: (() => void) | null = null;
   private nextHit = 0;
@@ -363,6 +365,7 @@ export class Iris {
 
   update(dt: number): void {
     this.t += dt;
+    (this.attitudeProps ??= new AttitudeProps(this.scene)).update(this.action, this.actionT, { main: this.n.get('handL'), droite: this.n.get('handR') });
     this.updateBase(dt);
     if (this.action) {
       const def = IRIS_ACTIONS[this.action];

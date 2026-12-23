@@ -23,7 +23,8 @@ export type IrisK =
 export type IrisAction =
   | 'tirG' | 'tirD' | 'tirDouble' | 'recharge' | 'degaine' | 'rengaine' | 'emerveille' | 'hit' | 'ko' | 'releve'
   | 'victoireEclat' | 'victoireNote' | 'provocation' | 'arrivee' | 'ultime'
-  | 'reposGribouille' | 'reposFlacon' | 'reposObserve';
+  | 'reposGribouille' | 'reposFlacon' | 'reposObserve'
+  | 'victoireDrapeau' | 'provocMaracas' | 'reposPerroquet';
 
 /** Repos : elle gribouille dans son carnet. */
 export const REPOS: Pose<IrisK> = {
@@ -283,6 +284,50 @@ export const IRIS_ACTIONS: Record<IrisAction, IrisActionDef> = {
       // Elle regarde au travers, ravie.
       { t: 0.66, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.34, ry: 0.78, rz: -0.18, f1: 1, f1x: 0.37, f1y: 0.82, f1z: -0.17, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.14, headP: -0.14, headR: -0.14, sourcils: 1, bouche: 1, lean: -0.05 } },
       { t: 0.84, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.35, ry: 0.79, rz: -0.18, f1: 1, f1x: 0.38, f1y: 0.83, f1z: -0.17, lx: 0.02, ly: 0.14, lz: 0.3, headY: 0.14, headP: -0.16, headR: -0.16, sourcils: 1, bouche: 0, lean: -0.06 } },
+      { t: 1, ease: 'io', p: {} },
+    ],
+  },
+  // La Cambuse. Victoire : la louche brandie, un torchon monte comme un pavillon.
+  victoireDrapeau: {
+    dur: 2.4, from: 'rest', hold: true,
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.16, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.26, ry: 0.4, rz: -0.36, hipsY: 0.86, headP: 0.2, lean: 0.12 } },
+      { t: 0.34, ease: 'out', p: { carnet: 0, crayon: 0, rx: 0.3, ry: 0.62, rz: -0.44, hipsY: 0.95, lean: -0.08, headP: -0.16, headY: 0.2, lx: 0.3, ly: 0.56, lz: 0.2, hipL: 0.2, hipR: -0.2, bouche: 1, sourcils: 1 } },
+      // La main gauche hisse.
+      { t: 0.5, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.3, ry: 0.62, rz: -0.44, lx: 0.34, ly: 0.82, lz: -0.2, headP: -0.2, headY: -0.2 } },
+      { t: 0.62, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.3, ry: 0.62, rz: -0.44, lx: 0.33, ly: 0.6, lz: -0.22, headP: -0.24, headY: -0.2 } },
+      { t: 0.74, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.3, ry: 0.62, rz: -0.44, lx: 0.34, ly: 0.86, lz: -0.2, headP: -0.3, headY: -0.2 } },
+      // Salut.
+      { t: 1, ease: 'io', p: { carnet: 0, crayon: 0, rx: 0.3, ry: 0.64, rz: -0.44, lx: 0.2, ly: 1.02, lz: 0.16, hipsY: 0.93, side: 0.08, twist: -0.3, headY: 0.45, headP: -0.1, hipL: 0.16, hipR: -0.22, bouche: 1, sourcils: 0.6 } },
+    ],
+  },
+  // Deux fioles en maracas, puis elle lit l'étiquette, de près.
+  provocMaracas: {
+    dur: 2.2, from: 'rest',
+    keys: [
+      { t: 0, p: {} },
+      ...[0.1, 0.2, 0.3, 0.4, 0.5].map((t, i): Key<IrisK> => ({ t, ease: 'io', p: {
+        carnet: 0, crayon: 0, f1: 1, f2: 1, bouche: 1, sourcils: 0.8, hipsY: i % 2 ? 0.86 : 0.93, side: i % 2 ? 0.1 : -0.1,
+        rx: 0.3, ry: i % 2 ? 0.74 : 0.52, rz: -0.36, f1x: 0.33, f1y: i % 2 ? 0.78 : 0.56, f1z: -0.36,
+        lx: 0.3, ly: i % 2 ? 0.52 : 0.74, lz: 0.36, f2x: 0.33, f2y: i % 2 ? 0.56 : 0.78, f2z: 0.36,
+      } })),
+      { t: 0.66, ease: 'io', p: { carnet: 0, crayon: 0, f1: 1, f2: 1, rx: 0.34, ry: 0.72, rz: -0.14, f1x: 0.37, f1y: 0.76, f1z: -0.13, lx: 0.24, ly: 0.34, lz: 0.28, f2x: 0.27, f2y: 0.38, f2z: 0.28, headP: 0.08, headY: -0.12, lean: 0.1, sourcils: -0.4, bouche: 0 } },
+      { t: 0.86, ease: 'io', p: { carnet: 0, crayon: 0, f1: 1, f2: 1, rx: 0.33, ry: 0.73, rz: -0.12, f1x: 0.36, f1y: 0.77, f1z: -0.11, lx: 0.24, ly: 0.34, lz: 0.28, f2x: 0.27, f2y: 0.38, f2z: 0.28, headP: 0.12, headY: -0.14, lean: 0.14, sourcils: 1, bouche: 1 } },
+      { t: 1, ease: 'io', p: {} },
+    ],
+  },
+  // « Pipette. » Elle répète au perroquet perché sur sa main.
+  reposPerroquet: {
+    dur: 3.2, from: 'rest',
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.16, ease: 'io', p: { carnet: 0, crayon: 0, lx: 0.3, ly: 0.62, lz: 0.3, rx: 0.18, ry: 0.3, rz: -0.24, headY: -0.4, headP: 0.02 } },
+      { t: 0.3, ease: 'io', p: { carnet: 0, crayon: 0, lx: 0.3, ly: 0.64, lz: 0.3, rx: 0.34, ry: 0.68, rz: -0.02, headY: -0.45, bouche: 1, sourcils: 1, headR: 0.12 } },
+      { t: 0.42, ease: 'io', p: { carnet: 0, crayon: 0, lx: 0.3, ly: 0.63, lz: 0.3, rx: 0.3, ry: 0.6, rz: -0.04, headY: -0.45, bouche: 0, headR: -0.08 } },
+      { t: 0.54, ease: 'io', p: { carnet: 0, crayon: 0, lx: 0.3, ly: 0.64, lz: 0.3, rx: 0.34, ry: 0.68, rz: -0.02, headY: -0.45, bouche: 1, sourcils: 1, headR: 0.14 } },
+      { t: 0.7, ease: 'io', p: { carnet: 0, crayon: 0, lx: 0.3, ly: 0.63, lz: 0.3, rx: 0.2, ry: 0.32, rz: -0.22, headY: -0.4, headP: 0.04, bouche: 0 } },
+      { t: 0.84, ease: 'out', p: { carnet: 0, crayon: 0, lx: 0.3, ly: 0.66, lz: 0.3, rx: 0.2, ry: 0.5, rz: -0.3, headY: -0.3, headP: -0.14, bouche: 1, sourcils: 1.2, rootY: 0.08 } },
       { t: 1, ease: 'io', p: {} },
     ],
   },

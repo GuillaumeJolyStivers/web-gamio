@@ -3,6 +3,7 @@
 // ses lunettes de protection. Repère : base du cou à l'origine, visage vers +X,
 // côté droit -Z. Bouches et paupières sont sur des os à part (expressions).
 
+import { bandanaPont } from './iris-cambuse';
 import type { V3 } from './lowpoly';
 import { type RGB, type Surface, cloche, colonne, fois, lisse, melange, nappe, pastille, puissance, rgb, ruban, table, tube } from './hero-forme';
 import type { Patron } from './iris-squelette';
@@ -341,6 +342,8 @@ export function cheveux(s: Patron, id: string, poil: RGB, meche2: RGB): void {
 
 /** Verres ronds cerclés, sur le front (`front`) ou autour du cou (`cou`, torse). */
 export function lunettes(s: Patron, id: string, couleur: RGB, cou: boolean): void {
+  // « Bandana de pont » : il prend la place des lunettes (iris-cambuse.ts).
+  if (id === 'pont') return bandanaPont(s);
   const verre = rgb(id === 'soudeur' ? '#2d4a3a' : '#9fe3ee');
   const sangle = rgb('#2c2430');
   const rond = id === 'ronde' || id === 'soudeur' || id === 'visiere' || !id;

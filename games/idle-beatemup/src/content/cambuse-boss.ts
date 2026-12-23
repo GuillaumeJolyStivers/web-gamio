@@ -6,7 +6,7 @@
 // Les pièces mobiles (`rig`) disent la phase en cours : repos ; butin (le sabord s'ouvre,
 // la cale se vide) ; abordage (grappins à la vergue) ; canon (le canon sort, mèche allumée).
 
-import type { Shape } from '../render/lowpoly';
+import { Shape } from '../render/lowpoly';
 import { face } from './face';
 import type { EnemyDef, RigPiece } from './types';
 import {
@@ -384,6 +384,15 @@ function grappin(s: Shape): void {
   cordon(s, Array.from({ length: 8 }, (_, i): V3 => [0.02 + Math.cos(i * 0.785) * 0.07, -1.66, Math.sin(i * 0.785) * 0.07]), 0.025, rgb('#3a3e44'), 0.8, 10, 4, true);
 }
 
+/** Les deux grappins, écartés de part et d'autre du mât. */
+function grappins(s: Shape): void {
+  for (const c of [1, -1]) {
+    const un = new Shape();
+    grappin(un);
+    s.greffer(un, [0, 0, 1.5 * c]);
+  }
+}
+
 /** Le canon de fonte, bouche vers +X (tourné vers l'extérieur de la coque). */
 function canon(s: Shape): void {
   const fut = (x: number, r: number) => ({ x, r });
@@ -439,10 +448,6 @@ const RIG: RigPiece[] = [
       n.rotation.set(Math.sin(t * 1.3 * k) * 0.035 * k, Math.sin(t * 0.8) * 0.09, Math.sin(t * 1.9 * k) * 0.06 * k);
     },
   },
-  {
-    id: 'pavillon', at: [MAT_X - 0.075, 4.27, 0], build: pavillon,
-    anim: (n, t, etape) => n.rotation.set(0, Math.sin(t * (3 + etape)) * 0.28 - 0.5, 0),
-  },
   // Phase 1, le butin : le volet bascule, les pièces giclent.
   {
     id: 'volet', at: cote, build: volet,
@@ -472,15 +477,14 @@ const RIG: RigPiece[] = [
       n.scaling.setAll(u < 0.9 ? 1 : (1 - u) * 10);
     },
   },
-  // Phase 2, l'abordage : deux grappins se balancent sous la vergue.
-  ...[1, -1].map((c): RigPiece => ({
-    id: `grappin${c}`, at: [MAT_X, 3.92, 1.5 * c], build: grappin, depuis: 2,
+  // Phase 2, l'abordage : deux grappins se balancent sous la vergue (un seul maillage).
+  {
+    id: 'grappins', at: [MAT_X, 3.92, 0], build: grappins, depuis: 2,
     anim: (n, t, _etape, depuis) => {
-      const k = Math.min(1, depuis(2) * 2.5);
-      n.scaling.set(1, k, 1);
-      n.rotation.set(-c * (0.16 + Math.sin(t * 2.1 + c) * 0.2), 0, Math.sin(t * 1.6 + c * 2) * 0.22);
+      n.scaling.set(1, Math.min(1, depuis(2) * 2.5), 1);
+      n.rotation.set(Math.sin(t * 2.1) * 0.13, 0, Math.sin(t * 1.6) * 0.16);
     },
-  })),
+  },
   // Phase 3, le canon : il sort, tressaute, la mèche crépite.
   {
     id: 'canon', at: bord, build: canon, depuis: 3,
@@ -502,8 +506,7 @@ const RIG: RigPiece[] = [
       n.scaling.setAll(0.85 + Math.abs(Math.sin(t * 23)) * 0.55);
     },
   },
-  vapeurRig(-0.2, 0.72, 0.1),
-  vapeurRig(0.75, -0.6, 0.55),
+  vapeurRig(-0.15, 0.7, 0.1),
 ];
 
 /** Manche et louche-ancre tenus dans le poing droit (repère du gant, ramené à l'échelle). */
@@ -537,6 +540,11 @@ export const COMMODORE: EnemyDef = {
     corps(s);
     mat(s);
     vivaneau(s);
+    // La flamme au sommet du mât, un peu de biais.
+    const flamme = new Shape();
+    pavillon(flamme);
+    flamme.turn(-0.5);
+    s.greffer(flamme, [MAT_X - 0.075, 4.27, 0]);
   },
   fistDeco: loucheAncre,
   projectile: (s) => {
@@ -546,5 +554,5 @@ export const COMMODORE: EnemyDef = {
   },
   rig: RIG,
   skin: '#c2502e', flesh: '#f8d0b0', juice: '#e8702a', sliceD: 1.0, stain: 16,
-  hp: 20, speed: 0.8, reach: 1.5, cooldown: 2.5, radius: 1.3, scale: 0.8,
+  hp: 30, speed: 0.8, reach: 1.5, cooldown: 2.5, radius: 1.3, scale: 0.8,
 };

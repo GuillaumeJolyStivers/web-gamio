@@ -36,6 +36,7 @@ const OUTFITS: Record<string, Outfit> = {
   impermeable: { color: '#e0b01f', pants: '#354242', shoes: '#2b4535', sleeves: 'longues', boots: true, tails: 'long' },
   happi: { color: '#26417a', pants: '#272d3c', shoes: '#33261a', sleeves: 'larges' },
   parrain: { color: '#532f5c', pants: '#2e2736', shoes: '#452b1a', sleeves: 'longues', tails: 'long' },
+  boucanier: { color: '#d8c8a8', pants: '#3f3a2c', shoes: '#4a2c18', sleeves: 'longues', boots: true },
   etoilee: { color: '#efebe2', pants: '#262937', shoes: '#1d1d21', sleeves: 'longues' },
 };
 
@@ -176,6 +177,23 @@ function jacket(s: Shape, o: ReturnType<typeof outfit>): void {
       for (const [z, y] of [[-0.14, 0.77], [-0.105, 0.715], [-0.055, 0.675], [0, 0.66], [0.055, 0.675], [0.105, 0.715], [0.14, 0.77]]) pastille(s, devant, z, y, 0.026, 0.026, 0.022, rgb('#f0c648'), { seg: 7, bombe: 0.016, lustre: 0.9 });
       break;
     }
+    case 'boucanier': {
+      // Gilet de cuir fumé, ouvert sur une chemise écrue ; lacet et boutons de laiton.
+      col(s, fois(tissu, 0.9), 0.93, 34, 0.008);
+      const cuir = rgb('#74421f');
+      const n = 20, hs = [0.17, 0.3, 0.45, 0.6, 0.72, 0.82, 0.86];
+      nappe(s, n, hs.length, (i, j) => {
+        const ouvert = (16 + 20 * lisse(0.45, 0.86, hs[j])) * RAD;
+        return buste(ouvert + ((Math.PI * 2 - 2 * ouvert) * i) / (n - 1), hs[j], 0.014);
+      }, (p, i, j) => fois(cuir, (i < 2 || i > n - 3 ? 0.68 : 1) * (0.86 + 0.08 * (j % 2) + 0.2 * lisse(0.45, 0.75, p[1]) * lisse(-0.02, 0.1, p[0]))), { lustre: 0.4, dedans: (p) => [0, p[1], 0] });
+      for (const y of [0.56, 0.44, 0.32]) {
+        galon(s, [[-0.048, y], [0.048, y - 0.07]], 0.012, rgb('#2a1a0c'), 0.016);
+        galon(s, [[0.048, y], [-0.048, y - 0.07]], 0.012, rgb('#2a1a0c'), 0.016);
+        for (const z of [-0.058, 0.058]) bouton(s, z, y - 0.01, '#d8a840', 0.015, 0.85);
+      }
+      tour(s, 0.19, 0.055, 0.024, '#3a2210');
+      break;
+    }
     case 'etoilee':
       croise();
       croisure(s, o, rgb('#d9b048'), '#d9b048', 0.92);
@@ -201,7 +219,7 @@ function etoffeRayure(color: string, seg: number, y: number): (p: V3, i: number)
 }
 
 /** Bas du tablier de chaque modèle (y du torse) ; absent = pas de tablier. */
-const LONGUEUR: Record<string, number> = { toile: -0.34, cuir: -0.32, boucher: -0.45, bavette: -0.36, maekake: -0.3 };
+const LONGUEUR: Record<string, number> = { voile: -0.44, farine: -0.33, toile: -0.34, cuir: -0.32, boucher: -0.45, bavette: -0.36, maekake: -0.3 };
 
 /** Partie du tablier portée par le torse : la taille, la ceinture et la bavette. */
 function apron(s: Shape, id: string, color: string): void {
@@ -270,6 +288,25 @@ function apron(s: Shape, id: string, color: string): void {
       // Marque de la maison : trois vapeurs.
       for (const z of [-0.035, 0, 0.035]) galon(s, [[z - 0.008, 0.095 - Math.abs(z) * 0.5], [z + 0.008, 0.05], [z - 0.006, 0.0 + Math.abs(z) * 0.4]], 0.016, rgb('#b8322a'), 0.042);
       break;
+    case 'voile':
+      // Toile à voile : grosses coutures, ceinture de cordage, oeillets.
+      taille();
+      noeud('#c8a870');
+      ceinture('#c8a870', 0.04);
+      tour(s, 0.155, 0.014, 0.03, '#8a6a40');
+      for (const z of [-0.075, 0.075]) galon(s, [[z, 0.15], [z * 1.15, -0.05]], 0.009, rgb('#8a7a58'), 0.038);
+      for (const z of [-0.12, 0.12]) pastille(s, devant, z, 0.125, 0.016, 0.016, 0.042, rgb('#8c949c'), { seg: 8, bombe: 0.006, lustre: 0.85 });
+      break;
+    case 'farine':
+      // Sac de farine : lien de chanvre et marque imprimée.
+      taille();
+      noeud('#a8884c');
+      ceinture('#a8884c', 0.028);
+      for (const z of [-0.09, 0.09]) galon(s, [[z, 0.15], [z * 1.1, -0.06]], 0.022, rgb('#3a6a9a'), 0.038);
+      pastille(s, devant, 0, 0.07, 0.058, 0.058, 0.036, rgb('#b84a32'), { seg: 16 });
+      pastille(s, devant, 0, 0.07, 0.04, 0.04, 0.04, rgb('#efe4c8'), { seg: 16 });
+      for (const k of [-1, 0, 1]) galon(s, [[0.006 * k, 0.04], [0.024 * k, 0.098]], 0.01, rgb('#a87820'), 0.046);
+      break;
     default: // toile
       taille();
       noeud(color);
@@ -334,6 +371,39 @@ function accessory(s: Shape, id: string, color: string | undefined): void {
       galon(s, [[0.115, 0.76], [0.15, 0.66]], 0.034, rgb('#c8321f'), 0.015);
       pastille(s, devant, 0.152, 0.615, 0.055, 0.055, 0.019, rgb(or), { seg: 14, bombe: 0.012, lustre: 0.9 });
       pastille(s, devant, 0.152, 0.615, 0.026, 0.026, 0.033, fois(rgb(or), 0.72), { seg: 5, bombe: 0.004, lustre: 0.9 });
+      break;
+    }
+    case 'louche': {
+      // La boucle en louche : ceinture de cuir, cuilleron de laiton et manche recourbé.
+      tour(s, 0.17, 0.05, 0.03, '#4a2c18');
+      const or = rgb(color ?? '#d8a840');
+      pastille(s, devant, -0.025, 0.165, 0.05, 0.05, 0.05, fois(or, 0.8), { seg: 14, bombe: 0.02, lustre: 0.9 });
+      pastille(s, devant, -0.025, 0.165, 0.03, 0.03, 0.071, fois(or, 1.15), { seg: 12, bombe: 0.006, lustre: 0.92 });
+      tube(s, [devant(0.02, 0.17, 0.062), devant(0.1, 0.19, 0.068), devant(0.13, 0.23, 0.06), devant(0.11, 0.255, 0.052)], () => [0.014, 0.01], 8, 5, or, { lustre: 0.9 });
+      break;
+    }
+    case 'longuevue': {
+      // Trois tubes de laiton coulissants, pendus à la hanche droite.
+      const or = rgb(color ?? '#c89a3a');
+      tour(s, 0.17, 0.035, 0.03, '#4a2c18');
+      tube(s, [[0.06, 0.17, -0.205], [0.085, 0.09, -0.245]], () => [0.012, 0.012], 2, 5, rgb('#3a2414'));
+      tube(s, [[0.07, 0.14, -0.26], [0.13, 0.04, -0.28]], () => [0.038, 0.038], 2, 9, or, { lustre: 0.9 });
+      tube(s, [[0.13, 0.04, -0.28], [0.18, -0.045, -0.296]], () => [0.031, 0.031], 2, 9, rgb('#5a3418'), { lustre: 0.45 });
+      tube(s, [[0.18, -0.045, -0.296], [0.215, -0.105, -0.307]], () => [0.025, 0.025], 2, 9, or, { lustre: 0.9 });
+      tube(s, [[0.055, 0.166, -0.255], [0.074, 0.134, -0.261]], () => [0.045, 0.045], 1, 9, fois(or, 0.7), { lustre: 0.9 });
+      break;
+    }
+    case 'grille': {
+      // La grille à boucaner, en bandoulière dans le dos.
+      const fer = rgb(color ?? '#3a3e44');
+      const P = (z: number, y: number): V3 => [dos(Math.max(-0.14, Math.min(0.14, z)), y, 0)[0] - 0.085 - 0.02 * (1 - (z / 0.2) ** 2), y, z];
+      for (let k = 0; k <= 4; k++) {
+        const z = -0.19 + k * 0.095;
+        tube(s, [P(z, 0.32), P(z, 0.6), P(z, 0.9)], () => [0.011, 0.011], 6, 5, fer, { lustre: 0.8 });
+      }
+      for (const y of [0.32, 0.61, 0.9]) tube(s, [-0.2, -0.1, 0, 0.1, 0.2].map((z) => P(z, y)), () => [0.017, 0.017], 8, 5, fer, { lustre: 0.8 });
+      tube(s, [P(0, 0.9), [-0.14, 1.0, 0], P(0, 0.9)], () => [0.011, 0.011], 4, 5, fer, { lustre: 0.8 });
+      for (const c of [-1, 1]) galon(s, [[0.16 * c, 0.82], [0.1 * c, 0.55], [-0.02 * c, 0.3]], 0.03, rgb('#4a2c18'), c > 0 ? 0.03 : 0.033, 0.4);
       break;
     }
     // lunettes, cure-dent, crayon : sur la tête (wardrobe-tete.ts). « aucun » : rien.

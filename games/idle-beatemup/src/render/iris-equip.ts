@@ -3,6 +3,7 @@
 // cartouchière de flacons souples, le carnet et le crayon, les flacons qu'elle jongle.
 // Repère d'un pistolet : origine dans la paume, canon vers +X, réservoir au-dessus.
 
+import { cordesGabiere, noixPression } from './iris-cambuse';
 import type { V3 } from './lowpoly';
 import { type RGB, fois, melange, nappe, pastille, rgb, ruban, table, tube } from './hero-forme';
 import type { Patron } from './iris-squelette';
@@ -81,6 +82,8 @@ function pistolet(s: Patron, verre: Patron, look: IrisLook, side: 1 | -1): void 
     fut(s, [[-0.075, 0], [-0.07, 0.038], [-0.045, 0.062], [0.005, 0.068]], Y, metal, 0.84);
     cercle(0.114, 0.064);
     tube(s, [[0.12, Y + 0.06, 0], [0.04, Y + 0.098, 0], [-0.055, Y + 0.09, 0]], () => [0.012, 0.016], 5, 4, rgb('#bbe032'), { plat: [0, 0, 1], lustre: 0.7 });
+  } else if (id === 'coco') {
+    noixPression(s, Y, metal);
   } else if (id === 'poche') {
     // Poche à douille : toile roulée vers l'arrière, pleine et torsadée.
     s.vivant = 'sauce';
@@ -143,9 +146,10 @@ function flacon(s: Patron, base: V3, haut: V3, r: number): void {
 }
 
 /** Sangle en bandoulière et ses quatre flacons sur la poitrine. */
-function cartouchiere(s: Patron): void {
+function cartouchiere(s: Patron, corde = false): void {
   s.sur('torso');
-  const cuir = rgb('#6b4330');
+  // Gabière : la sangle est un cordage.
+  const cuir = rgb(corde ? '#c8a870' : '#6b4330');
   const long = (s2: typeof devant, pts: [number, number][]) => ruban(s, s2, pts, () => 0.044, 0.036, fois(cuir, 0.95), { pas: 7, lustre: 0.4 });
   long(devant, [[0.17, 0.66], [0.08, 0.5], [-0.03, 0.34], [-0.125, 0.17]]);
   long(dos, [[0.17, 0.66], [0.06, 0.46], [-0.125, 0.17]]);
@@ -189,7 +193,8 @@ function carnetEtCrayon(s: Patron): void {
 export function materiel(s: Patron, verre: Patron, look: IrisLook): void {
   for (const c of [1, -1] as const) pistolet(s, verre, look, c);
   etuis(s);
-  cartouchiere(s);
+  cartouchiere(s, look.manteau === 'gabiere');
+  if (look.manteau === 'gabiere') cordesGabiere(s);
   carnetEtCrayon(s);
   for (const os of ['flacon1', 'flacon2'] as const) {
     s.sur(os);

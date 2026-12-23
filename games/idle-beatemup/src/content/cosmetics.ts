@@ -24,7 +24,7 @@ export type Condition =
   /** Avoir trouvé un objet de ce type (base, couleur ou rareté minimale). */
   | { type: 'objet'; slot?: GearSlot; base?: number; color?: string; rarity?: number }
   | { type: 'caid'; id: string }
-  | { type: 'region'; region: 1 | 2 }
+  | { type: 'region'; region: 1 | 2 | 3 }
   | { type: 'fermetures'; n: number }
   | { type: 'ko'; n: number };
 
@@ -91,7 +91,19 @@ export const CAIDS_REGION2 = [
   'marquis-matsutake', 'dame-kinchaku', 'duc-croustillant', 'pere-binchotan', 'maman-kamameshi', 'dame-daifuku', 'bol-sans-fond',
 ];
 
+/** Région 3, la Cambuse : caïd du stage 27 + i (ordre de content/cambuse.ts). */
+export const CAIDS_REGION3 = [
+  'grand-dessale', 'vivaneau', 'grand-pere-lambi', 'madame-langouste', 'barbe-manioc', 'commandant-plantain',
+  'sire-giraumon', 'quartier-maitre-coco', 'bondamanjak', 'boucan-fume', 'gros-bokit', 'veuve-tourment', 'commodore',
+];
+
+/** Le boss qui libère chaque région, et le nom de la région. */
+export const REGION_WON = { 1: ['pot-au-feu', 'le bistrot'], 2: ['bol-sans-fond', 'l’izakaya'], 3: ['commodore', 'la Cambuse'] } as const;
+
 export const CAID_NAMES: Record<string, string> = {
+  'grand-dessale': 'le Grand Dessalé', vivaneau: 'Vivaneau Rouge-Gueule', 'grand-pere-lambi': 'Grand-Père Lambi', 'madame-langouste': 'Madame la Langouste',
+  'barbe-manioc': 'Barbe-Manioc', 'commandant-plantain': 'le Commandant Plantain', 'sire-giraumon': 'Sire Giraumon', 'quartier-maitre-coco': 'le Quartier-Maître Coco',
+  bondamanjak: 'Sieur Bondamanjak', 'boucan-fume': 'Boucan le Fumé', 'gros-bokit': 'le Gros Bokit', 'veuve-tourment': 'la Veuve Tourment d’Amour', commodore: 'le Commodore Court-Bouillon',
   'big-ruta': 'Big Ruta', 'don-flageolet': 'Don Flageolet', 'coeur-de-boeuf': 'la Cœur-de-Bœuf', 'tonton-oignon': 'Tonton Oignon',
   'baron-entrecote': 'le Baron Entrecôte', 'la-couronne': 'la Couronne', 'madame-magret': 'Madame Magret', 'vieux-sec': 'le Vieux Sec',
   'saint-honore': 'le Saint-Honoré', 'mamie-clafoutis': 'Mamie Clafoutis', 'lady-charlotte': 'Lady Charlotte', opera: 'l’Opéra',
@@ -121,6 +133,8 @@ const COIFFES = rows('coiffe', [
   ['paille', 'Chapeau de paille', 'Les vacances que je n’ai pas prises.', caid('coeur-de-boeuf'), '#d9b35e'],
   ['serretete', 'Serre-tête à radis', 'On me l’a offert. Je le porte sous la contrainte.', ko(5000), '#3f7a2b'],
   ['hachimaki', 'Hachimaki', 'Un bandeau blanc pour les grands efforts. Ou les petits.', caid('maitre-pelote'), '#f4f1e8'],
+  ['vigie', 'Foulard de vigie', 'Retient la sueur. Pas les mauvaises nouvelles.', caid('vivaneau'), '#2a6f8f'],
+  ['hibiscus', 'Bandeau d’hibiscus', 'La fleur est fausse. Ma bonne humeur aussi.', caid('madame-langouste'), '#3f7a35'],
 ]);
 
 const TENUES = rows('tenue', [
@@ -132,6 +146,7 @@ const TENUES = rows('tenue', [
   ['impermeable', 'Ciré de poissonnier', 'Étanche au jus. Pas aux remarques.', caid('capitaine-daurade'), '#e3b31f'],
   ['happi', 'Veste de taverne', 'Un bol dans le dos. Je fais de la publicité gratuite.', { type: 'region', region: 2 }, '#233a6b'],
   ['parrain', 'Manteau de parrain', 'Du faux poil. Big Ruta, lui, y croyait.', caid('big-ruta'), '#4a2a52'],
+  ['boucanier', 'Gilet fumé', 'Cuir passé à la fumée. Il embaume le jambon.', caid('boucan-fume'), '#6a3c22'],
   ['etoilee', 'Veste étoilée', 'Trois étoiles brodées par mes soins. Le guide n’est pas au courant.', ferm(1), '#f7f4ec'],
 ]);
 
@@ -142,6 +157,8 @@ const TABLIERS = rows('tablier', [
   ['boucher', 'Tablier de boucher', 'Long et rayé. Les jambons me saluent.', obj('tablier', 2)],
   ['bavette', 'Tablier à bavette', 'Pas le morceau. Le plastron.', obj('tablier', 3)],
   ['maekake', 'Tablier japonais', 'Court et solide. Comme le service du midi.', caid('pere-binchotan')],
+  ['voile', 'Tablier en toile à voile', 'Cousu dans une grand-voile. Il claque quand je soupire.', { type: 'region', region: 3 }],
+  ['farine', 'Tablier en sac de farine', 'Rescapé du tonneau, comme le personnel.', caid('gros-bokit')],
 ]);
 
 const ARMES = rows('arme', [
@@ -155,6 +172,8 @@ const ARMES = rows('arme', [
   ['cimeterre', 'Cimeterre de boucher', 'Courbé comme mon dos à la fermeture.', caid('baron-entrecote')],
   ['deba', 'Deba', 'Épais. Têtu. On s’entend bien.', caid('maitre-poulpe')],
   ['yanagiba', 'Yanagiba', 'Long et fin, pour des tranches qu’on lit à travers.', caid('bol-sans-fond')],
+  ['coco', 'Coutelas à coco', 'Pour ouvrir les noix. Et les conversations.', caid('quartier-maitre-coco')],
+  ['ecailler', 'Couteau à écailler du cambusier', 'Il a écaillé mille poissons. Aucun n’a porté plainte.', caid('grand-dessale')],
 ]);
 
 const COIFFURES = rows('coiffure', [
@@ -185,6 +204,9 @@ const ACCESSOIRES = rows('accessoire', [
   ['echarpe', 'Écharpe', 'La chambre froide ne pardonne pas.', caid('pere-saumure'), '#c8321f'],
   ['lunettes', 'Lunettes rondes', 'Pour lire les tickets. Et les intentions des carottes.', caid('marquis-matsutake'), '#c9a227'],
   ['medaille', 'Médaille du travail', 'Vingt ans de maison. J’en ai huit.', ferm(5), '#f0c648'],
+  ['louche', 'Boucle en louche', 'La boucle de ceinture du gardien des vivres. Elle ne sert à rien. Elle brille.', { type: 'region', region: 3 }, '#d8a840'],
+  ['longuevue', 'Longue-vue de cuisine', 'Pour surveiller le lait depuis la terrasse.', caid('vivaneau'), '#c89a3a'],
+  ['grille', 'Grille dans le dos', 'Toujours prêt à griller. Surtout à être grillé.', caid('boucan-fume'), '#3a3e44'],
   ['ficelle', 'Ficelle du Vieux Sec', 'Trois tours à la ceinture. Il n’en a plus besoin.', caid('vieux-sec'), '#d9b579'],
 ]);
 
@@ -227,6 +249,12 @@ export const PANOPLIES: Cosmetic[] = [
     { tenue: 'impermeable', coiffe: 'bonnet', tablier: 'boucher', tablierColor: 'teinte:noir', barbe: 'pleine', accessoire: 'aucun' }),
   panoplie('comptoir', 'Maître du comptoir', 'J’ai vidé le bol. Ils m’ont donné la veste.', { type: 'region', region: 2 },
     { tenue: 'happi', coiffe: 'hachimaki', tablier: 'maekake', tablierColor: 'teinte:marine', arme: 'yanagiba', coiffure: 'catogan', accessoire: 'aucun' }),
+  panoplie('cambusier', 'Le Cambusier', 'Gardien des vivres. Enfin un poste où on me respecte.', { type: 'region', region: 3 },
+    { tenue: 'croisee', coiffe: 'foulard', coiffeColor: '#d8432f', tablier: 'voile', tablierColor: '#e0d2ac', accessoire: 'louche' }),
+  panoplie('vigie', 'La Vigie', 'Je vois les ennuis arriver. De très loin. Ça ne les arrête pas.', caid('vivaneau'),
+    { tenue: 'mariniere', coiffe: 'bonnet', coiffeColor: '#d8432f', tablier: 'aucun', accessoire: 'longuevue' }),
+  panoplie('boucanier', 'Le Boucanier', 'Je sens la fumée. Pour une fois ce n’est pas ma carrière.', caid('boucan-fume'),
+    { tenue: 'boucanier', coiffe: 'paille', tablier: 'aucun', accessoire: 'grille', barbe: 'troisjours' }),
   panoplie('reouverture', 'Grande Réouverture', 'On a changé le propriétaire. C’est toujours moi.', ferm(1),
     { tenue: 'etoilee', coiffe: 'calot', tablier: 'cuir', tablierColor: 'teinte:noir', accessoire: 'crayon' }),
   panoplie('conges', 'Congés forcés', 'Cinq fermetures. On appelle ça des vacances.', ferm(5),
@@ -243,13 +271,16 @@ export const ATTITUDES: Cosmetic[] = [
   attitude('victoire', 'salut', 'Révérence', 'Merci, merci. L’addition arrive.', 'victoireSalut', caid('lady-charlotte')),
   attitude('victoire', 'toupie', 'Tour de lame', 'Inutile et dangereux. J’adore.', 'victoireToupie', caid('la-couronne')),
   attitude('victoire', 'parfait', 'C’est parfait', 'Le geste du chef content. Je l’ai vu chez les autres.', 'victoireChef', caid('pot-au-feu')),
+  attitude('victoire', 'mat', 'Terre en vue', 'Le lélé planté comme un mât, et l’horizon. Il n’y a rien. Tant mieux.', 'victoireMat', { type: 'region', region: 3 }),
   attitude('provocation', 'bandana', 'Ajuster sa coiffe', 'Quand je serre, c’est sérieux.', 'bandana', BASE),
   attitude('provocation', 'pointe', 'Lame pointée', 'Toi. Sur la planche.', 'provocPointe', caid('big-ruta')),
   attitude('provocation', 'viens', 'Viens là', 'Approche, c’est chaud.', 'provocViens', caid('baron-entrecote')),
   attitude('provocation', 'nuque', 'Craquer la nuque', 'Ce bruit, c’est quinze ans de plonge.', 'provocNuque', ko(1000)),
+  attitude('provocation', 'lele', 'Tour de lélé', 'Ça tourne, puis je montre l’assiette. Ils comprennent vite.', 'provocLele', caid('grand-dessale')),
   attitude('repos', 'torchon', 'Coup de torchon', 'Une lame propre, c’est du respect. Pour la lame.', 'wipe', BASE),
   attitude('repos', 'epaules', 'Haussement d’épaules', 'Bof. En version longue.', 'shrug', BASE),
   attitude('repos', 'affutage', 'Affûtage', 'La seule chose ici qui s’améliore avec le frottement.', 'reposAffutage', ko(400)),
+  attitude('repos', 'coco', 'À la paille', 'Une noix de coco. Ne prenez pas ça pour de la joie.', 'reposCoco', caid('quartier-maitre-coco')),
   attitude('repos', 'baillement', 'Bâillement', 'Service de midi, service du soir, invasion. Je suis claqué.', 'reposBaillement', ferm(1)),
 ];
 
@@ -326,7 +357,7 @@ function met(c: Condition, p: Progress): boolean {
       return p.caids.has(c.id);
     case 'region':
       // Une région est terminée quand son boss est tombé.
-      return p.caids.has(c.region === 1 ? 'pot-au-feu' : 'bol-sans-fond');
+      return p.caids.has(REGION_WON[c.region][0]);
     case 'fermetures':
       return p.fermetures >= c.n;
     case 'ko':
@@ -355,7 +386,7 @@ export function conditionText(c: Condition): string {
     case 'caid':
       return `Vaincre ${CAID_NAMES[c.id] ?? c.id}`;
     case 'region':
-      return c.region === 1 ? 'Libérer le bistrot' : 'Libérer l’izakaya';
+      return `Libérer ${REGION_WON[c.region][1]}`;
     case 'fermetures':
       return c.n === 1 ? 'Fermer le restaurant une fois' : `Fermer le restaurant ${c.n} fois`;
     case 'ko':
@@ -419,6 +450,7 @@ export function composeLook(worn: readonly Item[], choice: LookChoice = {}): Her
     const handles: Record<string, string> = {
       chef: '#231b18', hachoir: '#4a2e1c', santoku: '#1d2a33', desosseur: '#3a3330', feuille: '#2b2b2b',
       pain: '#8a5a2c', fromage: '#5a2618', cimeterre: '#2f241c', deba: '#b98d5a', yanagiba: '#c9a675',
+      coco: '#5a3a20', ecailler: '#8a6a4a',
     };
     look.handle = handles[arme];
   }

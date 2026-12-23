@@ -31,6 +31,7 @@ const caid = (id: string): Condition => ({ type: 'caid', id });
 const ko = (n: number): Condition => ({ type: 'ko', n });
 const ferm = (n: number): Condition => ({ type: 'fermetures', n });
 const IZAKAYA: Condition = { type: 'region', region: 2 };
+const CAMBUSE: Condition = { type: 'region', region: 3 };
 
 type Row = [key: string, name: string, desc: string, unlock: Condition, color?: string];
 const rows = (category: Category, list: Row[]): IrisCosmetic[] =>
@@ -51,6 +52,7 @@ const LUNETTES = rows('coiffe', [
   ['cou', 'Lunettes au cou', 'Un peu plus près des yeux. On progresse.', BASE],
   ['carree', 'Lunettes de paillasse', 'Carrées. Elle a l’air presque sérieuse.', ko(1500)],
   ['soudeur', 'Verres fumés', 'Pour les réactions qu’il ne faut pas regarder.', caid('pere-binchotan')],
+  ['pont', 'Bandana de pont', 'Un foulard sur la tête. Elle se dit gabière. Elle a le vertige.', CAMBUSE],
   ['visiere', 'Visière d’atelier', 'Contre les éclaboussures. Surtout les siennes.', caid('duc-croustillant')],
 ]);
 
@@ -60,6 +62,7 @@ const MANTEAUX = rows('tenue', [
   ['veste', 'Veste de comptoir', 'Courte, pour tournoyer sans s’emmêler.', caid('capitaine-daurade'), '#2f4f8f'],
   ['redingote', 'Redingote à pèlerine', 'Très dramatique. Elle prend des notes dedans.', caid('marquis-matsutake'), '#4b1f5e'],
   ['cire', 'Ciré anti-éclaboussures', 'Enfin une précaution. Jaune, évidemment.', caid('pere-saumure'), '#e3b31f'],
+  ['gabiere', 'Ciré de gabière', 'Court, pour grimper. Des fioles en corde. Elle cliquette.', CAMBUSE, '#2a6f8f'],
 ]);
 
 const FOULARDS = rows('accessoire', [
@@ -75,6 +78,7 @@ const PISTOLETS = rows('arme', [
   ['biberon', 'Les flacons souples', 'On presse, ça part. La science.', ko(1000)],
   ['siphon', 'Les siphons', 'De la chantilly de combat. Je n’ai rien à ajouter.', caid('mere-huitre')],
   ['poche', 'Les poches à douille', 'Pâtissière un jour, dangereuse toujours.', caid('dame-daifuku')],
+  ['coco', 'Les noix à pression', 'Deux noix de coco vertes et un piston. C’est de saison.', caid('quartier-maitre-coco')],
   ['burette', 'Les fioles à serpentin', 'Ça bouillonne tout seul. C’est prévu, dit-elle.', IZAKAYA],
 ]);
 
@@ -110,6 +114,8 @@ export const IRIS_PANOPLIES: IrisCosmetic[] = [
     { tenue: 'iris-veste', tenueColor: 'teinte:iris-rose', tablierColor: 'teinte:iris-creme', coiffure: 'iris-houppe', coiffe: 'iris-cou', accessoire: 'iris-papillon', accColor: 'teinte:iris-creme', arme: 'iris-poche', metal: 'metal:iris-inox' }),
   panoplie('alchimiste', 'La Grande Réaction', 'Elle a vidé le Bol Sans Fond. Elle a tout noté.', IZAKAYA,
     { tenue: 'iris-redingote', tablierColor: 'teinte:iris-safran', coiffe: 'iris-soudeur', coiffure: 'iris-tornade', accessoire: 'iris-long', accColor: 'teinte:iris-safran', arme: 'iris-siphon', metal: 'metal:iris-or', hairColor: '#e9e2f2' }),
+  panoplie('gabiere', 'Iris, gabière', 'Rouler des manches et des sauces.', CAMBUSE,
+    { tenue: 'iris-gabiere', coiffe: 'iris-pont', coiffeColor: 'teinte:iris-piment', tablierColor: 'teinte:iris-creme', accessoire: 'iris-noue', accColor: 'teinte:iris-creme', arme: 'iris-coco', metal: 'metal:iris-laiton' }),
 ];
 
 const attitude = (category: 'victoire' | 'provocation' | 'repos', key: string, name: string, desc: string, action: IrisAction, unlock: Condition): IrisCosmetic => ({
@@ -119,9 +125,12 @@ const attitude = (category: 'victoire' | 'provocation' | 'repos', key: string, n
 export const IRIS_ATTITUDES: IrisCosmetic[] = [
   attitude('victoire', 'eclat', 'Éclat', 'Les deux becs en l’air. Ça retombe sur moi.', 'victoireEclat', BASE),
   attitude('victoire', 'note', 'C’est noté !', 'Elle gagne, puis elle rédige.', 'victoireNote', ko(500)),
+  attitude('victoire', 'drapeau', 'Pavillon de louche', 'Un torchon monte le long de la louche. Elle salue. Sérieusement.', 'victoireDrapeau', CAMBUSE),
+  attitude('provocation', 'maracas', 'Lire l’étiquette', 'Deux fioles en maracas, puis elle lit la notice. Après.', 'provocMaracas', caid('grand-dessale')),
   attitude('provocation', 'cobaye', 'Cobaye numéro un', 'Elle appelle ça un volontaire.', 'provocation', BASE),
   attitude('repos', 'gribouille', 'Gribouillis', 'Des formules. Et un dessin de moi, mécontent.', 'reposGribouille', BASE),
   attitude('repos', 'flacon', 'Agiter avant emploi', 'Elle secoue. Je recule.', 'reposFlacon', ko(100)),
+  attitude('repos', 'perroquet', 'Leçon de vocabulaire', 'Elle apprend « pipette » à un perroquet. Il progresse plus vite que moi.', 'reposPerroquet', caid('madame-langouste')),
   attitude('repos', 'observe', 'Observation', 'Elle regarde les légumes. Ils détestent.', 'reposObserve', caid('maitre-poulpe')),
 ];
 

@@ -11,11 +11,12 @@ import { MENTON, SOMMET, coque, crane, face, limite, visage } from './hero-tete'
 const RAD = Math.PI / 180;
 
 /** Coiffes qui laissent le dessus du crâne (et donc la coiffure) visible. */
-const OPEN = new Set(['aucune', 'bandeau', 'serretete', 'hachimaki']);
+const OPEN = new Set(['aucune', 'bandeau', 'serretete', 'hachimaki', 'hibiscus']);
 
 /** Bord bas de chaque coiffe fermée, en [degrés depuis l'avant, hauteur]. */
 const BORDS: Record<string, number[][]> = {
   bandana: [[0, 0.394], [40, 0.392], [68, 0.378], [95, 0.362], [130, 0.31], [180, 0.262]],
+  vigie: [[0, 0.405], [45, 0.394], [90, 0.362], [135, 0.3], [180, 0.262]],
   foulard: [[0, 0.396], [50, 0.39], [95, 0.36], [135, 0.3], [180, 0.265]],
   fichu: [[0, 0.402], [45, 0.394], [95, 0.365], [180, 0.3]],
   casquette: [[0, 0.402], [60, 0.385], [110, 0.352], [180, 0.3]],
@@ -336,6 +337,31 @@ function hat(s: Shape, id: string, color: string): void {
       noeud(s, pt(180, 0.347, 0.034), 0.032, c);
       pan(s, [pt(178, 0.345, 0.036), [-0.25, 0.36, 0.05], [-0.31, 0.335, 0.085], [-0.36, 0.34, 0.1]], 0.024, c);
       pan(s, [pt(182, 0.34, 0.036), [-0.235, 0.3, -0.01], [-0.275, 0.24, -0.02], [-0.3, 0.19, -0.015]], 0.022, fois(c, 0.85));
+      break;
+    }
+    // La Cambuse : foulard de vigie à bandes, et bandeau à fleur d'hibiscus.
+    case 'vigie': {
+      const ecru = rgb('#f0e4c8');
+      coque(s, bas, () => SOMMET, (a, v) => 0.018 + froisse(a, v, 0.004), (a, y, v) => (Math.floor(v * 7) % 2 ? ecru : tissu(0.14)(a, y, v)), { rangs: 8 });
+      ourlet(s, bord, 0.016, 0.015, sombre, 0.008);
+      noeud(s, pt(96, 0.34, 0.034), 0.042, c);
+      pan(s, [pt(100, 0.336, 0.036), [-0.05, 0.24, 0.235], [-0.1, 0.15, 0.245], [-0.12, 0.07, 0.25]], 0.042, c);
+      pan(s, [pt(108, 0.332, 0.036), [-0.11, 0.26, 0.215], [-0.18, 0.2, 0.2], [-0.21, 0.13, 0.19]], 0.034, ecru);
+      break;
+    }
+    case 'hibiscus': {
+      coque(s, (a) => limite([[0, 0.392], [90, 0.362], [180, 0.305]], a), (a) => limite([[0, 0.444], [90, 0.418], [180, 0.366]], a), (a, v) => 0.022 + froisse(a, v, 0.002), tissu(0.12), { rangs: 3 });
+      noeud(s, pt(170, 0.335, 0.033), 0.028, sombre);
+      // La fleur, fausse, côté salle : cinq pétales et un pistil.
+      const coeur = pt(-58, 0.43, 0.05);
+      for (let k = 0; k < 5; k++) {
+        const u = (k / 5) * Math.PI * 2 + 0.3;
+        const bout: V3 = [coeur[0] + Math.sin(u) * 0.05 + 0.012, coeur[1] + Math.cos(u) * 0.085, coeur[2] - Math.sin(u) * 0.055 - 0.022];
+        tube(s, [coeur, [(coeur[0] + bout[0]) / 2 + 0.014, (coeur[1] + bout[1]) / 2, (coeur[2] + bout[2]) / 2 - 0.012], bout],
+          (t) => [0.008 + Math.sin(Math.PI * Math.min(1, t * 0.82)) * 0.036, 0.008], 6, 6, (p) => fois(rgb('#e0382c'), 0.9 + (p[1] - coeur[1]) * 2), { plat: [-0.5, 0, 0.85], lustre: 0.35 });
+      }
+      tube(s, [coeur, [coeur[0] + 0.05, coeur[1] + 0.02, coeur[2] - 0.055]], () => [0.009, 0.009], 2, 5, rgb('#f4c838'), { lustre: 0.5 });
+      colonne(s, [{ y: coeur[1] + 0.008, x: 0.014, z: 0.014, cx: coeur[0] + 0.052, cz: coeur[2] - 0.058 }, { y: coeur[1] + 0.034, x: 0.014, z: 0.014, cx: coeur[0] + 0.052, cz: coeur[2] - 0.058 }], 7, rgb('#f8e070'));
       break;
     }
     default: { // bandana

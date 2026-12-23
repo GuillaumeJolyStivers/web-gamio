@@ -20,6 +20,19 @@ const HEADS = {
   carre: 'M16 17h32q4 0 4 4v28q0 4-4 4H16q-4 0-4-4V21q0-4 4-4z',
   haricot: 'M20 14c10-4 28 4 30 20s-8 22-18 21-9-9-13-12-9-6-7-15 3-12 8-14z',
   bol: 'M9 27h46q-2 20-13 26H22Q11 47 9 27z',
+  // La Cambuse : des silhouettes franchement différentes, lisibles en petit.
+  voile: 'M32 4L57 51q1 6-6 6H13q-7 0-6-6z',
+  poisson: 'M32 9c15 4 19 17 17 28l10-6v24l-12-5c-4 6-9 9-15 9-13 0-19-10-19-23S22 13 32 9z',
+  conque: 'M32 2l6 10h-4l9 9h-4l11 12c5 14-7 25-22 25S4 47 9 33l12-12h-4l9-9h-4z',
+  carapace: 'M32 22c13 0 17 7 17 17s-6 20-17 20-17-10-17-20 4-17 17-17z',
+  racine: 'M32 8c11 0 17 8 17 18 0 14-8 26-12 36l-5-6-5 6c-4-10-12-22-12-36 0-10 6-18 17-18z',
+  croissant: 'M44 5c10 14 12 34-2 45S14 62 6 54c10-3 15-8 15-21S30 9 44 5z',
+  courge: 'M32 21c6-4 14-2 18 2 10 3 13 12 11 22s-10 14-18 13q-11 4-22 0C13 59 5 55 3 45S4 26 14 23c4-4 12-6 18-2z',
+  coco: 'M14 22h36c6 6 8 13 6 21-3 12-12 18-24 18S11 55 8 43c-2-8 0-15 6-21z',
+  piment: 'M22 13c7-3 15-3 20 0 12 0 17 10 13 19 2 10-5 17-11 16-1 9-9 14-18 13 3-4 3-7 1-11-11 2-20-7-17-19-4-9 2-18 12-18z',
+  poulet: 'M32 14c10 0 14 8 15 14 8 4 10 12 7 20-4 9-13 13-22 13s-18-4-22-13c-3-8-1-16 7-20 1-6 5-14 15-14z',
+  bokit: 'M4 38C6 19 18 10 32 10s26 9 28 28c-1 4-6 4-9 3 1 12-7 19-19 19S12 53 13 41c-3 1-8 1-9-3z',
+  dome: 'M32 12c16 0 25 13 26 30l3 4q1 11-10 12-19 6-38 0Q2 57 3 46l3-4c1-17 10-30 26-30z',
 };
 type Head = keyof typeof HEADS;
 
@@ -51,6 +64,21 @@ const ACC: Record<string, string> = {
   couvercle: fill('M11 16q21-12 42 0v5H11z', '#5a4a3c') + dot(32, 8, 3.6, '#8a5a30', 1.6) + line('M12 27h40', '#c9a675', 3),
   fleur: [[0, -5], [4.8, -1.5], [3, 4], [-3, 4], [-4.8, -1.5]].map(([x, y]) => dot(46 + x, 13 + y, 3.4, '#ffc8dc', 1)).join('') + dot(46, 13, 2, '#f0c648'),
   bol: fill('M7 27h50v5H7z', '#f0c648', 1.6) + line('M14 27q4-9 9-3t9-4 9 4 9-1', '#f4d98a', 3) + fill('M38 15a7 6 0 1 0 .1 0z', '#f6f3ea', 1.4) + dot(38, 22, 3, '#f0a81c') + line('M44 6L22 26M52 9L30 27', '#9c4a24', 2.6) + line('M20 45q6-4 12 0t12 0', '#f0c648', 2),
+  // --- La Cambuse ---
+  sel: [[24, 17, 3.4], [39, 21, 3], [19, 33, 2.6], [46, 40, 3.2], [16, 52, 3.4], [47, 54, 2.8], [33, 12, 2.4]].map(([x, y, r]) => fill(`M${x - r} ${y}l${r} ${-r} ${r} ${r} ${-r} ${r}z`, '#fbf9f2', 1)).join('') + fill('M26 9l6-7 6 7-6-3z', '#d8c49a', 1.6),
+  crete: fill('M22 14l-2-11 8 6 3-9 5 9 8-6-3 13z', '#f08830', 1.6) + fill('M24 47q8 9 17 0l-2 8q-7 4-13 0z', '#f4a088', 1.4) + line('M29 46l2 4 2-4M37 46l2 4', '#fff', 2),
+  moustache: fill('M32 43C24 37 12 41 7 54q11-7 25-6 14-1 25 6C52 41 40 37 32 43z', '#5c8a34', 1.8) + line('M18 24q6-7 12-2M34 22q7-4 12 3', '#3f6a24', 3.4) + fill('M44 52l13-6 3 6-13 6z', '#d8a840', 1.6),
+  antennes: line('M24 24Q10 4 2 16M40 24Q54 4 62 16', '#e8602a', 3) + line('M14 48l-8 6M50 48l8 6', '#a82c18', 3.4) + [22, 27, 32, 37, 42].map((x, i) => dot(x, 55 + [0, 2, 3, 2, 0][i], 2.8, '#f4efe6', 1.1)).join(''),
+  barbe: fill('M32 9q-14 2-20-7 12-2 19 4-1-8 6-6 3 4-2 8 8-7 18-3-7 8-21 4z', '#4f8a2e', 1.6) + line('M20 49q-2 8-7 11M25 51q-1 7-3 10M39 51q1 7 4 10M44 49q2 8 8 10M32 52v9', '#f0e4c8', 2.4),
+  bicornePlantain: fill('M15 17q-6 0-9-5 14 1 17-9 9-4 18 0 3 10 17 9-3 5-9 5z', '#22222e', 1.8) + line('M22 8q10-5 20 0', '#f0c648', 2.4) + line('M12 40q4 14 16 17M22 14q-6 10-5 22', '#3a2410', 2) + dot(44, 44, 2.4, '#3a2410') + dot(17, 50, 2, '#3a2410'),
+  tige: line('M20 25q-8 12-4 28M44 25q8 12 4 28M32 22v5', '#9a5410', 2.2) + fill('M27 23q-1-12 6-17l8-2 1 6-6 2q-3 4-1 11z', '#5a7a24', 1.8) + line('M37 14q10-6 14 0t-2 8', '#4f8a2e', 2.4),
+  paille: fill('M11 22q21 7 42 0-4-9-21-9t-21 9z', '#f4efdc', 1.8) + line('M26 20L17 2H8', '#e0483a', 4) + fill('M38 16q10-18 24-6-6 0-8 3-3-3-7 0-3-2-9 3z', '#f0b429', 1.6) + line('M49 9l-4 12', '#6a4424', 2),
+  plumet: fill('M27 15q-4-10 4-13l10-1-1 6q-7 1-6 9z', '#3f7a2b', 1.8) + line('M11 9q-5-4 0-8M52 14q6-4 3-10', '#cfc8c0', 3) + line('M15 33q-3 8 1 14', '#ffd0a0', 3),
+  tricorne: fill('M10 22q4-4 9-4 2-12 13-12t13 12q5 0 9 4-10-2-13 0-9-4-18 0-3-2-13 0z', '#241c22', 1.8) + line('M20 17q12-5 24 0', '#f0c648', 2) + fill('M42 8q6-9 16-7-6 3-9 11z', '#d8432f', 1.4) + fill('M14 50h36v10H14z', 'none', 2) + line('M20 50v10M27 50v10M34 50v10M41 50v10M14 55h36', INK, 1.8),
+  garniture: line('M15 46q5 6 9 1t9 2 9-2 8-3', '#4f9a2e', 4) + line('M20 51q12 6 25-1', '#d8432f', 3.4) + dot(8, 42, 3.2, 'none', 2.2) + fill('M18 14q14-9 28 0l-3 3q-11-5-22 0z', '#241c22', 1.6),
+  voilette: fill('M14 19q4-15 24-13 16 3 14 17-18-10-38-4z', '#3a1e48', 1.8) + line('M10 30l8-9 7 8 7-9 7 9 7-8 8 9', '#f6f3ea', 1.8) + dot(46, 11, 4, '#d8432f', 1.4) + fill('M47 45l12 4-5 13-9-9z', '#f6f3ea', 1.4) + line('M4 46q28 9 56 0', '#e8b453', 3),
+  commodore: fill('M7 20q9-2 12-11 13-7 26 0 3 9 12 11-9 6-25 3t-25-3z', '#1c2a4e', 2) + line('M8 20q24-8 48 0M20 8q12-5 24 0', '#e2ac38', 2.4) + dot(32, 12, 3.6, '#d8432f', 1.4) +
+    fill('M4 47q28 9 56 0-2 15-18 17H22Q6 62 4 47z', '#a8482a', 2.2) + line('M5 49q27 9 54 0', '#e2ac38', 3) + dot(18, 57, 2.8, '#8fe0d8', 1.4) + dot(32, 58.500, 2.8, '#8fe0d8', 1.4) + dot(46, 57, 2.8, '#8fe0d8', 1.4),
 };
 
 const LOOKS: Record<string, [Head, keyof typeof ACC]> = {
@@ -61,9 +89,18 @@ const LOOKS: Record<string, [Head, keyof typeof ACC]> = {
   'pere-saumure': ['carre', 'pierre'], 'maitre-pelote': ['rond', 'baguettes'], 'colonel-caille': ['carre', 'kepi'], 'marquis-matsutake': ['poire', 'chapeau'],
   'dame-kinchaku': ['poire', 'cordon'], 'duc-croustillant': ['haricot', 'panache'], 'pere-binchotan': ['carre', 'braises'], 'maman-kamameshi': ['bol', 'couvercle'],
   'dame-daifuku': ['rond', 'fleur'], 'bol-sans-fond': ['bol', 'bol'],
+  'grand-dessale': ['voile', 'sel'], vivaneau: ['poisson', 'crete'], 'grand-pere-lambi': ['conque', 'moustache'], 'madame-langouste': ['carapace', 'antennes'],
+  'barbe-manioc': ['racine', 'barbe'], 'commandant-plantain': ['croissant', 'bicornePlantain'], 'sire-giraumon': ['courge', 'tige'], 'quartier-maitre-coco': ['coco', 'paille'],
+  bondamanjak: ['piment', 'plumet'], 'boucan-fume': ['poulet', 'tricorne'], 'gros-bokit': ['bokit', 'garniture'], 'veuve-tourment': ['dome', 'voilette'], commodore: ['poisson', 'commodore'],
 };
 
-const SKINS: Record<string, string> = Object.fromEntries(REGIONS.flatMap((r) => r.families.map((f) => [f.roster.caid.id, f.roster.caid.skin])));
+const SKINS: Record<string, string> = {
+  ...Object.fromEntries(REGIONS.flatMap((r) => r.families.map((f) => [f.roster.caid.id, f.roster.caid.skin]))),
+  // La Cambuse : des couleurs franches, pour les reconnaître en petit.
+  'grand-dessale': '#e2cc98', vivaneau: '#d8432f', 'grand-pere-lambi': '#e8a878', 'madame-langouste': '#e06a2c', 'barbe-manioc': '#a8774a',
+  'commandant-plantain': '#e8b82c', 'sire-giraumon': '#e88a1c', 'quartier-maitre-coco': '#6aa832', bondamanjak: '#e0481c', 'boucan-fume': '#b06a20',
+  'gros-bokit': '#e8a038', 'veuve-tourment': '#f0c060', commodore: '#d8542f',
+};
 
 /** Visage commun : sourcils froncés, yeux, rictus. Les caïds vaincus louchent un peu moins. */
 const FACE =
@@ -112,7 +149,19 @@ const CLOCHE_BODY =
   line('M36 66q2-30 32-37', '#eef1f4', 6) + line('M126 70q-2-22-16-33', '#7d868e', 5) +
   fill('M72 21v-5q-7-12 8-12t8 12v5z', '#c9d1d7', 2.4);
 
-export const DISHES = [svg('0 0 160 108', BISTROT), svg('0 0 160 108', IZAKAYA)];
+/** Le court-bouillon de la Cambuse : un vivaneau dans son canari, citron vert et piment. */
+const CAMBUSE = plate('#1f9e9a') +
+  fill('M52 76q-20-4-34-18 18 0 30 8M108 76q20-4 34-18-18 0-30 8z', '#3f7a35', 2.2) +
+  fill('M32 40h96q-2 30-24 38-24 6-48 0-22-8-24-38z', '#a8482a', 2.6) + line('M37 56q11-7 22 0t21 0 21 0 21 0', '#f0dcb0', 3) +
+  line('M33 46q-13 2-9 14M127 46q13 2 9 14', INK, 7) + line('M33 46q-13 2-9 14M127 46q13 2 9 14', '#c2643a', 3) +
+  `<ellipse cx="80" cy="40" rx="50" ry="13" fill="#d8682a" stroke="${INK}" stroke-width="2.6"/>` +
+  // Le poisson : la tête qui sort, la queue de l'autre côté.
+  fill('M46 40q4-22 28-24t34 16q-8 14-34 14t-28-6z', '#d8432f', 2.4) + fill('M104 32l20-20-4 18 12 8-24 2z', '#f08030', 2) +
+  line('M62 20q-8 12-2 24', '#8a1c18', 2) + dot(54, 31, 4.4, '#f6efe2', 1.6) + dot(54, 31, 1.8, INK) + line('M46 41q6 3 12 0', INK, 2) +
+  dot(96, 44, 9, '#a8d058', 2) + dot(96, 44, 5.5, '#e8f4b0') + line('M96 38v12M90 44h12', '#a8d058', 1.6) +
+  fill('M70 46q12 8 20-4l3 5q-9 13-23-1z', '#c81c12', 1.8) + line('M44 58q4 14 18 18', '#f09a6a', 3) + line('M66 10q-5-6 1-10M92 9q-4-5 1-9', '#fff', 2.4);
+
+export const DISHES = [svg('0 0 160 108', BISTROT), svg('0 0 160 108', IZAKAYA), svg('0 0 160 108', CAMBUSE)];
 export const CLOCHE = svg('0 0 160 108', CLOCHE_BODY);
 
 /** Macaron d'une version finie : collerette dorée et étoile. */
