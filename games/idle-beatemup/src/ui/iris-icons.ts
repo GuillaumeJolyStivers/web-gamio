@@ -2,6 +2,8 @@
 // un flacon souple par sauce, une vignette par réaction, les portraits du dialogue.
 
 import { SAUCES, type ReactionId, type SauceId } from '../game/sauces';
+import { IRIS_PORTRAIT } from '../render/iris-portrait';
+import { GASPARD_PORTRAIT } from './healthbar';
 
 const INK = '#1d1410';
 const svg = (box: string, body: string, cls = ''): string => `<svg class="${cls}" viewBox="${box}" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -64,23 +66,6 @@ const PICTURE: Record<ReactionId, string> = {
 
 export const reactionIcon = (id: ReactionId): string => svg('0 0 64 64', PICTURE[id], 'ir-ico');
 
-const face = (skin: string, brow: string, mouth: string) =>
-  `<path d="M18 30c0-12 6-17 14-17s14 5 14 17-7 20-14 20-14-8-14-20z" fill="${skin}" stroke="${INK}" stroke-width="2"/>` +
-  `<g fill="#fff" stroke="${INK}" stroke-width="1.2"><ellipse cx="26" cy="31" rx="4" ry="3.200"/><ellipse cx="38" cy="31" rx="4" ry="3.200"/></g><circle cx="27" cy="31" r="1.800" fill="${INK}"/><circle cx="39" cy="31" r="1.800" fill="${INK}"/>` +
-  `<path d="${brow}" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>${mouth}`;
-
-export const PORTRAIT_IRIS = svg(
-  '0 0 64 64',
-  '<path d="M12 34C8 14 20 4 33 5s22 11 18 30l-5 9-2-20q-10-2-16-10-4 9-12 11l-1 20z" fill="#4a2a6a" stroke="#1d1410" stroke-width="2"/>' +
-    face('#e9b48c', 'M22 25q4-3 8-1M34 24q4-2 8 1', '<path d="M26 40q6 8 12 0z" fill="#8a2a2a" stroke="#1d1410" stroke-width="1.6" stroke-linejoin="round"/>') +
-    '<g fill="none" stroke="#c8f53a" stroke-width="2"><circle cx="26" cy="19" r="4.500"/><circle cx="38" cy="19" r="4.500"/><path d="M30.500 19h3"/></g>' +
-    '<path d="M10 64q2-13 16-15l6 7 6-7q14 2 16 15z" fill="#7a2fd0" stroke="#1d1410" stroke-width="2"/><path d="M24 50l8 11 8-11-8 4z" fill="#c8f53a" stroke="#1d1410" stroke-width="1.6"/>',
-);
-
-export const PORTRAIT_GASPARD = svg(
-  '0 0 64 64',
-  face('#d9a074', 'M21 25l9 3M43 25l-9 3', '<path d="M26 43q6-3 12 0" fill="none" stroke="#1d1410" stroke-width="2.4" stroke-linecap="round"/>') +
-    '<path d="M16 24q1-16 16-16t16 16q-16-6-32 0z" fill="#d23a22" stroke="#1d1410" stroke-width="2"/><path d="M46 20l11 1-8 8z" fill="#d23a22" stroke="#1d1410" stroke-width="2"/>' +
-    '<path d="M22 24l5 7" stroke="#8a4a3a" stroke-width="1.6"/><path d="M24 44q8 9 16 0l-2 7-6 3-6-3z" fill="#5a3a2a" fill-opacity=".55"/>' +
-    '<path d="M10 64q2-12 16-13l6 4 6-4q14 1 16 13z" fill="#f4ecdc" stroke="#1d1410" stroke-width="2"/><g fill="#1d1410"><circle cx="26" cy="60" r="1.400"/><circle cx="38" cy="60" r="1.400"/></g>',
-);
+/** Un seul portrait par héros : celui de sa barre de vie. */
+export const PORTRAIT_IRIS = IRIS_PORTRAIT;
+export const PORTRAIT_GASPARD = GASPARD_PORTRAIT;
