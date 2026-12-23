@@ -111,7 +111,7 @@ function ecrire(s: Shape, texte: string, x: number, y: number, z: number, h: num
 }
 
 /** Ardoise ou planche peinte : cadre de bois flotté, lignes à la craie, pieux au besoin. */
-function ardoise(d: Deco, x: number, y: number, w: number, lignes: string[], o: { h?: number; fond?: string; encre?: string; pieds?: boolean; z?: number } = {}): void {
+export function ardoise(d: Deco, x: number, y: number, w: number, lignes: string[], o: { h?: number; fond?: string; encre?: string; pieds?: boolean; z?: number } = {}): void {
   const s = d.s;
   const h = o.h ?? 0.15;
   const haut = lignes.length * h * 1.8 + h * 0.8;

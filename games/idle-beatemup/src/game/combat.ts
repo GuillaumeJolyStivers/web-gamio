@@ -741,8 +741,13 @@ export class Combat {
   readonly sabre: SabreFx;
   /** Le bois lélé et ses effets (render/lele-fx.ts). */
   readonly lele: LeleFx;
-  /** « La grande marmite » : cases de Grogne à remplir (game/mecaniques-cambuse.ts). */
-  onGrogne?: (cases: number) => void;
+  /** « La grande marmite » : cases de Grogne remplies d'un coup (game/mecaniques-cambuse.ts). */
+  private fillGrogne(n: number): void {
+    const c = this.cambuse;
+    if (!c['on']) return;
+    c.grogne = Math.min(c.cases, c.grogne + n);
+    c['hud']();
+  }
   /** Dernier coup lancé et son instant : `surfing` les lit. */
   private current: MoveDef | null = null;
   private launchedAt = -10;
@@ -1205,7 +1210,7 @@ export class Combat {
     if (hit === 0) this.cambuse.onMove(move, this.dashFromOr(hx), reach, hz);
     if (move.smallTide && hit === anims - 1) this.after(1.3, () => this.smallTide());
     // La Grogne d'un coup du lélé se remplit à son dernier impact, même à vide.
-    if (move.grogne && hit === anims - 1) this.onGrogne?.(move.grogne);
+    if (move.grogne && hit === anims - 1) this.fillGrogne(move.grogne);
     if (lele) {
       const word = this.lele.impact(hit, hits.map((e) => ({ x: e.x, y: e.view.centerY(), z: e.z, radius: e.def.radius })));
       if (word) this.fx.number(word.at, word.text, 'miss', word.color);

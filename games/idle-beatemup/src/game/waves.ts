@@ -206,7 +206,7 @@ const SABRE_RAMP: Ramp = [[14, 1], [16, 1.3], [18, 2.15], [20, 2.35], [22, 2.1],
  */
 const BISTROT_RAMP: Ramp = [[14, 1], [22, 0.95], [26, 0.75], [27, 1.5]];
 /** La Cambuse (niveaux 27 à 39, puis V2…) : rampe propre, calée par simulation à deux héros. */
-const CAMBUSE_RAMP: Ramp = [[26, 1], [27, 1]];
+const CAMBUSE_RAMP: Ramp = [[27, 1.1], [30, 1], [33, 0.95], [36, 0.74], [38, 0.68], [39, 0.85]];
 const SABRE_DMG_SHARE = 0.12;
 
 type Ramp = [level: number, mul: number][];

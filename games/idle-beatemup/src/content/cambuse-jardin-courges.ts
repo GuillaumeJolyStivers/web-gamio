@@ -7,7 +7,7 @@ import { bandana, feuille, fiche, fois, grain, lisse, marbre, melange, miette, c
 function picots(s: Shape, b: { surf: (y: number, z: number) => number; half: (y: number) => number; front: (y: number) => number }, n: number, y0: number, y1: number, r: number, color: string, cz = (_y: number) => 0): void {
   for (let i = 0; i < n; i++) {
     const y = y0 + ((i + 0.5) / n) * (y1 - y0);
-    const a = 0.75 + ((i * 2.399) % 4.8);
+    const a = 0.75 + ((i * 0.618) % 1) * 4.8;
     miette(s, [Math.cos(a) * b.front(y), y, Math.sin(a) * b.half(y) + cz(y)], r, color, 0.3);
   }
 }
@@ -88,7 +88,7 @@ export const COURGES = {
     projectile: (s) => {
       for (const [x, y] of [[0.07, 0.02], [-0.05, 0.05], [-0.03, -0.06]]) s.ball(0.1, { color: '#c8c8a0', top: '#fbf8e0', pos: [x, y, 0], shade: 0.2 });
     },
-    face: { y: 0.55, mouth: 'moue' },
+    face: { y: 0.55, size: 1.2, spread: 0.095, mouth: 'moue' },
     limb: '#3a5a14', skin: '#5a9a2a', flesh: '#e8f0c0', juice: '#c8dc90', hp: 2,
   }),
 
@@ -132,23 +132,23 @@ export const COURGES = {
       return melange(c, rgb('#d4a0e8'), Math.exp(-(((a + 0.85) / 0.2) ** 2)) * Math.exp(-(((p[1] - 0.95) / 0.26) ** 2)) * 0.75);
     },
     // Massue souple : la queue serpente.
-    vol: { rangs: 16, lustre: 0.75, cz: (y) => 0.24 * Math.sin(Math.max(0, 0.85 - y) * 2.8) * (0.85 - y) },
+    vol: { rangs: 13, lustre: 0.75, cz: (y) => 0.24 * Math.sin(Math.max(0, 0.85 - y) * 2.8) * (0.85 - y) },
     plus: (s) => {
       // Calice et pédoncule.
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + 0.5;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.5;
         const c = Math.cos(a), n = Math.sin(a);
         feuille(s, [[c * 0.06, 1.46, n * 0.06], [c * 0.26, 1.38, n * 0.27], [c * 0.36, 1.18, n * 0.38]], 0.17, '#4a6a24', '#7a9a3c', { plat: [-n, 0, c], frise: 0 });
       }
       tige(s, [[0, 1.42, 0], [0.01, 1.58, 0.02], [-0.07, 1.68, 0.12]], 0.06, 0.035, '#5a7a2c');
     },
     offhand: (s) => {
-      // Feuille-parasol qui abrite les voisins.
-      tige(s, [[0.1, -0.3, 0], [0.12, 0.45, 0.02], [0.08, 0.85, 0.0]], 0.035, 0.028, '#7a9a3c', '#6a3a7a');
-      galet(s, { x: 0.02, y: 0.86, contour: courbeContour([[0, 0.34], [0.26, 0.24], [0.4, -0.02], [0.22, -0.1], [0.14, -0.04], [0, -0.14], [-0.14, -0.04], [-0.22, -0.1], [-0.4, -0.02], [-0.26, 0.24]], 3), avant: 0.11, arriere: 0.03, seg: 30, lustre: 0.3 }, (p, sc) => melange(fois(rgb('#2e6226'), 1 + (sc > 0.9 ? 0.5 : 0)), rgb('#7ab048'), grain(p, 8) * 0.6));
-      for (const z of [-0.26, 0, 0.26]) tube(s, [[0.13, 0.82, 0], [0.135, 0.94, z * 0.6], [0.08, 1.1 - Math.abs(z) * 0.5, z]], () => [0.012, 0.012], 5, 4, rgb('#b4dc78'));
+      // Feuille-bouclier tenue bas, pour laisser voir le visage.
+      tige(s, [[0.1, -0.22, 0], [0.11, 0.0, 0]], 0.035, 0.028, '#7a9a3c', '#6a3a7a');
+      galet(s, { x: 0.09, y: 0.1, contour: courbeContour([[0, 0.2], [0.18, 0.13], [0.25, -0.03], [0.13, -0.08], [0, -0.13], [-0.13, -0.08], [-0.25, -0.03], [-0.18, 0.13]], 3), avant: 0.06, arriere: 0.03, seg: 26, lustre: 0.3 }, (p, sc) => melange(fois(rgb('#2e6226'), 1 + (sc > 0.9 ? 0.5 : 0)), rgb('#7ab048'), grain(p, 8) * 0.6));
+      for (const z of [-0.16, 0, 0.16]) tube(s, [[0.155, -0.02, 0], [0.16, 0.08, z * 0.6], [0.13, 0.22 - Math.abs(z) * 0.5, z]], () => [0.012, 0.012], 4, 4, rgb('#b4dc78'));
     },
-    face: { y: 0.96, brow: 'blase', mouth: 'sourire', skinDark: '#0e0418' },
+    face: { y: 0.96, size: 1.3, spread: 0.11, brow: 'blase', mouth: 'sourire', iris: '#f0c840', skinDark: '#0e0418' },
     limb: '#3a1c4a', skin: '#4a1a62', flesh: '#e8e4c0', juice: '#c8c090', radius: 0.36, hp: 4,
   }),
 

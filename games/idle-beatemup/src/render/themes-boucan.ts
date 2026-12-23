@@ -185,7 +185,7 @@ function horizon(d: Deco, seg: number): void {
   nappe(g, 17, mer.length, (i, j) => [(i / 16) * 8, mer[j][0] + (j === 1 || j === 2 ? Math.sin((i / 16) * TAU * 4) * 0.035 : 0), z - 0.05], (_p, _i, j) => rgb(mer[j][1]), { dedans: (p) => [p[0], p[1], 9] });
   // Reflets du couchant : traits courts, plus serrés sous le soleil.
   const reflets: Face[] = [];
-  for (let k = 0; k < (d.bas ? 16 : 34); k++) {
+  for (let k = 0; k < (d.bas ? 14 : 26); k++) {
     const y = 0.98 + bruit(k, 3) * 1.0;
     const soleil = seg % 3 === 1 && k < 14;
     const x = soleil ? 6.6 + (bruit(k, 7) - 0.5) * (2.3 - y) * 0.9 : 0.2 + bruit(k * 1.7, 9) * 7.6;
@@ -202,9 +202,9 @@ function horizon(d: Deco, seg: number): void {
 function palme(l: [V3, V3, V3, RGB][], x: number, y: number, z: number, long: number, sens: number, col: RGB): void {
   const pt = (t: number): V3 => [x + sens * t * long, y + 0.16 * Math.sin(t * Math.PI) - 0.5 * long * t * t, z - 0.2 * t];
   const nerv = fois(col, 1.35);
-  for (let i = 0; i < 8; i++) {
-    const t = i / 8;
-    const a = pt(t), b = pt(t + 0.125);
+  for (let i = 0; i < 6; i++) {
+    const t = i / 6;
+    const a = pt(t), b = pt(t + 1 / 6);
     l.push([a, [b[0], b[1] + 0.022, b[2] - 0.02], b, nerv]);
     const lg = 0.55 * (1 - t * 0.55);
     l.push([a, b, [b[0] + sens * lg * 0.34, b[1] - lg, b[2] - 0.03], fois(col, i % 2 ? 0.86 : 1.06)]);
@@ -220,7 +220,7 @@ function toit(d: Deco, seg: number): void {
   // Trois rangs, du fond vers la salle ; chaque rang recouvre le pied du précédent.
   [[5.25, 3.3, 0.8, 0.62], [4.75, 3.14, 0.72, 0.8], [4.28, 2.98, 0.58, 0.98]].forEach(([y, z, long, clair], r) => {
     faces(s, [{ p: [[0, y - 0.46, z + 0.04], [8, y - 0.46, z + 0.04], [8, y + 0.02, z + 0.04], [0, y + 0.02, z + 0.04]], c: [fois(rgb('#4c4020'), clair), fois(rgb('#4c4020'), clair), fois(rgb('#6a5a2c'), clair), fois(rgb('#6a5a2c'), clair)] }]);
-    const n = d.bas ? 50 : 92;
+    const n = d.bas ? 44 : 76;
     for (let k = 0; k < n; k++) {
       const h = bruit(k * 1.37 + seg * 9.1, r * 5.7), h2 = bruit(k * 2.91, r * 3.3 + seg);
       const x = ((k + h * 0.8) * 8) / n;
@@ -285,7 +285,8 @@ function foyer(d: Deco, x: number, z: number, w: number): void {
   const n = Math.round(w / 0.3);
   for (let k = 0; k <= n; k++) {
     const px = x - w / 2 + (k * w) / n;
-    s.ball(0.3 + bruit(k, x) * 0.1, { color: '#4a4040', top: '#8a7a70', pos: [px, 0.1, z - 0.36], scale: [1, 0.72, 0.85], shade: 0.3 });
+    const r = 0.15 + bruit(k, x) * 0.05;
+    tour(s, [px, 0, z - 0.36], [[r * 0.8, 0, '#3a3232'], [r, r * 0.6, '#5a4e4a'], [r * 0.7, r * 1.25, '#8a7a70'], [0.001, r * 1.4, '#94847a']], 8, { lustre: 0.1 });
   }
   for (const k of [-1, 0, 1]) tube(s, [x + k * w * 0.3 - 0.45, 0.1, z - 0.2], [x + k * w * 0.3 + 0.45, 0.14, z + 0.2], 0.085, '#3a2010', 0.15, 6);
   braises(d, x, 0.22, z - 0.05, w - 0.3, d.bas ? 9 : 16);
@@ -337,7 +338,8 @@ function claie(d: Deco, x: number): void {
     const px = x - 1.35 + k * 0.54;
     const n = 4 + (k % 3);
     tube(s, [px, 2.82, z + 0.19], [px, 2.68, z + 0.19], 0.01, '#d8c090', 0.1, 4);
-    for (let j = 0; j < n; j++) s.ball(0.135, { color: k % 2 ? '#3a0c0a' : '#7a2c10', top: k % 2 ? '#7a2620' : '#c86428', pos: [px + Math.sin(j * 1.7 + k) * 0.035, 2.62 - j * 0.12, z + 0.19], scale: [0.85, 1.05, 0.85] });
+    const [sombre, clair] = k % 2 ? ['#3a0c0a', '#7a2620'] : ['#7a2c10', '#c86428'];
+    for (let j = 0; j < n; j++) tour(s, [px + Math.sin(j * 1.7 + k) * 0.035, 2.555 - j * 0.12, z + 0.19], [[0.001, 0, sombre], [0.056, 0.03, sombre], [0.056, 0.1, clair], [0.001, 0.135, clair]], 7, { lustre: 0.6 });
   }
   foyer(d, x, z, 2.7);
   d.steam(x - 0.9, 1.45, z - 0.1, 1.1);
@@ -348,7 +350,7 @@ function claie(d: Deco, x: number): void {
 /** Marmite de cuivre martelé, anses de laiton, contenu et couvercle. */
 function marmite(d: Deco, x: number, y: number, z: number, r: number, plein: string | null): void {
   const s = d.s;
-  tour(s, [x, y, z], [[r * 0.7, 0, '#5a2410'], [r * 0.95, r * 0.18, '#8a3c18'], [r, r * 0.6, '#c06a30'], [r * 0.96, r * 1.05, '#d8884a'], [r * 1.08, r * 1.12, '#e8a860'], [r * 1.0, r * 1.18, '#8a3c18']], 16, { lustre: 0.82 });
+  tour(s, [x, y, z], [[r * 0.7, 0, '#5a2410'], [r * 0.95, r * 0.18, '#8a3c18'], [r, r * 0.6, '#c06a30'], [r * 0.96, r * 1.05, '#d8884a'], [r * 1.08, r * 1.12, '#e8a860'], [r * 1.0, r * 1.18, '#8a3c18']], 13, { lustre: 0.82 });
   for (const k of [-1, 1]) {
     tube(s, [x + k * r * 0.98, y + r * 0.86, z], [x + k * r * 1.3, y + r * 0.9, z], 0.028, '#c89438', 0.85, 6);
     tube(s, [x + k * r * 1.3, y + r * 0.9, z], [x + k * r * 0.98, y + r * 0.6, z], 0.028, '#c89438', 0.85, 6);
@@ -376,8 +378,8 @@ function bocal(s: Shape, x: number, y: number, z: number, k: number, r = 0.14): 
   const epices = [['#8a5a08', '#e8b020'], ['#6a1006', '#c8381c'], ['#2c1a0c', '#6a4424'], ['#3c5410', '#7a9a30'], ['#8a6a4a', '#d8c4a0']];
   const [bas, haut] = epices[k % 5];
   const h = 0.3 + (k % 3) * 0.05;
-  tour(s, [x, y, z], [[r * 0.8, 0, bas], [r, 0.03, bas], [r, h * 0.7, haut], [r * 0.98, h * 0.82, '#b8ccc4'], [r * 0.7, h, '#d8e4dc']], 10, { lustre: 0.88 });
-  tour(s, [x, y + h, z], [[r * 0.95, -0.03, k % 2 ? '#a82c1c' : '#2c5a5a'], [r * 0.7, 0.04, k % 2 ? '#c8402c' : '#3c7a74'], [0.001, 0.07, k % 2 ? '#d85040' : '#4c8a84']], 10, { lustre: 0.05 });
+  tour(s, [x, y, z], [[r * 0.8, 0, bas], [r, 0.03, bas], [r, h * 0.7, haut], [r * 0.98, h * 0.82, '#b8ccc4'], [r * 0.7, h, '#d8e4dc']], 8, { lustre: 0.88 });
+  tour(s, [x, y + h, z], [[r * 0.95, -0.03, k % 2 ? '#a82c1c' : '#2c5a5a'], [r * 0.7, 0.04, k % 2 ? '#c8402c' : '#3c7a74'], [0.001, 0.07, k % 2 ? '#d85040' : '#4c8a84']], 8, { lustre: 0.05 });
   bloc(s, [x, y + h * 0.42, z - r - 0.004], r * 1.1, h * 0.26, 0.01, { color: '#e0cc9c', c: 0.003 });
 }
 
@@ -391,10 +393,10 @@ function etagere(s: Shape, x: number, y: number, n: number, depart: number): voi
 
 /** Tonneau cerclé. */
 function tonneau(s: Shape, x: number, y: number, z: number, r: number, h: number): void {
-  tour(s, [x, y, z], [[r * 0.82, 0, '#4a2c14'], [r * 0.96, h * 0.2, '#8a5a2c'], [r, h * 0.5, '#a87440'], [r * 0.96, h * 0.8, '#946434'], [r * 0.82, h, '#7a4a22'], [r * 0.7, h - 0.02, '#b88a50'], [0.001, h - 0.02, '#c89a60']], 16, { lustre: 0.3, cotes: [14, 0.035] });
-  for (const u of [0.1, 0.28, 0.72, 0.9]) {
+  tour(s, [x, y, z], [[r * 0.82, 0, '#4a2c14'], [r * 0.96, h * 0.2, '#8a5a2c'], [r, h * 0.5, '#a87440'], [r * 0.96, h * 0.8, '#946434'], [r * 0.82, h, '#7a4a22'], [0.001, h - 0.02, '#c89a60']], 14, { lustre: 0.3, cotes: [14, 0.035] });
+  for (const u of [0.14, 0.34, 0.86]) {
     const rr = r * (u < 0.15 || u > 0.85 ? 0.9 : 0.995);
-    tour(s, [x, y + h * u, z], [[rr, -0.035, '#3a3a40'], [rr + 0.018, 0, '#8a8a94'], [rr, 0.035, '#3a3a40']], 16, { lustre: 0.8 });
+    tour(s, [x, y + h * u, z], [[rr, -0.035, '#3a3a40'], [rr + 0.018, 0, '#8a8a94'], [rr, 0.035, '#3a3a40']], 14, { lustre: 0.8 });
   }
 }
 
@@ -531,8 +533,8 @@ export const boucan: Theme = {
       bocal(s, 3.45, 1.03, 2.68, 1, 0.18);
       panneau(d, 3.45, 0.62, 2.2, 0.66, ['FARINE'], { fond: '#d8c49a', encre: '#3a2210', h: 0.1 });
       ratelier(s, 4.0, 3.15);
-      panneau(d, 3.9, 1.84, 2.62, 1.95, ['SABRES AU VESTIAIRE.', 'SAUF POUR LE PAIN.'], { h: 0.12 });
-      panneau(d, 6.45, 2.5, 2.55, 2.65, ['CARTE AU TRÉSOR', 'OFFERTE POUR TOUT DESSERT.', 'SANS LE TRÉSOR.'], { cordes: 3.6, h: 0.13, fond: '#d0b88c', encre: '#3a1c0c' });
+      panneau(d, 3.9, 1.84, 2.62, 2.2, ['SABRES AU VESTIAIRE.', 'SAUF POUR LE PAIN.'], { h: 0.12 });
+      panneau(d, 6.55, 2.5, 2.55, 2.85, ['CARTE AU TRÉSOR', 'OFFERTE POUR TOUT DESSERT.', 'SANS LE TRÉSOR.'], { cordes: 3.6, h: 0.13, fond: '#d0b88c', encre: '#3a1c0c' });
       tonneau(s, 5.0, 0, 2.75, 0.4, 0.95);
       tonneau(s, 7.4, 0, 2.8, 0.42, 1.0);
       table(s, 5.45, 7.0, 0.72);

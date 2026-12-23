@@ -583,7 +583,7 @@ enc.events = {
     if (clearStage(save.cleared, st)) {
       // Une version finie en ouvre une nouvelle : pastille sur la carte.
       if (version < MAX_VERSION) newVersion = true;
-      // La V1 a ses propres scènes (bistrot, puis les deux cuisines).
+      // La V1 a ses propres scènes (bistrot, izakaya, puis les trois restaurants).
       if (version >= 2) pendingScene = { kind: 'version', arg: { region, version }, wait: 3.5 };
     }
     save.stage = nextStage(st, save.cleared, REGIONS.length);

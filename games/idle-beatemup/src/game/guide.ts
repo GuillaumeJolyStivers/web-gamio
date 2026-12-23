@@ -12,7 +12,7 @@ export type StepId =
   | 'butin' | 'mutinerie' | 'abordage' | 'canon' | 'perroquet'
   // Iris, après le Pot-au-feu Suprême.
   | 'iris' | 'sauces' | 'reactions' | 'irisCapacites'
-  // Une fois l'izakaya bouclé : le bon moment pour fermer ou partir en Tournée.
+  // Les trois restaurants bouclés : le bon moment pour fermer ou partir en Tournée.
   | 'tournee'
   // La V2 du bistrot vient de s'ouvrir sur la carte.
   | 'version';
@@ -41,7 +41,7 @@ export interface GuideContext {
   ruleSlots: number;
   /** La V2 du bistrot est ouverte et pas encore entamée. */
   freshVersion: boolean;
-  /** Les deux cuisines sont libérées (dans le monde en cours). */
+  /** La Grande Tournée est ouverte. */
   worldFreed: boolean;
   /** Mécaniques de la région 2 déjà rencontrées en combat. */
   met: { maree: boolean; carapace: boolean; encre: boolean; nouilles: boolean; butin: boolean; mutinerie: boolean; abordage: boolean; canon: boolean; perroquet: boolean };
@@ -153,7 +153,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'tournee', title: 'Le bon moment', always: true,
-    line: 'Deux cuisines libérées. C’est le moment idéal pour fermer, ou partir en tournée. Ou dormir, mais on m’a refusé.',
+    line: 'Trois restaurants libérés. C’est le moment idéal pour fermer, ou partir en tournée. Ou dormir, mais on m’a refusé.',
     todo: '« Fermer » (★) donne des étoiles ; la Grande Tournée part de la « Carte ». Rien ne presse : le service continue.',
     when: (c) => c.worldFreed,
   },

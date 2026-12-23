@@ -22,6 +22,8 @@ export const BUTIN = {
   bossEvery: 10,
   /** Temps avant qu'un matelot ne la lorgne (Gaspard a sa chance). */
   wait: 0.6,
+  /** Il la lorgne, « ! » et pointillé, avant de quitter son poste. */
+  eye: 0.7,
   dmgPerPart: 0.2,
   maxParts: 3,
   /** Demi-largeur du ramassage « en passant ». */
@@ -69,6 +71,7 @@ export type CambuseMet = { butin: boolean; mutinerie: boolean; abordage: boolean
 export interface CambuseEnemy {
   parts: number;
   claim?: Purse;
+  eyeing?: number;
   mutin?: boolean;
   demor?: number;
   boarder?: boolean;
@@ -264,8 +267,11 @@ export class Cambuse {
       }
     }
     if (!best) return;
-    this.st(best).claim = p;
+    const c = this.st(best);
+    c.claim = p;
+    c.eyeing = BUTIN.eye;
     p.by = best;
+    this.h.combat.sfx?.blip(1.8);
   }
 
   private drop(p: Purse): void {
@@ -325,7 +331,7 @@ export class Cambuse {
     m.stun = 0;
     m.burn = undefined;
     this.mutiny = MUTINERIE.time;
-    this.announce(`${m.def.name} change de camp`);
+    this.announce('Un matelot en moins !');
   }
 
   private announce(sub: string): void {
@@ -372,6 +378,11 @@ export class Cambuse {
       const dx = p.x - e.x;
       const dz = p.z - e.z;
       const dist = Math.hypot(dx, dz);
+      if ((c.eyeing ?? 0) > 0) {
+        c.eyeing! -= dt;
+        e.view.moving = 0;
+        return true;
+      }
       const mods = this.h.combat.duo.mods(e.id);
       const pace = mods?.move ?? 1;
       if (dist < 0.4) {
@@ -455,8 +466,9 @@ export class Cambuse {
     if (was < 0) {
       b.iris = combat.duo.standing;
       const iris = combat.duo.position;
-      b.x = b.iris ? iris.x - 0.3 - e.def.radius : combat.heroX - 0.75 - e.def.radius;
-      b.z = b.iris ? iris.z : combat.heroZ + 0.2;
+      // Sur le flanc, côté salle : derrière la ligne, mais jamais caché ni hors champ.
+      b.x = b.iris ? (iris.x + combat.heroX) / 2 : combat.heroX - 1 - e.def.radius * 0.5;
+      b.z = Math.max(FLOOR_Z_MIN + 0.3, (b.iris ? iris.z : combat.heroZ) - 1.15);
       b.x0 = combat.heroX + (this.h.portrait() ? 3 : 5);
       e.view.root.setEnabled(true);
       e.view.root.rotation.y = -0.5;
@@ -718,7 +730,7 @@ export class Cambuse {
         const k = Math.min(1, dt * 7);
         const e = b.carrier;
         const goal = e
-          ? new Vector3(e.x + e.def.radius * 0.45, (e.def.legLen + (e.def.role === 'caid' ? 1.6 : e.def.role === 'costaud' ? 0.95 : 0.55)) * (e.def.scale ?? 1), e.z - e.def.radius * 0.6)
+          ? new Vector3(e.x + e.def.radius * 0.45, (e.def.legLen + (e.def.role === 'caid' ? 1.9 : e.def.role === 'costaud' ? 1.2 : 0.8)) * (e.def.scale ?? 1), e.z - e.def.radius * 0.6)
           : new Vector3(this.h.combat.heroX + 6, 5.5, 0);
         Vector3.LerpToRef(b.pos, goal, k, b.pos);
         v.bird(b.pos, t, !e || Vector3.Distance(b.pos, goal) > 0.3);

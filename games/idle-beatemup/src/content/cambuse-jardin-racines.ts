@@ -68,9 +68,9 @@ export const RACINES_PAYS = {
     plus: (s, b) => {
       // Le corme poilu : touffes sur les flancs et le dos.
       const poils: [V3, V3][] = [];
-      for (let i = 0; i < 46; i++) {
-        const y = 0.08 + ((i * 0.171) % 0.62);
-        const a = 0.95 + ((i * 2.39) % 4.4);
+      for (let i = 0; i < 19; i++) {
+        const y = 0.08 + ((i * 0.271) % 0.62);
+        const a = 0.95 + ((i * 0.618) % 1) * 4.4;
         const x = Math.cos(a) * b.front(y), z = Math.sin(a) * b.half(y);
         poils.push([[x, y, z], [x * 1.34, y - 0.05 + (i % 3) * 0.03, z * 1.34]]);
       }

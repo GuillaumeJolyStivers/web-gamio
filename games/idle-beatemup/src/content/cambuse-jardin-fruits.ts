@@ -1,6 +1,7 @@
 // Le Jardin, famille 4 : les fruits, « La Bande à Maracudja ». Écorces vertes et jaunes,
 // picots, écailles ; le Quartier-Maître est une noix de coco verte ouverte.
 
+import { globe } from './forme-corps';
 import { bandana, feuille, fiche, fois, grain, lisse, marbre, melange, miette, galet, rgb, tige, tube, type Shape, type V3 } from './cambuse-jardin-outils';
 
 /** Couronne sèche au sommet d'une goyave. */
@@ -41,8 +42,8 @@ export const FRUITS = {
     vol: { lustre: 0.5 },
     plus: (s) => {
       // La grappe : billes autour et derrière, sur leur rameau.
-      for (const [x, y, z, r] of [[-0.06, 0.5, -0.19, 0.14], [-0.1, 0.56, 0.14, 0.15], [-0.14, 0.27, 0.27, 0.14], [-0.12, 0.2, -0.27, 0.13], [-0.1, 0.02, 0.1, 0.13], [-0.22, 0.45, -0.02, 0.15], [-0.02, 0.03, -0.12, 0.11], [-0.05, 0.72, -0.03, 0.11]]) {
-        s.ball(r * 2, { color: '#3c6412', top: '#a8cc48', pos: [x, y, z], shade: 0.2 });
+      for (const [x, y, z, r] of [[-0.06, 0.5, -0.19, 0.14], [-0.1, 0.56, 0.14, 0.15], [-0.14, 0.27, 0.27, 0.14], [-0.12, 0.2, -0.27, 0.13], [-0.22, 0.45, -0.02, 0.15], [-0.05, 0.72, -0.03, 0.11]]) {
+        globe(s, [x, y, z], [r * 2, r * 2, r * 2], { color: '#3c6412', top: '#a8cc48', lustre: 0.5, segments: 9, rangs: 5 });
         miette(s, [x + r * 0.9, y + r * 0.35, z - r * 0.2], 0.018, '#e8f4a0', 0.6);
       }
       tige(s, [[-0.2, 0.2, 0], [-0.24, 0.6, 0.02], [-0.14, 0.92, 0.04]], 0.035, 0.025, '#7a5a24');
@@ -90,7 +91,7 @@ export const FRUITS = {
       // Picots crochus en quinconce, le visage reste dégagé.
       for (let j = 0; j < 9; j++) {
         const y = 0.2 + j * 0.155;
-        const n = Math.round(5 + b.half(y) * 15);
+        const n = Math.round(4 + b.half(y) * 14);
         for (let i = 0; i < n; i++) {
           const a = ((i + (j % 2) * 0.5) / n) * Math.PI * 2;
           if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.82 && y > 0.52 && y < 1.2) continue;
@@ -117,7 +118,7 @@ export const FRUITS = {
       // Écailles bombées qui se chevauchent.
       for (let j = 0; j < 6; j++) {
         const y = 0.1 + j * 0.115;
-        const n = Math.round(6 + b.half(y) * 16);
+        const n = Math.round(4 + b.half(y) * 12);
         for (let i = 0; i < n; i++) {
           const a = ((i + (j % 2) * 0.5) / n) * Math.PI * 2;
           const u = Math.atan2(Math.sin(a), Math.cos(a));
@@ -125,7 +126,7 @@ export const FRUITS = {
           if (Math.cos(a) < -0.6) continue;
           const c = Math.cos(a), sn = Math.sin(a);
           const x = c * b.front(y), z = sn * b.half(y);
-          tube(s, [[x * 0.93, y + 0.07, z * 0.93], [x * 1.1, y + 0.01, z * 1.1], [x * 1.05, y - 0.05, z * 1.05]], (t) => [0.075 * Math.sin(Math.PI * (0.12 + t * 0.8)), 0.035 * Math.sin(Math.PI * (0.12 + t * 0.8))], 4, 5,
+          tube(s, [[x * 0.93, y + 0.07, z * 0.93], [x * 1.1, y + 0.01, z * 1.1], [x * 1.05, y - 0.05, z * 1.05]], (t) => [0.085 * Math.sin(Math.PI * (0.12 + t * 0.8)), 0.038 * Math.sin(Math.PI * (0.12 + t * 0.8))], 3, 4,
             (p) => melange(rgb('#687c48'), rgb('#d0dca0'), lisse(y + 0.05, y - 0.05, p[1])), { plat: [-sn, 0, c], lustre: 0.25 });
         }
       }
@@ -134,8 +135,8 @@ export const FRUITS = {
     },
     offhand: (s) => {
       // Éventail de feuilles et volutes de parfum.
-      for (let i = -2; i <= 2; i++) feuille(s, [[0.1, -0.06, 0], [0.12, 0.2 - Math.abs(i) * 0.02, i * 0.12], [0.12, 0.42 - Math.abs(i) * 0.07, i * 0.24]], 0.17, '#32682a', '#8abc50', { plat: [0, 0, 1], frise: 0 });
-      for (const [z, k] of [[-0.14, 1], [0.16, -1]]) tube(s, [[0.14, 0.45, z], [0.14, 0.56, z + k * 0.09], [0.14, 0.68, z - k * 0.02], [0.14, 0.76, z + k * 0.07]], (t) => [0.028 * Math.sin(Math.PI * (0.1 + t * 0.85)), 0.02], 12, 4, rgb('#fff0c8'), { lustre: 0.3 });
+      for (let i = -1; i <= 1; i++) feuille(s, [[0.1, -0.05, 0], [0.12, 0.08, i * 0.09], [0.12, 0.2 - Math.abs(i) * 0.05, i * 0.2]], 0.15, '#32682a', '#8abc50', { plat: [0, 0, 1], frise: 0 });
+      for (const [z, k] of [[-0.3, -1], [0.3, 1]]) tube(s, [[0.1, 0.0, z], [0.1, 0.08, z + k * 0.07], [0.1, 0.16, z - k * 0.02], [0.1, 0.23, z + k * 0.05]], (t) => [0.024 * Math.sin(Math.PI * (0.1 + t * 0.85)), 0.018], 7, 4, rgb('#fff0c8'), { lustre: 0.3 });
     },
     face: { y: 0.34, brow: 'blase', mouth: 'sourire' },
     limb: '#4a5a28', skin: '#8aa468', flesh: '#fbf4e0', juice: '#f0e8c8', hp: 4,

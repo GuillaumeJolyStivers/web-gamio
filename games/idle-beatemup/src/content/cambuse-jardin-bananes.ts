@@ -149,7 +149,7 @@ export const BANANES = {
   soutien: plat({
     id: 'feuille-bananier', name: 'Feuille de bananier', role: 'soutien', family: 'bananes', ingredient: 'Feuille à papillote',
     w: 0.74, h: 1.55, d: 0.12, lid: '#4a9a34',
-    face: { x: 0.08, y: 0.66, brow: 'blase', mouth: 'moue' },
+    face: { x: 0.14, y: 0.66, size: 1.4, spread: 0.11, brow: 'blase', mouth: 'moue', skinDark: '#10280a' },
     dessine: (s) => {
       // Grande voile : deux moitiés déchirées de part et d'autre de la nervure.
       const bords: Record<number, [number, number][]> = {

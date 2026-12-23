@@ -220,7 +220,7 @@ export class ButinFx {
     this.parrot.setEnabled(true);
     this.parrot.position.copyFrom(pos);
     const flap = flying ? Math.sin(t * 22) * 0.25 : Math.sin(t * 3) * 0.04;
-    this.parrot.scaling.set(1.15, 1.15 * (1 + flap * 0.25), 1.15 * (1 + (flying ? Math.abs(flap) * 2 : 0)));
+    this.parrot.scaling.set(1.55, 1.55 * (1 + flap * 0.25), 1.55 * (1 + (flying ? Math.abs(flap) * 2 : 0)));
     this.parrot.rotation.set(0, 0.35, flap * 0.5);
   }
 }

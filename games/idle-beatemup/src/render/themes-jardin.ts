@@ -8,7 +8,7 @@ import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Deco, Theme } from './themes';
 import type { Shape, V3 } from './lowpoly';
-import { AVANT, MUR, bloc, bruit, faces, fois, melange, nappe, rgb, tour, tube, veine, type Face, type RGB } from './decor-outils';
+import { AVANT, MUR, bloc, bruit, faces, fois, melange, nappe, panneau, rgb, tour, tube, veine, type Face, type RGB } from './decor-outils';
 
 const TAU = Math.PI * 2;
 
@@ -110,12 +110,13 @@ const GLYPHES: Record<string, string> = {
 };
 const ACCENTS: Record<string, [string, string]> = { É: ['E', '1.5 6.8 3 7.8'], È: ['E', '1.5 7.8 3 6.8'], À: ['A', '1 7.8 2.6 6.8'] };
 
+const chasse = (ch: string, u: number) => (ch === ' ' ? 3 : 'I.:’'.includes(ch) ? 2.4 : 5.7) * u;
+const largeur = (texte: string, h: number) => [...texte].reduce((a, ch) => a + chasse(ch, h / 6), 0) - (1.7 * h) / 6;
+
 /** Écrit `texte` centré en (x, y), capitales de hauteur `h`, au plan `z`. */
 export function ecrire(s: Shape, texte: string, x: number, y: number, z: number, h: number, color: string): void {
   const u = h / 6;
-  const large = (ch: string) => (ch === ' ' ? 3 : 'I.:’'.includes(ch) ? 2.4 : 5.7) * u;
-  const total = [...texte].reduce((a, ch) => a + large(ch), 0) - 1.7 * u;
-  let px = x - total / 2;
+  let px = x - largeur(texte, h) / 2;
   const liste: Face[] = [];
   const t = rgb(color);
   const e = h * 0.085;
@@ -132,15 +133,16 @@ export function ecrire(s: Shape, texte: string, x: number, y: number, z: number,
         liste.push({ p: [[x0 - ax + ay, y0 - ay - ax, z], [x1 + ax + ay, y1 + ay - ax, z], [x1 + ax - ay, y1 + ay + ax, z], [x0 - ax - ay, y0 - ay + ax, z]], c: t });
       }
     }
-    px += large(ch);
+    px += chasse(ch, u);
   }
   faces(s, liste, 0);
 }
 
 /** Panneau de planches peintes, cloué un peu de travers, et ses lignes. */
-function panneauBois(d: Deco, x: number, y: number, w: number, lignes: string[], o: { h?: number; fond?: string; encre?: string; poteau?: boolean } = {}): void {
+function panneauBois(d: Deco, x: number, y: number, lignes: string[], o: { h?: number; fond?: string; encre?: string; poteau?: boolean } = {}): void {
   const s = d.s;
   const h = o.h ?? 0.17;
+  const w = Math.max(...lignes.map((l) => largeur(l, h))) + h * 3.6;
   const haut = lignes.length * h * 1.75 + h * 0.9;
   const z = 2.92;
   const fond = o.fond ?? '#2c4a4a';
@@ -151,7 +153,7 @@ function panneauBois(d: Deco, x: number, y: number, w: number, lignes: string[],
     bloc(s, [x + (bruit(k, x) - 0.5) * 0.06, yy, z + 0.05], w + (bruit(k * 3, x) - 0.5) * 0.08, haut / n - 0.008, 0.07, { color: fois(rgb(fond), 0.92 + bruit(k, 8) * 0.18).reduce((a, v) => a + Math.round(v * 255).toString(16).padStart(2, '0'), '#'), c: 0.016 });
   }
   lignes.forEach((l, i) => ecrire(d.g, l, x, y + haut / 2 - h * 0.45 - h * 0.875 - i * h * 1.75, z, h, o.encre ?? '#f0e2bc'));
-  for (const k of [-1, 1]) for (const j of [-1, 1]) s.ball(0.045, { color: '#b0a088', pos: [x + k * (w / 2 - 0.08), y + j * (haut / 2 - 0.08), z], shade: 0.3 });
+  for (const k of [-1, 1]) for (const j of [-1, 1]) s.ball(0.045, { color: '#b0a088', pos: [x + k * (w / 2 - 0.05), y + j * (haut / 2 - 0.05), z], shade: 0.3 });
 }
 
 // --- Fond : ciel, mornes, palissade ----------------------------------------------------
@@ -211,24 +213,25 @@ function palissade(d: Deco, seg: number, trou: number | null): void {
       const base = melange(tons[k % 4], gris, bruit(k, seg * 2) * 0.5);
       const incline = (bruit(k * 9, seg) - 0.5) * 0.035;
       const x0 = x + 0.008, x1 = x + w - 0.008;
-      const ys = [0.02, 0.5, 0.72, 0.9, 1.12, hh - 0.08, hh];
-      const xs = [x0, x0 + 0.04, (x0 + x1) / 2, x1 - 0.04, x1];
-      nappe(s, 5, ys.length, (i, j) => {
-        const y = j === ys.length - 1 ? hh + (i - 2) * (bruit(k, 4) - 0.5) * 0.06 : ys[j];
-        return [xs[i] + incline * y, y, 3.12 + (i === 0 || i === 4 ? 0.035 : 0)];
+      const ys = [0.02, 0.74, 0.75, 0.93, 0.94, hh - 0.08, hh];
+      const xs = [x0, x0 + 0.045, x1 - 0.045, x1];
+      nappe(s, 4, ys.length, (i, j) => {
+        const y = j === ys.length - 1 ? hh + (i - 1.5) * (bruit(k, 4) - 0.5) * 0.08 : ys[j];
+        return [xs[i] + incline * y, y, 3.12 + (i === 0 || i === 3 ? 0.035 : 0)];
       }, (p, i) => {
         let c = fois(veine([tons[1], base, tons[3]], p[1] + k * 3, p[0] * 0.9), 0.86 + 0.2 * (p[1] / hh));
         // Deux bandes de l'ancienne coque : lagon et hibiscus, écaillées.
         const use = bruit(p[0] * 7, p[1] * 9) > 0.36;
-        if (use && p[1] > 0.7 && p[1] < 0.95) c = melange(c, rgb('#2a7a80'), 0.75);
-        if (use && p[1] > 1.1 && p[1] < 1.14) c = melange(c, rgb('#b0503c'), 0.7);
-        return fois(c, i === 0 ? 0.66 : i === 1 ? 1.12 : i === 4 ? 0.74 : 1);
+        if (use && p[1] > 0.745 && p[1] < 0.935) c = melange(c, rgb('#2a7a80'), 0.7);
+        return fois(c, i === 0 ? 0.66 : i === 1 ? 1.08 : i === 3 ? 0.74 : 1);
       }, { dedans: (p) => [p[0], p[1], 9] });
-      for (const y of [0.34, 1.56]) s.ball(0.045, { color: '#2e2a28', pos: [cx + incline * y, y, 3.1], shade: 0 });
+      for (const y of [0.34, 1.56]) panneau(s, cx + incline * y, y, 3.1, 0.042, 0.042, rgb('#2a2624'), rgb('#4a4440'));
     }
     x += w;
     k++;
   }
+  // Ombre derrière les fentes, ouverte à l'endroit de la planche manquante.
+  for (const [a, b] of trou === null ? [[0, 8]] : [[0, trou - 0.24], [trou + 0.24, 8]]) panneau(s, (a + b) / 2, 0.85, 3.22, b - a, 1.7, rgb('#24180e'), rgb('#3a2818'));
   // Lisses clouées derrière et traverse de devant.
   for (const y of [0.34, 1.56]) bloc(s, [4, y, 3.18], 8, 0.14, 0.06, { color: '#4a3422', top: '#6a4a30', c: 0.015 });
 }
@@ -240,7 +243,7 @@ function platebande(d: Deco, seg: number): void {
   nappe(s, 33, 3, (i, j) => [(i / 32) * 8, [0.012, 0.09, 0.02][j], [2.3, 2.75, 3.38][j]], (p, i) => melange(a, b, bruit((i % 32) * 1.9, p[2] * 4)), { dedans: (p) => [p[0], -1, p[2]] });
   for (let k = 0; k < 21; k++) {
     const r = 0.1 + bruit(k, seg) * 0.07;
-    s.ball(r, { color: '#8a8070', top: '#b8ae9a', pos: [0.2 + k * 0.38, 0.03, 2.28 + bruit(k * 3, seg) * 0.07], scale: [1.5, 0.75, 1], shade: 0.3 });
+    tour(s, [0.2 + k * 0.38, 0, 2.28 + bruit(k * 3, seg) * 0.07], [[r * 0.75, 0, '#6a6256'], [r * 0.62, r * 0.36, '#a89e8a'], [0.001, r * 0.46, '#c0b6a2']], 7);
   }
   const herbes: [V3, V3, V3, RGB][] = [];
   const n = d.bas ? 8 : 16;
@@ -498,8 +501,8 @@ export const jardin: Theme = {
       giraumon(s, 2.45, 0.05, 2.55, 1.25);
       giraumon(s, 3.05, 0.04, 2.4, 0.75);
       tonneau(s, 3.7, 0.02, 2.66, 0.85, 'piment');
-      panneauBois(d, 6.2, 2.0, 2.3, ['PERROQUETS NON ADMIS.', 'PERROQUETS NON ADMIS.', 'PERROQUETS NON ADMIS.'], { h: 0.135, fond: '#5a2c24', poteau: true });
-      perroquet(d, 6.75, 2.46, 2.9, 1);
+      panneauBois(d, 6.2, 2.0, ['PERROQUETS NON ADMIS.', 'PERROQUETS NON ADMIS.', 'PERROQUETS NON ADMIS.'], { h: 0.135, fond: '#5a2c24', poteau: true });
+      perroquet(d, 7.45, 2.44, 2.9, 1);
       tonneau(s, 7.55, 0.02, 2.75, 0.8, 'songe');
     } else if (v === 1) {
       // Bananiers et linge.
@@ -507,14 +510,14 @@ export const jardin: Theme = {
       linge(d, 1.9, 4.75, 2.3);
       tonneau(s, 3.3, 0.02, 2.95, 0.8, 'songe');
       arrosoir(s, 4.95, 0.09, 2.55);
-      panneauBois(d, 6.35, 1.95, 2.0, ['SORTIE DE SECOURS :', 'À LA NAGE >'], { h: 0.155, poteau: true });
+      panneauBois(d, 6.35, 1.95, ['SORTIE DE SECOURS :', 'À LA NAGE >'], { h: 0.155, poteau: true });
       tonneau(s, 7.65, 0.02, 2.7, 0.75, 'piment');
     } else {
       // L'épouvantail à longue-vue, la planche qui manque.
       bananier(d, 7.1, 2.9, 2.55, -1);
       tonneau(s, 0.6, 0.02, 2.65, 0.95, 'piment');
       epouvantail(d, 1.8);
-      panneauBois(d, 3.85, 2.32, 2.25, ['TOUTE PLANCHE', 'MANQUANTE SERA', 'RETENUE SUR LA PAIE.'], { h: 0.14, fond: '#1e3438' });
+      panneauBois(d, 3.85, 2.32, ['TOUTE PLANCHE', 'MANQUANTE SERA', 'RETENUE SUR LA PAIE.'], { h: 0.14, fond: '#1e3438' });
       // Par le trou de la planche, un bout de lagon.
       faces(d.g, [{ p: [[4.83, 0.02, 3.24], [5.21, 0.02, 3.24], [5.21, 1.3, 3.24], [4.83, 1.3, 3.24]], c: [rgb('#1f7a78'), rgb('#1f7a78'), rgb('#56b0a4'), rgb('#56b0a4')] }], 0);
       for (const y of [0.45, 0.82, 1.1]) faces(d.g, [{ p: [[4.9, y, 3.23], [5.1, y, 3.23], [5.08, y + 0.025, 3.23], [4.92, y + 0.025, 3.23]], c: rgb('#b8dcd0') }], 0);

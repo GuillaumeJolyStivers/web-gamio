@@ -62,7 +62,7 @@ function keyOf(el: HTMLElement | null): string | undefined {
 /** Ce que la Grande Tournée remet à zéro, et ce qu'elle laisse. */
 function losses(save: SaveData, perk: PerkId | null): { lost: string[]; kept: string[] } {
   const has = (p: PerkId) => perk === p || save.perks.includes(p);
-  const lost = ['Les pièces et toutes les améliorations', 'Les stages : retour au stage 1-1, deux cuisines à libérer', 'Les versions des restaurants (V2, V3…) : tout repart en V1', 'Les étoiles et la Carte du chef', 'Les ingrédients du garde-manger'];
+  const lost = ['Les pièces et toutes les améliorations', 'Les stages : retour au stage 1-1, trois restaurants à libérer', 'Les versions des restaurants (V2, V3…) : tout repart en V1', 'Les étoiles et la Carte du chef', 'Les ingrédients du garde-manger'];
   const kept = ['Les apparences et les barres de vie', 'Les fiches-recettes et la maîtrise des coups', 'Le Vestiaire : talents, builds, attitudes', 'Le record, les KO et les fermetures'];
   (has('memoire') ? kept : lost).push('Les coups cuisinés, la chaîne et ses emplacements');
   if (has('casier')) {
@@ -200,7 +200,7 @@ export class WorldMap {
     } else if (act === 'step' || act === 'unstep') this.choose(Number(b.dataset.region), Number(b.dataset.step));
     else if (act === 'seek' || act === 'ing') this.search(act, b.dataset.ing as IngType | undefined);
     else if (act === 'ver' || act === 'prev' || act === 'next') this.pick(act, Number(b.dataset.region), Number(b.dataset.version));
-    else if (act === 'tour' && worldFreed(save.won)) this.step(1, '[data-perk], [data-wm="ask"]');
+    else if (act === 'tour' && canTour(save)) this.step(1, '[data-perk], [data-wm="ask"]');
     else if (act === 'perk') {
       const id = b.dataset.perk as PerkId;
       this.perk = this.perk === id ? null : id;
@@ -211,7 +211,7 @@ export class WorldMap {
     } else if (act === 'ask') this.step(2, '[data-wm="cancel"]');
     else if (act === 'sure') this.step(3, '[data-wm="cancel"]');
     else if (act === 'cancel') this.back();
-    else if (act === 'leave' && this.tourStep === 3 && worldFreed(save.won)) this.hooks.grandTour(this.perk);
+    else if (act === 'leave' && this.tourStep === 3 && canTour(save)) this.hooks.grandTour(this.perk);
   }
 
   /** Autre version affichée : seul le plat concerné est redessiné, le focus reste en place. */
@@ -331,7 +331,7 @@ export class WorldMap {
       const id = ids[i];
       const big = id === boss;
       const won = beaten(id, i);
-      const name = won ? CAID_NAMES[id].replace(/^(le |la |l’)/, (m) => m.toUpperCase().slice(0, 1) + m.slice(1)) : big ? 'Boss inconnu' : 'Caïd inconnu';
+      const name = won ? (CAID_NAMES[id] ?? REGIONS.flatMap((x) => x.families).find((f) => f.roster.caid.id === id)!.roster.caid.name).replace(/^(le |la |l’)/, (m) => m.toUpperCase().slice(0, 1) + m.slice(1)) : big ? 'Boss inconnu' : 'Caïd inconnu';
       const cls = `wm-face${big ? ' boss' : ''}${won ? ' won' : ''}`;
       const g = gives[i];
       if (!g) return `<span class="${cls}" role="img" aria-label="${name}, étape pas encore atteinte" title="${name}">${caidPortrait(id)}</span>`;
