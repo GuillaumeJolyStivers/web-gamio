@@ -199,6 +199,6 @@ export const RIZ = {
       }, (p) => fois(rgb('#c42a18'), 0.75 + grain(p, 7) * 0.2 + lisse(0.3, 0.7, p[1]) * 0.25));
       for (const [y, z] of [[0.41, 0.17], [0.41, -0.17], [0.28, 0]]) miette(s, [1.14 - z * z * 0.55, y, z], 0.028, '#f4ecd8', 0.1, [0.4, 1, 1]);
     },
-    limb: '#1c1c22', skin: '#3a3a44', flesh: '#fff4e0', juice: '#d8b868', scale: 1.2, radius: 1.3, stain: 8, hp: 14,
+    limb: '#1c1c22', skin: '#3a3a44', flesh: '#e8c080', juice: '#d8b868', scale: 1.2, radius: 1.3, stain: 8, hp: 14,
   }),
 };

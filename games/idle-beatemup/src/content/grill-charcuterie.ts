@@ -83,7 +83,7 @@ export const CHARCUTERIE = {
     profil: CHIPO,
     id: 'chipolata', name: 'Chipolata', role: 'sbire', family: 'charcuterie', matter: V,
     kind: 'long', w: 0.28, h: 0.92, color: '#f0b0a6', top: '#fbd6c8', acc: [['bandeau', '#1d1d1d']],
-    limb: '#5a2a1e', skin: '#eaa49a', flesh: '#f8d0c4', juice: '#d8947c', hp: 3,
+    limb: '#5a2a1e', skin: '#eaa49a', flesh: '#eeb0a0', juice: '#d8947c', hp: 3,
   }, (s) => {
     const b = bloc(s, {
       profil: CHIPO,
@@ -101,7 +101,7 @@ export const CHARCUTERIE = {
     id: 'merguez', name: 'Merguez', role: 'rapide', family: 'charcuterie', matter: V,
     kind: 'long', w: 0.22, h: 0.72, color: '#ee6814', top: '#ff9a2c', acc: [['casquette', '#e8c547']],
     face: { brow: 'sournois', mouth: 'dents' }, limb: '#5a2a1e',
-    skin: '#e8640f', flesh: '#f49a60', juice: '#e06a1c', hp: 2,
+    skin: '#e8640f', flesh: '#c8442c', juice: '#e06a1c', hp: 2,
   }, (s) => {
     const b = bloc(s, {
       profil: MERGUEZ,
@@ -165,7 +165,7 @@ export const CHARCUTERIE = {
       spirale(s, 0.13, 0.05, 0.29, 0.07, 0.03, 2.2, 28);
       tube(s, [[0.14, -0.3, -0.24], [0.16, 0.4, 0.26]], () => [0.016, 0.016], 4, 5, rgb('#d8b884'), { lustre: 0.3 });
     },
-    limb: '#5a2a1e', skin: '#c46a5a', flesh: '#e8b0a0', juice: SAUCE, hp: 4,
+    limb: '#5a2a1e', skin: '#c46a5a', flesh: '#e09884', juice: SAUCE, hp: 4,
   }, (s) => {
     spirale(s, 0.0, 0.475, 0.405, 0.088, 0.05, 2.45, 58);
     // Cœur de la spirale : un bout rond qui porte la frimousse.
@@ -184,7 +184,7 @@ export const CHARCUTERIE = {
     id: 'vieux-sec', name: 'Le Vieux Sec', role: 'caid', family: 'charcuterie', matter: V, ingredient: 'Ficelle du Vieux Sec',
     kind: 'long', w: 1.15, h: 2.6, color: '#6a2a24', top: '#9a4434', acc: [['chapeau', '#2b2b2b']],
     face: { brow: 'sournois', mouth: 'moue' },
-    limb: '#3a1a16', skin: '#6a2a22', flesh: '#b86a5a', juice: SAUCE, scale: 1.2, hp: 14,
+    limb: '#3a1a16', skin: '#6a2a22', flesh: '#a83038', juice: SAUCE, scale: 1.2, hp: 14,
   }, (s) => {
     // Saucisson sec : peau ridée couverte de fleur blanche, filet de ficelle.
     const chair = rgb('#7c2a22');

@@ -170,9 +170,9 @@ d'un boss.
     tireur est debout, mes PV sont sous 40 %, un ennemi est étourdi, toujours ;
   - actions : « jouer <coup connu> » (remplace le coup suivant de la chaîne, repos 5 s),
     ou « cibler <rôle> » (priorité de cible).
-- **Grand prestige** (libération de la planète) : après la V1, quand il y aura plusieurs régions.
+- **Grand prestige** : la Grande Tournée (voir « V2 : carte du monde, passages et Grande Tournée »).
 
-## Équipement (étape 6)
+## Équipement (étape 6, statistiques ajoutées en V1.4)
 
 - **Emplacements** : couteau (bonus principal : attaque), bandana (critique), tablier (PV).
   Ce que Gaspard porte se voit : couleur du bandana, couleur du tablier, forme de lame
@@ -189,6 +189,44 @@ d'un boss.
 - **Inventaire** de 24 objets, triés par gain de puissance (▲ / ▼ en %), détail et
   comparaison au toucher, Équiper, Vendre, « Équiper le meilleur », « Vendre les
   communs ». Inventaire plein : le moins utile est revendu automatiquement. Touche E.
+
+### Statistiques et bonus
+
+Chaque objet a des **statistiques** fixes (dérivées de son modèle, de son niveau et de sa
+rareté par `itemStats`, rien de plus dans la sauvegarde) et, en plus, ses **bonus** en %.
+Calcul : (base + améliorations + statistiques) × (1 + bonus).
+
+- **Référence** : ce que valent les améliorations au stage de l'objet (3 niveaux par stage).
+  Les valeurs ci-dessous sont des parts de cette référence, pour un objet rare.
+- **Qualité** : commun ×0,75 · peu commun ×0,88 · rare ×1 · épique ×1,12 · légendaire ×1,26
+  (un défaut, comme la lenteur, ne grandit pas).
+
+| Objet | Statistiques (rare) |
+|---|---|
+| Couteau de chef | Dégâts 17 %, vitesse +1 %, critique +0,8 pt |
+| Hachoir | Dégâts 20 %, vitesse −3,5 %, coups lourds +6 % |
+| Santoku | Dégâts 14 %, vitesse +4,5 %, critique +0,8 pt, coups rapides +6 % |
+| Désosseur | Dégâts 14,5 %, critique +3 pts |
+| Feuille de boucher | Dégâts 21 %, vitesse −6 %, lourds +3 %, costauds et caïds +8 % |
+| Bandana / Foulard / Bandeau / Fichu | PV 5 %, puis critique +1,2 pt / Récupération 25 % / vitesse +2,5 % / pièces +6 % |
+| Tablier de toile | PV 9 %, armure 2 %, vitesse +1,5 % |
+| Tablier de cuir | PV 10 %, armure 7 % |
+| Tablier de boucher | PV 12 %, armure 4,5 % |
+| Tablier à bavette | PV 17 %, armure 1,8 % |
+
+- **Armure** : part des dégâts arrêtée = armure / (armure + PV de référence du stage) ; avec
+  l'encaissement en %, 50 % au plus. **Coups lourds / rapides / gros** : affinités de la
+  lame, comptées en combat et par le combo recommandé.
+- **Bonus** : ceux d'attaque et de PV comptent désormais à **65 %** (`BONUS_SHARE`), et
+  s'affichent à leur valeur réelle. Les autres ne changent pas.
+- **Fermeture** : les statistiques sont bridées au stage atteint dans le service en cours
+  + 2 (la carte le dit) ; les bonus restent entiers. Sans cela, un vieil objet rendait la
+  réouverture triviale.
+- **Équilibre** (puissance face à l'ancien calcul) : butin de caïd au stage 13 **+7 %**
+  (communs +15 %, rares +13 %, légendaires +6 %) ; au stage 5 +11 %. Un objet au niveau du
+  stage ne s'affaiblit pas (au pire −2 %) ; un objet en retard de 4 à 8 niveaux peut perdre
+  jusqu'à 11 %. Un commun récent bat souvent un peu commun de 6 niveaux de moins, parfois un
+  couteau rare de 8 niveaux de moins (44 %), jamais un légendaire à peine plus ancien.
 
 ## Éditeur de combos (étape 5, revu en V1.1)
 
@@ -529,6 +567,44 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
   « Build 1 » et rien de déjà débloqué n'est signalé comme nouveau. Import strict :
   identifiants connus, talents dans le budget, `<` et `>` retirés des noms.
 
+### V2 : carte du monde, passages et Grande Tournée
+
+- **Carte** (`ui/worldmap.ts`) : une nappe, un plat par région (13 stages chacune), deux
+  cloches « Bientôt ». Ouverte depuis le HUD, la Pause, le titre ou la touche T ; le combat
+  continue dessous. Une région est **libérée** quand le boss de sa Passe fait partie des caïds
+  vaincus depuis la dernière Tournée (`won`). « Aller jouer » : la région en cours se reprend
+  sur place ; une région libérée à son premier stage ; sinon au front (`runBest`) ou au premier
+  caïd pas encore vaincu. Le front ne bouge pas en voyageant.
+- **Passage** : scène courte et sautable après le Pot-au-feu (départ pour l'izakaya), version
+  festive quand les deux cuisines sont libres. Elle s'efface seule (12 s), puis la carte (9 s).
+- **Prestige normal** inchangé. « Départ rapide » ne saute jamais un bistrot pas encore
+  libéré (réouverture au stage 13 au plus).
+- **Grande Tournée** (grand prestige), depuis la carte, quand les deux régions sont libérées,
+  avec double confirmation :
+  - on **perd** pièces, améliorations, stages, étoiles et Carte du chef, ingrédients, coups
+    cuisinés, chaîne et emplacements, équipement, libération des régions ;
+  - on **garde** apparences, barres de vie, fiches-recettes, maîtrise, Vestiaire (talents,
+    builds, attitudes), caïds au palmarès, record, KO, fermetures, secrets de maison ;
+  - on **gagne** une toque d'or et la Renommée (+50 % d'attaque et de pièces par Tournée).
+- **Secrets de maison** (une toque chacun, choisi avant de partir) : Le commis (achat
+  automatique des améliorations les moins chères, au quart de la caisse au plus), La mémoire
+  des mains (coups, chaîne et emplacements conservés), Le casier cadenassé (couteau porté
+  conservé), L'habilleur (le meilleur objet s'enfile seul), Les consignes de la maison (capacités rechargées 50 % plus vite et une
+  règle « si… alors… » offerte, 3 au plus). Le commis a un interrupteur dans « Améliorer ».
+- **Bride des objets** (même mécanisme que les statistiques fixes, `game/gear.ts`) : un objet
+  compte au plus au niveau du stage atteint dans le service + 2. Après une Tournée, les bonus
+  en % (`capItem`) et le prix de vente sont bridés aussi, et remontent avec la progression.
+- **Simulation** (vrai code, 5 graines, joueur automatique actif) : les deux régions libérées en
+  4,2 h au premier tour, 2,6 h au deuxième sans secret (3,8 h avec l'ancienne Renommée de 25 %) ;
+  couteau du casier −19 %, mémoire −17 %, consignes −14 % (dispersé). Le casier qui gardait tout
+  l'équipement divisait le temps par deux : réduit au couteau. Commis et habilleur ne changent
+  rien pour un joueur actif : ils servent à la partie qui tourne seule (bistrot libéré en 1,9 h
+  avec le commis, 0,6 h avec commis et habilleur ; bloqué au stage 3 sans eux).
+- **Sauvegarde v5** : `won`, `grands`, `perks` (toques disponibles = `grands − perks`).
+  Migration v1 à v4 : `won` = caïds du bistrot déduits du meilleur stage ; l'izakaya reste à
+  libérer ; le stage en cours est conservé. Au-delà du stage 26, les deux régions recommencent
+  en plus difficile.
+
 ### Iris « Ravigote », la saucière (V3)
 
 **Choix validés par l'utilisateur** : attaque à distance avec deux pistolets à sauce,
@@ -583,6 +659,38 @@ les sauces déjà posées sur les ennemis réagissent d'un coup.
 **À trancher au moment de la V3** : la façon d'obtenir les sauces (proposition : une par
 caïd de l'izakaya, cuisinées avec les ingrédients par type), son équipement propre, et le
 rééquilibrage, puisque deux héros frappent en même temps.
+
+### V2 : l'izakaya branchée (stages et mécaniques)
+
+- **Régions** (`game/waves.ts`) : 13 stages chacune. 1 à 13 le bistrot, 14 à 26 l'izakaya.
+  Ensuite on refait le tour des deux régions (27 à 52, libellés « ·2 »), en plus difficile :
+  PV et dégâts continuent simplement de monter avec le stage. Une ancienne partie au-delà du
+  stage 13 garde son numéro de stage et continue à l'izakaya.
+- **Mécaniques** (`game/mecaniques.ts`, fiche dans ENNEMIS.md) : marée, carapaces, encre,
+  nouilles ; caïds à phases `shell`, `ink`, `tangle`, `tide` ; condition « la marée arrive »
+  (avec un coup à charge, Gaspard attend la vague pour la surfer).
+- **Réglages issus de la simulation** : Bol Sans Fond à 20 PV de base (au lieu de 30) ; les
+  projectiles en rafale de l'izakaya font les dégâts d'un tireur.
+- **Accès aux coups** : les prix des recettes suivent ce qu'on gagne vraiment (quelques dizaines
+  d'ingrédients d'un type en quelques stages, moins de deux épices par caïd). Aux anciens prix, un
+  joueur cuisinait 3 des 21 recettes du bistrot au stage 13 et aucun coup au sabre au premier
+  tour. Aux nouveaux : 14 au stage 13 (11 en laissant le jeu seul) ; la « Levée de filets » est
+  offerte par le Capitaine Daurade (utilisable au stage 15), puis un coup tous les un à deux
+  stages, huit ou neuf avant le Bol Sans Fond, « Le grand plateau » après lui. Les leçons de
+  maîtrise sont ramenées à la même échelle.
+- **Renfort de l'izakaya** (`sabreMul`, `game/waves.ts`) : multiplicateur des PV en plus de la
+  courbe, ×1,3 au stage 16, ×2,15 au 18, ×2,35 au 20, puis ×1,75 au 26 et ×2,5 à partir du
+  27. Les dégâts n'en prennent que 12 %.
+- **Anti-blocage** : le soutien s'essouffle après 30 s de vague (plus de soin à 60 s), et un
+  ennemi distancé par les charges de Gaspard revient en courant. Sans cela, des vagues
+  atteignaient la limite des 90 s et comptaient comme des échecs.
+- **Simulation** (vrai code de combat sans rendu, joueur automatique, capacités en auto, sans
+  fermeture, trois graines par profil) : stages 18 à 26 en 3 à 8 min en médiane (jusqu'à 10 min
+  dans les parties lentes), caïds en 30 à 100 s en médiane (Bol Sans Fond : jusqu'à 2 min avec
+  trois coups au sabre seulement). Stage 27 : 7 à 11 min en médiane.
+- **Tour 2** : reprise adoucie (PV et dégâts ×0,75 au stage 27, puis ×1,33 et ×1,25 par stage),
+  plus le renfort ci-dessus. Une carte de Gaspard signale une fois que c'est le bon moment pour
+  fermer ou partir en Tournée.
 
 ## Après la V1
 

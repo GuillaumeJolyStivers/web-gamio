@@ -1,10 +1,11 @@
-// Coups de Gaspard (24), synergies entre coups qui se suivent dans la chaîne de
+// Coups de Gaspard (24, plus les dix de l'école du sabre : moves-sabre.ts), synergies entre coups qui se suivent dans la chaîne de
 // combo et recettes-coups. Les descriptions sont écrites de la voix de Gaspard.
 // La chaîne n'accepte qu'un exemplaire de chaque coup.
 
 import type { IngType } from './ingredients';
+import { SABRE_DEFS, SABRE_RECIPES, SABRE_SYNERGIES, type SabreMove, type SabreProps } from './moves-sabre';
 
-export type MoveTag = 'lourd' | 'rapide' | 'corps' | 'projection' | 'charge' | 'balayage' | 'feu';
+export type MoveTag = 'lourd' | 'rapide' | 'corps' | 'projection' | 'charge' | 'balayage' | 'feu' | 'sabre';
 
 /** Les sept coups d'origine : leur animation et leur bruitage servent de repli aux variantes. */
 export type BaseMove = 'taille' | 'eclair' | 'pied' | 'epaule' | 'pommeau' | 'brunoise' | 'service';
@@ -13,9 +14,9 @@ export type ExtraMove =
   | 'montante' | 'fendante' | 'revers' | 'eclairBas' | 'eclairHaut' | 'retourne' | 'genou' | 'balayage' | 'crepe'
   | 'hachage' | 'ciseler' | 'emincer' | 'chalumeau' | 'torchon' | 'battoir' | 'embrocher' | 'tournedos';
 
-export type AttackMove = BaseMove | ExtraMove;
+export type AttackMove = BaseMove | ExtraMove | SabreMove;
 
-export interface MoveDef {
+export interface MoveDef extends SabreProps {
   id: AttackMove;
   name: string;
   /** Animation et bruitage de base (repli tant que hero.ts n'a pas la variante). */
@@ -47,7 +48,7 @@ export interface MoveDef {
 
 type Def = Omit<MoveDef, 'id' | 'hits' | 'dash'> & { hits?: number; dash?: number };
 
-const DEFS: Record<AttackMove, Def> = {
+const BISTROT: Record<BaseMove | ExtraMove, Def> = {
   // --- Taillades (lourdes) ---
   taille: {
     name: 'Taillade en arc', base: 'taille', dmg: 1.0, reach: 2.3, width: 1.1, targets: 99, tags: ['lourd'],
@@ -150,6 +151,8 @@ const DEFS: Record<AttackMove, Def> = {
   },
 };
 
+const DEFS: Record<AttackMove, Def> = { ...BISTROT, ...SABRE_DEFS };
+
 /** Un coup ultime n'est de nouveau prêt qu'après ce nombre d'autres coups. */
 export const ULT_GAP = 5;
 /** Bonus de dégâts par emplacement de chaîne rempli au-delà du troisième. */
@@ -162,7 +165,7 @@ export const MOVES = Object.fromEntries(
 
 export const ALL_MOVES = Object.keys(MOVES) as AttackMove[];
 
-export const TAGS: MoveTag[] = ['lourd', 'rapide', 'corps', 'projection', 'charge', 'balayage', 'feu'];
+export const TAGS: MoveTag[] = ['lourd', 'rapide', 'corps', 'projection', 'charge', 'balayage', 'feu', 'sabre'];
 
 export interface Synergy {
   name: string;
@@ -184,13 +187,16 @@ export const SYNERGIES: Synergy[] = [
   { name: 'Ciseaux', from: 'rapide', to: 'rapide', mult: 1.3 },
   { name: 'Élan', from: 'corps', to: 'charge', mult: 1.3 },
   { name: 'Retour de manche', from: 'lourd', to: 'corps', mult: 1.25 },
+  // École du sabre : après les huit d'origine (la première qui convient l'emporte).
+  ...SABRE_SYNERGIES,
 ];
 
 export function synergyFor(prev: AttackMove | null, next: AttackMove): Synergy | null {
   if (!prev) return null;
   const a = MOVES[prev].tags;
   const b = MOVES[next].tags;
-  return SYNERGIES.find((s) => a.includes(s.from) && b.includes(s.to)) ?? null;
+  // « Fil continu » demande deux coups qui se suivent, pas le même coup répété.
+  return SYNERGIES.find((s) => a.includes(s.from) && b.includes(s.to) && !(prev === next && s.name === 'Fil continu')) ?? null;
 }
 
 /** Coups connus au départ, et chaîne de départ (3 emplacements). */
@@ -209,27 +215,28 @@ export interface Recipe {
 
 /** Recettes-coups : une fois la fiche obtenue, on cuisine le coup. */
 export const RECIPES: Recipe[] = [
-  { move: 'genou', needs: { legume: 20 } },
-  { move: 'epaule', needs: { legume: 35 } },
-  { move: 'montante', needs: { legume: 80 } },
-  { move: 'pommeau', needs: { legume: 40, proteine: 40 } },
-  { move: 'balayage', needs: { proteine: 80 } },
-  { move: 'fendante', needs: { proteine: 200, legume: 100 } },
-  { move: 'eclairHaut', needs: { fruit: 70, legume: 80 } },
-  { move: 'eclairBas', needs: { legume: 250, fruit: 100 } },
-  { move: 'brunoise', needs: { legume: 500, fruit: 180 } },
-  { move: 'emincer', needs: { legume: 500, fruit: 150, epice: 6 } },
-  { move: 'battoir', needs: { proteine: 250, lipide: 60 } },
-  { move: 'retourne', needs: { proteine: 600, fruit: 300 } },
-  { move: 'tournedos', needs: { proteine: 1200, fruit: 450, epice: 30 } },
-  { move: 'embrocher', needs: { proteine: 900, legume: 400, lipide: 200 } },
-  { move: 'torchon', needs: { proteine: 150, lipide: 90 } },
-  { move: 'ciseler', needs: { legume: 800, fruit: 450, epice: 40 } },
-  { move: 'crepe', needs: { glucide: 120, lipide: 50 } },
-  { move: 'revers', needs: { glucide: 300, fruit: 120 } },
-  { move: 'chalumeau', needs: { glucide: 500, lipide: 300, epice: 20 } },
-  { move: 'hachage', needs: { glucide: 1200, proteine: 900, lipide: 500 } },
-  { move: 'service', needs: { legume: 1200, proteine: 2000, glucide: 2000, epice: 120 } },
+  { move: 'genou', needs: { legume: 15 } },
+  { move: 'epaule', needs: { legume: 20 } },
+  { move: 'montante', needs: { legume: 20 } },
+  { move: 'pommeau', needs: { proteine: 25, legume: 5 } },
+  { move: 'balayage', needs: { proteine: 20 } },
+  { move: 'fendante', needs: { glucide: 10, lipide: 8 } },
+  { move: 'eclairHaut', needs: { fruit: 20 } },
+  { move: 'eclairBas', needs: { legume: 25, fruit: 6 } },
+  { move: 'brunoise', needs: { legume: 35, fruit: 10 } },
+  { move: 'emincer', needs: { legume: 10, fruit: 10 } },
+  { move: 'battoir', needs: { proteine: 25, lipide: 6 } },
+  { move: 'retourne', needs: { proteine: 40, fruit: 10 } },
+  { move: 'tournedos', needs: { proteine: 30, lipide: 5, epice: 2 } },
+  { move: 'embrocher', needs: { proteine: 30, lipide: 8 } },
+  { move: 'torchon', needs: { lipide: 20, proteine: 10 } },
+  { move: 'ciseler', needs: { legume: 45, fruit: 12, epice: 3 } },
+  { move: 'crepe', needs: { glucide: 15, lipide: 12 } },
+  { move: 'revers', needs: { glucide: 20, fruit: 8 } },
+  { move: 'chalumeau', needs: { glucide: 25, lipide: 8, epice: 2 } },
+  { move: 'hachage', needs: { glucide: 30, proteine: 10, lipide: 6 } },
+  { move: 'service', needs: { proteine: 20, glucide: 10, legume: 5, epice: 4 } },
+  ...SABRE_RECIPES,
 ];
 
 export const RECIPE_BY_MOVE = Object.fromEntries(RECIPES.map((r) => [r.move, r])) as Partial<Record<AttackMove, Recipe>>;

@@ -658,6 +658,21 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 .ibtn.primary { background: var(--tomato); border-color: var(--tomato); }
 .ibtn:focus-visible { outline: 2px solid #f0c674; }
 .shop.tab-gear .shop-mode { display: none; }
+/* Carte d'objet : « Statistiques » en grand, puis « Bonus ». */
+.imeta em { font-style: normal; font-weight: 900; color: var(--rc); }
+.iprofile { margin: 0 0 6px; font-weight: 800; font-style: italic; }
+.ihead { margin: 6px 0 3px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: #f0c674; }
+.ihead small { font-weight: 600; text-transform: none; letter-spacing: 0; opacity: 0.7; color: var(--paper); }
+.idetail ul.istats { margin-bottom: 2px; }
+.idetail .istats li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; align-items: center; column-gap: 7px; padding: 3px 0; border-bottom: 1px solid rgba(244, 236, 220, 0.12); }
+.istats .sicon { width: 22px; height: 22px; }
+.istats span { font-weight: 800; }
+.istats i { display: block; font-size: 10px; font-style: normal; font-weight: 600; opacity: 0.7; }
+.istats b { font-size: 17px; text-align: right; white-space: nowrap; }
+.istats li small { grid-column: 4; justify-self: end; min-width: 58px; text-align: right; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.icap { margin: 4px 0 0; font-size: 11px; color: #ffb27a; }
+.idetail .ibonus { opacity: 0.9; }
+.idetail .idesc { font-size: 11px; opacity: 0.6; }
 
 /* --- Prestige : carte du chef --- */
 .stars-chip { background: #3d2a6b; }
@@ -943,7 +958,8 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 /* Paysage : annonces centrées sur la partie libre, à gauche du panneau. */
 @media (max-height: 520px) and (min-width: 601px) {
   .fx .combo { left: 62% !important; top: 17% !important; font-size: 20px; }
-  .hud .toast { left: 30%; font-size: 18px; }
+  /* Entre les boutons du haut et les capacités, sans les recouvrir. */
+  .hud .toast { left: 30%; top: calc(100% - 180px); padding: 6px 14px; font-size: 16px; }
   .overlay:not(.title) { padding: 56px 16px 8px; }
 }
 
@@ -1066,3 +1082,48 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 /* --- Vestiaire : accès depuis le HUD --- */
 .chip.wardrobe-chip { position: relative; background: #7a3b22; }
 .wardrobe-chip .badge { top: -6px; right: -4px; }
+
+/* --- Région 2 : carapaces (segments sous les barres de vie) et encre --- */
+.ebar .eshell { display: flex; gap: 2px; margin-top: 2px; }
+.ebar .eshell s { flex: 1; height: 5px; background: #c9d1d8; box-shadow: 0 0 0 1px #1d1410; }
+.ebar .eshell s.gone { background: rgba(10, 6, 4, 0.7); }
+.bb-shell { display: flex; gap: 4px; margin: 3px 4px 0 28px; }
+.bb-shell[hidden] { display: none; }
+.bb-shell i { flex: 1; height: 7px; border-radius: 2px; background: linear-gradient(#f4f7fa, #9aa6b0); box-shadow: 0 0 0 1.5px #1d1410; }
+.bb-shell i.gone { background: #3a3330; }
+.fx > .ink-screen { inset: 0; width: 100%; height: 100%; overflow: hidden; animation: inkFade 3s linear forwards; }
+.ink-screen i {
+  position: absolute;
+  /* Rayon borné au petit côté : le centre de l'écran n'est jamais couvert. */
+  width: 46vmin;
+  height: 46vmin;
+  margin: -23vmin 0 0 -23vmin;
+  transform: rotate(var(--a)) scale(var(--s));
+  background:
+    radial-gradient(circle at 50% 50%, #120c22 0 30%, transparent 31%),
+    radial-gradient(circle at 74% 40%, #120c22 0 14%, transparent 15%),
+    radial-gradient(circle at 30% 70%, #120c22 0 17%, transparent 18%),
+    radial-gradient(circle at 34% 26%, #120c22 0 12%, transparent 13%),
+    radial-gradient(circle at 68% 74%, #120c22 0 11%, transparent 12%),
+    radial-gradient(circle at 92% 58%, #120c22 0 5%, transparent 6%),
+    radial-gradient(circle at 10% 44%, #120c22 0 6%, transparent 7%),
+    radial-gradient(circle at 56% 8%, #120c22 0 4%, transparent 5%),
+    radial-gradient(circle at 50% 50%, rgba(18, 12, 34, 0.55) 0 40%, transparent 50%);
+}
+@keyframes inkFade { 0% { opacity: 0; } 6% { opacity: 0.7; } 55% { opacity: 0.55; } 100% { opacity: 0; } }
+
+/* Téléphone en paysage : les boutons passent en haut, entre « ← Jeux » et la pause,
+   pour laisser voir la mêlée. Le ticket reste dessous. */
+@media (max-height: 520px) and (min-width: 601px) {
+  .left-col { flex: none; box-sizing: border-box; max-width: none; width: min(570px, 100vw - 130px); margin-right: -300px; margin-top: -48px; padding-left: 82px; gap: 8px 6px; pointer-events: none; }
+  .left-col > * { pointer-events: auto; }
+  .left-col .chip { order: 0; padding-inline: 11px; }
+  .left-col::after { order: 1; }
+  .left-col .ticket { order: 2; margin: 0 0 0 -82px; padding: 5px 10px 6px; font-size: 11px; }
+  .left-col .ticket b { font-size: 14px; }
+  #hudZone { display: none; }
+}
+@media (max-height: 520px) and (min-width: 601px) {
+  /* La barre du caïd se loge sous les boutons, entre le ticket et les pièces. */
+  .bossbar { top: 56px; left: min(300px, 38vw); right: 104px; width: auto; max-width: none; transform: none; margin: 0; }
+}

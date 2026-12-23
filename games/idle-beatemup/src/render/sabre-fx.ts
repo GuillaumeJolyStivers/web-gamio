@@ -83,6 +83,8 @@ const STYLES: Record<SabreMove, Style> = {
 };
 
 const MAX_SEPARATIONS = 6;
+/** Découpes gardées en mémoire (modèle × coupe) ; la plus ancienne sort. */
+const MAX_CACHE = 36;
 const MAX_QUADS = 520;
 const MAX_QUADS_LOW = 220;
 const TRAIL_LIFE = 0.17;
@@ -693,6 +695,7 @@ export class SabreFx {
         s.geo = step.value;
         s.job = null;
         this.cache.set(s.key, s.geo);
+        if (this.cache.size > MAX_CACHE) this.cache.delete(this.cache.keys().next().value!);
         // La mise en scène attendra l'image suivante si le budget est entamé.
         if (performance.now() > this.deadline - BUDGET_MS / 2) return;
       }

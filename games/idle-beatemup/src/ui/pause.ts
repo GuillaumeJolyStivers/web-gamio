@@ -132,7 +132,8 @@ export class PauseMenu {
     const list = $('helpList');
     list.textContent = '';
     for (const step of STEPS) {
-      if (!g.off && !g.seen.includes(step.id)) continue;
+      // Les cartes « toujours » ne sont relues qu'une fois vues, même guide passé.
+      if (!g.seen.includes(step.id) && (!g.off || step.always)) continue;
       const item = document.createElement('article');
       for (const [tag, cls, value] of [['h3', '', step.title], ['p', 'quip', `« ${step.line} »`], ['p', '', step.todo]] as const) {
         const el = document.createElement(tag);

@@ -9,7 +9,7 @@ import {
   CATEGORY_LABEL, COSMETIC_BY_ID, COSMETICS, HAIR_COLORS, PANOPLIES, applyPanoplie, colorOf, composeLook, conditionText, cosmeticsOf,
   unlocked, type Category, type Cosmetic, type LookChoice, type Progress,
 } from '../content/cosmetics';
-import { SLOTS, SLOT_LABEL, type Item } from '../game/gear';
+import { SLOTS, SLOT_LABEL, type Item, capItem } from '../game/gear';
 import { MOVES } from '../game/moves';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { ABILITIES, type Abilities } from '../game/abilities';
@@ -216,7 +216,7 @@ export class Wardrobe {
 
   private worn(equipped = this.hooks.save().equipped): Item[] {
     const s = this.hooks.save();
-    return SLOTS.map((sl) => s.items.find((i) => i.id === equipped[sl])).filter((i): i is Item => !!i);
+    return SLOTS.map((sl) => s.items.find((i) => i.id === equipped[sl])).filter((i): i is Item => !!i).map((i) => (s.grands ? capItem(i, s.runBest) : i));
   }
 
   private syncLook(): void {
@@ -390,10 +390,10 @@ export class Wardrobe {
     const a = this.buildText(now);
     const c = this.buildText(then);
     const rows: [string, string, string][] = [['Chaîne', a.chain, c.chain], ['Équipement', a.gear, c.gear], ['Règles', a.rules, c.rules], ['Talents', a.talents, c.talents]];
-    const cur = computeStats({ levels: s.levels, worn: this.worn(), tree: s.tree });
-    const other = computeStats({ levels: s.levels, worn: this.worn(res.equipped), tree: s.tree });
-    const lines = statLines({ levels: s.levels, worn: this.worn(), tree: s.tree });
-    const after = statLines({ levels: s.levels, worn: this.worn(res.equipped), tree: s.tree });
+    const cur = computeStats({ levels: s.levels, worn: this.worn(), tree: s.tree, cap: s.runBest, grands: s.grands });
+    const other = computeStats({ levels: s.levels, worn: this.worn(res.equipped), tree: s.tree, cap: s.runBest, grands: s.grands });
+    const lines = statLines({ levels: s.levels, worn: this.worn(), tree: s.tree, cap: s.runBest, grands: s.grands });
+    const after = statLines({ levels: s.levels, worn: this.worn(res.equipped), tree: s.tree, cap: s.runBest, grands: s.grands });
     const delta = (d: number) =>
       Math.abs(d) < 0.005 ? '<span class="eq-d">égale</span>' : `<span class="${d > 0 ? 'up-d' : 'down-d'}">${d > 0 ? '▲ +' : '▼ '}${Math.round(d * 100)} %</span>`;
     const dps = (chain: typeof s.chain, st: typeof cur.stats, ids: readonly TalentId[]) => chainDps(chain, s.mastery, { ...st, talents: new Set(ids) });
@@ -422,7 +422,7 @@ export class Wardrobe {
 
   private statsHtml(): string {
     const s = this.hooks.save();
-    const input = { levels: s.levels, worn: this.worn(), tree: s.tree };
+    const input = { levels: s.levels, worn: this.worn(), tree: s.tree, cap: s.runBest, grands: s.grands };
     const out = ['<dl class="w-stats">'];
     for (const l of statLines(input)) out.push(`<div><dt>${l.label}</dt><dd>${l.value}</dd><dd class="w-origin">${l.origin.map(esc).join(' · ')}</dd></div>`);
     out.push('</dl>');
@@ -472,7 +472,7 @@ export class Wardrobe {
         `<span class="w-act">${state === 'cher' ? `Il faut ${t.cost} pt${t.cost > 1 ? 's' : ''}` : 'Après le précédent'}</span>`;
       out.push(
         `<li><button type="button" class="w-talent ${state}${t.major ? ' major' : ''}" data-talent="${t.id}" data-key="t-${t.id}" aria-pressed="${state === 'pris'}" aria-disabled="${state === 'cher' || state === 'bloque'}">` +
-          `<span class="w-thead"><b>${t.name}</b>${t.major ? '<em>majeur</em>' : ''}</span><span class="w-effect">${effectText(t, computeStats({ levels: s.levels, worn: this.worn(), tree: s.tree }).stats.regen)}</span><span class="w-quip">« ${t.quip} »</span>${action}</button></li>`,
+          `<span class="w-thead"><b>${t.name}</b>${t.major ? '<em>majeur</em>' : ''}</span><span class="w-effect">${effectText(t, computeStats({ levels: s.levels, worn: this.worn(), tree: s.tree, cap: s.runBest, grands: s.grands }).stats.regen)}</span><span class="w-quip">« ${t.quip} »</span>${action}</button></li>`,
       );
     }
     out.push('</ol>');

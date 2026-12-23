@@ -155,7 +155,7 @@ const kikurage = bouillon({
   id: 'kikurage', name: 'Kikurage', role: 'soutien', family: 'champignons', matter: L,
   kind: 'disc', w: 0.76, h: 0.76, d: 0.18, color: '#4a240c', top: '#8a4616',
   face: { brow: 'blase', mouth: 'moue', skinDark: '#f4c890' },
-  limb: '#4a280e', skin: '#8a4618', flesh: '#d8924c', juice: '#a86028', hp: 4,
+  limb: '#4a280e', skin: '#8a4618', flesh: '#a8603a', juice: '#a86028', hp: 4,
   vx: 0.135, lid: '#8a4a1c',
   sculpte: (s) => {
     oreille(s, [0, 0.4, 0], 0.41, 0.22, 20);
