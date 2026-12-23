@@ -39,6 +39,10 @@ import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
 import { AbilityBar } from './ui/abilities';
 import { REGIONS, regionOf, stageLabel, WAVES_PER_STAGE, type Family } from './game/waves';
 import { FxLisible } from './render/degats';
+import { Coque, Raccourcis, estTel, libre, mesurer, suivreFormat, type Ecran } from './ui/tel';
+import './ui/tel.css';
+import './ui/tel-panneaux.css';
+import './ui/tel-ecrans.css';
 import { Shop } from './ui/shop';
 import { ComboEditor, type ComboHooks } from './ui/combos';
 import { GearPanel, type GearHooks } from './ui/gear';
@@ -379,6 +383,11 @@ const gearPanel = new GearPanel($('gearPanel'), gearHooks);
 
 /** Ajoute un objet tombé ; inventaire plein : on revend le moins utile. */
 function gainItem(it: Item): void {
+  const mieux = gearDelta(it);
+  if (mieux > 0.005 && !save.perks.includes('habilleur') && guide.unlocked('equipement')) {
+    // Après le tri du sac, plus bas : un objet revendu d'office est retiré par `trier`.
+    raccourcis.proposer(it.id, it.name, `▲ +${Math.max(1, Math.round(mieux * 100))} %`);
+  }
   rememberLooks(save, it); // le look reste acquis même si l'objet repart aussitôt
   save.items.push(it);
   // « L'habilleur » (Grande Tournée) : ce qui est meilleur s'enfile tout seul.
@@ -542,6 +551,9 @@ enc.events = {
     hud.stage.textContent = `Stage ${stageLabel(st)} · ${family.name}`;
     hud.wave.textContent = boss ? `Caïd : ${boss.name}` : `Vague ${wave} / ${WAVES_PER_STAGE}${enc.autoAdvance ? '' : enc.retrying ? ' · farm, puis revanche' : ' · farm'}`;
     hud.bossName.textContent = boss ? `${boss.name} — caïd ${ofGang(family.gang)}` : '';
+    const ticket = hud.wave.parentElement!;
+    ticket.style.setProperty('--vague', String(wave));
+    ticket.classList.toggle('caid', !!boss);
   },
   onStageClear: (st) => {
     toast(`Stage ${stageLabel(st)} libéré !`);
@@ -673,9 +685,11 @@ const abilities = new Abilities({
 });
 enc.abilities = abilities;
 abilities.haste = hasteOf(save.perks);
+/** Le combat est à l'écran et jouable (sur téléphone, la carte à mi-hauteur le laisse visible). */
+const enCombat = (): boolean => state === 'play' || (estTel() && state === 'map');
 /** Déclenchement par le joueur (bouton, clavier ou manette). */
 function useAbility(id: AbilityId): void {
-  if (state !== 'play' || gallery || !guide.unlocked('capacites')) return;
+  if (!enCombat() || gallery || !guide.unlocked('capacites')) return;
   if (!abilities.use(id)) audio.blip(0.5);
   abilityBar.refresh();
 }
@@ -759,7 +773,10 @@ function setState(next: State): void {
   ui.pause.hidden = next !== 'pause';
   ui.offline.hidden = next !== 'offline';
   ui.stars.hidden = next !== 'stars';
-  ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars' || next === 'wardrobe' || next === 'map' || next === 'scene';
+  syncHudVisible();
+  // La Pause et la carte du chef prennent tout le tiroir ; en sortant, il reprend sa mi-hauteur.
+  if (estTel() && (next === 'pause' || next === 'stars')) coque.agrandir(true);
+  else if (estTel() && next === 'play') coque.agrandir(false);
   if (next !== 'map') worldMap.close();
   if (next !== 'scene') regionScene.close();
   if (next !== 'play') irisIntro?.cancel();
@@ -769,7 +786,6 @@ function setState(next: State): void {
     // Le décor reprend directement là où Gaspard en est.
     stage.update(0, enc.heroX, true);
   }
-  ui.pauseBtn.hidden = next !== 'play';
   if (next === 'title') {
     refreshRecord();
     ui.play.focus({ preventScroll: true });
@@ -791,6 +807,13 @@ function setState(next: State): void {
   } else {
     (document.activeElement as HTMLElement | null)?.blur();
   }
+}
+
+/** Sur téléphone, la carte et le vestiaire s'ouvrent dans le tiroir : le HUD reste. */
+function syncHudVisible(): void {
+  ui.hud.hidden = state === 'title' || state === 'offline' || state === 'stars' || state === 'scene' || (state === 'map' && mapFrom === 'title') || (!estTel() && (state === 'wardrobe' || state === 'map'));
+  // Sur téléphone, la Pause reste à portée depuis la carte et le vestiaire.
+  ui.pauseBtn.hidden = state !== 'play' && !(estTel() && (state === 'map' || state === 'wardrobe'));
 }
 
 function refreshRecord(): void {
@@ -951,7 +974,7 @@ ui.quit.addEventListener('click', () => {
   audio.stopMusic();
   if (!gallery) enc.startStage(save.stage);
   fx.clear();
-  setState('title');
+setState('title');
 });
 ui.pauseBtn.addEventListener('click', () => {
   audio.blip(0.8);
@@ -989,6 +1012,13 @@ const pauseMenu = new PauseMenu({
     persist();
   },
   blip: (p) => audio.blip(p),
+  // Téléphone : la Pause reprend les boutons rangés du HUD.
+  vitesse: () => {
+    save.speed = save.speed === 2 ? 1 : 2;
+    syncSpeed();
+    persist();
+  },
+  carteDuChef: () => setState('stars'),
 });
 
 // --- Vestiaire ---
@@ -1093,7 +1123,7 @@ let irisSkin = '';
 let showIris = false;
 const irisAbilityBox = $('irisAbilities');
 function useIrisAbility(id: IrisAbilityId): void {
-  if (state !== 'play' || gallery || !irisUnlocked(save)) return;
+  if (!enCombat() || gallery || !irisUnlocked(save)) return;
   if (enc.duo.abilities.use(id)) fx.combo(`${IRIS_ABILITY_NAMES[id]} !`);
   else audio.blip(0.5);
 }
@@ -1175,6 +1205,158 @@ function closeWardrobe(): void {
   if (wardrobeFrom === 'pause') $('wardrobePauseBtn').focus({ preventScroll: true });
 }
 $('wardrobeBtn').addEventListener('click', openWardrobe);
+
+// --- Téléphone : barre de navigation et tiroir (ui/tel.ts) ---
+/** Ce qu'affiche le tiroir : déduit de l'état du jeu, jamais tenu à part. */
+function ecranTel(): Ecran | null {
+  if (state === 'pause') return 'pause';
+  if (state === 'stars') return 'pause';
+  if (state === 'map') return 'map';
+  if (state === 'wardrobe') return 'wardrobe';
+  return state === 'play' && hud.shop.classList.contains('open') && !hud.shop.hidden ? tab : null;
+}
+function fermerTiroir(): void {
+  hud.shop.classList.remove('open');
+  coque.agrandir(false);
+  // La carte regardée depuis le titre ramène au titre.
+  if (state === 'map' && mapFrom === 'title') closeMap();
+  else if (state !== 'play') setState('play');
+  if (tab === 'gear') for (const it of save.items) it.isNew = false;
+  syncCoque();
+}
+/** D'un écran à l'autre sans repasser par le combat ; toucher l'écran ouvert le referme. */
+function allerTel(e: Exclude<Ecran, 'pause'>): void {
+  if (ecranTel() === e) {
+    audio.blip(0.8);
+    fermerTiroir();
+    return;
+  }
+  if (state !== 'play' && state !== 'pause' && state !== 'stars' && state !== 'map' && state !== 'wardrobe') return;
+  if (ecranTel() === 'pause' || ecranTel() === null) coque.agrandir(false);
+  audio.blip(1.1);
+  if (e === 'map' || e === 'wardrobe') {
+    hud.shop.classList.remove('open');
+    if (e === 'map') {
+      mapFrom = 'play';
+      setState('map');
+      worldMap.open(false);
+      newVersion = false;
+      syncMapBadge();
+    } else {
+      wardrobeFrom = 'play';
+      setState('wardrobe');
+    }
+  } else {
+    if (state !== 'play') setState('play');
+    setTab(e);
+    hud.shop.classList.add('open');
+    shop.refresh();
+  }
+  syncCoque();
+}
+const coque = new Coque({ aller: allerTel, fermer: () => { audio.blip(0.8); fermerTiroir(); }, taille: () => recadrer() });
+
+/** La place libre du combat, mesurée quelques fois par seconde et à chaque changement d'écran. */
+let cadreT = 0;
+function recadrer(): void {
+  cadreT = 0;
+}
+function cadrage(dt: number): void {
+  const b = enc.boss;
+  stage.boss = b && {
+    droite: Math.min(6.2, Math.max(3.4, b.x - enc.heroX + b.def.radius * (b.def.scale ?? 1) * 2.1 + 0.3)),
+    sommet: Math.min(6.2, Math.max(2.8, b.view.centerY() * 2.9)),
+  };
+  if ((cadreT -= dt) <= 0) {
+    cadreT = 0.25;
+    const places = mesurer();
+    if (places || !estTel()) stage.places = places;
+    if (state === 'title' || state === 'offline' || state === 'scene') stage.places = null;
+  }
+  const p = stage.place;
+  if (!p) Object.assign(libre, { x0: 0, y0: 0, x1: window.innerWidth, y1: window.innerHeight });
+  else if (p.x0 !== libre.x0 || p.y0 !== libre.y0 || p.x1 !== libre.x1 || p.y1 !== libre.y1) {
+    Object.assign(libre, p);
+    const c = document.body.style;
+    c.setProperty('--l-haut', `${Math.round(p.y0)}px`);
+    c.setProperty('--l-bas', `${Math.round(p.y1)}px`);
+    c.setProperty('--l-x', `${Math.round((p.x0 + p.x1) / 2)}px`);
+  }
+}
+
+// Raccourcis : le ticket mène à la carte, les pièces aux améliorations, une barre de vie aux combos.
+const touche = (e: Exclude<Ecran, 'pause'>, ouverte: boolean) => {
+  if (estTel() && ouverte && ecranTel() !== e) allerTel(e);
+};
+document.querySelector('#hud .ticket')!.addEventListener('click', () => touche('map', guide.unlocked('avancer')));
+hud.purse.addEventListener('click', () => touche('up', guide.unlocked('boutique')));
+document.querySelector('#hud .heropanel')!.addEventListener('click', (e) => {
+  const barre = (e.target as HTMLElement).closest('.hpbar');
+  if (!estTel() || !barre || !guide.unlocked('boutique') || !guide.unlocked('chaine')) return;
+  comboHero = barre.previousElementSibling ? 'iris' : 'gaspard';
+  if (ecranTel() !== 'combo') allerTel('combo');
+  syncHeroPick();
+  if (comboHero === 'iris') irisPanel.refresh(true);
+  else editor.refresh(true);
+});
+
+/** Achat éclair : le meilleur gain de puissance par pièce, à la quantité choisie (×1, ×10, max). */
+let eclair = -1;
+const raccourcis = new Raccourcis(
+  () => {
+    if (eclair >= 0 && state === 'play') shop.buyIndex(eclair);
+    syncRaccourcis();
+  },
+  (id) => gearHooks.equip(id),
+);
+function syncRaccourcis(): void {
+  if (!estTel()) return;
+  eclair = -1;
+  let choix: { nom: string; prix: string } | null = null;
+  if (guide.unlocked('boutique')) {
+    const calcul = { worn: wornItems(), tree: save.tree, cap: save.runBest, grands: save.grands };
+    const avant = computeStats({ levels: save.levels, ...calcul }).power;
+    let meilleur = -1;
+    UPGRADES.forEach((u, i) => {
+      const lvl = save.levels[u.id];
+      const voulu = shop.mode === 'max' ? Infinity : shop.mode;
+      const { n, price } = affordable(u.id, lvl, save.coins, voulu);
+      // Comme la boutique : ×10, c'est dix ou rien (sauf au plafond).
+      if (n <= 0 || (shop.mode !== 'max' && n < Math.min(shop.mode, u.max === undefined ? Infinity : u.max - lvl))) return;
+      const apres = computeStats({ levels: { ...save.levels, [u.id]: lvl + n }, ...calcul }).power;
+      const rendement = (apres / avant - 1) / Math.max(1, price);
+      if (rendement > meilleur) {
+        meilleur = rendement;
+        eclair = i;
+        choix = { nom: `${u.name}${n > 1 ? ` ×${n}` : ''}`, prix: fmt(price) };
+      }
+    });
+  }
+  raccourcis.achat(choix);
+  raccourcis.trier((id) => save.items.some((i) => i.id === id) && !Object.values(save.equipped).includes(id));
+}
+const badgeOn = (id: string) => !$(id).hidden;
+function syncCoque(): void {
+  // Étoiles à prendre : une étoile sur le bouton Pause (la Fermeture est rangée dedans).
+  ui.pauseBtn.classList.toggle('etoiles', guide.unlocked('etoiles') && starsFor(save.runBest) > 0);
+  coque.sync({
+    barre: state === 'play' || state === 'pause' || state === 'stars' || (state === 'map' && mapFrom !== 'title') || state === 'wardrobe',
+    ecran: ecranTel(),
+    ouvertes: {
+      up: guide.unlocked('boutique'),
+      combo: guide.unlocked('boutique') && guide.unlocked('chaine'),
+      gear: guide.unlocked('boutique') && guide.unlocked('equipement'),
+      map: guide.unlocked('avancer'),
+      wardrobe: guide.unlocked('vestiaire'),
+    },
+    pastilles: { up: false, combo: badgeOn('comboBadge'), gear: badgeOn('gearBadge'), map: badgeOn('mapBadge'), wardrobe: badgeOn('wardrobeBadge') },
+  });
+}
+/** Bascule téléphone / ordinateur / rotation, écran ouvert compris. */
+function changerFormat(): void {
+  syncHudVisible();
+  syncCoque();
+}
 $('wardrobePauseBtn').addEventListener('click', openWardrobe);
 
 // Nouveautés du Vestiaire : annoncées une fois, discrètement, puis signalées par une pastille.
@@ -1220,6 +1402,11 @@ function stepSelect(el: HTMLSelectElement, dir: 1 | -1): void {
 }
 
 input.on((a: Action) => {
+  // Téléphone : Échap ou « retour » referment d'abord le tiroir ouvert en combat.
+  if (estTel() && state === 'play' && !codex.isOpen && hud.shop.classList.contains('open') && (a === 'pause' || a === 'back')) {
+    fermerTiroir();
+    return;
+  }
   if (a === 'mute') {
     toggleMute();
     pauseMenu.sync();
@@ -1414,6 +1601,7 @@ function update(realDt: number): void {
       commis();
       syncMapBadge();
       shop.refresh();
+      syncRaccourcis();
       syncHeroPick();
       if (comboHero === 'gaspard') editor.refresh();
       else if (tab === 'combo') irisPanel.refresh();
@@ -1430,6 +1618,8 @@ function update(realDt: number): void {
     }
   }
   worldUpdate(realDt);
+  syncCoque();
+  cadrage(realDt);
   fx.update(state === 'pause' ? 0 : realDt, speed);
   if (playing) audio.setMusicIntensity(enc.boss ? 1 : 0);
   // Écran titre en paysage : le héros se décale à droite, à côté du titre.
@@ -1470,6 +1660,7 @@ function syncMapBadge(): void {
 function openMap(auto = false): void {
   if (state !== 'play' && state !== 'pause' && state !== 'title' && state !== 'scene') return;
   mapFrom = state === 'scene' ? 'play' : state;
+  if (estTel()) coque.agrandir(auto || mapFrom === 'title');
   setState('map');
   worldMap.open(auto);
   newVersion = false;
@@ -1667,6 +1858,7 @@ updateCoins();
 syncStarsChip();
 // Debug : ?galerie aligne le bestiaire (?galerie&stage=N pour la famille du stage N).
 if (gallery) stage.setTheme(themeOf(enc.gallery(save.stage)));
+suivreFormat(changerFormat);
 setState('title');
 offerOffline((Date.now() - save.lastSeen) / 1000, 'title');
 if (params.has('carte')) openMap();
@@ -1683,7 +1875,8 @@ engine.runRenderLoop(() => {
     return;
   }
   // La carte et la scène couvrent l'écran : inutile de dessiner derrière.
-  if (state === 'map' || state === 'scene') return;
+  // Sur téléphone, la carte à mi-hauteur laisse voir le combat.
+  if (state === 'scene' || (state === 'map' && (!estTel() || coque.plein))) return;
   quality.dessiner(() => scene.render());
   quality.sample(dt);
 });

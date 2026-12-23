@@ -365,6 +365,52 @@ export class Stage {
   /** Deux héros : en portrait, on recule un peu et on cadre plus à gauche (Iris est derrière). */
   duo = false;
 
+  /** Téléphone : les places libres de l'écran (ui/tel.ts, pixels CSS) ; null : cadrage habituel. */
+  places: { x0: number; y0: number; x1: number; y1: number }[] | null = null;
+  /** La place retenue (null : cadrage habituel). */
+  place: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  /** Un caïd est là (bord droit par rapport au héros, sommet) : la vue s'ouvre pour le montrer en entier. */
+  boss: { droite: number; sommet: number } | null = null;
+  /** Recul de la caméra (lissé sur téléphone). */
+  private dist = 12;
+
+  /**
+   * Téléphone : l'action (les héros et ce qu'ils frappent) au centre de la place libre, aussi
+   * grande que possible. Décalage de la caméra sans la tourner : la perspective ne change pas.
+   */
+  private cadrer(k: number, targetX: number): { dist: number; camX: number; lookY: number } | null {
+    this.place = null;
+    if (!this.places) return null;
+    const canvas = this.scene.getEngine().getRenderingCanvas()!;
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    const t = Math.tan(this.camera.fov / 2);
+    const aspect = this.scene.getEngine().getAspectRatio(this.camera);
+    // L'action, en unités du monde autour du héros : gauche, droite, sol, sommet.
+    const g = this.duo ? -2.8 : -1.2;
+    const d = this.boss?.droite ?? 3.2;
+    const bas = -0.35;
+    const sommet = this.boss?.sommet ?? 2.6;
+    let dist = Infinity;
+    for (const p of this.places) {
+      const besoin = Math.max((d - g) / 2 / (t * aspect * ((p.x1 - p.x0) / W)), (sommet - bas) / 2 / (t * ((p.y1 - p.y0) / H)));
+      if (besoin < dist) {
+        dist = besoin;
+        this.place = p;
+      }
+    }
+    const p = this.place!;
+    dist = Math.min(30, Math.max(7.5, dist));
+    const u = (p.x0 + p.x1) / W - 1;
+    const v = 1 - (p.y0 + p.y1) / H;
+    this.dist += (dist - this.dist) * k;
+    return {
+      dist: this.dist,
+      camX: targetX + (g + d) / 2 - u * t * aspect * this.dist,
+      lookY: (bas + sommet) / 2 - v * t * this.dist * 1.04,
+    };
+  }
+
   /** Suit la cible et recycle les segments de couloir passés derrière la caméra. */
   update(dt: number, targetX: number, snap = false, hud: 'none' | 'closed' | 'open' = 'none'): void {
     // Cadrage adapté au format : en portrait, on recule pour garder une largeur
@@ -381,14 +427,20 @@ export class Stage {
     const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) - (this.duo ? 1.05 : 0) : short && hud === 'open' ? 4.4 : 2.8;
     // Paysage bas : un peu plus haut à l'écran, au-dessus des capacités.
     const lookY = portrait ? (hud === 'closed' ? 0.9 : -1.6) : short ? 0.7 : 1.2;
+    const tel = this.cadrer(k, targetX);
     this.lead += (lead - this.lead) * k;
-    this.lookY += (lookY - this.lookY) * k;
-    this.camX += (targetX + this.lead - this.camX) * k;
+    this.lookY += ((tel?.lookY ?? lookY) - this.lookY) * k;
+    this.camX += ((tel?.camX ?? targetX + this.lead) - this.camX) * k;
+    const recul = tel?.dist ?? dist;
+    if (!tel) this.dist = dist;
+    // Loin derrière (petite place), la brume recule d'autant : l'action ne s'assombrit pas.
+    this.scene.fogStart = tel ? Math.max(19, recul + 5) : 19;
+    this.scene.fogEnd = this.scene.fogStart + 29;
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.8);
     const sh = this.shakeAmt * this.shakeAmt * this.reglages.secousses;
     const ox = (Math.random() - 0.5) * sh;
     const oy = (Math.random() - 0.5) * sh;
-    this.camera.position.set(this.camX + ox, 1.2 + dist * 0.29 + oy, -dist);
+    this.camera.position.set(this.camX + ox, (tel ? this.lookY + 0.4 + recul * 0.3 : 1.2 + dist * 0.29) + oy, -recul);
     this.camera.setTarget(new Vector3(this.camX + ox, this.lookY + oy, 0));
 
     this.time += dt;

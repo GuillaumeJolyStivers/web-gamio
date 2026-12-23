@@ -6,6 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Fx, type NumKind } from '../ui/fx';
+import { estTel, libre } from '../ui/tel';
 
 interface Affiche {
   el: HTMLElement;
@@ -56,6 +57,12 @@ export class FxLisible extends Fx {
     if (s) this.affiches.push({ el, x: s.x, y: s.y, at: now, petit: cede });
   }
 
+  /** Téléphone : les chiffres restent dans la place libre du combat. */
+  protected override borner(x: number, y: number): [number, number] {
+    if (!estTel()) return [x, y];
+    return [Math.max(libre.x0 + 30, Math.min(libre.x1 - 30, x)), Math.max(libre.y0 + 10, Math.min(libre.y1 - 8, y))];
+  }
+
   override say(text: string, at: () => Vector3, dur?: number): void {
     this.derniere = at;
     super.say(text, at, dur);
@@ -80,8 +87,9 @@ export class FxLisible extends Fx {
     }
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const x = Math.max(12, Math.min(this.toile.clientWidth - w - 12, s.x - w * 0.3));
-    const y = Math.max(8, haut - h - 10);
+    const tel = estTel();
+    const x = Math.max(tel ? libre.x0 + 6 : 12, Math.min((tel ? libre.x1 : this.toile.clientWidth) - w - (tel ? 6 : 12), s.x - w * 0.3));
+    const y = Math.max(tel ? libre.y0 + 4 : 8, haut - h - 10);
     el.style.transform = `translate(${x}px, ${y}px)`;
   }
 }

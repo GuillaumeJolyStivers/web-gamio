@@ -1,0 +1,272 @@
+/* Interface téléphone : jetons communs (voir tel.ts). Valeurs de départ, ajustées par la coque. */
+body.tel {
+  --nav: 60px;
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  /* Rangée du haut du tiroir : l'écran y met son titre ou ses onglets et laisse --d-boutons libre à droite. */
+  --d-tete: 52px;
+  --d-boutons: 104px;
+  --d-fond: #f4ecdc;
+  --d-encre: #1d1410;
+  --d-carte: #fdf8ee;
+  --d-trait: #1d1410;
+  --d-vert: #2c6b34;
+  --d-tomate: #b52c1c;
+  --d-doux: #6a5748;
+}
+body.tel-p { --d-left: 0px; --d-width: 100vw; --d-height: calc(50dvh - var(--nav) - var(--sa-b)); --d-top: 50dvh; }
+body.tel-p.tiroir-plein { --d-top: calc(var(--sa-t) + 8px); --d-height: calc(100dvh - var(--nav) - var(--sa-b) - var(--sa-t) - 8px); }
+body.tel-l { --nav: 72px; --d-top: 0px; --d-height: 100dvh; --d-width: 44vw; --d-left: calc(56vw - var(--nav) - var(--sa-r)); }
+body.tel-l.tiroir-plein { --d-left: var(--sa-l); --d-width: calc(100vw - var(--nav) - var(--sa-r) - var(--sa-l)); }
+
+/* --- La coque : barre de navigation --- */
+#telNav, #telTiroir { display: none; }
+body.tel #telNav:not([hidden]) {
+  position: fixed; z-index: 33; display: flex; background: var(--d-encre); color: #f4ecdc;
+}
+body.tel-p #telNav { left: 0; right: 0; bottom: 0; height: calc(var(--nav) + var(--sa-b)); padding: 0 var(--sa-r) var(--sa-b) var(--sa-l); }
+body.tel-l #telNav { top: 0; bottom: 0; right: 0; width: calc(var(--nav) + var(--sa-r)); padding: var(--sa-t) var(--sa-r) var(--sa-b) 0; flex-direction: column; justify-content: center; }
+#telNav button {
+  position: relative; flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 2px 0; border: 0; border-top: 3px solid transparent; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: -0.01em; cursor: pointer;
+}
+body.tel-l #telNav button { flex: 0 1 66px; border-top: 0; border-left: 3px solid transparent; }
+#telNav button[hidden] { display: none; }
+#telNav svg { width: 22px; height: 22px; }
+#telNav button[aria-pressed='true'] { background: var(--d-fond); color: var(--d-encre); border-color: var(--d-tomate); }
+#telNav button:focus-visible { outline: 3px solid #f0c674; outline-offset: -3px; }
+#telNav .pastille {
+  position: absolute; top: 4px; left: calc(50% + 7px); width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--d-tomate); color: #fff; font-size: 12px; font-style: normal; font-weight: 900; line-height: 1;
+}
+#telNav .pastille[hidden] { display: none; }
+
+/* --- Rangée du haut du tiroir : poignée, agrandir, fermer (au-dessus de tout écran) --- */
+body.tel #telTiroir:not([hidden]) {
+  display: block; position: fixed; z-index: 32; top: var(--d-top); left: var(--d-left); width: var(--d-width); height: var(--d-tete); pointer-events: none;
+}
+.tt-poignee { position: absolute; top: 4px; left: 50%; width: 44px; margin-left: -22px; }
+.tt-poignee i { display: block; height: 4px; border-radius: 2px; background: var(--d-encre); opacity: 0.55; }
+body.tel-l .tt-poignee { display: none; }
+.tt-boutons { position: absolute; right: 8px; bottom: 2px; display: flex; gap: 6px; pointer-events: auto; }
+.tt-boutons button {
+  width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 2px solid var(--d-encre); border-radius: 8px;
+  background: var(--d-carte); color: var(--d-encre); cursor: pointer;
+}
+.tt-boutons button:focus-visible { outline: 3px solid var(--d-tomate); outline-offset: 2px; }
+.tt-boutons svg { width: 22px; height: 22px; }
+.tt-taille .bas, .tt-taille .large, .tt-taille .etroit, .tiroir-plein .tt-taille .haut { display: none; }
+.tiroir-plein .tt-taille .bas { display: inline; }
+body.tel-l .tt-taille .haut, body.tel-l .tt-taille .bas { display: none; }
+body.tel-l .tt-taille .large { display: inline; }
+body.tel-l.tiroir-plein .tt-taille .large { display: none; }
+body.tel-l.tiroir-plein .tt-taille .etroit { display: inline; }
+body.tel[data-ecran='pause'] .tt-taille { display: none; }
+
+/* Fond commun du tiroir, sous les écrans. */
+body.tel.tiroir::after {
+  content: ''; position: fixed; z-index: 19; top: var(--d-top); left: var(--d-left); width: var(--d-width); height: var(--d-height);
+  background: var(--d-fond); pointer-events: none;
+}
+body.tel-p.tiroir::after { border-radius: 14px 14px 0 0; }
+
+/* La boutique n'existe que dans le tiroir. */
+body.tel .shop:not(.open), body.tel[data-ecran='map'] .shop, body.tel[data-ecran='wardrobe'] .shop, body.tel[data-ecran='pause'] .shop { display: none !important; }
+body.tel .shop .shop-toggle { display: none; }
+
+/* Vestiaire : seule la ligne du haut reste au-dessus de l'aperçu. */
+body.tel[data-ecran='wardrobe'] #hud :is(#abilities, #irisAbilities, .heropanel, #advanceBtn, .bossbar, .guide, .toast) { display: none !important; }
+body.tel[data-ecran='wardrobe'] #hud::before { display: none; }
+body.tel[data-ecran='wardrobe'] .hud { z-index: 29; }
+body.tel[data-ecran='map'] .hud { z-index: 27; }
+/* La ligne du haut (stage, pièces, pause) occupe --t-haut depuis le bord supérieur. */
+body.tel { --t-haut: calc(var(--sa-t) + 58px); }
+
+/* ===================== HUD du combat ===================== */
+body.tel #hud [hidden], body.tel .back[hidden] { display: none !important; }
+body.tel.tel-barre .back, body.tel.tel-barre #muteBtn { display: none; }
+
+/* Marges utiles : à droite, la barre (paysage) puis le tiroir ouvert. */
+body.tel { --h-g: calc(var(--sa-l) + 8px); --h-d: calc(var(--sa-r) + 8px); }
+body.tel-l { --h-d: calc(var(--nav) + var(--sa-r) + 8px); }
+body.tel-l.tiroir { --h-d: calc(100vw - var(--d-left) + 8px); }
+
+/* --- Une ligne en haut : stage et vague, pièces, pause --- */
+body.tel #hud .hud-top { position: static; }
+body.tel #hud .left-col, body.tel #hud .right-col { display: contents; }
+body.tel #hud .left-col > :is(#speedBtn, #starsBtn, #mapBtn, #wardrobeBtn) { display: none; }
+body.tel #hud .ticket, body.tel #hud .purse, body.tel.tel-barre #pauseBtn {
+  position: fixed; top: calc(var(--sa-t) + 6px); height: 48px; margin: 0; border: 2px solid var(--d-encre); border-radius: 0; transform: none;
+  background: var(--d-fond); color: var(--d-encre); box-shadow: 2px 3px 0 rgba(10, 6, 4, 0.45); pointer-events: auto; cursor: pointer;
+}
+body.tel #hud .ticket {
+  left: var(--h-g); right: calc(var(--h-d) + 140px); display: flex; flex-direction: column; justify-content: center; padding: 2px 6px 2px 9px; border-left: 6px solid var(--d-tomate); border-radius: 6px 0 0 6px; overflow: hidden;
+}
+body.tel #hud #hudZone { display: none; }
+body.tel #hud .ticket b { font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.tel #hud #hudWave { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; }
+/* Vague en pointillés : dix tirets, pleins jusqu'à la vague en cours. */
+body.tel #hud #hudWave::after {
+  content: ''; flex: none; width: 70px; height: 8px;
+  background: linear-gradient(90deg, var(--d-encre) calc(var(--vague, 0) * 7px), rgba(29, 20, 16, 0.25) 0);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+body.tel #hud .ticket.caid #hudWave::after { display: none; }
+body.tel #hud .purse { right: calc(var(--h-d) + 52px); width: 90px; padding: 0 4px; display: flex; flex-direction: row; align-items: center; justify-content: center; border-width: 2px 0 2px 2px; border-left-style: dashed; }
+body.tel #hud .purse > span { display: none; }
+body.tel #hud .purse b { font-size: 16px; color: var(--d-encre); white-space: nowrap; }
+body.tel #hud .purse b::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 4px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe68a, #e2a92c 60%, #9a6a10); }
+body.tel #hud .purse.bump { animation: telBump 0.25s ease-out; }
+@keyframes telBump { 50% { transform: scale(1.1); } }
+body.tel .corner { position: static; }
+body.tel:not(.tel-barre) .corner { position: fixed; }
+body.tel.tel-barre #pauseBtn { right: var(--h-d); z-index: 30; width: 52px; display: grid; place-items: center; border-radius: 0 6px 6px 0; }
+body.tel.tel-barre #pauseBtn[hidden] { display: none; }
+body.tel.tel-barre #pauseBtn.etoiles::after {
+  content: '★'; position: absolute; top: -6px; right: -5px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+  background: #f0c674; color: var(--d-encre); border: 1.5px solid var(--d-encre); font-size: 12px; line-height: 1;
+}
+body.tel.tiroir-plein #pauseBtn, body.tel.tiroir-plein #hud :is(.ticket, .purse, .bossbar) { display: none !important; }
+body.tel-l.tiroir #hud .purse { width: 76px; }
+body.tel-l.tiroir #hud .ticket { right: calc(var(--h-d) + 126px); }
+
+/* --- Barre du caïd : sous la ligne du haut --- */
+body.tel #hud .bossbar { top: calc(var(--sa-t) + 62px); left: var(--h-g); right: var(--h-d); width: auto; max-width: 560px; margin: 0 auto; transform: none; padding: 3px 7px 5px; border-width: 2px; font-size: 12px; line-height: 1.2; letter-spacing: 0.02em; }
+body.tel #hud .bossbar .bb-gauge { height: 16px; margin-top: 2px; }
+body.tel #hud .bossbar .bb-cap svg { height: 18px; }
+body.tel #hud .bossbar .bb-track { height: 16px; border-width: 1.5px; }
+body.tel #hud .bossbar .bb-num { font-size: 12px; right: 6px; }
+
+/* Paysage, tiroir fermé : en bas à droite du bloc héros, pour laisser toute la hauteur au caïd. */
+body.tel-l:not(.tiroir) #hud .bossbar { top: auto; bottom: calc(var(--sa-b) + 8px); left: calc(var(--h-g) + 300px); margin: 0 0 0 auto; }
+body.tel-l:not(.tiroir):has(#hud .bossbar:not([hidden])) .tel-raccourcis { bottom: calc(var(--sa-b) + 62px) !important; }
+
+/* --- Bloc héros : PV des deux héros, Avancer, capacités --- */
+body.tel #hud {
+  --c: 48px;
+  --bl-g: var(--h-g);
+  --bl-w: calc(100vw - var(--h-g) - var(--h-d));
+  --b: calc(var(--nav) + var(--sa-b) + 8px);
+  --r-gas: calc(var(--c) + 4px);
+  --r-iris: 0px;
+}
+body.tel-p.tiroir #hud { --b: calc(100dvh - var(--d-top) + 8px); }
+body.tel-l #hud { --b: calc(var(--sa-b) + 8px); --bl-w: 292px; }
+body.tel #hud.duo { --r-iris: calc(var(--c) + 4px); }
+body.tel #hud:has(#abilities[hidden]) { --r-gas: 0px; --r-iris: 0px; }
+body.tel #hud::before {
+  content: ''; position: fixed; left: var(--bl-g); width: var(--bl-w); bottom: var(--b); height: calc(var(--r-gas) + var(--r-iris) + 54px);
+  border: 2px solid #f4ecdc; border-radius: 12px; background: rgba(29, 20, 16, 0.86);
+}
+body.tel.tiroir-plein #hud::before { display: none; }
+body.tel.tiroir-plein #hud :is(#abilities, #irisAbilities, .heropanel, #advanceBtn) { display: none !important; }
+
+body.tel #hud #abilities, body.tel #hud #irisAbilities {
+  position: fixed; left: calc(var(--bl-g) + 6px); right: auto; width: calc(var(--bl-w) - 12px); transform: none; margin: 0; gap: 4px; flex: none;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: var(--c);
+}
+body.tel #hud #abilities { bottom: calc(var(--b) + 4px + var(--r-iris)); }
+body.tel #hud #irisAbilities { bottom: calc(var(--b) + 4px); }
+body.tel #hud:not(.duo) #irisAbilities { display: none; }
+body.tel #hud :is(#abilities, #irisAbilities) :is(.ab-switch, kbd) { display: none; }
+body.tel #hud #irisAbilities .ab-auto { display: none; }
+body.tel #hud :is(#abilities, #irisAbilities) .ability {
+  width: auto; height: var(--c); margin: 0; padding: 2px; border-radius: 9px; box-shadow: none;
+}
+body.tel #hud :is(#abilities, #irisAbilities) .ab-face { border-radius: 7px; gap: 0; }
+body.tel #hud :is(#abilities, #irisAbilities) .ability svg { width: 20px; height: 20px; margin: 0; }
+body.tel #hud :is(#abilities, #irisAbilities) .ab-name { display: block; font-size: 12px; font-weight: 800; text-transform: none; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap; }
+body.tel #hud :is(#abilities, #irisAbilities) .ability.ready.ult-btn .ab-face { color: var(--d-encre); background: #f0c23c; }
+body.tel #hud :is(#abilities, #irisAbilities) .ab-time { font-size: 18px; }
+/* Verrouillée : le nom, et le stage qui l'ouvre. */
+body.tel #hud :is(#abilities, #irisAbilities) .ability.locked { display: block; }
+body.tel #hud :is(#abilities, #irisAbilities) .ability.locked svg { display: none; }
+body.tel #hud :is(#abilities, #irisAbilities) .ability.locked .ab-face { justify-content: flex-start; padding-top: 5px; color: #cbbfb0; }
+body.tel #hud :is(#abilities, #irisAbilities) .ability.locked .ab-time { align-content: end; padding: 0 2px 5px; font-size: 12px; }
+body.tel #hud #abilities .ab-auto { width: auto; height: var(--c); margin: 0; border-radius: 9px; font-size: 12px; text-transform: none; }
+
+body.tel #hud .heropanel {
+  position: fixed; left: calc(var(--bl-g) + 6px); right: auto; width: calc(var(--bl-w) - 12px); bottom: calc(var(--b) + 6px + var(--r-gas) + var(--r-iris));
+  display: flex; flex-direction: row; align-items: stretch; gap: 4px; margin: 0; height: 44px; pointer-events: none;
+}
+body.tel #hud:has(#advanceBtn:not([hidden])) .heropanel { width: calc(var(--bl-w) - 82px); }
+body.tel #hud .heropanel .hpbar { flex: 1 1 0; min-width: 0; width: auto; height: 44px; --face: 28px; --gh: 12px; --num: 14px; pointer-events: auto; cursor: pointer; }
+body.tel #hud .heropanel .hp-box { grid-template-columns: var(--face) minmax(0, 1fr); grid-template-rows: auto var(--gh); gap: 1px 5px; padding: 0 4px; border-width: 2px; border-radius: 8px; }
+body.tel #hud .heropanel .hp-face { grid-row: 1 / 3; grid-column: 1; width: var(--face); height: var(--face); padding: 2px; }
+body.tel #hud .heropanel .hp-head { position: absolute; top: -4px; right: 0; height: 0; border: 0; padding: 0; overflow: visible; }
+body.tel #hud .heropanel .hp-name { display: none; }
+body.tel #hud .heropanel .hp-fx > span > span { display: none; }
+body.tel #hud .heropanel .hp-foot { grid-row: 1; grid-column: 2; }
+body.tel #hud .heropanel .hp-gauge { grid-row: 2; grid-column: 2; height: var(--gh); }
+body.tel #hud .heropanel .hp-cap svg { height: var(--gh); }
+body.tel #hud .heropanel .hp-word { display: none; }
+body.tel #hud .heropanel .hp-num small { display: none; }
+body.tel #hud .heropanel .hpbar[data-state='ko'] .hp-word { display: inline-block; position: absolute; right: 3px; top: 3px; font-size: 12px; }
+body.tel #hud .heropanel .hpbar[data-skin='bistrot'] .hp-box { border-width: 2px; padding-bottom: 2px; }
+body.tel #hud .heropanel .hpbar[data-skin='bistrot'] .hp-box::before { height: 2px; }
+body.tel #hud .heropanel .hpbar[data-skin='bistrot'] .hp-face { padding: 2px; box-shadow: 0 0 0 1px #8a5a30; }
+body.tel #hud .heropanel .hpbar[data-skin='izakaya'] .hp-box { padding-bottom: 3px; }
+body.tel #hud .heropanel .hpbar[data-skin='izakaya'] .hp-deco { top: -7px; right: -3px; width: 13px; height: 18px; }
+
+body.tel #hud #advanceBtn {
+  position: fixed; left: calc(var(--bl-g) + var(--bl-w) - 72px); width: 66px; height: 44px; min-height: 44px; bottom: calc(var(--b) + 6px + var(--r-gas) + var(--r-iris));
+  padding: 0 2px; margin: 0; border: 2px solid #f4ecdc; border-radius: 8px; box-shadow: none; font-size: 12px; line-height: 1.2; white-space: normal;
+}
+
+/* Petit écran, tiroir ouvert : une seule rangée de capacités, le portrait passe de l'une à l'autre. */
+@media (max-height: 699px) {
+  body.tel-p.tiroir:not(.tiroir-plein) #hud.duo { --r-iris: 0px; --c: 46px; }
+  body.tel-p.tiroir #hud.duo :is(#abilities, #irisAbilities) { grid-template-columns: 44px repeat(5, minmax(0, 1fr)); bottom: calc(var(--b) + 4px); }
+  body.tel-p.tiroir #hud.duo :is(#abilities, #irisAbilities) .ab-switch { display: block; width: 44px; height: var(--c); margin: 0; border-radius: 9px; }
+  body.tel-p.tiroir #hud.duo:not(.show-iris) #irisAbilities { display: none; }
+  body.tel-p.tiroir #hud.duo.show-iris #abilities { display: none; }
+}
+
+/* --- Messages, carte de Gaspard, dialogue, combos, compteur --- */
+body.tel { --l-haut: 70px; --l-bas: 60vh; --l-x: 50vw; }
+body.tel #hud .toast { top: calc(var(--l-haut) + 4px); left: var(--l-x); width: max-content; max-width: min(340px, 90vw); white-space: normal; text-align: center; font-size: 14px; line-height: 1.25; padding: 7px 12px; z-index: 6; }
+body.tel #fx .combo { top: calc(var(--l-haut) + 56px) !important; left: var(--l-x) !important; font-size: 20px; }
+body.tel #fx .ult { top: calc(var(--l-haut) + 66px) !important; left: var(--l-x) !important; font-size: clamp(34px, 10vw, 56px); }
+body.tel #fx .bubble { max-width: min(210px, 60vw); font-size: 13px; }
+body.tel #hud .guide { position: fixed; z-index: 7; left: var(--h-g); right: var(--h-d); top: auto; width: auto; bottom: calc(var(--b) + var(--r-gas) + var(--r-iris) + 64px); max-width: 440px; margin: 0 auto; padding: 8px 10px 10px; }
+body.tel #hud .guide p { font-size: 12px; margin-bottom: 3px; }
+body.tel #hud .guide .ibtn { min-height: 44px; flex: 1; }
+body.tel-p.tiroir #hud .guide { top: var(--l-haut); bottom: auto; }
+body.tel-p.tiroir #hud .guide .g-line { display: none; }
+body.tel-l #hud .guide { left: calc(var(--bl-g) + var(--bl-w) + 8px); right: var(--h-d); bottom: calc(var(--sa-b) + 8px); max-width: 360px; margin: 0 0 0 auto; }
+body.tel-l.tiroir #hud .guide { left: var(--h-g); bottom: calc(var(--b) + var(--r-gas) + var(--r-iris) + 64px); }
+body.tel.tiroir-plein #hud .guide { display: none; }
+body.tel #telNav .guide-hl { outline-offset: -3px; }
+body.tel .ir-intro { bottom: calc(var(--nav) + var(--sa-b) + 8px); left: var(--sa-l); right: var(--sa-r); }
+body.tel-l .ir-intro { bottom: calc(var(--sa-b) + 8px); right: calc(var(--nav) + var(--sa-r)); }
+body.tel-l .ir-intro { left: calc(var(--sa-l) + 300px); }
+body.tel .ir-intro .ir-btn { min-height: 44px; min-width: 64px; font-size: 12px; }
+body.tel .ir-intro .ir-btn small, body.tel .ir-intro .ir-words b { font-size: 12px; }
+body.tel .fps { top: calc(var(--sa-t) + 60px); left: var(--h-g); right: auto; bottom: auto; font-size: 12px; line-height: 14px; z-index: 29; }
+body.tel:has(#hud .bossbar:not([hidden])) .fps { top: calc(var(--sa-t) + 108px); }
+
+/* --- Raccourcis : achat éclair et objet à équiper --- */
+.tel-raccourcis { display: none; }
+body.tel.tel-barre:not(.tiroir) .tel-raccourcis {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: fixed; z-index: 21; right: var(--h-d);
+  bottom: calc(var(--bloc-haut, 140px) + 4px); max-width: calc(100vw - 16px); pointer-events: none;
+}
+body.tel-l.tel-barre:not(.tiroir) .tel-raccourcis { bottom: calc(var(--sa-b) + 8px); max-width: calc(100vw - 292px - var(--h-g) - var(--h-d) - 8px); }
+.tel-raccourcis button {
+  pointer-events: auto; min-height: 44px; max-width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 12px; border: 2px solid var(--d-encre); border-radius: 22px;
+  background: var(--d-fond); color: var(--d-encre); font: inherit; font-size: 12px; font-weight: 800; text-align: left; box-shadow: 2px 3px 0 rgba(10, 6, 4, 0.45); cursor: pointer;
+}
+.tel-raccourcis button[hidden] { display: none; }
+.tel-raccourcis b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tel-raccourcis em { flex: none; font-style: normal; white-space: nowrap; padding: 3px 7px; border-radius: 12px; background: var(--d-tomate); color: #fff; }
+.tel-raccourcis .rc-objet em { background: var(--d-vert); }
+body.tel:has(#hud .guide:not([hidden])) .tel-raccourcis, body.tel:has(.ir-intro:not([hidden])) .tel-raccourcis { display: none; }
+
+@media (max-width: 360px) {
+  body.tel #hud .ticket { right: calc(var(--h-d) + 128px); }
+  body.tel #hud .purse { width: 78px; }
+  body.tel #hud .purse b { font-size: 14px; }
+  body.tel #hud .ticket b { font-size: 12px; }
+}

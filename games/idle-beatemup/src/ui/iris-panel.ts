@@ -52,9 +52,15 @@ export class IrisPanel {
     this.editor = new SauceChainEditor(this.editorBox, {
       get: () => {
         const i = hooks.save().heroes.iris;
-        return { chain: i.chain, slots: i.slots, known: i.sauces, mastery: i.mastery, talents: i.talents };
+        const price = i.slots < MAX_CHAIN ? IRIS_SLOT_COSTS[i.slots - 3] : undefined;
+        const next = price === undefined ? null : { n: i.slots + 1, price, can: hooks.save().coins >= price };
+        return { chain: i.chain, slots: i.slots, known: i.sauces, mastery: i.mastery, talents: i.talents, next };
       },
       setChain: (c) => hooks.setChain(c),
+      buy: () => {
+        hooks.buySlot();
+        this.refresh();
+      },
     });
     root.addEventListener('click', (e) => this.onClick(e));
     root.addEventListener('change', (e) => this.onChange(e));
@@ -78,7 +84,7 @@ export class IrisPanel {
     this.chainBox.hidden = this.view !== 'chain';
     this.kitchen.hidden = this.view !== 'kitchen';
 
-    const chainSig = JSON.stringify([iris.chain, iris.slots, iris.sauces, iris.sauces.map((id) => sauceLevel(iris.mastery, id)), iris.talents]);
+    const chainSig = JSON.stringify([iris.chain, iris.slots, iris.sauces, iris.sauces.map((id) => sauceLevel(iris.mastery, id)), iris.talents, iris.slots, s.coins >= (IRIS_SLOT_COSTS[iris.slots - 3] ?? Infinity)]);
     if (chainSig !== this.sigs[1]) {
       this.sigs[1] = chainSig;
       this.editor.refresh();

@@ -1,6 +1,7 @@
 // Panneau des améliorations : une ligne par amélioration, toute la ligne est le
 // bouton d'achat (grande cible tactile). Achat ×1, ×10 ou Max.
 
+import { PORTRAIT_GASPARD, PORTRAIT_IRIS } from './iris-icons';
 import { UPGRADES, affordable, priceOf, fmt, type Levels, type UpgradeId } from '../game/economy';
 
 export type BuyMode = 1 | 10 | 'max';
@@ -17,6 +18,8 @@ export class Shop {
   private rows: Row[] = [];
   mode: BuyMode = 1;
   private modeBtn: HTMLButtonElement;
+  /** Téléphone : ×1, ×10 et Max côte à côte, dans la rangée du haut du tiroir. */
+  private qty: HTMLButtonElement[] = [];
 
   constructor(
     readonly root: HTMLElement,
@@ -32,6 +35,7 @@ export class Shop {
       const open = root.classList.toggle('open');
       toggle.setAttribute('aria-expanded', String(open));
     });
+    this.buildHead();
     UPGRADES.forEach((u, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -54,10 +58,38 @@ export class Shop {
     this.refresh();
   }
 
-  cycleMode(): void {
-    this.mode = this.mode === 1 ? 10 : this.mode === 10 ? 'max' : 1;
-    this.modeBtn.textContent = this.mode === 'max' ? 'Max' : `×${this.mode}`;
+  /**
+   * Rangée du haut du tiroir (téléphone seulement, voir tel-panneaux.css) : titre de l'écran,
+   * choix du héros pour Améliorer et Équipement (masqué tant qu'il n'y a qu'un héros à
+   * montrer : retirer `hidden` et écouter `[data-pick]` suffira), et la quantité.
+   */
+  private buildHead(): void {
+    const head = document.createElement('div');
+    head.className = 'tp-head';
+    head.innerHTML =
+      '<h2 data-for="up">Améliorer</h2><h2 data-for="combo">Combos</h2><h2 data-for="gear">Équipement</h2>' +
+      '<div class="hero-pick tp-pick" role="group" aria-label="Quel héros" hidden>' +
+      `<button type="button" data-pick="gaspard" aria-pressed="true">${PORTRAIT_GASPARD}<span>Gaspard</span></button>` +
+      `<button type="button" data-pick="iris" aria-pressed="false">${PORTRAIT_IRIS}<span>Iris</span></button></div>` +
+      '<div class="tp-qty" role="group" aria-label="Quantité achetée">' +
+      ([1, 10, 'max'] as const)
+        .map((m) => `<button type="button" data-qty="${m}" aria-pressed="${m === this.mode}">${m === 'max' ? 'Max' : `×${m}`}</button>`)
+        .join('') +
+      '</div>';
+    this.root.querySelector('.shop-head')?.appendChild(head);
+    this.qty = [...head.querySelectorAll<HTMLButtonElement>('[data-qty]')];
+    for (const b of this.qty) b.addEventListener('click', () => this.setMode(b.dataset.qty === 'max' ? 'max' : (Number(b.dataset.qty) as 1 | 10)));
+  }
+
+  setMode(mode: BuyMode): void {
+    this.mode = mode;
+    this.modeBtn.textContent = mode === 'max' ? 'Max' : `×${mode}`;
+    for (const b of this.qty) b.setAttribute('aria-pressed', String(b.dataset.qty === String(mode)));
     this.refresh();
+  }
+
+  cycleMode(): void {
+    this.setMode(this.mode === 1 ? 10 : this.mode === 10 ? 'max' : 1);
   }
 
   /** Achat par index (touches 1 à 6). */

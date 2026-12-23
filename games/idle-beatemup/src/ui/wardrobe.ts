@@ -139,6 +139,10 @@ export class Wardrobe {
     this.mountPreview();
     this.syncHeroes();
     this.show(this.tab);
+    // Au téléphone la croix est celle du tiroir : le focus va sur l'onglet ouvert.
+    queueMicrotask(() => {
+      if (document.body.classList.contains('tel')) this.root.querySelector<HTMLElement>('[data-wtab][aria-selected="true"]')?.focus({ preventScroll: true });
+    });
   }
 
   private mountPreview(): void {
@@ -311,6 +315,8 @@ export class Wardrobe {
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-wtab]')) b.setAttribute('aria-selected', String(b.dataset.wtab === tab));
     this.frameZone(tab === 'look' ? ZONES[this.lookCat]! : 'corps');
     this.body.scrollTop = 0;
+    // Au téléphone c'est tout le volet qui défile.
+    this.body.parentElement!.scrollTop = 0;
     this.sig = '';
     this.refresh();
   }

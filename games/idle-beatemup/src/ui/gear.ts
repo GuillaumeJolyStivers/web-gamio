@@ -8,6 +8,7 @@ import {
 import { fmt } from '../game/economy';
 import { LOCK } from './wardrobe-icons';
 import { STAT_ICON } from './gear-icons';
+import { estTel } from './tel';
 
 export interface GearHooks {
   items: () => Item[];
@@ -106,7 +107,8 @@ export class GearPanel {
       `<button type="button" class="item${sel ? ' selected' : ''}" data-item="${it.id}" data-key="item${it.id}" aria-expanded="${sel}" style="--rc:${r.color}">` +
       `<span class="swatch" style="background:${esc(it.color)}"></span>` +
       `<span class="iname">${it.isNew ? '<i class="new">nouveau</i> ' : ''}${lock}${esc(it.name)}</span>` +
-      `<span class="imeta">${SLOT_LABEL[it.slot]} · <em>${r.name}</em> · niv. ${it.ilvl}${it.bridled ? ` (bridé au niv. ${it.bridled})` : ''}</span>${delta}</button>`;
+      `<span class="imeta">${SLOT_LABEL[it.slot]} · <em>${r.name}</em> · niv. ${it.ilvl}${it.bridled ? ` (bridé au niv. ${it.bridled})` : ''}</span>` +
+      `<span class="iquote">« ${profileOf(it).line} »</span>${delta}</button>`;
     if (sel) {
       html +=
         `<div class="idetail" style="--rc:${r.color}"><p class="iprofile">« ${profileOf(it).line} »</p>` +
@@ -134,10 +136,11 @@ export class GearPanel {
     const bag = items.filter((x) => !wornIds.has(x.id)).sort((a, b) => this.hooks.delta(b) - this.hooks.delta(a));
     out.push(
       `<p class="cp-title">Inventaire <small>${bag.length} / ${INVENTORY_SIZE}</small></p>` +
-        '<div class="iact top"><button type="button" class="ibtn" data-best="1" data-key="best">Équiper le meilleur</button>' +
+        // Sur téléphone, ce bloc reste collé en bas du tiroir.
+        '<div class="gfoot"><div class="iact top"><button type="button" class="ibtn" data-best="1" data-key="best">Équiper le meilleur</button>' +
         '<button type="button" class="ibtn" data-commons="1" data-key="commons">Vendre les communs</button>' +
         this.worseButton() + '</div>',
-      this.worseConfirm(),
+      this.worseConfirm() + '</div>',
     );
     out.push('<div class="bag">');
     out.push(bag.length ? bag.map((it) => this.row(it, false)).join('') : '<p class="cp-hint">Vide. Les caïds lâchent toujours quelque chose ; les autres, parfois.</p>');
@@ -199,5 +202,25 @@ export class GearPanel {
       this.bulk = null;
     }
     this.refresh(true);
+    if (t.dataset.item && this.selected !== null) this.reveal(this.selected);
+  }
+
+  /** Téléphone : la fiche qui vient de s'ouvrir est ramenée dans le tiroir. */
+  private reveal(id: number): void {
+    if (!estTel()) return;
+    const row = this.root.querySelector<HTMLElement>(`[data-item="${id}"]`);
+    const card = row?.parentElement?.querySelector<HTMLElement>('.idetail');
+    if (!row || !card) return;
+    let box: HTMLElement | null = this.root;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (!box) return;
+    const r = box.getBoundingClientRect();
+    const foot = this.root.querySelector<HTMLElement>('.gfoot')?.offsetHeight ?? 0;
+    const low = r.bottom - foot;
+    // La fiche entière si possible, le nom de l'objet restant en vue ; à défaut, au moins ses boutons.
+    const whole = Math.min(card.getBoundingClientRect().bottom - low, row.getBoundingClientRect().top - r.top - 4);
+    const actions = (card.querySelector('.iact')?.getBoundingClientRect().bottom ?? 0) - low;
+    const by = Math.max(whole, actions);
+    if (by > 0) box.scrollTop += by;
   }
 }
