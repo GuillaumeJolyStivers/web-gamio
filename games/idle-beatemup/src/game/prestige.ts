@@ -1,6 +1,12 @@
 // Prestige « Fermer le restaurant » : on repart du stage 1 sans pièces ni
 // améliorations, contre des étoiles de chef à dépenser dans la carte du chef
 // (bonus permanents). On garde les coups, la chaîne, l'équipement, les ingrédients.
+//
+// Grand prestige « la Grande Tournée » (V2, voir DESIGN.md) : toutes les régions
+// libérées, on repart de zéro contre une toque d'or, dépensée dans un « secret de
+// maison » qui change la façon de jouer.
+
+import { REGIONS, REGION_LENGTH, firstStage, regionOf, tourOf } from './waves';
 
 export type NodeId =
   | 'miseEnPlace' | 'fondDeSauce' | 'regles'
@@ -110,4 +116,97 @@ export function canBuy(t: Tree, id: NodeId, stars: number): boolean {
   if (l >= n.max) return false;
   if (n.req && lvl(t, n.req) < 1) return false;
   return stars >= n.cost(l);
+}
+
+// --- Régions libérées (dans le monde en cours) --------------------------------
+// `won` : caïds vaincus depuis la dernière Grande Tournée. Une région est libérée quand
+// le boss de sa Passe en fait partie.
+
+/** Caïds d'une région, dans l'ordre de ses 13 stages (le dernier est le boss). */
+export const regionCaids = (region: number): string[] => REGIONS[region].families.map((f) => f.roster.caid.id);
+
+export const regionBoss = (region: number): string => regionCaids(region)[REGION_LENGTH - 1];
+
+export const regionFreed = (won: readonly string[], region: number): boolean => won.includes(regionBoss(region));
+
+export const worldFreed = (won: readonly string[]): boolean => REGIONS.every((r) => regionFreed(won, r.index));
+
+export type RegionStatus = 'libre' | 'cours' | 'verrou';
+
+/** Une région s'ouvre quand la précédente est libérée (ou que la partie y est déjà). */
+export function regionStatus(won: readonly string[], runBest: number, region: number): RegionStatus {
+  if (regionFreed(won, region)) return 'libre';
+  if (region === 0 || regionFreed(won, region - 1) || runBest >= firstStage(region)) return 'cours';
+  return 'verrou';
+}
+
+/**
+ * Stage où « Aller jouer » dépose Gaspard. La région où se trouve le front (`runBest`) :
+ * on y retourne. Une région libérée : son premier stage, au tour le plus avancé atteint.
+ * Sinon : le premier caïd pas encore vaincu.
+ */
+export function travelStage(won: readonly string[], runBest: number, region: number): number {
+  if (regionOf(runBest).index === region) return runBest;
+  const last = tourOf(runBest);
+  const tour = firstStage(region, last) <= runBest ? last : Math.max(0, last - 1);
+  const first = firstStage(region, tour);
+  if (regionFreed(won, region) || first > runBest) return first;
+  const next = regionCaids(region).findIndex((id) => !won.includes(id));
+  return first + Math.max(0, next);
+}
+
+// --- Grande Tournée ------------------------------------------------------------
+
+export type PerkId = 'commis' | 'memoire' | 'casier' | 'habilleur' | 'consignes';
+
+export interface Perk {
+  id: PerkId;
+  name: string;
+  /** Ce que ça change, en clair. */
+  effect: string;
+  /** De la voix de Gaspard. */
+  desc: string;
+}
+
+/** Secrets de maison : une toque d'or chacun. */
+export const PERKS: Perk[] = [
+  {
+    id: 'commis', name: 'Le commis', effect: 'Achète tout seul les améliorations les moins chères.',
+    desc: 'Il dépense mon argent à ma place. Enfin quelqu’un de qualifié.',
+  },
+  {
+    id: 'memoire', name: 'La mémoire des mains', effect: 'Coups cuisinés, chaîne et emplacements survivent à la Tournée.',
+    desc: 'Mes poignets n’oublient rien. Moi, si, mais eux non.',
+  },
+  {
+    id: 'casier', name: 'Le casier cadenassé', effect: 'L’équipement porté part avec toi.',
+    desc: 'Mon couteau voyage en cabine. Ne posez pas de questions.',
+  },
+  {
+    id: 'habilleur', name: 'L’habilleur', effect: 'Enfile tout seul chaque objet meilleur que le tien.',
+    desc: 'Il me change en pleine bagarre. Professionnel. Un peu gênant.',
+  },
+  {
+    id: 'consignes', name: 'Les consignes de la maison', effect: 'Une règle « si… alors… » offerte, en plus de la Carte du chef.',
+    desc: 'Affichées dans toutes les cuisines. La mienne surtout.',
+  },
+];
+
+export const PERK_IDS = PERKS.map((p) => p.id);
+
+/** Toques d'or à dépenser : une par Grande Tournée, une par secret pris. */
+export const toquesOf = (grands: number, perks: readonly PerkId[]): number => Math.max(0, grands - perks.length);
+
+/** Renommée : chaque Grande Tournée ajoute +25 % d'attaque et de pièces. */
+export const renownOf = (grands: number): number => 1 + 0.25 * grands;
+
+/** Emplacements de règles : Carte du chef et « consignes de la maison » (3 au plus). */
+export function ruleSlotsOf(tree: Tree, perks: readonly PerkId[]): number {
+  return Math.min(3, lvl(tree, 'regles') + (perks.includes('consignes') ? 1 : 0));
+}
+
+/** Réouverture : « Départ rapide » ne saute jamais un bistrot pas encore libéré. */
+export function restartStage(tree: Tree, won: readonly string[]): number {
+  const s = effects(tree).startStage;
+  return regionFreed(won, 0) ? s : Math.min(s, REGION_LENGTH);
 }

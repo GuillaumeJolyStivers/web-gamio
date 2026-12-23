@@ -59,7 +59,7 @@ export const BOEUF = {
   sbire: viande({
     id: 'bavette', name: 'Bavette', role: 'sbire', family: 'boeuf', matter: V,
     kind: 'slab', w: 0.55, h: 0.95, d: 0.22, color: '#963526', top: '#bd5140', acc: [['casquette', '#2b2b2b']],
-    limb: '#4a1e16', skin: '#6a2418', flesh: '#c87868', juice: SAUCE, hp: 3,
+    limb: '#4a1e16', skin: '#6a2418', flesh: '#cc4a50', juice: SAUCE, hp: 3,
   }, (s) => {
     // Plate et souple : contour ondulé, fibres en long, un liseré de gras.
     const b = bloc(s, {
@@ -81,7 +81,7 @@ export const BOEUF = {
     id: 'onglet', name: 'Onglet', role: 'rapide', family: 'boeuf', matter: V,
     kind: 'slab', w: 0.42, h: 0.62, d: 0.2, color: '#a23a2a', top: '#c65844', acc: [['bandeau', '#ffd34d']],
     face: { brow: 'sournois', mouth: 'dents' }, limb: '#4a1e16',
-    skin: '#7a2a1e', flesh: '#d08070', juice: SAUCE, hp: 2,
+    skin: '#7a2a1e', flesh: '#c03a48', juice: SAUCE, hp: 2,
   }, (s) => {
     // Court et nerveux : fibres en épi autour de la nervure centrale.
     const b = bloc(s, {
@@ -106,7 +106,7 @@ export const BOEUF = {
     kind: 'stick', w: 0.04, h: 1.25, d: 0.04, color: '#c9a878', top: '#e6d2a8',
     face: { x: 0.2, mouth: 'moue', toothpick: true },
     projectile: (s) => cube(s, 0, 0.17, '#7a3420', '#b85a34', 0.4, true),
-    limb: '#4a2a1a', radius: 0.3, skin: '#7a3a24', flesh: '#c87868', juice: SAUCE, hp: 2,
+    limb: '#4a2a1a', radius: 0.3, skin: '#7a3a24', flesh: '#c8505a', juice: SAUCE, hp: 2,
   }, (s) => {
     // Pique en bois : poignée en anneau, pointe effilée.
     fut(s, [[-0.02, 0.028, 0.028], [1.15, 0.028, 0.028], [1.27, 0.022, 0.022], [1.42, 0.001, 0.001]], '#b08c58', '#ead6aa', 0.35, 8);
@@ -121,7 +121,7 @@ export const BOEUF = {
     id: 'cote-de-boeuf', name: 'Côte de bœuf', role: 'costaud', family: 'boeuf', matter: V,
     kind: 'slab', w: 1.15, h: 1.5, d: 0.45, color: '#8a2e20', top: '#b54634', acc: [],
     face: { mouth: 'dents' },
-    limb: '#4a1e16', skin: '#6a2418', flesh: '#c87868', juice: SAUCE, stain: 6, hp: 7,
+    limb: '#4a1e16', skin: '#6a2418', flesh: '#d04e54', juice: SAUCE, stain: 6, hp: 7,
   }, (s, corps) => {
     chaine(s, corps, true);
     const b = bloc(s, {
@@ -175,7 +175,7 @@ export const BOEUF = {
     id: 'baron-entrecote', name: 'Le Baron Entrecôte', role: 'caid', family: 'boeuf', matter: V, ingredient: 'Persillé du Baron',
     kind: 'slab', w: 2.2, h: 2.4, d: 0.85, color: '#7e2a1c', top: '#ac4230', acc: [['chapeau', '#1d1d1f']],
     face: { mouth: 'dents', toothpick: true },
-    limb: '#4a1e16', skin: '#6a2418', flesh: '#c87868', juice: SAUCE, stain: 8, scale: 1.2, hp: 14,
+    limb: '#4a1e16', skin: '#6a2418', flesh: '#d04e54', juice: SAUCE, stain: 8, scale: 1.2, hp: 14,
   }, (s, corps) => {
     chaine(s, corps, true);
     const b = bloc(s, {

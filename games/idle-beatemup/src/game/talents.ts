@@ -126,7 +126,9 @@ export const effectText = (x: Talent, regen: number): string =>
 export const MASTERY_POINTS = [4, 10, 18, 28, 40, 55];
 
 export function masteryLevels(moves: readonly AttackMove[], mastery: MasteryXp): number {
-  return moves.reduce((n, m) => n + masteryOf(mastery[m] ?? 0).level - 1, 0);
+  // Toute la maîtrise acquise compte, même d'un coup à recuisiner (Grande Tournée).
+  const all = new Set<AttackMove>([...moves, ...(Object.keys(mastery) as AttackMove[])]);
+  return [...all].reduce((n, m) => n + masteryOf(mastery[m] ?? 0).level - 1, 0);
 }
 
 export interface Points {

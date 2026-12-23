@@ -276,9 +276,12 @@ export class ComboEditor {
     }
 
     const unknown = ALL_MOVES.filter((m) => RECIPE_BY_MOVE[m] && !st.sheets.includes(m) && !st.moves.includes(m));
-    if (unknown.length) {
-      out.push(`<p class="cp-title">À découvrir <small>${unknown.length} fiches</small></p><div class="unknown">`);
-      for (const m of unknown) out.push(`<div class="ghost-card"><b>???</b><span>${sheetHint(m)}</span></div>`);
+    // L'école du sabre à part : ses fiches se gagnent à l'izakaya.
+    for (const school of [false, true]) {
+      const list = unknown.filter((m) => MOVES[m].tags.includes('sabre') === school);
+      if (!list.length) continue;
+      out.push(`<p class="cp-title">${school ? 'École du sabre' : 'À découvrir'} <small>${list.length} fiches${school ? ' à l’izakaya' : ''}</small></p><div class="unknown">`);
+      for (const m of list) out.push(`<div class="ghost-card"><b>???</b><span>${sheetHint(m)}</span></div>`);
       out.push('</div>');
     }
     return out.join('');

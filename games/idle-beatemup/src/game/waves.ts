@@ -6,26 +6,33 @@ import { RACINES } from '../content/racines';
 import { BULBES, ETE, LEGUMINEUSES } from '../content/legumes';
 import { AGNEAU, BOEUF, CHARCUTERIE, VOLAILLE } from '../content/grill';
 import { CHOUX, CREMES, FOURNEE, POT_AU_FEU, TARTES } from '../content/patisserie';
+import { FAMILLES_IZAKAYA, POSTES_IZAKAYA, type PhaseIzakaya } from '../content/izakaya';
 
 /**
- * Comportement du caïd en phase 2 (sous 50 % de PV) :
+ * Comportement du caïd à partir d'un seuil de PV (`PHASE_MARKS` dans combat.ts) :
  * burrow s'enterre et ressurgit · summon appelle des renforts · puddle inonde le sol
  * (Gaspard ralentit) · shrink perd une couche (plus petit, plus rapide) · burn aura de
  * feu · spin tourne comme une scie · volley rafale de projectiles · whip fouet à
- * distance qui attire · root piège Gaspard (caramel) · shockwave onde de choc.
+ * distance qui attire · root piège Gaspard (caramel) · shockwave onde de choc ·
+ * shell se referme dans sa coquille · ink jets d'encre · tangle ficelle Gaspard ·
+ * tide déclenche sa propre marée.
  */
-export type Phase2 = 'burrow' | 'summon' | 'puddle' | 'shrink' | 'burn' | 'spin' | 'volley' | 'whip' | 'root' | 'shockwave';
+export type Phase2 = PhaseIzakaya;
 
 export interface Family {
   id: string;
   name: string;
   gang: string;
-  /** Poste de la brigade : 0 légumes, 1 grill, 2 pâtisserie, 3 la Passe. */
+  /** Poste dans la région : 0, 1, 2, puis 3 pour la Passe. */
   poste: number;
+  /** Région (index dans `REGIONS`). */
+  region: number;
   roster: Record<Role, EnemyDef>;
   bossLines: string[];
   /** Phases spéciales du caïd (une par seuil : 50 %, ou 66 % et 33 %). */
   phases: Phase2[];
+  /** Texte et couleur d'une phase propre à ce caïd (sinon ceux de la phase). */
+  cry?: { text: string; color?: string };
   /** Le soutien lâche du gaz lacrymal au lieu de soigner (oignon). */
   gas?: boolean;
   /** La Passe : chaque ennemi vient d'une famille au hasard. */
@@ -40,7 +47,7 @@ const fam = (
   id: string, name: string, gang: string, poste: number,
   r: { sbire: EnemyDef; rapide: EnemyDef; tireur: EnemyDef; costaud: EnemyDef; soutien: EnemyDef; caid: EnemyDef },
   phases: Phase2[], bossLines: string[], extra: Partial<Family> = {},
-): Family => ({ id, name, gang, poste, roster: r, phases, bossLines, ...extra });
+): Family => ({ id, name, gang, poste, region: 0, roster: r, phases, bossLines, ...extra });
 
 /** Région 1, le bistrot de Gaspard : 12 familles puis la Passe (13 stages par cycle). */
 export const FAMILIES: Family[] = [
@@ -81,7 +88,74 @@ function RACINES_PASSE() {
   return { sbire: RACINES.CAROTTE, rapide: RACINES.RADIS, tireur: RACINES.PANAIS, costaud: RACINES.BETTERAVE, soutien: RACINES.CELERI };
 }
 
-export const STAGES_PER_CYCLE = FAMILIES.length;
+/**
+ * Répliques criées et couleurs propres à un caïd de l'izakaya, quand la phase reprend
+ * une mécanique du bistrot (ENNEMIS.md, « Phases des caïds »).
+ */
+const CRIS: Record<string, { text: string; color?: string }> = {
+  poissons: { text: 'Coup de queue !', color: '#bfe6ff' },
+  saumure: { text: 'La saumure déborde !', color: '#d9e86a' },
+  champignons: { text: 'Spores !', color: '#d8f0a0' },
+  friture: { text: 'Toupie !', color: '#ffd46a' },
+  riz: { text: 'CLAC !', color: '#ffb050' },
+  douceurs: { text: 'Pris dans le mochi !', color: '#ffc8dc' },
+};
+
+/** Région 2, l'izakaya : 12 familles puis la Passe (content/izakaya.ts). */
+export const FAMILIES_IZAKAYA: Family[] = FAMILLES_IZAKAYA.map((f) => ({ ...f, region: 1, cry: CRIS[f.id] }));
+
+/** Une région compte toujours 13 stages (12 familles et la Passe). */
+export const REGION_LENGTH = 13;
+export const STAGES_PER_CYCLE = REGION_LENGTH;
+
+// --- API des régions (utilisée aussi par la carte du monde) ----------------------
+// Les régions se suivent : stages 1-13 le bistrot, 14-26 l'izakaya. Au-delà, on refait
+// le tour des deux régions (stages 27-39 puis 40-52, etc.), en plus difficile : les
+// multiplicateurs de PV et de dégâts continuent simplement de monter avec le stage.
+// Les index de région partent de 0.
+
+export interface Region {
+  index: number;
+  id: 'bistrot' | 'izakaya';
+  /** « Le bistrot de Gaspard ». */
+  name: string;
+  /** « Bistrot », « Izakaya ». */
+  short: string;
+  postes: string[];
+  /** Décor d'un poste : `themeBase + poste` (render/themes.ts). */
+  themeBase: number;
+  /** Les 13 stages, dans l'ordre. */
+  families: Family[];
+}
+
+export const REGIONS: Region[] = [
+  { index: 0, id: 'bistrot', name: 'Le bistrot de Gaspard', short: 'Bistrot', postes: POSTES, themeBase: 0, families: FAMILIES },
+  { index: 1, id: 'izakaya', name: 'L’izakaya', short: 'Izakaya', postes: POSTES_IZAKAYA, themeBase: 4, families: FAMILIES_IZAKAYA },
+];
+
+/** Stages d'un tour du monde (toutes les régions). */
+export const WORLD_LENGTH = REGIONS.length * REGION_LENGTH;
+
+/** Région du stage. */
+export function regionOf(stage: number): Region {
+  return REGIONS[Math.floor((Math.max(1, stage) - 1) / REGION_LENGTH) % REGIONS.length];
+}
+
+/** Tour du monde du stage : 0 au premier passage, 1 ensuite… */
+export function tourOf(stage: number): number {
+  return Math.floor((Math.max(1, stage) - 1) / WORLD_LENGTH);
+}
+
+/** Premier stage d'une région (au tour demandé). */
+export function firstStage(region: number | Region, tour = 0): number {
+  const i = typeof region === 'number' ? region : region.index;
+  return tour * WORLD_LENGTH + i * REGION_LENGTH + 1;
+}
+
+/** La région est libérée : sa Passe a été vaincue au moins une fois (record `bestStage`). */
+export function isRegionFree(region: number | Region, bestStage: number): boolean {
+  return bestStage >= firstStage(region) + REGION_LENGTH - 1;
+}
 
 /** Composition des vagues 1 à 10 (par rôle). La 10e est celle du caïd. */
 const WAVE_ROLES: Role[][] = [
@@ -98,25 +172,30 @@ const WAVE_ROLES: Role[][] = [
 ];
 
 export function familyOf(stage: number): Family {
-  return FAMILIES[(stage - 1) % STAGES_PER_CYCLE];
+  return regionOf(stage).families[(Math.max(1, stage) - 1) % REGION_LENGTH];
 }
 
-/** Ennemi d'un rôle pour une famille (la Passe pioche dans les 12 familles). */
+/** Ennemi d'un rôle pour une famille (la Passe pioche dans les 12 familles de SA région). */
 export function enemyFor(f: Family, role: Role): EnemyDef {
   if (!f.mixed || role === 'caid') return f.roster[role];
-  return FAMILIES[Math.floor(Math.random() * (STAGES_PER_CYCLE - 1))].roster[role];
+  return REGIONS[f.region].families[Math.floor(Math.random() * (REGION_LENGTH - 1))].roster[role];
 }
 
 export function waveRoles(wave: number): Role[] {
   return WAVE_ROLES[Math.min(WAVES_PER_STAGE, Math.max(1, wave)) - 1];
 }
 
-/** Libellé : « 1-1 » à « 3-4 » (poste-famille), « Passe », puis « ·2 », « ·3 »… par cycle. */
+/**
+ * Libellé : « 1-1 » à « 3-4 » (poste-famille) puis « Passe » au bistrot, « Izakaya 1-1 » à
+ * « Izakaya Passe » ensuite ; « ·2 », « ·3 »… à partir du deuxième tour du monde.
+ */
 export function stageLabel(stage: number): string {
-  const i = (stage - 1) % STAGES_PER_CYCLE;
-  const cycle = Math.floor((stage - 1) / STAGES_PER_CYCLE);
-  const base = i === STAGES_PER_CYCLE - 1 ? 'Passe' : `${Math.floor(i / 4) + 1}-${(i % 4) + 1}`;
-  return cycle > 0 ? `${base} ·${cycle + 1}` : base;
+  const i = (Math.max(1, stage) - 1) % REGION_LENGTH;
+  const r = regionOf(stage);
+  const tour = tourOf(stage);
+  const base = i === REGION_LENGTH - 1 ? 'Passe' : `${Math.floor(i / 4) + 1}-${(i % 4) + 1}`;
+  const named = r.index ? `${r.short} ${base}` : base;
+  return tour > 0 ? `${named} ·${tour + 1}` : named;
 }
 
 /**

@@ -145,7 +145,7 @@ export const DOUCEURS = {
       (s as unknown as { parts: { repereTaiyaki?: boolean }[] }).parts.at(-1)!.repereTaiyaki = true;
     },
     projectile: shot.pellet('#7a1c24', 0.17), limb: '#7a4a10',
-    skin: '#d8902c', flesh: '#f4d898', juice: '#7a1c24', hp: 2,
+    skin: '#d8902c', flesh: '#8c2834', juice: '#7a1c24', hp: 2,
   }),
 
   costaud: sculpte({
@@ -179,7 +179,7 @@ export const DOUCEURS = {
       for (const [y, z] of [[1.24, -0.2], [1.24, 0.2], [1.17, -0.42], [1.17, 0.42], [1.27, 0]]) miette(s, [bord(z)[0] + 0.026, y - z * z * 0.1, z], 0.022, '#f4f0e4', 0.1, [0.3, 1, 1]);
       for (const [dy, dz] of [[-0.2, -0.16], [0.04, -0.24]]) tube(s, [[0.24, 1.11, -0.6], [0.18, 1.11 + dy * 0.6, -0.76], [0.16, 1.11 + dy, -0.68 + dz]], (t) => [0.07 * (1 - t * 0.6), 0.016], 6, 5, rgb('#26262c'));
     },
-    limb: '#5a300c', skin: '#a8621c', flesh: '#f4d898', juice: '#8a2430', stain: 5, hp: 7,
+    limb: '#5a300c', skin: '#a8621c', flesh: '#8c2834', juice: '#8a2430', stain: 5, hp: 7,
   }),
 
   soutien: sculpte({
