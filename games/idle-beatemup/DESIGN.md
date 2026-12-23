@@ -172,7 +172,7 @@ d'un boss.
     ou « cibler <rôle> » (priorité de cible).
 - **Grand prestige** (libération de la planète) : après la V1, quand il y aura plusieurs régions.
 
-## Équipement (étape 6)
+## Équipement (étape 6, statistiques ajoutées en V1.4)
 
 - **Emplacements** : couteau (bonus principal : attaque), bandana (critique), tablier (PV).
   Ce que Gaspard porte se voit : couleur du bandana, couleur du tablier, forme de lame
@@ -189,6 +189,44 @@ d'un boss.
 - **Inventaire** de 24 objets, triés par gain de puissance (▲ / ▼ en %), détail et
   comparaison au toucher, Équiper, Vendre, « Équiper le meilleur », « Vendre les
   communs ». Inventaire plein : le moins utile est revendu automatiquement. Touche E.
+
+### Statistiques et bonus
+
+Chaque objet a des **statistiques** fixes (dérivées de son modèle, de son niveau et de sa
+rareté par `itemStats`, rien de plus dans la sauvegarde) et, en plus, ses **bonus** en %.
+Calcul : (base + améliorations + statistiques) × (1 + bonus).
+
+- **Référence** : ce que valent les améliorations au stage de l'objet (3 niveaux par stage).
+  Les valeurs ci-dessous sont des parts de cette référence, pour un objet rare.
+- **Qualité** : commun ×0,75 · peu commun ×0,88 · rare ×1 · épique ×1,12 · légendaire ×1,26
+  (un défaut, comme la lenteur, ne grandit pas).
+
+| Objet | Statistiques (rare) |
+|---|---|
+| Couteau de chef | Dégâts 17 %, vitesse +1 %, critique +0,8 pt |
+| Hachoir | Dégâts 20 %, vitesse −3,5 %, coups lourds +6 % |
+| Santoku | Dégâts 14 %, vitesse +4,5 %, critique +0,8 pt, coups rapides +6 % |
+| Désosseur | Dégâts 14,5 %, critique +3 pts |
+| Feuille de boucher | Dégâts 21 %, vitesse −6 %, lourds +3 %, costauds et caïds +8 % |
+| Bandana / Foulard / Bandeau / Fichu | PV 5 %, puis critique +1,2 pt / Récupération 25 % / vitesse +2,5 % / pièces +6 % |
+| Tablier de toile | PV 9 %, armure 2 %, vitesse +1,5 % |
+| Tablier de cuir | PV 10 %, armure 7 % |
+| Tablier de boucher | PV 12 %, armure 4,5 % |
+| Tablier à bavette | PV 17 %, armure 1,8 % |
+
+- **Armure** : part des dégâts arrêtée = armure / (armure + PV de référence du stage) ; avec
+  l'encaissement en %, 50 % au plus. **Coups lourds / rapides / gros** : affinités de la
+  lame, comptées en combat et par le combo recommandé.
+- **Bonus** : ceux d'attaque et de PV comptent désormais à **65 %** (`BONUS_SHARE`), et
+  s'affichent à leur valeur réelle. Les autres ne changent pas.
+- **Fermeture** : les statistiques sont bridées au stage atteint dans le service en cours
+  + 2 (la carte le dit) ; les bonus restent entiers. Sans cela, un vieil objet rendait la
+  réouverture triviale.
+- **Équilibre** (puissance face à l'ancien calcul) : butin de caïd au stage 13 **+7 %**
+  (communs +15 %, rares +13 %, légendaires +6 %) ; au stage 5 +11 %. Un objet au niveau du
+  stage ne s'affaiblit pas (au pire −2 %) ; un objet en retard de 4 à 8 niveaux peut perdre
+  jusqu'à 11 %. Un commun récent bat souvent un peu commun de 6 niveaux de moins, parfois un
+  couteau rare de 8 niveaux de moins (44 %), jamais un légendaire à peine plus ancien.
 
 ## Éditeur de combos (étape 5, revu en V1.1)
 
@@ -213,7 +251,7 @@ d'un boss.
   | Endurance | PV 120 + 25/niv., ×2 tous les 25 niveaux | 10 × 1,145ⁿ |
   | Cadence | vitesse des coups +4 % (max 50) | 40 × 1,3ⁿ |
   | Œil du chef | critique +1 % et ×+0,05 (max 42) | 60 × 1,28ⁿ |
-  | Récupération | régénération +0,2 %/s (max 40) | 30 × 1,22ⁿ |
+  | Récupération | 1 PV/s + 0,5/niv., ×2 tous les 25 niveaux (voir « Récupération ») | 30 × 1,22ⁿ |
   | Pourboires | pièces +10 % | 80 × 1,32ⁿ |
 - **Courbe simulée** (jeu actif) : voir « Équilibrage V1.1 ».
 - **Hors ligne** : au retour (chargement ou onglet revenu après plus d'une minute), récap
@@ -336,7 +374,7 @@ ingrédients du type principal de la recette du coup (légume pour les coups de 
 | Capacité | Clavier | Manette | Recharge | Effet | Déblocage | En auto, part quand |
 |---|---|---|---|---|---|---|
 | Coup de feu | F | LT / L2 | 35 s | 8 s : dégâts ×1,25, vitesse ×1,15 | départ | un caïd ou 3 ennemis proches |
-| Pause café | G | X / Carré | 40 s | rend 35 % des PV puis 3 %/s pendant 5 s | départ | PV sous 40 % |
+| Pause café | G | X / Carré | 40 s | rend 30 s de Récupération, puis 3 s par seconde pendant 5 s | départ | PV sous 40 % |
 | Flambé | H | RT / R2 | 28 s | 5 s de flammes devant lui, 10 brûlures à 0,2 × attaque | stage 1-3 | un caïd ou 2 ennemis dans la zone |
 | Service ! | J | clic stick droit (R3) | 60 s | tourbillon sur tout : 3 × 0,7 puis 2,2 × attaque | 1er caïd | un caïd ou 3 ennemis à portée |
 
@@ -407,6 +445,46 @@ dégâts ; capacités en auto, **+22 %**.
   chaîne avec les coups connus (dégâts par seconde d'une boucle : impacts, cibles, durée,
   critique, synergies, maîtrise, garde). « Annuler » remet la chaîne d'avant.
 
+### Chaîne : ultime et variété
+
+- **Ultime** (`ULT_GAP`) : un coup `ultimate` (Coup de grâce du chef, plus tard Grand plateau)
+  n'est prêt qu'après **5 autres coups** ; en attendant, la chaîne passe au suivant et une
+  règle ne le force pas. Le Coup de grâce passe de 1,4 à 1,6 par impact.
+- **Variété** (`VARIETY_BONUS`) : **+5 % de dégâts par coup de la chaîne au-delà du
+  troisième**, affiché sous la chaîne. Six emplacements font toujours mieux que trois.
+- Modèle de dégâts, meilleure chaîne après / avant : −6 % avec tous les coups, +2 à +9 %
+  sans l'ultime, +5 % au début.
+
+### Récupération (soins)
+
+Tous les soins sont en **PV fixes**, dérivés d'une seule statistique, la **Récupération**
+(PV/s). Seul l'affixe d'équipement `regen` reste en % des PV max par seconde.
+
+| Soin | Valeur |
+|---|---|
+| Amélioration | (1 + 0,5 × niveau) × 2 tous les 25 niveaux, sans plafond (le coût ×1,22 limite) |
+| En combat | Récupération + PV max × affixe, chaque seconde |
+| Entre deux vagues | ×10 |
+| Pause café | 30 s de Récupération d'un coup, puis 3 s par seconde pendant 5 s |
+| Second souffle / Videur | 2 s / 40 s de Récupération (1 PV au moins) |
+
+Le retour à pleine vie (nouveau stage, après un K.O.) ne change pas. Les niveaux déjà
+achetés sont gardés tels quels.
+
+Soin par vague, avant → après (hors café), niveaux d'une partie simulée qui investit
+(Récupération ≈ 0,6 × Endurance) puis d'une partie qui n'achète jamais Récupération :
+
+| Stage | PV max | Investit : niv. | avant → après | Sans investir : avant → après |
+|---|---|---|---|---|
+| 1 | 120 | 0 | 23 → 23 | 23 → 23 |
+| 5 | ~500 | 6 | 172 → 143 | 108 → 24 |
+| 9 | ~870 | 12 | 426 → 260 | 186 → 25 |
+| 13 | ~2 800 | 21 | 4 399 → 934 | 2 651 → 1 243 (affixe d'équipement 0,44 %) |
+
+Simulation (vrai combat, achats automatiques) : stage 1-1 gagné sans rien toucher 6 fois
+sur 6 ; bistrot fini en 28 à 29 min sans échec en investissant, 40 à 43 min avec 1 à 3
+échecs sans Récupération.
+
 ### Le Vestiaire (V1.3, menu des personnages)
 
 **Choix validés par l'utilisateur** : build complet, apparence, talents par personnage,
@@ -461,25 +539,29 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
 
   | Boucher | Émincer | Bagarreur |
   |---|---|---|
-  | Désossage : un coup lourd fend 3 s la garde d'un costaud ou d'un caïd (−25 % sur la réduction) | Poignet souple : coups rapides 6 % plus vite | Cuir épais : −20 % de dégâts reçus 3 s après un coup de corps |
-  | Tranche nette : critiques lourds ×+0,25 | Entailles : +2 % par impact rapide sur la cible (3 fois) | Tête dure : coups de corps, 15 % d'étourdir 0,8 s |
-  | Sur le billot : lourds +10 % sur étourdi ou garde fendue | En éventail : rapides, portée +10 %, une cible de plus à 20 % | Bélier : charges +25 %, toute la ligne (20 % au-delà des cibles normales) |
-  | Découpe en chaîne : un KO lourd reporte 30 % sur le voisin | Sans temps mort : fenêtre de 4 s, +3 % par synergie d'affilée | Sonné, servi : étourdis +18 % |
-  | Coup de fusil : les autres coups aiguisent (2 crans, +5 % au lourd suivant) | Tour de main : chaque synergie rend 1 s de recharge | Second souffle : étourdir rend 2 % des PV |
-  | **Le grand billot** : un lourd sur trois ×1,15, ignore la garde, étourdit 1 s | **Mille tranches** : toutes les 3 synergies, 0,25 × attaque à 4 m | **Videur** : une fois par stage, un coup fatal laisse à 30 % des PV et sonne tout le monde |
+  | Désossage : un coup lourd fend 3 s la garde d'un costaud ou d'un caïd (−15 % sur la réduction) | Poignet souple : coups rapides 5 % plus vite | Cuir épais : −8 % de dégâts reçus, −20 % 3 s après un coup de corps |
+  | Tranche nette : critiques lourds ×+0,2 | Entailles : +1,5 % par impact rapide sur la cible (3 fois) | Tête dure : un coup sur six, quel qu'il soit, étourdit 0,8 s (corps : compte double) |
+  | Sur le billot : lourds +8 % sur étourdi ou garde fendue | En éventail : rapides, portée +10 %, une cible de plus à 12 % | Bélier : charges +15 %, toute la ligne (12 % au-delà) |
+  | Découpe en chaîne : un KO lourd reporte 25 % sur le voisin | Sans temps mort : fenêtre de 4 s, +2 % par synergie d'affilée | Sonné, servi : étourdis +10 % |
+  | Coup de fusil : les autres coups aiguisent (2 crans, +4 % au lourd suivant) | Tour de main : chaque synergie rend 1 s de recharge | Second souffle : étourdir rend 2 s de Récupération |
+  | **Le grand billot** : un lourd sur trois ×1,1, ignore la garde, étourdit 1 s | **Mille tranches** : toutes les 3 synergies, 0,2 × attaque à 4 m | **Videur** : une fois par stage, un coup fatal laisse 40 s de Récupération en PV et sonne tout le monde |
 
 - **Équilibre** (vrai code de combat, mêlée increvable d'un costaud et trois sbires,
-  maîtrise 6, critique 20 %) : une branche sur sa chaîne **+14 à +23 %** de dégâts ; la
-  meilleure combinaison à 15 points (fin du bistrot) **+23 à +31 %**. Les talents de survie
-  s'ajoutent. Le stage 1-1 se gagne toujours sans rien toucher (aucun point au départ).
+  maîtrise 6, critique 20 %) : une branche sur sa chaîne **+10 à +17 %** de dégâts ; la
+  meilleure combinaison à 15 points **+15 à +24 %**. Les talents de survie s'ajoutent.
 - **Apparence** : vignettes SVG (`ui/wardrobe-icons.ts`), silhouettes grisées avec condition,
   nouveautés signalées par une pastille et une annonce.
 - **Attitude** : la pose de victoire est relâchée après 2,4 s ; le repos choisi se joue au
   titre du Vestiaire et parfois entre deux vagues, sans retarder un coup. Trois tons de
   bulles (`game/lines.ts`) : las, sarcastique, taiseux.
+- **Barre de vie** : sous-onglet d'Apparence, aperçu vivant des cinq barres de
+  `ui/healthbar.ts`, conditions de déblocage ; choix gardé par héros (`heroes.<id>.bar`).
+- **Verrous** : au chargement, un look, une attitude ou une barre non débloqués sont retirés.
+- **Combo recommandé** (`game/recommend.ts`) : tient compte des talents actifs, de l'attente
+  de l'ultime et de la variété ; la comparaison de builds affiche les dégâts estimés.
 - **Sauvegarde v4** : à la racine, `looks` (clés de look trouvées, gardées après la vente),
   `caids`, `seen` (nouveautés vues) et `heroes.<id>` = `{ talents, builds[3], look,
-  attitudes, tone }` ; un build = `{ name, chain, equipped: { emplacement: { id, name } },
+  attitudes, tone, bar }` ; un build = `{ name, chain, equipped: { emplacement: { id, name } },
   rules, talents }`. La chaîne, l'équipement et les règles en cours restent à la racine ;
   Iris aura sa fiche dans `heroes`. Migration v1, v2, v3 : la partie en cours devient
   « Build 1 » et rien de déjà débloqué n'est signalé comme nouveau. Import strict :

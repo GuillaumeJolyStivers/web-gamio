@@ -19,6 +19,7 @@ import type { Audio } from '../core/audio';
 import { DEFAULT_CHAIN, MOVES, ULT_GAP, synergyFor, varietyMul, type AttackMove, type MoveDef } from './moves';
 import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
 import { LINES, pick, type Tone } from './lines';
+import { armorReduction } from './gear';
 import { T, type TalentId } from './talents';
 import { fmt } from './economy';
 import { RULE_COOLDOWN, check, type Rule, type RuleContext } from './rules';
@@ -39,6 +40,11 @@ export interface HeroStats {
   regenPct?: number;
   /** Part des dégâts reçus encaissée (équipement). */
   reduc?: number;
+  /** Équipement : armure (dépend du stage) et affinités de la lame. */
+  armor?: number;
+  heavy?: number;
+  quick?: number;
+  vsBig?: number;
 }
 
 export const BASE_STATS: HeroStats = { maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 1, regenPct: 0, reduc: 0 };
@@ -648,6 +654,7 @@ export class Combat {
       }
       const big = e.def.role === 'costaud' || e.def.role === 'caid';
       let dmg = this.stats.atk * this.rageDmg * (train ? varietyMul(this.chain.length) : 1) * move.dmg * share * (syn?.mult ?? 1) * series * sharp * (this.heroTears > 0 ? 0.8 : 1);
+      dmg *= 1 + (heavy ? this.stats.heavy ?? 0 : 0) + (quick ? this.stats.quick ?? 0 : 0) + (big ? this.stats.vsBig ?? 0 : 0);
       if (billot) dmg *= T.billotMult;
       if (ram) dmg *= T.ramDmg;
       if (rank >= move.targets) dmg *= T.extraTarget; // cible gagnée par un talent
@@ -884,7 +891,8 @@ export class Combat {
   private heroDamage(dmg: number, shake = 0.06, push = 0): void {
     if (this.ko > 0) return;
     const leather = !this.talents.has('cuir') ? 1 : 1 - (this.leather > 0 ? T.leatherReduc : T.leatherBase);
-    const d = Math.max(1, Math.round(dmg * (1 - (this.stats.reduc ?? 0)) * leather));
+    const reduc = Math.min(0.5, (this.stats.reduc ?? 0) + armorReduction(this.stats.armor ?? 0, this.stage));
+    const d = Math.max(1, Math.round(dmg * (1 - reduc) * leather));
     this.heroHp -= d;
     this.sfx?.hurt();
     this.fx.number(new Vector3(this.heroX, 2.1, this.heroZ), `-${fmt(d)}`, 'hurt');

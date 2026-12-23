@@ -32,12 +32,12 @@ import { StarTree } from './ui/stars';
 import { LINES, pick } from './game/lines';
 import { NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, starsFor } from './game/prestige';
 import type { Rule } from './game/rules';
-import { INVENTORY_SIZE, RARITY, SLOTS, applyGear, makeItem, power, rollDrop, sellValue, totals, type GearSlot, type Item } from './game/gear';
+import { INVENTORY_SIZE, RARITY, SLOTS, makeItem, rollDrop, sellValue, type GearSlot, type Item } from './game/gear';
 import { ALL_MOVES, MOVES, type AttackMove } from './game/moves';
 import { ING_COLOR, ING_NAME, ING_TYPES, rollIngredients } from './game/ingredients';
 import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
 import { cook, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
-import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinMul, coinsFor, fmt, statsFrom, type UpgradeId } from './game/economy';
+import { OFFLINE_CAP_S, OFFLINE_EFFICIENCY, coinMul, coinsFor, fmt, type UpgradeId } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe';
 
@@ -123,7 +123,7 @@ const heroBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!
 let gearCoinMul = 1;
 function refreshStats(): void {
   // Même calcul que le détail affiché au Vestiaire (game/stats.ts).
-  const built = computeStats({ levels: save.levels, worn: wornItems(), tree: save.tree });
+  const built = computeStats({ levels: save.levels, worn: wornItems(), tree: save.tree, cap: save.runBest });
   gearCoinMul = built.coins / coinMul(save.levels);
   const st = built.stats;
   // Debug : ?force=50 multiplie l'attaque et les PV de Gaspard.
@@ -148,8 +148,7 @@ function refreshStats(): void {
 
 /** Puissance avec un équipement donné. */
 function powerWith(eq: Partial<Record<GearSlot, number>>): number {
-  const t = totals(wornItems(eq));
-  return power(applyGear(statsFrom(save.levels), t), coinMul(save.levels) * (1 + t.coins));
+  return computeStats({ levels: save.levels, worn: wornItems(eq), tree: {}, cap: save.runBest }).power;
 }
 
 function gearDelta(it: Item): number {
@@ -224,7 +223,7 @@ const comboBadge = $('comboBadge');
 const comboHooks: ComboHooks = {
   get: () => ({
     chain: save.chain, slots: save.slots, moves: save.moves, ingredients: save.ingredients, coins: save.coins,
-    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery, crit: { crit: enc.stats.crit, critMul: enc.stats.critMul, talents: enc.talents },
+    rules: save.rules, ruleSlots: effects(save.tree).ruleSlots, sheets: save.sheets, mastery: save.mastery, crit: { crit: enc.stats.crit, critMul: enc.stats.critMul, talents: enc.talents, heavy: enc.stats.heavy, quick: enc.stats.quick },
   }),
   setRule: (i, r) => {
     while (save.rules.length <= i) save.rules.push(null);
@@ -270,6 +269,7 @@ const editor = new ComboEditor(comboPanel, comboHooks);
 const gearBadge = $('gearBadge');
 const gearHooks: GearHooks = {
   locked: () => lockedItems(save),
+  cap: () => save.runBest,
   items: () => save.items,
   equipped: () => save.equipped,
   delta: gearDelta,
@@ -432,6 +432,7 @@ enc.events = {
     save.bestStage = Math.max(save.bestStage, st);
     save.stage = st + 1;
     save.runBest = Math.max(save.runBest, st + 1);
+    refreshStats();
     syncStarsChip();
     persist();
   },
