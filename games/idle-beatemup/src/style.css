@@ -1066,32 +1066,3 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 /* --- Vestiaire : accès depuis le HUD --- */
 .chip.wardrobe-chip { position: relative; background: #7a3b22; }
 .wardrobe-chip .badge { top: -6px; right: -4px; }
-
-/* --- Région 2 : carapaces (segments sous les barres de vie) et encre --- */
-.ebar .eshell { display: flex; gap: 2px; margin-top: 2px; }
-.ebar .eshell s { flex: 1; height: 4px; background: #c9d1d8; box-shadow: 0 0 0 1px #1d1410; }
-.ebar .eshell s.gone { background: rgba(10, 6, 4, 0.7); }
-.bb-shell { display: flex; gap: 4px; margin: 3px 4px 0 28px; }
-.bb-shell[hidden] { display: none; }
-.bb-shell i { flex: 1; height: 7px; border-radius: 2px; background: linear-gradient(#f4f7fa, #9aa6b0); box-shadow: 0 0 0 1.5px #1d1410; }
-.bb-shell i.gone { background: #3a3330; }
-.fx > .ink-screen { inset: 0; width: 100%; height: 100%; overflow: hidden; animation: inkFade 3s linear forwards; }
-.ink-screen i {
-  position: absolute;
-  /* Rayon borné au petit côté : le centre de l'écran n'est jamais couvert. */
-  width: 46vmin;
-  height: 46vmin;
-  margin: -23vmin 0 0 -23vmin;
-  transform: rotate(var(--a)) scale(var(--s));
-  background:
-    radial-gradient(circle at 50% 50%, #120c22 0 30%, transparent 31%),
-    radial-gradient(circle at 74% 40%, #120c22 0 14%, transparent 15%),
-    radial-gradient(circle at 30% 70%, #120c22 0 17%, transparent 18%),
-    radial-gradient(circle at 34% 26%, #120c22 0 12%, transparent 13%),
-    radial-gradient(circle at 68% 74%, #120c22 0 11%, transparent 12%),
-    radial-gradient(circle at 92% 58%, #120c22 0 5%, transparent 6%),
-    radial-gradient(circle at 10% 44%, #120c22 0 6%, transparent 7%),
-    radial-gradient(circle at 56% 8%, #120c22 0 4%, transparent 5%),
-    radial-gradient(circle at 50% 50%, rgba(18, 12, 34, 0.55) 0 40%, transparent 50%);
-}
-@keyframes inkFade { 0% { opacity: 0; } 6% { opacity: 0.7; } 55% { opacity: 0.55; } 100% { opacity: 0; } }

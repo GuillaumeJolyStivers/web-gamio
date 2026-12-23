@@ -5,11 +5,8 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Hero, type HeroAction } from '../render/hero';
+import type { Hero, HeroAction } from '../render/hero';
 import { cutOf, moveAnim } from './moveAnim';
-import { SabreFx, type SabreTarget } from '../render/sabre-fx';
-import { SABRE_DASH } from '../render/moveAnims-sabre';
-import { SABRE_SFX, type SabreMove } from './moves-sabre';
 import { tuned } from './mastery';
 import { EnemyView } from '../render/enemy';
 import { Pieces } from '../render/pieces';
@@ -19,13 +16,7 @@ import { FLOOR_Z_MAX, FLOOR_Z_MIN } from '../render/stage';
 import type { EnemyDef } from '../content/types';
 import type { Fx } from '../ui/fx';
 import type { Audio } from '../core/audio';
-import { DEFAULT_CHAIN, MOVES, SYNERGIES, ULT_GAP, synergyFor, varietyMul, type AttackMove, type MoveDef } from './moves';
-import { Afflictions, INK, LINKS, SHELL, TIDE, TideClock, type Met } from './mecaniques';
-import { CARAPACES, ENCREURS, FICELEURS } from '../content/izakaya';
-import { Tide } from '../render/tide';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
+import { DEFAULT_CHAIN, MOVES, ULT_GAP, synergyFor, varietyMul, type AttackMove, type MoveDef } from './moves';
 import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
 import { LINES, pick, type Tone } from './lines';
 import { T, type TalentId } from './talents';
@@ -81,17 +72,6 @@ interface Enemy {
   cuts?: number;
   /** Brûlure en cours (chalumeau) : durée restante, dégâts par seconde, prochain affichage. */
   burn?: { t: number; dps: number; tick: number };
-  /** Région 2 : crans de carapace restants (posés à la création, voir `breakShell`). */
-  shell?: number;
-  /** « Mille entailles » : dégâts reçus en plus, jusqu'à l'instant `until` (temps de combat). */
-  nicked?: { bonus: number; until: number };
-  /** Carapace : crans au départ, usure au contact ; fragilité après la rupture. */
-  shellMax?: number;
-  wear?: number;
-  vuln?: number;
-  vulnMul?: number;
-  /** Distance restant à parcourir, emporté par la marée. */
-  carry?: number;
 }
 
 interface Shot {
@@ -100,8 +80,6 @@ interface Shot {
   vel: Vector3;
   life: number;
   dmg: number;
-  /** Projectile qui aveugle (encre) ou qui attache (nouilles). */
-  kind?: 'ink' | 'link';
 }
 
 export interface CombatEvents {
@@ -219,10 +197,8 @@ export class Combat {
     private fx: Fx,
   ) {
     this.pieces = new Pieces(scene, vertexColorMaterial(scene, 'pieces'));
-    this.sabre = new SabreFx(scene, hero.root);
     this.shotMat = vertexColorMaterial(scene, 'shots');
     this.family = familyOf(1);
-    this.buildRegionFx();
   }
 
   get timeScale(): number {
@@ -246,9 +222,6 @@ export class Combat {
   startStage(stage: number): void {
     this.clearField();
     this.abilities?.clear();
-    this.sabre.clear();
-    this.slide = null;
-    this.resetRegion();
     this.stage = Math.max(1, stage);
     this.family = familyOf(this.stage);
     this.wave = 1;
@@ -344,7 +317,6 @@ export class Combat {
       dmg: ROLE_DMG[def.role] * enemyDmgMul(this.stage),
       cd: 1 + Math.random(), kb: 0, phase: 1, special: null, specialCd: 0, spdMul: 1, dash: 0,
       burrow: 'none', burrowT: 0, sink: 0, stun: 0,
-      shell: CARAPACES[def.id], shellMax: CARAPACES[def.id],
     };
   }
 
@@ -374,8 +346,6 @@ export class Combat {
     else if (this.slowMo > 0) this.slowMo -= realDt;
     this.time += dt;
     this.pieces.update(dt);
-    this.tideView.update(dt);
-    this.placeRings();
     if (!playing) {
       for (const e of this.enemies) {
         e.view.moving = 0;
@@ -408,18 +378,15 @@ export class Combat {
       return;
     }
 
-    this.aff.update(dt);
     this.abilities?.update(dt);
-    this.updateTide(dt);
     this.updateHero(dt);
     this.updateBurns(dt);
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
     this.separate(dt);
     for (const e of this.enemies) {
-      if (e.shell) this.met.carapace = true;
       const s = e.def.scale ?? 1;
       const head = new Vector3(e.x, (e.def.legLen + 1.15) * s + (e.def.role === 'caid' ? 1.2 : e.def.role === 'costaud' ? 0.6 : 0), e.z);
-      this.fx.bar(e, head, e.burrow === 'none' ? e.hp / e.maxHp : 1, this.shielded(e) ? 'shield' : 'enemy', e.shell, e.shellMax);
+      this.fx.bar(e, head, e.burrow === 'none' ? e.hp / e.maxHp : 1, this.shielded(e) ? 'shield' : 'enemy');
     }
     this.fx.endBars();
   }
@@ -454,18 +421,8 @@ export class Combat {
     for (let i = 0; i < this.ruleCd.length; i++) this.ruleCd[i] = Math.max(0, this.ruleCd[i] - dt);
     let priority: string | null = null;
     let ruleMove: { move: AttackMove; i: number } | null = null;
-    // « La marée arrive → un coup à charge » : Gaspard retient son geste pour le lancer au passage.
-    let surfMove: { move: AttackMove; i: number } | null = null;
-    let holding = false;
     this.rules.forEach((r, i) => {
       if (!check(r.cond, ctx)) return;
-      if (r.cond === 'maree' && r.act.kind === 'move' && MOVES[r.act.move].tags.includes('charge')) {
-        if ((this.ruleCd[i] ?? 0) > 0 || surfMove) return;
-        const eta = this.tide.eta(this.heroX);
-        if (eta <= 0.6) surfMove = { move: r.act.move, i };
-        else if (eta < 1.6) holding = true;
-        return;
-      }
       if (r.act.kind === 'target' && !priority) priority = r.act.role;
       // Une règle ne contourne pas l'attente de l'ultime.
       const waiting = r.act.kind === 'move' && this.sinceUlt < ULT_GAP && MOVES[r.act.move].ultimate;
@@ -484,8 +441,7 @@ export class Combat {
         target = e;
       }
     }
-    const surf = surfMove as { move: AttackMove; i: number } | null;
-    const rm = surf ?? (ruleMove as { move: AttackMove; i: number } | null);
+    const rm = ruleMove as { move: AttackMove; i: number } | null;
     // L'ultime n'est prêt qu'après `ULT_GAP` autres coups : en attendant, on passe au suivant.
     let at = this.chainI;
     if (this.sinceUlt < ULT_GAP && this.chain.some((m) => !MOVES[m].ultimate)) {
@@ -510,8 +466,7 @@ export class Combat {
     let walking = false;
     // L'attitude de repos ne retarde jamais le combat : elle cède dès qu'il faut bouger.
     if (hero.currentAction === this.style.idle && this.style.idle !== 'shrug' && this.style.idle !== this.style.taunt && this.enemies.length) hero.stop();
-    // Ficelé à trois liens : il frappe toujours, mais n'avance plus.
-    if (!intro && !engaged && !(hero.busy && hero.currentAction !== 'shrug') && this.aff.links < LINKS.max) {
+    if (!intro && !engaged && !(hero.busy && hero.currentAction !== 'shrug')) {
       if (target) {
         // Va au contact : avance et s'aligne en profondeur.
         if (gap > move.reach - 0.5) {
@@ -533,8 +488,7 @@ export class Combat {
     this.heroRoot = Math.max(0, this.heroRoot - dt);
     this.heroTears = Math.max(0, this.heroTears - dt);
     this.leather = Math.max(0, this.leather - dt);
-    const free = !hero.busy && this.heroRoot <= 0 && this.washT <= 0;
-    if (((engaged && target && !holding) || (surf && !intro)) && free) {
+    if (engaged && target && !hero.busy && this.heroRoot <= 0) {
       if (rm) {
         // Le coup imposé par une règle remplace le coup suivant, sans faire avancer la chaîne.
         this.ruleCd[rm.i] = RULE_COOLDOWN;
@@ -544,11 +498,10 @@ export class Combat {
       }
       this.sinceUlt = move.ultimate ? 0 : this.sinceUlt + 1;
       const quick = this.talents.has('poignet') && move.tags.includes('rapide') ? T.quickRate : 1;
-      hero.rate = st.rate * (this.heroSlow > 0 ? 0.6 : 1) * this.rageRate * quick * (1 - LINKS.slow * this.aff.links);
-      this.launchedAt = this.time;
-      this.launch(move);
+      hero.rate = st.rate * (this.heroSlow > 0 ? 0.6 : 1) * this.rageRate * quick;
+      const anim = moveAnim(move.id);
+      hero.play(anim.action, (i) => this.strike(move, i, anim.hits));
     }
-    this.updateSlide(dt);
 
     // Vague nettoyée : la suivante arrive.
     if (this.enemies.length === 0) {
@@ -568,7 +521,6 @@ export class Combat {
       hasTireur: targets.some((e) => e.def.role === 'tireur'),
       hpRatio: this.heroHp / this.stats.maxHp,
       hasStunned: targets.some((e) => e.stun > 0),
-      tide: this.tideIncoming,
     };
   }
 
@@ -580,358 +532,6 @@ export class Combat {
   /** Le soutien protège les alliés proches (dégâts réduits). */
   private shielded(e: Enemy): boolean {
     return this.enemies.some((o) => o !== e && o.def.role === 'soutien' && o.burrow === 'none' && Math.hypot(o.x - e.x, o.z - e.z) < 2.4);
-  }
-
-  // --- Région 2 : points d'accroche de `strike` et du lancement des coups --------
-  // (mécaniques : ENNEMIS.md ; réglages et états : game/mecaniques.ts)
-
-  /** Effets des coups de l'école du sabre (render/sabre-fx.ts). */
-  readonly sabre: SabreFx;
-  /** Dernier coup lancé et son instant : `surfing` les lit. */
-  private current: MoveDef | null = null;
-  private launchedAt = -10;
-
-  /** Gaspard surfe-t-il la marée ? Coup en cours à charge ou `surfsTide`, ou « Coup de feu ». */
-  get surfing(): boolean {
-    return this.rageDmg > 1 || this.charging;
-  }
-
-  /** Un coup à charge est en cours (ou vient d'être lancé). */
-  private get charging(): boolean {
-    const m = this.current;
-    if (!m || !(m.surfsTide || m.tags.includes('charge'))) return false;
-    return this.hero.currentAction === moveAnim(m.id).action || this.time - this.launchedAt < 0.9;
-  }
-
-  /** Retire `n` crans de carapace ; au dernier, elle éclate : étourdi, puis plus fragile. */
-  private breakShell(e: Enemy, n: number): void {
-    if (!e.shell || n <= 0) return;
-    e.shell = Math.max(0, e.shell - n);
-    if (e.shell > 0) {
-      e.view.lidHit();
-      return;
-    }
-    const boss = e.def.role === 'caid';
-    const k = boss ? SHELL.boss : SHELL;
-    e.stun = Math.max(e.stun, k.stun);
-    e.vuln = k.vulnS;
-    e.vulnMul = k.vuln;
-    e.view.lidBreak(k.stun);
-    // La Mère Huître se referme `reclose` s après la rupture (le compte s'arrête pendant l'étourdissement).
-    if (e.special === 'shell') e.specialCd = SHELL.boss.reclose - SHELL.boss.stun;
-    this.fx.combo('Carapace brisée !');
-    this.sfx?.guard();
-    this.sfx?.shockwave();
-    this.stageView.shake(boss ? 0.45 : 0.25);
-    this.pieces.splash(e.def.skin, new Vector3(e.x - e.def.radius * 0.5, e.view.centerY() + 0.2, e.z), -1, boss ? 2.6 : 1.8, boss ? 22 : 12);
-  }
-
-  /** Carapace debout : multiplicateur d'un impact (et crans des coups lourds). */
-  private shellMul(e: Enemy, move: MoveDef, crit: boolean): number {
-    const at = new Vector3(e.x - e.def.radius * 0.4, e.view.centerY() + 0.9 * (e.def.scale ?? 1), e.z);
-    if (!move.tags.includes('lourd')) {
-      this.fx.number(at, 'Clac !', 'guard');
-      return SHELL.light;
-    }
-    // « Plat de la lame » et les critiques en retirent deux.
-    this.breakShell(e, crit || move.id === 'battoir' ? 2 : 1);
-    return SHELL.heavy;
-  }
-
-  /** Encre : Gaspard est aveuglé (aucun critique). */
-  get blinded(): boolean {
-    return this.aff.ink > 0;
-  }
-
-  /** Encre : cet impact rate-t-il ? (`sure` : synergie, balayage ou capacité, ne rate jamais.) */
-  private inkMiss(sure: boolean): boolean {
-    return !sure && this.blinded && Math.random() < INK.miss;
-  }
-
-  /** Efface l'encre (« Mille entailles », « Claquement de torchon », « Pause café », marée). */
-  clearInk(): void {
-    if (!this.blinded) return;
-    this.aff.clearInk();
-    this.fx.inkClear();
-  }
-
-  /** Tranche `n` liens de nouilles (1 pour un coup rapide, tous pour le ruban). */
-  private cutLinks(n: number): void {
-    if (this.aff.cut(n)) this.fx.number(new Vector3(this.heroX + 0.4, 0.9, this.heroZ), 'Tranché !', 'loot', '#ffe27a');
-  }
-
-  /** Au début d'un coup : ressac (synergie offerte à un coup lourd après la marée). */
-  private undertow(move: MoveDef): ReturnType<typeof synergyFor> {
-    if (this.ressacT <= 0 || !move.tags.includes('lourd')) return null;
-    this.ressacT = 0;
-    return SYNERGIES.find((x) => x.name === 'Écrasé au sol') ?? null;
-  }
-
-  /** Au début d'un coup : bonus ponctuel (×1,5 après « Il surfe ! »). */
-  private surfMul(): number {
-    // Le coup qui surfe ne consomme pas son propre bonus : il faut un coup lancé après.
-    if (this.launchedAt <= this.surfedAt) return 1;
-    this.surfedAt = Infinity;
-    return TIDE.surfBoost;
-  }
-
-  /** « Le grand plateau » : marée qui ne touche que les ennemis. */
-  private smallTide(): void {
-    if (this.tide.run) return;
-    const run = this.tide.start(0, 0);
-    run.small = true;
-  }
-
-  /** Dégâts reçus en plus : cible entaillée (« Mille entailles ») ou carapace brisée. */
-  private nickMul(e: Enemy): number {
-    return (e.nicked && e.nicked.until > this.time ? 1 + e.nicked.bonus : 1) * ((e.vuln ?? 0) > 0 ? e.vulnMul ?? 1 : 1);
-  }
-
-  // --- Région 2 : marée, encre, nouilles ----------------------------------------
-
-  private tide = new TideClock();
-  private aff = new Afflictions();
-  private tideView!: Tide;
-  private rings: Mesh[] = [];
-  private ressacT = 0;
-  private washT = 0;
-  private surfedAt = Infinity;
-  /** Mécaniques déjà rencontrées (cartes du guide). */
-  readonly met: Met = { maree: false, carapace: false, encre: false, nouilles: false };
-
-  private buildRegionFx(): void {
-    this.tideView = new Tide(this.scene);
-    const mat = new StandardMaterial('liens', this.scene);
-    mat.disableLighting = true;
-    mat.emissiveColor = Color3.FromHexString('#ffd84a');
-    for (let i = 0; i < LINKS.max; i++) {
-      const ring = CreateTorus(`lien${i}`, { diameter: 0.8 - i * 0.04, thickness: 0.085, tessellation: 20 }, this.scene);
-      ring.material = mat;
-      ring.isPickable = false;
-      ring.setEnabled(false);
-      this.rings.push(ring);
-    }
-  }
-
-  setLowDetail(low: boolean): void {
-    this.tideView.setLowDetail(low);
-    this.sabre.setLowDetail(low);
-  }
-
-  private resetRegion(): void {
-    this.tide.reset();
-    this.aff.reset();
-    this.tideView.setFront(null);
-    this.fx.inkClear();
-    this.ressacT = this.washT = 0;
-    this.surfedAt = Infinity;
-  }
-
-  /** La marée est annoncée ou en route vers Gaspard. */
-  get tideIncoming(): boolean {
-    const r = this.tide.run;
-    return !!r && !r.small && !r.heroDone;
-  }
-
-  get linked(): number {
-    return this.aff.links;
-  }
-
-  private blind(): void {
-    if (!this.aff.blind()) return;
-    this.met.encre = true;
-    this.fx.ink(INK.duration);
-    this.sfx?.splash();
-    this.fx.number(new Vector3(this.heroX, 2.5, this.heroZ), 'Aveuglé !', 'miss', '#b9a8ff');
-    this.pieces.splash('#161022', new Vector3(this.heroX, 1.8, this.heroZ), -1, 1.6, 14);
-  }
-
-  private tie(n: number): void {
-    if (!this.aff.tie(n)) return;
-    this.met.nouilles = true;
-    this.fx.number(new Vector3(this.heroX, 1.5, this.heroZ), this.aff.links >= LINKS.max ? 'Ficelé !' : 'Attaché !', 'miss', '#ffd84a');
-  }
-
-  /** « Flambé » : un cran de carapace par seconde dans la zone, et les liens brûlent. */
-  flambe(x0: number, x1: number, z: number, halfW: number): void {
-    this.cutLinks(LINKS.max);
-    for (const e of this.inZone(x0, x1, z, halfW)) this.breakShell(e, 1);
-  }
-
-  private announceTide(announce: number, caster: number): void {
-    const portrait = this.scene.getEngine().getRenderWidth() < this.scene.getEngine().getRenderHeight();
-    this.tide.start(announce, caster);
-    this.tideView.announce(this.heroX + (portrait ? 4.5 : 8), announce);
-    this.met.maree = true;
-    this.fx.ultimate('Marée !');
-    this.sfx?.tideWarning(); // bruitage de la marée (core/audio.ts)
-  }
-
-  /** Compte à rebours, annonce et passage de la marée. */
-  private updateTide(dt: number): void {
-    this.ressacT = Math.max(0, this.ressacT - dt);
-    this.washT = Math.max(0, this.washT - dt);
-    const region = this.family.region;
-    let run = this.tide.run;
-    if (!run) {
-      // Le compte n'avance que face à des ennemis ; la Passe garde le sien pendant celles du Bol.
-      if (region !== 1 || !this.enemies.length || this.boss?.special === 'tide') return;
-      this.tide.next -= dt;
-      if (this.tide.next <= 0) this.announceTide(TIDE.announce, 0);
-      return;
-    }
-    run.t += dt;
-    if (run.phase === 'annonce') {
-      if (run.caster) {
-        const c = this.enemies.find((e) => e.id === run!.caster);
-        if (!c || c.stun > 0) {
-          this.tide.run = null;
-          this.tideView.setFront(null);
-          if (c) this.fx.combo('Marée annulée !');
-          return;
-        }
-      }
-      if (run.t < run.announce) return;
-      run.phase = 'passage';
-      run.start = run.front = this.heroX + (run.small ? 7 : TIDE.from);
-      run.end = this.heroX - TIDE.to;
-      this.sfx?.tide();
-      this.stageView.shake(0.35);
-    }
-    run.front -= TIDE.speed * dt;
-    this.tideView.setFront(run.front);
-    for (const e of [...this.enemies]) {
-      if (run.touched.has(e.id) || e.id === run.caster || e.burrow !== 'none' || e.x > run.start || run.front > e.x) continue;
-      run.touched.add(e.id);
-      this.washEnemy(e);
-    }
-    if (!run.small && !run.heroDone && run.front <= this.heroX) {
-      run.heroDone = true;
-      this.washHero();
-    }
-    if (run.front > run.end) return;
-    this.tideView.setFront(null);
-    this.tide.run = null;
-    if (run.small) return;
-    this.ressacT = TIDE.ressac;
-    // La chaîne ne perd pas sa place : la fenêtre de synergie repart d'ici.
-    this.prevT = this.time;
-    if (!run.caster) this.tide.next = TIDE.every[this.family.poste] + (Math.random() * 2 - 1) * TIDE.jitter;
-  }
-
-  private washEnemy(e: Enemy): void {
-    const boss = e.def.role === 'caid';
-    const d = Math.min(e.hp - 1, Math.max(1, Math.round(e.maxHp * (boss ? TIDE.bossDmg : TIDE.foeDmg))));
-    if (d > 0) {
-      e.hp -= d;
-      this.fx.number(new Vector3(e.x, e.view.centerY() + 0.5 * (e.def.scale ?? 1), e.z), fmt(d), 'dmg', '#ffc456');
-    }
-    e.stun = Math.max(e.stun, TIDE.stun);
-    e.burn = undefined;
-    const to = Math.max(e.x - TIDE.carry, this.heroX + e.def.radius + 0.3);
-    e.carry = Math.max(0, e.x - to);
-    e.view.hurt(false);
-    if (boss) this.checkPhase(e);
-  }
-
-  private washHero(): void {
-    this.clearInk();
-    this.aff.cut();
-    if (this.surfing) {
-      this.fx.combo('Il surfe !');
-      this.sfx?.combo();
-      if (this.charging) this.surfedAt = this.time;
-      return;
-    }
-    const d = Math.max(1, Math.round(this.stats.maxHp * TIDE.heroDmg));
-    this.heroHp = Math.max(1, this.heroHp - d);
-    this.heroX -= TIDE.push;
-    this.washT = TIDE.stagger;
-    this.sfx?.hurt();
-    this.fx.number(new Vector3(this.heroX, 2.1, this.heroZ), `-${fmt(d)}`, 'hurt');
-    this.hero.hurtFlash();
-    if (!this.hero.busy) this.hero.play('hit');
-  }
-
-  /** Anneaux jaunes autour des jambes, un par lien. */
-  private placeRings(): void {
-    this.rings.forEach((r, i) => {
-      const on = i < this.aff.links && this.ko <= 0;
-      r.setEnabled(on);
-      if (on) r.position.set(this.heroX, 0.22 + i * 0.2, this.heroZ);
-    });
-  }
-
-  // --- Lancement d'un coup ------------------------------------------------------
-
-  /** Avance répartie d'un coup du sabre (`SABRE_DASH`) : jamais de téléportation. */
-  private slide: { action: HeroAction; t: number; dur: number; from: number; to: number; dist: number; done: number } | null = null;
-  /** Position de Gaspard au lancement du coup en cours. */
-  private dashFrom = 0;
-  /** Multiplicateur du coup en cours et critique conditionnel, figés au premier impact. */
-  private moveMul = 1;
-  private sureCrit = false;
-
-  /** Joue l'animation d'un coup ; `strike` est appelé à chaque impact. */
-  private launch(move: MoveDef, train = true): void {
-    const anim = moveAnim(move.id);
-    const hero = this.hero;
-    this.current = move;
-    this.slide = null;
-    this.dashFrom = this.heroX;
-    hero.play(anim.action, (i) => this.strike(move, i, anim.hits, train));
-    if (!move.tags.includes('sabre')) return;
-    const id = move.id as SabreMove;
-    const action = anim.action;
-    const dur = Hero.duration(action) / Math.max(0.1, hero.rate);
-    this.sabre.start(id, dur);
-    const win = SABRE_DASH[id];
-    if (win && move.dash) this.slide = { action, t: 0, dur, from: win[0], to: win[1], dist: move.dash, done: 0 };
-    for (const cue of SABRE_SFX[id]) {
-      this.after(cue.t * dur, () => {
-        const s = this.sfx;
-        if (!s || hero.currentAction !== action) return;
-        if (cue.son === 'slash') s.slash(cue.arg);
-        else if (cue.son === 'ui') s.ui(cue.arg);
-        else s[cue.son]();
-      });
-    }
-  }
-
-  private updateSlide(dt: number): void {
-    const s = this.slide;
-    if (!s) return;
-    if (this.hero.currentAction !== s.action) {
-      this.slide = null;
-      return;
-    }
-    s.t += dt;
-    const u = s.t / s.dur;
-    const k = Math.max(0, Math.min(1, (u - s.from) / (s.to - s.from)));
-    const step = s.dist * k - s.done;
-    s.done += step;
-    if (step > 0 && this.aff.links < LINKS.max) this.heroX = Math.max(this.heroX, Math.min(this.heroX + step, this.slideLimit()));
-    if (k >= 1) this.slide = null;
-  }
-
-  /**
-   * Jusqu'où Gaspard peut glisser : il traverse ceux que le coup va découper, mais
-   * s'arrête devant ceux qui resteront debout (les gros, les coriaces).
-   */
-  private slideLimit(): number {
-    const m = this.current!;
-    const syn = synergyFor(this.prevMove, m.id)?.mult ?? 1;
-    const est = this.stats.atk * this.rageDmg * varietyMul(this.chain.length) * m.dmg * syn * 0.9;
-    let limit = Infinity;
-    for (const e of this.enemies) {
-      if (e.burrow !== 'none' || e.dash > 0 || e.x < this.heroX) continue;
-      const big = e.def.role === 'costaud' || e.def.role === 'caid';
-      // Un rapide peut esquiver un coup qui ne l'est pas : il compte parmi les restants.
-      const dodges = e.def.role === 'rapide' && !m.tags.includes('rapide') && !m.ultimate;
-      if (!big && !dodges && !e.shell && !this.shielded(e) && e.hp <= est) continue;
-      limit = Math.min(limit, e.x - e.def.radius - 0.75);
-    }
-    return limit;
   }
 
   private curSyn: ReturnType<typeof synergyFor> = null;
@@ -977,21 +577,13 @@ export class Combat {
     const heavy = move.tags.includes('lourd');
     const quick = move.tags.includes('rapide');
     const ram = t.has('belier') && move.tags.includes('charge');
-    const sabre = move.tags.includes('sabre');
-    // Avance répartie pendant le geste (`launch`) : les cibles se comptent du départ.
-    const slides = sabre && !!SABRE_DASH[move.id as SabreMove];
     if (hit === 0) {
-      // Le sabre a ses propres bruitages (`SABRE_SFX`, programmés par `launch`).
-      if (!sabre) this.sfx?.slash(move.id);
+      this.sfx?.slash(move.id);
       const open = this.time - this.prevT < (t.has('serie') ? T.window : 2.5);
-      this.curSyn = this.undertow(move) ?? (open ? synergyFor(this.prevMove, move.id) : null);
+      this.curSyn = open ? synergyFor(this.prevMove, move.id) : null;
       this.series = this.curSyn ? Math.min(T.seriesMax, this.series + 1) : 0;
-      // « Lame au repos » : le coup précédent ne doit pas porter l'étiquette.
-      this.sureCrit = !!move.condCrit && !(this.prevMove && MOVES[this.prevMove].tags.includes(move.condCrit.prevNot));
-      this.moveMul = this.surfMul();
       this.prevMove = move.id;
-      if (move.dash && !slides && this.aff.links < LINKS.max) this.heroX += move.dash;
-      if (move.cleansInk || move.id === 'torchon') this.clearInk();
+      if (move.dash) this.heroX += move.dash;
       if (move.ultimate) {
         this.say(move.name, 1.6);
         this.stageView.shake(0.25);
@@ -1002,7 +594,7 @@ export class Combat {
     this.prevT = this.time;
     const syn = this.curSyn;
     const last = move.ultimate && hit === anims - 1;
-    const hx = slides ? Math.min(this.heroX, this.dashFrom) : this.heroX;
+    const hx = this.heroX;
     const hz = this.heroZ;
     const fan = t.has('eventail') && quick;
     const reach = move.reach * (fan ? T.fanReach : 1);
@@ -1019,21 +611,10 @@ export class Combat {
       this.stageView.shake(0.7);
       this.hitStop = 0.35;
       this.fx.ultimate(move.name);
-      if (!sabre) this.sfx?.shockwave();
+      this.sfx?.shockwave();
       this.pieces.splash('#d8d2c4', new Vector3(this.heroX + 0.8, 0.1, this.heroZ), 1, 2, 14);
     }
-    // La petite marée attend que le plateau ait été servi (elle le masquerait).
-    if (move.smallTide && hit === anims - 1) this.after(1.3, () => this.smallTide());
-    if (!hits.length) {
-      // L'éclair de la lame au repos traverse tout, même à vide.
-      if (sabre) this.sabre.impact(hit, []);
-      return;
-    }
-    if (move.cutsLinks) this.cutLinks(99);
-    else if (quick && hit === 0) this.cutLinks(1);
-    // Sabre : les vaincus ne tombent qu'après la découpe de toutes les cibles.
-    const targets: SabreTarget[] = [];
-    const fallen: { e: Enemy; dmg: number; target: SabreTarget }[] = [];
+    if (!hits.length) return;
     if (syn && hit === 0) {
       this.fx.combo(`${syn.name} ×${syn.mult}`);
       this.sfx?.combo();
@@ -1060,26 +641,13 @@ export class Combat {
       const s = e.def.scale ?? 1;
       const at = new Vector3(e.x - e.def.radius * 0.4, e.view.centerY() + 0.5 * s, e.z);
       // Le rapide esquive ce qui n'est pas rapide.
-      // … sauf un ultime : on n'esquive pas « Le grand plateau ».
-      if (e.def.role === 'rapide' && !quick && !move.ultimate && Math.random() < 0.3) {
+      if (e.def.role === 'rapide' && !quick && Math.random() < 0.3) {
         this.fx.number(at, 'Esquive', 'miss');
         this.sfx?.miss();
         continue;
       }
-      if (this.inkMiss(!!syn || !train || move.tags.includes('balayage'))) {
-        this.fx.number(at, 'Raté !', 'miss');
-        this.sfx?.miss();
-        continue;
-      }
-      // La pointe ouvre la carapace avant de frapper.
-      if (move.shellNotches && hit === 0) this.breakShell(e, move.shellNotches);
-      const shelled = (e.shell ?? 0) > 0;
       const big = e.def.role === 'costaud' || e.def.role === 'caid';
-      // « Grand plateau » : le dernier impact a son propre multiplicateur.
-      const power = move.finalDmg !== undefined && hit === anims - 1 ? move.finalDmg : move.dmg;
-      let dmg = this.stats.atk * this.rageDmg * (train ? varietyMul(this.chain.length) : 1) * power * share * (syn?.mult ?? 1) * series * sharp * (this.heroTears > 0 ? 0.8 : 1);
-      dmg *= this.moveMul * this.nickMul(e);
-      if (big && move.vsBig) dmg *= 1 + move.vsBig;
+      let dmg = this.stats.atk * this.rageDmg * (train ? varietyMul(this.chain.length) : 1) * move.dmg * share * (syn?.mult ?? 1) * series * sharp * (this.heroTears > 0 ? 0.8 : 1);
       if (billot) dmg *= T.billotMult;
       if (ram) dmg *= T.ramDmg;
       if (rank >= move.targets) dmg *= T.extraTarget; // cible gagnée par un talent
@@ -1089,16 +657,11 @@ export class Combat {
         dmg *= 1 + T.cutBonus * (e.cuts ?? 0);
         e.cuts = Math.min(T.cutMax, (e.cuts ?? 0) + 1);
       }
-      const crit = !this.blinded && (syn?.crit || (this.heroTears <= 0 && (this.sureCrit || Math.random() < this.stats.crit + (move.crit ?? 0))));
+      const crit = syn?.crit || (this.heroTears <= 0 && Math.random() < this.stats.crit + (move.crit ?? 0));
       if (crit) dmg *= this.stats.critMul + (heavy && t.has('trancheNette') ? T.heavyCritMul : 0);
       let kind: 'dmg' | 'crit' | 'guard' = crit ? 'crit' : 'dmg';
       // Les gros gabarits encaissent : seuls les coups lourds brisent leur garde.
-      // Une carapace debout remplace la garde par sa propre réduction.
-      if (shelled) {
-        const mul = this.shellMul(e, move, !!crit);
-        dmg *= mul;
-        if (mul < 1 && !crit) kind = 'guard';
-      } else if (big && !heavy) {
+      if (big && !heavy) {
         const guard = e.def.role === 'caid' ? 0.75 : 0.6;
         dmg *= e.broken ? 1 - (1 - guard) * T.brokenGuard : guard;
         if (!crit) kind = 'guard';
@@ -1110,9 +673,6 @@ export class Combat {
       if (this.shielded(e) && !billot) dmg *= 0.7;
       dmg = Math.max(1, Math.round(dmg));
       e.hp -= dmg;
-      // « Le grand plateau » : personne ne tombe avant la dernière découpe, pour que
-      // tout le monde finisse dressé sur le plateau.
-      if (move.finalDmg !== undefined && hit < anims - 1) e.hp = Math.max(1, e.hp);
       this.fx.number(at, fmt(dmg), kind);
       if (kind === 'guard') this.sfx?.guard();
       else this.sfx?.hit(e.def.matter, !!crit || heavy);
@@ -1133,40 +693,14 @@ export class Combat {
         if (!e.burn) this.fx.number(at.add(new Vector3(0, 0.3, 0)), 'Ça brûle !', 'miss');
         e.burn = { t: move.burnS ?? 3, dps: this.stats.atk * this.rageDmg * move.burn * share, tick: 0.5 };
       }
-      if (move.nick && e.hp > 0) {
-        const had = e.nicked && e.nicked.until > this.time ? e.nicked.bonus : 0;
-        e.nicked = { bonus: Math.min(move.nick.max, had + move.nick.perHit * share), until: this.time + move.nick.duration };
-      }
-      let target: SabreTarget | null = null;
-      if (sabre) {
-        target = {
-          root: e.view.root, center: new Vector3(e.x, e.view.centerY(), e.z), radius: e.def.radius,
-          flesh: e.def.flesh, skin: e.def.skin, dead: e.hp <= 0,
-        };
-        targets.push(target);
-      }
       if (e.hp <= 0) {
         killed = true;
-        if (target) fallen.push({ e, dmg, target });
-        else {
-          this.kill(e, cutOf(move.id));
-          if (heavy && t.has('decoupe')) this.cleave(e.x, e.z, dmg * T.cleave);
-        }
+        this.kill(e, cutOf(move.id));
+        if (heavy && t.has('decoupe')) this.cleave(e.x, e.z, dmg * T.cleave);
       } else {
         e.view.hurt(!!crit);
         this.pieces.splash(e.def.juice, new Vector3(e.x - e.def.radius * 0.6, e.view.centerY(), e.z), 1, boss ? 2 : 1);
         if (boss) this.checkPhase(e);
-      }
-    }
-    if (sabre) {
-      // Avant de retirer les vues : les effets photographient les cibles.
-      const sliced = this.sabre.impact(hit, targets);
-      // Le caïd en dernier : sa chute emporte tous ceux qui restent.
-      fallen.sort((a, b) => Number(a.e.def.role === 'caid') - Number(b.e.def.role === 'caid'));
-      for (const f of fallen) {
-        if (!this.enemies.includes(f.e)) continue;
-        this.kill(f.e, cutOf(move.id), sliced.has(f.target));
-        if (heavy && t.has('decoupe')) this.cleave(f.e.x, f.e.z, f.dmg * T.cleave);
       }
     }
     if (stunned && t.has('souffle')) this.healHero(T.breathS);
@@ -1182,7 +716,7 @@ export class Combat {
       .filter((e) => e.burrow === 'none' && Math.hypot(e.x - x, e.z - z) < 2.6)
       .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
     if (!near) return;
-    const d = Math.max(1, Math.round(dmg * this.nickMul(near)));
+    const d = Math.max(1, Math.round(dmg));
     near.hp -= d;
     this.fx.number(new Vector3(near.x, near.view.centerY() + 0.5 * (near.def.scale ?? 1), near.z), fmt(d), 'dmg', '#ff8a6a');
     if (near.hp <= 0) this.kill(near, 'des');
@@ -1199,7 +733,7 @@ export class Combat {
       if (Math.random() < dt * 7) this.pieces.splash(Math.random() < 0.5 ? '#ff7a2a' : '#ffd34d', new Vector3(e.x, e.view.centerY() + 0.2, e.z), Math.random() < 0.5 ? 1 : -1, 0.8, 1);
       if (b.tick <= 0) {
         b.tick += 0.5;
-        const dmg = Math.max(1, Math.round(b.dps * 0.5 * this.nickMul(e) * (e.shell ? SHELL.burn : 1)));
+        const dmg = Math.max(1, Math.round(b.dps * 0.5));
         e.hp -= dmg;
         this.fx.number(new Vector3(e.x, e.view.centerY() + 0.5 * (e.def.scale ?? 1), e.z), fmt(dmg), 'dmg', '#ff9a3c');
         if (e.hp <= 0) {
@@ -1212,12 +746,10 @@ export class Combat {
     }
   }
 
-  private kill(e: Enemy, cut: 'tranches' | 'julienne' | 'des', sliced = false): void {
+  private kill(e: Enemy, cut: 'tranches' | 'julienne' | 'des'): void {
     const boss = e.def.role === 'caid';
     this.sfx?.cut(e.def.matter);
-    // Déjà séparé en tranches par le sabre : pas de morceaux en double, le jus seul.
-    if (sliced) this.pieces.splash(e.def.juice, new Vector3(e.x, e.view.centerY(), e.z), 1, boss ? 2.2 : 1.2, 10);
-    else this.pieces.burst(e.def, cut, new Vector3(e.x, e.view.centerY(), e.z), 1, boss ? 2.2 : e.def.role === 'costaud' ? 1.4 : 1);
+    this.pieces.burst(e.def, cut, new Vector3(e.x, e.view.centerY(), e.z), 1, boss ? 2.2 : e.def.role === 'costaud' ? 1.4 : 1);
     e.view.dispose();
     this.enemies.splice(this.enemies.indexOf(e), 1);
     this.lastKillPos.set(e.x, e.view.centerY() + 0.4, e.z);
@@ -1262,9 +794,6 @@ export class Combat {
       this.wave = 1;
       this.heroHp = this.stats.maxHp;
       this.spawnIn = 3;
-      this.resetRegion();
-      // Les dernières tranches ont le temps d'être admirées, puis on range le sabre.
-      this.after(2.8, () => this.sabre.clear());
       return;
     }
     this.after(0.45, () => {
@@ -1328,7 +857,7 @@ export class Combat {
     const hits = this.inZone(x0, x1, z, halfW);
     for (const e of hits) {
       if (!this.enemies.includes(e)) continue;
-      const d = Math.max(1, Math.round(dmg * this.rageDmg * this.nickMul(e) * (this.shielded(e) ? 0.7 : 1) * (e.shell ? SHELL.burn : 1)));
+      const d = Math.max(1, Math.round(dmg * this.rageDmg * (this.shielded(e) ? 0.7 : 1)));
       e.hp -= d;
       this.fx.number(new Vector3(e.x, e.view.centerY() + 0.5 * (e.def.scale ?? 1), e.z), fmt(d), 'dmg');
       if (e.hp <= 0) this.kill(e, 'des');
@@ -1346,12 +875,7 @@ export class Combat {
     const base = MOVES.service;
     this.bossIntro = false;
     this.hero.rate = this.stats.rate * this.rageRate;
-    this.hero.play('service', (i) => {
-      // « Service ! » fait sauter tous les crans à portée.
-      if (i === 0) for (const e of this.inZone(this.heroX - 0.7, this.heroX + 5, this.heroZ, 2.6)) this.breakShell(e, 99);
-      // La capacité ne fait pas monter la maîtrise.
-      this.strike({ ...base, name: 'Service !', dmg: dmg[i] ?? dmg[0], reach: 5, width: 2.6, targets: 99 }, i, base.hits, false);
-    });
+    this.hero.play('service', (i) => this.strike({ ...base, name: 'Service !', dmg: dmg[i] ?? dmg[0], reach: 5, width: 2.6, targets: 99 }, i, base.hits, false)); // la capacité ne fait pas monter la maîtrise
     return true;
   }
 
@@ -1382,8 +906,6 @@ export class Combat {
       this.heroHp = 0;
       this.ko = 2.8;
       this.abilities?.clear();
-      this.sabre.clear();
-      this.resetRegion();
       this.hero.play('ko');
       this.stageView.shake(0.4);
       this.say(pick(LINES[this.style.tone].failure), 2.6);
@@ -1419,21 +941,6 @@ export class Combat {
     e.cd -= dt;
     if (e.broken) e.broken = Math.max(0, e.broken - dt);
 
-    if (e.vuln) e.vuln = Math.max(0, e.vuln - dt);
-    // Emporté par la marée.
-    if (e.carry) {
-      const k = Math.min(e.carry, dt * 8);
-      e.x -= k;
-      e.carry -= k;
-    }
-    // Anti-blocage : la carapace s'use au contact.
-    if (e.shell && e.x - d.radius - this.heroX < 2.5) {
-      e.wear = (e.wear ?? 0) + dt;
-      if (e.wear >= SHELL.wear) {
-        e.wear = 0;
-        this.breakShell(e, 1);
-      }
-    }
     if (e.burrow !== 'none') {
       this.updateBurrow(e, dt);
       this.place(e);
@@ -1575,15 +1082,8 @@ export class Combat {
       e.view.root.scaling.scaleInPlace(0.8);
       e.spdMul = 1.7;
       e.def = { ...e.def, cooldown: e.def.cooldown * 0.6, scale: (e.def.scale ?? 1) * 0.8 };
-      this.pieces.splash(this.family.region ? e.def.juice : '#c9842e', new Vector3(e.x, 1.5, e.z), 1, 2.5, 16);
+      this.pieces.splash('#c9842e', new Vector3(e.x, 1.5, e.z), 1, 2.5, 16);
     }
-    if (e.special === 'tide') e.specialCd = 2;
-  }
-
-  /** Cri d'une phase : texte et couleur propres au caïd, sinon ceux de la phase. */
-  private cry(at: Vector3, text: string): void {
-    const c = this.family.cry;
-    this.fx.number(at, c?.text ?? text, 'miss', c?.color);
   }
 
   /** Comportement spécial du caïd. Renvoie true s'il remplace le comportement normal. */
@@ -1603,10 +1103,9 @@ export class Combat {
       case 'summon':
         if (e.specialCd <= 0 && this.enemies.length < 6) {
           e.specialCd = 7;
-          this.cry(new Vector3(e.x, 3, e.z), 'Renforts !');
+          this.fx.number(new Vector3(e.x, 3, e.z), 'Renforts !', 'miss');
           for (let i = 0; i < 2; i++) {
-            // La Passe appelle dans les familles de SA région.
-            const add = this.makeEnemy(enemyFor(this.family, i ? 'rapide' : 'sbire'), e.x + 1.5 + i, e.z + (i ? 0.8 : -0.8));
+            const add = this.makeEnemy(enemyFor(this.family.mixed ? familyOf(1) : this.family, i ? 'rapide' : 'sbire'), e.x + 1.5 + i, e.z + (i ? 0.8 : -0.8));
             this.enemies.push(add);
           }
         }
@@ -1616,7 +1115,7 @@ export class Combat {
           e.specialCd = 8;
           this.heroSlow = 5;
           this.sfx?.splash();
-          this.cry(at, 'Sol glissant !');
+          this.fx.number(at, 'Sol glissant !', 'miss');
           this.pieces.splash(e.def.juice, new Vector3(this.heroX + 0.5, 0.3, this.heroZ), -1, 3, 22);
           this.stageView.shake(0.3);
         }
@@ -1651,7 +1150,7 @@ export class Combat {
         if (e.specialCd <= 0) {
           e.specialCd = 6.5;
           e.dash = 0.7;
-          this.cry(new Vector3(e.x, 3, e.z), 'Scie !');
+          this.fx.number(new Vector3(e.x, 3, e.z), 'Scie !', 'miss');
         }
         return false;
       case 'volley':
@@ -1663,7 +1162,7 @@ export class Combat {
       case 'whip':
         if (e.specialCd <= 0 && near(5.5)) {
           e.specialCd = 5;
-          this.cry(at, 'Fouetté !');
+          this.fx.number(at, 'Fouetté !', 'miss');
           this.heroDamage(e.dmg * 0.8, 0.25);
           this.heroX += Math.min(1, Math.max(0, dx - 2));
         }
@@ -1673,8 +1172,8 @@ export class Combat {
           e.specialCd = 7;
           this.heroRoot = 1.6;
           this.sfx?.splash();
-          this.cry(at, 'Pris dans le caramel !');
-          this.pieces.splash(this.family.cry?.color ?? '#c07a2a', new Vector3(this.heroX, 0.3, this.heroZ), 1, 2, 14);
+          this.fx.number(at, 'Pris dans le caramel !', 'miss');
+          this.pieces.splash('#c07a2a', new Vector3(this.heroX, 0.3, this.heroZ), 1, 2, 14);
         }
         return false;
       case 'shockwave':
@@ -1682,51 +1181,9 @@ export class Combat {
           e.specialCd = 6;
           this.sfx?.shockwave();
           this.stageView.shake(0.5);
-          this.cry(new Vector3(e.x, 3.2, e.z), '♪ AAAAH ♪');
-          for (let i = 0; i < 12; i++) this.pieces.splash(this.family.cry?.color ?? '#e2b33c', new Vector3(e.x - i * 0.35, 0.3, e.z), -1, 1, 1);
+          this.fx.number(new Vector3(e.x, 3.2, e.z), '♪ AAAAH ♪', 'miss');
+          for (let i = 0; i < 12; i++) this.pieces.splash('#e2b33c', new Vector3(e.x - i * 0.35, 0.3, e.z), -1, 1, 1);
           if (near(4.5)) this.heroDamage(e.dmg * 0.9, 0.3, 1.8);
-        }
-        return false;
-      case 'shell':
-        if (e.shell) {
-          // Refermée : elle n'attaque plus et reprend des forces (jusqu'à la moitié de ses PV).
-          const cap = e.maxHp * SHELL.boss.regenCap;
-          if (e.hp < cap) e.hp = Math.min(cap, e.hp + e.maxHp * SHELL.boss.regen * dt);
-          e.view.moving = 0;
-          return true;
-        }
-        if (e.specialCd <= 0 && !e.view.busy) {
-          e.shell = e.shellMax = SHELL.boss.notches;
-          e.wear = 0;
-          e.view.setLid(1);
-          this.sfx?.guard();
-          this.fx.number(new Vector3(e.x, 3.2, e.z), 'Elle se referme !', 'miss', '#ffe8f2');
-        }
-        return false;
-      case 'ink':
-        if (e.specialCd <= 0) {
-          e.specialCd = 7;
-          this.fx.number(new Vector3(e.x, 3.2, e.z), 'Encre !', 'miss', '#b9a8ff');
-          this.pieces.splash('#161022', new Vector3(e.x - 1, 2.2, e.z), -1, 1.5, 10);
-          this.after(0.8, () => {
-            if (!this.enemies.includes(e) || e.stun > 0 || this.ko > 0) return;
-            for (let i = 0; i < 8; i++) this.pieces.splash('#161022', new Vector3(e.x + (this.heroX - e.x) * (i / 8), 1.8, e.z + (this.heroZ - e.z) * (i / 8)), -1, 1.4, 3);
-            this.blind();
-            this.heroDamage(e.dmg * 0.5, 0.1);
-          });
-        }
-        return false;
-      case 'tangle':
-        if (e.specialCd <= 0 && Math.abs(dx) < 6) {
-          e.specialCd = 6;
-          this.fx.number(new Vector3(e.x, 3.2, e.z), 'Fil à la patte !', 'miss', '#ffd84a');
-          this.tie(2);
-        }
-        return false;
-      case 'tide':
-        if (e.specialCd <= 0 && !this.tide.run) {
-          e.specialCd = TIDE.bossEvery;
-          this.announceTide(TIDE.bossAnnounce, e.id);
         }
         return false;
       default:
@@ -1790,8 +1247,7 @@ export class Combat {
     const T = 0.7;
     const vel = new Vector3((to.x - from.x) / T, (to.y - from.y) / T + 0.5 * 9 * T, (to.z - from.z) / T);
     mesh.position.copyFrom(from);
-    const kind = ENCREURS.includes(d.id) ? 'ink' : FICELEURS.includes(d.id) ? 'link' : undefined;
-    this.shots.push({ mesh, pos: from, vel, life: T, dmg: e.dmg, kind });
+    this.shots.push({ mesh, pos: from, vel, life: T, dmg: e.dmg });
   }
 
   private updateShots(dt: number): void {
@@ -1806,11 +1262,7 @@ export class Combat {
       if (s.life <= 0) {
         s.mesh.dispose();
         this.shots.splice(i, 1);
-        if (Math.abs(s.pos.x - this.heroX) < 1.2) {
-          this.heroDamage(s.dmg, 0.04);
-          if (this.ko <= 0 && s.kind === 'ink') this.blind();
-          if (this.ko <= 0 && s.kind === 'link') this.tie(1);
-        }
+        if (Math.abs(s.pos.x - this.heroX) < 1.2) this.heroDamage(s.dmg, 0.04);
       }
     }
   }

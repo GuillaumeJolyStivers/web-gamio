@@ -1,10 +1,39 @@
 // « L'école du sabre » : les dix coups de découpe de la région 2 (ENNEMIS.md,
-// « Nouveaux coups »). Données seules.
+// « Nouveaux coups »). Données seules : rien ici n'est encore branché sur la partie.
 //
-// Branchements : moves.ts (coups, étiquette, synergies, recettes), moveAnim.ts
-// (coupes), collection.ts (fiches des caïds), combat.ts (`strike` lit les
-// `SabreProps`, `launch` répartit `SABRE_DASH`, joue `SABRE_SFX` et pilote les
-// effets de render/sabre-fx.ts). Aucun de ces coups ne repousse.
+// Comment brancher
+// ----------------
+// 1. moves.ts : ajouter `SabreMove` à `AttackMove` et `'sabre'` à `MoveTag` et `TAGS`,
+//    verser `SABRE_DEFS` dans `DEFS`, ajouter `SABRE_SYNERGIES` APRÈS les huit
+//    synergies (la première qui convient l'emporte) et `SABRE_RECIPES` à `RECIPES`.
+//    Les champs neufs (`SabreProps`) sont à reporter dans `MoveDef`.
+//    moveAnim.ts : `cutOf` lit aussi `SABRE_CUTS`.
+// 2. combat.ts, `strike(move, i)` :
+//    - `finalDmg` : dégâts du dernier impact (grandPlateau) au lieu de `dmg` ;
+//    - `shellNotches` : crans de carapace retirés ; `cutsLinks` : liens enlevés
+//      (ruban : tous ; les autres coups `rapide` gardent « un lien ») ;
+//    - `cleansInk` : efface l'encre ; `surfsTide` : ni dégâts ni recul pendant la
+//      marée, comme `charge` (le coup porte d'ailleurs les deux étiquettes) ;
+//    - `condCrit` : critique garanti si le coup précédent n'a pas cette étiquette ;
+//    - `vsBig` : dégâts en plus sur les costauds et les caïds ;
+//    - `nick` : chaque impact ajoute `perHit` aux dégâts reçus par la cible, au
+//      plus `max`, pendant `duration` s ;
+//    - `smallTide` : après le dernier impact, marée qui ne touche que les ennemis ;
+//    - aucun `kb` : ces coups ne repoussent personne.
+// 3. Animation : `hero.play(move.id, …)` la trouve déjà. `dash` ne doit pas être
+//    appliqué d'un bloc : le répartir sur la fenêtre `SABRE_DASH[id]`.
+// 4. Effets (src/render/sabre-fx.ts) :
+//      const sabre = new SabreFx(scene, hero.root);   // une fois
+//      sabre.setLowDetail(quality.low);
+//      sabre.start(move.id, Hero.duration(move.id) / hero.rate);   // avec hero.play
+//      sabre.impact(i, cibles);                       // dans strike, AVANT kill()
+//      sabre.update(dt);                              // chaque image, après hero.update
+//      sabre.clear();                                 // changement de stage, KO
+//    Pour une cible vaincue par un coup `sabre`, `impact` renvoie celles qu'il a
+//    séparées en tranches : pour elles, `kill` ne doit pas appeler `pieces.burst`
+//    (garder `pieces.splash`).
+// 5. Sons : jouer `SABRE_SFX[id]` (repères en temps normalisé) à la place du
+//    `sfx.slash(move.id)` du premier impact.
 
 import type { IngType } from './ingredients';
 import type { BaseMove, MoveDef, MoveTag } from './moves';
@@ -40,57 +69,54 @@ export interface SabreProps {
 export type SabreDef = Omit<MoveDef, 'id' | 'hits' | 'dash' | 'tags' | 'base'> &
   SabreProps & { base: BaseMove; tags: SabreTag[]; hits?: number; dash?: number };
 
-// Dégâts relevés par rapport à la fiche d'ENNEMIS.md après mesure (ui : « Combo
-// recommandé ») : aux valeurs d'origine, l'école du sabre restait sous le bistrot.
-// Elle vaut maintenant un cran de plus, sans chasser les anciens coups des chaînes.
 export const SABRE_DEFS: Record<SabreMove, SabreDef> = {
   leveeFilets: {
-    name: 'Levée de filets', base: 'brunoise', dmg: 0.95, hits: 3, reach: 2.4, width: 1.0, targets: 2, vsBig: 0.5,
+    name: 'Levée de filets', base: 'brunoise', dmg: 0.75, hits: 3, reach: 2.4, width: 1.0, targets: 2, vsBig: 0.5,
     tags: ['sabre', 'lourd'],
     desc: 'Un filet, deux filets, l’arête. On ne jette rien.',
   },
   couteauHuitre: {
-    name: 'Pointe à la charnière', base: 'epaule', dmg: 2.0, reach: 2.2, width: 0.6, targets: 1, dash: 0.8, shellNotches: 3,
+    name: 'Pointe à la charnière', base: 'epaule', dmg: 1.2, reach: 2.2, width: 0.6, targets: 1, dash: 0.8, shellNotches: 3,
     tags: ['sabre', 'charge'],
     desc: 'La pointe dans la charnière. Et on tourne. Sans les doigts.',
   },
   attendri: {
-    name: 'Mille entailles', base: 'brunoise', dmg: 0.36, hits: 6, reach: 2.4, width: 1.0, targets: 3, cleansInk: true,
+    name: 'Mille entailles', base: 'brunoise', dmg: 0.22, hits: 6, reach: 2.4, width: 1.0, targets: 3, cleansInk: true,
     nick: { perHit: 0.03, max: 0.18, duration: 4 }, tags: ['sabre', 'rapide'],
     desc: 'On attendrit d’abord. C’est la seule tendresse de la maison.',
   },
   ruban: {
-    name: 'Pelage au ruban', base: 'service', dmg: 0.85, hits: 3, reach: 2.6, width: 1.8, targets: 5, cutsLinks: true,
+    name: 'Pelage au ruban', base: 'service', dmg: 0.45, hits: 3, reach: 2.6, width: 1.8, targets: 5, cutsLinks: true,
     tags: ['sabre', 'balayage'],
     desc: 'Un seul ruban, sans le casser. Toute la file d’un coup.',
   },
   lamesTransparentes: {
-    name: 'Tranches transparentes', base: 'brunoise', dmg: 0.6, hits: 5, reach: 2.2, width: 0.9, targets: 1, crit: 0.15,
+    name: 'Tranches transparentes', base: 'brunoise', dmg: 0.3, hits: 5, reach: 2.2, width: 0.9, targets: 1, crit: 0.15,
     tags: ['sabre', 'rapide'],
     desc: 'On doit voir l’assiette à travers. Ou le mur d’en face.',
   },
   trancheTiree: {
-    name: 'Tranche tirée', base: 'taille', dmg: 3.1, reach: 3.0, width: 0.9, targets: 3,
+    name: 'Tranche tirée', base: 'taille', dmg: 2.3, reach: 3.0, width: 0.9, targets: 3,
     tags: ['sabre', 'lourd'],
     desc: 'On ne pousse pas. On ne scie pas. On tire. Une fois.',
   },
   misACuit: {
-    name: 'Aller-retour mi-cuit', base: 'taille', dmg: 1.9, reach: 2.5, width: 1.1, targets: 3, burn: 0.3, burnS: 3,
+    name: 'Aller-retour mi-cuit', base: 'taille', dmg: 1.1, reach: 2.5, width: 1.1, targets: 3, burn: 0.3, burnS: 3,
     tags: ['sabre', 'feu'],
     desc: 'Trois secondes de chaque côté. Le cœur reste cru. Le mien aussi.',
   },
   courant: {
-    name: 'Contre-courant', base: 'epaule', dmg: 2.2, reach: 3.0, width: 1.2, targets: 99, dash: 2.5, surfsTide: true,
+    name: 'Contre-courant', base: 'epaule', dmg: 1.3, reach: 3.0, width: 1.2, targets: 99, dash: 2.5, surfsTide: true,
     tags: ['sabre', 'charge'],
     desc: 'Le poisson remonte le courant. Moi, je remonte la file.',
   },
   couteauAuRepos: {
-    name: 'Lame au repos', base: 'eclair', dmg: 3.2, reach: 2.6, width: 0.8, targets: 1, condCrit: { prevNot: 'sabre' },
+    name: 'Lame au repos', base: 'eclair', dmg: 2.8, reach: 2.6, width: 0.8, targets: 1, condCrit: { prevNot: 'sabre' },
     tags: ['sabre'],
     desc: 'Le bon geste, c’est celui qu’on ne voit pas. L’addition, on la voit.',
   },
   grandPlateau: {
-    name: 'Le grand plateau', base: 'service', dmg: 1.0, finalDmg: 2.6, hits: 6, reach: 4.5, width: 3, targets: 99,
+    name: 'Le grand plateau', base: 'service', dmg: 0.8, finalDmg: 2.0, hits: 6, reach: 4.5, width: 3, targets: 99,
     ultimate: true, smallTide: true, tags: ['sabre', 'lourd', 'balayage'],
     desc: 'Assortiment du chef. Pour douze personnes. Servi.',
   },

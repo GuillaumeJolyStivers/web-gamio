@@ -184,7 +184,7 @@ export class Abilities {
   private store = loadStored();
   private cd: Record<AbilityId, number> = { feu: 0, cafe: 0, flambe: 0, service: 0 };
   private left: Record<AbilityId, number> = { feu: 0, cafe: 0, flambe: 0, service: 0 };
-  private fire: { x: number; z: number; tick: number; crack: number } | null = null;
+  private fire: { x: number; z: number; tick: number } | null = null;
   private flames: Flames;
   private sparkT = 0;
   private autoT = 0;
@@ -244,15 +244,13 @@ export class Abilities {
       audio.combo();
       audio.burn();
     } else if (id === 'cafe') {
-      // Le café rince aussi l'encre.
-      if (enc.hpRatio >= 0.999 && !enc.blinded) return false;
-      enc.clearInk();
+      if (enc.hpRatio >= 0.999) return false;
       enc.healHero(T.cafeHealS);
       audio.buy();
     } else if (id === 'flambe') {
       const x = enc.heroX + T.fireX0;
       if (!enc.countIn(x, enc.heroX + T.fireX1, enc.heroZ, T.fireHalfW).n) return false;
-      this.fire = { x, z: enc.heroZ, tick: 0, crack: 0 };
+      this.fire = { x, z: enc.heroZ, tick: 0 };
       audio.burn();
       audio.shockwave();
     } else {
@@ -281,10 +279,7 @@ export class Abilities {
   private autoCast(): void {
     const { enc } = this.host;
     const T = TUNING;
-    if (enc.hpRatio < 0.4 || (enc.blinded && enc.hpRatio < 0.9)) this.use('cafe');
-    // La marée arrive : « Coup de feu » permet de la surfer. Trois liens : au feu.
-    if (enc.tideIncoming) this.use('feu');
-    if (enc.linked >= 3) this.use('flambe');
+    if (enc.hpRatio < 0.4) this.use('cafe');
     const near = enc.countIn(enc.heroX - 0.7, enc.heroX + 3.5, enc.heroZ, 2);
     if (near.caid || near.n >= 3) this.use('feu');
     const zone = enc.countIn(enc.heroX + T.fireX0, enc.heroX + T.fireX1, enc.heroZ, T.fireHalfW);
@@ -330,12 +325,6 @@ export class Abilities {
         }
         this.flames.glow({ x: f.x + len / 2, z: f.z, rx: len / 2 + 0.3, rz: T.fireHalfW + 0.2 });
         f.tick -= dt;
-        // Carapaces et nouilles : un cran par seconde, tous les liens.
-        f.crack -= dt;
-        if (f.crack <= 0) {
-          f.crack += 1;
-          enc.flambe(f.x, f.x + len, f.z, T.fireHalfW);
-        }
         if (f.tick <= 0) {
           f.tick += T.fireTick;
           if (enc.damageZone(f.x, f.x + len, f.z, T.fireHalfW, enc.stats.atk * T.fireDmg)) audio.burn();

@@ -310,8 +310,6 @@ export class BossBar {
   private shownGhost = 1;
   private hold = 0;
   private key = '';
-  private shellEl: HTMLElement | null = null;
-  private shellKey = '';
 
   constructor(private root: HTMLElement) {
     root.insertAdjacentHTML('beforeend',
@@ -324,26 +322,13 @@ export class BossBar {
   }
 
   /** `ratio` null : pas de caïd. `marks` : seuils de phase (fractions de PV). */
-  update(ratio: number | null, marks: number[], dt: number, shell = 0, shellMax = 0): void {
+  update(ratio: number | null, marks: number[], dt: number): void {
     const hidden = ratio === null;
     if (this.root.hidden !== hidden) {
       this.root.hidden = hidden;
       if (hidden) this.key = '';
     }
     if (ratio === null) return;
-    // Carapace (Mère Huître) : ses crans en segments sous la barre.
-    const shellKey = shell > 0 ? `${shell}/${shellMax}` : '';
-    if (shellKey !== this.shellKey) {
-      this.shellKey = shellKey;
-      if (!this.shellEl) {
-        this.shellEl = document.createElement('div');
-        this.shellEl.className = 'bb-shell';
-        this.root.appendChild(this.shellEl);
-      }
-      this.shellEl.innerHTML = shell > 0 ? Array.from({ length: shellMax }, (_, i) => `<i${i < shell ? '' : ' class="gone"'}></i>`).join('') : '';
-      this.shellEl.hidden = shell <= 0;
-      this.shellEl.setAttribute('aria-label', `Carapace : ${shell} crans sur ${shellMax}`);
-    }
     ratio = Math.min(1, Math.max(0, ratio));
     if (!this.key) this.ratio = this.shownGhost = ratio;
     if (ratio < this.ratio - 0.004) this.hold = GHOST_HOLD;

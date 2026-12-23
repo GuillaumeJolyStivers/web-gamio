@@ -4,7 +4,7 @@
 
 import { coinMul, emptyLevels, statsFrom, UPGRADE_BY_ID, type Levels, type UpgradeId } from './economy';
 import { applyGear, power, totals, SLOT_LABEL, type AffixKey, type Item } from './gear';
-import { effects, renownOf, type Tree, type TreeEffects } from './prestige';
+import { effects, type Tree, type TreeEffects } from './prestige';
 import { healPerSecond, REST_MUL, type HeroStats } from './combat';
 import { fmt } from './economy';
 
@@ -12,8 +12,6 @@ export interface StatInput {
   levels: Levels;
   worn: readonly Item[];
   tree: Tree;
-  /** Grandes Tournées faites : la Renommée (game/prestige.ts). */
-  grands?: number;
 }
 
 /** La Carte du chef par-dessus l'équipement. */
@@ -28,13 +26,11 @@ export interface Computed {
   power: number;
 }
 
-export function computeStats({ levels, worn, tree, grands = 0 }: StatInput): Computed {
+export function computeStats({ levels, worn, tree }: StatInput): Computed {
   const gear = totals([...worn]);
   const fx = effects(tree);
-  const renown = renownOf(grands);
-  const chef = applyTree(applyGear(statsFrom(levels), gear), fx);
-  const stats = { ...chef, atk: chef.atk * renown };
-  const coins = coinMul(levels) * (1 + gear.coins) * fx.coins * renown;
+  const stats = applyTree(applyGear(statsFrom(levels), gear), fx);
+  const coins = coinMul(levels) * (1 + gear.coins) * fx.coins;
   return { stats, coins, power: power(stats, coins) };
 }
 
@@ -61,12 +57,11 @@ export function statLines(input: StatInput): StatLine[] {
   const keep = (list: (string | false)[]) => list.filter((x): x is string => !!x);
   const mulPct = (v: number) => `+${pct(v)}`;
   const chef = (m: number) => m !== 1 && `Carte du chef ×${dec(m)}`;
-  const renowned = !!input.grands && `Renommée ×${dec(renownOf(input.grands))}`;
 
   return [
     {
       label: 'Attaque', value: big(end.stats.atk),
-      origin: keep([`base ${big(s0.atk)}`, levels.affutage > 0 && `${up('affutage')} +${big(s1.atk - s0.atk)}`, ...gear('atk', mulPct), chef(fx.atk), renowned]),
+      origin: keep([`base ${big(s0.atk)}`, levels.affutage > 0 && `${up('affutage')} +${big(s1.atk - s0.atk)}`, ...gear('atk', mulPct), chef(fx.atk)]),
     },
     {
       label: 'PV', value: big(end.stats.maxHp),
@@ -97,7 +92,7 @@ export function statLines(input: StatInput): StatLine[] {
     },
     {
       label: 'Pièces', value: `×${dec(end.coins)}`,
-      origin: keep(['base ×1', levels.pourboire > 0 && `${up('pourboire')} +${dec(coinMul(levels) - 1)}`, ...gear('coins', mulPct), chef(fx.coins), renowned]),
+      origin: keep(['base ×1', levels.pourboire > 0 && `${up('pourboire')} +${dec(coinMul(levels) - 1)}`, ...gear('coins', mulPct), chef(fx.coins)]),
     },
   ];
 }

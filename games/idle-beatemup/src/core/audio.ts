@@ -40,38 +40,6 @@ const MELODY: [number, number, number][][] = [
   [[0, 71, 2], [4, 68, 2], [8, 64, 2], [12, 71, 1], [14, 74, 1]],
 ];
 
-// --- L'izakaya (région 2) -------------------------------------------------------
-// Thème original : ré mixolydien à sixte mineure (ré mi fa♯ sol la si♭ do), 92 à la
-// noire, basse en 3 + 3 + 2 et cordes pincées à contretemps. Ambiance par-dessus :
-// bouillon qui frémit, brouhaha, verres, friture lointaine.
-const IZ_BPM = 92;
-const IZ_STEP = 60 / IZ_BPM / 4;
-/** Fondus d'une région à l'autre (s). */
-const FADE_OUT = 0.6;
-const FADE_IN = 2;
-
-const IZ_CHORDS: [number, number[]][] = [
-  [38, [54, 60, 64]], // Ré9
-  [38, [54, 57, 64]], // Ré(add9)
-  [31, [55, 58, 64]], // Solm6
-  [38, [54, 60, 64]],
-  [34, [53, 57, 62]], // Si♭maj7
-  [36, [55, 57, 64]], // Do6
-  [31, [55, 58, 62]], // Solm
-  [33, [55, 62, 64]], // La7sus
-];
-
-const IZ_MELODY: [number, number, number][][] = [
-  [[0, 69, 2], [3, 74, 1], [6, 76, 2], [10, 72, 1], [12, 74, 3]],
-  [[4, 78, 1], [7, 76, 1], [10, 74, 2], [14, 69, 2]],
-  [[2, 70, 2], [5, 74, 1], [8, 79, 3], [13, 76, 1]],
-  [[0, 78, 2], [3, 74, 2], [9, 72, 1], [11, 69, 3]],
-  [[0, 77, 3], [6, 74, 1], [8, 70, 2], [12, 72, 2]],
-  [[2, 76, 1], [3, 79, 1], [6, 76, 2], [10, 72, 2], [14, 74, 1]],
-  [[0, 70, 2], [4, 74, 2], [8, 76, 1], [11, 70, 3]],
-  [[2, 69, 2], [6, 74, 1], [8, 76, 2], [12, 73, 3]],
-];
-
 const hz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
 const vary = (amount = 0.08): number => 1 + (Math.random() * 2 - 1) * amount;
 
@@ -250,8 +218,6 @@ export class Audio {
   private run: GainNode | null = null;
   private step = 0;
   private nextTime = 0;
-  /** Région dont on joue le thème : 0 bistrot, 1 izakaya. */
-  private region = 0;
 
   constructor(muted: boolean) {
     this.muted = muted;
@@ -556,41 +522,7 @@ export class Audio {
     });
   }
 
-  // ---------------------------------------------------------------------- Marée
-
-  /** La marée de bouillon s'annonce : deux gouttes, puis le bouillon qui gronde. */
-  tideWarning(): void {
-    this.play('tideWarning', 1.3, () => {
-      for (const [at, f] of [[0, 620], [0.22, 780]]) this.tone({ f, f2: f * 2.1, at, dur: 0.09, vol: 0.3 });
-      this.tone({ f: 46, f2: 92, at: 0.3, dur: 1, attack: 0.7, vol: 0.45 });
-      this.noise({ filter: 'lowpass', f: 90, f2: 420, q: 4, at: 0.3, dur: 1, attack: 0.75, vol: 0.55 });
-    }, true);
-  }
-
-  /** La vague traverse le couloir : montée, déferlante, puis les bulles qui retombent. */
-  tide(): void {
-    this.play('tide', 2.1, () => {
-      this.noise({ filter: 'lowpass', f: 220, f2: 2200, q: 1.2, dur: 0.75, attack: 0.55, vol: 0.85 });
-      this.noise({ filter: 'bandpass', f: 1800, f2: 280, q: 0.9, at: 0.6, dur: 1.35, attack: 0.08, vol: 0.7 });
-      this.tone({ f: 75, f2: 34, at: 0.55, dur: 1, attack: 0.06, vol: 0.55 });
-      for (let i = 0; i < 9; i++) {
-        const f = 240 * vary(0.45);
-        this.tone({ f, f2: f * 2.2, at: 0.85 + i * 0.1 + Math.random() * 0.05, dur: 0.07, vol: 0.16 - i * 0.012 });
-      }
-    }, true);
-  }
-
   // ------------------------------------------------------------------- Musique
-
-  /** Change de thème avec un fondu ; sans effet si c'est déjà le bon. */
-  setRegion(region: number): void {
-    if (region === this.region) return;
-    this.region = region;
-    this.step = 0;
-    if (this.timer === null || !this.run || !this.ctx) return;
-    this.stopScheduler(FADE_OUT);
-    this.startScheduler(FADE_IN);
-  }
 
   startMusic(): void {
     this.musicWanted = true;
@@ -608,16 +540,12 @@ export class Audio {
     this.intensity = Math.max(0, Math.min(1, x || 0));
   }
 
-  private startScheduler(fadeIn = 0): void {
+  private startScheduler(): void {
     const ctx = this.ctx;
     if (!ctx || !this.music || !this.musicWanted || this.muted || this.paused || this.timer !== null) return;
     try {
       this.run = ctx.createGain();
       this.run.connect(this.music);
-      if (fadeIn > 0) {
-        this.run.gain.setValueAtTime(0, ctx.currentTime);
-        this.run.gain.linearRampToValueAtTime(1, ctx.currentTime + fadeIn);
-      }
       this.nextTime = ctx.currentTime + 0.05;
       this.tick();
     } catch {
@@ -625,16 +553,15 @@ export class Audio {
     }
   }
 
-  private stopScheduler(fade = 0.02): void {
+  private stopScheduler(): void {
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     const run = this.run;
     this.run = null;
     if (!run || !this.ctx) return;
     // Fondu court : les notes déjà planifiées sont coupées avec leur bus.
-    run.gain.cancelScheduledValues(this.ctx.currentTime);
-    run.gain.setTargetAtTime(0, this.ctx.currentTime, fade);
-    window.setTimeout(() => run.disconnect(), 200 + fade * 4000);
+    run.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+    window.setTimeout(() => run.disconnect(), 200);
   }
 
   private tick = (): void => {
@@ -644,9 +571,8 @@ export class Audio {
       // Après un onglet ralenti, on repart du présent au lieu de rattraper.
       if (this.nextTime < ctx.currentTime) this.nextTime = ctx.currentTime + 0.05;
       while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
-        if (this.region === 1) this.playIzakaya(this.step, this.nextTime);
-        else this.playStep(this.step, this.nextTime);
-        this.nextTime += this.region === 1 ? IZ_STEP : STEP;
+        this.playStep(this.step, this.nextTime);
+        this.nextTime += STEP;
         this.step = (this.step + 1) % (BARS * 16);
       }
     } catch {
@@ -700,69 +626,6 @@ export class Audio {
       if (s === 9 || s === 15) this.noise({ filter: 'bandpass', f: 1600, q: 1, dur: 0.07, vol: 0.3 * x });
       if (bar % 2 === 1 && s >= 13) this.tone({ f: 220 - (s - 13) * 45, f2: 70, dur: 0.14, vol: 0.45 * x });
     }
-  }
-
-  private playIzakaya(step: number, time: number): void {
-    const bar = Math.floor(step / 16);
-    const s = step % 16;
-    const [root, chord] = IZ_CHORDS[bar];
-    const x = this.intensity;
-    this.out = this.run;
-    this.t0 = time + (s % 2 ? IZ_STEP * 0.08 : 0);
-
-    // Percussions feutrées : grosse caisse, balai, petit clic sur le rebord, secoueur.
-    if (s === 0 || s === 10) this.tone({ f: 115, f2: 42, dur: 0.17, vol: 0.6 });
-    if (s === 4 || s === 12) this.noise({ filter: 'bandpass', f: 2600, q: 0.6, dur: 0.22, attack: 0.05, vol: 0.3 });
-    if (s === 7 || (bar % 2 === 1 && s === 15)) this.tone({ type: 'square', f: 1150, f2: 800, dur: 0.025, vol: 0.09, lp: 3000 });
-    if (s % 2 === 1) this.noise({ filter: 'highpass', f: 8200, dur: 0.028, attack: 0.008, vol: s % 4 === 3 ? 0.13 : 0.07 });
-
-    // Contrebasse : 3 + 3 + 2, avec la quinte puis l'octave.
-    for (const [at, semi, len] of [[0, 0, 3], [6, 7, 3], [12, 12, 2], [14, 7, 2]]) {
-      if (at !== s) continue;
-      this.tone({ type: 'triangle', f: hz(root + semi), dur: len * IZ_STEP, vol: 0.5, lp: 700 });
-      this.tone({ f: hz(root + semi), dur: len * IZ_STEP * 1.1, vol: 0.35 });
-    }
-
-    // Nappe douce en début de mesure, accord pincé à contretemps.
-    if (s === 0) for (const n of chord) this.tone({ f: hz(n), dur: IZ_STEP * 15, attack: 0.5, vol: 0.045, vib: [4, 1.5] });
-    if (s === 3 || s === 11) for (const n of chord) this.tone({ type: 'triangle', f: hz(n), dur: 0.16, vol: 0.075 });
-
-    // Lames pincées : fondamentale ronde et partiel aigu très bref.
-    for (const [at, note, len] of IZ_MELODY[bar]) {
-      if (at !== s) continue;
-      const dur = len * IZ_STEP + 0.18;
-      this.tone({ f: hz(note), dur, vol: 0.27 });
-      this.tone({ f: hz(note) * 3.99, dur: 0.07, vol: 0.06 });
-    }
-
-    // Caïd : la basse se double, charleys et tom.
-    if (x > 0.05) {
-      if (s % 2 === 0) this.tone({ type: 'sawtooth', f: hz(root + 12), dur: IZ_STEP * 1.4, vol: 0.13 * x, lp: 1100, lp2: 300 });
-      if (s % 2 === 0) this.noise({ filter: 'highpass', f: 9000, dur: 0.03, vol: 0.16 * x });
-      if (s === 3 || s === 6 || s === 14) this.tone({ f: 150, f2: 60, dur: 0.14, vol: 0.45 * x });
-      if (s === 8) this.noise({ filter: 'bandpass', f: 1500, q: 1, dur: 0.09, vol: 0.3 * x });
-    }
-
-    this.ambience(step);
-  }
-
-  /** Ambiance de la salle : discrète, sous la musique. */
-  private ambience(step: number): void {
-    // Le bouillon frémit.
-    if (Math.random() < 0.2) {
-      const f = 180 + Math.random() * 260;
-      this.tone({ f, f2: f * 1.9, at: Math.random() * IZ_STEP, dur: 0.05, vol: 0.05 });
-    }
-    // Brouhaha : une houle de voix sans paroles toutes les deux mesures.
-    if (step % 32 === 5) this.noise({ filter: 'bandpass', f: 420 * vary(0.2), f2: 560 * vary(0.3), q: 2.5, dur: 2.6, attack: 1.2, vol: 0.09 });
-    if (step % 16 === 9 && Math.random() < 0.3) {
-      // Deux verres qui se touchent.
-      const f = 2500 * vary(0.12);
-      this.tone({ f, dur: 0.35, vol: 0.04 });
-      this.tone({ f: f * 1.26, at: 0.07, dur: 0.28, vol: 0.03 });
-    }
-    // La friture, au fond.
-    if (step % 48 === 30) this.noise({ filter: 'highpass', f: 5200, dur: 1.4, attack: 0.3, vol: 0.035 });
   }
 
   // ------------------------------------------------------------------- Interne

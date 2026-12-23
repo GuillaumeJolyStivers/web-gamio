@@ -17,10 +17,6 @@ const crowd = (targets: number) => Math.min(CROWD, 1 + 0.6 * (targets - 1));
 const GUARD_LOSS = 0.12;
 /** Valeur d'une seconde d'étourdissement : l'ennemi ne frappe plus. */
 const STUN_VALUE = 0.1;
-/** Part des cibles qui sont des costauds ou des caïds (« Levée de filets »). */
-const BIG_SHARE = 0.3;
-/** Part des coups suivants qui retombent sur une cible déjà entaillée. */
-const NICK_OVERLAP = 0.6;
 /** Largeur de la recherche : chaînes partielles gardées à chaque étape. */
 const BEAM = 200;
 
@@ -60,8 +56,6 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
   let head = 0;
   let series = 0;
   let synergies = 0;
-  let nicked = -1;
-  let nickBonus = 0;
   let dmg = 0;
   let dur = 0;
   let at = 0;
@@ -78,19 +72,13 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
     const body = d.tags.includes('corps');
     const ram = has('belier') && d.tags.includes('charge');
     const syn = prev === m ? null : synergyFor(prev, m);
-    // « Lame au repos » : critique garanti après un coup sans l'étiquette.
-    const sure = !!d.condCrit && !(prev && rated.get(prev)!.d.tags.includes(d.condCrit.prevNot));
     prev = m;
     series = syn ? Math.min(T.seriesMax, series + 1) : 0;
 
     let targets = crowd(d.targets);
     if (has('eventail') && quick && d.targets < 99) targets += T.extraTarget;
     if (ram) targets += T.extraTarget * (CROWD - targets);
-    // Le dernier impact a parfois son propre multiplicateur (« Le grand plateau »).
-    let hit = (d.dmg * (d.hits - 1) + (d.finalDmg ?? d.dmg)) * targets * variety * (syn?.mult ?? 1);
-    if (d.vsBig) hit *= 1 + d.vsBig * BIG_SHARE;
-    if (time < nicked) hit *= 1 + nickBonus * NICK_OVERLAP;
-    if (d.nick) hit *= 1 + Math.min(d.nick.max, (d.nick.perHit * (d.hits - 1)) / 2);
+    let hit = d.dmg * d.hits * targets * variety * (syn?.mult ?? 1);
 
     const billot = has('coupBillot') && heavy && ++heavies % T.billotEvery === 0;
     let stun = d.stun ?? 0;
@@ -121,7 +109,7 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
     if (has('desossage') && heavy) broken = time + T.brokenS;
 
     const critMul = st.critMul + (heavy && has('trancheNette') ? T.heavyCritMul : 0);
-    const crit = syn?.crit || sure ? 1 : Math.min(1, st.crit + (d.crit ?? 0));
+    const crit = syn?.crit ? 1 : Math.min(1, st.crit + (d.crit ?? 0));
     hit *= 1 + crit * (critMul - 1);
     hit += (d.burn ?? 0) * (d.burnS ?? 3) * targets * variety;
     if (syn && has('milleTranches') && ++synergies % T.slicesEvery === 0) hit += T.slicesDmg * CROWD;
@@ -129,10 +117,6 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
 
     const cost = base / (has('poignet') && quick ? T.quickRate : 1);
     time += cost;
-    if (d.nick) {
-      nicked = time + d.nick.duration;
-      nickBonus = Math.min(d.nick.max, d.nick.perHit * d.hits);
-    }
     if (stun) stunned = time + stun;
     if (k >= warm) {
       dmg += hit;

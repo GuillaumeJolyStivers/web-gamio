@@ -5,9 +5,7 @@
 
 export type StepId =
   | 'bienvenue' | 'boutique' | 'capacites' | 'avancer' | 'vitesse' | 'chaine'
-  | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles' | 'vestiaire'
-  // Région 2 : à la première rencontre de chaque mécanique.
-  | 'maree' | 'carapace' | 'encre' | 'nouilles';
+  | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles' | 'vestiaire';
 
 export interface GuideState {
   /** Présentations déjà faites : l'élément correspondant est affiché. */
@@ -31,8 +29,6 @@ export interface GuideContext {
   stars: number;
   prestiges: number;
   ruleSlots: number;
-  /** Mécaniques de la région 2 déjà rencontrées en combat. */
-  met: { maree: boolean; carapace: boolean; encre: boolean; nouilles: boolean };
 }
 
 export interface Step {
@@ -49,31 +45,6 @@ export interface Step {
 
 /** Dans l'ordre de priorité quand plusieurs sont prêtes. */
 export const STEPS: Step[] = [
-  // Les mécaniques de l'izakaya passent devant : on les explique quand elles arrivent.
-  {
-    id: 'maree', title: 'Marée de bouillon',
-    line: 'La cuisine déborde. Littéralement. J’ai connu ça un samedi.',
-    todo: 'La marée pousse tout le monde. Un coup à « charge » ou « Coup de feu » permet de la surfer ; après elle, un coup lourd écrase.',
-    when: (c) => c.met.maree,
-  },
-  {
-    id: 'carapace', title: 'Carapaces',
-    line: 'Celui-là a gardé son emballage. On va l’ouvrir sans les doigts.',
-    todo: 'Les segments gris encaissent : seuls les coups « lourds » retirent des crans. « Service ! » et « Flambé » aussi.',
-    when: (c) => c.met.carapace,
-  },
-  {
-    id: 'encre', title: 'Encre',
-    line: 'De l’encre dans les yeux. Je cuisine au toucher depuis des années, mais quand même.',
-    todo: 'Aveuglé, des coups ratent. « Pause café », le torchon ou la marée nettoient ; les « balayages » ne ratent jamais.',
-    when: (c) => c.met.encre,
-  },
-  {
-    id: 'nouilles', title: 'Nouilles',
-    line: 'Ficelé comme un rôti. Pour une fois que c’est moi.',
-    todo: 'Chaque lien ralentit ; à trois, Gaspard n’avance plus. Un coup « rapide » en tranche un, « Flambé » les brûle tous.',
-    when: (c) => c.met.nouilles,
-  },
   {
     id: 'bienvenue', title: 'Le service',
     line: 'Je frappe tout seul. Toi, tu gères le reste. C’est à peu près l’inverse d’un vrai restaurant.',

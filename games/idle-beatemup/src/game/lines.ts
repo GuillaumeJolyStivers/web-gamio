@@ -28,9 +28,9 @@ export const TONE_IDS = Object.keys(TONES) as Tone[];
 
 export const LINES: Record<Tone, ToneLines> = {
   las: {
-    bossStart: ['Bon. Un gros. On va faire ça proprement. Ou pas.', 'Toi, tu finis en purée.', 'Il a l’air frais. Ça ne va pas durer.'],
+    bossStart: ['Bon. Un gros. On va faire ça proprement. Ou pas.', 'Toi, tu finis en purée.', "Évidemment qu'il a des chevalières."],
     failure: [
-      'Bon. Je note : le dîner, ça mord.',
+      'Bon. Je note : la carotte, ça mord.',
       'Je recule. Stratégiquement. Avec dignité. Presque.',
       "Personne n'a rien vu. On recommence.",
       "Pas mon jour. Pas ma semaine. Pas ma carrière, peut-être.",
