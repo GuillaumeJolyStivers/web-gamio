@@ -11,6 +11,7 @@
 .tt-points small { opacity: 0.75; }
 .tt-search { flex: 1 1 70px; min-width: 0; width: 70px; padding: 0 8px; }
 .tt-btn { padding: 0 8px; font-weight: 800; white-space: nowrap; }
+.tt-acts .tt-btn, .wardrobe .tt .tt-acts .tt-btn { min-height: 38px; border: 1px solid rgba(244, 236, 220, 0.35); border-radius: 6px; background: rgba(244, 236, 220, 0.08); }
 .tt [aria-disabled='true'] { opacity: 0.5; cursor: default; }
 .tt-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
 .tt-tab { min-height: 30px; border: 0; border-bottom: 4px solid var(--bc); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--bc) 22%, transparent); display: flex; justify-content: center; gap: 6px; align-items: center; min-width: 0; }

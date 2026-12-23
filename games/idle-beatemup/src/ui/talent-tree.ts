@@ -244,9 +244,9 @@ export class TalentTree {
 
   private nextPoint(): string {
     const p = this.data.points;
-    if (p.next) return `prochain : maîtrise ${p.levels}/${p.next}`;
-    if (p.todo.length) return `prochain : ${p.todo[0].label.toLowerCase()}`;
-    return 'prochain : un caïd d’une nouvelle version';
+    if (p.next) return `prochain point : maîtrise ${p.levels}/${p.next}`;
+    if (p.todo.length) return `prochain point : ${p.todo[0].label.toLowerCase()}`;
+    return 'prochain point : un caïd d’une nouvelle version';
   }
 
   private paintSheet(): void {
@@ -388,7 +388,7 @@ export class TalentTree {
       // Retoucher la case choisie l'apprend.
       const id = d.ttId as AnyTalentId;
       if (id === this.selected && this.panel === 'card') this.learn();
-      else this.select(id);
+      else this.select(id, true);
     } else if (d.ttBranch !== undefined) this.showBranch(Number(d.ttBranch));
     else if (d.ttAdvise !== undefined) {
       const branch = Number(d.ttAdvise);

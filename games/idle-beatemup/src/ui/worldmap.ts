@@ -62,13 +62,14 @@ function keyOf(el: HTMLElement | null): string | undefined {
 /** Ce que la Grande Tournée remet à zéro, et ce qu'elle laisse. */
 function losses(save: SaveData, perk: PerkId | null): { lost: string[]; kept: string[] } {
   const has = (p: PerkId) => perk === p || save.perks.includes(p);
-  const lost = ['Les pièces et toutes les améliorations', 'Les stages : retour au stage 1-1, deux cuisines à libérer', 'Les versions des restaurants (V2, V3…) : tout repart en V1', 'Les étoiles et la Carte du chef', 'Les ingrédients du garde-manger'];
+  const iris = save.heroes.iris.met;
+  const lost = [iris ? 'Les pièces et les améliorations des deux héros' : 'Les pièces et toutes les améliorations', 'Les stages : retour au stage 1-1, deux cuisines à libérer', 'Les versions des restaurants (V2, V3…) : tout repart en V1', 'Les étoiles et la Carte du chef', 'Les ingrédients du garde-manger'];
   const kept = ['Les apparences et les barres de vie', 'Les fiches-recettes et la maîtrise des coups', 'Le Vestiaire : talents, builds, attitudes', 'Le record, les KO et les fermetures'];
   (has('memoire') ? kept : lost).push('Les coups cuisinés, la chaîne et ses emplacements');
   if (has('casier')) {
-    kept.push('Le couteau porté, bridé au stage atteint');
+    kept.push(iris ? 'Le couteau de Gaspard et les pistolets d’Iris, bridés au stage atteint' : 'Le couteau porté, bridé au stage atteint');
     lost.push('Tout le reste de l’équipement (les looks restent)');
-  } else lost.push('Tout l’équipement (les looks restent)');
+  } else lost.push(iris ? 'Tout l’équipement, celui d’Iris compris (les looks restent)' : 'Tout l’équipement (les looks restent)');
   if (save.heroes.iris.met) {
     kept.push('Iris : ses apparences, ses sauces apprises et leur maîtrise, son carnet');
     lost.push('Iris elle-même, jusqu’au prochain Pot-au-feu Suprême');

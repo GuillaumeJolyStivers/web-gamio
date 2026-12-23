@@ -251,22 +251,23 @@ export function removeTalent<T extends AnyTalentId>(id: AnyTalentId, taken: read
 }
 
 /**
- * Répartition conseillée : la branche choisie d'abord, dans un ordre qui va vite aux talents
- * majeurs, puis ses voisines. Les rangs sont pris un à un.
+ * Répartition conseillée : d'abord la colonne vertébrale (les talents d'origine, les plus
+ * solides) de la branche choisie puis de ses voisines, ensuite tout le reste de la branche
+ * choisie, puis des autres. Les rangs sont pris un à un.
  */
+const SPINE: [string, number][] = [['s1', 1], ['s2', 1], ['s3', 1], ['s4', 1], ['s5', 1], ['s6', 1]];
 const ADVICE: [string, number][] = [
-  ['s1', 1], ['a', 2], ['s2', 1], ['b', 2], ['d', 1], ['s3', 1], ['e', 1], ['a', 4], ['s4', 1], ['M2', 1], ['b', 4], ['s5', 1], ['k', 1], ['s6', 1],
-  ['a', 5], ['b', 5], ['g', 1], ['h', 1], ['l', 1], ['i', 3], ['j', 3], ['C', 1], ['z', 5], ['c', 4], ['S', 1], ['f', 4], ['m', 3], ['n', 3],
-  ['D', 1], ['M3', 1], ['S', 1],
+  ['a', 2], ['b', 2], ['d', 1], ['e', 1], ['a', 4], ['M2', 1], ['b', 4], ['k', 1], ['a', 5], ['b', 5], ['g', 1], ['h', 1], ['l', 1],
+  ['i', 3], ['j', 3], ['C', 1], ['z', 5], ['c', 4], ['S', 1], ['f', 4], ['m', 3], ['n', 3], ['D', 1], ['M3', 1], ['S', 1],
 ];
 export function suggestTalents(hero: HeroId, branch: number, budget: number): AnyTalentId[] {
   const trees = TALENT_TREES[hero];
   const order = [branch, ...trees.map((_, i) => i).filter((i) => i !== branch).sort((a, b) => Math.abs(a - branch) - Math.abs(b - branch))];
+  const steps = [...order.map((i) => [i, SPINE] as const), ...order.map((i) => [i, ADVICE] as const)];
   let out: AnyTalentId[] = [];
-  for (const bi of order) {
-    const list = trees[bi].talents;
-    for (const [slot, target] of ADVICE) {
-      const id = list[SLOT_NAMES.indexOf(slot)].id;
+  for (const [bi, list] of steps) {
+    for (const [slot, target] of list) {
+      const id = trees[bi].talents[SLOT_NAMES.indexOf(slot)].id;
       for (let r = out.filter((x) => x === id).length; r < target; r++) {
         const next = validTalents<AnyTalentId>([...out, id], budget, hero);
         if (next.length <= out.length) break;

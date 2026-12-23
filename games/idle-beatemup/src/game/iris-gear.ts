@@ -105,17 +105,24 @@ export function overflowItem(s: SaveData): Item | null {
 /** Glouton par emplacement : garde ce qui augmente la puissance du porteur. */
 export function equipBest(s: SaveData, hero: HeroPick): void {
   const eq = equippedOf(s, hero);
-  for (const sl of slotsOf(hero)) {
-    let best = eq[sl];
-    let bestP = gearPower(s, hero, eq);
-    for (const it of s.items.filter((i) => i.slot === sl)) {
-      const p = gearPower(s, hero, { ...eq, [sl]: it.id });
-      if (p > bestP * 1.0001) {
-        bestP = p;
-        best = it.id;
+  // Les emplacements jouent l'un sur l'autre : on repasse tant qu'un choix change.
+  for (let pass = 0, changed = true; changed && pass < 4; pass++) {
+    changed = false;
+    for (const sl of slotsOf(hero)) {
+      let best = eq[sl];
+      let bestP = gearPower(s, hero, eq);
+      for (const it of s.items.filter((i) => i.slot === sl)) {
+        const p = gearPower(s, hero, { ...eq, [sl]: it.id });
+        if (p > bestP * 1.0001) {
+          bestP = p;
+          best = it.id;
+        }
+      }
+      if (best !== undefined && best !== eq[sl]) {
+        eq[sl] = best;
+        changed = true;
       }
     }
-    if (best !== undefined) eq[sl] = best;
   }
 }
 
