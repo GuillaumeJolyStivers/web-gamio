@@ -1127,3 +1127,7 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   /* La barre du caïd se loge sous les boutons, entre le ticket et les pièces. */
   .bossbar { top: 56px; left: min(300px, 38vw); right: 104px; width: auto; max-width: none; transform: none; margin: 0; }
 }
+
+.ibulk { margin: 8px 0; padding: 8px 10px; border: 2px solid var(--tomato); border-radius: 4px; background: rgba(0, 0, 0, 0.35); font-size: 13px; }
+.ibulk p { margin: 0 0 8px; }
+.ibtn:disabled { opacity: 0.45; cursor: default; }

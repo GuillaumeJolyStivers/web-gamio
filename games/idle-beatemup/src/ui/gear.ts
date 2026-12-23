@@ -18,6 +18,9 @@ export interface GearHooks {
   equip: (id: number) => void;
   sell: (id: number) => void;
   sellCommons: () => void;
+  /** Objets du sac moins performants que celui porté, hors objets retenus par un build. */
+  worse: () => Item[];
+  sellMany: (ids: number[]) => void;
   equipBest: () => void;
   /** Objets retenus par un build (id → noms) : protégés des ventes groupées. */
   locked: () => Map<number, string[]>;
@@ -45,6 +48,8 @@ export class GearPanel {
   private sig = '';
   /** Objet de build dont la vente attend confirmation. */
   private armed: number | null = null;
+  /** Vente des moins bons : liste montrée, en attente de confirmation. */
+  private bulk: Item[] | null = null;
 
   constructor(
     private root: HTMLElement,
@@ -56,7 +61,7 @@ export class GearPanel {
   refresh(force = false): void {
     const items = this.hooks.items();
     const eq = this.hooks.equipped();
-    const sig = JSON.stringify([items.map((i) => [i.id, i.isNew]), eq, this.selected, this.armed, [...this.hooks.locked()], this.hooks.cap()]);
+    const sig = JSON.stringify([items.map((i) => [i.id, i.isNew]), eq, this.selected, this.armed, this.bulk?.map((i) => i.id), this.hooks.worse().map((i) => i.id), [...this.hooks.locked()], this.hooks.cap()]);
     if (!force && sig === this.sig) return;
     this.sig = sig;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
@@ -130,12 +135,33 @@ export class GearPanel {
     out.push(
       `<p class="cp-title">Inventaire <small>${bag.length} / ${INVENTORY_SIZE}</small></p>` +
         '<div class="iact top"><button type="button" class="ibtn" data-best="1" data-key="best">Équiper le meilleur</button>' +
-        '<button type="button" class="ibtn" data-commons="1" data-key="commons">Vendre les communs</button></div>',
+        '<button type="button" class="ibtn" data-commons="1" data-key="commons">Vendre les communs</button>' +
+        this.worseButton() + '</div>',
+      this.worseConfirm(),
     );
     out.push('<div class="bag">');
     out.push(bag.length ? bag.map((it) => this.row(it, false)).join('') : '<p class="cp-hint">Vide. Les caïds lâchent toujours quelque chose ; les autres, parfois.</p>');
     out.push('</div>');
     return out.join('');
+  }
+
+  private worseButton(): string {
+    const n = this.hooks.worse().length;
+    return `<button type="button" class="ibtn" data-worse="1" data-key="worse"${n ? '' : ' disabled'} title="Tout ce qui est moins performant que l’objet porté, sauf les objets de tes builds">Vendre les moins bons${n ? ` (${n})` : ''}</button>`;
+  }
+
+  /** Ce qui va partir, raretés comprises, avant d'accepter. */
+  private worseConfirm(): string {
+    const list = this.bulk;
+    if (!list) return '';
+    const gain = list.reduce((t, i) => t + this.hooks.price(i), 0);
+    const kinds = RARITY.map((r, i) => ({ r, n: list.filter((x) => x.rarity === i).length })).filter((x) => x.n);
+    const what = kinds.reverse().map(({ r, n }) => `<b style="color:${r.color}">${n} ${r.name.toLowerCase()}${n > 1 ? 's' : ''}</b>`).join(', ');
+    return (
+      `<div class="ibulk" role="alertdialog" aria-label="Vendre les moins bons"><p>Vendre ${list.length} objet${list.length > 1 ? 's' : ''} : ${what}.</p>` +
+      `<div class="iact"><button type="button" class="ibtn primary" data-worseok="1" data-key="worseok">Vendre <i class="coin"></i>${fmt(gain)}</button>` +
+      '<button type="button" class="ibtn" data-worseno="1" data-key="worseno">Garder</button></div></div>'
+    );
   }
 
   private onClick(e: MouseEvent): void {
@@ -161,6 +187,16 @@ export class GearPanel {
       this.hooks.equipBest();
     } else if (t.dataset.commons) {
       this.hooks.sellCommons();
+      this.bulk = null;
+    } else if (t.dataset.worse) {
+      const list = this.hooks.worse();
+      this.bulk = this.bulk || !list.length ? null : list;
+    } else if (t.dataset.worseok) {
+      if (this.bulk) this.hooks.sellMany(this.bulk.map((i) => i.id));
+      this.bulk = null;
+      this.selected = null;
+    } else if (t.dataset.worseno) {
+      this.bulk = null;
     }
     this.refresh(true);
   }

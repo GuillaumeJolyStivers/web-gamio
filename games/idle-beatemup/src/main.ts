@@ -165,6 +165,13 @@ function gearDelta(it: Item): number {
   return powerWith({ ...save.equipped, [it.slot]: it.id }) / powerWith(save.equipped) - 1;
 }
 
+/** Objets du sac qui feraient baisser la puissance, hors objets portés et de build. */
+function worseItems(): Item[] {
+  const worn = new Set(Object.values(save.equipped));
+  const keep = lockedItems(save);
+  return save.items.map(capped).filter((i) => !worn.has(i.id) && !keep.has(i.id) && gearDelta(i) < -0.0001);
+}
+
 // Après une Tournée, un vieil objet ne se revend pas plus cher que le stage atteint.
 const itemPrice = (it: Item) => sellValue(save.grands ? { ...it, ilvl: cappedLevel(it.ilvl, save.runBest) } : it, (st) => coinsFor('sbire', st, save.levels));
 
@@ -303,6 +310,14 @@ const gearHooks: GearHooks = {
     // Les objets d'un build ne partent jamais en lot.
     const keep = lockedItems(save);
     for (const it of [...save.items]) if (it.rarity === 0 && !keep.has(it.id)) sellItem(it.id);
+    audio.blip(0.9);
+    persist();
+  },
+  worse: worseItems,
+  sellMany: (ids) => {
+    // La liste montrée a pu changer entre-temps (objet équipé, build enregistré).
+    const ok = new Set(worseItems().map((i) => i.id));
+    for (const id of ids) if (ok.has(id)) sellItem(id);
     audio.blip(0.9);
     persist();
   },
