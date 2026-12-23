@@ -22,6 +22,7 @@ const TARGETS: Record<StepId, string> = {
   encre: '.heropanel',
   nouilles: '.heropanel',
   tournee: '#starsBtn',
+  version: '#mapBtn',
 };
 
 export class GuideCard {

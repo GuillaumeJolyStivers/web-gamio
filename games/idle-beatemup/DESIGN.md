@@ -123,9 +123,8 @@ d'un boss.
 ## Contenu de la région 1 (étape 8)
 
 - **13 stages par cycle** : les 12 familles d'ENNEMIS.md (stages « 1-1 » à « 3-4 »), puis
-  « La Passe » (ennemis de toutes les familles et le Pot-au-feu Suprême). Au-delà, la
-  région boucle (« 1-1 ·2 », « 1-1 ·3 »…) avec la difficulté qui continue de monter, en
-  attendant la région 2.
+  « La Passe » (ennemis de toutes les familles et le Pot-au-feu Suprême). Ensuite vient
+  l'izakaya, puis les versions (« Versions des restaurants »).
 - **Fabrique d'ennemis** (`src/content/kit.ts`) : chaque ennemi est une fiche de données
   (forme du corps, couleurs, visage, accessoires de voyou : chapeau, casquette à
   l'envers, chaîne en or, béret, bandana…) ; le squelette dépend du rôle.
@@ -573,8 +572,8 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
   cloches « Bientôt ». Ouverte depuis le HUD, la Pause, le titre ou la touche T ; le combat
   continue dessous. Une région est **libérée** quand le boss de sa Passe fait partie des caïds
   vaincus depuis la dernière Tournée (`won`). « Aller jouer » : la région en cours se reprend
-  sur place ; une région libérée à son premier stage ; sinon au front (`runBest`) ou au premier
-  caïd pas encore vaincu. Le front ne bouge pas en voyageant.
+  sur place ; sinon à la première étape pas encore libérée de la version choisie (au début si
+  elle est finie). Le front ne bouge pas en voyageant.
 - **Passage** : scène courte et sautable après le Pot-au-feu (départ pour l'izakaya), version
   festive quand les deux cuisines sont libres. Elle s'efface seule (12 s), puis la carte (9 s).
 - **Prestige normal** inchangé. « Départ rapide » ne saute jamais un bistrot pas encore
@@ -602,8 +601,7 @@ Le petit panneau en jeu ne garde que l'essentiel : Améliorer, et un accès au V
   avec le commis, 0,6 h avec commis et habilleur ; bloqué au stage 3 sans eux).
 - **Sauvegarde v5** : `won`, `grands`, `perks` (toques disponibles = `grands − perks`).
   Migration v1 à v4 : `won` = caïds du bistrot déduits du meilleur stage ; l'izakaya reste à
-  libérer ; le stage en cours est conservé. Au-delà du stage 26, les deux régions recommencent
-  en plus difficile.
+  libérer ; le stage en cours est conservé.
 
 ### Iris « Ravigote », la saucière (V3)
 
@@ -662,10 +660,9 @@ rééquilibrage, puisque deux héros frappent en même temps.
 
 ### V2 : l'izakaya branchée (stages et mécaniques)
 
-- **Régions** (`game/waves.ts`) : 13 stages chacune. 1 à 13 le bistrot, 14 à 26 l'izakaya.
-  Ensuite on refait le tour des deux régions (27 à 52, libellés « ·2 »), en plus difficile :
-  PV et dégâts continuent simplement de monter avec le stage. Une ancienne partie au-delà du
-  stage 13 garde son numéro de stage et continue à l'izakaya.
+- **Régions** (`game/waves.ts`) : 13 stages chacune, aux niveaux 1 à 13 (bistrot) et 14 à 26
+  (izakaya) en V1. Au-delà, chaque restaurant se rejoue en versions (voir « Versions des
+  restaurants »).
 - **Mécaniques** (`game/mecaniques.ts`, fiche dans ENNEMIS.md) : marée, carapaces, encre,
   nouilles ; caïds à phases `shell`, `ink`, `tangle`, `tide` ; condition « la marée arrive »
   (avec un coup à charge, Gaspard attend la vague pour la surfer).
@@ -691,6 +688,54 @@ rééquilibrage, puisque deux héros frappent en même temps.
 - **Tour 2** : reprise adoucie (PV et dégâts ×0,75 au stage 27, puis ×1,33 et ×1,25 par stage),
   plus le renfort ci-dessus. Une carte de Gaspard signale une fois que c'est le bon moment pour
   fermer ou partir en Tournée.
+
+### Versions des restaurants (V2, V3…)
+
+Demande de l'utilisateur : refaire les restaurants avec une difficulté en plus, depuis la
+carte, pour des bonus et de l'argent en proportion. Ce n'est pas un reset.
+
+- **Chaque restaurant a ses versions, indépendantes.** Finir une version ouvre la suivante de
+  ce restaurant ; finir le bistrot V1 ouvre aussi l'izakaya V1. On peut rejouer une version
+  finie. La **Fermeture** garde les versions ; la **Grande Tournée** les efface (comme la
+  libération des régions) et le dit dans « Tu perds ».
+- **Stage et niveau** (`game/versions.ts`). Le *stage* est un lieu (restaurant, version,
+  étape : bistrot V2 1-1 = 1001, izakaya V3 Passe = 2026). Le *niveau* mesure la difficulté et
+  la récompense : PV, dégâts, pièces, niveau des objets, record et étoiles. Une version vaut
+  13 niveaux : bistrot V2 = niveaux 14-26 (comme l'izakaya V1), bistrot V3 et izakaya V2 =
+  27-39. À l'écran : `1-1 · V2`, `Izakaya 3-4 · V3` ; un record s'écrit « niveau N ».
+- **Bonus de version**, en plus du niveau : ingrédients ×(1 + 0,5 par version après la V1),
+  chance d'objet ×(1 + 0,25 par version après la V1).
+- **Avancée automatique** : après la Passe d'une V1, le restaurant suivant s'il n'est pas
+  libéré, sinon la version suivante. Un repli ne sort jamais du restaurant ni de la version ;
+  à la première étape, on farme sur place.
+- **Choisir son étape** : sur la carte, toute étape libérée (et la première qui reste) se
+  choisit. Une étape libérée se farme (« ⟳ Farmer » : vagues 1 à 9 en boucle, sans caïd) ;
+  « ▶ Avancer » repart vers les suivantes. Le rythme hors ligne est ramené au niveau de
+  l'étape choisie puis remesuré.
+- **Pas d'étoiles gratuites** : voyager ne fait monter ni `runBest` ni le record, seul un
+  stage battu compte.
+- **Sauvegarde** : champ `cleared[région][version - 1]` (0 à 13). Sans ce champ (ancienne
+  partie, quel que soit son numéro), l'ancien stage devient un lieu de même niveau et les
+  versions de niveau inférieur sont ouvertes. Une partie d'avant la V2, jamais passée à
+  l'izakaya, reste au bistrot. `cleared[région][0] = 13` et le boss de la région dans `won`
+  vont toujours ensemble : en cas de désaccord, la progression la plus avancée l'emporte.
+- **Équilibrage** : le bistrot V2 et au-delà n'offre aucune fiche au sabre, son renfort de PV
+  est donc à part (`sabreMul(niveau, 0)` : ×1 jusqu'au niveau 14, ×0,95 au 22, ×0,75 au 26,
+  ×0,9 à partir du 27). L'izakaya est inchangé.
+- **Simulation** (vrai code de combat sans rendu, joueur automatique, trois graines par profil,
+  sans Fermeture ; un joueur humain sera un peu plus lent), depuis la fin du bistrot V1 :
+
+| Parcours de 13 stages | Joueur actif | Joueur moyen |
+|---|---|---|
+| Bistrot V2 (niveaux 14-26) | 38 à 55 min | 39 à 62 min |
+| Izakaya V1 (niveaux 14-26) | 43 à 50 min | 48 à 66 min |
+| Bistrot V3 après l'izakaya V1 (27-39) | 1 h 40 à 1 h 45 | 1 h 05 à 2 h |
+| Izakaya V2 (27-39) | 1 h 20 à 3 h 05 | 2 h 30 à 7 h |
+| Bistrot V3 sans aucun coup au sabre | 3 h à 4 h 25 | 1 h 30 à 5 h 30 |
+
+  Les caïds de la Passe du bistrot V2 tombent en 1 à 2 min. La Passe V3 reste le point le plus
+  dur (1 à 5 min, parfois après plusieurs échecs ; en joueur moyen, une partie sur trois
+  s'arrête devant elle) : la Fermeture y aide.
 
 ## Après la V1
 

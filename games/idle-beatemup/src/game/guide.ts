@@ -9,7 +9,9 @@ export type StepId =
   // Région 2 : à la première rencontre de chaque mécanique.
   | 'maree' | 'carapace' | 'encre' | 'nouilles'
   // Une fois l'izakaya bouclé : le bon moment pour fermer ou partir en Tournée.
-  | 'tournee';
+  | 'tournee'
+  // La V2 du bistrot vient de s'ouvrir sur la carte.
+  | 'version';
 
 export interface GuideState {
   /** Présentations déjà faites : l'élément correspondant est affiché. */
@@ -33,6 +35,10 @@ export interface GuideContext {
   stars: number;
   prestiges: number;
   ruleSlots: number;
+  /** La V2 du bistrot est ouverte et pas encore entamée. */
+  freshVersion: boolean;
+  /** Les deux cuisines sont libérées (dans le monde en cours). */
+  worldFreed: boolean;
   /** Mécaniques de la région 2 déjà rencontrées en combat. */
   met: { maree: boolean; carapace: boolean; encre: boolean; nouilles: boolean };
 }
@@ -79,10 +85,16 @@ export const STEPS: Step[] = [
     when: (c) => c.met.nouilles,
   },
   {
+    id: 'version', title: 'Le bistrot, V2', always: true,
+    line: 'La carte propose une V2. Même cuisine, clients plus durs, pourboires plus gros. Appelons ça une promotion.',
+    todo: '« Carte » (T) : un restaurant libéré se rejoue en V2, V3… Plus dur, plus de pièces, d’objets et d’ingrédients. Rien n’est remis à zéro.',
+    when: (c) => c.freshVersion,
+  },
+  {
     id: 'tournee', title: 'Le bon moment', always: true,
     line: 'Deux cuisines libérées. C’est le moment idéal pour fermer, ou partir en tournée. Ou dormir, mais on m’a refusé.',
     todo: '« Fermer » (★) donne des étoiles ; la Grande Tournée part de la « Carte ». Rien ne presse : le service continue.',
-    when: (c) => c.runBest > 26,
+    when: (c) => c.worldFreed,
   },
   {
     id: 'bienvenue', title: 'Le service',
@@ -147,7 +159,7 @@ export const STEPS: Step[] = [
   {
     id: 'etoiles', title: 'Carte du chef', needs: ['bienvenue'],
     line: 'Un jour, on fermera pour rouvrir mieux. Le plan est nul, mais c’est le mien.',
-    todo: 'La « Carte du chef » (★) : à partir du stage 3-2, fermer le restaurant rapporte des étoiles permanentes.',
+    todo: 'La « Carte du chef » (★) : à partir du niveau 10, fermer le restaurant rapporte des étoiles permanentes.',
     when: (c) => c.runBest >= 8 || c.stars > 0 || c.prestiges > 0,
   },
   {

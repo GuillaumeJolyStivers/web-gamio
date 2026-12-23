@@ -31,9 +31,12 @@ import { GearPanel, type GearHooks } from './ui/gear';
 import { StarTree } from './ui/stars';
 import { LINES, pick } from './game/lines';
 import {
-  NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, regionBoss, regionCaids, regionStatus, restartStage, ruleSlotsOf, starsFor, travelStage, hasteOf,
+  NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, regionBoss, regionCaids, regionStatus, restartStage, ruleSlotsOf, starsFor, hasteOf,
   worldFreed, type PerkId,
 } from './game/prestige';
+import {
+  MAX_VERSION, STEPS, clearStage, clearedIn, entryStage, isVersionDone, levelOf, nextStage, openVersion, placeOf, stageAt, versionLoot,
+} from './game/versions';
 import { RegionScene, WorldMap, type SceneKind } from './ui/worldmap';
 import type { Rule } from './game/rules';
 import { INVENTORY_SIZE, RARITY, SLOTS, makeItem, rollDrop, sellValue, capItem, cappedLevel, type GearSlot, type Item } from './game/gear';
@@ -42,7 +45,7 @@ import { ING_COLOR, ING_NAME, ING_TYPES, emptyLarder, rollIngredients } from './
 import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
 import { cook, freeLesson, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
 import {
-  OFFLINE_CAP_S, OFFLINE_EFFICIENCY, UPGRADES, affordable, coinMul, coinsFor, emptyLevels, fmt, type UpgradeId,
+  COIN_GROWTH, OFFLINE_CAP_S, OFFLINE_EFFICIENCY, UPGRADES, affordable, coinMul, coinsFor, emptyLevels, fmt, type UpgradeId,
 } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe' | 'map' | 'scene';
@@ -110,8 +113,22 @@ const hud = {
 };
 
 const save = loadSave();
-// Debug : ?stage=3 démarre au stage 3.
-if (params.has('stage')) save.stage = Math.max(1, Number(params.get('stage')) || 1);
+// Debug : ?stage=3 démarre au stage 3 ; ?stage=1001 au bistrot V2 (game/versions.ts).
+if (params.has('stage')) {
+  save.stage = Math.max(1, Math.floor(Number(params.get('stage')) || 1));
+  // Les versions qui précèdent sont notées libérées, pour que la carte reste cohérente.
+  const p = placeOf(save.stage);
+  if (p.region < REGIONS.length && p.version <= MAX_VERSION) {
+    if (p.region > 0 || p.version > 1) {
+      save.cleared[0] = [13, ...(save.cleared[0] ?? []).slice(1)];
+      if (!save.won.includes(regionBoss(0))) save.won.push(regionBoss(0));
+    }
+    const row = (save.cleared[p.region] ??= []);
+    for (let v = 0; v < p.version - 1; v++) row[v] = 13;
+    if (p.version > 1 && !save.won.includes(regionBoss(p.region))) save.won.push(regionBoss(p.region));
+    save.runBest = Math.max(save.runBest, levelOf(save.stage));
+  }
+}
 // Debug : ?pieces=5000 crédite des pièces ; ?absence=3600 simule une absence (s).
 if (params.has('pieces')) save.coins += Number(params.get('pieces')) || 0;
 if (params.has('absence')) {
@@ -120,7 +137,7 @@ if (params.has('absence')) {
   if (save.killRate <= 0) save.killRate = 0.5;
 }
 // --- Équipement : stats finales et apparence ---
-/** L'objet tel qu'il compte : bonus bridés au stage atteint après une Grande Tournée. */
+/** L'objet tel qu'il compte : bonus bridés au niveau atteint après une Grande Tournée. */
 function capped(it: Item): Item {
   return save.grands ? capItem(it, save.runBest) : it;
 }
@@ -172,7 +189,7 @@ function worseItems(): Item[] {
   return save.items.map(capped).filter((i) => !worn.has(i.id) && !keep.has(i.id) && gearDelta(i) < -0.0001);
 }
 
-// Après une Tournée, un vieil objet ne se revend pas plus cher que le stage atteint.
+// Après une Tournée, un vieil objet ne se revend pas plus cher que le niveau atteint.
 const itemPrice = (it: Item) => sellValue(save.grands ? { ...it, ilvl: cappedLevel(it.ilvl, save.runBest) } : it, (st) => coinsFor('sbire', st, save.levels));
 
 function sellItem(id: number): void {
@@ -184,7 +201,7 @@ function sellItem(id: number): void {
   updateCoins();
 }
 
-// Debug : ?etoiles=30 crédite des étoiles ; ?runbest=20 simule le stage atteint.
+// Debug : ?etoiles=30 crédite des étoiles ; ?runbest=20 simule le niveau atteint.
 if (params.has('etoiles')) save.stars += Number(params.get('etoiles')) || 0;
 if (params.has('runbest')) save.runBest = Number(params.get('runbest')) || 1;
 // Debug : ?butin donne des objets de chaque rareté.
@@ -420,11 +437,25 @@ function trackRates(dt: number): void {
   if (rateTime < 10) return;
   const c = rateCoins / rateTime;
   const k = rateKills / rateTime;
-  save.coinRate = save.coinRate > 0 ? save.coinRate * 0.7 + c * 0.3 : c;
-  save.killRate = save.killRate > 0 ? save.killRate * 0.7 + k * 0.3 : k;
+  save.coinRate = save.coinRate > 0 && !freshRates ? save.coinRate * 0.7 + c * 0.3 : c;
+  save.killRate = save.killRate > 0 && !freshRates ? save.killRate * 0.7 + k * 0.3 : k;
+  freshRates = false;
   rateCoins = 0;
   rateKills = 0;
   rateTime = 0;
+}
+
+/** Le joueur a changé d'étape par la carte : la prochaine mesure remplace l'ancienne. */
+let freshRates = false;
+/**
+ * Voyage par la carte : les gains hors ligne suivent l'étape choisie. En descendant, le
+ * rythme est ramené tout de suite au niveau visé (les pièces suivent `COIN_GROWTH`), sans
+ * attendre la première mesure.
+ */
+function rebaseRates(from: number, to: number): void {
+  if (to < from) save.coinRate *= COIN_GROWTH ** (to - from);
+  rateCoins = rateKills = rateTime = 0;
+  freshRates = true;
 }
 
 let toastTimer = 0;
@@ -467,9 +498,17 @@ enc.events = {
   onStageClear: (st) => {
     toast(`Stage ${stageLabel(st)} libéré !`);
     audio.stageClear();
-    save.bestStage = Math.max(save.bestStage, st);
-    save.stage = st + 1;
-    save.runBest = Math.max(save.runBest, st + 1);
+    const level = levelOf(st);
+    save.bestStage = Math.max(save.bestStage, level);
+    save.runBest = Math.max(save.runBest, level + 1);
+    const { region, version } = placeOf(st);
+    if (clearStage(save.cleared, st)) {
+      // Une version finie en ouvre une nouvelle : pastille sur la carte.
+      if (version < MAX_VERSION) newVersion = true;
+      // La V1 a ses propres scènes (bistrot, puis les deux cuisines).
+      if (version >= 2) pendingScene = { kind: 'version', arg: { region, version }, wait: 3.5 };
+    }
+    save.stage = nextStage(st, save.cleared, REGIONS.length);
     refreshStats();
     syncStarsChip();
     persist();
@@ -486,10 +525,12 @@ enc.events = {
     persist();
   },
   onKill: (def, st) => {
+    const level = levelOf(st);
+    const loot = versionLoot(placeOf(st).version);
     if (def.role === 'caid' && (CAIDS_REGION1.includes(def.id) || CAIDS_REGION2.includes(def.id)) && !save.caids.includes(def.id)) save.caids.push(def.id);
     if (def.role === 'caid') winCaid(def.id);
-    const gain = coinsFor(def.role, st, save.levels) * gearCoinMul;
-    const drop = rollDrop(def.role, st, save.nextItemId, effects(save.tree).itemChance);
+    const gain = coinsFor(def.role, level, save.levels) * gearCoinMul;
+    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance);
     if (drop) {
       save.nextItemId++;
       gainItem(drop);
@@ -500,7 +541,7 @@ enc.events = {
     rateCoins += gain;
     rateKills++;
     // Ingrédients lâchés, par type (recettes-coups), et fiches-recettes.
-    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul).forEach(([t, got], i) => {
+    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul * loot.ingredients).forEach(([t, got], i) => {
       save.ingredients[t] += got;
       fx.number(enc.lastKillPos.add(new Vector3(0, 0.8 + i * 0.35, 0)), `+${got} ${ING_NAME[t]}`, 'loot', ING_COLOR[t]);
     });
@@ -535,8 +576,11 @@ hud.advance.addEventListener('click', () => {
   persist();
 });
 
+// Même règle quand le combat enchaîne et quand la sauvegarde avance.
+enc.nextStage = (done) => nextStage(done, save.cleared, REGIONS.length);
+
+/** Lance (ou relance) le stage en cours. Ne fait jamais monter `runBest` : seul un stage battu compte. */
 function startRun(): void {
-  save.runBest = Math.max(save.runBest, save.stage);
   syncStarsChip();
   audio.setRegion(regionOf(save.stage).index);
   enc.startStage(save.stage);
@@ -569,7 +613,7 @@ const abilities = new Abilities({
   enc,
   audio,
   scene,
-  reached: () => Math.max(save.bestStage + 1, enc.stage),
+  reached: () => Math.max(save.bestStage + 1, levelOf(enc.stage)),
   banner: (text) => fx.combo(`${text} !`),
   notify: (text) => toast(text),
 });
@@ -623,6 +667,8 @@ function guideContext(): GuideContext {
     stars: save.stars,
     prestiges: save.prestiges,
     ruleSlots: ruleSlotsOf(save.tree, save.perks),
+    freshVersion: isVersionDone(save.cleared, 0, 1) && clearedIn(save.cleared, 0, 2) === 0,
+    worldFreed: worldFreed(save.won),
     met: enc.met,
   };
 }
@@ -726,7 +772,7 @@ function setState(next: State): void {
 function refreshRecord(): void {
   ui.record.textContent =
     save.bestStage > 0
-      ? `Record : stage ${save.bestStage}${save.prestiges ? ` · ${save.prestiges} réouverture(s)` : ''}${save.grands ? ` · ${save.grands} Tournée(s)` : ''} · En salle : stage ${stageLabel(save.stage)}`
+      ? `Record : niveau ${save.bestStage}${save.prestiges ? ` · ${save.prestiges} réouverture(s)` : ''}${save.grands ? ` · ${save.grands} Tournée(s)` : ''} · En salle : stage ${stageLabel(save.stage)}`
       : '';
   $('mapTitleBtn').hidden = save.bestStage <= 0;
 }
@@ -771,8 +817,8 @@ function renderStars(): void {
   ui.prestigeBtn.classList.toggle('off', gain <= 0);
   ui.prestigeInfo.innerHTML =
     gain > 0
-      ? `Meilleur stage de cette partie : <b>${stageLabel(save.runBest)}</b>. Tu repars du stage ${stageLabel(restart)} sans pièces ni améliorations. Tu gardes les coups, la chaîne, l'équipement, les ingrédients et la carte du chef.`
-      : `Atteins le stage ${stageLabel(PRESTIGE_MIN_STAGE)} pour gagner tes premières étoiles (actuel : ${stageLabel(save.runBest)}). Plus tu vas loin, plus tu en gagnes.`;
+      ? `Meilleur niveau de cette partie : <b>niveau ${save.runBest}</b>. Tu repars du stage ${stageLabel(restart)} sans pièces ni améliorations. Tu gardes les coups, la chaîne, l'équipement, les ingrédients, les versions des restaurants et la carte du chef.`
+      : `Atteins le niveau ${PRESTIGE_MIN_STAGE} pour gagner tes premières étoiles (actuel : niveau ${save.runBest}). Plus tu vas loin, plus tu en gagnes.`;
 }
 
 function doPrestige(): void {
@@ -784,7 +830,7 @@ function doPrestige(): void {
   save.coins = 0;
   save.levels = { affutage: 0, endurance: 0, cadence: 0, oeil: 0, recup: 0, pourboire: 0 };
   save.stage = restartStage(save.tree, save.won);
-  save.runBest = save.stage;
+  save.runBest = levelOf(save.stage);
   save.autoAdvance = true;
   refreshStats();
   enc.startStage(save.stage);
@@ -1205,7 +1251,9 @@ function update(realDt: number): void {
 
 // --- Carte du monde, passages de région et Grande Tournée ---
 /** Scène en attente (on laisse finir la mort du boss, ou fermer un menu). */
-let pendingScene: { kind: SceneKind; wait: number } | null = null;
+let pendingScene: { kind: SceneKind; arg?: { region: number; version: number }; wait: number } | null = null;
+/** Une version vient de s'ouvrir et la carte n'a pas été ouverte depuis. */
+let newVersion = false;
 /** D'où la carte a été ouverte. */
 let mapFrom: State = 'play';
 
@@ -1222,12 +1270,12 @@ function winCaid(id: string): void {
   persist();
 }
 
-/** Pastille : une région ouverte dont aucun caïd n'est encore tombé. */
+/** Pastille : une version qui vient de s'ouvrir, ou une région ouverte dont aucun caïd n'est encore tombé. */
 function syncMapBadge(): void {
   const fresh = REGIONS.some(
     (r) => r.index > 0 && regionStatus(save.won, save.runBest, r.index) === 'cours' && !regionCaids(r.index).some((c) => save.won.includes(c)),
   );
-  $('mapBadge').hidden = !(fresh && regionOf(save.stage).index === 0) && !worldFreed(save.won);
+  $('mapBadge').hidden = !newVersion && !(fresh && regionOf(save.stage).index === 0) && !worldFreed(save.won);
 }
 
 function openMap(auto = false): void {
@@ -1235,6 +1283,8 @@ function openMap(auto = false): void {
   mapFrom = state === 'scene' ? 'play' : state;
   setState('map');
   worldMap.open(auto);
+  newVersion = false;
+  syncMapBadge();
 }
 
 function closeMap(): void {
@@ -1244,25 +1294,37 @@ function closeMap(): void {
   if (mapFrom === 'pause') $('mapPauseBtn').focus({ preventScroll: true });
 }
 
-/** « Aller jouer » : on reprend dans la région choisie ; le front (`runBest`) ne bouge pas. */
-function travel(region: number): void {
-  if (regionStatus(save.won, save.runBest, region) === 'verrou') return;
-  // Déjà dans cette région : on reprend là où on en est, sans recommencer le stage.
-  const here = regionOf(mapFrom === 'title' ? save.stage : enc.stage).index === region;
-  const target = here ? save.stage : travelStage(save.won, save.runBest, region);
+/**
+ * « Aller jouer » : le restaurant et la version choisis, et au besoin une étape précise
+ * (1 à la dernière libérée, plus une). Une étape déjà libérée se farme : l'avance est coupée
+ * à la demande du joueur, « Avancer » la relance. Sans étape, on reprend où on en est, ou à la
+ * première étape pas encore libérée. Voyager ne fait monter ni le record ni `runBest`.
+ */
+function travel(region: number, version = 1, step?: number): void {
+  if (!Number.isInteger(version) || version < 1 || !REGIONS[region] || version > openVersion(save.cleared, region)) return;
+  const done = clearedIn(save.cleared, region, version);
+  if (step !== undefined && (!Number.isInteger(step) || step < 1 || step > Math.min(STEPS, done + 1))) return;
+  const current = mapFrom === 'title' ? save.stage : enc.stage;
+  const now = placeOf(current);
+  // Déjà là et sans étape demandée : on reprend, sans recommencer le stage.
+  const here = step === undefined && now.region === region && now.version === version;
+  const target = here ? save.stage : step === undefined ? entryStage(save.cleared, region, version) : stageAt(region, version, step);
   pendingScene = null;
   audio.blip(1.2);
   audio.startMusic();
   setState('play');
   if (here && mapFrom !== 'title') return;
+  if (!here) {
+    rebaseRates(levelOf(current), levelOf(target));
+    save.autoAdvance = step === undefined || step > done;
+  }
   save.stage = target;
-  save.autoAdvance = true;
   fx.clear();
   if (!gallery) startRun();
   syncAdvance();
   syncMapBadge();
   persist();
-  toast(`En route : stage ${stageLabel(target)}`);
+  toast(`En route : stage ${stageLabel(target)}${save.autoAdvance ? '' : ' · farm'}`);
 }
 
 /** Grande Tournée : tout repart, sauf ce que DESIGN.md promet de garder. */
@@ -1288,6 +1350,8 @@ function doGrandTour(perk: PerkId | null): void {
   save.items = save.items.filter((i) => i.id === knife);
   save.equipped = knife === undefined ? {} : { couteau: knife };
   save.won = [];
+  save.cleared = [];
+  newVersion = false;
   save.coins = 0;
   save.levels = emptyLevels();
   save.ingredients = emptyLarder();
@@ -1370,11 +1434,11 @@ function worldUpdate(dt: number): void {
   if (!pendingScene || state !== 'play' || gallery) return;
   pendingScene.wait -= dt;
   if (pendingScene.wait > 0) return;
-  const { kind } = pendingScene;
+  const { kind, arg } = pendingScene;
   pendingScene = null;
   audio.stageClear();
   setState('scene');
-  regionScene.show(kind);
+  regionScene.show(kind, arg);
 }
 
 $('mapBtn').addEventListener('click', () => {

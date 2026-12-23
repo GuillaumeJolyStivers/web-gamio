@@ -19,7 +19,7 @@ export interface Item {
   /** Index du modèle de base (nom, forme de lame). */
   base: number;
   rarity: number;
-  /** Niveau d'objet = stage où il est tombé. */
+  /** Niveau d'objet = niveau (game/versions.ts) du stage où il est tombé. */
   ilvl: number;
   affixes: Affix[];
   /** Couleur : bandana et tablier ; métal de la lame pour un couteau. */

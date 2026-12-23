@@ -27,6 +27,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
+import { levelOf, placeOf } from './versions';
 import { LINES, pick, type Tone } from './lines';
 import { armorReduction } from './gear';
 import { T, type TalentId } from './talents';
@@ -152,6 +153,8 @@ export class Combat {
   heroX = 0;
   heroZ = HERO_Z;
   stage = 1;
+  /** Stage qui suit un caïd vaincu (le jeu y branche `nextStage` de game/versions.ts). */
+  nextStage: (done: number) => number = (done) => done + 1;
   wave = 1;
   autoAdvance = true;
   /** Tours de farm restants avant la revanche automatique (0 : farm choisi par le joueur, ou avance). */
@@ -343,11 +346,13 @@ export class Combat {
 
   private makeEnemy(def: EnemyDef, x: number, z: number): Enemy {
     const view = new EnemyView(this.scene, def);
-    // Le caïd n'a pas le bonus de vague : sa difficulté vient du stage seul.
-    const maxHp = Math.round(def.hp * HP_UNIT * enemyHpMul(this.stage, def.role === 'caid' ? 1 : this.wave));
+    // Le caïd n'a pas le bonus de vague : sa difficulté vient du niveau seul.
+    const level = levelOf(this.stage);
+    const region = this.family.region;
+    const maxHp = Math.round(def.hp * HP_UNIT * enemyHpMul(level, def.role === 'caid' ? 1 : this.wave, region));
     return {
       id: this.nextId++, view, def, x, z, hp: maxHp, maxHp,
-      dmg: ROLE_DMG[def.role] * enemyDmgMul(this.stage),
+      dmg: ROLE_DMG[def.role] * enemyDmgMul(level, region),
       cd: 1 + Math.random(), kb: 0, phase: 1, special: null, specialCd: 0, spdMul: 1, dash: 0,
       burrow: 'none', burrowT: 0, sink: 0, stun: 0,
       shell: CARAPACES[def.id], shellMax: CARAPACES[def.id],
@@ -1264,7 +1269,7 @@ export class Combat {
       }
       this.notches = this.heavyCount = this.series = this.synCount = 0;
       this.bounced = false;
-      this.stage++;
+      this.stage = this.nextStage(done);
       this.family = familyOf(this.stage);
       this.wave = 1;
       this.heroHp = this.stats.maxHp;
@@ -1367,7 +1372,7 @@ export class Combat {
   private heroDamage(dmg: number, shake = 0.06, push = 0): void {
     if (this.ko > 0) return;
     const leather = !this.talents.has('cuir') ? 1 : 1 - (this.leather > 0 ? T.leatherReduc : T.leatherBase);
-    const reduc = Math.min(0.5, (this.stats.reduc ?? 0) + armorReduction(this.stats.armor ?? 0, this.stage));
+    const reduc = Math.min(0.5, (this.stats.reduc ?? 0) + armorReduction(this.stats.armor ?? 0, levelOf(this.stage)));
     const d = Math.max(1, Math.round(dmg * (1 - reduc) * leather));
     this.heroHp -= d;
     this.sfx?.hurt();
@@ -1402,7 +1407,8 @@ export class Combat {
 
   private recover(): void {
     const from = this.stage;
-    const back = Math.max(1, this.stage - 1);
+    // Le repli reste dans le restaurant et la version : à la première étape, on farme sur place.
+    const back = placeOf(this.stage).step > 1 ? this.stage - 1 : this.stage;
     this.events.onFailure?.(from, back);
     this.failures++;
     // Un farm choisi par le joueur reste un farm.

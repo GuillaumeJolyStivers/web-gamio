@@ -24,7 +24,7 @@ export interface GearHooks {
   equipBest: () => void;
   /** Objets retenus par un build (id → noms) : protégés des ventes groupées. */
   locked: () => Map<number, string[]>;
-  /** Stage atteint dans le service en cours (bride les statistiques). */
+  /** Niveau atteint dans le service en cours (bride les statistiques). */
   cap: () => number;
 }
 
@@ -82,7 +82,7 @@ export class GearPanel {
         const same = Math.abs(d) <= Math.abs(v) * 0.005;
         diff = same ? '<small class="eq-d">=</small>' : `<small class="${d > 0 ? 'up-d' : 'down-d'}">${d > 0 ? '▲' : '▼'} ${statText(k, d)}</small>`;
       }
-      const extra = k === 'armor' && v ? `<i>−${dec(armorReduction(v, cap) * 100)} % au stage ${cap}</i>` : '';
+      const extra = k === 'armor' && v ? `<i>−${dec(armorReduction(v, cap) * 100)} % au niveau ${cap}</i>` : '';
       return `<li>${STAT_ICON[k]}<span>${STAT_LABEL[k]}${extra}</span><b${v < 0 ? ' class="down-d"' : ''}>${v ? statText(k, v) : '—'}</b>${diff}</li>`;
     });
     const capped = it.ilvl > cap + CAP_MARGIN ? `<p class="icap">Bridé au niveau ${cap + CAP_MARGIN} depuis la réouverture : il retrouve sa force en avançant.</p>` : '';

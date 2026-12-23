@@ -2,6 +2,7 @@
 // caïd à la 10e, mise à l'échelle des statistiques.
 
 import type { EnemyDef, Role } from '../content/types';
+import { placeOf } from './versions';
 import { RACINES } from '../content/racines';
 import { BULBES, ETE, LEGUMINEUSES } from '../content/legumes';
 import { AGNEAU, BOEUF, CHARCUTERIE, VOLAILLE } from '../content/grill';
@@ -109,9 +110,8 @@ export const REGION_LENGTH = 13;
 export const STAGES_PER_CYCLE = REGION_LENGTH;
 
 // --- API des régions (utilisée aussi par la carte du monde) ----------------------
-// Les régions se suivent : stages 1-13 le bistrot, 14-26 l'izakaya. Au-delà, on refait
-// le tour des deux régions (stages 27-39 puis 40-52, etc.), en plus difficile : les
-// multiplicateurs de PV et de dégâts continuent simplement de monter avec le stage.
+// Chaque restaurant a ses versions (V1, V2…) : `game/versions.ts` dit ce que désigne un
+// numéro de stage, et quel NIVEAU (difficulté, récompense) il vaut.
 // Les index de région partent de 0.
 
 export interface Region {
@@ -133,23 +133,9 @@ export const REGIONS: Region[] = [
   { index: 1, id: 'izakaya', name: 'L’izakaya', short: 'Izakaya', postes: POSTES_IZAKAYA, themeBase: 4, families: FAMILIES_IZAKAYA },
 ];
 
-/** Stages d'un tour du monde (toutes les régions). */
-export const WORLD_LENGTH = REGIONS.length * REGION_LENGTH;
-
 /** Région du stage. */
 export function regionOf(stage: number): Region {
-  return REGIONS[Math.floor((Math.max(1, stage) - 1) / REGION_LENGTH) % REGIONS.length];
-}
-
-/** Tour du monde du stage : 0 au premier passage, 1 ensuite… */
-export function tourOf(stage: number): number {
-  return Math.floor((Math.max(1, stage) - 1) / WORLD_LENGTH);
-}
-
-/** Premier stage d'une région (au tour demandé). */
-export function firstStage(region: number | Region, tour = 0): number {
-  const i = typeof region === 'number' ? region : region.index;
-  return tour * WORLD_LENGTH + i * REGION_LENGTH + 1;
+  return REGIONS[placeOf(stage).region % REGIONS.length];
 }
 
 /**
@@ -176,7 +162,7 @@ const WAVE_ROLES: Role[][] = [
 ];
 
 export function familyOf(stage: number): Family {
-  return regionOf(stage).families[(Math.max(1, stage) - 1) % REGION_LENGTH];
+  return regionOf(stage).families[placeOf(stage).step - 1];
 }
 
 /** Ennemi d'un rôle pour une famille (la Passe pioche dans les 12 familles de SA région). */
@@ -190,55 +176,68 @@ export function waveRoles(wave: number): Role[] {
 }
 
 /**
- * Libellé : « 1-1 » à « 3-4 » (poste-famille) puis « Passe » au bistrot, « Izakaya 1-1 » à
- * « Izakaya Passe » ensuite ; « ·2 », « ·3 »… à partir du deuxième tour du monde.
+ * Libellé d'un STAGE (un lieu) : « 1-1 » à « 3-4 » (poste-famille) puis « Passe » au bistrot,
+ * « Izakaya 1-1 » à « Izakaya Passe » ; « · V2 », « · V3 »… à partir de la deuxième version.
+ * Un niveau (record, étoiles) s'écrit « niveau N », jamais avec cette fonction.
  */
 export function stageLabel(stage: number): string {
-  const i = (Math.max(1, stage) - 1) % REGION_LENGTH;
+  const p = placeOf(stage);
   const r = regionOf(stage);
-  const tour = tourOf(stage);
-  const base = i === REGION_LENGTH - 1 ? 'Passe' : `${Math.floor(i / 4) + 1}-${(i % 4) + 1}`;
+  const base = p.step === REGION_LENGTH ? 'Passe' : `${Math.floor((p.step - 1) / 4) + 1}-${((p.step - 1) % 4) + 1}`;
   const named = r.index ? `${r.short} ${base}` : base;
-  return tour > 0 ? `${named} ·${tour + 1}` : named;
+  return p.version > 1 ? `${named} · V${p.version}` : named;
 }
 
 /**
  * Renfort des ennemis à partir de l'izakaya : il compense les coups au sabre, cuisinés
- * au fil des stages (un tous les un à deux). Il monte vite entre les stages 16 et 20, là où la chaîne se remplit, puis se tasse ;
- * il remonte au stage 27 puis reste constant. Les dégâts n'en prennent qu'une petite part.
+ * au fil des stages (un tous les un à deux). Il monte vite entre les niveaux 16 et 20, là où la chaîne se remplit, puis se tasse ;
+ * il remonte au niveau 27 puis reste constant. Les dégâts n'en prennent qu'une petite part.
  */
-const SABRE_RAMP: [stage: number, mul: number][] = [[14, 1], [16, 1.3], [18, 2.15], [20, 2.35], [22, 2.1], [24, 1.95], [26, 1.75], [27, 2.5]];
+const SABRE_RAMP: Ramp = [[14, 1], [16, 1.3], [18, 2.15], [20, 2.35], [22, 2.1], [24, 1.95], [26, 1.75], [27, 2.5]];
+/**
+ * Bistrot V2 et au-delà : il n'offre aucune fiche au sabre, sa rampe reste donc bien plus
+ * douce que celle de l'izakaya (DESIGN.md, « Versions des restaurants »).
+ */
+const BISTROT_RAMP: Ramp = [[14, 1], [22, 0.95], [26, 0.75], [27, 0.9]];
 const SABRE_DMG_SHARE = 0.12;
 
-export function sabreMul(stage: number): number {
-  let prev = SABRE_RAMP[0];
-  if (stage <= prev[0]) return prev[1];
-  for (const next of SABRE_RAMP) {
-    if (stage <= next[0]) return prev[1] + ((next[1] - prev[1]) * (stage - prev[0])) / (next[0] - prev[0] || 1);
+type Ramp = [level: number, mul: number][];
+
+export function sabreMul(level: number, region = 1): number {
+  const ramp = region === 0 ? BISTROT_RAMP : SABRE_RAMP;
+  let prev = ramp[0];
+  if (level <= prev[0]) return prev[1];
+  for (const next of ramp) {
+    if (level <= next[0]) return prev[1] + ((next[1] - prev[1]) * (level - prev[0])) / (next[0] - prev[0] || 1);
     prev = next;
   }
   return prev[1];
 }
 
+/** Dernier niveau de la première montée : au-delà, la courbe repart adoucie. */
+const SOFTEN_AT = 26;
+
 /**
  * Multiplicateurs de difficulté, calés par simulation (DESIGN.md, « Équilibrage V1.1 » et « V2 »).
- * PV : ×1,75 par stage sur le premier passage du bistrot, puis ×1,45 à l'izakaya.
- * Deuxième tour (stage 27 et après) : un cran plus bas à la reprise, puis une montée plus
- * régulière (PV ×1,33, dégâts ×1,25 par stage) : la Fermeture et la Grande Tournée restent
+ * Ils raisonnent en NIVEAU (`levelOf(stage)`, game/versions.ts) ; `region` ne sert qu'au
+ * renfort du sabre.
+ * PV : ×1,75 par niveau jusqu'au 13, puis ×1,45 jusqu'au 26.
+ * Niveau 27 et après : un cran plus bas à la reprise, puis une montée plus régulière
+ * (PV ×1,33, dégâts ×1,25 par niveau) : la Fermeture et la Grande Tournée restent
  * intéressantes sans être obligatoires.
  */
-export function enemyHpMul(stage: number, wave: number): number {
-  const first = Math.min(stage, STAGES_PER_CYCLE) - 1;
-  const after = Math.max(0, stage - WORLD_LENGTH);
-  const tour = after ? 0.75 * 1.33 ** after : 1;
-  return 1.75 ** first * 1.45 ** Math.max(0, stage - STAGES_PER_CYCLE - after) * tour * sabreMul(stage) * (1 + 0.07 * (wave - 1));
+export function enemyHpMul(level: number, wave: number, region = 1): number {
+  const first = Math.min(level, STAGES_PER_CYCLE) - 1;
+  const after = Math.max(0, level - SOFTEN_AT);
+  const soft = after ? 0.75 * 1.33 ** after : 1;
+  return 1.75 ** first * 1.45 ** Math.max(0, level - STAGES_PER_CYCLE - after) * soft * sabreMul(level, region) * (1 + 0.07 * (wave - 1));
 }
 
-/** Dégâts : ×1,32 par stage au premier tour. Le tout premier est adouci pour être gagnable sans rien acheter. */
-export function enemyDmgMul(stage: number): number {
-  if (stage === 1) return 0.75;
-  const after = Math.max(0, stage - WORLD_LENGTH);
-  return 1.32 ** (stage - 1 - after) * (after ? 0.75 * 1.25 ** after : 1) * (1 + SABRE_DMG_SHARE * (sabreMul(stage) - 1));
+/** Dégâts : ×1,32 par niveau jusqu'au 26. Le tout premier est adouci pour être gagnable sans rien acheter. */
+export function enemyDmgMul(level: number, region = 1): number {
+  if (level === 1) return 0.75;
+  const after = Math.max(0, level - SOFTEN_AT);
+  return 1.32 ** (level - 1 - after) * (after ? 0.75 * 1.25 ** after : 1) * (1 + SABRE_DMG_SHARE * (sabreMul(level, region) - 1));
 }
 
 /** Points de vie de base (avant multiplicateurs) : `def.hp` × 10. */

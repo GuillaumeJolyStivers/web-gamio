@@ -79,7 +79,10 @@ export function caidPortrait(id: string): string {
 const plate = (rim: string) =>
   `<ellipse cx="80" cy="84" rx="76" ry="22" fill="#000" opacity=".18"/>` +
   `<ellipse cx="80" cy="79" rx="75" ry="23" fill="#fbf7ee" stroke="${INK}" stroke-width="2.4"/>` +
-  `<ellipse cx="80" cy="78" rx="62" ry="17" fill="none" stroke="${rim}" stroke-width="3.4"/>`;
+  `<ellipse cx="80" cy="78" rx="62" ry="17" fill="none" stroke="${rim}" stroke-width="3.4"/>` +
+  // Dorure des restaurants rejoués : cachée tant que la feuille de style ne l'allume pas.
+  `<g class="wm-gild"><ellipse cx="80" cy="79" rx="70" ry="20.5" fill="none" stroke="#e8b21c" stroke-width="3"/>` +
+  `<ellipse class="wm-beads" cx="80" cy="78.500" rx="66" ry="19" fill="none" stroke="#8a5a00" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 9"/></g>`;
 
 /** Le pot-au-feu du bistrot, sur son assiette à liseré bleu. */
 const BISTROT = plate('#22408a') +
@@ -111,6 +114,17 @@ const CLOCHE_BODY =
 
 export const DISHES = [svg('0 0 160 108', BISTROT), svg('0 0 160 108', IZAKAYA)];
 export const CLOCHE = svg('0 0 160 108', CLOCHE_BODY);
+
+/** Macaron d'une version finie : collerette dorée et étoile. */
+export const MACARON = svg('0 0 24 24',
+  `<path d="M12 1l2.6 2.2 3.4-.3 1 3.2 3 1.700-1.200 3.200 1.200 3.200-3 1.700-1 3.200-3.400-.3L12 23l-2.600-2.200-3.400.3-1-3.200-3-1.700 1.200-3.200L2 8.800l3-1.700 1-3.200 3.400.3z" fill="#f0c648" stroke="${INK}" stroke-width="1.600" stroke-linejoin="round"/>` +
+  `<path d="M12 6.500l1.600 3.400 3.700.4-2.800 2.500.8 3.700-3.300-1.900-3.300 1.900.8-3.700-2.800-2.500 3.700-.4z" fill="#fff6d0" stroke="#8a5a00" stroke-width="1.200" stroke-linejoin="round"/>`);
+
+/** Cadenas de la version pas encore ouverte. */
+export const LOCK = svg('0 0 24 24',
+  line('M8 11V8a4 4 0 0 1 8 0v3', INK, 2.6) +
+  fill('M6 10.500h12q1.500 0 1.500 1.500v7.500q0 1.500-1.500 1.500H6q-1.500 0-1.500-1.500V12q0-1.500 1.500-1.500z', '#a9b0b6', 1.8) +
+  dot(12, 15, 1.700, INK) + line('M12 15.500v2.500', INK, 1.800));
 
 /** Trajet de sauce entre deux plats (horizontal ; la feuille de style le tourne). */
 export const TRAIL = svg('0 0 60 40',
