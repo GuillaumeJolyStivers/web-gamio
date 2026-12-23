@@ -25,6 +25,9 @@ export interface Fighter {
   critMul: number;
   /** Talents actifs (aucun par défaut). */
   talents?: ReadonlySet<TalentId>;
+  /** Affinités de la lame portée. */
+  heavy?: number;
+  quick?: number;
 }
 
 interface Rated {
@@ -81,6 +84,7 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
     let hit = d.dmg * d.hits * targets * variety * (syn?.mult ?? 1);
 
     const billot = has('coupBillot') && heavy && ++heavies % T.billotEvery === 0;
+    hit *= 1 + (heavy ? st.heavy ?? 0 : 0) + (quick ? st.quick ?? 0 : 0);
     let stun = d.stun ?? 0;
     if (billot) {
       hit *= T.billotMult;

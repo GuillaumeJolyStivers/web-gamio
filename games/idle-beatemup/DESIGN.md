@@ -172,7 +172,7 @@ d'un boss.
     ou « cibler <rôle> » (priorité de cible).
 - **Grand prestige** (libération de la planète) : après la V1, quand il y aura plusieurs régions.
 
-## Équipement (étape 6)
+## Équipement (étape 6, statistiques ajoutées en V1.4)
 
 - **Emplacements** : couteau (bonus principal : attaque), bandana (critique), tablier (PV).
   Ce que Gaspard porte se voit : couleur du bandana, couleur du tablier, forme de lame
@@ -189,6 +189,44 @@ d'un boss.
 - **Inventaire** de 24 objets, triés par gain de puissance (▲ / ▼ en %), détail et
   comparaison au toucher, Équiper, Vendre, « Équiper le meilleur », « Vendre les
   communs ». Inventaire plein : le moins utile est revendu automatiquement. Touche E.
+
+### Statistiques et bonus
+
+Chaque objet a des **statistiques** fixes (dérivées de son modèle, de son niveau et de sa
+rareté par `itemStats`, rien de plus dans la sauvegarde) et, en plus, ses **bonus** en %.
+Calcul : (base + améliorations + statistiques) × (1 + bonus).
+
+- **Référence** : ce que valent les améliorations au stage de l'objet (3 niveaux par stage).
+  Les valeurs ci-dessous sont des parts de cette référence, pour un objet rare.
+- **Qualité** : commun ×0,75 · peu commun ×0,88 · rare ×1 · épique ×1,12 · légendaire ×1,26
+  (un défaut, comme la lenteur, ne grandit pas).
+
+| Objet | Statistiques (rare) |
+|---|---|
+| Couteau de chef | Dégâts 17 %, vitesse +1 %, critique +0,8 pt |
+| Hachoir | Dégâts 20 %, vitesse −3,5 %, coups lourds +6 % |
+| Santoku | Dégâts 14 %, vitesse +4,5 %, critique +0,8 pt, coups rapides +6 % |
+| Désosseur | Dégâts 14,5 %, critique +3 pts |
+| Feuille de boucher | Dégâts 21 %, vitesse −6 %, lourds +3 %, costauds et caïds +8 % |
+| Bandana / Foulard / Bandeau / Fichu | PV 5 %, puis critique +1,2 pt / Récupération 25 % / vitesse +2,5 % / pièces +6 % |
+| Tablier de toile | PV 9 %, armure 2 %, vitesse +1,5 % |
+| Tablier de cuir | PV 10 %, armure 7 % |
+| Tablier de boucher | PV 12 %, armure 4,5 % |
+| Tablier à bavette | PV 17 %, armure 1,8 % |
+
+- **Armure** : part des dégâts arrêtée = armure / (armure + PV de référence du stage) ; avec
+  l'encaissement en %, 50 % au plus. **Coups lourds / rapides / gros** : affinités de la
+  lame, comptées en combat et par le combo recommandé.
+- **Bonus** : ceux d'attaque et de PV comptent désormais à **65 %** (`BONUS_SHARE`), et
+  s'affichent à leur valeur réelle. Les autres ne changent pas.
+- **Fermeture** : les statistiques sont bridées au stage atteint dans le service en cours
+  + 2 (la carte le dit) ; les bonus restent entiers. Sans cela, un vieil objet rendait la
+  réouverture triviale.
+- **Équilibre** (puissance face à l'ancien calcul) : butin de caïd au stage 13 **+7 %**
+  (communs +15 %, rares +13 %, légendaires +6 %) ; au stage 5 +11 %. Un objet au niveau du
+  stage ne s'affaiblit pas (au pire −2 %) ; un objet en retard de 4 à 8 niveaux peut perdre
+  jusqu'à 11 %. Un commun récent bat souvent un peu commun de 6 niveaux de moins, parfois un
+  couteau rare de 8 niveaux de moins (44 %), jamais un légendaire à peine plus ancien.
 
 ## Éditeur de combos (étape 5, revu en V1.1)
 
