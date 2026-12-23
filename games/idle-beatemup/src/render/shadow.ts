@@ -12,6 +12,10 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 /** Juste au-dessus du sol et des taches de jus. */
 const HEIGHT = 0.022;
 
+/** Scène du jeu quand ses disques sont coupés ou remplacés (render/graphics.ts) ;
+ * l'aperçu du Vestiaire garde toujours les siens. */
+export const OMBRES: { masquees: Scene | null } = { masquees: null };
+
 const materials = new WeakMap<Scene, StandardMaterial>();
 /** Une seule géométrie de disque, partagée par tous les personnages. */
 const templates = new WeakMap<Scene, Mesh>();
@@ -64,6 +68,7 @@ export class Shadow {
 
   /** `lift` : hauteur du personnage (l'ombre rétrécit en l'air, disparaît sous terre). */
   place(x: number, z: number, lift = 0, stretch = 1): void {
+    this.mesh.isVisible = this.mesh.getScene() !== OMBRES.masquees;
     const k = lift < 0 ? Math.max(0, 1 + lift / 0.8) : 1 / (1 + lift * 0.8);
     this.mesh.position.set(x, HEIGHT, z);
     this.mesh.scaling.set(this.size * stretch * k, 1, this.size * 0.72 * k);

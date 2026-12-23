@@ -71,6 +71,8 @@ export class Stage {
   private rim: DirectionalLight;
   private low = false;
   private vignette: HTMLDivElement | null = null;
+  /** Réglages graphiques (render/graphics.ts), appliqués par `appliquerReglages`. */
+  readonly reglages = { vignette: true, vapeur: true, aniso: 8, secousses: 1 };
   /** Point suivi par la caméra (lissé). */
   private camX = 0;
   private shakeAmt = 0;
@@ -190,7 +192,6 @@ export class Stage {
     this.rim.setEnabled(!low);
     this.scene.fogEnabled = !low;
     for (const mats of this.themeMats.values()) this.filtering(mats);
-    if (this.vignette) this.vignette.hidden = low;
     // Décor reconstruit : volumes allégés, sans voile, vapeur réduite.
     const t = this.theme;
     this.theme = -1;
@@ -198,7 +199,15 @@ export class Stage {
   }
 
   private filtering(mats: { floor: StandardMaterial; wall: StandardMaterial }): void {
-    for (const m of [mats.floor, mats.wall]) m.diffuseTexture!.anisotropicFilteringLevel = DECOR_QUALITE[this.low ? 'bas' : 'haut'].anisotropie;
+    for (const m of [mats.floor, mats.wall]) m.diffuseTexture!.anisotropicFilteringLevel = this.reglages.aniso;
+  }
+
+  appliquerReglages(): void {
+    if (this.vignette) this.vignette.hidden = !this.reglages.vignette;
+    for (const mats of this.themeMats.values()) this.filtering(mats);
+    for (const p of this.parts) {
+      for (const m of p.movers) if (m.kind === 'steam' || m.kind === 'bubble') m.mesh.setEnabled(this.reglages.vapeur);
+    }
   }
 
   /** Décor du poste : index dans THEMES (voir themes.ts). */
@@ -292,6 +301,7 @@ export class Stage {
     p.voile = voile.mesh(`voile${t}-${i}`, scene);
     p.voile.parent = root;
     p.voile.setEnabled(!this.low);
+    for (const m of p.movers) if (m.kind === 'steam' || m.kind === 'bubble') m.mesh.setEnabled(this.reglages.vapeur);
     this.animate();
   }
 
@@ -375,7 +385,7 @@ export class Stage {
     this.lookY += (lookY - this.lookY) * k;
     this.camX += (targetX + this.lead - this.camX) * k;
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.8);
-    const sh = this.shakeAmt * this.shakeAmt;
+    const sh = this.shakeAmt * this.shakeAmt * this.reglages.secousses;
     const ox = (Math.random() - 0.5) * sh;
     const oy = (Math.random() - 0.5) * sh;
     this.camera.position.set(this.camX + ox, 1.2 + dist * 0.29 + oy, -dist);

@@ -2,6 +2,7 @@
 // texte JSON. Rien de ce qui est importé n'est écrit sans avoir été reconstruit.
 
 import { KEY_BEST, KEY_SAVE, SLUG, SaveError, freezeSaves, sanitizeSave, storage, type SaveData } from './save';
+import { valider, type Stocke } from '../render/graphics-reglages';
 
 const GAME = `web-gamio:${SLUG}`;
 const FORMAT = 1;
@@ -14,7 +15,7 @@ export interface Backup {
   save: SaveData;
   best: number;
   abilities: { auto: boolean; cd: Record<string, number>; known: string[] } | null;
-  gfx: { mode: string; step: number } | null;
+  gfx: Stocke | null;
 }
 
 function readJson(key: string): unknown {
@@ -68,9 +69,7 @@ export function parseBackup(text: string): Backup {
     abilities = { auto: a.auto === true, cd, known: ABILITY_IDS.filter((id) => Array.isArray(a.known) && a.known.includes(id)) };
   }
   let gfx: Backup['gfx'] = null;
-  if (isObj(keys.gfx) && ['auto', 'haute', 'moyenne', 'basse'].includes(keys.gfx.mode as string)) {
-    gfx = { mode: keys.gfx.mode as string, step: Math.min(3, Math.max(0, Math.floor(Number(keys.gfx.step) || 0))) };
-  }
+  if (isObj(keys.gfx)) gfx = valider(keys.gfx);
   const date = typeof data.date === 'string' && !Number.isNaN(Date.parse(data.date)) ? new Date(data.date).toLocaleDateString('fr-FR') : 'date inconnue';
   const best = Math.max(save.bestStage, Math.min(1500, Math.floor(Number(keys.best) || 0)));
   return { date, save, best, abilities, gfx };

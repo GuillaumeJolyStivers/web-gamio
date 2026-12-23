@@ -11,6 +11,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { vertexColorMaterial } from './lowpoly';
+import { detailBas, lire } from './graphics-reglages';
 
 class GreffonEnnemi extends MaterialPluginBase {
   constructor(material: StandardMaterial) {
@@ -69,10 +70,5 @@ export const seg = (n: number, min = 4): number => Math.max(min, Math.round(n * 
 
 /** Mode « bas » (lu dans le réglage de render/quality.ts). */
 export function niveauBas(): boolean {
-  try {
-    const d = JSON.parse(localStorage.getItem('web-gamio:idle-beatemup:gfx') ?? '{}') as { mode?: string; step?: number };
-    return d.mode === 'basse' || ((d.mode ?? 'auto') === 'auto' && d.step === 3);
-  } catch {
-    return false;
-  }
+  return detailBas(lire());
 }
