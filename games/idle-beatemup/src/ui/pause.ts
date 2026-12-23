@@ -19,8 +19,8 @@ export interface PauseHooks {
   blip: (pitch?: number) => void;
 }
 
-type Tab = 'reglages' | 'aide' | 'sauvegarde';
-const TABS: Tab[] = ['reglages', 'aide', 'sauvegarde'];
+type Tab = 'reglages' | 'graphismes' | 'aide' | 'sauvegarde';
+const TABS: Tab[] = ['reglages', 'graphismes', 'aide', 'sauvegarde'];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 

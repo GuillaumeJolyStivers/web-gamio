@@ -157,6 +157,7 @@
       <div class="p-side">
         <div class="p-tabs" role="tablist">
           <button type="button" role="tab" data-ptab="reglages" aria-selected="true">Réglages</button>
+          <button type="button" role="tab" data-ptab="graphismes" aria-selected="false">Graphismes</button>
           <button type="button" role="tab" data-ptab="aide" aria-selected="false">Aide</button>
           <button type="button" role="tab" data-ptab="sauvegarde" aria-selected="false">Sauvegarde</button>
         </div>
@@ -165,11 +166,9 @@
             <button id="muteToggle" class="ibtn" type="button">Son coupé — activer</button>
             <label class="vol"><span>Bruitages</span><input id="volSfx" type="range" min="0" max="100" step="5" value="100"><output id="volSfxOut">100 %</output></label>
             <label class="vol"><span>Musique</span><input id="volMusic" type="range" min="0" max="100" step="5" value="100"><output id="volMusicOut">100 %</output></label>
-            <div class="gfx">
-              <span id="qualityLabel">Qualité :</span>
-              <div id="quality" class="seg" role="group" aria-labelledby="qualityLabel"></div>
-              <p id="qualityInfo" class="hint"></p>
-            </div>
+          </div>
+          <div data-ppanel="graphismes" role="tabpanel" hidden>
+            <div id="gfxPanel" class="gx"></div>
           </div>
           <div data-ppanel="aide" role="tabpanel" hidden>
             <div id="helpList" class="help"></div>

@@ -931,12 +931,10 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 }
 
 /* --- Qualité graphique (menu Pause) --- */
-.gfx { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-top: 6px; font-size: 13px; font-weight: 800; text-transform: uppercase; }
 .seg { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .seg button { min-height: 40px; padding: 4px 9px; border: 2px solid rgba(244, 236, 220, 0.35); border-radius: 3px; background: none; color: var(--paper); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 .seg button[aria-pressed='true'] { border-color: #f0c674; background: rgba(240, 198, 116, 0.22); }
 .seg button:focus-visible { outline: 3px solid #f0c674; outline-offset: 2px; }
-.gfx .hint { text-transform: none; font-weight: 600; }
 
 /* Capacités verrouillées en petit format (l'emporte sur les tailles d'icône ci-dessus). */
 .hud .ability.locked svg { width: 15px; height: 15px; }
@@ -1062,7 +1060,6 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .p-main .quip { display: none; }
   .p-side { flex: 1; }
   .p-body { height: auto; flex: 1 1 0; }
-  .gfx { margin-top: 0; }
   /* En bas à droite : « Avancer », la vitesse et les capacités restent dégagés. */
   .guide { top: auto; left: auto; right: 12px; bottom: 10px; width: 300px; padding: 7px 10px 9px; }
   /* Boutique ouverte : entre les capacités et la boutique si l'écran est assez large ;

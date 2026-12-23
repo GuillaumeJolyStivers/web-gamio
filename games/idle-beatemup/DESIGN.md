@@ -742,3 +742,21 @@ en blague pour ne pas avoir à la subir. Humour sec, jamais méchant envers le j
 **Ultime : « Service ! »**. Un tourbillon de lame découpe tout l'écran en julienne, puis il
 plante le couteau au sol. Ralenti et tremblement de caméra. C'est la capacité débloquée au
 premier caïd ; sa version de chaîne, débloquée tard, s'appelle « Coup de grâce du chef ».
+
+## Options graphiques (menu Pause, volet « Graphismes »)
+
+- **Préréglages** : Auto (par défaut, s'adapte au rythme d'images), Basse, Moyenne, Haute,
+  Ultra (jamais choisi tout seul). Toucher un réglage fin passe en « Personnalisé ».
+  Auto, Basse, Moyenne et Haute sont rendus comme avant, sans passe supplémentaire.
+- **Code** : `render/graphics-reglages.ts` (types, validation, stockage), `render/graphics.ts`
+  (préréglages, application, limite d'images), `render/graphics-chaine.ts` et
+  `graphics-shaders.ts` (tampon MSAA, FXAA, netteté, halo, couleurs), `render/graphics-ombres.ts`
+  (carte d'ombres portées, sol plan), `ui/graphics-panel.ts`, `ui/fps.ts`.
+- **Anticrénelage** : la chaîne n'existe que si un réglage l'exige ; sinon on dessine
+  directement dans le canevas. Les caméras de toutes les scènes (dont l'aperçu du Vestiaire)
+  visent le tampon ; l'alpha est conservé (le décor du Vestiaire est derrière le canevas).
+- **Stockage** : clé `web-gamio:idle-beatemup:gfx`, `{mode, step, reglages?, confort}` ;
+  l'ancien format `{mode, step}` se lit tel quel.
+- **Écartés** : FXAA ajouté au MSAA (aucun gain visible, image un peu plus floue) ;
+  filtrage anisotrope ×16 (indiscernable du ×8) ; flou de mouvement, profondeur de champ,
+  occlusion ambiante (sans intérêt dans ce style, l'ombre des creux est déjà peinte).

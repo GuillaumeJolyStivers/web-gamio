@@ -5,7 +5,7 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Stage } from './render/stage';
-import { Quality, QUALITY_MODES, type QualityMode } from './render/quality';
+import { Graphics } from './render/graphics';
 import { Hero, type HeroAction } from './render/hero';
 import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, CAIDS_REGION2, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
@@ -77,8 +77,8 @@ const ui = {
 };
 
 // Ratio de pixels et anticrénelage réglés par la qualité graphique (auto par défaut).
-const quality = new Quality();
-const engine = new Engine(canvas, !quality.low, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
+const quality = new Graphics();
+const engine = new Engine(canvas, quality.antialiasCanevas, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false);
 const scene = new Scene(engine);
 // Aucun objet 3D n'est cliquable : inutile de chercher celui sous le pointeur.
 scene.skipPointerMovePicking = true;
@@ -648,41 +648,8 @@ hud.speed.addEventListener('click', () => {
 let state: State = 'title';
 let saveTimer = 0;
 
-function resize(): void {
-  engine.setHardwareScalingLevel(1 / quality.ratio);
-  engine.resize();
-}
-window.addEventListener('resize', () => {
-  resize();
-  quality.reset();
-});
-
-// --- Qualité graphique (menu Pause) ---
-const qualityBox = $('quality');
-const qualityInfo = $('qualityInfo');
-function syncQuality(): void {
-  resize();
-  stage.setLowDetail(quality.low);
-  enc.setLowDetail(quality.low); // sabre et marée
-  for (const b of qualityBox.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.q === quality.mode));
-  const r = String(Math.round(quality.ratio * 100) / 100).replace('.', ',');
-  qualityInfo.textContent = `Résolution ×${r}${quality.mode === 'auto' ? ', ajustée selon la fluidité' : ''}`;
-}
-for (const { id, label } of QUALITY_MODES) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.dataset.q = id;
-  b.textContent = label;
-  qualityBox.appendChild(b);
-}
-qualityBox.addEventListener('click', (e) => {
-  const q = (e.target as HTMLElement).closest('button')?.dataset.q as QualityMode | undefined;
-  if (!q) return;
-  audio.blip();
-  quality.setMode(q);
-});
-quality.listen(syncQuality);
-syncQuality();
+// --- Qualité graphique (menu Pause, volet Graphismes) ---
+quality.brancher({ engine, scene, stage, combat: enc, blip: () => audio.blip() });
 
 function setState(next: State): void {
   state = next;
@@ -1414,15 +1381,17 @@ if (params.has('carte')) openMap();
 stage.update(0, enc.heroX + (window.innerWidth > 600 && !gallery ? -4.6 : gallery ? 3.2 : 0), true);
 
 engine.runRenderLoop(() => {
+  const dt = quality.cadence(); // null : la limite d'images fait sauter ce tour
+  if (dt === null) return;
   // Pas de temps plafonné : pas de saut énorme après un ralentissement.
-  const realDt = Math.min(engine.getDeltaTime() / 1000, 0.1);
+  const realDt = Math.min(dt, 0.1);
   update(realDt);
   if (state === 'wardrobe') {
-    wardrobe.frame(realDt, input.stick);
+    quality.dessiner(() => wardrobe.frame(realDt, input.stick));
     return;
   }
   // La carte et la scène couvrent l'écran : inutile de dessiner derrière.
   if (state === 'map' || state === 'scene') return;
-  scene.render();
-  quality.sample(engine.getDeltaTime() / 1000);
+  quality.dessiner(() => scene.render());
+  quality.sample(dt);
 });
