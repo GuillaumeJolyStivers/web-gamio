@@ -621,6 +621,9 @@ export class Wardrobe {
   private frameZone(zone: ApercuZone): void {
     this.preview?.focus(zone);
     this.preview?.setAngle(zone === 'tete' ? 2.1 : APERCU_ANGLE);
+    // En gros plan, l'aperçu descend jusqu'au bas : sinon le buste est coupé net.
+    this.view.classList.toggle('close', zone !== 'corps');
+    if (zone === 'buste') this.preview?.zoomBy(0.8);
   }
 
   private onClick(e: MouseEvent): void {
