@@ -165,7 +165,7 @@ export class ComboEditor {
       const next = st.chain[(i + 1) % st.chain.length];
       const syn = next === m ? null : synergyFor(m, next);
       out.push(
-        `<li><button type="button" class="slot${sel}${syn ? ' to-syn' : ''}${MOVES[m].ultimate ? ' ult' : ''}" data-slot="${i}" data-drag="slot" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
+        `<li><button type="button" class="slot${sel}${syn ? ' to-syn' : ''}${MOVES[m].ultimate ? ' a-ult' : ''}" data-slot="${i}" data-drag="slot" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
           `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}${MOVES[m].ultimate ? ` · <em class="ult-note">ultime : prêt tous les ${ULT_GAP} autres coups</em>` : ''}</span></button></li>`,
       );
       const wrap = i === st.chain.length - 1;

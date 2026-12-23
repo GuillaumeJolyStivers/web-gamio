@@ -198,7 +198,7 @@ const SABRE_RAMP: Ramp = [[14, 1], [16, 1.3], [18, 2.15], [20, 2.35], [22, 2.1],
  * Bistrot V2 et au-delà : il n'offre aucune fiche au sabre, sa rampe reste donc bien plus
  * douce que celle de l'izakaya (DESIGN.md, « Versions des restaurants »).
  */
-const BISTROT_RAMP: Ramp = [[14, 1], [22, 0.95], [26, 0.75], [27, 1.5]];
+const BISTROT_RAMP: Ramp = [[14, 1.1], [18, 1.2], [22, 1.25], [26, 1.1], [27, 2.8]];
 const SABRE_DMG_SHARE = 0.12;
 
 type Ramp = [level: number, mul: number][];
