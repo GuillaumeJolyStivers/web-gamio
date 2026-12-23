@@ -9,7 +9,21 @@ import { Quality, QUALITY_MODES, type QualityMode } from './render/quality';
 import { Hero, type HeroAction } from './render/hero';
 import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, CAIDS_REGION2, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
-import { BARS, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { BARS, grantSauceSheets, irisUnlocked, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { duoSetup } from './game/duo';
+import { ARRIVAL } from './content/lines-iris';
+import { SAUCES, gainSauceXp } from './game/sauces';
+import { IrisIntro } from './ui/iris-intro';
+import { IrisCodex } from './ui/iris-codex';
+import { IrisPanel, type IrisPanelHooks } from './ui/iris-panel';
+import { IRIS_KEYS, IrisAbilityBar } from './ui/iris-abilities';
+import { buySauceSlot, cookSauce, irisPoints, lessonSauce, sauceReady } from './game/iris-shop';
+import { IRIS_ABILITIES, IRIS_CONDITIONS, decodeIrisAct, type IrisAbilityId, type IrisCondId } from './game/iris';
+import { STARTING_SAUCES, uniqueSauceChain } from './game/sauces';
+import { PORTRAIT_GASPARD, PORTRAIT_IRIS } from './ui/iris-icons';
+import { IRIS_BAR_HERO } from './render/iris-portrait';
+import { validTalents } from './game/talents';
+import type { IrisTalentId } from './game/talents-iris';
 import { Wardrobe } from './ui/wardrobe';
 import { Audio } from './core/audio';
 import { Input, moveFocus, type Action } from './core/input';
@@ -152,6 +166,9 @@ function refreshStats(): void {
     tone: profile.tone,
   };
   hero.setLook(composeLook(wornItems(), profile.look));
+  // [C] Iris : en scène dès que le Pot-au-feu Suprême est vaincu (game/duo.ts).
+  enc.best = save.bestStage;
+  enc.setDuo(irisUnlocked(save) ? duoSetup(save.heroes.iris, ruleSlotsOf(save.tree, save.perks)) : null);
   // Debug : ?barre=<id> impose un habillage.
   heroBar.setSkin(params.get('barre') ?? profile.bar);
 }
@@ -364,6 +381,8 @@ function setTab(t: 'up' | 'combo' | 'gear'): void {
   hud.shop.classList.toggle('tab-combo', t === 'combo');
   hud.shop.classList.toggle('tab-gear', t === 'gear');
   if (t === 'combo') {
+    syncHeroPick();
+    if (comboHero === 'iris') irisPanel.refresh(true);
     editor.refresh(true);
     comboBadge.hidden = true;
   }
@@ -440,7 +459,30 @@ function themeOf(f: Family): number {
   return REGIONS[f.region].themeBase + f.poste;
 }
 
+/** [C] Scène d'arrivée d'Iris : une seule fois, aussi pour les parties qui ont déjà battu la Passe. */
+let irisIntro: IrisIntro | null = null;
+let arrivalT = 0;
+function checkArrival(dt: number): void {
+  if (!irisUnlocked(save) || save.heroes.iris.met) return;
+  // Quelques secondes après la victoire (ou le chargement), hors menus et scènes.
+  if ((arrivalT += dt) < 3) return;
+  save.heroes.iris.met = true;
+  irisIntro ??= new IrisIntro(document.body);
+  irisIntro.play(ARRIVAL);
+  enc.duo.enter();
+  enc.duo.quiet(ARRIVAL.length * 2.6);
+  persist();
+}
+
 enc.events = {
+  onSauceHit: (id) => {
+    const level = gainSauceXp(save.heroes.iris.mastery, id);
+    if (level) toast(`${SAUCES[id].name} : maîtrise ${level}`);
+  },
+  onReaction: (id) => {
+    const seen = save.heroes.iris.reactions;
+    if (!seen.includes(id)) seen.push(id);
+  },
   onWave: (st, wave, family, boss) => {
     hud.zone.textContent = REGIONS[family.region].postes[family.poste];
     stage.setTheme(themeOf(family));
@@ -472,7 +514,11 @@ enc.events = {
   },
   onKill: (def, st) => {
     if (def.role === 'caid' && (CAIDS_REGION1.includes(def.id) || CAIDS_REGION2.includes(def.id)) && !save.caids.includes(def.id)) save.caids.push(def.id);
-    if (def.role === 'caid') winCaid(def.id);
+    if (def.role === 'caid') {
+      winCaid(def.id);
+      // [C] Fiches de sauce des caïds de l'izakaya.
+      for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
+    }
     const gain = coinsFor(def.role, st, save.levels) * gearCoinMul;
     const drop = rollDrop(def.role, st, save.nextItemId, effects(save.tree).itemChance);
     if (drop) {
@@ -609,6 +655,8 @@ function guideContext(): GuideContext {
     prestiges: save.prestiges,
     ruleSlots: ruleSlotsOf(save.tree, save.perks),
     met: enc.met,
+    iris: irisUnlocked(save) && save.heroes.iris.met && !irisIntro?.playing,
+    irisReaction: save.heroes.iris.reactions.length > 0,
   };
 }
 
@@ -678,6 +726,7 @@ function setState(next: State): void {
   ui.hud.hidden = next === 'title' || next === 'offline' || next === 'stars' || next === 'wardrobe' || next === 'map' || next === 'scene';
   if (next !== 'map') worldMap.close();
   if (next !== 'scene') regionScene.close();
+  if (next === 'title') irisIntro?.stop();
   document.body.classList.toggle('in-wardrobe', next === 'wardrobe');
   if (next !== 'wardrobe' && wardrobe.isOpen) {
     wardrobe.close();
@@ -910,8 +959,159 @@ const pauseMenu = new PauseMenu({
 // Le combat continue pendant qu'on s'habille : la simulation tourne, mais la scène du
 // jeu n'est plus dessinée, tout le budget graphique va à l'aperçu (voir la boucle).
 let wardrobeFrom: State = 'play';
+// --- Iris : Combos, barre de vie, capacités, carnet ------------------------------
+const irisChanged = () => {
+  refreshStats();
+  persist();
+};
+const codex = new IrisCodex(document.body, () => ({ sauces: save.heroes.iris.sauces, reactions: save.heroes.iris.reactions }));
+/** Découvertes pas encore lues (les sauces de départ ne comptent pas). */
+const codexUnread = () => {
+  const i = save.heroes.iris;
+  return [...i.sauces.filter((s) => !STARTING_SAUCES.includes(s)), ...i.reactions].filter((id) => !i.read.includes(id)).length;
+};
+function openCodex(): void {
+  const i = save.heroes.iris;
+  i.read = [...new Set([...i.read, ...i.sauces, ...i.reactions])];
+  audio.blip(1.2);
+  codex.open();
+  syncCodexBadge();
+  persist();
+}
+$('codexPauseBtn').addEventListener('click', openCodex);
+function syncCodexBadge(): void {
+  const open = irisUnlocked(save);
+  const n = open ? codexUnread() : 0;
+  $('codexPauseBtn').hidden = !open;
+  $('codexPauseBtn').textContent = `Carnet de chimie${n ? ` (${n} nouveau${n > 1 ? 'x' : ''})` : ''}`;
+}
+
+const IRIS_ABILITY_NAMES = Object.fromEntries(IRIS_ABILITIES.map((a) => [a.id, a.name.replace(/ !$/, '')])) as Record<IrisAbilityId, string>;
+const irisHooks: IrisPanelHooks = {
+  save: () => save,
+  setChain: (c) => {
+    save.heroes.iris.chain = uniqueSauceChain(c, save.heroes.iris.sauces, save.heroes.iris.slots);
+    audio.blip(1.1);
+    irisChanged();
+  },
+  cook: (id) => {
+    if (!cookSauce(save, id)) return;
+    toast(`Nouvelle sauce : ${SAUCES[id].name}`);
+    audio.buy();
+    irisChanged();
+  },
+  lesson: (id) => {
+    const level = lessonSauce(save, id);
+    if (level === false) return;
+    if (level) toast(`${SAUCES[id].name} : maîtrise ${level}`);
+    else audio.blip(1.4);
+    irisChanged();
+  },
+  buySlot: () => {
+    if (!buySauceSlot(save)) return;
+    updateCoins();
+    toast(`Iris : emplacement ${save.heroes.iris.slots} débloqué`);
+    audio.buy();
+    irisChanged();
+  },
+  setRule: (i, r) => {
+    const rules = save.heroes.iris.rules;
+    while (rules.length < i) rules.push(null);
+    rules[i] = r && IRIS_CONDITIONS.some((c) => c.id === r.cond) ? { cond: r.cond as IrisCondId, act: decodeIrisAct(r.act) } : null;
+    irisChanged();
+  },
+  ruleSlots: () => ruleSlotsOf(save.tree, save.perks),
+  openCodex,
+  unread: codexUnread,
+};
+const irisPanelEl = $('irisPanel');
+const irisPanel = new IrisPanel(irisPanelEl, irisHooks);
+
+/** Combos : de quel héros on parle. */
+let comboHero: 'gaspard' | 'iris' = 'gaspard';
+const heroPick = $('heroPick');
+heroPick.innerHTML =
+  `<button type="button" data-pick="gaspard">${PORTRAIT_GASPARD}Gaspard</button>` +
+  `<button type="button" data-pick="iris">${PORTRAIT_IRIS}Iris</button>`;
+function syncHeroPick(): void {
+  const open = irisUnlocked(save);
+  if (!open) comboHero = 'gaspard';
+  heroPick.hidden = !open;
+  comboPanel.hidden = comboHero !== 'gaspard';
+  irisPanelEl.hidden = comboHero !== 'iris';
+  for (const b of heroPick.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.pick === comboHero));
+}
+heroPick.addEventListener('click', (e) => {
+  const who = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset.pick as 'gaspard' | 'iris' | undefined;
+  if (!who) return;
+  comboHero = who;
+  audio.blip();
+  syncHeroPick();
+  if (who === 'iris') irisPanel.refresh(true);
+  else editor.refresh(true);
+});
+
+let irisBar: HealthBar | null = null;
+let irisSkin = '';
+/** Sur petit écran : quelle rangée de capacités est montrée. */
+let showIris = false;
+const irisAbilityBox = $('irisAbilities');
+function useIrisAbility(id: IrisAbilityId): void {
+  if (state !== 'play' || gallery || !irisUnlocked(save)) return;
+  if (enc.duo.abilities.use(id)) fx.combo(`${IRIS_ABILITY_NAMES[id]} !`);
+  else audio.blip(0.5);
+}
+const irisAbilityBar = new IrisAbilityBar(irisAbilityBox, () => enc.duo.abilities, useIrisAbility, () => {
+  abilities.toggleAuto();
+  abilityBar.refresh();
+});
+for (const [box, face] of [[hud.abilities, PORTRAIT_IRIS], [irisAbilityBox, PORTRAIT_GASPARD]] as const) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ab-switch';
+  b.innerHTML = face;
+  b.setAttribute('aria-label', face === PORTRAIT_IRIS ? 'Voir les capacités d’Iris' : 'Voir les capacités de Gaspard');
+  b.addEventListener('click', () => {
+    showIris = !showIris;
+    audio.blip();
+    ui.hud.classList.toggle('show-iris', showIris);
+    (showIris ? irisAbilityBox : hud.abilities).querySelector<HTMLElement>('.ab-switch')!.focus({ preventScroll: true });
+  });
+  box.prepend(b);
+}
+window.addEventListener('keydown', (e) => {
+  const id = IRIS_KEYS[e.key.toLowerCase()];
+  const t = e.target;
+  if (!id || e.repeat || e.ctrlKey || e.metaKey || e.altKey || t instanceof HTMLSelectElement || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
+  useIrisAbility(id);
+});
+
+/** Barre de vie, capacités et pastilles : tout ce qu'Iris ajoute au HUD. */
+function updateIrisHud(dt: number): void {
+  const open = irisUnlocked(save) && enc.duo.active;
+  ui.hud.classList.toggle('duo', open);
+  irisAbilityBox.hidden = !open || hud.abilities.hidden;
+  for (const b of document.querySelectorAll<HTMLElement>('.ab-switch')) b.hidden = !open;
+  if (!open) {
+    irisBar?.dispose();
+    irisBar = null;
+    return;
+  }
+  if (!irisBar) {
+    irisBar = new HealthBar(document.querySelector<HTMLElement>('.heropanel')!);
+    irisBar.setHero(IRIS_BAR_HERO);
+    irisSkin = '';
+  }
+  if (irisSkin !== save.heroes.iris.bar) irisBar.setSkin((irisSkin = save.heroes.iris.bar));
+  const b = enc.duo.brain;
+  irisBar.update(b.isDown ? 0 : b.hp, b.stats.maxHp, dt);
+  enc.duo.abilities.auto = abilities.auto;
+  irisAbilityBar.refresh(abilities.auto);
+}
+
 const wardrobe = new Wardrobe({
   engine,
+  iris: irisHooks,
   save: () => save,
   combos: comboHooks,
   gear: gearHooks,
@@ -987,6 +1187,14 @@ input.on((a: Action) => {
   if (a === 'mute') {
     toggleMute();
     pauseMenu.sync();
+    return;
+  }
+  if (codex.isOpen) {
+    const book = document.querySelector<HTMLElement>('.ir-codex')!;
+    if (a === 'back' || a === 'pause') codex.close();
+    else if (a === 'up' || a === 'left') moveFocus(book, -1);
+    else if (a === 'down' || a === 'right') moveFocus(book, 1);
+    else if (a === 'confirm' && document.activeElement instanceof HTMLButtonElement) document.activeElement.click();
     return;
   }
   if (state === 'offline') {
@@ -1155,10 +1363,12 @@ function update(realDt: number): void {
   for (let i = 0; i < speed; i++) step(realDt);
   if (playing) {
     updateHud(realDt);
+    updateIrisHud(realDt);
     abilityBar.refresh();
     trackRates(realDt * speed);
     if (state === 'play' && !gallery && !debugAnim) {
       guide.update(realDt, guideContext());
+      checkArrival(realDt);
       guideCard.tick();
     }
     shopTimer -= realDt;
@@ -1168,7 +1378,11 @@ function update(realDt: number): void {
       commis();
       syncMapBadge();
       shop.refresh();
-      editor.refresh();
+      syncHeroPick();
+      if (comboHero === 'gaspard') editor.refresh();
+      else if (tab === 'combo') irisPanel.refresh();
+      if (irisUnlocked(save) && tab !== 'combo' && (sauceReady(save) || codexUnread())) comboBadge.hidden = false;
+      syncCodexBadge();
       if (tab === 'gear') gearPanel.refresh();
       checkRecipesReady();
       checkWardrobe();
@@ -1273,6 +1487,12 @@ function doGrandTour(perk: PerkId | null): void {
   save.items = save.items.filter((i) => i.id === knife);
   save.equipped = knife === undefined ? {} : { couteau: knife };
   save.won = [];
+  const iris = save.heroes.iris;
+  iris.talents = validTalents<IrisTalentId>(iris.talents, irisPoints(save).total, 'iris');
+  if (!has('memoire')) {
+    iris.slots = 3;
+    iris.chain = uniqueSauceChain(iris.chain, iris.sauces, 3);
+  }
   save.coins = 0;
   save.levels = emptyLevels();
   save.ingredients = emptyLarder();

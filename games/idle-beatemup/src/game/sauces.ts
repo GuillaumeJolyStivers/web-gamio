@@ -101,7 +101,7 @@ export const SAUCES: Record<SauceId, SauceDef> = {
     sens: { glucide: 1.3, lipide: 0.9 },
     quip: 'Sirop à soixante-cinq pour cent. Personne ne court dans du miel.',
     principle: 'Plus un sirop contient de sucre, plus il est visqueux : il coule lentement et il colle.',
-    recipe: { glucide: 1500, fruit: 600, epice: 30 },
+    recipe: { glucide: 25, fruit: 8, epice: 2 },
   },
   salee: {
     id: 'salee', name: 'Salée', color: '#7a4524', dmg: 0.52, cadence: 0.65, range: 7, duration: 6,
@@ -109,7 +109,7 @@ export const SAUCES: Record<SauceId, SauceDef> = {
     sens: { legume: 1.3, glucide: 0.9 },
     quip: 'Saumure maison. Pas de panique, je ne resalerai pas. Si, un peu.',
     principle: 'Par osmose, l’eau sort des cellules vers le côté le plus salé : voilà pourquoi le sel fait dégorger le concombre.',
-    recipe: { legume: 1800, proteine: 1000, epice: 40 },
+    recipe: { legume: 30, proteine: 25, epice: 3 },
   },
   mousse: {
     id: 'mousse', name: 'Mousse au bicarbonate', color: '#e9f0f8', dmg: 0.6, cadence: 0.85, range: 5.5, duration: 3,
@@ -117,7 +117,7 @@ export const SAUCES: Record<SauceId, SauceDef> = {
     sens: { fruit: 1.3, proteine: 0.9 },
     quip: 'Bicarbonate, blanc d’œuf, air. Le nuage le plus savant du quartier.',
     principle: 'Le bicarbonate est une base : au contact d’un acide, il libère du dioxyde de carbone, un gaz qui fait des bulles.',
-    recipe: { lipide: 900, glucide: 1800, fruit: 900, epice: 60 },
+    recipe: { lipide: 18, glucide: 30, fruit: 12, epice: 4 },
   },
 };
 
@@ -236,7 +236,8 @@ export function tunedSauce(id: SauceId, level: number): TunedSauce {
 /** Leçon payante : épices et un peu du type qui fait la force de la sauce. */
 export function sauceLessonCost(id: SauceId, level: number): Partial<Record<IngType, number>> {
   const main = ING_TYPES.find((t) => (SAUCES[id].sens[t] ?? 1) > 1) ?? 'legume';
-  return { epice: Math.ceil(level / 2), [main]: 15 * level };
+  // Même échelle que les leçons de Gaspard (mastery.ts) : quelques dizaines.
+  return { epice: Math.ceil(level / 3), [main]: 4 * level };
 }
 
 export const sauceLessonXp = (level: number): number => Math.ceil(xpToNext(level) * 0.25);

@@ -4,17 +4,19 @@
 // Ils ne sont pas payés en étoiles : la Carte du chef (prestige.ts) est à part.
 
 import type { HeroId } from '../content/cosmetics';
+import { IRIS_TALENTS, type IrisTalentId } from './talents-iris';
 import { masteryOf, type MasteryXp } from './mastery';
 import { fmt } from './economy';
-import type { AttackMove } from './moves';
 
 export type TalentId =
   | 'desossage' | 'trancheNette' | 'billot' | 'decoupe' | 'aiguise' | 'coupBillot'
   | 'poignet' | 'entaille' | 'eventail' | 'serie' | 'tourDeMain' | 'milleTranches'
   | 'cuir' | 'teteDure' | 'belier' | 'sonne' | 'souffle' | 'videur';
 
+export type AnyTalentId = TalentId | IrisTalentId;
+
 export interface Talent {
-  id: TalentId;
+  id: AnyTalentId;
   name: string;
   /** Ce que ça fait, en jeu. */
   effect: string;
@@ -110,11 +112,11 @@ const GASPARD: Branch[] = [
   },
 ];
 
-export const TALENT_TREES: Record<HeroId, Branch[]> = { gaspard: GASPARD, iris: [] };
+export const TALENT_TREES: Record<HeroId, Branch[]> = { gaspard: GASPARD, iris: IRIS_TALENTS };
 
 export const talentsOf = (hero: HeroId): Talent[] => TALENT_TREES[hero].flatMap((b) => b.talents);
 
-export const TALENT_BY_ID = Object.fromEntries(talentsOf('gaspard').map((x) => [x.id, x])) as Record<TalentId, Talent>;
+export const TALENT_BY_ID = Object.fromEntries([...talentsOf('gaspard'), ...talentsOf('iris')].map((x) => [x.id, x])) as Record<AnyTalentId, Talent>;
 
 /** Texte d'un talent : `{n}` devient les PV rendus par n secondes de Récupération. */
 export const effectText = (x: Talent, regen: number): string =>
@@ -125,10 +127,12 @@ export const effectText = (x: Talent, regen: number): string =>
 /** Somme des niveaux de maîtrise gagnés (tous coups connus) donnant un point. */
 export const MASTERY_POINTS = [4, 10, 18, 28, 40, 55];
 
-export function masteryLevels(moves: readonly AttackMove[], mastery: MasteryXp): number {
+/** `moves` et `mastery` : les coups de Gaspard, ou les sauces d'Iris. */
+export function masteryLevels(moves: readonly string[], mastery: MasteryXp | Partial<Record<string, number>>): number {
   // Toute la maîtrise acquise compte, même d'un coup à recuisiner (Grande Tournée).
-  const all = new Set<AttackMove>([...moves, ...(Object.keys(mastery) as AttackMove[])]);
-  return [...all].reduce((n, m) => n + masteryOf(mastery[m] ?? 0).level - 1, 0);
+  const xp = mastery as Partial<Record<string, number>>;
+  const all = new Set<string>([...moves, ...Object.keys(xp)]);
+  return [...all].reduce((n, m) => n + masteryOf(xp[m] ?? 0).level - 1, 0);
 }
 
 export interface Points {
@@ -142,12 +146,12 @@ export interface Points {
   next: number;
 }
 
-export function costOf(ids: readonly TalentId[]): number {
+export function costOf(ids: readonly AnyTalentId[]): number {
   return ids.reduce((n, id) => n + (TALENT_BY_ID[id]?.cost ?? 0), 0);
 }
 
 /** `caids` : nombre de caïds différents déjà battus. */
-export function pointsFor(caids: number, moves: readonly AttackMove[], mastery: MasteryXp, taken: readonly TalentId[]): Points {
+export function pointsFor(caids: number, moves: readonly string[], mastery: MasteryXp | Partial<Record<string, number>>, taken: readonly AnyTalentId[]): Points {
   const levels = masteryLevels(moves, mastery);
   const fromMastery = MASTERY_POINTS.filter((p) => levels >= p).length;
   const total = caids + fromMastery;
@@ -156,13 +160,13 @@ export function pointsFor(caids: number, moves: readonly AttackMove[], mastery: 
 }
 
 /** Ne garde que des talents connus, sans doublon, avec leurs prérequis et dans le budget. */
-export function validTalents(ids: readonly unknown[], budget: number, hero: HeroId = 'gaspard'): TalentId[] {
-  const out: TalentId[] = [];
+export function validTalents<T extends AnyTalentId = TalentId>(ids: readonly unknown[], budget: number, hero: HeroId = 'gaspard'): T[] {
+  const out: T[] = [];
   let left = budget;
   for (const b of TALENT_TREES[hero]) {
     for (const x of b.talents) {
       if (!ids.includes(x.id) || x.cost > left) break;
-      out.push(x.id);
+      out.push(x.id as T);
       left -= x.cost;
     }
   }
@@ -171,7 +175,7 @@ export function validTalents(ids: readonly unknown[], budget: number, hero: Hero
 
 export type TalentState = 'pris' | 'libre' | 'cher' | 'bloque';
 
-export function talentState(id: TalentId, taken: readonly TalentId[], free: number, hero: HeroId = 'gaspard'): TalentState {
+export function talentState(id: AnyTalentId, taken: readonly AnyTalentId[], free: number, hero: HeroId = 'gaspard'): TalentState {
   if (taken.includes(id)) return 'pris';
   for (const b of TALENT_TREES[hero]) {
     const i = b.talents.findIndex((x) => x.id === id);
@@ -183,7 +187,7 @@ export function talentState(id: TalentId, taken: readonly TalentId[], free: numb
 }
 
 /** Retire un talent et tous ceux qui en dépendent (gratuit). */
-export function removeTalent(id: TalentId, taken: readonly TalentId[], hero: HeroId = 'gaspard'): TalentId[] {
+export function removeTalent<T extends AnyTalentId>(id: AnyTalentId, taken: readonly T[], hero: HeroId = 'gaspard'): T[] {
   for (const b of TALENT_TREES[hero]) {
     const i = b.talents.findIndex((x) => x.id === id);
     if (i < 0) continue;

@@ -26,6 +26,11 @@ function losses(save: SaveData, perk: PerkId | null): { lost: string[]; kept: st
     kept.push('Le couteau porté, bridé au stage atteint');
     lost.push('Tout le reste de l’équipement (les looks restent)');
   } else lost.push('Tout l’équipement (les looks restent)');
+  if (save.heroes.iris.met) {
+    kept.push('Iris : ses apparences, ses sauces apprises et leur maîtrise, son carnet');
+    lost.push('Iris elle-même, jusqu’au prochain Pot-au-feu Suprême');
+    if (!has('memoire')) lost.push('Les emplacements de sauce d’Iris');
+  }
   return { lost, kept };
 }
 

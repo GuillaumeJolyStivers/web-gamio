@@ -14,15 +14,23 @@ import { STEP_IDS, type GuideState } from '../game/guide';
 import {
   CAIDS_REGION1, CAIDS_REGION2, COSMETICS, COSMETIC_BY_ID, DEFAULT_ATTITUDES, sanitizeAttitudes, sanitizeChoice, unlocked,
 } from '../content/cosmetics';
-import { BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultProfile, progressOf, rememberLooks, snapshot, type Build, type HeroProfile, type Profiles } from '../game/profile';
-import { TALENT_BY_ID, pointsFor, validTalents, type TalentId } from '../game/talents';
+import {
+  BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultIrisProfile, defaultProfile, grantSauceSheets, progressOf, rememberLooks, snapshot,
+  type Build, type HeroProfile, type IrisBuild, type IrisProfile, type Profiles,
+} from '../game/profile';
+import { IRIS_COSMETICS, IRIS_COSMETIC_BY_ID, irisUnlocked as cosmeticOpen, sanitizeIrisChoice } from '../content/cosmetics-iris';
+import { IRIS_TONE_IDS } from '../content/lines-iris';
+import { MAX_CHAIN, MIN_CHAIN, REACTION_IDS, SAUCE_IDS, STARTING_SAUCES, uniqueSauceChain, type SauceId } from '../game/sauces';
+import { IRIS_CONDITIONS, type IrisRule } from '../game/iris';
+import type { IrisTalentId } from '../game/talents-iris';
+import { TALENT_TREES, pointsFor, validTalents, type TalentId } from '../game/talents';
 import { TONE_IDS } from '../game/lines';
 
 export const SLUG = 'idle-beatemup';
 export const KEY_SAVE = `web-gamio:${SLUG}:save`;
 export const KEY_BEST = `web-gamio:${SLUG}:best`;
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export interface SaveData {
   v: number;
@@ -87,7 +95,7 @@ export function defaultSave(): SaveData {
     totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN],
     slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true,
     speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false },
-    heroes: { gaspard: defaultProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, perks: [], commisOn: true, lastSeen: Date.now(),
+    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, perks: [], commisOn: true, lastSeen: Date.now(),
   };
 }
 
@@ -288,11 +296,11 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   out.caids = ids4(d.caids, 'caids', (x) => caidIds.includes(x));
   out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier):\d{1,2}|rarete:[0-4]|couleur:#[0-9a-f]{6})$/.test(x));
   for (const it of out.items) rememberLooks(out, it);
-  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
+  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || Object.hasOwn(IRIS_COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
 
   const budget = pointsFor(caidsBeaten(out), out.moves, out.mastery, []).total;
   const talents = (value: unknown, what: string): TalentId[] => {
-    const known = ids4(value, what, (x) => Object.hasOwn(TALENT_BY_ID, x)) as TalentId[];
+    const known = ids4(value, what, (x) => TALENT_TREES.gaspard.some((b) => b.talents.some((t) => t.id === x))) as TalentId[];
     // Hors budget ou sans prérequis : on ne garde que ce qui tient.
     const ok = validTalents(known, budget);
     if (ok.length !== known.length) bad(what);
@@ -346,8 +354,76 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     }
     return p;
   };
+  // --- Iris (v6) : absente des anciennes sauvegardes, elle prend ses valeurs de départ.
+  const irisRules = (value: unknown, what: string): (IrisRule | null)[] =>
+    list(value, what).slice(0, 8).map((raw) => {
+      if (raw === null) return null;
+      const r = obj(raw, what);
+      const act = obj(r.act, `${what}.act`);
+      const cond = IRIS_CONDITIONS.find((c) => c.id === r.cond)?.id;
+      if (cond && act.kind === 'gaspard') return { cond, act: { kind: 'gaspard' } };
+      if (cond && act.kind === 'sauce' && SAUCE_IDS.includes(act.sauce as SauceId)) return { cond, act: { kind: 'sauce', sauce: act.sauce as SauceId } };
+      const role = TARGET_ROLES.find((t) => t.role === act.role)?.role;
+      if (cond && act.kind === 'target' && role) return { cond, act: { kind: 'target', role } };
+      bad(what);
+      return null;
+    });
+  const irisProfile = (value: unknown): IrisProfile => {
+    const h = obj(value, 'heroes.iris');
+    const p = defaultIrisProfile();
+    const sauceList = (v: unknown, what: string) => ids4(v, what, (x) => SAUCE_IDS.includes(x as SauceId)) as SauceId[];
+    p.sauces = [...new Set([...STARTING_SAUCES, ...sauceList(h.sauces, 'iris.sauces')])];
+    p.sheets = sauceList(h.sheets, 'iris.sheets');
+    const xp = obj(h.mastery, 'iris.mastery');
+    for (const s of SAUCE_IDS) if (xp[s] !== undefined) p.mastery[s] = num(xp[s], 0, `iris.mastery.${s}`);
+    p.slots = int(h.slots, MIN_CHAIN, 'iris.slots', MIN_CHAIN, MAX_CHAIN);
+    if (h.chain !== undefined) p.chain = uniqueSauceChain(sauceList(h.chain, 'iris.chain'), p.sauces, p.slots);
+    const max = pointsFor(caidsBeaten(out), p.sauces, p.mastery, []).total;
+    const herTalents = (v: unknown, what: string): IrisTalentId[] => {
+      const known = ids4(v, what, (x) => TALENT_TREES.iris.some((b) => b.talents.some((t) => t.id === x)));
+      const ok = validTalents<IrisTalentId>(known, max, 'iris');
+      if (ok.length !== known.length) bad(what);
+      return ok;
+    };
+    p.talents = herTalents(h.talents, 'iris.talents');
+    const builds = list(h.builds, 'iris.builds');
+    p.builds = Array.from({ length: BUILD_SLOTS }, (_, i): IrisBuild | null => {
+      if (builds[i] === null || builds[i] === undefined) return null;
+      const b = obj(builds[i], 'iris.builds');
+      if (!isObj(builds[i])) return null;
+      return {
+        name: text(b.name, 'iris.builds.name').trim().slice(0, BUILD_NAME_MAX) || `Build ${i + 1}`,
+        chain: sauceList(b.chain, 'iris.builds.chain').slice(0, MAX_CHAIN),
+        rules: irisRules(b.rules, 'iris.builds.rules'),
+        talents: herTalents(b.talents, 'iris.builds.talents'),
+      };
+    });
+    const look = obj(h.look, 'iris.look');
+    p.look = sanitizeIrisChoice(look);
+    if (Object.keys(p.look).length !== Object.keys(look).length) bad('iris.look');
+    const attitudes = obj(h.attitudes, 'iris.attitudes');
+    for (const [k, v] of Object.entries(attitudes)) {
+      if ((k === 'victoire' || k === 'provocation' || k === 'repos') && typeof v === 'string' && Object.hasOwn(IRIS_COSMETIC_BY_ID, v) && IRIS_COSMETIC_BY_ID[v].category === k) p.attitudes[k] = v;
+      else bad('iris.attitudes');
+    }
+    if (h.tone !== undefined) {
+      const tone = IRIS_TONE_IDS.find((t) => t === h.tone);
+      if (tone) p.tone = tone;
+      else bad('iris.tone');
+    }
+    if (h.bar !== undefined) {
+      if (BARS.some((b) => b.id === `barre:${String(h.bar)}`)) p.bar = String(h.bar);
+      else bad('iris.bar');
+    }
+    p.rules = irisRules(h.rules, 'iris.rules');
+    p.reactions = ids4(h.reactions, 'iris.reactions', (x) => (REACTION_IDS as string[]).includes(x)) as IrisProfile['reactions'];
+    p.read = ids4(h.read, 'iris.read', (x) => (REACTION_IDS as string[]).includes(x) || (SAUCE_IDS as string[]).includes(x));
+    p.met = bool(h.met, false, 'iris.met');
+    return p;
+  };
   const heroes = obj(d.heroes, 'heroes');
-  out.heroes = { gaspard: profile(heroes.gaspard) };
+  out.heroes = { gaspard: profile(heroes.gaspard), iris: irisProfile(heroes.iris) };
+  grantSauceSheets(out);
 
   dropLocked(out);
 
@@ -391,8 +467,20 @@ function dropLocked(save: SaveData): void {
     const c = COSMETIC_BY_ID[id] ?? BARS.find((b) => b.id === id);
     return !!c && unlocked(c, progress);
   };
-  for (const h of Object.values(save.heroes)) {
-    if (!h) continue;
+  // Iris : mêmes verrous sur sa propre garde-robe.
+  const her = save.heroes.iris;
+  const herOpen = (id: string) => {
+    const c = IRIS_COSMETICS.find((x) => x.id === id);
+    return !!c && cosmeticOpen(c, progress);
+  };
+  for (const [field, value] of Object.entries(her.look) as [keyof typeof her.look, string][]) {
+    if (value.startsWith('#')) continue;
+    const id = value.includes(':') ? value : `${field}:${value}`;
+    if (!herOpen(id)) delete her.look[field];
+  }
+  for (const k of ['victoire', 'provocation', 'repos'] as const) if (!herOpen(her.attitudes[k])) her.attitudes[k] = defaultIrisProfile().attitudes[k];
+  if (!open(`barre:${her.bar}`)) her.bar = defaultProfile().bar;
+  for (const h of [save.heroes.gaspard]) {
     for (const [field, value] of Object.entries(h.look) as [keyof typeof h.look, string][]) {
       // Couleurs de cheveux libres (#rrggbb) ; les teintes et métaux sont des pièces.
       if (value.startsWith('#')) continue;

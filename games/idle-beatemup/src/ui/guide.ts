@@ -21,6 +21,10 @@ const TARGETS: Record<StepId, string> = {
   carapace: '.heropanel',
   encre: '.heropanel',
   nouilles: '.heropanel',
+  iris: '.heropanel',
+  sauces: '.tab[data-tab="combo"]',
+  reactions: '.tab[data-tab="combo"]',
+  irisCapacites: '#irisAbilities',
   tournee: '#starsBtn',
 };
 
