@@ -13,8 +13,8 @@ import { ING_TYPES, type IngType } from './ingredients';
 import { pointsFor, validTalents, type Points } from './talents';
 import type { IrisTalentId } from './talents-iris';
 
-/** Prix en pièces des 4e, 5e et 6e emplacements de sauce. */
-export const IRIS_SLOT_COSTS = [150_000, 3_000_000, 80_000_000];
+/** Prix en pièces des 4e au 9e emplacement de sauce. */
+export const IRIS_SLOT_COSTS = [150_000, 3_000_000, 80_000_000, 300e6, 800e6, 2e9];
 
 export const irisPoints = (s: SaveData): Points => pointsFor(caidsBeaten(s), s.heroes.iris.sauces, s.heroes.iris.mastery, s.heroes.iris.talents);
 

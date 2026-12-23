@@ -12,7 +12,7 @@
 // En les rendant publics dans audio.ts, l'interface `Voix` ci-dessous devient inutile.
 
 import type { Audio } from './audio';
-import type { ReactionId, SauceId } from '../game/sauces';
+import { gesteDe, type ReactionId, type SauceId } from '../game/sauces';
 
 interface Ton {
   type?: OscillatorType;
@@ -76,7 +76,11 @@ export class SauceSfx {
       const { a } = this;
       // Le piston du pistolet, commun à tous.
       a.tone({ type: 'triangle', f: 300 * v, f2: 130, dur: 0.05, vol: 0.16 });
-      switch (sauce) {
+      // Les sauces de la Cambuse empruntent le son du geste, avec leur grain à elles.
+      if (sauce === 'cocoGivree') this.crepite(7, 0.02, 0.2, 0.18, 7000);
+      else if (sauce === 'boucanee') a.noise({ filter: 'lowpass', f: 500, f2: 200, dur: 0.3, attack: 0.08, vol: 0.4 });
+      else if (sauce === 'chien') this.crepite(6, 0.03, 0.14, 0.3, 2000);
+      switch (gesteDe(sauce)) {
         case 'piquante':
           a.noise({ filter: 'bandpass', f: 900 * v, f2: 3200, q: 2.5, dur: 0.16, attack: 0.02, vol: 0.5 });
           this.crepite(5, 0.04, 0.16, 0.3);
@@ -110,10 +114,14 @@ export class SauceSfx {
   splat(sauce: SauceId): void {
     this.jouer(`splash:${sauce}`, 0.35, (v) => {
       const { a } = this;
-      const epais = sauce === 'grasse' || sauce === 'sucree' || sauce === 'mousse';
+      const forme = gesteDe(sauce);
+      const epais = forme === 'grasse' || forme === 'sucree' || forme === 'mousse';
       a.noise({ filter: 'lowpass', f: (epais ? 900 : 2200) * v, f2: epais ? 180 : 500, q: epais ? 4 : 1, dur: epais ? 0.14 : 0.09, vol: 0.5 });
       a.tone({ f: (epais ? 160 : 260) * v, f2: epais ? 60 : 110, dur: 0.09, vol: 0.28 });
-      if (sauce === 'piquante') a.noise({ filter: 'highpass', f: 4500, at: 0.04, dur: 0.22, attack: 0.03, vol: 0.14 });
+      if (sauce === 'cocoGivree') [2100, 2800, 3500].forEach((h, i) => a.tone({ type: 'triangle', f: h * v, at: 0.03 + i * 0.04, dur: 0.12, vol: 0.07 }));
+      else if (sauce === 'boucanee') a.noise({ filter: 'lowpass', f: 700, f2: 250, at: 0.05, dur: 0.25, attack: 0.05, vol: 0.3 });
+      else if (sauce === 'chien') this.crepite(8, 0.02, 0.18, 0.25, 2600);
+      else if (sauce === 'piquante') a.noise({ filter: 'highpass', f: 4500, at: 0.04, dur: 0.22, attack: 0.03, vol: 0.14 });
       else if (sauce === 'acide') this.bulles(9, 0.04, 0.24, 1700, 0.07);
       else if (sauce === 'grasse') a.noise({ filter: 'bandpass', f: 500 * v, f2: 1100, q: 6, at: 0.08, dur: 0.1, vol: 0.25 });
       else if (sauce === 'sucree') a.tone({ type: 'triangle', f: 700 * v, f2: 260, at: 0.07, dur: 0.18, vol: 0.12, vib: [30, 40] });
@@ -156,6 +164,25 @@ export class SauceSfx {
           this.bulles(9, 0.15, 0.55, 280, 0.16 * k);
           a.tone({ type: 'triangle', f: 210 * v, f2: 150, at: 0.62, dur: 0.14, vol: 0.3 * k });
           a.tone({ f: 1250 * v, at: 0.63, dur: 0.18, vol: 0.06 * k });
+          break;
+        case 'chocThermique':
+          // « Krrac » : la glace qui cède.
+          a.noise({ filter: 'highpass', f: 3000 * v, dur: 0.06, vol: 0.8 * k });
+          a.tone({ f: 180 * v, f2: 50, dur: 0.18, vol: 0.5 * k });
+          this.crepite(14, 0.03, 0.35, 0.4 * k, 5000);
+          [2400, 1900, 3100].forEach((h, i) => a.tone({ type: 'triangle', f: h * v, at: 0.08 + i * 0.05, dur: 0.15, vol: 0.08 * k }));
+          break;
+        case 'boucanage':
+          a.noise({ filter: 'lowpass', f: 250, f2: 900 * v, dur: 0.7, attack: 0.25, vol: 0.6 * k });
+          this.crepite(12, 0.1, 0.8, 0.3 * k, 1800);
+          a.tone({ type: 'sawtooth', f: 90 * v, f2: 70, dur: 0.5, attack: 0.1, vol: 0.18 * k, lp: 400 });
+          break;
+        case 'bonneMorsure':
+          // « Chomp », puis un par voisin.
+          for (let i = 0; i < 4; i++) {
+            a.tone({ type: 'square', f: (170 + i * 45) * v, f2: 70, at: 0.15 + i * 0.12, dur: 0.08, vol: 0.2 * k, lp: 1400 });
+            a.noise({ filter: 'bandpass', f: 1500 + i * 300, q: 4, at: 0.15 + i * 0.12, dur: 0.05, vol: 0.45 * k });
+          }
           break;
       }
     });

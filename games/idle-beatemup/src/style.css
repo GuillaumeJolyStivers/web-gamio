@@ -1137,3 +1137,10 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 .ibulk { margin: 8px 0; padding: 8px 10px; border: 2px solid var(--tomato); border-radius: 4px; background: rgba(0, 0, 0, 0.35); font-size: 13px; }
 .ibulk p { margin: 0 0 8px; }
 .ibtn:disabled { opacity: 0.45; cursor: default; }
+
+/* La Cambuse : le pavillon de Grogne, sous le numéro de vague. */
+.grogne { display: flex; align-items: center; gap: 3px; margin-top: 4px; }
+.grogne[hidden] { display: none; }
+.grogne em { font: 800 10px/1 inherit; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 3px; }
+.grogne i { width: 13px; height: 10px; border: 1.5px solid #3a2a1c; background: #e6d8b8; clip-path: polygon(0 0, 100% 0, 80% 50%, 100% 100%, 0 100%); }
+.grogne i.on { background: var(--tomato, #d8432f); }

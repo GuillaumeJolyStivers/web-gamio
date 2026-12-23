@@ -22,6 +22,12 @@ const EMBLEM: Record<SauceId, string> = {
   salee: '<g fill="#fff" stroke="#59636b" stroke-width="1.2"><path d="M15 24l5-5 5 5-5 5z"/><path d="M12 31l3-3 3 3-3 3zM23 31l3-3 3 3-3 3z"/></g>',
   // Bulles
   mousse: '<g fill="#dcebff" stroke="#4d6a92" stroke-width="1.4"><circle cx="16" cy="28" r="6"/><circle cx="25" cy="24" r="4.500"/><circle cx="21" cy="18" r="3"/></g>',
+  // Mâchoire et brins de piment
+  chien: '<path d="M11 21l3 6 3-6 3 6 3-6 3 6 3-6" fill="#fff" stroke="#245a12" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 33l3-5 3 5 3-5 3 5 3-5 3 5" fill="#fff" stroke="#245a12" stroke-width="1.5" stroke-linejoin="round"/><circle cx="20" cy="17" r="2.400" fill="#d8321f"/>',
+  // Demi-coco et flocon
+  cocoGivree: '<path d="M11 27h18q-1 8-9 8t-9-8z" fill="#8a5a30"/><path d="M13 27q7-5 14 0z" fill="#fff" stroke="#4a3018" stroke-width="1"/><path d="M20 14v10M15.700 16.500l8.600 5M15.700 21.500l8.600-5" stroke="#2a86a8" stroke-width="1.800"/>',
+  // Bûche qui fume
+  boucanee: '<rect x="12" y="29" width="16" height="6" rx="3" fill="#6a3a14"/><circle cx="26" cy="32" r="2.200" fill="#e8a455"/><path d="M17 27q-5-4 0-7t0-6M23 27q5-4 0-7t1-5" fill="none" stroke="#8a5a2a" stroke-width="2.400" stroke-linecap="round"/>',
 };
 
 /** Flacon souple à la couleur de la sauce. */
@@ -61,7 +67,19 @@ const PICTURE: Record<ReactionId, string> = {
     `<path d="M8 28h48q0 28-24 28T8 28z" fill="#e9d3ee" stroke="${INK}" stroke-width="2.4"/><path d="M11 33h42q-2 20-21 20T11 33z" fill="#8a2f72"/>` +
     `<circle cx="32" cy="28" r="11" fill="#d89a5a" stroke="${INK}" stroke-width="2"/><path d="M21 33h22" stroke="#e9d3ee" stroke-width="2"/>` +
     `<path d="M14 40q6-8 12-2-6 8-12 2zM40 44q4-9 11-5-4 9-11 5z" fill="#5c8a2c" stroke="${INK}" stroke-width="1.4"/>` +
-    `<g fill="#fff" stroke="#59636b"><path d="M20 10l3-3 3 3-3 3zM38 6l3-3 3 3-3 3zM46 16l3-3 3 3-3 3z"/></g>`,
+    `<g fill="#fff" stroke="#59636b"><path d="M20 10l3-3 3 3-3 3zM38 6l3-3 3 3-3 3z M46 16l3-3 3 3-3 3z"/></g>`,
+  chocThermique:
+    `<path d="M32 4l7 15 17-6-9 16 14 9-17 3 2 18-14-12-14 12 2-18-17-3 14-9-9-16 17 6z" fill="#cdf0fa" stroke="${INK}" stroke-width="2.400" stroke-linejoin="round"/>` +
+    flame(32, 40, 0.75) + `<path d="M32 4l-5 16 9 8-8 10 6 8" fill="none" stroke="#1d6a92" stroke-width="2.600" stroke-linejoin="round"/>`,
+  boucanage:
+    `<ellipse cx="32" cy="42" rx="14" ry="17" fill="#c87a3a" stroke="${INK}" stroke-width="2.400"/>` +
+    `<path d="M18 36q14 6 28 0M19 49q13 6 26 0" fill="none" stroke="#f0dcb0" stroke-width="3"/>` +
+    `<path d="M20 22q-9-6 0-12t0-8M33 22q9-6 0-12t2-8M45 24q-7-6 1-11t0-7" fill="none" stroke="#8a7a70" stroke-width="3.400" stroke-linecap="round"/>` +
+    `<g fill="#fff" stroke="#59636b"><path d="M8 52l3-3 3 3-3 3zM50 54l3-3 3 3-3 3z"/></g>`,
+  bonneMorsure:
+    `<path d="M6 8h52v8l-6.500 14-6.500-13-6.500 13-6.500-13-6.500 13-6.500-13-6.500 13L6 16z" fill="#4fa02a" stroke="${INK}" stroke-width="2.400" stroke-linejoin="round"/>` +
+    `<path d="M6 56h52v-8l-6.500-12-6.500 11-6.500-11-6.500 11-6.500-11-6.500 11-6.500-11L6 48z" fill="#4fa02a" stroke="${INK}" stroke-width="2.400" stroke-linejoin="round"/>` +
+    `<path d="M15 10q4-6 10-2-4 7-10 2zM44 54q4-6 9-1-3 5-9 1z" fill="#d8321f" stroke="${INK}" stroke-width="1.400"/>`,
 };
 
 export const reactionIcon = (id: ReactionId): string => svg('0 0 64 64', PICTURE[id], 'ir-ico');

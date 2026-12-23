@@ -49,11 +49,30 @@ export const SABRE_SHEET: typeof FAMILY_SHEET = [
   ['comptoir', 'grandPlateau', 'le Bol Sans Fond'],
 ];
 
+/** Région 3, l'école du lélé. Le Grand Dessalé laisse deux fiches. */
+export const LELE_SHEET: typeof FAMILY_SHEET = [
+  ['morue', 'tourLele', 'le Grand Dessalé'],
+  ['morue', 'chiquetaille', 'le Grand Dessalé'],
+  ['recif', 'blaff', 'Vivaneau Rouge-Gueule'],
+  ['ouassous', 'leleMoulinet', 'Madame la Langouste'],
+  ['racines-pays', 'coupPilon', 'Barbe-Manioc'],
+  ['bananes', 'roulerDombre', 'le Commandant Plantain'],
+  ['fruits', 'ouvrirCoco', 'le Quartier-Maître Coco'],
+  ['epices-iles', 'roussir', 'le Sieur Bondamanjak'],
+  ['frits', 'lacherCuillere', 'le Gros Bokit'],
+  ['passe-cambuse', 'grandeMarmite', 'le Commodore Court-Bouillon'],
+];
+
+const ALL_SHEETS = () => [...FAMILY_SHEET, ...SABRE_SHEET, ...LELE_SHEET];
+
+/** Coups offerts tout cuisinés avec leur fiche (le premier de chaque école). */
+const GIFTS: AttackMove[] = ['leveeFilets', 'tourLele'];
+
 /** Coup offert cuisiné avec sa fiche. */
 export const GIFT_MOVE: AttackMove = 'leveeFilets';
 
 /** Caïds sans fiche à l'izakaya : ils laissent une leçon de maîtrise gratuite. */
-export const LESSON_FAMILIES = ['soja', 'champignons', 'garnis'];
+export const LESSON_FAMILIES = ['soja', 'champignons', 'garnis', 'lambi', 'courges', 'boucane', 'doux'];
 
 /** Les autres fiches : trouvées sur les ennemis (rare) ou acquises au nombre de KO. */
 export const KILL_SHEETS: [move: AttackMove, kills: number][] = [
@@ -75,7 +94,7 @@ export function hasSheet(c: Collection, m: AttackMove): boolean {
 
 /** D'où vient une fiche encore inconnue (indice affiché dans l'éditeur). */
 export function sheetHint(m: AttackMove): string {
-  const fam = [...FAMILY_SHEET, ...SABRE_SHEET].find((f) => f[1] === m);
+  const fam = ALL_SHEETS().find((f) => f[1] === m);
   if (fam) return `Vaincre ${fam[2]}`;
   const k = KILL_SHEETS.find((x) => x[0] === m);
   return k ? `${k[1]} KO, ou trouvaille sur un ennemi` : '?';
@@ -91,10 +110,11 @@ function add(c: Collection, out: AttackMove[], m: AttackMove): void {
 export function sheetsOnKill(c: Collection, role: Role, family: string, totalKills: number): AttackMove[] {
   const out: AttackMove[] = [];
   if (role === 'caid') {
-    const f = [...FAMILY_SHEET, ...SABRE_SHEET].find((x) => x[0] === family);
-    if (f) add(c, out, f[1]);
-    // Le premier coup au sabre arrive tout prêt : le Capitaine Daurade l'offre.
-    if (f && f[1] === GIFT_MOVE && !c.moves.includes(f[1])) c.moves.push(f[1]);
+    for (const f of ALL_SHEETS().filter((x) => x[0] === family)) {
+      add(c, out, f[1]);
+      // Le premier coup d'une école arrive tout prêt : son premier caïd l'offre.
+      if (GIFTS.includes(f[1]) && !c.moves.includes(f[1])) c.moves.push(f[1]);
+    }
   }
   for (const [m, n] of KILL_SHEETS) if (totalKills >= n) add(c, out, m);
   if (Math.random() < FIND_CHANCE[role]) {
@@ -148,13 +168,14 @@ export function lesson(c: Collection, m: AttackMove): LevelUp | null | false {
 
 /**
  * Leçon offerte par le caïd d'une famille sans fiche : elle va au coup connu le moins
- * maîtrisé de l'école du sabre (à défaut, de tous les coups connus).
+ * maîtrisé de l'école de la région (sabre ou lélé ; à défaut, de tous les coups connus).
  */
 export function freeLesson(c: Collection, family: string): { move: AttackMove; up: LevelUp | null } | null {
   if (!LESSON_FAMILIES.includes(family)) return null;
   const open = c.moves.filter((m) => masteryOf(c.mastery[m] ?? 0).level < MAX_LEVEL);
-  const sabre = open.filter((m) => MOVES[m].tags.includes('sabre'));
-  const move = [...(sabre.length ? sabre : open)].sort((a, b) => (c.mastery[a] ?? 0) - (c.mastery[b] ?? 0))[0];
+  // L'école de la région d'abord : lélé à la Cambuse, sabre à l'izakaya.
+  const school = open.filter((m) => MOVES[m].tags.includes(['lambi', 'courges', 'boucane', 'doux'].includes(family) ? 'lele' : 'sabre'));
+  const move = [...(school.length ? school : open)].sort((a, b) => (c.mastery[a] ?? 0) - (c.mastery[b] ?? 0))[0];
   if (!move) return null;
   return { move, up: gainXp(c, move, lessonXp(masteryOf(c.mastery[move] ?? 0).level)) };
 }

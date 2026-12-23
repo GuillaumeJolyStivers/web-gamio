@@ -14,7 +14,7 @@ import { NODE_BY_ID, PERK_IDS, regionCaids, type NodeId, type PerkId, type Tree 
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { STEP_IDS, type GuideState } from '../game/guide';
 import {
-  CAIDS_REGION1, CAIDS_REGION2, COSMETICS, COSMETIC_BY_ID, DEFAULT_ATTITUDES, sanitizeAttitudes, sanitizeChoice, unlocked,
+  CAIDS_REGION1, COSMETICS, COSMETIC_BY_ID, DEFAULT_ATTITUDES, sanitizeAttitudes, sanitizeChoice, unlocked,
 } from '../content/cosmetics';
 import {
   BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultIrisProfile, defaultProfile, grantSauceSheets, progressOf, rememberLooks, snapshot,
@@ -84,6 +84,8 @@ export interface SaveData {
    * Tournées faites et secrets de maison pris. `caids`, eux, ne se perdent jamais. */
   won: string[];
   grands: number;
+  /** Droit à la Grande Tournée acquis avant la Cambuse (deux restaurants libérés) : valable une fois. */
+  tourDue: boolean;
   perks: PerkId[];
   /** Stages libérés par restaurant et par version. La Fermeture les garde, la Grande Tournée les efface. */
   cleared: Cleared;
@@ -99,7 +101,7 @@ export function defaultSave(): SaveData {
     totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN],
     slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true,
     speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false },
-    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, perks: [], cleared: [], commisOn: true, lastSeen: Date.now(),
+    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, tourDue: false, perks: [], cleared: [], commisOn: true, lastSeen: Date.now(),
   };
 }
 
@@ -129,6 +131,8 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 
 /** Niveau maximal accepté : au-delà, les multiplicateurs de difficulté débordent. */
 const MAX_LEVEL = 1500;
+/** Avant les versions, `stage` comptait des tours des deux restaurants d'alors (26 stages). */
+const LEGACY_STAGES = 2 * STEPS;
 /** Numéro de stage maximal (dernière version). */
 const MAX_STAGE = stageAt(REGIONS.length - 1, MAX_VERSION, STEPS);
 
@@ -298,7 +302,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     if (ok.length !== raw.length) bad(what);
     return [...new Set(ok)];
   };
-  const caidIds = [...CAIDS_REGION1, ...CAIDS_REGION2];
+  const caidIds = REGIONS.flatMap((r) => r.families.map((f) => f.roster.caid.id));
   out.caids = ids4(d.caids, 'caids', (x) => caidIds.includes(x));
   out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier):\d{1,2}|rarete:[0-4]|couleur:#[0-9a-f]{6})$/.test(x));
   for (const it of out.items) rememberLooks(out, it);
@@ -452,12 +456,15 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   // partie d'avant les versions, dont `stage` compte des tours de 26 stages.
   if (d.cleared === undefined) {
     out.cleared = clearedFromOld(out);
-    if (out.stage > REGIONS.length * STEPS) {
+    if (out.stage > LEGACY_STAGES) {
       // Avant la V2 (izakaya jamais libéré), tout se passait au bistrot : on y reste.
       out.stage = isRegionFree(1, out.won) ? fromLinear(out.stage) : bistrotStage(out.stage);
     }
   } else out.cleared = sanitizeCleared(d.cleared, bad);
   syncFreed(out);
+  // Sans le champ, la partie date d'avant la Cambuse : deux restaurants libérés donnaient
+  // droit à la Tournée, ce droit lui reste une fois.
+  out.tourDue = d.tourDue === undefined ? isRegionFree(0, out.won) && isRegionFree(1, out.won) : bool(d.tourDue, false, 'tourDue');
   out.stage = openStage(out.stage, out.cleared);
 
   // v1, v2, v3 → v4 : la partie en cours devient « Gaspard, build 1 », et rien de ce qui
@@ -539,11 +546,11 @@ function clearedFromOld(save: SaveData): Cleared {
     const i = r.index;
     const beaten = regionCaids(i).map((id) => save.won.includes(id)).lastIndexOf(true) + 1;
     // Étapes prouvées par la position : le stage en cours et le front, s'ils sont dans ce restaurant.
-    const at = [save.stage, front].filter((s) => s <= REGIONS.length * STEPS && placeOf(s).region === i).map((s) => placeOf(s).step - 1);
+    const at = [save.stage, front].filter((s) => s <= LEGACY_STAGES && placeOf(s).region === i).map((s) => placeOf(s).step - 1);
     c[i][0] = isRegionFree(i, save.won) ? STEPS : Math.max(beaten, ...at);
   }
   // Au-delà de l'izakaya (stage 27 et plus) : tous les niveaux inférieurs au front sont battus.
-  if (front <= REGIONS.length * STEPS) {
+  if (front <= LEGACY_STAGES) {
     if (front > STEPS) c[0][0] = STEPS;
     return c;
   }
@@ -552,7 +559,7 @@ function clearedFromOld(save: SaveData): Cleared {
   const frontPlace = placeOf(world ? fromLinear(front) : bistrotStage(front));
   for (const r of REGIONS) {
     // Izakaya jamais libéré (partie d'avant la V2) : il reste à faire.
-    if (r.index > 0 && !world) continue;
+    if (r.index > 1 || (r.index > 0 && !world)) continue;
     const row: number[] = [];
     for (let v = 1; v <= MAX_VERSION; v++) {
       const below = (v - 1 + r.index) * STEPS;

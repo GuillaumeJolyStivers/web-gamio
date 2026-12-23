@@ -10,6 +10,9 @@ import { cutOf, moveAnim } from './moveAnim';
 import { SabreFx, type SabreTarget } from '../render/sabre-fx';
 import { SABRE_DASH } from '../render/moveAnims-sabre';
 import { SABRE_SFX, type SabreMove } from './moves-sabre';
+import { LeleFx } from '../render/lele-fx';
+import { LELE_DASH } from '../render/moveAnims-lele';
+import { LELE_SFX, isLele, type LeleCue } from './moves-lele';
 import { tuned } from './mastery';
 import { EnemyView } from '../render/enemy';
 import { Pieces } from '../render/pieces';
@@ -26,7 +29,7 @@ import { Tide } from '../render/tide';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
-import { HP_UNIT, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
+import { HP_UNIT, REGIONS, REGION_LENGTH, ROLE_DMG, WAVES_PER_STAGE, enemyDmgMul, enemyFor, enemyHpMul, familyOf, waveRoles, type Family, type Phase2 } from './waves';
 import { levelOf, placeOf } from './versions';
 import { LINES, pick, type Tone } from './lines';
 import { armorReduction } from './gear';
@@ -38,6 +41,8 @@ import { FxLisible } from '../render/degats';
 import { IRIS } from './iris';
 import type { ReactionId, SauceId } from './sauces';
 import type { Abilities } from './abilities';
+import { Cambuse, type CambuseEnemy, type CambuseHost } from './mecaniques-cambuse';
+import type { BlagueCle } from './blagues-cambuse';
 
 export { fmt };
 
@@ -63,9 +68,12 @@ export interface HeroStats {
 
 export const BASE_STATS: HeroStats = { maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 1, regenPct: 0, reduc: 0 };
 
-type Burrow = 'none' | 'down' | 'under' | 'up';
+/** `air` : à la corde, hors d'atteinte (la Cambuse). */
+type Burrow = 'none' | 'down' | 'under' | 'up' | 'air';
 
-interface Enemy {
+export interface Enemy {
+  /** La Cambuse : butin, mutinerie, abordage, canon (game/mecaniques-cambuse.ts). */
+  cb?: CambuseEnemy;
   id: number;
   view: EnemyView;
   def: EnemyDef;
@@ -128,6 +136,9 @@ export interface CombatEvents {
   /** Iris : un tir a touché (maîtrise), une réaction s'est produite (carnet). */
   onSauceHit?: (sauce: SauceId) => void;
   onReaction?: (reaction: ReactionId) => void;
+  /** La Cambuse : un moment à blague ; un mutin s'est rendu (butin doublé). */
+  onBlague?: (cle: BlagueCle) => void;
+  onButinDouble?: (def: EnemyDef, stage: number) => void;
 }
 
 /** Au repos (aucun ennemi), la récupération est multipliée. */
@@ -135,6 +146,13 @@ export const REST_MUL = 10;
 
 /** PV rendus par seconde : Récupération, plus la part en % venue de l'équipement. */
 export const healPerSecond = (st: HeroStats): number => st.regen + st.maxHp * (st.regenPct ?? 0);
+
+/** Noix de coco des canonniers. */
+const NOIX = (s: Shape) => {
+  s.ball(0.34, { color: '#5a3a1c', top: '#8a5e30', shade: 0.35 });
+  for (const z of [-0.06, 0.06]) s.ball(0.07, { color: '#2a1a0c', pos: [-0.15, 0.03, z], shade: 0 });
+  s.ball(0.06, { color: '#2a1a0c', pos: [-0.15, -0.07, 0], shade: 0 });
+};
 
 /** Attitudes et ton choisis au Vestiaire. */
 export interface CombatStyle {
@@ -238,9 +256,11 @@ export class Combat {
   ) {
     this.pieces = new Pieces(scene, vertexColorMaterial(scene, 'pieces'));
     this.sabre = new SabreFx(scene, hero.root);
+    this.lele = new LeleFx(scene, hero.root);
     this.shotMat = vertexColorMaterial(scene, 'shots');
     this.family = familyOf(1);
     this.buildRegionFx();
+    this.cambuse = new Cambuse(this.cambuseHost());
     this.duo = new Duo(this.duoWorld());
   }
 
@@ -273,7 +293,7 @@ export class Combat {
       shake: (n) => this.stageView.shake(n),
       slowMo: (t) => (this.slowMo = Math.max(this.slowMo, t)),
       after: (t, fn) => this.after(t, fn),
-      foes: () => this.enemies,
+      foes: () => (this.cambuse.mutiny > 0 ? this.enemies.filter((e) => !e.cb?.mutin) : this.enemies),
       shielded: (f) => this.shielded(f as Enemy),
       hurtFoe: (id, amount, color, big, flinch, silent) => {
         const e = foe(id);
@@ -354,10 +374,11 @@ export class Combat {
     this.clearField();
     this.abilities?.clear();
     this.sabre.clear();
+    this.lele.clear();
     this.slide = null;
-    this.resetRegion();
     this.stage = Math.max(1, stage);
     this.family = familyOf(this.stage);
+    this.resetRegion();
     this.wave = 1;
     this.heroHp = this.stats.maxHp;
     this.spawnIn = 1.2;
@@ -464,12 +485,16 @@ export class Combat {
     const roles = waveRoles(this.wave);
     const boss = roles.includes('caid') ? this.family.roster.caid : null;
     this.events.onWave?.(this.stage, this.wave, this.family, boss);
+    const born: Enemy[] = [];
     roles.forEach((role, i) => {
       const def = enemyFor(this.family, role);
       const z = Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.3, HERO_Z + (Math.random() - 0.5) * 3));
       const e = this.makeEnemy(def, this.heroX + 10.5 + i * 1.2 + (role === 'caid' ? 1.6 : 0), z);
       this.enemies.push(e);
+      born.push(e);
     });
+    this.cambuse.onSpawn(born, this.wave);
+    if (this.wave === 1) this.blague('arrivee');
     if (boss) {
       this.bossIntro = true;
       this.sfx?.bossIntro();
@@ -493,6 +518,7 @@ export class Combat {
         this.place(e);
         e.view.update(dt);
       }
+      this.cambuse.draw(0);
       this.duo.update(dt, false, false);
       this.fx.endBars();
       return;
@@ -522,6 +548,7 @@ export class Combat {
     }
 
     this.aff.update(dt);
+    this.cambuse.update(dt);
     this.abilities?.update(dt);
     this.updateTide(dt);
     this.updateHero(dt);
@@ -529,11 +556,12 @@ export class Combat {
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
     this.separate(dt);
     this.duo.update(dt, true, false);
+    this.cambuse.draw(dt);
     for (const e of this.enemies) {
       if (e.shell) this.met.carapace = true;
       const s = e.def.scale ?? 1;
       const head = new Vector3(e.x, (e.def.legLen + 1.15) * s + (e.def.role === 'caid' ? 1.2 : e.def.role === 'costaud' ? 0.6 : 0), e.z);
-      this.fx.bar(e, head, e.burrow === 'none' ? e.hp / e.maxHp : 1, this.shielded(e) ? 'shield' : 'enemy', e.shell, e.shellMax);
+      this.fx.bar(e, head, e.burrow === 'none' || e.burrow === 'air' ? e.hp / e.maxHp : 1, this.shielded(e) ? 'shield' : 'enemy', e.shell, e.shellMax);
     }
     this.fx.endBars();
   }
@@ -557,7 +585,7 @@ export class Combat {
   private updateHero(dt: number): void {
     const hero = this.hero;
     const st = this.stats;
-    const targets = this.enemies.filter((e) => e.burrow === 'none');
+    const targets = this.enemies.filter((e) => e.burrow === 'none' && !e.cb?.mutin);
 
     // Récupération : en continu, et bien plus vite au repos, entre deux vagues.
     const perSec = healPerSecond(st) * (this.enemies.length === 0 ? REST_MUL : 1);
@@ -617,7 +645,15 @@ export class Combat {
       this.bossIntro = false;
       hero.play(this.style.taunt);
       const l = LINES[this.style.tone];
-      if (!this.duo.bossTalk(this.family.id)) this.say(pick(l.family ? [...this.family.bossLines, ...l.bossStart] : l.bossStart));
+      const caid = this.boss;
+      if (this.family.region === 2 && caid) {
+        // À la Cambuse, le caïd annonce la couleur et Gaspard répond.
+        const [lui, moi] = this.family.bossLines;
+        const s = caid.def.scale ?? 1;
+        this.duo.hush();
+        this.fx.say(lui, () => new Vector3(caid.x - 0.3, (caid.def.legLen + 2) * s, caid.z), 2.6);
+        this.after(2.8, () => this.say(moi, 3));
+      } else if (!this.duo.bossTalk(this.family.id)) this.say(pick(l.family ? [...this.family.bossLines, ...l.bossStart] : l.bossStart));
     }
     const intro = hero.currentAction === this.style.taunt;
 
@@ -684,6 +720,7 @@ export class Combat {
       hpRatio: this.heroHp / this.stats.maxHp,
       hasStunned: targets.some((e) => e.stun > 0),
       tide: this.tideIncoming,
+      butin: this.cambuse.hasPurse,
     };
   }
 
@@ -694,7 +731,7 @@ export class Combat {
 
   /** Le soutien protège les alliés proches (dégâts réduits). */
   private shielded(e: Enemy): boolean {
-    return this.enemies.some((o) => o !== e && o.def.role === 'soutien' && o.burrow === 'none' && Math.hypot(o.x - e.x, o.z - e.z) < 2.4);
+    return this.enemies.some((o) => o !== e && o.def.role === 'soutien' && o.burrow === 'none' && !o.cb?.mutin && Math.hypot(o.x - e.x, o.z - e.z) < 2.4);
   }
 
   // --- Région 2 : points d'accroche de `strike` et du lancement des coups --------
@@ -702,6 +739,10 @@ export class Combat {
 
   /** Effets des coups de l'école du sabre (render/sabre-fx.ts). */
   readonly sabre: SabreFx;
+  /** Le bois lélé et ses effets (render/lele-fx.ts). */
+  readonly lele: LeleFx;
+  /** « La grande marmite » : cases de Grogne à remplir (game/mecaniques-cambuse.ts). */
+  onGrogne?: (cases: number) => void;
   /** Dernier coup lancé et son instant : `surfing` les lit. */
   private current: MoveDef | null = null;
   private launchedAt = -10;
@@ -799,7 +840,7 @@ export class Combat {
 
   /** Dégâts reçus en plus : cible entaillée (« Mille entailles ») ou carapace brisée. */
   private nickMul(e: Enemy): number {
-    return (e.nicked && e.nicked.until > this.time ? 1 + e.nicked.bonus : 1) * ((e.vuln ?? 0) > 0 ? e.vulnMul ?? 1 : 1);
+    return this.cambuse.taken(e) * (e.nicked && e.nicked.until > this.time ? 1 + e.nicked.bonus : 1) * ((e.vuln ?? 0) > 0 ? e.vulnMul ?? 1 : 1);
   }
 
   // --- Région 2 : marée, encre, nouilles ----------------------------------------
@@ -832,9 +873,11 @@ export class Combat {
     this.duo.setLowDetail(low);
     this.tideView.setLowDetail(low);
     this.sabre.setLowDetail(low);
+    this.lele.setLowDetail(low);
   }
 
   private resetRegion(): void {
+    this.cambuse?.reset(this.family.region === 2);
     this.tide.reset();
     this.aff.reset();
     this.tideView.setFront(null);
@@ -998,6 +1041,14 @@ export class Combat {
     this.slide = null;
     this.dashFrom = this.heroX;
     hero.play(anim.action, (i) => this.strike(move, i, anim.hits, train));
+    if (isLele(move.id)) {
+      const dur = Hero.duration(anim.action) / Math.max(0.1, hero.rate);
+      this.lele.start(move.id, dur, anim.action);
+      const win = LELE_DASH[move.id];
+      if (win && move.dash) this.slide = { action: anim.action, t: 0, dur, from: win[0], to: win[1], dist: move.dash, done: 0 };
+      this.cues(LELE_SFX[move.id], anim.action, dur);
+      return;
+    }
     if (!move.tags.includes('sabre')) return;
     const id = move.id as SabreMove;
     const action = anim.action;
@@ -1005,7 +1056,13 @@ export class Combat {
     this.sabre.start(id, dur);
     const win = SABRE_DASH[id];
     if (win && move.dash) this.slide = { action, t: 0, dur, from: win[0], to: win[1], dist: move.dash, done: 0 };
-    for (const cue of SABRE_SFX[id]) {
+    this.cues(SABRE_SFX[id], action, dur);
+  }
+
+  /** Bruitages d'un coup d'école, calés sur son geste. */
+  private cues(list: readonly LeleCue[], action: HeroAction, dur: number): void {
+    const hero = this.hero;
+    for (const cue of list) {
       this.after(cue.t * dur, () => {
         const s = this.sfx;
         if (!s || hero.currentAction !== action) return;
@@ -1042,7 +1099,7 @@ export class Combat {
     const est = this.stats.atk * this.rageDmg * varietyMul(this.chain.length) * m.dmg * syn * 0.9;
     let limit = Infinity;
     for (const e of this.enemies) {
-      if (e.burrow !== 'none' || e.dash > 0 || e.x < this.heroX) continue;
+      if (e.burrow !== 'none' || e.dash > 0 || e.x < this.heroX || e.cb?.mutin) continue;
       const big = e.def.role === 'costaud' || e.def.role === 'caid';
       // Un rapide peut esquiver un coup qui ne l'est pas : il compte parmi les restants.
       const dodges = e.def.role === 'rapide' && !m.tags.includes('rapide') && !m.ultimate;
@@ -1096,11 +1153,13 @@ export class Combat {
     const quick = move.tags.includes('rapide');
     const ram = t.has('belier') && move.tags.includes('charge');
     const sabre = move.tags.includes('sabre');
+    // Une capacité (`train` faux) ne passe pas par `launch` : pas de geste du lélé.
+    const lele = isLele(move.id) ? move.id : null;
     // Avance répartie pendant le geste (`launch`) : les cibles se comptent du départ.
-    const slides = sabre && !!SABRE_DASH[move.id as SabreMove];
+    const slides = (sabre && !!SABRE_DASH[move.id as SabreMove]) || (!!lele && !!LELE_DASH[lele]);
     if (hit === 0) {
       // Le sabre a ses propres bruitages (`SABRE_SFX`, programmés par `launch`).
-      if (!sabre) this.sfx?.slash(move.id);
+      if (!sabre && !lele) this.sfx?.slash(move.id);
       const open = this.time - this.prevT < (t.has('serie') ? T.window : 2.5);
       this.curSyn = this.undertow(move) ?? (open ? synergyFor(this.prevMove, move.id) : null);
       this.series = this.curSyn ? Math.min(T.seriesMax, this.series + 1) : 0;
@@ -1126,7 +1185,9 @@ export class Combat {
     const reach = move.reach * (fan ? T.fanReach : 1);
     const hits = this.enemies
       .filter((e) => {
-        if (e.burrow !== 'none') return false;
+        if (e.burrow !== 'none' || e.cb?.mutin) return false;
+        // La Cambuse : un coup « corps » ou « projection » cueille l'abordeur dans le dos.
+        if (this.cambuse.catches(e, move) && Math.abs(e.x - hx) < 4) return true;
         // Un gros gabarit collé à Gaspard reste touchable : seul son centre compte derrière.
         return e.x - hx > -0.7 && e.x - e.def.radius - hx < reach && Math.abs(e.z - hz) < move.width + e.def.radius * 0.5;
       })
@@ -1137,11 +1198,18 @@ export class Combat {
       this.stageView.shake(0.7);
       this.hitStop = 0.35;
       this.fx.ultimate(move.name);
-      if (!sabre) this.sfx?.shockwave();
+      if (!sabre && !lele) this.sfx?.shockwave();
       this.pieces.splash('#d8d2c4', new Vector3(this.heroX + 0.8, 0.1, this.heroZ), 1, 2, 14);
     }
     // La petite marée attend que le plateau ait été servi (elle le masquerait).
+    if (hit === 0) this.cambuse.onMove(move, this.dashFromOr(hx), reach, hz);
     if (move.smallTide && hit === anims - 1) this.after(1.3, () => this.smallTide());
+    // La Grogne d'un coup du lélé se remplit à son dernier impact, même à vide.
+    if (move.grogne && hit === anims - 1) this.onGrogne?.(move.grogne);
+    if (lele) {
+      const word = this.lele.impact(hit, hits.map((e) => ({ x: e.x, y: e.view.centerY(), z: e.z, radius: e.def.radius })));
+      if (word) this.fx.number(word.at, word.text, 'miss', word.color);
+    }
     if (!hits.length) {
       // L'éclair de la lame au repos traverse tout, même à vide.
       if (sabre) this.sabre.impact(hit, []);
@@ -1191,6 +1259,7 @@ export class Combat {
       }
       // La pointe ouvre la carapace avant de frapper.
       if (move.shellNotches && hit === 0) this.breakShell(e, move.shellNotches);
+      this.cambuse.onHit(e, move);
       const shelled = (e.shell ?? 0) > 0;
       const big = e.def.role === 'costaud' || e.def.role === 'caid';
       // « Grand plateau » : le dernier impact a son propre multiplicateur.
@@ -1198,6 +1267,7 @@ export class Combat {
       let dmg = this.stats.atk * this.rageDmg * (train ? varietyMul(this.chain.length) : 1) * power * share * (syn?.mult ?? 1) * series * sharp * (this.heroTears > 0 ? 0.8 : 1);
       dmg *= this.moveMul * this.nickMul(e);
       if (big && move.vsBig) dmg *= 1 + move.vsBig;
+      if (move.vsStunned && e.stun > 0) dmg *= 1 + move.vsStunned;
       dmg *= 1 + (heavy ? this.stats.heavy ?? 0 : 0) + (quick ? this.stats.quick ?? 0 : 0) + (big ? this.stats.vsBig ?? 0 : 0);
       if (billot) dmg *= T.billotMult;
       if (ram) dmg *= T.ramDmg;
@@ -1209,7 +1279,7 @@ export class Combat {
         e.cuts = Math.min(T.cutMax, (e.cuts ?? 0) + 1);
       }
       const sauced = this.duo.mods(e.id);
-      const crit = !this.blinded && (syn?.crit || (this.heroTears <= 0 && (this.sureCrit || Math.random() < this.stats.crit + (move.crit ?? 0) + (sauced?.critBonus ?? 0))));
+      const crit = !this.blinded && ((move.lastCrit && hit === anims - 1) || syn?.crit || (this.heroTears <= 0 && (this.sureCrit || Math.random() < this.stats.crit + (move.crit ?? 0) + (sauced?.critBonus ?? 0))));
       if (crit) dmg *= this.stats.critMul + (heavy && t.has('trancheNette') ? T.heavyCritMul : 0);
       let kind: 'dmg' | 'crit' | 'guard' = crit ? 'crit' : 'dmg';
       // Les gros gabarits encaissent : seuls les coups lourds brisent leur garde.
@@ -1229,7 +1299,7 @@ export class Combat {
       }
       if (this.shielded(e) && !billot) dmg *= 0.7;
       // Peut briser un caramel (éclats sur les voisins) ou enflammer le gras.
-      dmg *= this.duo.gaspardHit(e.id, move.tags, !!crit);
+      dmg *= this.duo.gaspardHit(e.id, move.tags, !!crit, hit > 0);
       if (!this.enemies.includes(e)) continue;
       dmg = Math.max(1, Math.round(dmg));
       e.hp -= dmg;
@@ -1300,10 +1370,14 @@ export class Combat {
     }
   }
 
+  private dashFromOr(x: number): number {
+    return Math.min(x, this.heroX);
+  }
+
   /** Découpe en chaîne : les éclats d'un KO lourd frappent le plus proche voisin. */
   private cleave(x: number, z: number, dmg: number): void {
     const near = this.enemies
-      .filter((e) => e.burrow === 'none' && Math.hypot(e.x - x, e.z - z) < 2.6)
+      .filter((e) => e.burrow === 'none' && !e.cb?.mutin && Math.hypot(e.x - x, e.z - z) < 2.6)
       .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
     if (!near) return;
     const d = Math.max(1, Math.round(dmg * this.nickMul(near)));
@@ -1349,6 +1423,7 @@ export class Combat {
     this.enemies.splice(this.enemies.indexOf(e), 1);
     this.lastKillPos.set(e.x, e.view.centerY() + 0.4, e.z);
     this.events.onKill?.(e.def, this.stage);
+    this.cambuse.onKill(e);
     if (boss) {
       this.stageView.shake(0.5);
       this.hitStop = Math.max(this.hitStop, 0.25);
@@ -1364,11 +1439,15 @@ export class Combat {
       }
       this.enemies = [];
     }
+    // Il ne reste qu'un mutin : il se rend (et la vague est finie).
+    const last = this.enemies.length === 1 && this.enemies[0].cb?.mutin ? this.enemies[0] : null;
+    if (last) return this.kill(last, cut);
     if (this.enemies.length === 0) this.waveCleared(boss);
     else if (!boss && Math.random() < 0.05 * LINES[this.style.tone].chatter) this.say(pick(LINES[this.style.tone].kill), 1.8);
   }
 
   private waveCleared(boss: boolean): void {
+    this.cambuse.waveCleared(boss);
     if (boss) {
       const done = this.stage;
       this.failures = 0;
@@ -1443,7 +1522,7 @@ export class Combat {
 
   private inZone(x0: number, x1: number, z: number, halfW: number): Enemy[] {
     return this.enemies.filter(
-      (e) => e.burrow === 'none' && e.x + e.def.radius > x0 && e.x - e.def.radius < x1 && Math.abs(e.z - z) < halfW + e.def.radius * 0.5,
+      (e) => e.burrow === 'none' && !e.cb?.mutin && e.x + e.def.radius > x0 && e.x - e.def.radius < x1 && Math.abs(e.z - z) < halfW + e.def.radius * 0.5,
     );
   }
 
@@ -1516,7 +1595,9 @@ export class Combat {
       this.resetRegion();
       this.hero.play('ko');
       this.stageView.shake(0.4);
-      if (!this.duo.defeat()) this.say(pick(LINES[this.style.tone].failure), 2.6);
+      const sec = this.family.region === 2;
+      if (sec) this.blague('echec');
+      if (!this.duo.defeat() && !sec) this.say(pick(LINES[this.style.tone].failure), 2.6);
     } else if (!this.hero.busy) {
       this.hero.play('hit');
     }
@@ -1543,7 +1624,7 @@ export class Combat {
     const s = e.def.scale ?? 1;
     // « Gonflé » : il décolle de quelques centimètres, sans bouger de place.
     const lift = this.duo.mods(e.id)?.lifted ? 0.12 + Math.sin(this.time * 6 + e.id) * 0.03 : 0;
-    e.view.root.position.set(e.x, lift - e.sink * (e.def.legLen + 2.6) * s, e.z);
+    e.view.root.position.set(e.x, lift + (this.cambuse.lift(e)) - e.sink * (e.def.legLen + 2.6) * s, e.z);
   }
 
   private updateEnemy(e: Enemy, dt: number): void {
@@ -1567,6 +1648,12 @@ export class Combat {
         e.wear = 0;
         this.breakShell(e, 1);
       }
+    }
+    if (e.burrow === 'air') {
+      this.cambuse.flight(e, dt);
+      this.place(e);
+      v.update(dt);
+      return;
     }
     if (e.burrow !== 'none') {
       this.updateBurrow(e, dt);
@@ -1596,6 +1683,11 @@ export class Combat {
       v.update(0);
       return;
     }
+    if (this.cambuse.override(e, dt)) {
+      this.place(e);
+      v.update(dt);
+      return;
+    }
     if (e.special) {
       if (this.updateSpecial(e, dt)) {
         this.place(e);
@@ -1610,7 +1702,7 @@ export class Combat {
     let wantZ = this.heroZ;
     if (melee) {
       const order = this.enemies
-        .filter((o) => o.burrow === 'none' && ['sbire', 'rapide', 'costaud', 'caid'].includes(o.def.role))
+        .filter((o) => o.burrow === 'none' && !this.cambuse.busy(o) && ['sbire', 'rapide', 'costaud', 'caid'].includes(o.def.role))
         .sort((a, b) => a.x - b.x);
       const rank = order.indexOf(e);
       if (rank >= MELEE_TOKENS) wantX += 1.8 + (rank - MELEE_TOKENS) * 0.6;
@@ -1671,6 +1763,14 @@ export class Combat {
 
   private enemyStrike(e: Enemy): void {
     const d = e.def;
+    // « Enfumé » : il frappe à côté une fois sur quatre.
+    const miss = this.duo.mods(e.id)?.miss ?? 0;
+    if (miss && d.role !== 'soutien' && Math.random() < miss) {
+      this.fx.number(new Vector3(e.x - d.radius, e.view.centerY() + 0.5, e.z), 'À côté !', 'miss');
+      return;
+    }
+    if (this.cambuse.strike(e)) return;
+    this.cambuse.echo(e);
     if (d.role === 'tireur') {
       this.fire(e);
       return;
@@ -1714,6 +1814,7 @@ export class Combat {
     const k = e.phase - 1;
     if (k >= phases.length || e.hp >= e.maxHp * th[k]) return;
     e.phase++;
+    e.view.setStage(e.phase - 1);
     e.special = phases[k];
     this.sfx?.bossPhase();
     e.specialCd = 0.8;
@@ -1883,6 +1984,12 @@ export class Combat {
           this.announceTide(TIDE.bossAnnounce, e.id);
         }
         return false;
+      case 'butin':
+      case 'abordage':
+      case 'canon':
+      case 'perroquet':
+        this.cambuse.special(e);
+        return false;
       default:
         return false;
     }
@@ -1924,18 +2031,19 @@ export class Combat {
 
   // --- Projectiles --------------------------------------------------------------
 
-  private fire(e: Enemy, zOff = 0, mul = 1): void {
+  private fire(e: Enemy, zOff = 0, mul = 1, coco = false): void {
     const d = e.def;
     // Le caïd emprunte le projectile du tireur de sa famille.
-    const proj = d.projectile ?? this.family.roster.tireur.projectile;
+    const proj = coco ? NOIX : d.projectile ?? this.family.roster.tireur.projectile;
     if (!proj) return;
-    let tpl = this.shotTpl.get(d.id);
+    const key = coco ? 'noix-de-coco' : d.id;
+    let tpl = this.shotTpl.get(key);
     if (!tpl) {
       const s = new Shape();
       proj(s);
-      tpl = s.mesh(`shot-${d.id}`, this.scene, this.shotMat);
+      tpl = s.mesh(`shot-${key}`, this.scene, this.shotMat);
       tpl.setEnabled(false);
-      this.shotTpl.set(d.id, tpl);
+      this.shotTpl.set(key, tpl);
     }
     const mesh = tpl.clone('shot', null, true) as Mesh;
     mesh.setEnabled(true);
@@ -2007,11 +2115,94 @@ export class Combat {
     // gabarits : ils glissent juste ce qu'il faut pour rester devant lui, au contact.
     // (Pas ceux qui le traversent exprès.)
     for (const e of es) {
-      if (e.burrow !== 'none' || e.dash > 0) continue;
+      if (e.burrow !== 'none' || e.dash > 0 || this.cambuse.busy(e)) continue;
       const r = e.def.radius;
       const over = this.heroX + 0.75 + r - e.x;
       if (over > 0 && over < 1.25 + 2 * r && Math.abs(e.z - this.heroZ) < 0.7 + r) e.x += Math.min(over, 5 * dt);
     }
+  }
+
+  // --- La Cambuse (game/mecaniques-cambuse.ts) ----------------------------------
+
+  private cambuse!: Cambuse;
+
+  private cambuseHost(): CambuseHost {
+    return {
+      combat: this,
+      scene: this.scene,
+      enemies: () => this.enemies,
+      heroDamage: (dmg, shake) => this.heroDamage(dmg, shake),
+      spawn: (role, x, z) => {
+        const e = this.makeEnemy(enemyFor(this.family, role), x, z);
+        this.enemies.push(e);
+        return e;
+      },
+      fire: (e, mul, coco) => this.fire(e, 0, mul, coco),
+      kill: (e) => this.kill(e, 'des'),
+      familyStep: (e) => {
+        const fams = REGIONS[2].families;
+        const own = fams.findIndex((f, i) => i < REGION_LENGTH - 1 && f.roster[e.def.role] === e.def);
+        return own >= 0 && this.family.mixed ? own : placeOf(this.stage).step - 1;
+      },
+      portrait: () => this.scene.getEngine().getRenderWidth() < this.scene.getEngine().getRenderHeight(),
+    };
+  }
+
+  /** Cartes de présentation : ce qui a déjà été rencontré. */
+  get metCambuse(): Cambuse['met'] {
+    return this.cambuse.met;
+  }
+
+  /** État lu par les captures et les tests. */
+  get butin(): { purses: number; grogne: number; mutiny: number; cases: number } {
+    const c = this.cambuse;
+    return { purses: c.purses.length, grogne: c.grogne, mutiny: c.mutiny, cases: c.cases };
+  }
+
+  floating(pos: Vector3, text: string, color?: string): void {
+    this.fx.number(pos, text, 'miss', color);
+  }
+
+  banner(title: string, sub: string): void {
+    this.fx.ultimate(title);
+    this.fx.combo(sub);
+    this.stageView.shake(0.4);
+  }
+
+  blague(cle: BlagueCle): void {
+    this.events.onBlague?.(cle);
+  }
+
+  /** Une réplique de Gaspard (si personne ne parle déjà). */
+  speak(text: string, dur = 3.4): void {
+    this.say(text, dur);
+  }
+
+  sauced(e: Enemy, sauce: string): boolean {
+    return !!(this.duo.mods(e.id)?.sauces as string[] | undefined)?.includes(sauce);
+  }
+
+  dust(e: Enemy): void {
+    this.pieces.dust(new Vector3(e.x, 0.08, e.z), e.def.radius * 1.6);
+    this.stageView.shake(0.15);
+  }
+
+  /** Coup porté par un mutin à l'un des siens. */
+  allyHit(e: Enemy, dmg: number): void {
+    if (!this.enemies.includes(e)) return;
+    const d = Math.max(1, Math.round(dmg));
+    e.hp -= d;
+    this.fx.number(new Vector3(e.x, e.view.centerY() + 0.5 * (e.def.scale ?? 1), e.z), fmt(d), 'dmg', '#8fd0ff');
+    this.sfx?.hit(e.def.matter, false);
+    if (e.hp <= 0) this.kill(e, 'des');
+    else {
+      e.view.hurt(false);
+      if (e.def.role === 'caid') this.checkPhase(e);
+    }
+  }
+
+  doubleButin(e: Enemy): void {
+    this.events.onButinDouble?.(e.def, this.stage);
   }
 
   private say(text: string, dur = 3.2): void {

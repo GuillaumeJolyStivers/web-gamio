@@ -385,8 +385,8 @@ export class Duo {
   }
 
   /** Coup de Gaspard : multiplicateur et effets (caramel brisé, huile enflammée, glissade). */
-  gaspardHit(id: number, tags: readonly string[], crit: boolean): number {
-    return this.active ? this.brain.gaspardHit(id, { tags, crit }) : 1;
+  gaspardHit(id: number, tags: readonly string[], crit: boolean, suite = false): number {
+    return this.active ? this.brain.gaspardHit(id, { tags, crit, suite }) : 1;
   }
 
   step(id: number): void {
@@ -504,6 +504,11 @@ export class Duo {
     if (!view.busy) view.play('hit');
     if (kind === 'ink' && this.brain.blind()) this.world.fx.number(new Vector3(this.x, 2.2, this.z), 'Aveuglée !', 'miss', '#b9a8ff');
     if (kind === 'link' && this.brain.tie()) this.world.fx.number(new Vector3(this.x, 1.4, this.z), 'Attachée !', 'miss', '#ffd84a');
+  }
+
+  /** Un abordeur la bouscule : sa chaîne attend. */
+  interrupt(seconds: number): void {
+    if (this.standing) this.brain.hold = Math.max(this.brain.hold, seconds);
   }
 
   /** La marée l'atteint : rincée (elle ne perd pas de PV, Gaspard encaisse pour deux). */

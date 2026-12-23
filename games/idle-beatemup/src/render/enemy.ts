@@ -53,6 +53,9 @@ export class EnemyView {
   private legR: TransformNode;
   private meshes: Mesh[] = [];
   private rig: LidRig | null = null;
+  /** Pièces mobiles d'un boss (`def.rig`) et l'heure de chaque phase atteinte. */
+  private pieces: { node: TransformNode; piece: NonNullable<EnemyDef['rig']>[number] }[] = [];
+  private stages: number[] = [];
   private t = Math.random() * 10;
   private anim: EnemyAnim | null = null;
   private animT = 0;
@@ -131,6 +134,14 @@ export class EnemyView {
       if (m && d.role === 'soutien') m.rotation.z = -1.4;
     }
 
+    for (const piece of d.rig ?? []) {
+      const node = this.node(piece.id, this.body, ...piece.at);
+      if (piece.quaternion) node.rotationQuaternion = new Quaternion();
+      this.part(piece.id, node, piece.build);
+      node.setEnabled(!piece.depuis);
+      this.pieces.push({ node, piece });
+    }
+
     this.legR = this.node('legR', this.root, 0, d.legLen, -d.hipSpread);
     this.legL = this.node('legL', this.root, 0, d.legLen, d.hipSpread);
     for (const leg of [this.legR, this.legL]) {
@@ -202,6 +213,11 @@ export class EnemyView {
       this.animT = 0;
       this.onHit = null;
     }
+  }
+
+  /** Phases franchies par un caïd : ses pièces mobiles suivent. */
+  setStage(n: number): void {
+    while (this.stages.length < n) this.stages.push(this.t);
   }
 
   // --- Couvercle (carapace) : sans effet pour les ennemis sans `def.lid`. ---
@@ -354,12 +370,23 @@ export class EnemyView {
     this.legL.position.y = d.legLen + Math.max(0, -Math.cos(ph)) * lift;
 
     if (this.rig) this.poseLid(dt, this.rig);
+    if (this.pieces.length) this.animatePieces();
 
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 7);
     this.setFlash(Math.min(1, this.flash));
 
     const p = this.root.position;
     this.shadow.place(p.x, p.z, p.y);
+  }
+
+  private animatePieces(): void {
+    const etape = this.stages.length;
+    const since = (n: number) => this.t - (this.stages[n - 1] ?? this.t);
+    for (const { node, piece } of this.pieces) {
+      const on = etape >= (piece.depuis ?? 0);
+      if (node.isEnabled(false) !== on) node.setEnabled(on);
+      if (on) piece.anim(node, this.t, etape, since);
+    }
   }
 
   /** Applique la fermeture au squelette : corps posé, bras rentrés, jambes repliées. */

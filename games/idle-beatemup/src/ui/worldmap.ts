@@ -10,7 +10,7 @@ import { GASPARD_PORTRAIT, BAR_SKINS } from './healthbar';
 import { CLOCHE, DISHES, LOCK, MACARON, TRAIL, caidPortrait } from './worldmap-art';
 import { CAID_NAMES } from '../content/cosmetics';
 import { REGIONS, REGION_LENGTH, WAVES_PER_STAGE, isRegionFree, stageLabel, waveRoles } from '../game/waves';
-import { PERKS, effects, regionBoss, regionCaids, renownOf, toquesOf, worldFreed, type PerkId } from '../game/prestige';
+import { PERKS, effects, regionBoss, regionCaids, renownOf, toquesOf, canTour, worldFreed, type PerkId } from '../game/prestige';
 import { ING_COLOR, ING_NAME, ING_TYPES, emptyLarder, rollIngredients, type IngType, type Larder } from '../game/ingredients';
 import {
   MAX_VERSION, clearedIn, entryStage, isVersionDone, levelOf, openVersion, placeOf, stageAt, versionLoot,
@@ -19,7 +19,7 @@ import { COIN_GROWTH, fmt } from '../game/economy';
 import type { SaveData } from '../core/save';
 
 /** « le bistrot », « l’izakaya ». */
-const the = (region: number): string => (region ? `l’${REGIONS[region].short.toLowerCase()}` : `le ${REGIONS[region].short.toLowerCase()}`);
+const the = (region: number): string => `${['le ', 'l’', 'la '][region]}${REGIONS[region].short.toLowerCase()}`;
 const times = (n: number): string => `×${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`;
 /** Combien de fois plus de pièces rapportent `levels` niveaux de plus. */
 const coinTimes = (levels: number): string => `×${fmt(COIN_GROWTH ** levels)}`;
@@ -283,7 +283,7 @@ export class WorldMap {
     const save = this.hooks.save();
     this.shown = save.stage;
     const dishes = REGIONS.map((r) => this.region(save, r.index)).join(`<div class="wm-trail">${TRAIL}</div>`);
-    const soon = `<div class="wm-soon">${[0, 1].map(() => `<div class="wm-cloche" role="img" aria-label="Région à venir">${CLOCHE}<span>Bientôt</span></div>`).join('')}</div>`;
+    const soon = `<div class="wm-soon">${[0].map(() => `<div class="wm-cloche" role="img" aria-label="Région à venir">${CLOCHE}<span>Bientôt</span></div>`).join('')}</div>`;
     this.root.innerHTML =
       `<div class="wm-scroll"${this.tourStep ? ' inert' : ''}>` +
       `<header class="wm-head${this.seeking ? ' seeking' : ''}"><h2 id="wmTitle">La carte</h2><p>Les cuisines à reprendre, plat par plat.</p>` +
@@ -373,7 +373,7 @@ export class WorldMap {
 
     return (
       `<article class="wm-region ${status} gild${Math.min(3, trophies)}${spot ? ' picking' : ''}" data-dish="${index}" aria-label="${r.name}">` +
-      `<div class="wm-dish">${open ? DISHES[index] : CLOCHE}<span class="wm-stamp">${stamp}</span>${medals}</div>` +
+      `<div class="wm-dish">${open ? DISHES[index] ?? CLOCHE : CLOCHE}<span class="wm-stamp">${stamp}</span>${medals}</div>` +
       `<h3>${r.name}</h3>` +
       (open ? this.versions(save, index, open, version) : '') +
       `<div class="wm-progress" role="img" aria-label="${open ? `Version ${version} : ` : ''}${count} stages sur ${REGION_LENGTH}"><span class="wm-pips">${pips}</span><b>${count}/${REGION_LENGTH}</b></div>` +
@@ -460,12 +460,15 @@ export class WorldMap {
 
   /** Bandeau du bas : la Grande Tournée et les secrets déjà pris. */
   private tourBand(save: SaveData): string {
-    const ready = worldFreed(save.won);
+    const ready = canTour(save);
     const owned = save.perks.map(perkName).join(' · ');
     const left = REGIONS.filter((r) => !isRegionFree(r, save.won)).map((r) => r.short.toLowerCase());
+    const reste = left.length > 1 ? `${left.slice(0, -1).join(', ')} et ${left[left.length - 1]}` : left.join('');
     const hint = ready
-      ? 'Tout est libéré. Repars de zéro contre une toque d’or et un secret de maison.'
-      : `Libère les deux cuisines pour partir en Grande Tournée (reste : ${left.join(' et ')}).`;
+      ? worldFreed(save.won)
+        ? 'Tout est libéré. Repars de zéro contre une toque d’or et un secret de maison.'
+        : 'Ton droit d’avant la Cambuse tient toujours : une Tournée, quand tu veux. Ou libère-la d’abord.'
+      : `Libère les trois restaurants pour partir en Grande Tournée (reste : ${reste}).`;
     return (
       `<footer class="wm-band${ready ? ' ready' : ''}"><div><b>La Grande Tournée</b><p>${hint}</p>` +
       (save.grands ? `<p class="wm-owned">${save.grands} Tournée${save.grands > 1 ? 's' : ''} · Renommée : attaque et pièces +${Math.round((renownOf(save.grands) - 1) * 100)} %${owned ? ` · ${owned}` : ''}</p>` : '') +
@@ -510,7 +513,7 @@ export class WorldMap {
 
 // --- Scène de passage ----------------------------------------------------------
 
-export type SceneKind = 'bistrot' | 'monde' | 'version';
+export type SceneKind = 'bistrot' | 'izakaya' | 'monde' | 'version';
 
 /** La version qui vient d'être finie. */
 export interface VersionDone {
@@ -537,15 +540,25 @@ const SCENES: Record<Exclude<SceneKind, 'version'>, SceneText> = {
     ],
     open: 'Sur la carte : l’izakaya, et le bistrot en V2.',
   },
-  monde: {
-    kicker: 'Les deux cuisines sont libres',
-    title: 'Tournée générale !',
+  izakaya: {
+    kicker: 'Région libérée',
+    title: 'L’izakaya est à toi',
     lines: [
       'Le Bol Sans Fond a un fond. Il suffisait de chercher.',
-      '« Deux cuisines rendues à leurs casseroles. Personne n’a dit merci. Ça me va. »',
+      '« On nous demande sur une plage. Un restaurant dans une épave. Tenu par des pirates. J’ai dit oui trop vite. »',
+      'Arrivée à la Cambuse Échouée. L’équipage s’est réfugié dans le tonneau à farine.',
+    ],
+    open: 'Sur la carte : la Cambuse, et l’izakaya en V2.',
+  },
+  monde: {
+    kicker: 'Les trois restaurants sont libres',
+    title: 'Tournée générale !',
+    lines: [
+      'Le Commodore mijote à feu doux. L’équipage ressort du tonneau, blanc de farine.',
+      '« Trois restaurants rendus à leurs casseroles. Personne n’a dit merci. Ça me va. »',
       'La Grande Tournée t’attend sur la carte. Quand tu veux. Ou jamais.',
     ],
-    open: 'Sur la carte : l’izakaya se rejoue aussi en V2.',
+    open: 'Sur la carte : la Cambuse se rejoue aussi en V2.',
   },
 };
 
@@ -560,6 +573,11 @@ const VERSION_QUIPS: string[][] = [
     '« Le bouillon a réduit. Ma patience aussi. »',
     '« Refaire un dashi, passe encore. Refaire un poulpe… »',
     '« Cuisson parfaite. Personne n’a goûté, ils couraient. »',
+  ],
+  [
+    '« L’équipage redemande des accras. La mutinerie attendra. »',
+    '« Deuxième marée. J’ai gardé mes chaussettes sèches. Une des deux. »',
+    '« Ils sont revenus avec plus de noix de coco. Évidemment. »',
   ],
 ];
 
@@ -613,12 +631,12 @@ export class RegionScene {
     this.root.innerHTML =
       `${party}<div class="wm-card"><p class="wm-kicker">${t.kicker}</p><h2>${t.title}</h2>` +
       (kind === 'version'
-        ? `<div class="wm-feat gild${Math.min(3, done.version)}" aria-hidden="true"><div class="wm-dish">${DISHES[done.region]}` +
+        ? `<div class="wm-feat gild${Math.min(3, done.version)}" aria-hidden="true"><div class="wm-dish">${DISHES[done.region] ?? CLOCHE}` +
           `<span class="wm-medals">${done.version <= 4 ? MACARON.repeat(done.version) : `${MACARON}<b>×${done.version}</b>`}</span></div>` +
           `<span class="wm-ver done"><b>V${done.version}</b><small>✓</small></span>` +
           (done.version < MAX_VERSION ? `<span class="wm-to">→</span><span class="wm-ver new"><b>V${done.version + 1}</b><small>ouverte</small></span>` : '') +
           `</div>`
-        : `<div class="wm-road"><div class="wm-end">${DISHES[0]}</div><div class="wm-way">${TRAIL}${TRAIL}<span class="wm-hero">${GASPARD_PORTRAIT}</span></div><div class="wm-end">${DISHES[1]}</div></div>`) +
+        : `<div class="wm-road"><div class="wm-end">${DISHES[kind === 'bistrot' ? 0 : 1]}</div><div class="wm-way">${TRAIL}${TRAIL}<span class="wm-hero">${GASPARD_PORTRAIT}</span></div><div class="wm-end">${DISHES[kind === 'bistrot' ? 1 : 2] ?? CLOCHE}</div></div>`) +
       t.lines.map((l, i) => `<p class="wm-line" style="--i:${i}">${l}</p>`).join('') +
       (t.open ? `<p class="wm-opened">${t.open}</p>` : '') +
       `<button type="button" class="wm-btn wm-skip">Passer</button><i class="wm-time" style="animation-duration:${SCENE_SECONDS}s"></i></div>`;

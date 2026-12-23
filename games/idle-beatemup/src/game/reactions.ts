@@ -1,4 +1,4 @@
-// Moteur d'états : les sauces posées sur chaque ennemi, leurs effets, les cinq réactions,
+// Moteur d'états : les sauces posées sur chaque ennemi, leurs effets, les huit réactions,
 // la propagation, et ce que les coups de Gaspard en tirent. Aucun rendu : le moteur parle
 // au combat par `ReactionHost` et raconte ce qui se passe par `SauceEvent`.
 //
@@ -123,6 +123,17 @@ export const R = {
   corrosionKeepBoss: 0.75,
   /** Et ses critiques en plus sous marinade. */
   marCritBoss: 0.06,
+  /** Choc thermique : multiple de l'attaque, sur la cible et ses voisins. */
+  chocDmg: 2,
+  chocN: 2,
+  chocR: 2,
+  /** Boucanage. */
+  boucS: 5,
+  boucTaken: 1.1,
+  boucTakenBoss: 1.06,
+  /** Bonne morsure : voisins gagnés par le Mordant. */
+  biteN: 3,
+  biteR: 2.4,
   /** Ultime : éclaboussure de chaque ennemi. */
   detonateSpray: 1.2,
 };
@@ -152,6 +163,12 @@ interface State {
   fallCd: number;
   shellCd: number;
   cd: Partial<Record<ReactionId, number>>;
+  /** Mordant : coups de Gaspard encore renforcés, et temps restant. */
+  bite?: { n: number; t: number };
+  /** Le coup de Gaspard en cours profite du Mordant (impacts suivants). */
+  biting: boolean;
+  /** Boucanage : plus aucun soin reçu. */
+  sealed: number;
 }
 
 export interface Mods {
@@ -171,16 +188,25 @@ export interface Mods {
   burning: boolean;
   slippery: boolean;
   sauces: SauceId[];
+  /** Coco givrée : mèche et brûlure de l'ennemi éteintes. */
+  quench: boolean;
+  /** Boucanée : ne voit ni la bourse ni les soins. */
+  smoked: boolean;
+  /** Part de ses coups qui tombent à côté. */
+  miss: number;
+  bitten: boolean;
 }
 
 export interface GaspardHit {
   tags: readonly string[];
   crit?: boolean;
+  /** Impact suivant du même coup (le Mordant compte des coups, pas des impacts). */
+  suite?: boolean;
 }
 
-const NONE: Mods = { move: 1, attack: 1, guardKeep: 1, taken: 1, critBonus: 0, heal: 1, lifted: false, caramel: false, burning: false, slippery: false, sauces: [] };
+const NONE: Mods = { move: 1, attack: 1, guardKeep: 1, taken: 1, critBonus: 0, heal: 1, lifted: false, caramel: false, burning: false, slippery: false, sauces: [], quench: false, smoked: false, miss: 0, bitten: false };
 
-const fresh = (): State => ({ posed: [], burnTick: S.burnTick, freeze: 0, freezeImmune: 0, float: 0, floatImmune: 0, corr: 0, slip: null, fallCd: 0, shellCd: 0, cd: {} });
+const fresh = (): State => ({ posed: [], burnTick: S.burnTick, freeze: 0, freezeImmune: 0, float: 0, floatImmune: 0, corr: 0, slip: null, fallCd: 0, shellCd: 0, cd: {}, biting: false, sealed: 0 });
 
 export class SauceEngine {
   talents: ReadonlySet<IrisTalentId> = new Set();
@@ -306,6 +332,12 @@ export class SauceEngine {
       if (s.posed.length > R.layers) s.posed.shift();
       if (sauce === 'mousse') this.puff(s, t, S.puffFloatS);
     }
+    if (sauce === 'chien') s.bite = { n: S.biteHits, t: S.biteS };
+    if (sauce === 'cocoGivree') {
+      // Le froid éteint ce qui brûle sur lui.
+      s.hot = undefined;
+      s.posed = s.posed.filter((p) => p.sauce !== 'piquante');
+    }
     this.host.emit({ type: 'pose', id: t.id, sauce });
   }
 
@@ -392,6 +424,31 @@ export class SauceEngine {
         if (t.shell) this.host.breakShell(t.id, 1);
         break;
       }
+      case 'chocThermique': {
+        const all = [t, ...this.near(t.id, x, z, R.chocR, full ? R.chocN : 1)];
+        for (const o of all) {
+          if (o.id !== t.id) spread.push(o.id);
+          if (o.shell) this.host.breakShell(o.id, 1);
+          this.hurt(o.id, atk * R.chocDmg * k * potency * sensitivity('cocoGivree', o.ing), 'reaction');
+        }
+        break;
+      }
+      case 'boucanage': {
+        const prev = s.vuln;
+        const bonus = ((boss ? R.boucTakenBoss : R.boucTaken) - 1) * power;
+        s.vuln = { t: R.boucS, taken: Math.max(prev?.taken ?? 1, 1 + bonus), crit: prev?.crit ?? 0 };
+        s.sealed = R.boucS * k;
+        break;
+      }
+      case 'bonneMorsure': {
+        const n = Math.max(1, Math.round(S.biteHits * k * potency));
+        for (const o of [t, ...this.near(t.id, x, z, R.biteR, full ? R.biteN : 1)]) {
+          const so = this.get(o.id);
+          so.bite = { n: Math.max(so.bite?.n ?? 0, n), t: S.biteS };
+          if (o.id !== t.id) spread.push(o.id);
+        }
+        break;
+      }
     }
     this.host.emit({ type: 'reaction', id: t.id, reaction: id, full, spread });
     if (id === 'huilePimentee' || id === 'caramelisation') this.onFire();
@@ -475,6 +532,12 @@ export class SauceEngine {
     if (!t || !s) return 1;
     let mul = this.taken(s, t);
     if (s.posed.length && this.talents.has('goutez')) mul *= IT.goutezDmg;
+    // Mordant : un coup de la chaîne en consomme un, quel que soit son nombre d'impacts.
+    if (!hit.suite) {
+      s.biting = !!s.bite && s.bite.n > 0;
+      if (s.biting) s.bite!.n--;
+    }
+    if (s.biting) mul *= t.role === 'caid' ? 1 + (S.biteMul - 1) * R.bossDmg : S.biteMul;
     const heavy = hit.tags.includes('lourd');
     if (hit.tags.includes('sabre') && this.corroded(s)) mul *= R.sabreCorroded;
     const c = s.caramel;
@@ -557,6 +620,8 @@ export class SauceEngine {
       attack = boss ? S.slowAttackBoss : S.slowAttack;
     }
     if (has('mousse')) attack = Math.min(attack, boss ? S.puffAttackBoss : S.puffAttack);
+    if (has('cocoGivree')) attack = Math.min(attack, boss ? S.chillAttackBoss : S.chillAttack);
+    const smoked = has('boucanee');
     if (s.float > 0) move = 0;
     if (s.freeze > 0) move = attack = 0;
     return {
@@ -564,12 +629,16 @@ export class SauceEngine {
       guardKeep: this.guardKeep(s, t),
       taken: this.taken(s, t),
       critBonus: s.vuln?.crit ?? 0,
-      heal: has('salee') ? S.dryHeal : 1,
+      heal: smoked || s.sealed > 0 ? 0 : has('salee') ? S.dryHeal : 1,
       lifted: s.float > 0,
       caramel: !!s.caramel,
       burning: this.burning(id),
       slippery: !!s.slip || s.posed.some((p) => p.sauce === 'grasse' && p.n === 0),
       sauces: s.posed.map((p) => p.sauce),
+      quench: has('cocoGivree'),
+      smoked,
+      miss: smoked ? (boss ? S.smokeMissBoss : S.smokeMiss) : 0,
+      bitten: !!s.bite && s.bite.n > 0,
     };
   }
 
@@ -611,6 +680,8 @@ export class SauceEngine {
       s.corr = Math.max(0, s.corr - dt);
       s.fallCd = Math.max(0, s.fallCd - dt);
       s.shellCd = Math.max(0, s.shellCd - dt);
+      s.sealed = Math.max(0, s.sealed - dt);
+      if (s.bite && ((s.bite.t -= dt) <= 0 || s.bite.n <= 0)) s.bite = undefined;
       for (const k of Object.keys(s.cd) as ReactionId[]) s.cd[k] = Math.max(0, s.cd[k]! - dt);
     }
     const due: (() => void)[] = [];
@@ -628,7 +699,7 @@ export class SauceEngine {
     const s = this.states.get(id);
     if (!s || (!s.posed.length && !s.hot && !s.caramel && !s.corr && !s.slip)) return;
     s.posed = [];
-    s.hot = s.caramel = undefined;
+    s.hot = s.caramel = s.bite = undefined;
     s.slip = null;
     s.corr = s.freeze = s.float = 0;
     this.host.emit({ type: 'rinse', id });
@@ -666,10 +737,14 @@ export class SauceEngine {
 }
 
 /** La sauce dont la sensibilité compte pour chaque réaction. */
-const MAIN: Record<ReactionId, SauceId> = { huilePimentee: 'piquante', caramelisation: 'sucree', effervescence: 'acide', emulsion: 'acide', marinade: 'salee' };
+const MAIN: Record<ReactionId, SauceId> = {
+  huilePimentee: 'piquante', caramelisation: 'sucree', effervescence: 'acide', emulsion: 'acide', marinade: 'salee',
+  chocThermique: 'cocoGivree', boucanage: 'boucanee', bonneMorsure: 'chien',
+};
 
 /** Ultime : la réaction qu'Iris complète sur une sauce restée seule. */
 const LONE: Record<SauceId, ReactionId> = {
   piquante: 'huilePimentee', grasse: 'huilePimentee', sucree: 'caramelisation',
   acide: 'effervescence', mousse: 'effervescence', salee: 'marinade',
+  chien: 'bonneMorsure', cocoGivree: 'chocThermique', boucanee: 'boucanage',
 };

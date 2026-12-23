@@ -8,6 +8,8 @@ export type StepId =
   | 'cuisine' | 'maitrise' | 'equipement' | 'etoiles' | 'regles' | 'vestiaire'
   // Région 2 : à la première rencontre de chaque mécanique.
   | 'maree' | 'carapace' | 'encre' | 'nouilles'
+  // Région 3, de même.
+  | 'butin' | 'mutinerie' | 'abordage' | 'canon' | 'perroquet'
   // Iris, après le Pot-au-feu Suprême.
   | 'iris' | 'sauces' | 'reactions' | 'irisCapacites'
   // Une fois l'izakaya bouclé : le bon moment pour fermer ou partir en Tournée.
@@ -42,7 +44,7 @@ export interface GuideContext {
   /** Les deux cuisines sont libérées (dans le monde en cours). */
   worldFreed: boolean;
   /** Mécaniques de la région 2 déjà rencontrées en combat. */
-  met: { maree: boolean; carapace: boolean; encre: boolean; nouilles: boolean };
+  met: { maree: boolean; carapace: boolean; encre: boolean; nouilles: boolean; butin: boolean; mutinerie: boolean; abordage: boolean; canon: boolean; perroquet: boolean };
   /** Iris est là et sa scène d'arrivée est terminée. */
   iris: boolean;
   irisReaction: boolean;
@@ -88,6 +90,36 @@ export const STEPS: Step[] = [
     line: 'Ficelé comme un rôti. Pour une fois que c’est moi.',
     todo: 'À trois liens, plus moyen d’avancer. Un coup « rapide » en tranche un, « Flambé » les brûle tous.',
     when: (c) => c.met.nouilles,
+  },
+  {
+    id: 'butin', title: 'Le butin', always: true,
+    line: 'Ils lâchent des bourses et se battent pour. Un équipage, quoi.',
+    todo: 'Passe dessus ou couvre-la d’un « balayage » ou d’une « charge ». Sinon un matelot la prend et frappe plus fort.',
+    when: (c) => c.met.butin,
+  },
+  {
+    id: 'mutinerie', title: 'Mutinerie !', always: true,
+    line: 'Le partage n’est pas juste. Il ne l’est jamais. Pour une fois, ça m’arrange.',
+    todo: 'Pavillon de « Grogne » plein : un matelot change de camp, puis se rend. Un caïd, lui, encaisse plus.',
+    when: (c) => c.met.mutinerie,
+  },
+  {
+    id: 'abordage', title: 'Abordage', always: true,
+    line: 'Il arrive par la corde. Personne ne prend donc la porte, ici ?',
+    todo: 'Un coup « corps » ou « projection » à l’atterrissage l’étale.',
+    when: (c) => c.met.abordage,
+  },
+  {
+    id: 'canon', title: 'Canonnier', always: true,
+    line: 'Une mèche. En cuisine. J’ai vu des fours plus prudents.',
+    todo: 'Étourdis-le ou fonce avec une « charge » avant la fin de la mèche : pschit.',
+    when: (c) => c.met.canon,
+  },
+  {
+    id: 'perroquet', title: 'Perroquet', always: true,
+    line: 'Il répète tout. Les coups aussi. Surtout les coups.',
+    todo: 'Un coup « lourd » sur celui qui le porte le fait s’envoler. Sans soutien, plus de perroquet.',
+    when: (c) => c.met.perroquet,
   },
   {
     id: 'iris', title: 'Iris « Ravigote »', always: true,

@@ -10,6 +10,7 @@ import { ALL_MOVES, MOVES, RECIPES, RECIPE_BY_MOVE, SLOT_COSTS, MAX_SLOTS, TAGS,
 import { ING_COLOR, ING_NAME, ING_TYPES, type IngType, type Larder } from '../game/ingredients';
 import { MAX_LEVEL, PERK_LEVELS, lessonCost, masteryOf, perkLabels, type MasteryXp } from '../game/mastery';
 import { canAfford, placeMove, sheetHint } from '../game/collection';
+import { moveIcon } from './lele-icons';
 import { fmt } from '../game/economy';
 import { recommendChain, type Fighter } from '../game/recommend';
 import { CONDITIONS, TARGET_ROLES, decodeAct, defaultRule, encodeAct, type CondId, type Rule } from '../game/rules';
@@ -157,7 +158,7 @@ export class ComboEditor {
       }
       out.push(
         `<li><button type="button" class="slot${sel}" data-slot="${i}" data-drag="slot" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
-          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}${MOVES[m].ultimate ? ` · <em class="ult-note">ultime : prêt tous les ${ULT_GAP} autres coups</em>` : ''}</span></button></li>`,
+          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span>${moveIcon(m)}<b>${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}${MOVES[m].ultimate ? ` · <em class="ult-note">ultime : prêt tous les ${ULT_GAP} autres coups</em>` : ''}</span></button></li>`,
       );
       const next = st.chain[(i + 1) % st.chain.length];
       const syn = next === m ? null : synergyFor(m, next);
@@ -233,7 +234,7 @@ export class ComboEditor {
       out.push(
         `<div class="mcard${at >= 0 ? ' used' : ''}">` +
           `<button type="button" class="move-card" data-move="${m}" data-drag="move" data-key="move-${m}" title="${mv.desc}">` +
-          `<span class="grip" aria-hidden="true">⠿</span><b>${mv.name}${at >= 0 ? ` <em class="inchain">en place ${at + 1}</em>` : ''}</b>` +
+          `<span class="grip" aria-hidden="true">⠿</span>${moveIcon(m)}<b>${mv.name}${at >= 0 ? ` <em class="inchain">en place ${at + 1}</em>` : ''}</b>` +
           `<span class="tags">${tagText(m)}</span>${syn ? `<span class="msyn">✦ ${syn.name} ×${syn.mult}</span>` : ''}<span class="mdesc">« ${mv.desc} »</span></button>` +
           `<div class="mast"><span>Maîtrise <b>${lv}</b></span><span class="xpbar"><i data-xp="${m}"></i></span>` +
           (lv < MAX_LEVEL
@@ -266,7 +267,7 @@ export class ComboEditor {
           .join('');
         const mv = MOVES[r.move];
         out.push(
-          `<div class="recipe"><b>${mv.name}</b><span class="needs">${needs}</span><span class="rdesc">${tagText(r.move)} — « ${mv.desc} »</span>` +
+          `<div class="recipe"><b>${moveIcon(r.move)}${mv.name}</b><span class="needs">${needs}</span><span class="rdesc">${tagText(r.move)} — « ${mv.desc} »</span>` +
             `<button type="button" class="cook${ok ? ' can' : ''}" data-cook="${r.move}" data-key="cook-${r.move}" aria-disabled="${!ok}">Cuisiner</button></div>`,
         );
       }
@@ -276,11 +277,12 @@ export class ComboEditor {
     }
 
     const unknown = ALL_MOVES.filter((m) => RECIPE_BY_MOVE[m] && !st.sheets.includes(m) && !st.moves.includes(m));
-    // L'école du sabre à part : ses fiches se gagnent à l'izakaya.
-    for (const school of [false, true]) {
-      const list = unknown.filter((m) => MOVES[m].tags.includes('sabre') === school);
+    // Les écoles à part : leurs fiches se gagnent à l'izakaya et à la Cambuse.
+    const schoolOf = (m: AttackMove) => (MOVES[m].tags.includes('sabre') ? 1 : MOVES[m].tags.includes('lele') ? 2 : 0);
+    for (const [school, title, where] of [[0, 'À découvrir', ''], [1, 'École du sabre', ' à l’izakaya'], [2, 'École du lélé', ' à la Cambuse']] as const) {
+      const list = unknown.filter((m) => schoolOf(m) === school);
       if (!list.length) continue;
-      out.push(`<p class="cp-title">${school ? 'École du sabre' : 'À découvrir'} <small>${list.length} fiches${school ? ' à l’izakaya' : ''}</small></p><div class="unknown">`);
+      out.push(`<p class="cp-title">${title} <small>${list.length} fiches${where}</small></p><div class="unknown">`);
       for (const m of list) out.push(`<div class="ghost-card"><b>???</b><span>${sheetHint(m)}</span></div>`);
       out.push('</div>');
     }

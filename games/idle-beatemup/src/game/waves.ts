@@ -7,7 +7,9 @@ import { RACINES } from '../content/racines';
 import { BULBES, ETE, LEGUMINEUSES } from '../content/legumes';
 import { AGNEAU, BOEUF, CHARCUTERIE, VOLAILLE } from '../content/grill';
 import { CHOUX, CREMES, FOURNEE, POT_AU_FEU, TARTES } from '../content/patisserie';
-import { FAMILLES_IZAKAYA, POSTES_IZAKAYA, type PhaseIzakaya } from '../content/izakaya';
+import { FAMILLES_IZAKAYA, POSTES_IZAKAYA } from '../content/izakaya';
+import { FAMILLES_CAMBUSE, POSTES_CAMBUSE, type PhaseCambuse } from '../content/cambuse';
+import type { PhaseIzakaya } from '../content/izakaya';
 
 /**
  * Comportement du caïd à partir d'un seuil de PV (`PHASE_MARKS` dans combat.ts) :
@@ -18,7 +20,7 @@ import { FAMILLES_IZAKAYA, POSTES_IZAKAYA, type PhaseIzakaya } from '../content/
  * shell se referme dans sa coquille · ink jets d'encre · tangle ficelle Gaspard ·
  * tide déclenche sa propre marée.
  */
-export type Phase2 = PhaseIzakaya;
+export type Phase2 = PhaseIzakaya | PhaseCambuse;
 
 export interface Family {
   id: string;
@@ -105,6 +107,9 @@ const CRIS: Record<string, { text: string; color?: string }> = {
 /** Région 2, l'izakaya : 12 familles puis la Passe (content/izakaya.ts). */
 export const FAMILIES_IZAKAYA: Family[] = FAMILLES_IZAKAYA.map((f) => ({ ...f, region: 1, cry: CRIS[f.id] }));
 
+/** Région 3, la Cambuse Échouée (content/cambuse.ts). */
+export const FAMILIES_CAMBUSE: Family[] = FAMILLES_CAMBUSE.map((f) => ({ ...f, region: 2 }));
+
 /** Une région compte toujours 13 stages (12 familles et la Passe). */
 export const REGION_LENGTH = 13;
 export const STAGES_PER_CYCLE = REGION_LENGTH;
@@ -116,7 +121,7 @@ export const STAGES_PER_CYCLE = REGION_LENGTH;
 
 export interface Region {
   index: number;
-  id: 'bistrot' | 'izakaya';
+  id: 'bistrot' | 'izakaya' | 'cambuse';
   /** « Le bistrot de Gaspard ». */
   name: string;
   /** « Bistrot », « Izakaya ». */
@@ -131,6 +136,7 @@ export interface Region {
 export const REGIONS: Region[] = [
   { index: 0, id: 'bistrot', name: 'Le bistrot de Gaspard', short: 'Bistrot', postes: POSTES, themeBase: 0, families: FAMILIES },
   { index: 1, id: 'izakaya', name: 'L’izakaya', short: 'Izakaya', postes: POSTES_IZAKAYA, themeBase: 4, families: FAMILIES_IZAKAYA },
+  { index: 2, id: 'cambuse', name: 'La Cambuse Échouée', short: 'Cambuse', postes: POSTES_CAMBUSE, themeBase: 8, families: FAMILIES_CAMBUSE },
 ];
 
 /** Région du stage. */
@@ -199,12 +205,14 @@ const SABRE_RAMP: Ramp = [[14, 1], [16, 1.3], [18, 2.15], [20, 2.35], [22, 2.1],
  * douce que celle de l'izakaya (DESIGN.md, « Versions des restaurants »).
  */
 const BISTROT_RAMP: Ramp = [[14, 1], [22, 0.95], [26, 0.75], [27, 1.5]];
+/** La Cambuse (niveaux 27 à 39, puis V2…) : rampe propre, calée par simulation à deux héros. */
+const CAMBUSE_RAMP: Ramp = [[26, 1], [27, 1]];
 const SABRE_DMG_SHARE = 0.12;
 
 type Ramp = [level: number, mul: number][];
 
 export function sabreMul(level: number, region = 1): number {
-  const ramp = region === 0 ? BISTROT_RAMP : SABRE_RAMP;
+  const ramp = region === 0 ? BISTROT_RAMP : region === 2 ? CAMBUSE_RAMP : SABRE_RAMP;
   let prev = ramp[0];
   if (level <= prev[0]) return prev[1];
   for (const next of ramp) {

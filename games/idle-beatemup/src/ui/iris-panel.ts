@@ -150,7 +150,7 @@ export class IrisPanel {
     const missing = SAUCE_IDS.filter((id) => !iris.sauces.includes(id) && !todo.includes(id));
     if (missing.length) {
       out.push('<p class="cp-title">Fiches à gagner</p><ul class="ir-hints">');
-      for (const id of missing) out.push(`<li>${SAUCES[id].name} : vaincre ${SAUCE_SHEETS.find((x) => x[1] === id)?.[2] ?? '?'} à l’izakaya</li>`);
+      for (const id of missing) out.push(`<li>${SAUCES[id].name} : vaincre ${SAUCE_SHEETS.find((x) => x[1] === id)?.[2] ?? '?'} ${SAUCES[id].geste ? 'à la Cambuse' : 'à l’izakaya'}</li>`);
       out.push('</ul>');
     }
     out.push('<p class="cp-title">Leçons</p>');

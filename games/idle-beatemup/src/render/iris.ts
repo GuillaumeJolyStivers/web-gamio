@@ -67,6 +67,9 @@ export const REFLETS: Record<SauceId, string> = {
   sucree: '#8b46c4',
   salee: '#6a4cc8',
   mousse: '#2fb574', // base : il vire au vert
+  chien: '#3f8a4a',
+  cocoGivree: '#5aa8c8',
+  boucanee: '#8a5ab0',
 };
 
 const L1 = 0.265;

@@ -1,11 +1,13 @@
-// Coups de Gaspard (24, plus les dix de l'école du sabre : moves-sabre.ts), synergies entre coups qui se suivent dans la chaîne de
+// Coups de Gaspard (24, plus les dix de l'école du sabre : moves-sabre.ts, et les dix
+// de l'école du lélé : moves-lele.ts), synergies entre coups qui se suivent dans la chaîne de
 // combo et recettes-coups. Les descriptions sont écrites de la voix de Gaspard.
 // La chaîne n'accepte qu'un exemplaire de chaque coup.
 
 import type { IngType } from './ingredients';
+import { LELE_DEFS, LELE_FIRST, LELE_LAST, LELE_RECIPES, type LeleMove, type LeleProps } from './moves-lele';
 import { SABRE_DEFS, SABRE_RECIPES, SABRE_SYNERGIES, type SabreMove, type SabreProps } from './moves-sabre';
 
-export type MoveTag = 'lourd' | 'rapide' | 'corps' | 'projection' | 'charge' | 'balayage' | 'feu' | 'sabre';
+export type MoveTag = 'lourd' | 'rapide' | 'corps' | 'projection' | 'charge' | 'balayage' | 'feu' | 'sabre' | 'lele';
 
 /** Les sept coups d'origine : leur animation et leur bruitage servent de repli aux variantes. */
 export type BaseMove = 'taille' | 'eclair' | 'pied' | 'epaule' | 'pommeau' | 'brunoise' | 'service';
@@ -14,9 +16,9 @@ export type ExtraMove =
   | 'montante' | 'fendante' | 'revers' | 'eclairBas' | 'eclairHaut' | 'retourne' | 'genou' | 'balayage' | 'crepe'
   | 'hachage' | 'ciseler' | 'emincer' | 'chalumeau' | 'torchon' | 'battoir' | 'embrocher' | 'tournedos';
 
-export type AttackMove = BaseMove | ExtraMove | SabreMove;
+export type AttackMove = BaseMove | ExtraMove | SabreMove | LeleMove;
 
-export interface MoveDef extends SabreProps {
+export interface MoveDef extends SabreProps, LeleProps {
   id: AttackMove;
   name: string;
   /** Animation et bruitage de base (repli tant que hero.ts n'a pas la variante). */
@@ -151,7 +153,7 @@ const BISTROT: Record<BaseMove | ExtraMove, Def> = {
   },
 };
 
-const DEFS: Record<AttackMove, Def> = { ...BISTROT, ...SABRE_DEFS };
+const DEFS: Record<AttackMove, Def> = { ...BISTROT, ...SABRE_DEFS, ...LELE_DEFS };
 
 /** Un coup ultime n'est de nouveau prêt qu'après ce nombre d'autres coups. */
 export const ULT_GAP = 5;
@@ -168,12 +170,14 @@ export const MOVES = Object.fromEntries(
 
 export const ALL_MOVES = Object.keys(MOVES) as AttackMove[];
 
-export const TAGS: MoveTag[] = ['lourd', 'rapide', 'corps', 'projection', 'charge', 'balayage', 'feu', 'sabre'];
+export const TAGS: MoveTag[] = ['lourd', 'rapide', 'corps', 'projection', 'charge', 'balayage', 'feu', 'sabre', 'lele'];
 
 export interface Synergy {
   name: string;
   /** Tag du coup précédent → tag du coup suivant. */
   from: MoveTag;
+  /** Le coup précédent doit porter aussi cette étiquette. */
+  fromAlso?: MoveTag;
   to: MoveTag;
   mult: number;
   /** Coup critique garanti. */
@@ -182,6 +186,7 @@ export interface Synergy {
 
 /** Synergies : le coup précédent prépare le suivant. La première qui convient l'emporte. */
 export const SYNERGIES: Synergy[] = [
+  ...LELE_FIRST,
   { name: 'Écrasé au sol', from: 'projection', to: 'lourd', mult: 1.6 },
   { name: 'Embrasement', from: 'rapide', to: 'feu', mult: 1.5 },
   { name: 'Au tapis', from: 'balayage', to: 'lourd', mult: 1.45 },
@@ -192,6 +197,7 @@ export const SYNERGIES: Synergy[] = [
   { name: 'Retour de manche', from: 'lourd', to: 'corps', mult: 1.25 },
   // École du sabre : après les huit d'origine (la première qui convient l'emporte).
   ...SABRE_SYNERGIES,
+  ...LELE_LAST,
 ];
 
 export function synergyFor(prev: AttackMove | null, next: AttackMove): Synergy | null {
@@ -199,7 +205,7 @@ export function synergyFor(prev: AttackMove | null, next: AttackMove): Synergy |
   const a = MOVES[prev].tags;
   const b = MOVES[next].tags;
   // « Fil continu » demande deux coups qui se suivent, pas le même coup répété.
-  return SYNERGIES.find((s) => a.includes(s.from) && b.includes(s.to) && !(prev === next && s.name === 'Fil continu')) ?? null;
+  return SYNERGIES.find((s) => a.includes(s.from) && (!s.fromAlso || a.includes(s.fromAlso)) && b.includes(s.to) && !(prev === next && s.name === 'Fil continu')) ?? null;
 }
 
 /** Coups connus au départ, et chaîne de départ (3 emplacements). */
@@ -240,6 +246,7 @@ export const RECIPES: Recipe[] = [
   { move: 'hachage', needs: { glucide: 30, proteine: 10, lipide: 6 } },
   { move: 'service', needs: { proteine: 20, glucide: 10, legume: 5, epice: 4 } },
   ...SABRE_RECIPES,
+  ...LELE_RECIPES,
 ];
 
 export const RECIPE_BY_MOVE = Object.fromEntries(RECIPES.map((r) => [r.move, r])) as Partial<Record<AttackMove, Recipe>>;

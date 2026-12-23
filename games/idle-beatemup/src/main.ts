@@ -7,7 +7,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Stage } from './render/stage';
 import { Graphics } from './render/graphics';
 import { Hero, type HeroAction } from './render/hero';
-import { COSMETICS, COSMETIC_BY_ID, CAIDS_REGION1, CAIDS_REGION2, composeLook, unlocked } from './content/cosmetics';
+import { COSMETICS, COSMETIC_BY_ID, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
 import { BARS, grantSauceSheets, irisUnlocked, lockedItems, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { duoSetup } from './game/duo';
@@ -35,6 +35,7 @@ import { PauseMenu } from './ui/pause';
 import { RECIPES, SLOT_COSTS } from './game/moves';
 import { canAfford } from './game/collection';
 import { Combat } from './game/combat';
+import { Blagues } from './game/blagues-cambuse';
 import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
 import { AbilityBar } from './ui/abilities';
 import { REGIONS, regionOf, stageLabel, WAVES_PER_STAGE, type Family } from './game/waves';
@@ -46,7 +47,7 @@ import { StarTree } from './ui/stars';
 import { LINES, pick } from './game/lines';
 import {
   NODE_BY_ID, PRESTIGE_MIN_STAGE, effects, regionBoss, regionCaids, regionStatus, restartStage, ruleSlotsOf, starsFor, hasteOf,
-  worldFreed, type PerkId,
+  worldFreed, canTour, type PerkId,
 } from './game/prestige';
 import {
   MAX_VERSION, STEPS, clearStage, clearedIn, entryStage, isVersionDone, levelOf, nextStage, openVersion, placeOf, stageAt, versionLoot,
@@ -526,7 +527,34 @@ function checkArrival(dt: number): void {
   enc.duo.quiet(ARRIVAL.length * 2.6);
 }
 
+const blagues = new Blagues();
 enc.events = {
+  onBlague: (cle) => {
+    blagues.say(cle, {
+      step: placeOf(enc.stage).step - 1,
+      iris: enc.duo.standing && save.heroes.iris.met && !irisIntro?.playing,
+      speak: (text) => enc.speak(text),
+      converse: (talk) => {
+        if (!enc.duo.talking) enc.duo.converse(talk);
+      },
+      // La voix vient du passe-plat, au fond.
+      cook: (text) => {
+        if (!enc.duo.talking) fx.say(text, () => new Vector3(enc.heroX + 2.5, 3.1, 3.3), 3.4);
+      },
+    }, performance.now() / 1000);
+  },
+  // Le mutin qui se rend : butin doublé.
+  onButinDouble: (def, st) => {
+    const gain = coinsFor(def.role, levelOf(st), save.levels) * gearCoinMul;
+    save.coins += gain;
+    save.totalCoins += gain;
+    rateCoins += gain;
+    fx.coins(enc.lastKillPos, 3, hud.purse, () => {
+      updateCoins();
+      bumpPurse();
+      audio.coin();
+    });
+  },
   onSauceHit: (id) => {
     const level = gainSauceXp(save.heroes.iris.mastery, id);
     if (level) toast(`${SAUCES[id].name} : maîtrise ${level}`);
@@ -577,7 +605,7 @@ enc.events = {
   onKill: (def, st) => {
     const level = levelOf(st);
     const loot = versionLoot(placeOf(st).version);
-    if (def.role === 'caid' && (CAIDS_REGION1.includes(def.id) || CAIDS_REGION2.includes(def.id)) && !save.caids.includes(def.id)) save.caids.push(def.id);
+    if (def.role === 'caid' && !save.caids.includes(def.id)) save.caids.push(def.id);
     if (def.role === 'caid') {
       winCaid(def.id);
       // [C] Fiches de sauce des caïds de l'izakaya.
@@ -722,8 +750,8 @@ function guideContext(): GuideContext {
     prestiges: save.prestiges,
     ruleSlots: ruleSlotsOf(save.tree, save.perks),
     freshVersion: isVersionDone(save.cleared, 0, 1) && clearedIn(save.cleared, 0, 2) === 0,
-    worldFreed: worldFreed(save.won),
-    met: enc.met,
+    worldFreed: canTour(save),
+    met: { ...enc.met, ...enc.metCambuse },
     iris: irisUnlocked(save) && save.heroes.iris.met && !irisIntro?.playing,
     irisReaction: save.heroes.iris.reactions.length > 0,
   };
@@ -1389,6 +1417,7 @@ function step(realDt: number): void {
   hero.update(state === 'pause' ? 0 : dt);
   // Effets du sabre : après la pose de Gaspard, pour suivre sa lame.
   enc.sabre.update(state === 'pause' ? 0 : dt);
+  enc.lele.update(state === 'pause' ? 0 : dt, hero.currentAction);
 }
 
 function update(realDt: number): void {
@@ -1435,6 +1464,7 @@ function update(realDt: number): void {
   // Écran titre en paysage : le héros se décale à droite, à côté du titre.
   const titleShift = state === 'title' && window.innerWidth > 600 ? -4.6 : 0;
   const panel = state === 'play' || state === 'pause' ? (hud.shop.classList.contains('open') ? 'open' : 'closed') : 'none';
+  stage.wide = enc.boss?.def.rig ? 0.75 : 0;
   stage.update(realDt, gallery ? enc.heroX + 3.2 : enc.heroX + titleShift, false, panel);
 }
 
@@ -1455,6 +1485,7 @@ function winCaid(id: string): void {
   if (id !== regionBoss(region)) return;
   if (worldFreed(save.won)) pendingScene = { kind: 'monde', wait: 3.5 };
   else if (region === 0) pendingScene = { kind: 'bistrot', wait: 3.5 };
+  else if (region === 1) pendingScene = { kind: 'izakaya', wait: 3.5 };
   syncMapBadge();
   persist();
 }
@@ -1464,7 +1495,7 @@ function syncMapBadge(): void {
   const fresh = REGIONS.some(
     (r) => r.index > 0 && regionStatus(save.won, save.runBest, r.index) === 'cours' && !regionCaids(r.index).some((c) => save.won.includes(c)),
   );
-  $('mapBadge').hidden = !newVersion && !(fresh && regionOf(save.stage).index === 0) && !worldFreed(save.won);
+  $('mapBadge').hidden = !newVersion && !(fresh && regionOf(save.stage).index === 0) && !canTour(save);
 }
 
 function openMap(auto = false): void {
@@ -1518,7 +1549,8 @@ function travel(region: number, version = 1, step?: number): void {
 
 /** Grande Tournée : tout repart, sauf ce que DESIGN.md promet de garder. */
 function doGrandTour(perk: PerkId | null): void {
-  if (!worldFreed(save.won)) return;
+  if (!canTour(save)) return;
+  save.tourDue = false;
   save.grands++;
   if (perk && !save.perks.includes(perk)) save.perks.push(perk);
   const has = (p: PerkId) => save.perks.includes(p);

@@ -43,7 +43,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
-import type { ReactionId, SauceId } from '../game/sauces';
+import { gesteDe, type ReactionId, type SauceId } from '../game/sauces';
 
 export interface SauceTarget {
   /** Racine de la vue de l'ennemi (`e.view.root`). */
@@ -77,6 +77,10 @@ export const SAUCE_TEINTES: Record<SauceId, { corps: string; clair: string; fonc
   sucree: { corps: '#c2620f', clair: '#ffb347', fonce: '#6e2c04' },
   salee: { corps: '#5e2c12', clair: '#b4713c', fonce: '#2a1005' },
   mousse: { corps: '#f4f1ea', clair: '#ffffff', fonce: '#c4cfe0' },
+  // La Cambuse.
+  chien: { corps: '#4fa02a', clair: '#e8432a', fonce: '#245a12' },
+  cocoGivree: { corps: '#e8f8fa', clair: '#ffffff', fonce: '#8fd0e0' },
+  boucanee: { corps: '#a8652a', clair: '#e8a455', fonce: '#4a2608' },
 };
 
 const T: Record<SauceId, { c: RGB; l: RGB; d: RGB }> = Object.fromEntries(
@@ -789,6 +793,12 @@ export class SauceFx {
       this.bit('drop', at.x + Math.cos(a) * 0.1, at.y + Math.sin(a) * 0.1, at.z - radius, Math.cos(a) * v, Math.sin(a) * v, -0.2, rnd(0.12, 0.24), rnd(0.06, 0.12), i % 3 ? t.c : t.l, { g: 6, stretch: 0.32 });
     }
     if (sauce === 'piquante') this.sparks(at, 10);
+    if (sauce === 'chien') for (let i = 0; i < this.q(12); i++) this.herbe(at.x, at.y, at.z - radius * 0.8);
+    if (sauce === 'cocoGivree') {
+      for (let i = 0; i < this.q(14); i++) this.flocon(at.x + rnd(-radius, radius), at.y + rnd(-0.4, 0.6), at.z - radius * rnd(0.7, 1.1));
+      this.star(at.x, at.y + 0.3, at.z - radius, 0.55);
+    }
+    if (sauce === 'boucanee') for (let i = 0; i < this.q(9); i++) this.smoke(at.x + rnd(-0.4, 0.4), at.y + rnd(-0.3, 0.3), at.z - radius * rnd(0.6, 1), rnd(0.28, 0.5), T.boucanee.d, 0.55);
     if (sauce === 'mousse') for (let i = 0; i < this.q(Math.round(5 * net)); i++) this.bubble(at.x + rnd(-0.4, 0.4), at.y + rnd(-0.3, 0.4), at.z - radius * rnd(0.6, 1), rnd(0.1, 0.24), rnd(0.5, 1.1));
     if (sauce === 'acide') for (let i = 0; i < this.q(Math.round(3 * net)); i++) this.fizz(at.x + rnd(-0.4, 0.4), at.y + rnd(-0.3, 0.3), at.z - radius * rnd(0.7, 1.1));
     this.pond(t.c, at.x + rnd(-0.2, 0.2), at.z - 0.15, radius * rnd(1.5, 2.1));
@@ -827,7 +837,9 @@ export class SauceFx {
    */
   shoot(sauce: SauceId, from: Vector3, target: SauceTarget, onHit?: () => void): number {
     const start = from.clone();
-    const flight = sauce === 'salee' ? 0.16 : sauce === 'grasse' || sauce === 'mousse' ? 0.3 : 0.23;
+    // La forme du jet suit le geste ; les couleurs et ce qu'il sème, la sauce.
+    const forme = gesteDe(sauce);
+    const flight = forme === 'salee' ? 0.16 : forme === 'grasse' || forme === 'mousse' ? 0.3 : 0.23;
     const t = T[sauce];
     const to = new Vector3();
     const aim = () => {
@@ -836,14 +848,14 @@ export class SauceFx {
       to.y += target.height * 0.12;
       to.z -= target.radius * 0.3;
     };
-    const arc = sauce === 'grasse' ? 0.55 : sauce === 'mousse' ? 0.4 : sauce === 'sucree' ? 0.45 : sauce === 'salee' ? 0.1 : 0.25;
+    const arc = forme === 'grasse' ? 0.55 : forme === 'mousse' ? 0.4 : forme === 'sucree' ? 0.45 : forme === 'salee' ? 0.1 : 0.25;
     const at = (u: number, out: Vector3): Vector3 => {
       Vector3.LerpToRef(start, to, u, out);
       out.y += Math.sin(Math.PI * u) * arc;
       return out;
     };
     // Le jet est un chapelet : la tête avance, la queue la suit.
-    const tail = sauce === 'sucree' ? 0.95 : 0.55;
+    const tail = forme === 'sucree' ? 0.95 : 0.55;
     const head = new Vector3();
     const prev = new Vector3();
     let hit = false;
@@ -851,9 +863,9 @@ export class SauceFx {
     this.timer(flight * (1 + tail), (_k, time, dt) => {
       aim();
       const u = time / flight;
-      const n = sauce === 'sucree' ? 14 : sauce === 'mousse' ? 6 : 9;
+      const n = forme === 'sucree' ? 14 : forme === 'mousse' ? 6 : 9;
       const fin = ecranEtroit() ? 0.65 : 0.82;
-      const base = fin * { piquante: 0.14, acide: 0.135, grasse: 0.2, sucree: 0.11, salee: 0.085, mousse: 0.2 }[sauce];
+      const base = fin * { piquante: 0.14, acide: 0.135, grasse: 0.2, sucree: 0.11, salee: 0.085, mousse: 0.2 }[forme];
       for (let i = 0; i < n; i++) {
         const v = u - (i / n) * tail;
         if (v < 0 || v > 1) continue;
@@ -861,9 +873,9 @@ export class SauceFx {
         at(Math.max(0, v - 0.06), prev);
         head.subtractToRef(prev, dTmp);
         const dir = dTmp.clone();
-        const wob = sauce === 'sucree' || sauce === 'salee' ? 0 : 0.035 * Math.sin(i * 2.3 + time * 40);
+        const wob = forme === 'sucree' || forme === 'salee' ? 0 : 0.035 * Math.sin(i * 2.3 + time * 40);
         const sz = base * (i === 0 ? 1.45 : 1 - (i / n) * 0.55) * (1 + 0.25 * Math.sin(i * 3.1 + time * 30));
-        const len = sauce === 'sucree' ? 3.2 : sauce === 'salee' ? 2.6 : sauce === 'mousse' ? 1 : 1.7;
+        const len = forme === 'sucree' ? 3.2 : forme === 'salee' ? 2.6 : forme === 'mousse' ? 1 : 1.7;
         const c = i % 4 === 1 ? t.l : i % 5 === 3 ? t.d : t.c;
         // Ajout direct : ces gouttes sont redessinées à chaque image.
         this.frame.push([sauce === 'mousse' && i % 2 ? 'veil' : 'drop', head.x, head.y + wob, head.z, sz, sz * len, sz, c, sauce === 'mousse' && i % 2 ? 0.75 : 1, dir]);
@@ -874,7 +886,10 @@ export class SauceFx {
       while (emit > step && u <= 1) {
         emit -= step;
         at(clamp01(u - rnd(0, 0.3)), head);
-        if (sauce === 'piquante') {
+        if (sauce === 'chien') this.herbe(head.x, head.y, head.z);
+        else if (sauce === 'cocoGivree') this.flocon(head.x + rnd(-0.15, 0.15), head.y + rnd(-0.15, 0.15), head.z);
+        else if (sauce === 'boucanee') this.smoke(head.x, head.y, head.z, rnd(0.14, 0.26), T.boucanee.d, 0.5);
+        else if (sauce === 'piquante') {
           this.bit('glow', head.x, head.y, head.z, rnd(-1.2, 1.2), rnd(-0.3, 1.8), rnd(-0.5, 0.5), rnd(0.15, 0.35), rnd(0.06, 0.12), Math.random() < 0.5 ? FLAME_HOT : FLAME, { g: 6, stretch: 0.5 });
         } else if (sauce === 'acide') this.fizz(head.x + rnd(-0.1, 0.1), head.y + rnd(-0.1, 0.1), head.z);
         else if (sauce === 'mousse') this.bubble(head.x + rnd(-0.12, 0.12), head.y + rnd(-0.1, 0.12), head.z, rnd(0.06, 0.16), rnd(0.3, 0.6));
@@ -935,12 +950,18 @@ export class SauceFx {
     else if (id === 'caramelisation') this.caramelisation(target, voisins, k, o.duree ?? 3);
     else if (id === 'effervescence') this.effervescence(target, voisins, k);
     else if (id === 'emulsion') this.emulsion(target, voisins, k);
-    else this.marinade(target, voisins, k, o.duree ?? 5);
+    else if (id === 'marinade') this.marinade(target, voisins, k, o.duree ?? 5);
+    else if (id === 'chocThermique') this.chocThermique(target, voisins, k);
+    else if (id === 'boucanage') this.boucanage(target, k, o.duree ?? 5);
+    else this.bonneMorsure(target, voisins, k);
   }
 
   /** Éclair commun à toute réaction : onde au sol et gerbe. */
   private flashRing(target: SauceTarget, id: ReactionId): void {
-    const c: RGB = { huilePimentee: FLAME, caramelisation: AMBER, effervescence: WHITE, emulsion: VINAIGRE, marinade: hex('#c86ab0') }[id];
+    const c: RGB = {
+      huilePimentee: FLAME, caramelisation: AMBER, effervescence: WHITE, emulsion: VINAIGRE, marinade: hex('#c86ab0'),
+      chocThermique: T.cocoGivree.d, boucanage: T.boucanee.l, bonneMorsure: T.chien.c,
+    }[id];
     const o = this.center(target).clone();
     const n = this.q(28);
     for (let i = 0; i < n; i++) {
@@ -1237,6 +1258,145 @@ export class SauceFx {
     return end + 0.8;
   }
 
+  // --- La Cambuse : chien, coco givrée, boucanée et leurs réactions -------------
+
+  /** Un brin haché : oignon-pays vert ou piment rouge. */
+  private herbe(x: number, y: number, z: number): void {
+    const c = Math.random() < 0.65 ? (Math.random() < 0.5 ? T.chien.c : T.chien.d) : T.chien.l;
+    this.bit('drop', x, y, z, rnd(-1.6, 1.6), rnd(0.2, 2.6), rnd(-0.8, 0.4), rnd(0.45, 0.85), rnd(0.055, 0.1), c, { g: 9, stretch: 0.3, stick: true });
+  }
+
+  /** Un cristal de givre qui tombe lentement. */
+  private flocon(x: number, y: number, z: number): void {
+    this.bit('drop', x, y, z, rnd(-0.3, 0.3), rnd(-0.6, 0.3), rnd(-0.2, 0.2), rnd(0.5, 1), rnd(0.04, 0.085), Math.random() < 0.5 ? WHITE : T.cocoGivree.d, { g: 0.6 });
+  }
+
+  private etatsCambuse(s: Stat, t: SauceTarget, c: Vector3, R: number): void {
+    const has = (id: SauceId) => s.sauces.some((a) => a.sauce === id && a.left > 0.3);
+    const front = c.z - R * 0.85;
+    if (has('chien')) {
+      // Mordant : trois petites dents vertes qui claquent au-dessus de lui.
+      const y = t.height * 1.08 + 0.06 * Math.abs(Math.sin(this.time * 8));
+      for (let i = -1; i <= 1; i++) this.bit('drop', c.x + i * 0.17, y, front, 0, -1.4, 0, 0.13, 0.085, i ? T.chien.c : T.chien.l, { stretch: 0.6 });
+      if (Math.random() < 0.3) this.herbe(c.x + rnd(-R, R), c.y + rnd(0, 0.5), front);
+    }
+    if (has('cocoGivree')) {
+      // Une buée blanche et des aiguilles de glace au pied.
+      this.flocon(c.x + (Math.random() < 0.5 ? -1 : 1) * R * rnd(0.6, 1.3), t.height * rnd(0.5, 1.2), front);
+      const a = rnd(0, 6.3);
+      this.bit('drop', c.x + Math.cos(a) * R * 1.2, 0.14, c.z + Math.sin(a) * R, 0, 0, 0, 0.6, rnd(0.07, 0.13), T.cocoGivree.d);
+      if (Math.random() < 0.3) this.smoke(c.x + rnd(-R, R), c.y, front, 0.22, T.cocoGivree.c, 0.3);
+    }
+    if (has('boucanee')) {
+      // La fumée lui colle à la tête : il n'y voit plus.
+      this.smoke(c.x + rnd(-R, R) * 0.9, t.height * rnd(0.72, 1.05), front, rnd(0.24, 0.42), Math.random() < 0.6 ? T.boucanee.d : T.boucanee.c, 0.5);
+    }
+  }
+
+  /** Craquement : le givre éclate en échardes, des éclairs de fêlure courent aux voisins. */
+  private chocThermique(target: SauceTarget, voisins: SauceTarget[], k: number): void {
+    const burst = (t: SauceTarget, big: number) => {
+      const c = this.center(t).clone();
+      const z = c.z - t.radius;
+      for (let i = 0; i < this.q(30); i++) {
+        const a = (i / 30) * 6.283 + rnd(-0.1, 0.1);
+        const v = rnd(2.5, 6) * big;
+        this.bit('drop', c.x, c.y, z, Math.cos(a) * v, Math.sin(a) * v + 1, rnd(-1, 0.5), rnd(0.3, 0.6), rnd(0.07, 0.17) * big, i % 3 === 0 ? FLAME : i % 3 === 1 ? WHITE : T.cocoGivree.d, { g: 9, stretch: 0.22 });
+      }
+      this.star(c.x, c.y, z, t.height * 1.3 * big);
+      // Fêlures en zigzag.
+      for (let j = 0; j < 5; j++) {
+        const a = j * 1.257 + 0.3;
+        let prev = new Vector3(c.x, c.y, z - 0.1);
+        for (let i = 1; i <= 4; i++) {
+          const r = (i / 4) * t.height * 0.85 * big;
+          const p = new Vector3(c.x + Math.cos(a) * r + (i % 2 ? 0.1 : -0.1), c.y + Math.sin(a) * r, z - 0.1);
+          const d = p.subtract(prev);
+          const len = d.length();
+          const at = p.add(prev).scale(0.5);
+          this.timer(0.35, (u) => this.frame.push(['drop', at.x, at.y, at.z, 0.05 * (1 - u), len * 1.3, 0.05 * (1 - u), j % 2 ? WHITE : T.cocoGivree.d, 1, d]), undefined, i * 0.02);
+          prev = p;
+        }
+      }
+      this.pond(T.cocoGivree.d, c.x, c.z, t.radius * 3 * big, 2.5);
+      for (let i = 0; i < this.q(6); i++) this.smoke(c.x + rnd(-0.4, 0.4), c.y, z, rnd(0.25, 0.45), T.cocoGivree.c, 0.5);
+    };
+    burst(target, 1.15 * k);
+    voisins.forEach((v, i) => this.after(0.14 * (i + 1), () => burst(v, 0.8 * k)));
+  }
+
+  /** Boucanage : une colonne de fumée de bois, le sel qui crépite, une corde nouée autour. */
+  private boucanage(target: SauceTarget, k: number, duree: number): void {
+    const c0 = this.center(target).clone();
+    this.pond(T.boucanee.d, c0.x, c0.z, target.radius * 3.4 * k, duree * k);
+    let emit = 0;
+    this.timer(1.2, (u, _t, dt) => {
+      emit += dt * (this.low ? 14 : 30) * (1 - u * 0.5) * k;
+      const c = this.center(target);
+      while (emit >= 1) {
+        emit--;
+        this.bit('glow', c.x + rnd(-0.3, 0.3), rnd(0.1, 0.5), c.z + rnd(0, 0.4), rnd(-0.2, 0.2), rnd(1.6, 3.2), 0, rnd(0.6, 1.1), rnd(0.35, 0.6) * k, Math.random() < 0.5 ? T.boucanee.d : T.boucanee.c, { a: 0.55, grow: 0.9 });
+        if (Math.random() < 0.6) this.bit('drop', c.x + rnd(-0.5, 0.5), target.height + rnd(0.3, 0.9), c.z - target.radius, 0, -1.5, 0, 0.5, rnd(0.05, 0.09), WHITE, { g: 9, stick: true });
+      }
+    });
+    // Deux tours de ficelle qui se serrent : plus rien n'entre, pas même un soin.
+    this.timer(duree * k, (u, time) => {
+      if (!this.stats.has(target)) return;
+      const c = this.center(target);
+      const n = this.low ? 14 : 24;
+      const tight = 1 + 0.7 * Math.max(0, 1 - time / 0.25);
+      for (let r = 0; r < 2; r++) {
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * 6.283 + time * (r ? -1.5 : 1.5);
+          dTmp.set(-Math.sin(a), 0, Math.cos(a));
+          const w = 0.055 * (1 - u * u * u);
+          this.frame.push(['drop', c.x + Math.cos(a) * target.radius * 1.2 * tight, target.height * (0.3 + r * 0.32), c.z + Math.sin(a) * target.radius * 1.2 * tight, w, target.radius * (8 / n), w, i % 2 ? T.boucanee.l : T.boucanee.d, 1, dTmp.clone()]);
+        }
+      }
+    });
+  }
+
+  /** Une mâchoire d'herbes et de piment qui claque sur la cible puis bondit sur ses voisins. */
+  private bonneMorsure(target: SauceTarget, voisins: SauceTarget[], k: number): void {
+    const bite = (t: SauceTarget, big: number) => {
+      const c0 = this.center(t);
+      const z = c0.z - t.radius - 0.1;
+      this.timer(0.55, (_u, time) => {
+        const c = this.center(t);
+        const open = Math.max(0, 1 - time / 0.16) * 0.9 + 0.08;
+        const w = t.radius * 2.6 * big;
+        const size = Math.max(0.6, t.height * 0.55) * big;
+        const gone = 1 - clamp01((time - 0.38) / 0.17);
+        for (const side of [1, -1]) {
+          for (let i = 0; i < 5; i++) {
+            const x = c.x + (i - 2) * w * 0.22;
+            const y = c.y + side * (open * size + size * 0.3 - Math.abs(i - 2) * 0.03);
+            dTmp.set(0, -side, 0);
+            this.frame.push(['drop', x, y, z, 0.17 * big * gone, 0.42 * big * gone, 0.1, i % 2 ? T.chien.c : WHITE, 1, dTmp.clone()]);
+            this.frame.push(['drop', x, y + side * 0.2 * big, z + 0.02, 0.24 * big * gone, 0.15 * big * gone, 0.1, i % 2 ? T.chien.d : T.chien.l, 1, null]);
+          }
+        }
+      });
+      this.after(0.16, () => {
+        const c = this.center(t);
+        for (let i = 0; i < this.q(16); i++) this.herbe(c.x, c.y, z);
+        this.star(c.x, c.y, z - 0.1, w0 * big);
+        this.pond(T.chien.c, c.x, c.z, t.radius * 2.6, 2.5);
+      });
+    };
+    const w0 = 0.9;
+    bite(target, 1.1 * k);
+    const a = this.center(target).clone();
+    voisins.forEach((v, i) => {
+      const b = this.center(v).clone();
+      const hop = 0.26;
+      for (let j = 0; j < this.q(10); j++) {
+        this.after(0.2 + i * 0.12 + j * 0.018, () => this.bit('drop', a.x, a.y, a.z - 0.3, (b.x - a.x) / hop, (b.y - a.y) / hop + 6 * hop, (b.z - a.z) / hop, hop, 0.12, j % 3 ? T.chien.c : T.chien.l, { g: 12, stretch: 0.1 }));
+      }
+      this.after(0.2 + i * 0.12 + hop, () => bite(v, 0.85 * k));
+    });
+  }
+
   // --- Mise à jour -------------------------------------------------------------
 
   update(dt: number): void {
@@ -1418,6 +1578,7 @@ export class SauceFx {
         this.bit('drop', x, c.y * rnd(0.5, 1), c.z - 0.2, 0, -0.55, 0, 0.9, 0.075, T.sucree.c, { stretch: 4, stick: true });
       }
     }
+    this.etatsCambuse(s, t, c, R);
     if (has('salee') && Math.random() < 0.7) this.bit('drop', rx(), c.y + rnd(0, 0.6), front, rnd(-0.2, 0.2), 0, 0, 0.6, rnd(0.04, 0.07), WHITE, { g: 5, stick: true });
     if (has('mousse')) this.bubble(c.x + (Math.random() < 0.5 ? -1 : 1) * R * rnd(0.8, 1.2), rnd(0.05, t.height * 0.8), c.z - rnd(0, 0.3), rnd(0.09, 0.2), rnd(0.6, 1.2));
     if (s.marinade > 0 && Math.random() < 0.4) this.bit('drop', rx(), c.y + rnd(0, 0.4), front, 0, -0.3, 0, 0.6, 0.06, BRINE, { g: 7, stick: true });

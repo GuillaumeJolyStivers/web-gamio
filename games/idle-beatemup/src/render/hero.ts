@@ -14,6 +14,8 @@ import { Shadow } from './shadow';
 import { EXTRA_ACTIONS } from './moveAnims';
 import { SABRE_ACTIONS } from './moveAnims-sabre';
 import type { SabreMove } from '../game/moves-sabre';
+import { LELE_ACTIONS } from './moveAnims-lele';
+import type { LeleMove } from '../game/moves-lele';
 import { ATTITUDE_ACTIONS, type AttitudeAction } from './attitudes';
 import { BUILDERS, type HeroLook, type Part } from './wardrobe';
 import type { ExtraMove } from '../game/moves';
@@ -31,6 +33,7 @@ export type HeroAction =
   | 'hit' | 'shrug' | 'bandana' | 'wipe' | 'ko'
   | ExtraMove
   | SabreMove
+  | LeleMove
   | AttitudeAction;
 
 export type { HeroLook };
@@ -84,6 +87,8 @@ const ACTIONS: Record<HeroAction, ActionDef> = {
   ...(EXTRA_ACTIONS as Record<ExtraMove, ActionDef>),
   // École du sabre (src/render/moveAnims-sabre.ts).
   ...(SABRE_ACTIONS as Record<SabreMove, ActionDef>),
+  // École du lélé (src/render/moveAnims-lele.ts).
+  ...(LELE_ACTIONS as Record<LeleMove, ActionDef>),
   // Attitudes du Vestiaire (src/render/attitudes.ts).
   ...(ATTITUDE_ACTIONS as Record<AttitudeAction, ActionDef>),
   // Chaque coup : anticipation (armé), frappe accélérée, dépassement, puis une

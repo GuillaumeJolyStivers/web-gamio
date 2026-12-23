@@ -92,6 +92,8 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
     // Le dernier impact a parfois son propre multiplicateur (« Le grand plateau »).
     let hit = (d.dmg * (d.hits - 1) + (d.finalDmg ?? d.dmg)) * targets * variety * (syn?.mult ?? 1);
     if (d.vsBig) hit *= 1 + d.vsBig * BIG_SHARE;
+    // « Blaff ! » : plus fort sur une cible étourdie (parfois par les capacités).
+    if (d.vsStunned) hit *= 1 + d.vsStunned * (time < stunned ? 1 : 0.1);
     if (time < nicked) hit *= 1 + nickBonus * NICK_OVERLAP;
     if (d.nick) hit *= 1 + Math.min(d.nick.max, (d.nick.perHit * (d.hits - 1)) / 2);
 
@@ -126,7 +128,8 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
 
     const critMul = st.critMul + (heavy && has('trancheNette') ? T.heavyCritMul : 0);
     const crit = syn?.crit || sure ? 1 : Math.min(1, st.crit + (d.crit ?? 0));
-    hit *= 1 + crit * (critMul - 1);
+    // « Ouvrir la coco » : le dernier impact est toujours critique.
+    hit *= 1 + (d.lastCrit && crit < 1 ? crit + (1 - crit) / d.hits : crit) * (critMul - 1);
     hit += (d.burn ?? 0) * (d.burnS ?? 3) * targets * variety;
     if (syn && has('milleTranches') && ++synergies % T.slicesEvery === 0) hit += T.slicesDmg * CROWD;
     if (value) hit *= 1 + STUN_VALUE * stun;
