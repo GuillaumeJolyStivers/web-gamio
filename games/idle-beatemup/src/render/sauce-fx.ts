@@ -164,6 +164,32 @@ class Lot {
   }
 }
 
+const VAPEUR: RGB = [0.86, 0.93, 0.72];
+
+/** Disque face à la salle (plan XY), dense au cœur et fondu au bord, au contour irrégulier. */
+function puffMesh(scene: Scene): Mesh {
+  const seg = 16;
+  const positions = [0, 0, 0];
+  const colors = [1, 1, 1, 1];
+  const indices: number[] = [];
+  const normals = [0, 0, -1];
+  for (const [r, a] of [[0.55, 0.65], [1, 0]]) {
+    for (let i = 0; i < seg; i++) {
+      const t = (i / seg) * Math.PI * 2;
+      const k = r * (1 + 0.18 * Math.sin(t * 3 + 1) + 0.08 * Math.sin(t * 5));
+      positions.push(Math.cos(t) * k, Math.sin(t) * k, 0);
+      colors.push(1, 1, 1, a);
+      normals.push(0, 0, -1);
+    }
+  }
+  for (let i = 0; i < seg; i++) {
+    const a = 1 + i;
+    const b = 1 + ((i + 1) % seg);
+    indices.push(0, b, a, a, b, b + seg, a, b + seg, a + seg);
+  }
+  return makeMesh(scene, 'sauce-volutes', positions, indices, colors, normals);
+}
+
 function makeMesh(scene: Scene, name: string, positions: number[], indices: number[], colors: number[] | null, normals?: number[]): Mesh {
   const vd = new VertexData();
   vd.positions = positions;
@@ -417,7 +443,7 @@ interface Stat {
   emit: number;
 }
 
-type LotName = 'drop' | 'veil' | 'glow';
+type LotName = 'drop' | 'veil' | 'glow' | 'puff';
 
 interface Bit {
   lot: LotName;
@@ -459,6 +485,8 @@ export class SauceFx {
   private drop: Lot;
   private veil: Lot;
   private glow: Lot;
+  /** Volutes : disques à bord fondu, face à la salle (fumée d'acide). */
+  private puff!: Lot;
   private shell: Lot;
   private pool: Lot;
   private meshes: Mesh[] = [];
@@ -528,7 +556,19 @@ export class SauceFx {
     pool.material = pm;
     pool.hasVertexAlpha = true;
     this.pool = new Lot(pool, 40);
-    this.meshes.push(drop, veil, flame, shell, pool);
+    const puff = puffMesh(scene);
+    const um = new StandardMaterial('sauce-volute', scene);
+    um.disableLighting = true;
+    um.emissiveColor = Color3.White();
+    um.alpha = 0.999;
+    um.disableDepthWrite = true;
+    um.backFaceCulling = false;
+    this.mats.push(um);
+    puff.material = um;
+    puff.hasVertexAlpha = true;
+    this.puff = new Lot(puff, 160);
+    puff.alphaIndex = 23;
+    this.meshes.push(drop, veil, flame, shell, pool, puff);
     // Les flaques d'abord, les voiles et lueurs en dernier.
     pool.alphaIndex = 0;
     shell.alphaIndex = 20;
@@ -560,6 +600,7 @@ export class SauceFx {
     this.low = low;
     this.drop.cap = low ? 300 : this.drop.max;
     this.veil.cap = low ? 80 : this.veil.max;
+    this.puff.cap = low ? 50 : this.puff.max;
     this.glow.cap = low ? 120 : this.glow.max;
   }
 
@@ -758,8 +799,9 @@ export class SauceFx {
     this.bit('veil', x, y, z, rnd(-0.25, 0.25), rnd(0.1, 0.7), rnd(-0.1, 0.1), life, size, T.mousse.c, { a: 0.72, grow: 0.5 });
   }
 
+  /** Acide : une volute qui monte en serpentant (jamais de gouttes). */
   private fizz(x: number, y: number, z: number): void {
-    this.bit('veil', x, y, z, rnd(-0.3, 0.3), rnd(0.5, 1.4), 0, rnd(0.25, 0.6), rnd(0.05, 0.11), T.acide.l, { a: 0.8, grow: 0.7 });
+    this.bit('puff', x, y, z, rnd(-0.15, 0.15), rnd(0.45, 1), 0, rnd(0.7, 1.15), rnd(0.17, 0.3), Math.random() < 0.5 ? T.acide.l : VAPEUR, { a: 0.62, grow: 1.5 });
   }
 
   private flame(x: number, y: number, z: number, size: number): void {
@@ -1192,7 +1234,7 @@ export class SauceFx {
 
   update(dt: number): void {
     this.time += dt;
-    for (const lot of [this.drop, this.veil, this.glow, this.shell, this.pool]) lot.begin();
+    for (const lot of [this.drop, this.veil, this.glow, this.shell, this.pool, this.puff]) lot.begin();
 
     for (let i = 0; i < this.timers.length; i++) {
       const t = this.timers[i];
@@ -1243,7 +1285,12 @@ export class SauceFx {
       const size = b.size * (1 + b.grow * u) * Math.min(1, (1 - u) * 3.5);
       const speed = b.stretch ? Math.hypot(b.vx, b.vy, b.vz) : 0;
       const lot = b.lot === 'drop' ? this.drop : b.lot === 'veil' ? this.veil : this.glow;
-      if (b.lot === 'glow') {
+      if (b.lot === 'puff') {
+        // Serpente, s'étire en montant, apparaît puis se dissout.
+        const curl = Math.sin(b.age * 5.5 + b.life * 37) * 0.09 * Math.min(1, b.age * 3);
+        const fade = Math.min(1, u * 6) * (1 - u) * (1 - u * 0.3);
+        this.puff.add(b.x + curl, b.y, b.z, size * (0.85 + 0.15 * Math.sin(b.age * 7)), size * 1.35, size, b.c, b.a * Math.min(1, fade * 1.4));
+      } else if (b.lot === 'glow') {
         if (speed > 0.5) lot.add(b.x, b.y, b.z, size, size * (1.6 + speed * b.stretch), size, b.c, b.a * (1 - u * u), dTmp2.set(b.vx, b.vy, b.vz));
         else lot.add(b.x, b.y, b.z, size, size * 1.7, size, b.c, b.a * (1 - u * u));
       } else if (flat) lot.add(b.x, b.y, b.z, size * 1.7, size * 0.35, size * 1.4, b.c, b.a);
@@ -1263,11 +1310,11 @@ export class SauceFx {
       this.drop.add(g.x, g.y, g.z, g.sx * k, g.sy * k, 0.03 * k, GLINT, 1);
     }
     for (const [lot, x, y, z, sx, sy, sz, c, a, dir] of this.frame) {
-      (lot === 'drop' ? this.drop : lot === 'veil' ? this.veil : this.glow).add(x, y, z, sx, sy, sz, c, a, dir ?? undefined);
+      (lot === 'drop' ? this.drop : lot === 'veil' ? this.veil : lot === 'puff' ? this.puff : this.glow).add(x, y, z, sx, sy, sz, c, a, dir ?? undefined);
     }
     this.frame.length = 0;
 
-    for (const lot of [this.drop, this.veil, this.glow, this.shell, this.pool]) lot.end();
+    for (const lot of [this.drop, this.veil, this.glow, this.shell, this.pool, this.puff]) lot.end();
   }
 
   private updateStat(s: Stat, dt: number): void {
@@ -1344,7 +1391,7 @@ export class SauceFx {
     }
     if (has('acide')) {
       this.fizz(rx(), c.y + rnd(-0.2, 0.6), front);
-      if (Math.random() < 0.5) this.smoke(rx(), t.height * rnd(0.85, 1.05), c.z, rnd(0.18, 0.3), [0.72, 0.86, 0.5], 0.42);
+      if (Math.random() < 0.5) this.fizz(rx(), t.height * rnd(0.85, 1.05), front - 0.1);
     }
     if (has('grasse') && Math.random() < 0.35) {
       // Un reflet en croix qui claque : ça brille, ça glisse.
@@ -1422,7 +1469,7 @@ export class SauceFx {
     this.timers.length = 0;
     this.puddles.length = 0;
     this.frame.length = 0;
-    for (const lot of [this.drop, this.veil, this.glow, this.shell, this.pool]) {
+    for (const lot of [this.drop, this.veil, this.glow, this.shell, this.pool, this.puff]) {
       lot.begin();
       lot.end();
     }

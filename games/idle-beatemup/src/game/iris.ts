@@ -67,6 +67,8 @@ export interface IrisHost extends ReactionHost {
   blockShots(seconds: number): void;
   /** Talent « Tandem » : avance les recharges de Gaspard (`Abilities.hasten`). */
   hastenGaspard(seconds: number): void;
+  /** Ultime mis en scène : l'hôte joue le geste puis appelle `detonate`. */
+  ultimate?(detonate: () => void): void;
 }
 
 /** Ce qu'elle regarde à chaque image. */
@@ -174,6 +176,8 @@ export class IrisBrain {
   levelOf: (s: SauceId) => number = () => 1;
   /** Un tir a touché : expérience de maîtrise. */
   onHit: (s: SauceId) => void = () => {};
+  /** Secondes sans tirer (geste de l'ultime). */
+  hold = 0;
   /** « Double dose » : multiplicateur de la durée des tirs. */
   haste = 1;
   /** Capacités d'Iris (avancées par « Tandem »). */
@@ -235,6 +239,7 @@ export class IrisBrain {
     this.focus = null;
     this.quick = false;
     this.haste = 1;
+    this.hold = 0;
   }
 
   get inked(): boolean {
@@ -369,7 +374,8 @@ export class IrisBrain {
     }
 
     this.cool -= dt;
-    if (this.cool > 0 || !this.chain.length) return [];
+    this.hold = Math.max(0, this.hold - dt);
+    if (this.hold > 0 || this.cool > 0 || !this.chain.length) return [];
 
     let role: Role | null = null;
     let onGaspard = false;
@@ -530,7 +536,9 @@ export class IrisAbilities {
       for (const t of list) iris.engine.apply(t.id, next, { atk: iris.stats.atk, potency: tunedSauce(next, iris.levelOf(next)).potency });
     } else if (id === 'chaine') {
       if (!list.length) return false;
-      iris.engine.detonate(iris.stats.atk);
+      const detonate = () => void iris.engine.detonate(iris.stats.atk);
+      if (iris.host.ultimate) iris.host.ultimate(detonate);
+      else detonate();
     } else if (id === 'bouillon') {
       if (ctx.gaspardHpRatio >= 0.999 && iris.hp >= iris.stats.maxHp) return false;
       iris.host.healGaspard(ctx.gaspardRegen * IRIS_TUNING.bouillonS);

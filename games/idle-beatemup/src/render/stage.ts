@@ -352,6 +352,9 @@ export class Stage {
     this.shakeAmt = Math.min(0.9, this.shakeAmt + amount);
   }
 
+  /** Deux héros : en portrait, on recule un peu et on cadre plus à gauche (Iris est derrière). */
+  duo = false;
+
   /** Suit la cible et recycle les segments de couloir passés derrière la caméra. */
   update(dt: number, targetX: number, snap = false, hud: 'none' | 'closed' | 'open' = 'none'): void {
     // Cadrage adapté au format : en portrait, on recule pour garder une largeur
@@ -361,11 +364,11 @@ export class Stage {
     const aspect = this.scene.getEngine().getAspectRatio(this.camera);
     const portrait = aspect < 1;
     const halfW = Math.tan(this.camera.fov / 2) * aspect;
-    const dist = Math.min(22, Math.max(10.5, (portrait ? 3.3 : 6.5) / halfW));
+    const dist = Math.min(22, Math.max(10.5, (portrait ? (this.duo ? 3.75 : 3.3) : 6.5) / halfW));
     // Téléphone en paysage, panneau ouvert à droite : l'action se décale à gauche.
     const short = !portrait && this.scene.getEngine().getRenderingCanvas()!.clientHeight <= 520;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3);
-    const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) : short && hud === 'open' ? 4.4 : 2.8;
+    const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) - (this.duo ? 1.05 : 0) : short && hud === 'open' ? 4.4 : 2.8;
     // Paysage bas : un peu plus haut à l'écran, au-dessus des capacités.
     const lookY = portrait ? (hud === 'closed' ? 0.9 : -1.6) : short ? 0.7 : 1.2;
     this.lead += (lead - this.lead) * k;
