@@ -693,7 +693,8 @@ export class Combat {
         const [lui, moi] = this.family.bossLines;
         const s = caid.def.scale ?? 1;
         this.duo.hush();
-        this.fx.say(lui, () => new Vector3(caid.x - 0.3, (caid.def.legLen + 2) * s, caid.z), 2.6);
+        // La bulle reste à portée d'écran quand le caïd est encore loin.
+        this.fx.say(lui, () => new Vector3(Math.min(caid.x - 0.3, this.heroX + 3.6), (caid.def.legLen + 2) * s, caid.z), 2.6);
         this.after(2.8, () => this.say(moi, 3));
       } else if (!this.duo.bossTalk(this.family.id)) this.say(pick(l.family ? [...this.family.bossLines, ...l.bossStart] : l.bossStart));
     }

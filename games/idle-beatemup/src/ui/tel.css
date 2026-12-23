@@ -297,3 +297,10 @@ body.tel.tiroir-plein #hud #advanceBtn { display: none; }
 @media (max-height: 600px) { body.tel-p.tiroir #fx .bubble { display: none; } }
 /* Paysage étroit, tiroir ouvert : le bloc des héros s'arrête au bord du tiroir. */
 body.tel-l.tiroir #hud { --bl-w: min(292px, calc(var(--d-left) - var(--sa-l) - 16px)); }
+
+/* La Cambuse : le ticket n'a que deux lignes. La Grogne prend la place des tirets de vague. */
+body.tel #hud .ticket .grogne { position: absolute; right: 5px; bottom: 6px; margin: 0; gap: 2px; }
+body.tel #hud .ticket .grogne em { display: none; }
+body.tel #hud .ticket .grogne i { width: 8px; height: 9px; }
+body.tel #hud .ticket:has(.grogne:not([hidden])) #hudWave { padding-right: 62px; }
+body.tel #hud .ticket:has(.grogne:not([hidden])) #hudWave::after { display: none; }
