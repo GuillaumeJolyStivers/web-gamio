@@ -545,3 +545,10 @@ jouables ensemble.
    garde une fois.*
 3. **Trois sauces pour Iris (chaîne à 9) ou deux (chaîne à 8) ?** *Recommandé : trois, une
    par poste ; si la chaîne devient illisible sur téléphone, on retire la Boucanée.*
+
+## Notes de fusion (K5, coups et sauces)
+- `render/iris-tirs.ts` : `TIRS` et `IrisTir` passent de `SauceId` à `SauceGeste` ; `game/duo.ts` : `gesteDe(s.sauce)` pour `PAS`, `nomDuTir`, `mainDuTir` ;
+  `render/sauce-fx.ts` : arc du jet indexé par `gesteDe(sauce)` ; `game/reactions.ts` : garder les deux séries d'ajouts.
+- Gestes d'Iris à dessiner : chien (à genoux, secoue le bocal à deux mains puis le lance d'un coup de poignet bas) ; coco givrée (tourne une sorbetière à la hanche,
+  tire bras tendu en détournant la tête) ; boucanée (souffle dans l'embout, balaie en reculant, chasse la fumée de l'autre main).
+- À refaire après fusion : table de « Chaîne recommandée », prix des emplacements 7 à 9, talents propres aux trois sauces, `fillGrogne` par une méthode publique.
