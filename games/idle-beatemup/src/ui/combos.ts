@@ -45,6 +45,8 @@ type View = 'chain' | 'kitchen';
 const needText = (needs: Partial<Record<IngType, number>>) =>
   ING_TYPES.filter((t) => needs[t]).map((t) => `${needs[t]} ${ING_NAME[t]}`).join(' + ');
 
+/** La flèche d'une liaison : isolée sur téléphone seulement, où la grille la masque. */
+const larr = (wrap: boolean) => (estTel() ? `<span class="larr">${wrap ? '↺' : '↓'}</span>` : wrap ? '↺' : '↓');
 const tagText = (m: AttackMove) => MOVES[m].tags.join(' · ');
 
 export class ComboEditor {
@@ -89,7 +91,7 @@ export class ComboEditor {
     const st = this.hooks.get();
     const price = SLOT_COSTS[st.slots - 3];
     const sig = JSON.stringify([
-      st.chain, st.slots, st.moves, st.sheets, this.selected, this.view, this.filter, this.note, st.rules, st.ruleSlots,
+      estTel(), st.chain, st.slots, st.moves, st.sheets, this.selected, this.view, this.filter, this.note, st.rules, st.ruleSlots,
       price !== undefined && st.coins >= price,
       st.moves.map((m) => {
         const lv = masteryOf(st.mastery[m] ?? 0).level;
@@ -168,7 +170,7 @@ export class ComboEditor {
       );
       const wrap = i === st.chain.length - 1;
       out.push(
-        `<li class="link${syn ? ' syn' : ''}" aria-hidden="${!syn}" data-pair="${i + 1}▸${wrap ? 1 : i + 2}"><span class="larr">${wrap ? '↺' : '↓'}</span> ${syn ? `${syn.name} ×${syn.mult}${syn.crit ? ' + critique' : ''}` : wrap ? 'retour au début' : ''}</li>`,
+        `<li class="link${syn ? ' syn' : ''}" aria-hidden="${!syn}" data-pair="${i + 1}▸${wrap ? 1 : i + 2}">${larr(wrap)} ${syn ? `${syn.name} ×${syn.mult}${syn.crit ? ' + critique' : ''}` : wrap ? 'retour au début' : ''}</li>`,
       );
     }
     if (st.slots < MAX_SLOTS) {
@@ -274,7 +276,7 @@ export class ComboEditor {
         `<div class="gauge" style="--gc:${ING_COLOR[t]}"><span>${ING_NAME[t]}</span><b data-have="${t}">0</b><span class="gbar"><i data-gauge="${t}" data-max="${max}"></i></span></div>`,
       );
     }
-    out.push('</div><p class="cp-hint">Chaque ennemi lâche son type d’ingrédient. Les épices, seuls les caïds.</p>');
+    out.push('</div><p class="cp-hint">Chaque ennemi lâche son type d’ingrédient. Les épices viennent des caïds, parfois des costauds.</p>');
 
     out.push('<p class="cp-title">Recettes <small>fiches obtenues</small></p>');
     if (todo.length) {

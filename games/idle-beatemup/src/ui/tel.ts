@@ -252,3 +252,15 @@ export class Raccourcis {
     if (!this.objet.hidden && (performance.now() > this.fin || !valable(this.idObjet))) this.objet.hidden = true;
   }
 }
+
+/** Consignes qui changent d'endroit sur téléphone. */
+const CONSIGNES: Record<string, string> = {
+  vitesse: 'Ouvre la Pause (en haut à droite) : « Vitesse du combat », ×2.',
+  irisCapacites: 'Ses capacités sont en violet, sous les miennes. « Auto » vaut pour nous deux.',
+};
+
+/** Consigne d'une présentation de Gaspard : sans les touches du clavier sur téléphone. */
+export function consigne(id: string, texte: string): string {
+  if (!estTel()) return texte;
+  return CONSIGNES[id] ?? texte.replace(/ \((?:touches? [^)]*|[A-Z](?:, [A-Z])*)\)/g, '');
+}

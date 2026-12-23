@@ -383,11 +383,6 @@ const gearPanel = new GearPanel($('gearPanel'), gearHooks);
 
 /** Ajoute un objet tombé ; inventaire plein : on revend le moins utile. */
 function gainItem(it: Item): void {
-  const mieux = gearDelta(it);
-  if (mieux > 0.005 && !save.perks.includes('habilleur') && guide.unlocked('equipement')) {
-    // Après le tri du sac, plus bas : un objet revendu d'office est retiré par `trier`.
-    raccourcis.proposer(it.id, it.name, `▲ +${Math.max(1, Math.round(mieux * 100))} %`);
-  }
   rememberLooks(save, it); // le look reste acquis même si l'objet repart aussitôt
   save.items.push(it);
   // « L'habilleur » (Grande Tournée) : ce qui est meilleur s'enfile tout seul.
@@ -407,6 +402,10 @@ function gainItem(it: Item): void {
     fx.number(enc.lastKillPos.add(new Vector3(0, 1.2, 0)), it.name, 'loot', RARITY[it.rarity].color);
     if (tab !== 'gear') gearBadge.hidden = false;
     if (it.rarity >= 3) toast(`${RARITY[it.rarity].name} : ${it.name}`);
+    // Téléphone : un objet meilleur se prend d'une touche (l'objet doit être dans le sac pour être comparé).
+    const mieux = gearDelta(it);
+    if (mieux > 0.005 && !save.perks.includes('habilleur') && guide.unlocked('equipement'))
+      raccourcis.proposer(it.id, it.name, `▲ +${Math.max(1, Math.round(mieux * 100))} %`);
   }
 }
 
@@ -1392,7 +1391,8 @@ function cycleTab(dir: 1 | -1): void {
   const order = (['up', 'combo', 'gear'] as const).filter((t) => t === 'up' || guide.unlocked(t === 'combo' ? 'chaine' : 'equipement'));
   setTab(order[(order.indexOf(tab) + dir + order.length) % order.length]);
   hud.shop.classList.add('open');
-  hud.shop.querySelector<HTMLElement>('.tab.active')?.focus({ preventScroll: true });
+  // Sur téléphone les onglets sont masqués : le focus va à l'entrée de la barre.
+  document.querySelector<HTMLElement>(estTel() ? `#telNav [data-nav="${tab}"]` : '#shop .tab.active')?.focus({ preventScroll: true });
 }
 
 function stepSelect(el: HTMLSelectElement, dir: 1 | -1): void {

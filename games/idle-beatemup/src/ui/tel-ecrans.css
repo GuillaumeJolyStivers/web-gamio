@@ -1,6 +1,6 @@
 /* Écrans du tiroir au téléphone : Carte, Vestiaire, Pause, Carte du chef (voir tel.ts).
    Tout est sous `body.tel` : l'ordinateur ne voit que ce premier masquage. */
-.wm-tel, .p-tel, .p-bourse { display: none; }
+body:not(.tel) :is(.wm-tel, .p-tel, .p-bourse) { display: none; }
 
 /* La Pause, la Carte du chef et la Grande Tournée prennent tout le tiroir. */
 body.tel-p[data-ecran='pause'], body.tel-p:has(.wm:not([hidden]) .wm-veil) {
@@ -184,18 +184,18 @@ body.tel .wm .wm-owned { opacity: 1; }
 body.tel .wm .wm-btn { min-height: 44px; }
 
 /* Paysage en plein : le plat à gauche, les étapes à droite. */
-body.tel-l.tiroir-plein .wm .wm-region.vu { display: grid; grid-template-columns: minmax(180px, 34%) minmax(0, 1fr); grid-template-rows: repeat(6, auto) 1fr auto; align-content: start; justify-items: center; column-gap: 12px; }
+body.tel-l.tiroir-plein .wm .wm-region.vu { display: grid; grid-template-columns: minmax(180px, 34%) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr auto; align-content: start; justify-items: center; column-gap: 12px; }
 body.tel-l.tiroir-plein .wm .wm-region > :is(.wm-dish, h3, .wm-progress, .wm-diff, .wm-reward) { grid-column: 1; }
 body.tel-l.tiroir-plein .wm .wm-region > :is(.wm-versions, .wm-next, .wm-faces) { grid-column: 2; }
-body.tel-l.tiroir-plein .wm .wm-region > .wm-dish { grid-row: 1 / span 2; width: 130px; }
-body.tel-l.tiroir-plein .wm .wm-region > h3 { grid-row: 3; }
-body.tel-l.tiroir-plein .wm .wm-region > .wm-progress { grid-row: 4; }
-body.tel-l.tiroir-plein .wm .wm-region > .wm-diff { grid-row: 5 / span 2; align-self: start; }
-body.tel-l.tiroir-plein .wm .wm-region > .wm-reward { grid-row: 7; align-self: start; }
+body.tel-l.tiroir-plein .wm .wm-region > h3 { grid-row: 1; align-self: center; font-size: 16px; }
 body.tel-l.tiroir-plein .wm .wm-region > .wm-versions { grid-row: 1; margin-top: 4px; }
+body.tel-l.tiroir-plein .wm .wm-region > .wm-progress { grid-row: 2; }
 body.tel-l.tiroir-plein .wm .wm-region > .wm-next { grid-row: 2; }
-body.tel-l.tiroir-plein .wm .wm-region > .wm-faces { grid-row: 3 / span 5; align-self: start; }
-body.tel-l.tiroir-plein .wm .wm-region > .wm-foot { grid-column: 1 / -1; grid-row: 8; justify-self: stretch; }
+body.tel-l.tiroir-plein .wm .wm-region > .wm-dish { grid-row: 3; align-self: start; width: 130px; }
+body.tel-l.tiroir-plein .wm .wm-region > .wm-diff { grid-row: 4; }
+body.tel-l.tiroir-plein .wm .wm-region > .wm-reward { grid-row: 5; }
+body.tel-l.tiroir-plein .wm .wm-region > .wm-faces { grid-row: 3 / span 4; align-self: start; }
+body.tel-l.tiroir-plein .wm .wm-region > .wm-foot { grid-column: 1 / -1; grid-row: 7; justify-self: stretch; }
 body.tel-l .wm .wm-face { height: 58px; }
 body.tel-l .wm .wm-face svg { width: 32px; height: 32px; }
 
@@ -296,7 +296,10 @@ body.tel #wardrobe .w-body { display: block; overflow: visible; padding: 4px 8px
 body.tel #wardrobe .w-body[hidden] { display: none; }
 body.tel #wardrobe .w-chips { margin: -4px -8px 4px; }
 body.tel.tiroir-plein #wardrobe .w-chips { position: sticky; top: 52px; z-index: 2; background: var(--d-fond); }
-body.tel #wardrobe :is(#wCombo, #wGear, #wIris) { height: calc(var(--d-height) - var(--d-tete) - 52px); overflow-y: auto; background: var(--d-fond); color: var(--d-encre); }
+/* Chaîne, équipement, sauces : le volet devient une colonne, l'éditeur s'arrête au bas du tiroir. */
+body.tel #wardrobe .w-panel:has(> :is(#wCombo, #wGear, #wIris):not([hidden])) { display: flex; flex-direction: column; }
+body.tel #wardrobe .w-panel > :is(.w-tabs, .w-sub) { flex: none; }
+body.tel #wardrobe :is(#wCombo, #wGear, #wIris) { flex: 1 1 0; min-height: min(200px, calc(var(--d-height) - var(--d-tete) - 52px)); overflow-y: auto; background: var(--d-fond); color: var(--d-encre); }
 body.tel #wardrobe :is(#wCombo, #wGear, #wIris)[hidden] { display: none; }
 
 body.tel #wardrobe .w-body :is(.w-hint, .w-small, .w-desc) { font-size: 12px; opacity: 1; color: var(--d-doux); }
@@ -508,3 +511,5 @@ body.tel #stars .btn { width: 100%; max-width: 560px; min-height: 48px; margin: 
 body.tel #stars #prestigeBtn { display: block; margin-top: 8px; background: var(--d-tomate); box-shadow: none; }
 body.tel #stars #prestigeBtn.off { opacity: 1; background: none; border: 2px dashed #8d8068; color: var(--d-doux); box-shadow: none; }
 body.tel #stars #starsClose { position: sticky; bottom: 8px; z-index: 2; margin-top: auto; margin-bottom: 8px; border: 2px solid var(--d-encre); background: var(--d-carte); color: var(--d-encre); box-shadow: 0 0 0 8px var(--d-fond); }
+/* En paysage la croix suffit : le bouton ne recouvre pas les branches. */
+body.tel-l #stars #starsClose { position: static; box-shadow: none; }

@@ -18,7 +18,7 @@ body.tel {
 }
 body.tel-p { --d-left: 0px; --d-width: 100vw; --d-height: calc(50dvh - var(--nav) - var(--sa-b)); --d-top: 50dvh; }
 body.tel-p.tiroir-plein { --d-top: calc(var(--sa-t) + 8px); --d-height: calc(100dvh - var(--nav) - var(--sa-b) - var(--sa-t) - 8px); }
-body.tel-l { --nav: 72px; --d-top: 0px; --d-height: 100dvh; --d-width: 44vw; --d-left: calc(56vw - var(--nav) - var(--sa-r)); }
+body.tel-l { --nav: 78px; --d-top: 0px; --d-height: 100dvh; --d-width: 44vw; --d-left: calc(56vw - var(--nav) - var(--sa-r)); }
 body.tel-l.tiroir-plein { --d-left: var(--sa-l); --d-width: calc(100vw - var(--nav) - var(--sa-r) - var(--sa-l)); }
 
 /* --- La coque : barre de navigation --- */
@@ -270,3 +270,25 @@ body.tel:has(#hud .guide:not([hidden])) .tel-raccourcis, body.tel:has(.ir-intro:
   body.tel #hud .purse b { font-size: 14px; }
   body.tel #hud .ticket b { font-size: 12px; }
 }
+/* Le dialogue d'Iris : en portrait il couvre tout le bloc héros (jamais à moitié) ; tiroir ouvert, il monte sous la ligne du haut. */
+body.tel-p:not(.tiroir) .ir-intro .ir-say { min-height: calc(var(--bloc-haut, 170px) - var(--nav) - var(--sa-b) - 8px); }
+body.tel-p.tiroir .ir-intro { top: calc(var(--sa-t) + 62px); bottom: auto; }
+/* Au Vestiaire, la Pause reste à portée (wardrobe.css cache le coin sur ordinateur). */
+body.tel.in-wardrobe .corner { display: block; }
+body.tel.in-wardrobe #muteBtn { display: none; }
+/* Tiroir plein : les annonces se font petites, au ras de la barre, et les noms de combos se taisent. */
+body.tel.tiroir-plein #hud .toast { top: auto; bottom: calc(var(--nav) + var(--sa-b) + 4px); left: calc(var(--d-left) + var(--d-width) / 2); font-size: 12px; padding: 3px 10px; border-top-width: 3px; pointer-events: none; animation: none; }
+body.tel-l.tiroir-plein #hud .toast { bottom: calc(var(--sa-b) + 4px); }
+body.tel.tiroir-plein #fx :is(.combo, .ult) { display: none; }
+/* Très petit écran : le tiroir monte un peu, barres de vie et capacités se tassent. */
+@media (max-height: 600px) {
+  body.tel-p.tiroir:not(.tiroir-plein) { --d-top: 46dvh; --d-height: calc(54dvh - var(--nav) - var(--sa-b)); }
+  body.tel-p.tiroir:not(.tiroir-plein) #hud { --c: 44px; }
+  body.tel-p.tiroir #hud .heropanel, body.tel-p.tiroir #hud .heropanel .hpbar, body.tel-p.tiroir #hud #advanceBtn { height: 38px; min-height: 38px; }
+  body.tel-p.tiroir #hud .heropanel .hpbar { --face: 24px; --gh: 10px; --num: 13px; }
+  body.tel-p.tiroir #hud::before { height: calc(var(--r-gas) + var(--r-iris) + 48px); }
+}
+/* Avancer / Farmer reste là tiroir ouvert (iris.css le masquait sur petit écran). */
+body.tel #hud #advanceBtn { display: block; }
+body.tel.tiroir-plein #hud #advanceBtn { display: none; }
+@media (max-height: 600px) { body.tel-p.tiroir #fx .bubble { display: none; } }

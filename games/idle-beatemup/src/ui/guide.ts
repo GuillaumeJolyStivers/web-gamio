@@ -3,7 +3,7 @@
 
 import { CARD_SECONDS, type Guide, type StepId } from '../game/guide';
 import { placeCard } from './guide-place';
-import { estTel } from './tel';
+import { estTel, consigne } from './tel';
 
 /** Élément mis en évidence par chaque présentation. */
 const TARGETS: Record<StepId, string> = {
@@ -98,7 +98,7 @@ export class GuideCard {
     }
     this.title.textContent = step.title;
     this.line.textContent = `« ${step.line} »`;
-    this.todo.textContent = step.todo;
+    this.todo.textContent = consigne(step.id, step.todo);
     this.root.hidden = false;
     this.root.style.animation = 'none';
     void this.root.offsetWidth;
