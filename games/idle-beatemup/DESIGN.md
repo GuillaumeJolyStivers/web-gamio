@@ -229,7 +229,7 @@ Calcul : (base + améliorations + statistiques) × (1 + bonus).
 
 ## Éditeur de combos (étape 5, revu en V1.1)
 
-- **Chaîne** : 3 emplacements au départ, puis 4e, 5e, 6e à 400, 12K et 400K pièces.
+- **Chaîne** : 3 emplacements au départ, puis 4e au 10e à 400, 12K, 400K, 5M, 60M, 800M et 10B pièces.
   Gaspard la joue en boucle ; l'éditeur affiche la synergie entre chaque paire de coups,
   y compris le retour au début. **Un seul exemplaire de chaque coup** (poser un coup déjà
   présent échange les deux emplacements).

@@ -21,8 +21,8 @@ const STUN_VALUE = 0.1;
 const BIG_SHARE = 0.3;
 /** Part des coups suivants qui retombent sur une cible déjà entaillée. */
 const NICK_OVERLAP = 0.6;
-/** Largeur de la recherche : chaînes partielles gardées à chaque étape. */
-const BEAM = 200;
+/** Largeur de la recherche : chaînes partielles gardées à chaque étape (moins pour les longues, coûteuses à estimer). */
+const beamAt = (len: number): number => (len <= 3 ? 120 : len <= 6 ? 40 : 20);
 
 export interface Fighter {
   crit: number;
@@ -69,7 +69,7 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
   let dur = 0;
   let at = 0;
   const warm = n * 3;
-  const total = warm + n * 12;
+  const total = warm + (n > 6 ? n * 8 : n * 12);
   for (let k = 0; k < total; k++) {
     if (plain && since < ULT_GAP) while (rated.get(c[at % n])!.d.ultimate) at++;
     const m: AttackMove = c[at % n];
@@ -177,7 +177,7 @@ export function recommendChain(known: AttackMove[], slots: number, mastery: Mast
         .flatMap((c) => known.filter((m) => !c.includes(m)).map((m) => [...c, m]))
         .map((c) => ({ c, s: score(c) }))
         .sort((a, b) => b.s - a.s)
-        .slice(0, BEAM)
+        .slice(0, beamAt(len))
         .map((x) => x.c);
     }
     if (len < min) continue;
