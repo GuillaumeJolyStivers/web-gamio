@@ -29,6 +29,7 @@ import type { IngType } from './ingredients';
 import type { Role } from '../content/types';
 import { S, SAUCES, reactionFor, sensitivity, type ReactionId, type SauceId } from './sauces';
 import { IT, type IrisTalentId } from './talents-iris';
+import type { Cond, TalentRuntime } from './talent-effects';
 
 /** Ce que le moteur doit savoir d'un ennemi. */
 export interface ReactionTarget {
@@ -183,7 +184,10 @@ const NONE: Mods = { move: 1, attack: 1, guardKeep: 1, taken: 1, critBonus: 0, h
 const fresh = (): State => ({ posed: [], burnTick: S.burnTick, freeze: 0, freezeImmune: 0, float: 0, floatImmune: 0, corr: 0, slip: null, fallCd: 0, shellCd: 0, cd: {} });
 
 export class SauceEngine {
-  talents: ReadonlySet<IrisTalentId> = new Set();
+  talents: { has(id: IrisTalentId): boolean } = new Set<IrisTalentId>();
+  /** Bonus de talents décrits en données, et ce que le moteur ne voit pas lui-même. */
+  tk: TalentRuntime | null = null;
+  readonly env = { farm: false, hurtHero: false };
   private states = new Map<number, State>();
   private later: { t: number; fn: () => void }[] = [];
   private fires = 0;
@@ -239,6 +243,38 @@ export class SauceEngine {
     return null;
   }
 
+  /** Dégâts des réactions d'Iris (ses améliorations et son équipement). */
+  reactionMul = 1;
+
+  /** Bonus de talents sur les dégâts faits à `t` ; `kind` : ce qui frappe. */
+  private bonus(s: State, t: ReactionTarget, kind: Cond): number {
+    if (!this.tk) return 1;
+    return this.tk.buffDmg * this.tk.mul((c) => {
+      switch (c) {
+        case 'boss': return t.role === 'caid';
+        case 'big': return t.role === 'caid' || t.role === 'costaud';
+        case 'low': return t.hp < t.maxHp * 0.3;
+        case 'healthy': return t.hp > t.maxHp * 0.8;
+        case 'crowd': return this.host.targets().filter((x) => x.hp > 0).length >= 3;
+        case 'two': return s.posed.length >= 2;
+        case 'sauced': return s.posed.length > 0;
+        case 'farm': return this.env.farm;
+        case 'hurtHero': return this.env.hurtHero;
+        default: return c === kind;
+      }
+    });
+  }
+
+  /** Dégâts d'un effet de talent sur un ennemi. */
+  strike(id: number, amount: number): void {
+    this.hurt(id, amount, 'eclats');
+  }
+
+  /** Met le feu à un ennemi (effet de talent). */
+  kindle(id: number, dps: number, seconds: number): void {
+    if (this.target(id)) this.ignite(this.get(id), dps, seconds, 0);
+  }
+
   // --- Tir d'Iris -----------------------------------------------------------------
 
   /** Impact d'un tir : dégâts directs puis sauce posée (ou réaction). */
@@ -253,6 +289,7 @@ export class SauceEngine {
       const guard = t.role === 'caid' ? 0.75 : 0.6;
       d *= 1 - (1 - guard) * this.guardKeep(s, t);
     }
+    d *= this.bonus(s, t, sauce as Cond);
     if (t.role === 'caid') d *= R.bossDmg;
     if (t.shell) {
       if (sauce !== 'acide') d *= R.shellMul;
@@ -290,7 +327,7 @@ export class SauceEngine {
   }
 
   private pose(s: State, t: ReactionTarget, sauce: SauceId, o: { atk: number; duration?: number; potency?: number }): void {
-    const dur = o.duration ?? SAUCES[sauce].duration;
+    const dur = (o.duration ?? SAUCES[sauce].duration) * (1 + (this.tk?.stat('dur') ?? 0));
     const old = s.posed.find((p) => p.sauce === sauce);
     if (old) {
       // Resservie, elle repasse au-dessus.
@@ -320,7 +357,9 @@ export class SauceEngine {
   private hurt(id: number, amount: number, source: DamageSource): void {
     const t = this.target(id);
     if (!t) return;
-    let d = amount * this.taken(this.get(id), t);
+    const st = this.get(id);
+    let d = amount * this.taken(st, t);
+    if (source === 'brulure' || source === 'reaction') d *= this.bonus(st, t, source);
     if (t.role === 'caid') d = Math.min(d * R.bossDmg, t.maxHp * R.bossHitCap);
     this.host.damage(id, Math.max(1, Math.round(d)), source);
   }
@@ -329,6 +368,7 @@ export class SauceEngine {
     const s = this.get(t.id);
     const k = full ? 1 : R.half;
     const boss = t.role === 'caid';
+    atk *= this.reactionMul;
     s.cd[id] = boss ? R.cooldownBoss : R.cooldown;
     const power = k * potency * sensitivity(MAIN[id], t.ing);
     const spread: number[] = [];
@@ -475,6 +515,7 @@ export class SauceEngine {
     if (!t || !s) return 1;
     let mul = this.taken(s, t);
     if (s.posed.length && this.talents.has('goutez')) mul *= IT.goutezDmg;
+    if (s.posed.length && this.tk) mul *= this.tk.mul((c) => c === 'gsauced');
     const heavy = hit.tags.includes('lourd');
     if (hit.tags.includes('sabre') && this.corroded(s)) mul *= R.sabreCorroded;
     const c = s.caramel;

@@ -1,0 +1,5 @@
+/* Sélecteur Gaspard / Iris des trois onglets du panneau : replié avec lui sur petit écran. */
+@media (max-width: 600px), (max-height: 520px) and (min-width: 601px) {
+  .shop:not(.open) > .hero-pick { display: none; }
+}
+.shop > .hero-pick { flex: none; }

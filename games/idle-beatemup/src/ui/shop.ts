@@ -1,30 +1,33 @@
 // Panneau des améliorations : une ligne par amélioration, toute la ligne est le
 // bouton d'achat (grande cible tactile). Achat ×1, ×10 ou Max.
 
-import { UPGRADES, affordable, priceOf, fmt, type Levels, type UpgradeId } from '../game/economy';
+import { UPGRADES, affordable, priceOf, fmt, type AnyUpgradeId, type UpgradeDef } from '../game/economy';
 
 export type BuyMode = 1 | 10 | 'max';
 
 interface Row {
-  id: UpgradeId;
+  id: AnyUpgradeId;
   btn: HTMLButtonElement;
   lvl: HTMLElement;
   eff: HTMLElement;
   cost: HTMLElement;
 }
 
+/** Une amélioration, de l'un ou l'autre héros. */
+export type ShopDef = Omit<UpgradeDef, 'id'> & { id: AnyUpgradeId };
+
 export class Shop {
   private rows: Row[] = [];
   mode: BuyMode = 1;
   private modeBtn: HTMLButtonElement;
+  private defs: ShopDef[] = [];
 
   constructor(
     readonly root: HTMLElement,
     private getCoins: () => number,
-    private getLevels: () => Levels,
-    private onBuy: (id: UpgradeId, n: number, price: number) => void,
+    private getLevels: () => Partial<Record<AnyUpgradeId, number>>,
+    private onBuy: (id: AnyUpgradeId, n: number, price: number) => void,
   ) {
-    const list = root.querySelector<HTMLElement>('.shop-list')!;
     this.modeBtn = root.querySelector<HTMLButtonElement>('.shop-mode')!;
     this.modeBtn.addEventListener('click', () => this.cycleMode());
     const toggle = root.querySelector<HTMLButtonElement>('.shop-toggle');
@@ -32,7 +35,16 @@ export class Shop {
       const open = root.classList.toggle('open');
       toggle.setAttribute('aria-expanded', String(open));
     });
-    UPGRADES.forEach((u, i) => {
+    this.use(UPGRADES);
+  }
+
+  /** Change de héros : une ligne par amélioration (touches 1 à 6 dans le même ordre). */
+  use(defs: ShopDef[]): void {
+    if (defs === this.defs) return;
+    this.defs = defs;
+    const list = this.root.querySelector<HTMLElement>('.shop-list')!;
+    for (const r of this.rows.splice(0)) r.btn.remove();
+    defs.forEach((u, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'up';
@@ -70,12 +82,12 @@ export class Shop {
     return this.mode === 'max' ? Infinity : this.mode;
   }
 
-  private buy(id: UpgradeId): void {
-    const lvl = this.getLevels()[id];
+  private buy(id: AnyUpgradeId): void {
+    const lvl = this.getLevels()[id] ?? 0;
     const { n, price } = affordable(id, lvl, this.getCoins(), this.want());
     if (n <= 0) return;
     // ×10 : tout ou rien (sauf si le plafond de l'amélioration est plus proche).
-    const u = UPGRADES.find((x) => x.id === id)!;
+    const u = this.defs.find((x) => x.id === id)!;
     const room = u.max === undefined ? Infinity : u.max - lvl;
     if (this.mode !== 'max' && n < Math.min(this.mode, room)) return;
     this.onBuy(id, n, price);
@@ -92,8 +104,8 @@ export class Shop {
     const coins = this.getCoins();
     const levels = this.getLevels();
     for (const r of this.rows) {
-      const u = UPGRADES.find((x) => x.id === r.id)!;
-      const lvl = levels[r.id];
+      const u = this.defs.find((x) => x.id === r.id)!;
+      const lvl = levels[r.id] ?? 0;
       const maxed = u.max !== undefined && lvl >= u.max;
       const can = affordable(r.id, lvl, coins, this.want());
       // En mode Max sans les moyens, on affiche le prix du prochain niveau.

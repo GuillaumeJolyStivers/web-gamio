@@ -3,20 +3,20 @@
 
 import {
   IRIS_ATTITUDES, IRIS_CATEGORY_LABEL, IRIS_COSMETIC_BY_ID, IRIS_HAIR_COLORS, IRIS_PANOPLIES, applyIrisPanoplie, composeIrisLook,
-  irisCosmeticsOf, irisUnlocked as pieceOpen, type IrisCosmetic,
+  irisCondition, irisCosmeticsOf, irisLookFromGear, irisUnlocked as pieceOpen, type IrisCosmetic,
 } from '../content/cosmetics-iris';
 import { colorOf, conditionText, unlocked, type Category, type LookChoice, type Progress } from '../content/cosmetics';
 import { IRIS_TONES, IRIS_TONE_IDS, type IrisTone } from '../content/lines-iris';
 import type { SaveData } from '../core/save';
 import { BARS, BUILD_NAME_MAX, progressOf } from '../game/profile';
-import { IRIS_CONDITIONS, irisStats, type IrisRule } from '../game/iris';
+import { IRIS, IRIS_CONDITIONS, type IrisRule } from '../game/iris';
+import { computeIris, gaspardStats, irisStatLines, wornOf } from '../game/iris-gear';
+import { IRIS_SLOTS, SLOT_LABEL, type GearSlot } from '../game/gear';
 import { irisPoints, irisResolve, irisSnapshot } from '../game/iris-shop';
 import { SAUCES, sauceLevel } from '../game/sauces';
-import { MASTERY_POINTS, TALENT_BY_ID, TALENT_TREES, effectText, removeTalent, talentState } from '../game/talents';
+import { TALENT_BY_ID, TALENT_TREES, effectText, ranksOf, talentState } from '../game/talents';
 import type { IrisTalentId } from '../game/talents-iris';
 import { TARGET_ROLES } from '../game/rules';
-import { computeStats } from '../game/stats';
-import { capItem, SLOTS, type Item } from '../game/gear';
 import { fmt } from '../game/economy';
 import { BAR_SKINS } from './healthbar';
 import { irisIcon } from './wardrobe-iris-art';
@@ -36,27 +36,17 @@ const COLOR_FIELDS: Partial<Record<Category, [keyof LookChoice, string][]>> = {
   coiffure: [['hairColor', 'Couleur des cheveux']],
 };
 
-/** Statistiques de Gaspard, équipement porté compris. */
-function gaspardStats(s: SaveData) {
-  const worn = SLOTS.map((sl) => s.items.find((i) => i.id === s.equipped[sl]))
-    .filter((i): i is Item => !!i)
-    .map((i) => (s.grands ? capItem(i, s.runBest) : i));
-  return computeStats({ levels: s.levels, worn, tree: s.tree, cap: s.runBest, grands: s.grands }).stats;
-}
-
-/** La note sur l'équipement, dite partout où il compte. */
+/** Le modèle de ses statistiques, dit partout où il compte. */
 export function gearNote(s: SaveData): string {
-  const g = gaspardStats(s);
-  const st = irisStats(g);
+  const st = computeIris(s);
   return (
-    '<p class="w-small ir-gear">Pas d’équipement propre à Iris pour l’instant : ses statistiques suivent celles de Gaspard, équipement compris ' +
-    `(Attaque <b>${fmt(st.atk)}</b>, soit 75 % ; PV <b>${fmt(st.maxHp)}</b>, soit 70 %). Améliorations et Carte du chef servent aux deux.</p>`
+    `<p class="w-small ir-gear">Iris part d’une base commune (${IRIS.atkMul * 100} % de l’attaque et ${IRIS.hpMul * 100} % des PV de Gaspard, qui progresse avec lui), ` +
+    `puis y ajoute son équipement et ses améliorations. Attaque <b>${fmt(st.atk)}</b>, PV <b>${fmt(st.maxHp)}</b>.</p>`
   );
 }
 
 export class IrisWardrobe {
   cat: IrisCat = 'panoplie';
-  private branch = 0;
   private compare: number | null = null;
 
   constructor(
@@ -73,7 +63,7 @@ export class IrisWardrobe {
   }
 
   look() {
-    return composeIrisLook(this.me.look);
+    return composeIrisLook(this.me.look, wornOf(this.save(), 'iris'));
   }
 
   attitude(cat: 'victoire' | 'provocation' | 'repos') {
@@ -99,16 +89,28 @@ export class IrisWardrobe {
     return `Si ${cond} : ${act}`;
   }
 
+  /** Objets retenus par un build (ceux d'aujourd'hui pour « En cours »). */
+  private gearText(equipped: Partial<Record<GearSlot, { id: number; name: string } | number>>): string {
+    const items = this.save().items;
+    return IRIS_SLOTS.map((sl) => {
+      const ref = equipped[sl];
+      if (ref === undefined) return `<span>${SLOT_LABEL[sl]} : <i>non retenu</i></span>`;
+      const it = items.find((i) => i.id === (typeof ref === 'number' ? ref : ref.id));
+      const name = it?.name ?? (typeof ref === 'number' ? '' : ref.name);
+      return it ? `<span>${esc(name)}</span>` : `<span class="w-sold">${esc(name)} (vendu)</span>`;
+    }).join('');
+  }
+
   private text(b: { chain: readonly (keyof typeof SAUCES)[]; rules: (IrisRule | null)[]; talents: readonly IrisTalentId[] }) {
     return {
       chain: b.chain.map((id) => SAUCES[id].name).join(' → '),
       rules: b.rules.filter((r): r is IrisRule => !!r).map((r) => `<span>${this.ruleText(r)}</span>`).join('') || '<i>aucune</i>',
-      talents: b.talents.map((id) => TALENT_BY_ID[id].name).join(', ') || '<i>aucun</i>',
+      talents: [...ranksOf(b.talents)].map(([id, n]) => `${TALENT_BY_ID[id].name}${n > 1 ? ` ${n}` : ''}`).join(', ') || '<i>aucun</i>',
     };
   }
 
   buildsHtml(armed: string): string {
-    const out = ['<p class="w-hint">Un build d’Iris retient sa chaîne de sauces, ses règles et ses talents.</p>', gearNote(this.save())];
+    const out = ['<p class="w-hint">Un build d’Iris retient sa chaîne de sauces, son équipement, ses règles et ses talents. Ses objets ne sont jamais vendus en lot.</p>', gearNote(this.save())];
     this.me.builds.forEach((b, i) => {
       const arm = (k: string) => armed === `${k}${i}`;
       if (!b) {
@@ -120,13 +122,14 @@ export class IrisWardrobe {
       if (this.compare === i) {
         const now = this.text(irisSnapshot(this.save(), ''));
         const then = this.text(irisResolve(this.save(), b));
-        const rows: [string, string, string][] = [['Chaîne', now.chain, then.chain], ['Règles', now.rules, then.rules], ['Talents', now.talents, then.talents]];
+        const gear = [this.gearText(this.me.equipped), this.gearText(irisResolve(this.save(), b).equipped)];
+        const rows: [string, string, string][] = [['Chaîne', now.chain, then.chain], ['Équipement', gear[0], gear[1]], ['Règles', now.rules, then.rules], ['Talents', now.talents, then.talents]];
         compare = '<div class="w-compare"><table><thead><tr><th></th><th>En cours</th><th>Ce build</th></tr></thead><tbody>' +
           rows.map(([label, x, y]) => `<tr${x !== y ? ' class="diff"' : ''}><th>${label}</th><td>${x}</td><td>${y}</td></tr>`).join('') + '</tbody></table></div>';
       }
       out.push(
         `<article class="w-build"><label class="w-name"><span class="sr">Nom du build ${i + 1}</span><input type="text" maxlength="${BUILD_NAME_MAX}" value="${esc(b.name)}" data-bname="${i}" data-key="bname${i}" autocomplete="off" spellcheck="false"></label>` +
-          `<p class="w-line">${t.chain}</p><p class="w-small">Talents : ${t.talents}</p>` +
+          `<p class="w-line">${t.chain}</p><p class="w-tags">${this.gearText(b.equipped ?? {})}</p><p class="w-small">Talents : ${t.talents}</p>` +
           `<div class="w-actions"><button type="button" class="ibtn primary" data-bload="${i}" data-key="bload${i}">Charger</button>` +
           `<button type="button" class="ibtn" data-bcomp="${i}" data-key="bcomp${i}" aria-expanded="${this.compare === i}">Comparer</button>` +
           `<button type="button" class="ibtn${arm('save') ? ' primary' : ''}" data-bsave="${i}" data-key="bsave${i}">${arm('save') ? 'Sûr ? Écraser' : 'Enregistrer'}</button>` +
@@ -137,52 +140,19 @@ export class IrisWardrobe {
     return out.join('');
   }
 
-  /** Récupération commune (PV/s), pour les soins chiffrés des talents. */
+  /** Récupération de Gaspard (PV/s), pour les soins chiffrés des talents. */
   private regen(): number {
     return gaspardStats(this.save()).regen;
   }
 
   statsHtml(): string {
     const s = this.save();
-    const out = [gearNote(s), '<p class="cp-title">Sauces</p><ul class="w-effects">'];
+    const out = [gearNote(s), '<p class="cp-title">Statistiques et leur origine</p><dl class="w-stats">'];
+    for (const l of irisStatLines(s)) out.push(`<div><dt>${l.label}</dt><dd>${l.value}</dd><dd class="w-origin">${l.origin.map(esc).join(' · ')}</dd></div>`);
+    out.push('</dl><p class="cp-title">Sauces</p><ul class="w-effects">');
     for (const id of this.me.sauces) out.push(`<li><b>${SAUCES[id].name}</b> maîtrise ${sauceLevel(this.me.mastery, id)} · ${SAUCES[id].effect}</li>`);
     out.push('</ul>');
-    if (this.me.talents.length) out.push(`<p class="cp-title">Talents</p><ul class="w-effects">${this.me.talents.map((id) => `<li><b>${TALENT_BY_ID[id].name}</b> ${effectText(TALENT_BY_ID[id], this.regen())}</li>`).join('')}</ul>`);
-    return out.join('');
-  }
-
-  // --- Talents ------------------------------------------------------------------
-
-  talentsHtml(): string {
-    const p = irisPoints(this.save());
-    const taken = this.me.talents;
-    const branches = TALENT_TREES.iris;
-    const b = branches[this.branch];
-    const next = p.next ? `Maîtrise des sauces : ${p.levels} niveaux gagnés, prochain point à ${p.next}.` : `Maîtrise : les ${MASTERY_POINTS.length} points sont acquis.`;
-    const out = [
-      `<div class="w-points"><p><b>${p.free}</b> point${p.free > 1 ? 's' : ''} libre${p.free > 1 ? 's' : ''} <small>sur ${p.total} · ${p.fromCaids} des caïds, ${p.fromMastery} de maîtrise</small></p>` +
-        `<button type="button" class="ibtn" data-reset="1" data-key="reset" aria-disabled="${!taken.length}">Tout redistribuer</button></div>`,
-      `<p class="w-hint">Iris a ses propres points : un par caïd vaincu, plus ceux de ses sauces. ${next}</p>`,
-      '<div class="w-branches">',
-      ...branches.map((x, i) => {
-        const n = x.talents.filter((t) => (taken as string[]).includes(t.id)).length;
-        return `<button type="button" class="w-branch" style="--bc:${x.color}" data-branch="${i}" data-key="br${i}" aria-pressed="${this.branch === i}"><b>${x.name}</b><small>${n} / ${x.talents.length}</small></button>`;
-      }),
-      '</div>',
-      `<p class="w-pitch" style="--bc:${b.color}">${b.pitch}</p><ol class="w-tree" style="--bc:${b.color}">`,
-    ];
-    for (const t of b.talents) {
-      const state = talentState(t.id, taken, p.free, 'iris');
-      const action =
-        state === 'pris' ? '<span class="w-act">Retirer</span>' :
-        state === 'libre' ? `<span class="w-act go">Apprendre (${t.cost} pt${t.cost > 1 ? 's' : ''})</span>` :
-        `<span class="w-act">${state === 'cher' ? `Il faut ${t.cost} pt${t.cost > 1 ? 's' : ''}` : 'Après le précédent'}</span>`;
-      out.push(
-        `<li><button type="button" class="w-talent ${state}${t.major ? ' major' : ''}" data-talent="${t.id}" data-key="t-${t.id}" aria-pressed="${state === 'pris'}" aria-disabled="${state === 'cher' || state === 'bloque'}">` +
-          `<span class="w-thead"><b>${t.name}</b>${t.major ? '<em>majeur</em>' : ''}</span><span class="w-effect">${effectText(t, this.regen())}</span><span class="w-quip">« ${t.quip} »</span>${action}</button></li>`,
-      );
-    }
-    out.push('</ol>');
+    if (this.me.talents.length) out.push(`<p class="cp-title">Talents</p><ul class="w-effects">${[...ranksOf(this.me.talents)].map(([id, n]) => `<li><b>${TALENT_BY_ID[id].name}</b> ${effectText(TALENT_BY_ID[id], this.regen(), n)}</li>`).join('')}</ul>`);
     return out.join('');
   }
 
@@ -190,7 +160,7 @@ export class IrisWardrobe {
 
   private card(c: IrisCosmetic, open: boolean, on: boolean, isNew: boolean, art: string, shown: Set<string>, tint?: string): string {
     if (isNew) shown.add(c.id);
-    const cond = open ? '' : conditionText(c.unlock);
+    const cond = open ? '' : irisCondition(c);
     return (
       `<button type="button" class="w-card${open ? '' : ' locked'}" data-pick="${c.id}" data-key="c-${c.id}" aria-pressed="${on}" aria-disabled="${!open}" ` +
       `title="${esc(c.desc)}"${tint ? ` style="--tint:${tint}"` : ''}>${isNew ? '<i class="w-new">nouveau</i>' : ''}<span class="w-art">${art}${open ? '' : LOCK}</span>` +
@@ -216,7 +186,7 @@ export class IrisWardrobe {
     if (cat === 'barre') return out.join('') + this.barsHtml(progress);
     const all = cat === 'panoplie' ? IRIS_PANOPLIES : irisCosmeticsOf(cat);
     const open = all.filter((c) => pieceOpen(c, progress)).length;
-    out.push(`<p class="w-small">${open} / ${all.length} débloqués${Object.keys(choice).length ? ' <button type="button" class="ibtn w-inline" data-follow="1" data-key="follow">Tenue d’origine</button>' : ''}</p>`);
+    out.push(`<p class="w-small">${open} / ${all.length} débloqués${Object.keys(choice).length ? ' <button type="button" class="ibtn w-inline" data-follow="1" data-key="follow">Suivre son équipement</button>' : ''}</p>`);
     out.push('<div class="w-grid">');
     for (const c of all) {
       if (cat === 'panoplie') {
@@ -226,7 +196,10 @@ export class IrisWardrobe {
         out.push(this.card(c, pieceOpen(c, progress), on, isNew.has(c.id), irisIcon(`tenue:${pieces.tenue}`), shown, tint));
       } else {
         const k = c.id.slice(cat.length + 1);
-        const on = choice[cat as keyof LookChoice] === k || (choice[cat as keyof LookChoice] === undefined && c.unlock.type === 'base' && c === all[0]);
+        // Sans choix, la pièce montrée est celle de son équipement (ou l'origine).
+        const gear = irisLookFromGear(wornOf(this.save(), 'iris'));
+        const shownKey = cat === 'coiffe' ? gear.lunettes : cat === 'tenue' ? gear.manteau : cat === 'arme' ? gear.pistolets : undefined;
+        const on = choice[cat as keyof LookChoice] === k || (choice[cat as keyof LookChoice] === undefined && (shownKey ? k === `iris-${shownKey}` || k === shownKey : c.unlock.type === 'base' && c === all[0]));
         const tint = cat === 'tenue' ? c.color : cat === 'accessoire' ? c.color : cat === 'arme' ? look.pistoletColor : cat === 'coiffe' ? look.monture : undefined;
         out.push(this.card(c, pieceOpen(c, progress), on, isNew.has(c.id), irisIcon(c.id), shown, tint));
       }
@@ -329,16 +302,6 @@ export class IrisWardrobe {
     } else if (d.bcomp !== undefined) {
       const i = Number(d.bcomp);
       this.compare = this.compare === i ? null : i;
-    } else if (d.branch !== undefined) {
-      this.branch = Number(d.branch);
-    } else if (d.talent) {
-      const id = d.talent as IrisTalentId;
-      const state = talentState(id, me.talents, irisPoints(s).free, 'iris');
-      if (state === 'pris') me.talents = removeTalent<IrisTalentId>(id, me.talents, 'iris');
-      else if (state === 'libre') me.talents = [...me.talents, id];
-      else this.toast(state === 'cher' ? 'Pas assez de points.' : 'Il faut d’abord le talent précédent.');
-    } else if (d.reset) {
-      me.talents = [];
     } else if (d.follow) {
       me.look = {};
     } else if (d.barpick) {
@@ -362,7 +325,7 @@ export class IrisWardrobe {
     const c = IRIS_COSMETIC_BY_ID[id];
     if (!c) return undefined;
     if (!pieceOpen(c, progressOf(this.save()))) {
-      this.toast(conditionText(c.unlock));
+      this.toast(irisCondition(c));
       return undefined;
     }
     const category = c.category;

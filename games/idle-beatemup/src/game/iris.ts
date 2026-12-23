@@ -23,13 +23,18 @@ import type { Role } from '../content/types';
 import { varietyMul } from './moves';
 import { DMG_PER_LEVEL } from './mastery';
 import type { HeroStats } from './combat';
+import { BONUS_SHARE, armorReduction, sumStats, totals, type Item } from './gear';
+import { irisBoost, type IrisLevels } from './economy';
 import { RULE_COOLDOWN } from './rules';
 import {
-  DEFAULT_SAUCE_CHAIN, MAX_CHAIN, SAUCES, SAUCE_IDS, reactionFor, sauceLevel, tunedSauce, uniqueSauceChain,
+  DEFAULT_SAUCE_CHAIN, MAX_CHAIN, SAUCES, SAUCE_IDS, reactionFor, sauceLevel, sensitivity, tunedSauce, uniqueSauceChain,
   type ReactionId, type SauceId, type SauceMasteryXp,
 } from './sauces';
 import { R, SauceEngine, type GaspardHit, type ReactionHost, type ReactionTarget, type SauceEvent } from './reactions';
 import { IT, type IrisTalentId } from './talents-iris';
+import { activeTalents, ranksOf } from './talents';
+import { TalentRuntime } from './talent-effects';
+import { withTalentStats } from './talent-stats';
 
 export const IRIS = {
   /** Attaque d'Iris, en part de celle de Gaspard (calée pour un duo à 1,5 fois). */
@@ -51,9 +56,55 @@ export const IRIS = {
   inkMiss: 0.3,
 };
 
-/** Statistiques d'Iris tirées de celles de Gaspard (améliorations et Carte du chef communes). */
-export function irisStats(g: HeroStats): HeroStats {
-  return { ...g, atk: g.atk * IRIS.atkMul, maxHp: Math.round(g.maxHp * IRIS.hpMul) };
+/** Ce qu'Iris ajoute de son côté : ses améliorations et ce qu'elle porte. */
+export interface IrisKit {
+  levels: IrisLevels;
+  worn: readonly Item[];
+  /** Stage atteint dans le service en cours (bride des objets, armure). */
+  cap: number;
+}
+
+export interface IrisStats extends HeroStats {
+  /** Dégâts des réactions et durée des sauces en plus (0,2 = +20 %). */
+  reaction: number;
+  duree: number;
+  /** Dégâts en plus quand la sauce vise le point faible de l'ennemi. */
+  precis: number;
+  /** Chance qu'un jet entame une carapace. */
+  carapace: number;
+  /** Secondes à terre. */
+  downS: number;
+}
+
+/**
+ * Statistiques d'Iris : une base commune tirée de celles de Gaspard (ses améliorations, son
+ * équipement, la Carte du chef), puis son équipement à elle (valeurs fixes, puis bonus), puis
+ * ses améliorations. Sans rien à elle, c'est exactement sa part de Gaspard.
+ */
+export function irisStats(g: HeroStats, kit?: IrisKit): IrisStats {
+  const atk = g.atk * IRIS.atkMul;
+  const hp = g.maxHp * IRIS.hpMul;
+  if (!kit) return { ...g, atk, maxHp: Math.round(hp), reaction: 0, duree: 0, precis: 0, carapace: 0, downS: IRIS.downS };
+  const t = totals([...kit.worn]);
+  const f = sumStats(kit.worn, kit.cap);
+  const up = irisBoost(kit.levels, IRIS.downS);
+  const s = BONUS_SHARE;
+  return {
+    ...g,
+    atk: (atk + f.atk) * (1 + s * t.atk) * up.atk,
+    maxHp: Math.round((hp + f.hp) * (1 + s * t.hp) * up.hp),
+    rate: (g.rate + f.rate) * (1 + t.rate) * up.rate,
+    crit: Math.min(0.75, g.crit + f.crit + t.crit + up.crit),
+    critMul: g.critMul + t.critMul + up.critMul,
+    regen: g.regen + f.regen + up.regen,
+    regenPct: (g.regenPct ?? 0) + t.regen,
+    reduc: Math.min(0.5, (g.reduc ?? 0) + t.reduc + armorReduction(f.armor, kit.cap)),
+    reaction: t.reaction + up.reaction,
+    duree: t.duree + up.duree,
+    precis: t.precis,
+    carapace: t.carapace,
+    downS: up.down,
+  };
 }
 
 export interface IrisHost extends ReactionHost {
@@ -166,13 +217,20 @@ export interface IrisShot {
 
 export class IrisBrain {
   readonly engine: SauceEngine;
-  stats: HeroStats = irisStats({ maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 1 });
+  stats: IrisStats = irisStats({ maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 1 });
   hp = this.stats.maxHp;
   /** Secondes avant la relève (0 : debout). */
   down = 0;
   chain: SauceId[] = [...DEFAULT_SAUCE_CHAIN];
   rules: IrisRule[] = [];
-  talents: ReadonlySet<IrisTalentId> = new Set();
+  talents: ReadonlyMap<IrisTalentId, number> = new Map();
+  /** Effets des talents décrits en données (game/talent-effects.ts). */
+  readonly tk = new TalentRuntime();
+  /** Statistiques avant les talents : `stats` les comprend. */
+  private base: IrisStats | null = null;
+  /** Dernier jet arrivé (cible des effets de talents). */
+  last: { sauce: SauceId; targetId: number } | null = null;
+  quick = false;
   levelOf: (s: SauceId) => number = () => 1;
   /** Un tir a touché : expérience de maîtrise. */
   onHit: (s: SauceId) => void = () => {};
@@ -188,7 +246,6 @@ export class IrisBrain {
   private at = 0;
   private hand: 'g' | 'd' = 'd';
   private focus: number | null = null;
-  private quick = false;
   private ink = 0;
   private inkImmune = 0;
   private links = 0;
@@ -210,7 +267,10 @@ export class IrisBrain {
     });
   }
 
-  setStats(st: HeroStats): void {
+  setStats(st: IrisStats): void {
+    this.base = st;
+    st = withTalentStats(st, this.tk);
+    this.engine.reactionMul = 1 + st.reaction;
     const gained = st.maxHp - this.stats.maxHp;
     this.stats = st;
     if (gained > 0 && this.down <= 0) this.hp += gained;
@@ -227,7 +287,14 @@ export class IrisBrain {
   }
 
   setTalents(ids: readonly IrisTalentId[]): void {
-    this.talents = this.engine.talents = new Set(ids);
+    this.talents = ranksOf(ids);
+    this.engine.talents = this.talents;
+    this.tk.set(activeTalents(ids));
+    this.engine.tk = this.tk;
+    if (!this.base) return;
+    const ratio = this.hp / this.stats.maxHp;
+    this.setStats(this.base);
+    this.hp = ratio * this.stats.maxHp;
   }
 
   reset(): void {
@@ -238,6 +305,8 @@ export class IrisBrain {
     this.at = 0;
     this.focus = null;
     this.quick = false;
+    this.last = null;
+    this.tk.clear();
     this.haste = 1;
     this.hold = 0;
   }
@@ -257,10 +326,11 @@ export class IrisBrain {
   /** Renvoie vrai si ce coup la met à terre. */
   hurt(dmg: number): boolean {
     if (this.down > 0) return false;
-    this.hp -= Math.max(1, Math.round(dmg * (1 - (this.stats.reduc ?? 0))));
+    this.hp -= Math.max(1, Math.round(dmg * (1 - (this.stats.reduc ?? 0)) * this.tk.buffTaken));
+    if (this.hp > 0) this.tk.fire('hurt');
     if (this.hp > 0) return false;
     this.hp = 0;
-    this.down = IRIS.downS;
+    this.down = this.stats.downS;
     this.ink = this.links = 0;
     return true;
   }
@@ -296,6 +366,7 @@ export class IrisBrain {
 
   private onEvent(ev: SauceEvent): void {
     if (ev.type !== 'reaction') return;
+    this.tk.fire('react');
     if (this.talents.has('retourFlamme') && (ev.reaction === 'huilePimentee' || ev.reaction === 'caramelisation')) this.quick = true;
     if (this.talents.has('tandem')) {
       this.abilities?.hasten(IT.tandem);
@@ -310,6 +381,7 @@ export class IrisBrain {
       this.goutezCd = IT.goutezCd;
       this.host.healGaspard(this.ctx.gaspardRegen * IT.goutezS);
     }
+    if (sauced) this.tk.fire('gsauce');
     return this.engine.gaspardHit(id, hit);
   }
 
@@ -342,6 +414,10 @@ export class IrisBrain {
   /** Avance le temps (effets compris) ; renvoie les tirs à jouer. */
   update(dt: number, ctx: IrisContext): IrisShot[] {
     this.ctx = ctx;
+    this.engine.env.hurtHero = ctx.gaspardHpRatio < 0.5;
+    this.tk.update(dt);
+    if (this.tk.stat('cd')) this.abilities?.hasten(dt * this.tk.stat('cd'));
+    if (ctx.gaspardHpRatio < 0.35 && this.down <= 0) this.tk.fire('lowhp');
     this.engine.update(dt);
     this.goutezCd = Math.max(0, this.goutezCd - dt);
     this.filetCd = Math.max(0, this.filetCd - dt);
@@ -412,7 +488,7 @@ export class IrisBrain {
     this.focus = target.id;
     this.hand = this.hand === 'g' ? 'd' : 'g';
     const tuned = tunedSauce(sauce, this.levelOf(sauce));
-    let dur = (tuned.cadence / this.stats.rate) * this.haste * (1 + IRIS.linkSlow * this.links);
+    let dur = (tuned.cadence / (this.stats.rate * this.tk.buffRate)) * this.haste * (1 + IRIS.linkSlow * this.links);
     if (this.quick) {
       dur *= IT.quickShot;
       this.quick = false;
@@ -439,9 +515,17 @@ export class IrisBrain {
     if (s.miss) return;
     const tuned = tunedSauce(s.sauce, this.levelOf(s.sauce));
     this.onHit(s.sauce);
+    const st = this.stats;
+    const t = this.host.targets().find((x) => x.id === s.targetId);
+    // « Casse-carapace » : le jet entame parfois un cran (l'acide le fait déjà de lui-même).
+    if (st.carapace > 0 && t?.shell && this.rng() < st.carapace) this.host.breakShell(t.id, 1);
+    this.last = { sauce: s.sauce, targetId: s.targetId };
+    this.tk.fire('shot');
     this.engine.shoot(s.targetId, s.sauce, {
       // Variété : même bonus que la chaîne de Gaspard (+5 % par sauce au-delà de la 3e).
-      atk: this.stats.atk * varietyMul(this.chain.length), dmg: tuned.dmg, duration: tuned.duration, potency: tuned.potency,
+      atk: this.stats.atk * varietyMul(this.chain.length),
+      dmg: tuned.dmg * (st.precis > 0 && t && sensitivity(s.sauce, t.ing) > 1 ? 1 + st.precis : 1),
+      duration: tuned.duration * (1 + st.duree), potency: tuned.potency,
       critMul: s.crit ? this.stats.critMul : 1,
     });
   }
@@ -533,7 +617,10 @@ export class IrisAbilities {
     if (id === 'doubleDose') iris.haste = IRIS_TUNING.doubleRate;
     else if (id === 'nappage') {
       if (!list.length || !next) return false;
-      for (const t of list) iris.engine.apply(t.id, next, { atk: iris.stats.atk, potency: tunedSauce(next, iris.levelOf(next)).potency });
+      for (const t of list) {
+        const dose = tunedSauce(next, iris.levelOf(next));
+        iris.engine.apply(t.id, next, { atk: iris.stats.atk, duration: dose.duration * (1 + iris.stats.duree), potency: dose.potency });
+      }
     } else if (id === 'chaine') {
       if (!list.length) return false;
       const detonate = () => void iris.engine.detonate(iris.stats.atk);
@@ -552,6 +639,7 @@ export class IrisAbilities {
     }
     this.cd[id] = a.cooldown;
     this.left[id] = a.duration;
+    iris.tk.fire('ability');
     return true;
   }
 
@@ -685,6 +773,13 @@ export function sauceLoop(chain: readonly SauceId[], xp: SauceMasteryXp = {}, ta
 /** Ce que les talents ajoutent à un tir ou à une réaction, pour le classement. */
 const TALENT_WEIGHT: Partial<Record<IrisTalentId, Partial<Record<SauceId | ReactionId, number>>>> = {
   braise: { piquante: 1.5, huilePimentee: 1.3 },
+  ip_espelette: { piquante: 1.03 },
+  ip_artificiere: { huilePimentee: 1.16, caramelisation: 1.16, effervescence: 1.16, emulsion: 1.16 },
+  ip_eruption: { huilePimentee: 1.4, caramelisation: 1.4 },
+  ia_ph: { acide: 1.03 },
+  ia_concentre: { acide: 1.2 },
+  ia_dosage: { effervescence: 1.05, emulsion: 1.05 },
+  ia_nobel: { effervescence: 1.3, emulsion: 1.3 },
   caramelCroquant: { caramelisation: 1.25 },
   grandFlambage: { huilePimentee: 1.4, caramelisation: 1.4 },
   decapant: { acide: 1.5 },

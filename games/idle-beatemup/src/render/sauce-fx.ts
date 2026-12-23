@@ -836,10 +836,18 @@ export class SauceFx {
       to.y += target.height * 0.12;
       to.z -= target.radius * 0.3;
     };
-    const arc = sauce === 'grasse' ? 0.55 : sauce === 'mousse' ? 0.4 : sauce === 'sucree' ? 0.45 : sauce === 'salee' ? 0.1 : 0.25;
+    // L'acide part en cloche (par-dessus l'épaule de Gaspard), la grasse file au ras du sol.
+    const arc = { piquante: 0.12, acide: 1.35, grasse: -0.4, sucree: 0.45, salee: 0.1, mousse: 0.4 }[sauce];
     const at = (u: number, out: Vector3): Vector3 => {
       Vector3.LerpToRef(start, to, u, out);
       out.y += Math.sin(Math.PI * u) * arc;
+      // La sucrée s'enroule en spirale autour de sa trajectoire.
+      if (sauce === 'sucree') {
+        const r = 0.24 * Math.sin(Math.PI * u);
+        out.y += Math.cos(u * 17) * r;
+        out.z += Math.sin(u * 17) * r;
+      }
+      if (out.y < 0.06) out.y = 0.06;
       return out;
     };
     // Le jet est un chapelet : la tête avance, la queue la suit.

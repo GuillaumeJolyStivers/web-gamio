@@ -1,12 +1,21 @@
 // Équipement de Gaspard : couteau, bandana, tablier. Cinq raretés, bonus en
 // pourcentage (ils restent utiles quelle que soit la puissance des améliorations),
 // noms et descriptions générés, de la voix de Gaspard. Ce qu'il porte se voit sur lui.
+// Iris a ses trois emplacements à elle (pistolets, lunettes, manteau : game/iris-items.ts),
+// mêmes raretés, même sac.
 
 import type { Role } from '../content/types';
 import type { HeroStats } from './combat';
+import {
+  IRIS_DESCS, IRIS_ITEM_COLORS, IRIS_METAL, IRIS_MODELS, IRIS_PROFILES, IRIS_QUAL, IRIS_SLOTS, isIrisSlot, type IrisSlot,
+} from './iris-items';
 
-export type GearSlot = 'couteau' | 'bandana' | 'tablier';
-export type AffixKey = 'atk' | 'hp' | 'crit' | 'critMul' | 'rate' | 'regen' | 'coins' | 'reduc';
+export { IRIS_SLOTS, isIrisSlot, type IrisSlot };
+
+export type GaspardSlot = 'couteau' | 'bandana' | 'tablier';
+export type GearSlot = GaspardSlot | IrisSlot;
+/** Les quatre derniers n'existent que sur les objets d'Iris. */
+export type AffixKey = 'atk' | 'hp' | 'crit' | 'critMul' | 'rate' | 'regen' | 'coins' | 'reduc' | 'reaction' | 'duree' | 'precis' | 'carapace';
 
 export interface Affix {
   k: AffixKey;
@@ -31,8 +40,14 @@ export interface Item {
   bridled?: number;
 }
 
+/** Les emplacements de Gaspard ; ceux d'Iris : `IRIS_SLOTS`. */
 export const SLOTS: GearSlot[] = ['couteau', 'bandana', 'tablier'];
-export const SLOT_LABEL: Record<GearSlot, string> = { couteau: 'Couteau', bandana: 'Bandana', tablier: 'Tablier' };
+export const ALL_SLOTS: GearSlot[] = [...SLOTS, ...IRIS_SLOTS];
+export const SLOT_LABEL: Record<GearSlot, string> = {
+  couteau: 'Couteau', bandana: 'Bandana', tablier: 'Tablier', pistolets: 'Pistolets', lunettes: 'Lunettes', manteau: 'Manteau',
+};
+/** Nombre de modèles d'un emplacement (contrôle des sauvegardes). */
+export const baseCount = (slot: GearSlot): number => (isIrisSlot(slot) ? IRIS_MODELS[slot].length : slot === 'couteau' ? KNIVES.length : 100);
 
 export const RARITY = [
   { name: 'Commun', color: '#c9c3b6', mult: 1, extra: 0 },
@@ -43,6 +58,8 @@ export const RARITY = [
 ];
 
 export const INVENTORY_SIZE = 24;
+/** Sac commun quand Iris est là : ses butins s'y rangent aussi. */
+export const DUO_INVENTORY_SIZE = 40;
 
 // --- Modèles de base ----------------------------------------------------------
 
@@ -75,7 +92,7 @@ const KNIFE_QUAL = ['émoussé', 'bien affûté', 'forgé main', 'damassé', 'du
 const KNIFE_QUAL_F = ['émoussée', 'bien affûtée', 'forgée main', 'damassée', 'du Grand Chef'];
 const CLOTH_QUAL = ['de cantine', 'de brigade', 'de second', 'de chef', 'étoilé'];
 
-const DESCS: Record<GearSlot, string[][]> = {
+const DESCS: Record<GaspardSlot, string[][]> = {
   couteau: [
     ['Il coupe. Parfois. Quand il veut bien.', 'Trouvé au fond d’un tiroir. Le tiroir le regrette pas.'],
     ['Correct. Comme un menu du midi.', 'Il a de la tenue. Plus que la stagiaire.'],
@@ -103,19 +120,26 @@ const DESCS: Record<GearSlot, string[][]> = {
 
 const AFFIX_BASE: Record<AffixKey, number> = {
   atk: 0.08, hp: 0.1, crit: 0.012, critMul: 0.08, rate: 0.025, regen: 0.0012, coins: 0.06, reduc: 0.015,
+  reaction: 0.06, duree: 0.035, precis: 0.05, carapace: 0.05,
 };
-const AFFIX_CAP: Partial<Record<AffixKey, number>> = { crit: 0.12, rate: 0.25, reduc: 0.18, regen: 0.012 };
+const AFFIX_CAP: Partial<Record<AffixKey, number>> = { crit: 0.12, rate: 0.25, reduc: 0.18, regen: 0.012, duree: 0.35, precis: 0.6, carapace: 0.5 };
 
-const PRIMARY: Record<GearSlot, AffixKey> = { couteau: 'atk', bandana: 'crit', tablier: 'hp' };
+const PRIMARY: Record<GearSlot, AffixKey> = { couteau: 'atk', bandana: 'crit', tablier: 'hp', pistolets: 'atk', lunettes: 'crit', manteau: 'hp' };
+/** Bonus qu'un objet de Gaspard ne porte jamais. */
+export const IRIS_ONLY: AffixKey[] = ['reaction', 'duree', 'precis', 'carapace'];
 const SECONDARY: Record<GearSlot, AffixKey[]> = {
   couteau: ['critMul', 'rate', 'crit', 'coins'],
   bandana: ['rate', 'coins', 'critMul', 'atk'],
   tablier: ['regen', 'reduc', 'coins', 'atk'],
+  pistolets: ['reaction', 'precis', 'carapace', 'critMul', 'rate'],
+  lunettes: ['precis', 'reaction', 'duree', 'critMul', 'rate'],
+  manteau: ['duree', 'regen', 'reduc', 'reaction', 'atk'],
 };
 
 export const AFFIX_LABEL: Record<AffixKey, string> = {
   atk: 'Attaque', hp: 'PV', crit: 'Critique', critMul: 'Dégâts critiques', rate: 'Vitesse',
   regen: 'Régénération', coins: 'Pièces', reduc: 'Encaissement',
+  reaction: 'Réactions', duree: 'Durée des sauces', precis: 'Sauce précise', carapace: 'Casse-carapace',
 };
 
 /**
@@ -168,9 +192,15 @@ function pick<T>(list: T[]): T {
 }
 
 /** Tire (ou non) un objet à la mort d'un ennemi. */
-export function rollDrop(role: Role, stage: number, nextId: number, chanceMul = 1): Item | null {
-  if (Math.random() >= DROP_CHANCE[role] * chanceMul) return null;
-  return makeItem(pick(SLOTS), pickRarity(role === 'caid'), stage, nextId);
+/** Iris là : les ennemis lâchent davantage, et cette part des butins est pour elle. */
+export const DUO_DROPS = 1.7;
+export const HER_SHARE = 0.4;
+
+export function rollDrop(role: Role, stage: number, nextId: number, chanceMul = 1, duo = false): Item | null {
+  if (Math.random() >= DROP_CHANCE[role] * chanceMul * (duo ? DUO_DROPS : 1)) return null;
+  // Gaspard garde ainsi à peu près ses butins d'avant ; sans elle, rien ne change.
+  const slots = duo && Math.random() < HER_SHARE ? (IRIS_SLOTS as GearSlot[]) : SLOTS;
+  return makeItem(pick(slots), pickRarity(role === 'caid'), stage, nextId);
 }
 
 export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: number): Item {
@@ -183,7 +213,16 @@ export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: numbe
   let base = 0;
   let name: string;
   let color: string;
-  if (slot === 'couteau') {
+  if (isIrisSlot(slot)) {
+    base = Math.floor(Math.random() * IRIS_MODELS[slot].length);
+    name = `${IRIS_MODELS[slot][base].name} ${IRIS_QUAL[slot][rarity]}`;
+    if (slot === 'pistolets') color = IRIS_METAL[rarity];
+    else {
+      const c = pick(IRIS_ITEM_COLORS);
+      color = c.hex;
+      name = `${IRIS_MODELS[slot][base].name} ${c.name} ${IRIS_QUAL[slot][rarity]}`;
+    }
+  } else if (slot === 'couteau') {
     base = Math.floor(Math.random() * KNIVES.length);
     const k = KNIVES[base];
     // Accord : « Feuille de boucher » est féminin.
@@ -200,7 +239,8 @@ export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: numbe
       name = `${APRONS[base]} ${c.name} ${CLOTH_QUAL[rarity]}`;
     }
   }
-  return { id, slot, base, rarity, ilvl, affixes, color, name, desc: pick(DESCS[slot][rarity]), isNew: true };
+  const desc = pick((isIrisSlot(slot) ? IRIS_DESCS[slot] : DESCS[slot])[rarity]);
+  return { id, slot, base, rarity, ilvl, affixes, color, name, desc, isNew: true };
 }
 
 // --- Bride du niveau d'objet ----------------------------------------------------
@@ -266,6 +306,7 @@ function reference(stage: number): { atk: number; hp: number; regen: number } {
 type Profile = ItemStats & { line: string };
 
 export const PROFILES: Record<GearSlot, Profile[]> = {
+  ...IRIS_PROFILES,
   couteau: [
     { atk: 0.17, rate: 0.01, crit: 0.008, line: 'Bon à tout. Comme moi un lundi.' },
     { atk: 0.2, rate: -0.035, heavy: 0.06, line: 'Lourd et lent. Pour les grands coups.' },
@@ -335,10 +376,14 @@ export interface GearTotals {
   regen: number;
   coins: number;
   reduc: number;
+  reaction: number;
+  duree: number;
+  precis: number;
+  carapace: number;
 }
 
 export function totals(items: (Item | undefined)[]): GearTotals {
-  const t: GearTotals = { atk: 0, hp: 0, crit: 0, critMul: 0, rate: 0, regen: 0, coins: 0, reduc: 0 };
+  const t: GearTotals = { atk: 0, hp: 0, crit: 0, critMul: 0, rate: 0, regen: 0, coins: 0, reduc: 0, reaction: 0, duree: 0, precis: 0, carapace: 0 };
   for (const it of items) if (it) for (const a of it.affixes) t[a.k] += a.v;
   t.reduc = Math.min(0.5, t.reduc);
   return t;
