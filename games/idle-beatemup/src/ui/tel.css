@@ -18,7 +18,7 @@ body.tel {
 }
 body.tel-p { --d-left: 0px; --d-width: 100vw; --d-height: calc(50dvh - var(--nav) - var(--sa-b)); --d-top: 50dvh; }
 body.tel-p.tiroir-plein { --d-top: calc(var(--sa-t) + 8px); --d-height: calc(100dvh - var(--nav) - var(--sa-b) - var(--sa-t) - 8px); }
-body.tel-l { --nav: 78px; --d-top: 0px; --d-height: 100dvh; --d-width: 44vw; --d-left: calc(56vw - var(--nav) - var(--sa-r)); }
+body.tel-l { --nav: 78px; --d-top: 0px; --d-height: 100dvh; --d-width: max(44vw, 312px); --d-left: calc(100vw - var(--d-width) - var(--nav) - var(--sa-r)); }
 body.tel-l.tiroir-plein { --d-left: var(--sa-l); --d-width: calc(100vw - var(--nav) - var(--sa-r) - var(--sa-l)); }
 
 /* --- La coque : barre de navigation --- */
@@ -295,3 +295,5 @@ body.tel.tiroir-plein #fx :is(.combo, .ult) { display: none; }
 body.tel #hud #advanceBtn { display: block; }
 body.tel.tiroir-plein #hud #advanceBtn { display: none; }
 @media (max-height: 600px) { body.tel-p.tiroir #fx .bubble { display: none; } }
+/* Paysage étroit, tiroir ouvert : le bloc des héros s'arrête au bord du tiroir. */
+body.tel-l.tiroir #hud { --bl-w: min(292px, calc(var(--d-left) - var(--sa-l) - 16px)); }
