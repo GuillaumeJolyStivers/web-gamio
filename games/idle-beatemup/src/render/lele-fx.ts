@@ -230,22 +230,22 @@ export class LeleFx {
     const clair = '#e8c08a';
     const fonce = '#8a5a30';
     // Manche, un peu noueux.
-    s.cyl(0.72, 0.085, 0.095, 8, { color: fonce, top: bois, pos: [0, -0.13, 0], smooth: true });
-    s.cyl(0.74, 0.075, 0.085, 8, { color: bois, pos: [0, 0.6, 0], smooth: true });
-    for (const [y, d] of [[-0.48, 0.12], [0.3, 0.11], [0.66, 0.1]] as const) s.cyl(0.05, d, d, 8, { color: fonce, pos: [0, y, 0] });
+    s.cyl(0.72, 0.115, 0.125, 8, { color: fonce, top: bois, pos: [0, -0.13, 0], smooth: true });
+    s.cyl(0.74, 0.1, 0.115, 8, { color: bois, top: clair, pos: [0, 0.6, 0], smooth: true });
+    for (const [y, d] of [[-0.48, 0.16], [0.3, 0.145], [0.66, 0.135]] as const) s.cyl(0.055, d, d, 8, { color: fonce, pos: [0, y, 0] });
     // Poignée ficelée de toile.
-    for (let i = 0; i < 4; i++) s.cyl(0.045, 0.115, 0.115, 8, { color: i % 2 ? '#e6d8b8' : '#d8432f', pos: [0, -0.02 - i * 0.05, 0] });
-    // Couronne : un nœud, puis cinq branches coudées qui remontent aux pointes.
-    s.ball(0.17, { scale: [1, 0.88, 1], color: fonce, top: bois, pos: [0, TETE - 0.05, 0] });
+    for (let i = 0; i < 4; i++) s.cyl(0.045, 0.15, 0.15, 8, { color: i % 2 ? '#e6d8b8' : '#d8432f', pos: [0, -0.02 - i * 0.05, 0] });
+    // Couronne : un nœud, puis cinq grosses branches coudées qui remontent aux pointes.
+    s.ball(0.24, { scale: [1, 0.85, 1], color: fonce, top: bois, pos: [0, TETE - 0.05, 0] });
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.3;
       const co = Math.cos(a);
       const si = Math.sin(a);
-      s.cyl(0.28, 0.06, 0.085, 6, { color: bois, pos: [co * 0.13, TETE - 0.01, -si * 0.13], rot: [0, a, -1.42], smooth: true });
-      s.cyl(0.14, 0.035, 0.065, 6, { color: clair, pos: [co * 0.265, TETE + 0.06, -si * 0.265], rot: [0, a, -0.45], smooth: true });
-      s.ball(0.06, { color: clair, pos: [co * 0.3, TETE + 0.125, -si * 0.3] });
+      s.cyl(0.4, 0.085, 0.12, 6, { color: bois, pos: [co * 0.19, TETE - 0.01, -si * 0.19], rot: [0, a, -1.42], smooth: true });
+      s.cyl(0.2, 0.06, 0.095, 6, { color: clair, pos: [co * 0.385, TETE + 0.09, -si * 0.385], rot: [0, a, -0.45], smooth: true });
+      s.ball(0.095, { color: '#fff0c8', pos: [co * 0.43, TETE + 0.18, -si * 0.43] });
     }
-    s.cyl(0.12, 0.02, 0.07, 6, { color: clair, pos: [0, TETE + 0.08, 0] });
+    s.cyl(0.16, 0.03, 0.1, 6, { color: clair, pos: [0, TETE + 0.1, 0] });
     const m = s.mesh('lele-bois', this.scene, this.solid);
     m.isPickable = false;
     m.alwaysSelectAsActiveMesh = true;

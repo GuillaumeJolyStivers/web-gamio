@@ -16,10 +16,10 @@ import { seg as fin } from '../render/matiere';
 
 /** Cordon et tube allégés : le boss est grand, pas lourd (8 000 triangles au plus). */
 function cordon(s: Shape, pts: V3[], r: number, teinte: Teinte, lustre = 0.3, long = 12, _tour = 4, ferme = false): void {
-  cordonPlein(s, pts, r, teinte, lustre, Math.ceil(long * 0.45), 4, ferme);
+  cordonPlein(s, pts, r, teinte, lustre, Math.ceil(long * 0.38), 4, ferme);
 }
 function tube(...[s, pts, rayon, long, tour, teinte, o]: Parameters<typeof tubePlein>): void {
-  tubePlein(s, pts, rayon, Math.ceil(long * 0.55), Math.min(tour, 4), teinte, o);
+  tubePlein(s, pts, rayon, Math.ceil(long * 0.45), Math.min(tour, 4), teinte, o);
 }
 
 const OR = '#e2ac38';
@@ -54,7 +54,7 @@ function coque(a: number, y: number, e = 0): V3 {
 }
 
 /** Bande de la coque entre deux hauteurs, avec une teinte. */
-function bande(s: Shape, ys: number[], e: number, teinte: (p: V3, a: number) => RGB, lustre: number, seg = 22): void {
+function bande(s: Shape, ys: number[], e: number, teinte: (p: V3, a: number) => RGB, lustre: number, seg = 19): void {
   const n = fin(seg, 14);
   nappe(s, n, ys.length, (i, j) => coque((i / n) * Math.PI * 2, ys[j], e), (p, i) => teinte(p, (i / n) * Math.PI * 2),
     { boucle: true, lustre, dedans: (p) => [0, p[1], 0] });
@@ -89,31 +89,31 @@ const CANON_A = 0.3;
 function corps(s: Shape): void {
   // Terre cuite : flammée, plus sombre en bas, coulures de cuisson.
   bande(s, [-0.24, -0.08, 0.2, 0.55, 0.95, 1.44], 0, (p, a) => {
-    const base = melange(rgb('#5c2416'), rgb('#c2643a'), lisse(-0.2, 1.3, p[1]));
+    const base = melange(rgb('#7a3018'), rgb('#e0824c'), lisse(-0.2, 1.1, p[1]));
     const flamme = melange(base, rgb('#4a1a10'), lisse(0.55, 0.85, grain(p, 2.2)) * 0.6);
     const reflet = Math.max(0, Math.cos(a - 1.0) - 0.9) * 6 * lisse(0.1, 0.9, p[1]);
     return melange(fois(flamme, 0.94 + grain(p, 7, 3) * 0.14), rgb('#f09a6a'), reflet);
-  }, 0.2);
+  }, 0.1);
   // Quille.
   tube(s, [coque(0, 1.5, 0.05), coque(0, 0.6, 0.03), coque(0, 0.0, 0.02), [0, -0.27, 0], coque(Math.PI, 0.0, 0.02), coque(Math.PI, 1.3, 0.03)],
     () => [0.08, 0.08], 16, 5, rgb('#3c2416'), { lustre: 0.3, plat: [0, 0, 1] });
   // Bordé de bois sur le haut : planches veinées et clouées.
-  bande(s, [0.98, 1.1, 1.11, 1.24, 1.25, 1.4], 0.035, (p, a) => {
-    const rang = p[1] < 1.105 ? 0 : p[1] < 1.245 ? 1 : 2;
+  bande(s, [1.12, 1.21, 1.22, 1.31, 1.32, 1.42], 0.035, (p, a) => {
+    const rang = p[1] < 1.215 ? 0 : p[1] < 1.315 ? 1 : 2;
     const joint = Math.abs(Math.sin(a * 5 + rang * 1.7)) < 0.09 ? 0.6 : 1;
     return fois(melange(rgb(BOIS), rgb('#a87a4a'), grain([p[0] * 0.4, p[1] * 3, p[2] * 0.4], 4, rang * 7)), (rang === 1 ? 1.12 : 0.92) * joint);
-  }, 0.25, 24);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.1;
-    miette(s, coque(a, 1.175, 0.06), 0.032, '#c8a858', 0.7);
+  }, 0.25, 20);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.1;
+    miette(s, coque(a, 1.265, 0.06), 0.032, '#c8a858', 0.7);
   }
-  liston(s, 0.97, 0.042, '#3c2416', 0.3, 0.035);
+  liston(s, 1.11, 0.042, '#3c2416', 0.3, 0.035);
   // Lèvre du canari : bourrelet de terre vernissée, liston d'or.
   liston(s, 1.5, 0.11, TERRE, 0.6, -0.01);
   liston(s, 1.58, 0.034, OR, 0.82, 0.05);
   // Intérieur et court-bouillon.
   bande(s, [NIVEAU - 0.05, 1.56], -0.13, () => rgb('#2c100a'), 0.3, 18);
-  const n = fin(20, 12);
+  const n = fin(17, 12);
   nappe(s, n, 4, (i, j) => {
     const p = coque((i / n) * Math.PI * 2, 1.45, -0.14);
     const k = [1, 0.72, 0.4, 0.02][j];
@@ -121,7 +121,7 @@ function corps(s: Shape): void {
   }, (p) => melange(melange(rgb('#b0341c'), rgb('#e87a2a'), lisse(0.3, 0.7, grain(p, 2.6))), rgb('#f8c060'), lisse(0.66, 0.82, grain(p, 5, 9))),
   { boucle: true, lustre: 0.85, dedans: (p) => [p[0], p[1] - 1, p[2]] });
   // Le bouquet garni et les rondelles de citron vert qui flottent.
-  for (const [x, z, r] of [[0.95, 0.35, 0.24], [0.75, -0.55, 0.2], [-0.35, 0.72, 0.22], [0.35, 0.78, 0.17]]) {
+  for (const [x, z, r] of [[0.95, 0.35, 0.26], [0.75, -0.55, 0.22], [-0.35, 0.74, 0.24]]) {
     const y = NIVEAU + 0.1;
     const m = 9;
     nappe(s, m, 3, (i, j) => {
@@ -135,25 +135,24 @@ function corps(s: Shape): void {
     miette(s, [Math.cos(a) * r * 1.2, NIVEAU + 0.08, Math.sin(a) * r * 0.85], 0.07, i % 3 === 0 ? ROUGE : '#4f9a2e', 0.4, [1.4, 0.4, 0.6]);
   }
   // Écume le long de la lèvre.
-  for (let i = 0; i < 9; i++) {
-    const p = coque((i / 9) * Math.PI * 2 + 0.2, 1.45, -0.2);
+  for (let i = 0; i < 6; i++) {
+    const p = coque((i / 6) * Math.PI * 2 + 0.2, 1.45, -0.2);
     miette(s, [p[0], NIVEAU + 0.08, p[2]], 0.085, '#f8dcb0', 0.5, [1.2, 0.6, 1.2]);
   }
   // Coulées qui débordent.
-  for (const [a, h] of [[0.75, 0.55], [1.55, 0.34], [2.3, 0.5]]) {
+  for (const [a, h] of [[0.75, 0.55], [2.3, 0.5]]) {
     tube(s, [coque(a, 1.53, -0.05), coque(a, 1.62, 0.1), coque(a, 1.42, 0.12), coque(a + 0.02, 1.5 - h, 0.06)],
       (t) => [0.045 + lisse(0.7, 1, t) * 0.035, 0.035], 10, 6, rgb('#d85a22'), { lustre: 0.88 });
   }
   // Anses de terre aux deux bouts (celle de poupe, et l'écubier de proue).
   tube(s, [coque(Math.PI - 0.45, 0.8, 0), coque(Math.PI, 0.95, 0.42), coque(Math.PI + 0.45, 0.8, 0)], () => [0.1, 0.1], 10, 7, rgb('#8a3a20'), { lustre: 0.5 });
   // Frise de vagues peintes (engobe clair), comme sur la carte du restaurant.
-  for (const [a0, a1] of [[0.62, 2.55], [3.6, 5.6]]) {
+  for (const [a0, a1] of [[0.62, 2.55]]) {
     const pts = Array.from({ length: 9 }, (_, i) => coque(a0 + ((a1 - a0) * i) / 12, 0.34 + (i % 2 ? 0.14 : 0), 0.028));
     cordon(s, pts, 0.034, rgb('#f0dcb0'), 0.5, 40, 4);
   }
   // Hublots.
-  hublot(s, 1.72, 0.66, 0.2);
-  hublot(s, 2.3, 0.66, 0.18);
+  hublot(s, 1.9, 0.66, 0.22);
   // La cale : niche sombre et or, que le sabord ferme au repos.
   const m = 10;
   const fond = coque(SABORD, 0.62, 0.012);
@@ -170,7 +169,7 @@ function corps(s: Shape): void {
   nappe(s, m, 2, (i, j) => (j ? c : surCoque(CANON_A, 0.62, 0.24, 0.012, i, m)), rgb('#140804'), { boucle: true, dedans: () => [0, 0.62, 0] });
   cordon(s, Array.from({ length: 10 }, (_, i) => surCoque(CANON_A, 0.62, 0.27, 0.035, i)), 0.042, rgb(OR), 0.8, 18, 5, true);
   // Ancre peinte à la poupe côté caméra, et guirlande de cordage.
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 3; k++) {
     const a = 0.45 + k * 0.66;
     cordon(s, [coque(a, 0.95, 0.05), coque(a + 0.33, 0.8, 0.09), coque(a + 0.66, 0.95, 0.05)], 0.03, rgb('#d8b884'), 0.1, 10, 4);
     miette(s, coque(a, 0.95, 0.07), 0.06, '#c8a870', 0.2);
@@ -209,7 +208,7 @@ function avant(y: number, z: number): number {
 }
 
 function vivaneau(s: Shape): void {
-  profil(s, POISSON.map(([y, cx, x, z]) => ({ y, cx, x, z })), peau, { seg: 30, lustre: 0.6 });
+  profil(s, POISSON.map(([y, cx, x, z]) => ({ y, cx, x, z })), peau, { seg: 24, lustre: 0.6 });
   // Nageoire dorsale en crête, qui descend dans le dos.
   const rayons: [number, number, number, number][] = [[2.0, -0.45, -1.05, 2.3], [2.35, -0.48, -1.15, 2.85], [2.7, -0.45, -1.02, 3.35], [3.02, -0.38, -0.7, 3.72]];
   for (const [y, x, bx, by] of rayons) {
@@ -228,14 +227,14 @@ function vivaneau(s: Shape): void {
   face(s, { x: 1.0, y: 2.66, spread: 0.27, size: 2.55, brow: 'colere', mouth: 'dents', iris: '#e8a018', lid: '#d8432f', skinDark: '#4a0a06', surf: (y, z) => avant(y, z) + 0.012 });
   // Mâchoire en avant : lèvre épaisse et crocs qui remontent.
   cordon(s, [[avant(2.2, 0.36), 2.22, -0.36], [avant(2.02, 0.2) + 0.08, 2.0, -0.2], [avant(1.97, 0) + 0.13, 1.95, 0], [avant(2.02, 0.2) + 0.08, 2.0, 0.2], [avant(2.2, 0.36), 2.22, 0.36]], 0.085, rgb('#f07058'), 0.65, 16, 7);
-  for (const z of [-0.24, -0.09, 0.09, 0.24]) {
+  for (const z of [-0.2, 0.2, 0]) {
     const x = avant(2.04, z) + 0.1;
     tube(s, [[x, 2.02, z], [x + 0.05, 2.11, z * 1.02], [x + 0.03, 2.2, z]], (t) => [0.042 * (1 - t) + 0.004, 0.034 * (1 - t) + 0.004], 3, 5, rgb('#fdf4e0'), { lustre: 0.7 });
   }
   // Barbillons d'officier.
   for (const c of [-1, 1]) cordon(s, [[avant(2.3, 0.3) + 0.02, 2.34, 0.28 * c], [avant(2.3, 0.3) + 0.14, 2.26, 0.52 * c], [avant(2.2, 0.3) + 0.04, 2.0, 0.72 * c], [avant(2.1, 0.3) + 0.06, 1.92, 0.84 * c]], 0.028, rgb('#8a1c18'), 0.4, 12, 4);
   // Col montant, écharpe et médailles.
-  const col = fin(13, 9);
+  const col = fin(11, 9);
   nappe(s, col, 3, (i, j) => {
     const a = 0.75 + ((Math.PI * 2 - 1.5) * i) / (col - 1);
     const y = 1.55 + j * 0.17;
@@ -248,7 +247,7 @@ function vivaneau(s: Shape): void {
   }
   // Épaulettes à franges, à la racine des bras.
   for (const c of [-1, 1]) {
-    profil(s, [{ y: 2.2, x: 0.34, z: 0.26, cz: 0.78 * c }, { y: 2.32, x: 0.29, z: 0.23, cz: 0.79 * c }, { y: 2.4, x: 0.12, z: 0.1, cz: 0.79 * c }], rgb(OR), { seg: 10, lustre: 0.82 });
+    profil(s, [{ y: 2.2, x: 0.34, z: 0.26, cz: 0.78 * c }, { y: 2.32, x: 0.29, z: 0.23, cz: 0.79 * c }, { y: 2.4, x: 0.12, z: 0.1, cz: 0.79 * c }], rgb(OR), { seg: 9, lustre: 0.82 });
     for (let k = 0; k < 5; k++) {
       const a = (-0.2 + k * 0.34) * Math.PI * c + (c < 0 ? Math.PI : 0) - (c < 0 ? -0.2 : 0.2);
       const x = Math.cos(a) * 0.32, z = 0.78 * c + Math.sin(a) * 0.25;
@@ -299,22 +298,22 @@ function mat(s: Shape): void {
   // Canne à sucre : entre-nœuds et bagues.
   for (let k = 0; k < 6; k++) {
     const y = 1.1 + k * 0.52;
-    tige(s, [MAT_X - k * 0.012, y, 0], [MAT_X - (k + 1) * 0.012, y + 0.5, 0], 0.11 - k * 0.006, 0.104 - k * 0.006, melange(rgb('#8aa832'), rgb('#d8c860'), k / 7), 0.45, 9);
-    tige(s, [MAT_X - (k + 1) * 0.012, y + 0.47, 0], [MAT_X - (k + 1) * 0.012, y + 0.54, 0], 0.125 - k * 0.006, 0.122 - k * 0.006, rgb('#5c5a1c'), 0.4, 9);
+    tige(s, [MAT_X - k * 0.012, y, 0], [MAT_X - (k + 1) * 0.012, y + 0.5, 0], 0.11 - k * 0.006, 0.104 - k * 0.006, melange(rgb('#8aa832'), rgb('#d8c860'), k / 7), 0.45, 6);
+    tige(s, [MAT_X - (k + 1) * 0.012, y + 0.47, 0], [MAT_X - (k + 1) * 0.012, y + 0.54, 0], 0.125 - k * 0.006, 0.122 - k * 0.006, rgb('#5c5a1c'), 0.4, 6);
   }
 }
 
 /** La vergue et la feuille de bananier : modelées autour de la vergue (pivot). */
 function voile(s: Shape): void {
   // Vergue de bambou.
-  tige(s, [0, 0, -1.62], [0, 0, 1.62], 0.06, 0.06, rgb('#a8883a'), 0.45, 8);
-  for (const z of [-1.55, -0.5, 0.5, 1.55]) tige(s, [0, 0, z - 0.04], [0, 0, z + 0.04], 0.082, 0.082, rgb('#5c4a1c'), 0.3, 8);
+  tige(s, [0, 0, -1.62], [0, 0, 1.62], 0.06, 0.06, rgb('#a8883a'), 0.45, 6);
+  for (const z of [-1.55, -0.5, 0.5, 1.55]) tige(s, [0, 0, z - 0.04], [0, 0, z + 0.04], 0.082, 0.082, rgb('#5c4a1c'), 0.3, 6);
   // La feuille : large, nervurée, déchirée comme une vraie.
-  const n = 17;
+  const n = 12;
   nappe(s, n, 7, (i, j) => {
     const u = (i / (n - 1)) * 2 - 1;
     const v = j / 6;
-    const fente = i % 4 === 2 ? 0.55 : 1;
+    const fente = i % 3 === 1 ? 0.6 : 1;
     const long = (1.28 - 0.5 * u * u) * fente * (j > 3 ? 1 : 1);
     return [-0.04 - Math.sin(Math.PI * Math.min(1, v * 1.05)) * 0.34 * (1 - u * u * 0.6) - 0.02 * (i % 2), -v * long, u * 1.55 * (1 - 0.12 * v)];
   }, (p, i, j) => {
@@ -327,7 +326,7 @@ function voile(s: Shape): void {
 /** Flamme au sommet du mât : un torchon à la croix de couverts. */
 function pavillon(s: Shape): void {
   tige(s, [0, -0.1, 0], [0, 0.82, 0], 0.035, 0.025, rgb('#6a4a24'), 0.3, 6);
-  nappe(s, 9, 5, (i, j) => [Math.sin(i * 1.1) * 0.07 * (i / 8), 0.78 - (j / 4) * (0.54 - i * 0.022), (i / 8) * 0.92],
+  nappe(s, 7, 4, (i, j) => [Math.sin(i * 1.4) * 0.07 * (i / 6), 0.78 - (j / 3) * (0.54 - i * 0.028), (i / 6) * 0.92],
     (_p, i, j) => fois(rgb('#2a2430'), 0.9 + 0.25 * Math.sin(i * 1.1) + j * 0.02), { double: true, dedans: (p) => [p[0] - 1, p[1], p[2]] });
   for (const x of [0.085, -0.085]) {
     cordon(s, [[x, 0.68, 0.14], [x, 0.38, 0.55]], 0.028, rgb('#f4ecdc'), 0.5, 4, 4);
@@ -361,7 +360,7 @@ function magot(s: Shape): void {
   };
   bourse(0.02, 0.0, 0.2, '#c8a46a');
   bourse(0.42, -0.14, 0.15, '#b08850');
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 8; i++) {
     const a = i * 2.39996, r = 0.16 + (i % 4) * 0.12;
     miette(s, [0.14 + Math.cos(a) * r * 1.4, 0.035 + (i % 3) * 0.018, Math.sin(a) * r], 0.075, i % 3 === 0 ? '#ffe680' : '#eeb428', 0.88, [1, 0.3, 1]);
   }
@@ -413,7 +412,7 @@ function etincelle(s: Shape): void {
 function bouffee(s: Shape): void {
   for (const [x, y, z, r] of [[0, 0, 0, 0.15], [0.12, 0.11, 0.04, 0.1]]) {
     profil(s, [{ y: y - r, x: r * 0.3, z: r * 0.3, cx: x, cz: z }, { y: y - r * 0.6, x: r * 0.82, z: r * 0.82, cx: x, cz: z }, { y, x: r, z: r, cx: x, cz: z }, { y: y + r * 0.66, x: r * 0.76, z: r * 0.76, cx: x, cz: z }, { y: y + r, x: r * 0.2, z: r * 0.2, cx: x, cz: z }],
-      (p) => fois(rgb('#f4ecdc'), 0.9 + (p[1] - y) * 0.6), { seg: 8, lustre: 0.1 });
+      (p) => fois(rgb('#f4ecdc'), 0.9 + (p[1] - y) * 0.6), { seg: 6, lustre: 0.1 });
   }
 }
 
@@ -513,10 +512,10 @@ function loucheAncre(s: Shape, side: 1 | -1): void {
   const metal = (p: V3): RGB => fois(rgb('#b8c4cc'), 0.86 + grain(p, 7) * 0.3);
   // Manche : il dépasse au-dessus du poing et descend vers l'ancre.
   tige(s, [0.12, 0.44, 0], [0.34, -0.42, 0], 0.052, 0.064, rgb('#6a3a18'), 0.45, 8);
-  cordon(s, Array.from({ length: 8 }, (_, i): V3 => [0.1 + Math.cos(i * 0.785) * 0.1, 0.52 + Math.sin(i * 0.785) * 0.1, 0]), 0.032, rgb(OR), 0.82, 12, 5, true);
+  cordon(s, Array.from({ length: 6 }, (_, i): V3 => [0.1 + Math.cos(i * 1.047) * 0.1, 0.52 + Math.sin(i * 1.047) * 0.1, 0]), 0.032, rgb(OR), 0.82, 10, 5, true);
   // Bol de louche, au cœur de l'ancre.
   profil(s, [{ y: -0.82, x: 0.06, z: 0.06, cx: 0.44 }, { y: -0.76, x: 0.2, z: 0.2, cx: 0.44 }, { y: -0.6, x: 0.26, z: 0.26, cx: 0.44 }, { y: -0.48, x: 0.27, z: 0.27, cx: 0.44 }],
-    metal, { seg: 12, lustre: 0.88, ouvertHaut: true });
+    metal, { seg: 10, lustre: 0.88, ouvertHaut: true });
   nappe(s, 10, 2, (i, j) => (j ? [0.44, -0.53, 0] : [0.44 + Math.cos((i / 10) * Math.PI * 2) * 0.26, -0.49, Math.sin((i / 10) * Math.PI * 2) * 0.26]), rgb('#d8682a'), { boucle: true, lustre: 0.85, dedans: () => [0.44, -2, 0] });
   // Les bras et les pattes de l'ancre.
   tube(s, [[0.36, -0.42, 0], [0.5, -0.9, 0], [0.54, -1.02, 0]], () => [0.06, 0.06], 4, 8, metal, { lustre: 0.85 });

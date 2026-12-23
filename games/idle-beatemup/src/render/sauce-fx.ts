@@ -1377,6 +1377,13 @@ export class SauceFx {
           }
         }
       });
+      // Les crocs restent un moment au-dessus de lui : le Mordant est passé par là.
+      this.timer(4, (u, time) => {
+        if (!this.stats.has(t)) return;
+        const c = this.center(t);
+        const y = t.height * 1.1 + 0.05 * Math.abs(Math.sin(time * 7));
+        for (let i = -1; i <= 1; i++) this.frame.push(['drop', c.x + i * 0.15, y, c.z - t.radius, 0.08 * (1 - u * u * u), 0.17 * (1 - u * u * u), 0.06, i ? T.chien.c : T.chien.l, 1, null]);
+      }, undefined, 0.55);
       this.after(0.16, () => {
         const c = this.center(t);
         for (let i = 0; i < this.q(16); i++) this.herbe(c.x, c.y, z);

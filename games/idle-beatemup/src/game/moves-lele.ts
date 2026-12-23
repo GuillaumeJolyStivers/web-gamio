@@ -34,52 +34,52 @@ export type LeleDef = Omit<MoveDef, 'id' | 'hits' | 'dash' | 'tags' | 'base'> &
 // prend des coups du lélé ET du sabre ; une chaîne tout lélé reste proche du mélange.
 export const LELE_DEFS: Record<LeleMove, LeleDef> = {
   tourLele: {
-    name: 'Tour de lélé', base: 'brunoise', dmg: 0.6, hits: 5, reach: 2.3, width: 0.9, targets: 1,
+    name: 'Tour de lélé', base: 'brunoise', dmg: 0.87, hits: 5, reach: 2.3, width: 0.9, targets: 1,
     nick: { perHit: 0.04, max: 0.2, duration: 4 }, tags: ['lele', 'rapide'],
     desc: 'Entre les paumes. Ça monte. C’est la seule chose qui monte dans ma carrière.',
   },
   chiquetaille: {
-    name: 'Chiquetaille', base: 'brunoise', dmg: 0.55, hits: 4, reach: 2.5, width: 1.1, targets: 3,
+    name: 'Chiquetaille', base: 'brunoise', dmg: 0.8, hits: 4, reach: 2.5, width: 1.1, targets: 3,
     nick: { perHit: 0.1, max: 0.1, duration: 4 }, tags: ['lele', 'rapide'],
     desc: 'On effiloche. La morue n’avait rien demandé.',
   },
   lacherCuillere: {
-    name: 'Lâcher à la cuillère', base: 'pommeau', dmg: 2.3, reach: 2.5, width: 1.0, targets: 2, stun: 0.8, dash: 0.5,
+    name: 'Lâcher à la cuillère', base: 'pommeau', dmg: 3.35, reach: 2.5, width: 1.0, targets: 2, stun: 0.8, dash: 0.5,
     tags: ['lele', 'lourd', 'projection'],
     desc: 'Une boule de pâte, de haut, dans l’huile. Reculez.',
   },
   blaff: {
-    name: 'Blaff !', base: 'taille', dmg: 3.5, reach: 2.4, width: 0.9, targets: 1, vsStunned: 0.5,
+    name: 'Blaff !', base: 'taille', dmg: 5.1, reach: 2.4, width: 0.9, targets: 1, vsStunned: 0.5,
     tags: ['lele', 'lourd'],
     desc: 'Le poisson dans le bouillon, d’un coup. Le bruit est dans le nom.',
   },
   roussir: {
-    name: 'Roussir', base: 'eclair', dmg: 1.4, reach: 3.4, width: 0.9, targets: 99, burn: 0.4, burnS: 3,
+    name: 'Roussir', base: 'eclair', dmg: 2.0, reach: 3.4, width: 0.9, targets: 99, burn: 0.5, burnS: 3,
     tags: ['lele', 'feu', 'balayage'],
     desc: 'On frotte le fond. Les épices parlent. Elles jurent, surtout.',
   },
   coupPilon: {
-    name: 'Coup de pilon', base: 'pied', dmg: 1.7, reach: 2.1, width: 1.6, targets: 4, stun: 1.1,
+    name: 'Coup de pilon', base: 'pied', dmg: 2.45, reach: 2.1, width: 1.6, targets: 4, stun: 1.1,
     tags: ['lele', 'corps', 'balayage'],
     desc: 'Piment et ail, pilés. Mes pieds étaient trop près.',
   },
   ouvrirCoco: {
-    name: 'Ouvrir la coco', base: 'brunoise', dmg: 0.9, hits: 3, reach: 2.3, width: 0.9, targets: 1, lastCrit: true, vsBig: 0.5,
+    name: 'Ouvrir la coco', base: 'brunoise', dmg: 1.3, hits: 3, reach: 2.3, width: 0.9, targets: 1, lastCrit: true, vsBig: 0.5,
     tags: ['lele', 'lourd', 'corps'],
     desc: 'Trois coups secs sur la ligne. Le troisième, c’est le bon. Toujours.',
   },
   roulerDombre: {
-    name: 'Rouler le dombré', base: 'epaule', dmg: 1.9, reach: 3.2, width: 1.1, targets: 99, dash: 2.6,
+    name: 'Rouler le dombré', base: 'epaule', dmg: 2.75, reach: 3.2, width: 1.1, targets: 99, dash: 2.6,
     tags: ['lele', 'charge'],
     desc: 'On roule la pâte. Là, la pâte, c’est moi.',
   },
   leleMoulinet: {
-    name: 'Lélé en moulinet', base: 'service', dmg: 0.6, hits: 4, reach: 2.4, width: 2.0, targets: 99,
+    name: 'Lélé en moulinet', base: 'service', dmg: 0.87, hits: 4, reach: 2.4, width: 2.0, targets: 99,
     tags: ['lele', 'balayage', 'rapide'],
     desc: 'Je fouette tout ce qui dépasse. Y compris la conversation.',
   },
   grandeMarmite: {
-    name: 'La grande marmite', base: 'service', dmg: 1.5, hits: 4, reach: 4.5, width: 3, targets: 99, ultimate: true,
+    name: 'La grande marmite', base: 'service', dmg: 2.15, hits: 4, reach: 4.5, width: 3, targets: 99, ultimate: true,
     grogne: 1, tags: ['lele', 'lourd', 'balayage'],
     desc: 'Court-bouillon pour tout le monde. Personne n’a le droit de sortir.',
   },

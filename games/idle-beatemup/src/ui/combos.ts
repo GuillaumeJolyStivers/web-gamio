@@ -44,7 +44,9 @@ type View = 'chain' | 'kitchen';
 const needText = (needs: Partial<Record<IngType, number>>) =>
   ING_TYPES.filter((t) => needs[t]).map((t) => `${needs[t]} ${ING_NAME[t]}`).join(' + ');
 
-const tagText = (m: AttackMove) => MOVES[m].tags.join(' · ');
+/** L'identifiant d'étiquette n'a pas d'accents ; l'affichage, si. */
+const tagName = (t: MoveTag) => (t === 'lele' ? 'lélé' : t);
+const tagText = (m: AttackMove) => MOVES[m].tags.map(tagName).join(' · ');
 
 export class ComboEditor {
   private selected: number | null = null;
@@ -158,7 +160,7 @@ export class ComboEditor {
       }
       out.push(
         `<li><button type="button" class="slot${sel}" data-slot="${i}" data-drag="slot" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
-          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span>${moveIcon(m)}<b>${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}${MOVES[m].ultimate ? ` · <em class="ult-note">ultime : prêt tous les ${ULT_GAP} autres coups</em>` : ''}</span></button></li>`,
+          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${moveIcon(m)}${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}${MOVES[m].ultimate ? ` · <em class="ult-note">ultime : prêt tous les ${ULT_GAP} autres coups</em>` : ''}</span></button></li>`,
       );
       const next = st.chain[(i + 1) % st.chain.length];
       const syn = next === m ? null : synergyFor(m, next);
@@ -219,7 +221,7 @@ export class ComboEditor {
     const chip = (t: MoveTag | null, label: string) =>
       `<button type="button" class="fchip${this.filter === t ? ' active' : ''}" data-filter="${t ?? ''}" data-key="f-${t ?? 'all'}" aria-pressed="${this.filter === t}">${label}</button>`;
     const out = [`<p class="cp-title">Coups connus <small>${st.moves.length} / ${ALL_MOVES.length}</small></p>`];
-    out.push(`<div class="filters">${chip(null, 'Tous')}${tags.map((t) => chip(t, t)).join('')}</div><div class="moves">`);
+    out.push(`<div class="filters">${chip(null, 'Tous')}${tags.map((t) => chip(t, tagName(t))).join('')}</div><div class="moves">`);
     // Coup précédent l'emplacement choisi : on signale les coups qui s'y enchaînent bien.
     const i = this.selected;
     const prev = i === null || !st.chain.length ? null : st.chain[(Math.min(i, st.chain.length) - 1 + st.chain.length) % st.chain.length];
@@ -234,7 +236,7 @@ export class ComboEditor {
       out.push(
         `<div class="mcard${at >= 0 ? ' used' : ''}">` +
           `<button type="button" class="move-card" data-move="${m}" data-drag="move" data-key="move-${m}" title="${mv.desc}">` +
-          `<span class="grip" aria-hidden="true">⠿</span>${moveIcon(m)}<b>${mv.name}${at >= 0 ? ` <em class="inchain">en place ${at + 1}</em>` : ''}</b>` +
+          `<span class="grip" aria-hidden="true">⠿</span><b>${moveIcon(m)}${mv.name}${at >= 0 ? ` <em class="inchain">en place ${at + 1}</em>` : ''}</b>` +
           `<span class="tags">${tagText(m)}</span>${syn ? `<span class="msyn">✦ ${syn.name} ×${syn.mult}</span>` : ''}<span class="mdesc">« ${mv.desc} »</span></button>` +
           `<div class="mast"><span>Maîtrise <b>${lv}</b></span><span class="xpbar"><i data-xp="${m}"></i></span>` +
           (lv < MAX_LEVEL

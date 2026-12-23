@@ -600,28 +600,34 @@ export interface SauceRecommendation {
   gain: number;
 }
 
-/** Table précalculée (millièmes d'apport au duo), ajustée sur le banc d'équilibrage de toutes les boucles. */
-const ALONE = [107, 121, 70, 71, 45, 52];
+/** Table précalculée (millièmes d'apport au duo), ajustée sur le banc d'équilibrage des boucles à neuf sauces. */
+const ALONE = [123, 134, 87, 80, 71, 66, 106, 17, 30];
 /** Valeur d'une paire : la seconde tirée juste après la première, puis à deux tirs d'écart. */
 const NEXT: number[][] = [
-  [0, -17, 39, 49, 20, 17], // piquante
-  [-7, 0, 49, 19, 31, 29], // acide
-  [53, -1, 0, 0, 13, 5], // grasse
-  [83, -6, -3, 0, 4, -6], // sucree
-  [-4, 29, 3, 10, 0, 7], // salee
-  [-18, 116, -17, -6, -22, 0], // mousse
+  [0, -22, -4, 33, -4, 6, -10, 10, -2], // piquante
+  [-28, 0, 32, 2, -3, 23, -10, 5, -15], // acide
+  [-2, -21, 0, -3, -2, -7, 45, -5, 0], // grasse
+  [83, -19, -13, 0, -5, -9, -6, -17, -10], // sucree
+  [-20, 12, -9, -4, 0, -14, -4, 2, 40], // salee
+  [-26, 110, -20, -16, -16, 0, -14, -6, -9], // mousse
+  [-23, -19, 19, 6, 9, 3, 0, 8, 1], // chien
+  [36, -11, -3, -17, 1, -4, 2, 0, -3], // cocoGivree
+  [-15, -24, 2, 3, 23, 6, 3, 4, 0], // boucanee
 ];
 const SKIP: number[][] = [
-  [0, 5, 31, 37, 17, 16], // piquante
-  [17, 0, 35, 15, 28, 27], // acide
-  [42, 7, 0, 10, 3, 8], // grasse
-  [55, 5, 8, 0, 4, -1], // sucree
-  [-1, 40, 0, 5, 0, 1], // salee
-  [-6, 64, -3, 4, -7, 0], // mousse
+  [0, -10, 3, 17, -7, 2, -3, 4, -1], // piquante
+  [-15, 0, 15, -2, 3, 12, -3, 5, -11], // acide
+  [7, -9, 0, -5, -2, -4, 24, -9, 0], // grasse
+  [57, -21, -3, 0, -5, -7, -5, -6, -8], // sucree
+  [-14, 24, -12, -1, 0, -8, -7, -8, 28], // salee
+  [-19, 74, -10, -10, -14, 0, -7, -4, -9], // mousse
+  [-19, -15, 10, 3, 8, 2, 0, 13, 3], // chien
+  [24, -18, -4, -2, 0, -1, 3, 0, -1], // cocoGivree
+  [-18, -21, 5, 4, 19, 6, 1, 6, 0], // boucanee
 ];
-const LENGTH: Record<number, number> = { 3: 74, 4: 53, 5: 21, 6: -12 };
-/** Les 40 boucles de trois sauces, mesurées une à une (indices des sauces). */
-const TRIOS: Record<string, number> = { '012': 443, '021': 418, '013': 471, '031': 430, '014': 339, '041': 376, '015': 381, '051': 514, '023': 582, '032': 596, '024': 389, '042': 421, '025': 367, '052': 393, '034': 454, '043': 500, '035': 421, '053': 440, '045': 231, '054': 245, '123': 404, '132': 406, '124': 480, '142': 458, '125': 545, '152': 511, '134': 383, '143': 360, '135': 429, '153': 412, '145': 631, '154': 479, '234': 287, '243': 306, '235': 260, '253': 267, '245': 254, '254': 267, '345': 255, '354': 286 };
+const LENGTH: Record<number, number> = { 3: 126, 4: 100, 5: 60, 6: 22, 7: -16, 8: -40, 9: -73 };
+/** Les 168 boucles de trois sauces, mesurées une à une (indices des sauces). */
+const TRIOS: Record<string, number> = { '012': 444, '013': 477, '014': 336, '015': 382, '016': 334, '017': 349, '018': 259, '021': 416, '023': 576, '024': 385, '025': 365, '026': 453, '027': 425, '028': 396, '031': 427, '032': 585, '034': 455, '035': 429, '036': 522, '037': 517, '038': 446, '041': 370, '042': 413, '043': 495, '045': 227, '046': 356, '047': 363, '048': 354, '051': 518, '052': 392, '053': 441, '054': 232, '056': 331, '057': 322, '058': 252, '061': 351, '062': 462, '063': 566, '064': 354, '065': 313, '067': 422, '068': 373, '071': 344, '072': 388, '073': 508, '074': 354, '075': 327, '076': 412, '078': 348, '081': 263, '082': 422, '083': 482, '084': 298, '085': 206, '086': 379, '087': 357, '123': 404, '124': 473, '125': 543, '126': 522, '127': 385, '128': 426, '132': 405, '134': 387, '135': 437, '136': 377, '137': 270, '138': 264, '142': 461, '143': 349, '145': 617, '146': 459, '147': 356, '148': 372, '152': 494, '153': 410, '154': 474, '156': 500, '157': 402, '158': 391, '162': 492, '163': 364, '164': 479, '165': 525, '167': 346, '168': 372, '172': 358, '173': 249, '174': 371, '175': 450, '176': 347, '178': 258, '182': 367, '183': 247, '184': 365, '185': 462, '186': 361, '187': 269, '234': 289, '235': 256, '236': 445, '237': 280, '238': 293, '243': 313, '245': 249, '246': 445, '247': 260, '248': 378, '253': 264, '254': 266, '256': 440, '257': 232, '258': 262, '263': 446, '264': 478, '265': 460, '267': 437, '268': 455, '273': 254, '274': 259, '275': 235, '276': 415, '278': 253, '283': 305, '284': 295, '285': 257, '286': 425, '287': 263, '345': 246, '346': 370, '347': 286, '348': 342, '354': 281, '356': 386, '357': 238, '358': 266, '364': 365, '365': 336, '367': 368, '368': 362, '374': 281, '375': 254, '376': 377, '378': 260, '384': 306, '385': 237, '386': 364, '387': 270, '456': 377, '457': 240, '458': 351, '465': 370, '467': 365, '468': 444, '475': 233, '476': 375, '478': 328, '485': 342, '486': 432, '487': 325, '567': 318, '568': 349, '576': 308, '578': 225, '586': 349, '587': 223, '678': 358, '687': 364 };
 
 export interface SauceLoop {
   /** Durée mesurée (s), tirs par sauce, réactions [pleines, à demi]. */
@@ -725,9 +731,13 @@ function sauceScore(chain: readonly SauceId[], xp: SauceMasteryXp, talents: read
   return v;
 }
 
+/** Au-delà, la recherche ne passe plus toutes les boucles en revue. */
+const EXHAUSTIVE = 3000;
+const BEAM = 120;
+
 /**
  * La meilleure chaîne avec les sauces connues : elle remplit tous les emplacements
- * (chaque sauce de plus rapporte), et toutes les boucles de cette longueur sont essayées.
+ * (chaque sauce de plus rapporte) ; jusqu'à six sauces, toutes les boucles sont essayées.
  */
 export function recommendSauces(
   known: readonly SauceId[], slots: number, xp: SauceMasteryXp, current: readonly SauceId[], talents: readonly IrisTalentId[] = [],
@@ -737,19 +747,51 @@ export function recommendSauces(
   const before = sauceScore(base, xp, talents);
   let chain = base;
   let best = base.length === size ? before : -Infinity;
-  const walk = (c: SauceId[]): void => {
-    if (c.length === size) {
-      const v = sauceScore(c, xp, talents);
-      if (v > best * 1.005 || best === -Infinity) {
-        best = v;
-        chain = c;
-      }
-      return;
+  const offer = (c: SauceId[]): void => {
+    const v = sauceScore(c, xp, talents);
+    if (v > best * 1.005 || best === -Infinity) {
+      best = v;
+      chain = c;
     }
-    // Une boucle qui tourne reste la même : la première sauce est la première des connues.
-    for (const s of known) if (!c.includes(s) && known.indexOf(s) > known.indexOf(c[0])) walk([...c, s]);
   };
-  for (const s of known) walk([s]);
+  // Une boucle qui tourne reste la même : la première sauce est la première de ses connues.
+  let count = 1;
+  for (let i = 0; i < size; i++) count *= (known.length - i) / (i + 1);
+  for (let i = 2; i < size; i++) count *= i;
+  if (count <= EXHAUSTIVE) {
+    const walk = (c: SauceId[]): void => {
+      if (c.length === size) return offer(c);
+      for (const s of known) if (!c.includes(s) && known.indexOf(s) > known.indexOf(c[0])) walk([...c, s]);
+    };
+    for (const s of known) walk([s]);
+  } else {
+    // Sept à neuf sauces : des dizaines de milliers de boucles. On n'en construit que les
+    // plus prometteuses (table seule), puis on retouche la meilleure.
+    const weigh = (c: SauceId[]) => sauceScore(c, xp, []);
+    let beam = known.map((s) => [s]);
+    for (let len = 2; len <= size; len++) {
+      beam = beam
+        .flatMap((c) => known.filter((s) => !c.includes(s)).map((s) => [...c, s]))
+        .map((c) => ({ c, v: weigh(c) }))
+        .sort((a, b) => b.v - a.v)
+        .slice(0, BEAM)
+        .map((x) => x.c);
+    }
+    for (const c of beam.slice(0, talents.length ? 40 : BEAM)) offer(c);
+    // Retouches : échanger deux places, ou faire entrer une sauce restée sur l'étagère.
+    for (let pass = 0; pass < 4 && chain.length === size; pass++) {
+      const from = chain;
+      for (let i = 0; i < size; i++) {
+        for (let j = i + 1; j < size; j++) {
+          const c = [...from];
+          [c[i], c[j]] = [c[j], c[i]];
+          offer(c);
+        }
+        for (const s of known) if (!from.includes(s)) offer(from.map((x, k) => (k === i ? s : x)));
+      }
+      if (chain === from) break;
+    }
+  }
   const loop = sauceLoop(chain, xp, talents);
   const perLoop = (i: 0 | 1) => Object.values(loop.pairs).reduce((a, p) => a + p![i], 0) / 6;
   return {

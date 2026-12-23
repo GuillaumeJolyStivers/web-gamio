@@ -28,5 +28,5 @@ const ICONES: Record<LeleMove, string> = {
 
 export const moveIcon = (id: string): string =>
   isLele(id)
-    ? `<svg class="mv-ico" viewBox="0 0 40 40" width="28" height="28" style="vertical-align:middle;margin-right:4px;flex:none;border-radius:7px;background:#1f5a5a" aria-hidden="true" focusable="false">${ICONES[id]}</svg>`
+    ? `<svg class="mv-ico" viewBox="0 0 40 40" width="22" height="22" style="vertical-align:middle;margin-right:4px;flex:none;border-radius:7px;background:#1f5a5a" aria-hidden="true" focusable="false">${ICONES[id]}</svg>`
     : '';
