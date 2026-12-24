@@ -68,7 +68,7 @@ export const NOE_REGLAGES = {
   /** Plafond de ses bonus acquis sur son attaque calée (équipement, améliorations, talents). */
   bonusCap: 1.2,
   /** Distance à laquelle un ennemi qui tombe l'éclabousse. */
-  splashR: 1.8,
+  splashR: 2.2,
   /** Appuis dépensés pour éviter un coup lourd. */
   heavyCost: 2,
   /** Part de ses PV que lui prend la marée. */
@@ -1228,7 +1228,9 @@ export class NoeAlly implements Ally {
   private splinters(id: number): void {
     const f = this.world.foes().find((x) => x.id === id);
     if (!f || !this.standing || Math.hypot(f.x - this.x, f.z - this.z) > NOE_REGLAGES.splashR) return;
-    this.world.after(0.12, () => this.hurt(0, undefined, { from: 'contact' }));
+    // Les gros éclatent plus fort : un coup lourd.
+    const heavy = f.def.role === 'caid';
+    this.world.after(0.12, () => this.hurt(0, undefined, { from: 'contact', heavy }));
   }
 
   foeDies(id: number): void {
