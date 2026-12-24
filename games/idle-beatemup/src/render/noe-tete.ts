@@ -6,7 +6,7 @@
 import type { V3 } from './lowpoly';
 import { type RGB, type Surface, cloche, colonne, fois, lisse, melange, nappe, pastille, puissance, rgb, ruban, table, tube } from './hero-forme';
 import type { Patron } from './noe-squelette';
-import { PEAU, POIL } from './noe-matiere';
+import { type NoeLook, PEAU, POIL } from './noe-matiere';
 
 const RAD = Math.PI / 180;
 export const SOMMET = 0.494;
@@ -233,7 +233,7 @@ function meche(s: Patron, pts: V3[], large: number, c: RGB, o: { epais?: number;
   }, s.n(o.seg ?? 4, 3), o.tour ?? 4, c, { plat: o.plat ?? [-pts[0][2], 0, pts[0][0] + 1e-3], lustre: 0.45 });
 }
 
-function cheveux(s: Patron): void {
+function cheveux(s: Patron, look: NoeLook): void {
   const poil = rgb(POIL);
   const reflet = rgb('#4c3a5c');
   s.sur('head');
@@ -265,6 +265,7 @@ function cheveux(s: Patron): void {
   // Pattes.
   for (const c of [-1, 1]) meche(s, [pt(70 * c, 0.36, 0.012), pt(73 * c, 0.3, 0.012), pt(70 * c, 0.235, 0.008)], 0.018, poil);
 
+  if (look.coiffure === 'queue') return queue(s);
   // Le chignon : une boule torsadée, haute, un peu en arrière (grossie d'un bloc).
   const depuis = s.morceaux.length;
   const [cx, cy, cz] = CHIGNON;
@@ -311,12 +312,50 @@ function cheveux(s: Patron): void {
   tube(s, [[0.066, 0.302, -0.196], [0.067, 0.286, -0.196]], (t) => [0.0085 + 0.004 * t, 0.0085 + 0.004 * t], 1, 5, rouge, { plat: [1, 0, 0] });
 }
 
-export function tete(s: Patron): void {
+/** La Grande Queue : haute, nouée de ficelle, qui retombe loin derrière la nuque. */
+function queue(s: Patron): void {
+  const poil = rgb(POIL);
+  const reflet = rgb('#4c3a5c');
+  s.sur('head');
+  const chemin: V3[] = [[-0.08, 0.485, 0], [-0.19, 0.555, 0], [-0.285, 0.49, 0], [-0.3, 0.36, 0], [-0.265, 0.23, 0], [-0.29, 0.13, 0]];
+  tube(s, chemin, (t) => {
+    const r = table([[0, 0.05, 0.05], [0.2, 0.085, 0.075], [0.55, 0.078, 0.062], [0.82, 0.055, 0.042], [1, 0.006, 0.006]], t);
+    return [r[0], r[1]];
+  }, s.n(12, 8), s.n(9, 7), (p) => melange(poil, reflet, Math.max(0, Math.sin(p[2] * 150 + p[1] * 25)) ** 2 * 0.6), { plat: [0, 0, 1], lustre: 0.45 });
+  for (const c of [-1, 1]) {
+    meche(s, [[-0.2, 0.53, 0.045 * c], [-0.33, 0.45, 0.085 * c], [-0.34, 0.31, 0.075 * c]], 0.028, c < 0 ? poil : reflet, { seg: 4, tour: 4, plat: [0, 0, 1] });
+  }
+  const blanc = rgb('#fbf5ea');
+  const rouge = rgb('#e03a2c');
+  for (const [k, c] of [blanc, rouge, blanc].entries()) {
+    const n = s.n(10, 8);
+    tube(s, Array.from({ length: n }, (_, i): V3 => {
+      const a = (i / n) * Math.PI * 2;
+      return [-0.125 - k * 0.016 + Math.cos(a) * 0.038, 0.515 + k * 0.01 - Math.cos(a) * 0.048, Math.sin(a) * 0.066];
+    }), () => [0.01, 0.01], n, 4, c, { ferme: true, plat: [1, 0, 0], lustre: 0.25 });
+  }
+}
+
+/** Calot de cuisine plié, posé en avant sur le crâne. */
+function calot(s: Patron, couleur: string): void {
+  const c = rgb(couleur);
+  s.sur('head');
+  const chemin: V3[] = [[0.18, 0.448, 0], [0.15, 0.51, 0], [0.085, 0.545, 0], [0.01, 0.538, 0], [-0.035, 0.5, 0]];
+  tube(s, chemin, (t) => {
+    const k = Math.sin(Math.PI * (0.12 + t * 0.76));
+    return [0.055 + 0.095 * k, 0.022 + 0.032 * k];
+  }, s.n(9, 6), s.n(10, 8), (p) => fois(c, 0.82 + 1.2 * Math.max(0, p[1] - 0.48)), { plat: [0, 0, 1], lustre: 0.2 });
+  // Le passepoil jaune du pli.
+  tube(s, [[0.192, 0.455, 0], [0.16, 0.534, 0], [0.088, 0.596, 0], [0.008, 0.588, 0], [-0.042, 0.53, 0]], () => [0.014, 0.008], s.n(9, 6), 4, rgb('#f2c12e'), { plat: [0, 0, 1], lustre: 0.3 });
+}
+
+export function tete(s: Patron, look: NoeLook): void {
   peauTete(s);
   nezEtOreilles(s);
   yeux(s);
   sourcils(s);
   bouches(s);
   pansement(s);
-  cheveux(s);
+  cheveux(s, look);
+  if (look.calot) calot(s, look.calot);
 }

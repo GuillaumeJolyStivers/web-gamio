@@ -60,7 +60,7 @@ export const gestes: Record<string, NoeActionDef> = {
   // plus haut, en reculant. La main gauche tient le manche de l'os, tendue devant.
   manchonner: geste({
     dur: 0.85, exact: true, prend: 'desosseur', finit: 'eminceur', sortie: 0.89,
-    fx: { timbre: [3900, 230], gerbe: { forme: 'ruban', n: 2, couleurs: ['#f6e3cf', '#e79a8a'], elan: [-1.6, 1.5, -0.3] } },
+    fx: { timbre: [3900, 230], gerbe: { forme: 'ruban', n: 2, couleurs: ['#f6e3cf', '#e9c9a0'], elan: [-1.6, 1.5, -0.3] } },
   }, (e) => {
     e.lame(0.04, 'L', null);
     e.cle(0.11, { hy: 0.66, sourcils: -0.8, headP: -0.2, twist: 0.1, ...tenir(0.75, [0.72, 0.16, -0.22, 0.75, -0.6, 0], [0.62, 0.55, 0.12, 0.6, 0.8, 0]) });
@@ -89,7 +89,7 @@ export const gestes: Record<string, NoeActionDef> = {
   denerver: geste({
     dur: 0.9, exact: true, prend: 'desosseur', finit: 'eminceur', sortie: 0.89,
     fx: {
-      timbre: [4800, 270], gerbe: { forme: 'miette', n: 2, couleurs: ['#f7e9da', '#e79a8a'] },
+      timbre: [4800, 270], gerbe: { forme: 'miette', n: 2, couleurs: ['#f7e9da', '#e9c9a0'] },
       liens: [
         { de: 0.12, a: 0.73, p0: 'cible', p1: 'mainL', couleurs: ['#fff6e6', '#f0d9c4'], epaisseur: 0.022, segments: 12 },
         { de: 0.74, a: 0.9, p0: 'piedL', p1: 'mainL', couleurs: ['#fff6e6', '#f0d9c4'], epaisseur: 0.02, fleche: -0.25, segments: 14 },

@@ -29,7 +29,7 @@ import { Patron, Squelette, peau, type Os, OS } from './noe-squelette';
 import { type NoeLook, NOE_LOOK, materiauNoe } from './noe-matiere';
 import { SOMMET, tete } from './noe-tete';
 import { torse } from './noe-torse';
-import { ETUIS, harnais } from './noe-harnais';
+import { ETUIS, ROULEAU, harnais } from './noe-harnais';
 import { CUISSE, L1, L2, PIED_H, TIBIA, bras, index, jambe } from './noe-membres';
 import { PORTEE, couteau, type Lame } from './noe-lames';
 import { Ecrit, GARDE, REPOS, lire, type NoeActionDef, type NoeK, type Echange, type Famille, type Pistes } from './noe-poses';
@@ -65,7 +65,7 @@ const TRAJET = 0.13;
 /** Sculpte tout le personnage ; chaque couteau est dans son propre repère (prise à l'origine). */
 export function tailler(look: NoeLook, bas = false): Patron {
   const s = new Patron(bas);
-  tete(s);
+  tete(s, look);
   torse(s, look);
   harnais(s, look);
   for (const cote of [1, -1] as const) {
@@ -79,7 +79,7 @@ export function tailler(look: NoeLook, bas = false): Patron {
   }
   for (const l of LAMES) {
     s.sur(l);
-    couteau(s, l, { o: [0, 0, 0], d: [0, 1, 0], t: [1, 0, 0], rab: l === 'filet' || l === 'pain' ? 0.09 : 0 });
+    couteau(s, l, { o: [0, 0, 0], d: [0, 1, 0], t: [1, 0, 0], rab: l === 'filet' || l === 'pain' ? 0.09 : 0 }, look);
   }
   return s;
 }
@@ -184,6 +184,8 @@ export class Noe {
       const leg = node(`leg${c}`, hips, 0, -0.01, HANCHE * s);
       const knee = node(`knee${c}`, leg, 0, -CUISSE, 0);
       node(`foot${c}`, knee, 0, -TIBIA, 0);
+      // Repère des hanches porté par la cuisse (le tablier y est taillé).
+      node(`robe${c}`, leg, 0, 0.01, -HANCHE * s);
       const sh = node(`sh${c}`, torso, 0, EPAULE[0], EPAULE[1] * s);
       const el = node(`el${c}`, sh, 0, -L1 * LONG_BRAS, 0);
       node(`hand${c}`, el, 0, -L2 * LONG_BRAS, 0);
@@ -627,11 +629,13 @@ export class Noe {
     const volumes: [Vector3, Vector3, number][] = [
       [new Vector3(0, -0.02, 0), new Vector3(0, 0.56, 0), 0.19],
       [local('head', 0, 0.22, 0), local('head', 0, 0.48, 0), 0.22],
-      [local('legL', 0, 0, 0), local('kneeL', 0, 0, 0), 0.11],
-      [local('legR', 0, 0, 0), local('kneeR', 0, 0, 0), 0.11],
+      [local('legL', 0, 0, 0), local('kneeL', 0, 0, 0), this.look.tablier ? 0.15 : 0.11],
+      [local('legR', 0, 0, 0), local('kneeR', 0, 0, 0), this.look.tablier ? 0.15 : 0.11],
       [local('kneeL', 0, 0, 0), local('footL', 0, 0, 0), 0.08],
       [local('kneeR', 0, 0, 0), local('footR', 0, 0, 0), 0.08],
     ];
+
+    if (this.look.rouleau) volumes.push([local('hips', ...ROULEAU.a), local('hips', ...ROULEAU.b), ROULEAU.r + 0.02]);
 
     // Le sol, vu du torse.
     const bas = Vector3.TransformCoordinates(Vector3.TransformCoordinates(Vector3.Zero(), this.root.getWorldMatrix()), inv);
@@ -819,6 +823,10 @@ export class Noe {
       [Vector3.TransformCoordinates(new Vector3(0, -0.04, 0), torse), Vector3.TransformCoordinates(new Vector3(0, 0.6, 0), torse), 0.22],
       [Vector3.TransformCoordinates(new Vector3(0, 0.22, 0), tete), Vector3.TransformCoordinates(new Vector3(0, 0.45, 0), tete), 0.24],
     ];
+    if (this.look.rouleau) {
+      const hanches = rel('hips');
+      volumes.push([Vector3.TransformCoordinates(Vector3.FromArray(ROULEAU.a), hanches), Vector3.TransformCoordinates(Vector3.FromArray(ROULEAU.b), hanches), ROULEAU.r]);
+    }
     const axe = new Vector3(0, long * l.k, 0).applyRotationQuaternion(l.q);
     const force = Math.min(1, poids * 2.5);
     for (let tour = 0; tour < 3; tour++) {

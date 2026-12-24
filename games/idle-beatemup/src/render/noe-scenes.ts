@@ -137,7 +137,7 @@ const releve = (): NoeActionDef => {
   const e = new Ecrit();
   e.cle(0.0, { pitch: 1.52, rootY: 0.17, hy: 0.8, aLx: 0.3, aLy: 0.05, aRx: -0.08, aRy: -0.02, lean: 0 });
   e.cle(0.16, { yeux: 0, sourcils: -0.8, headP: -0.5 });
-  e.cle(0.3, { pitch: 1.75, rootY: 0.34, lean: 0.75, aLx: 0.7, aLy: 0.8, aRx: 0.55, aRy: 0.7, ...bras('r', [0.45, 0.4, -0.3, 0.9, 0.2, 0]), ...bras('l', [0.45, 0.4, 0.3, 0.9, 0.2, 0]) });
+  e.cle(0.3, { pitch: 1.75, rootY: 0.34, lean: 0.6, aLx: 0.6, aLy: 0.55, aRx: 0.55, aRy: 0.7, ...bras('r', [0.45, 0.4, -0.3, 0.9, 0.2, 0]), ...bras('l', [0.45, 0.4, 0.3, 0.9, 0.2, 0]) });
   e.cle(0.48, { pitch: 0.55, rootY: 0.75, hy: 0.86, lean: 0.4, aLx: 0.36, aLy: 0.3, aRx: -0.1, aRy: 0.2, cri: 1 }, 'in');
   e.cle(0.62, { pitch: 0, rootY: 0, hy: 0.6, lean: 0.75, aLx: GARDE.aLx, aLy: 0, aRx: GARDE.aRx, aRy: 0, cri: 0 }, 'in');
   e.cle(0.8, { hy: 0.88, lean: 0.4 }, 'out');

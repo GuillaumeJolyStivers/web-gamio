@@ -18,6 +18,8 @@ export const OS = [
   // Un os par couteau : chacun sort de son étui, vient en main et y retourne.
   'eminceur', 'office', 'bec', 'econome', 'canneleur', 'filet', 'pain', 'desosseur', 'huitres', 'fusil', 'ciseaux',
   'bouche', 'cri', 'paupieres', 'sourcils', 'brin', 'langue',
+  // Le tablier : deux os calés sur les cuisses, mais dans le repère des hanches.
+  'robeL', 'robeR',
 ] as const;
 export type Os = (typeof OS)[number];
 
@@ -33,13 +35,17 @@ interface Morceau {
   nor: number[];
   os: Os;
   motif: Motif | null;
+  /** Pour une étoffe tendue entre plusieurs os : jusqu'à quatre influences par sommet. */
+  poids: Poids | null;
 }
+export type Poids = (p: V3) => [Os, number][];
 
 /** Forme qui retient l'os de chaque morceau ; elle ne reçoit que des morceaux « bruts ». */
 export class Patron extends Shape {
   readonly morceaux: Morceau[] = [];
   os: Os = 'torso';
   motif: Motif | null = null;
+  poids: Poids | null = null;
   /** Mise à l'échelle puis décalage des morceaux suivants (mains reprises). */
   echelle = 1;
   decale: V3 = [0, 0, 0];
@@ -56,7 +62,7 @@ export class Patron extends Shape {
 
   override brut(pos: number[], idx: number[], col: number[], nor: number[]): this {
     if (this.echelle !== 1 || this.decale.some((v) => v)) pos = pos.map((v, i) => v * this.echelle + this.decale[i % 3]);
-    this.morceaux.push({ pos, idx, col, nor, os: this.os, motif: this.motif });
+    this.morceaux.push({ pos, idx, col, nor, os: this.os, motif: this.motif, poids: this.poids });
     return this;
   }
 
@@ -64,6 +70,7 @@ export class Patron extends Shape {
   sur(os: Os, motif: Motif | null = null): this {
     this.os = os;
     this.motif = motif;
+    this.poids = null;
     return this;
   }
 
@@ -89,8 +96,15 @@ export function peau(name: string, scene: Scene, patron: Patron, material: Mater
     col.set(m.col, v * 4);
     for (const i of m.idx) idx.push(v + i);
     for (let i = 0; i < nb; i++) {
-      os[(v + i) * 4] = NUM[m.os];
-      poids[(v + i) * 4] = 1;
+      if (m.poids) {
+        m.poids([m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]]).forEach(([nom, w], k) => {
+          os[(v + i) * 4 + k] = NUM[nom];
+          poids[(v + i) * 4 + k] = w;
+        });
+      } else {
+        os[(v + i) * 4] = NUM[m.os];
+        poids[(v + i) * 4] = 1;
+      }
       if (m.motif) {
         const [a, b] = m.motif([m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]]);
         motif.set([a, b, 1], (v + i) * 3);
