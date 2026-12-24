@@ -54,10 +54,10 @@ export const gestes: Record<string, NoeActionDef> = {
   portefeuille: geste({
     dur: 0.85, exact: true, prend: 'filet', finit: 'pain', sortie: 0.91,
     fx: {
-      timbre: [5100, 310], gerbe: { forme: 'tranche', n: 2, couleurs: ['#f6d9c0', '#eeb7a2'] },
+      timbre: [5100, 310], gerbe: { forme: 'tranche', n: 2, couleurs: ['#f6d9c0', '#f0d2a8'] },
       // Les deux moitiés qui s'ouvrent comme un livre, puis se referment.
       blocs: [-1, 1].map((c): Bloc => ({
-        ancre: 'cible', taille: [0.34, 0.09, 0.3], couleur: c < 0 ? '#f6d9c0' : '#eeb7a2',
+        ancre: 'cible', taille: [0.34, 0.09, 0.3], couleur: c < 0 ? '#f6d9c0' : '#f0d2a8',
         cles: [[0.5, c * 0.02, 0.1, -0.32, c * 1.5], [0.58, c * 0.3, 0.02, -0.32, c * 0.25], [0.64, c * 0.3, 0.02, -0.32, c * 0.25], [0.7, c * 0.04, 0.1, -0.32, c * 1.5]],
       })),
     },
@@ -150,7 +150,7 @@ export const gestes: Record<string, NoeActionDef> = {
   }),
   goujonnettes: geste({
     dur: 0.95, exact: true, prend: 'filet', finit: 'pain', sortie: 0.91,
-    fx: { timbre: [6200, 400], gerbe: { forme: 'laniere', n: 1, couleurs: ['#fbe9d9', '#f3c3ac'], motif: 'file' } },
+    fx: { timbre: [6200, 400], gerbe: { forme: 'laniere', n: 1, couleurs: ['#fbe9d9', '#efd9c2'], motif: 'file' } },
   }, (e) => {
     e.lame(0.04, 'L', null);
     e.cle(0.08, { hy: 0.84, sourcils: -0.4, headP: 0.05, hx: 0.16, index: 0 });

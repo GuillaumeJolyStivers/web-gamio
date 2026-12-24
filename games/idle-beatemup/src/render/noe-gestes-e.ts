@@ -41,8 +41,8 @@ export const gestes: Record<string, NoeActionDef> = {
   debrider: geste({
     dur: 0.85, exact: true, prend: 'eminceur', finit: 'desosseur', sortie: 0.92,
     fx: {
-      timbre: [5900, 520], gerbe: { forme: 'ficelle', n: 2, couleurs: ['#fdf6ea', '#d8412f'] },
-      liens: [{ de: 0.18, a: 0.74, p0: 'cible', p1: 'mainR', couleurs: ['#fdf6ea', '#fdf6ea', '#d8412f'], epaisseur: 0.024, fleche: 0.16, segments: 18 }],
+      timbre: [5900, 520], gerbe: { forme: 'ficelle', n: 2, couleurs: ['#fdf6ea', '#c9a46a'] },
+      liens: [{ de: 0.18, a: 0.74, p0: 'cible', p1: 'mainR', couleurs: ['#fdf6ea', '#fdf6ea', '#c9a46a'], epaisseur: 0.024, fleche: 0.16, segments: 18 }],
     },
   }, (e) => {
     e.cle(0.07, { hy: 0.8, sourcils: -0.5, ...tenir(0.36, [0.4, 0.5, -0.4, 0.95, 0.3, 0], [0.12, 0.1, 0.12, 0, -1, 0]) });
