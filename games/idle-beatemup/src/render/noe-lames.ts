@@ -5,7 +5,10 @@
 import type { V3 } from './lowpoly';
 import { type RGB, fois, nappe, rgb, table, tube } from './hero-forme';
 import type { Patron } from './noe-squelette';
-import { MANCHES } from './noe-matiere';
+import { MANCHES, type NoeLook } from './noe-matiere';
+
+/** Finitions du Vestiaire, pour le couteau en cours de sculpture. */
+let finition = { nacre: false, damas: false };
 
 export type Lame =
   | 'eminceur' | 'office' | 'bec' | 'econome' | 'canneleur' | 'filet' | 'pain' | 'desosseur' | 'huitres' | 'fusil' | 'ciseaux';
@@ -43,6 +46,10 @@ const ACIER = rgb('#cdd6df');
 
 /** [y, tranchant (x), dos (x), demi-épaisseur] du talon à la pointe. */
 function fer(s: Patron, m: ReturnType<typeof repere>, stations: number[][], teinte = ACIER): void {
+  if (finition.damas) {
+    // Des stations en plus pour que les veines du damas aient de quoi onduler.
+    stations = stations.flatMap((st, i) => (i ? [1, 2, 3].map((k) => st.map((v, j) => stations[i - 1][j] + (v - stations[i - 1][j]) * (k / 3))) : [st]));
+  }
   const centres = stations.map(([y, a, b]) => m((a + b) / 2, y, 0));
   nappe(
     s, 4, stations.length,
@@ -51,7 +58,7 @@ function fer(s: Patron, m: ReturnType<typeof repere>, stations: number[][], tein
       return i === 0 ? m(a, y, 0) : i === 2 ? m(b, y, 0) : m(a + (b - a) * 0.6, y, i === 1 ? e : -e);
     },
     // Le fil est plus clair que le dos : la lame accroche la lumière.
-    (_p, i) => fois(teinte, i === 0 ? 1.18 : i === 2 ? 0.66 : 0.95),
+    (_p, i, j) => fois(teinte, (i === 0 ? 1.18 : i === 2 ? 0.66 : 0.95) * (finition.damas && i !== 0 && (j + (i === 2 ? 1 : 0)) % 2 ? 0.55 : 1)),
     {
       boucle: true, lustre: METAL,
       dedans: (p) => {
@@ -68,14 +75,17 @@ function fer(s: Patron, m: ReturnType<typeof repere>, stations: number[][], tein
 }
 
 function manche(s: Patron, m: ReturnType<typeof repere>, hex: string, long: number, gros: number, k: number, rivets = true, rab = 0): void {
-  const c = rgb(hex);
+  const nacre = finition.nacre && hex !== MANCHES.outil;
+  const c = rgb(nacre ? '#f2eee8' : hex);
   const h = long / 2;
   tube(s, [m(-0.004, -h - rab, 0), m(0, -h * 0.4 - rab * 0.6, 0), m(0, h * 0.3, 0), m(0, h, 0)], (t) => {
     const [r] = table([[0, 1.16], [0.14, 1.04], [0.5, 0.9], [0.82, 1.02], [1, 0.96]], t);
     return [gros * r * k, gros * r * 0.72 * k];
-  }, 3, s.n(7, 5), (p, _i, j) => fois(c, 0.92 + 0.1 * ((j + (p[0] > 0 ? 1 : 0)) % 2)), { plat: sousVecteur(m, [1, 0, 0]), lustre: 0.45 });
+  }, 3, s.n(7, 5), (p, _i, j) => (nacre
+    ? rgb(['#f6f1ea', '#e9d6e6', '#d3e6ea'][(j + (p[0] > 0 ? 1 : 0)) % 3])
+    : fois(c, 0.92 + 0.1 * ((j + (p[0] > 0 ? 1 : 0)) % 2))), { plat: sousVecteur(m, [1, 0, 0]), lustre: 0.45 });
   // Virole d'acier.
-  tube(s, [m(0, h - 0.002, 0), m(0, h + 0.022, 0)], () => [gros * 1.12 * k, gros * 0.66 * k], 1, s.n(7, 5), ACIER, { plat: sousVecteur(m, [1, 0, 0]), lustre: METAL });
+  tube(s, [m(0, h - 0.002, 0), m(0, h + 0.022, 0)], () => [gros * 1.12 * k, gros * 0.66 * k], 1, s.n(7, 5), nacre ? rgb(hex) : ACIER, { plat: sousVecteur(m, [1, 0, 0]), lustre: METAL });
   if (rivets && !s.bas && k > 1.05) {
     for (const y of [-h * 0.45, h * 0.4]) {
       tube(s, [m(0, y, -gros * 0.8), m(0, y, gros * 0.8)], () => [0.0065 * k, 0.0065 * k], 1, 3, [0.95, 0.93, 0.88], { plat: sousVecteur(m, [0, 1, 0]), lustre: 0.8 });
@@ -94,7 +104,8 @@ export const PORTEE: Record<Lame, number> = {
   eminceur: 0.5, office: 0.25, bec: 0.19, econome: 0.19, canneleur: 0.18, filet: 0.54, pain: 0.52, desosseur: 0.3, huitres: 0.15, fusil: 0.42, ciseaux: 0.24,
 };
 
-export function couteau(s: Patron, type: Lame, p: Pose3): void {
+export function couteau(s: Patron, type: Lame, p: Pose3, look?: NoeLook): void {
+  finition = { nacre: !!look?.nacre, damas: !!look?.damas };
   const m = repere(p);
   const k = p.k ?? 1;
   const plat = sousVecteur(m, [1, 0, 0]);

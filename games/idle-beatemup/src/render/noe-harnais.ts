@@ -89,6 +89,41 @@ function fourreau(s: Patron, look: NoeLook, p: Pose3, a: number, b: number, larg
   tube(s, [m(0, a - 0.012, 0), m(0, a + 0.03, 0)], () => [large * 1.14, 0.022], 1, s.n(8, 6), fois(c, 0.55), { plat, lustre: 0.35 });
 }
 
+/** Le Paquetage : le rouleau à couteaux dans les reins, sa bandoulière en travers. */
+function rouleau(s: Patron, couleur: string): void {
+  const c = rgb(couleur);
+  s.sur('torso');
+  const face: V3[] = [dos(0.12, 0.6, 0.04), [-0.01, 0.685, 0.155], devant(0.14, 0.58, 0.045), devant(0.06, 0.42, 0.05), devant(-0.05, 0.25, 0.05), devant(-0.13, 0.13, 0.04), [0.01, 0.12, -0.2]];
+  tube(s, face, () => [0.03, 0.01], s.n(20, 14), 4, fois(c, 0.8), { plat: [0, 0, 1], lustre: 0.2 });
+  s.sur('hips');
+  const n = s.n(10, 8);
+  tube(s, [[-0.15, 0.07, -0.31], [-0.19, 0.1, -0.05], [-0.16, 0.15, 0.2]], () => [0.078, 0.078], s.n(5, 4), n, (p) => fois(c, 0.85 + 1.2 * Math.max(-0.1, p[1] - 0.08)), { plat: [0, 1, 0], lustre: 0.15 });
+  // Le bout du rouleau : la toile enroulée, puis deux sangles.
+  tube(s, [[-0.149, 0.069, -0.318], [-0.148, 0.068, -0.332]], () => [0.052, 0.052], 1, n, rgb('#d9c9a2'), { plat: [0, 1, 0] });
+  tube(s, [[-0.148, 0.068, -0.33], [-0.147, 0.067, -0.34]], () => [0.024, 0.024], 1, n, fois(c, 0.6), { plat: [0, 1, 0] });
+  for (const [x, y, z] of [[-0.167, 0.082, -0.2], [-0.18, 0.125, 0.09]]) {
+    tube(s, [[x, y, z - 0.018], [x, y + 0.002, z + 0.018]], () => [0.087, 0.087], 1, n, rgb('#c97a2b'), { plat: [0, 1, 0], lustre: 0.35 });
+  }
+}
+
+/** Le tablier ciré du poissonnier : un pan sur chaque cuisse, qui suit la jambe. */
+function tablier(s: Patron, couleur: string): void {
+  const c = rgb(couleur);
+  const rangs = [[0.02, 0.098, 0.088], [-0.1, 0.112, 0.104], [-0.22, 0.104, 0.098], [-0.36, 0.09, 0.086]];
+  for (const k of [-1, 1]) {
+    s.sur(k < 0 ? 'legR' : 'legL');
+    const nu = s.n(7, 5);
+    nappe(s, nu, rangs.length, (i, j) => {
+      const a = (i / (nu - 1) - 0.5) * 2.7;
+      const [y, x, z] = rangs[j];
+      return [Math.cos(a) * x + 0.012, y, Math.sin(a) * z];
+    }, (p) => fois(c, 0.86 + 0.3 * Math.max(0, p[0] - 0.05) * 4), { double: true, lustre: 0.75, dedans: (p) => [0, p[1], 0] });
+  }
+  s.sur('torso');
+  const tour = s.n(18, 12);
+  tube(s, Array.from({ length: tour }, (_, i) => buste((i / tour) * Math.PI * 2, 0.04, 0.03)), () => [0.04, 0.012], tour, 4, fois(c, 0.82), { ferme: true, plat: [0, 1, 0], lustre: 0.6 });
+}
+
 export function harnais(s: Patron, look: NoeLook): void {
   const c = rgb(look.harnais);
   const cuir = cuirDe(look);
@@ -108,8 +143,14 @@ export function harnais(s: Patron, look: NoeLook): void {
   for (const k of [-1, 1]) {
     const face: V3[] = [devant(k * 0.082, 0.08, 0.03), devant(k * 0.084, 0.2, 0.026), devant(k * 0.094, 0.33, 0.026), devant(k * 0.11, 0.46, 0.024), devant(k * 0.122, 0.56, 0.022), devant(k * 0.122, 0.625, 0.02)];
     const chemin: V3[] = [...face, [-0.008, 0.668, k * 0.135], dos(k * 0.112, 0.61, 0.022), dos(k * 0.07, 0.48, 0.022), dos(-k * 0.03, 0.3, 0.022), dos(-k * 0.09, 0.14, 0.024)];
-    tube(s, chemin, () => [0.028, 0.0095], s.n(18, 12), 4, cuir, { plat: [0, 0, 1], lustre: 0.35 });
-    couture(s, face, 3);
+    if (look.cordage) {
+      // Deux torons qui s'enroulent : clair et foncé, en alternance.
+      const toron = (p: V3) => rgb(Math.sin((p[1] + p[2] * 0.6) * 150) > 0 ? '#e8d6a8' : '#8d7444');
+      tube(s, chemin, () => [0.024, 0.02], s.n(64, 34), s.n(6, 5), toron, { plat: [0, 0, 1], lustre: 0.15 });
+    } else {
+      tube(s, chemin, () => [0.028, 0.0095], s.n(18, 12), 4, cuir, { plat: [0, 0, 1], lustre: 0.35 });
+      couture(s, face, 3);
+    }
     boucle(s, devant(k * 0.119, 0.53, 0.034), 0.022);
   }
   // Sangle de poitrine.
@@ -158,6 +199,8 @@ export function harnais(s: Patron, look: NoeLook): void {
       tube(s, [[0.096, -0.225, 0.056], [0.078, -0.32, 0.056]], (t) => [0.03 - 0.014 * t, 0.015], 2, s.n(8, 6), melange(c, [0, 0, 0], 0.35), { plat: [0, 0, 1], lustre: 0.35 });
     }
   }
+  if (look.rouleau) rouleau(s, look.rouleau);
+  if (look.tablier) tablier(s, look.tablier);
   s.sur('torso');
   ruban(s, devant, [[-0.11, 0.094], [0, 0.103], [0.11, 0.094]], () => 0.006, 0.037, rgb(DORE), { pas: s.n(8, 5) });
 }

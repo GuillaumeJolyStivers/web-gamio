@@ -65,7 +65,7 @@ const TRAJET = 0.13;
 /** Sculpte tout le personnage ; chaque couteau est dans son propre repère (prise à l'origine). */
 export function tailler(look: NoeLook, bas = false): Patron {
   const s = new Patron(bas);
-  tete(s);
+  tete(s, look);
   torse(s, look);
   harnais(s, look);
   for (const cote of [1, -1] as const) {
@@ -79,7 +79,7 @@ export function tailler(look: NoeLook, bas = false): Patron {
   }
   for (const l of LAMES) {
     s.sur(l);
-    couteau(s, l, { o: [0, 0, 0], d: [0, 1, 0], t: [1, 0, 0], rab: l === 'filet' || l === 'pain' ? 0.09 : 0 });
+    couteau(s, l, { o: [0, 0, 0], d: [0, 1, 0], t: [1, 0, 0], rab: l === 'filet' || l === 'pain' ? 0.09 : 0 }, look);
   }
   return s;
 }

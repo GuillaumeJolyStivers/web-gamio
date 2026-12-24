@@ -18,6 +18,19 @@ export interface NoeLook {
   pantalon: string;
   harnais: string;
   semelle: string;
+  coiffure: 'chignon' | 'queue';
+  /** Couleur du calot, ou '' sans calot. */
+  calot: string;
+  /** Couleur du rouleau à couteaux en bandoulière, ou ''. */
+  rouleau: string;
+  /** Couleur du tablier ciré, ou ''. */
+  tablier: string;
+  /** Bretelles en cordage plutôt qu'en cuir. */
+  cordage: boolean;
+  /** Manches en nacre (la virole garde la couleur de la famille). */
+  nacre: boolean;
+  /** Lames damassées. */
+  damas: boolean;
 }
 
 export const NOE_LOOK: NoeLook = {
@@ -27,6 +40,13 @@ export const NOE_LOOK: NoeLook = {
   pantalon: '#e9edf2',
   harnais: '#c97a2b',
   semelle: '#f2b41e',
+  coiffure: 'chignon',
+  calot: '',
+  rouleau: '',
+  tablier: '',
+  cordage: false,
+  nacre: false,
+  damas: false,
 };
 
 /** Manches des couteaux : la couleur dit la famille. */
