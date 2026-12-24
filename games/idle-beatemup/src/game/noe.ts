@@ -40,7 +40,7 @@ export const NOE_REGLAGES = {
    * maîtrises et réactions les multiplient bien au-delà de l'attaque affichée). C'est la
    * part de leurs dégâts par seconde qui fait sa frappe ; jamais sous NOE.atkMul.
    */
-  diapason: 0.26,
+  diapason: 0.18,
   /** Durée (s de combat) sur laquelle cette mesure est lissée. */
   diapasonS: 30,
   /** Bonus sur la ligne arrière : c'est là qu'il fait mal. */
