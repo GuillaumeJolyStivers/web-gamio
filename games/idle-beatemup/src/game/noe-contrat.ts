@@ -56,9 +56,12 @@ export const PARE = {
   /** Coups de Noé par cran. */
   every: 4,
   max: 10,
-  /** Dégâts subis en plus par cran (contre un caïd : `boss`). */
-  per: 0.005,
-  boss: 0.003,
+  /** SON moteur : dégâts de SES coups en plus par cran (contre un caïd : `ownBoss`). */
+  own: 0.025,
+  ownBoss: 0.015,
+  /** Ce que Gaspard et Iris en tirent, par cran. */
+  per: 0.01,
+  boss: 0.006,
   /** Garde des costauds et caïds perdue par cran. */
   guard: 0.03,
   /** Sans coup pendant `idle` secondes, l'ennemi repousse de `decay` crans par seconde. */

@@ -40,7 +40,7 @@ export const NOE_REGLAGES = {
    * maîtrises et réactions les multiplient bien au-delà de l'attaque affichée). C'est la
    * part de leurs dégâts par seconde qui fait sa frappe ; jamais sous NOE.atkMul.
    */
-  diapason: 0.2,
+  diapason: 0.15,
   /** Durée (s de combat) sur laquelle cette mesure est lissée. */
   diapasonS: 30,
   /** Bonus sur la ligne arrière : c'est là qu'il fait mal. */
@@ -62,6 +62,13 @@ export const NOE_REGLAGES = {
   /** Retour près de Gaspard sous cette part de PV sans appui ; il souffle `rest` s. */
   fleeAt: 0.35,
   fleeCd: 8,
+  /** Coup non esquivé : part minimale de ses PV nus (léger, lourd annoncé). */
+  hitLight: 0.42,
+  hitHeavy: 0.7,
+  /** Distance à laquelle un ennemi qui tombe l'éclabousse. */
+  splashR: 1.8,
+  /** Appuis dépensés pour éviter un coup lourd. */
+  heavyCost: 2,
   /** Part de ses PV que lui prend la marée. */
   tide: 0.15,
   rest: 3,
@@ -117,10 +124,11 @@ export class NoeAppuis implements Appuis {
   recharge: number = APPUIS.recharge;
   private acc = 0;
 
-  spend(): boolean {
-    if (this.n <= 0) return false;
-    this.n--;
-    return true;
+  /** Faux s'il n'en a pas assez : le coup porte (les appuis restants sont perdus). */
+  spend(cost = 1): boolean {
+    const ok = this.n >= cost;
+    this.n = Math.max(0, this.n - cost);
+    return ok;
   }
 
   gain(n: number): void {
@@ -224,6 +232,8 @@ export class NoeAlly implements Ally {
   private low = false;
   private atk = 1;
   private atkFloor = 1;
+  /** Ses PV sans équipement ni talent. */
+  private bareHp = 1;
   /** Mesure des dégâts des autres : total et durée lissés, PV vus, part à déduire. */
   private others = 0;
   private othersS = 0;
@@ -404,6 +414,7 @@ export class NoeAlly implements Ally {
     if (this.host.look) this.view?.setLook(this.host.look());
     const ratio = this.hp / this.maxHp;
     this.maxHp = Math.max(1, Math.round((st.maxHp * NOE.hpMul + m.hpAdd) * m.hpMul));
+    this.bareHp = st.maxHp * NOE.hpMul;
     this.hp = Math.round(this.maxHp * ratio);
     this.atkFloor = st.atk * NOE.atkMul;
     this.crit = Math.min(0.75, st.crit + m.crit);
@@ -822,8 +833,16 @@ export class NoeAlly implements Ally {
   private flush(): void {
     const run = this.run;
     if (!run) return;
-    for (const s of run.sums.values()) this.world.smallNumber(s.f, s.n, '#8fc0ff');
+    for (const s of run.sums.values()) this.total(s.f, s.n);
     run.sums.clear();
+  }
+
+  /** Le chiffre d'un geste sur une cible : bien paré (7 crans et plus), il est gros. */
+  private total(f: TeamFoe, n: number): void {
+    const crans = this.pare.crans(f.id);
+    if (crans < 7) return this.world.smallNumber(f, n, '#8fc0ff');
+    const at = new Vector3(f.x + f.def.radius * 0.6, f.view.centerY() + 0.85 * (f.def.scale ?? 1), f.z);
+    this.world.fx.number(at, fmt(n), 'crit', '#bfe4ff');
   }
 
   /** Un impact : à qui, combien, et les effets du geste. `i` : son rang (undefined : saut, riposte). */
@@ -890,6 +909,7 @@ export class NoeAlly implements Ally {
     if (x.bonus?.roles.includes(role)) d *= x.bonus.mul;
     if (x.below && crans < x.below.n) d *= x.below.mul;
     if (x.finisher) d *= 1 + x.finisher.per * crans;
+    d *= this.edge(f.id, boss, crans);
     const crit = run.crit || (!!x.critLast && last) || Math.random() < this.crit + (x.critPlus ?? 0);
     if (crit) {
       d *= this.critMul * (this.vulns.get(f.id)?.mul ?? 1);
@@ -923,7 +943,7 @@ export class NoeAlly implements Ally {
     else run.sums.set(f.id, { f, n: done });
     if (!this.world.foes().includes(f)) {
       // Tombé : son total s'affiche, et les croûtons sautent.
-      this.world.smallNumber(f, run.sums.get(f.id)!.n, '#8fc0ff');
+      this.total(f, run.sums.get(f.id)!.n);
       run.sums.delete(f.id);
       if (this.mods.koAppui) this.appuis.gain(1);
       if (x.splash) {
@@ -933,7 +953,10 @@ export class NoeAlly implements Ally {
       }
       return;
     }
+    const was = this.pare.crans(f.id);
     this.pare.hit(f.id);
+    // La montée se lit sur les gros gabarits : à mi-course, puis au bout.
+    if (big && was < 5 && this.pare.crans(f.id) >= 5) this.world.fx.number(new Vector3(f.x, f.view.centerY() + 1.2, f.z), 'Paré !', 'miss', '#bfe4ff');
     if (this.mods.pare > 0 && Math.random() < this.mods.pare) this.pare.hit(f.id);
     if (crit && x.careCrit) this.pare.add(f.id, 1);
     if (x.pareEvery && i !== undefined && (i + 1) % x.pareEvery === 0) this.pare.add(f.id, 1);
@@ -1072,7 +1095,8 @@ export class NoeAlly implements Ally {
     if (!this.standing) return;
     const v = this.view!;
     const at = new Vector3(this.x, 1.95, this.z);
-    if (this.appuis.spend()) {
+    // Un coup lourd annoncé lui en coûte davantage.
+    if (this.appuis.spend(info?.heavy && this.perfect <= 0 ? NOE_REGLAGES.heavyCost : 1)) {
       this.stats.dodged++;
       this.tk.fire('dodge');
       this.world.fx.number(at, 'Raté !', 'miss', '#8fc0ff');
@@ -1083,7 +1107,8 @@ export class NoeAlly implements Ally {
       return;
     }
     this.stats.taken++;
-    this.wound(dmg);
+    // Sans appui, il ne tient pas : un coup lui prend au moins cette part de ses PV nus.
+    this.wound(Math.max(dmg, this.bareHp * (info?.heavy ? NOE_REGLAGES.hitHeavy : NOE_REGLAGES.hitLight)));
   }
 
   private wound(dmg: number): void {
@@ -1133,6 +1158,17 @@ export class NoeAlly implements Ally {
 
   // --- Ce qu'il change pour l'équipe -----------------------------------------
 
+  /**
+   * Ce que le Paré ajoute à SES coups, en plus de ce que l'équipe en tire déjà (`foeTaken`,
+   * appliqué à tous les coups) : au total `PARE.own` par cran.
+   */
+  private edge(id: number, boss: boolean, crans: number): number {
+    if (!crans) return 1;
+    const cap = 1 + (boss ? PARE.capBoss : PARE.cap);
+    const own = 1 + (boss ? PARE.ownBoss : PARE.own) * this.mods.parePer * crans;
+    return Math.max(1, Math.min(own, cap) / this.foeTaken(id));
+  }
+
   foeTaken(id: number): number {
     const n = this.pare.crans(id);
     if (!n) return 1;
@@ -1175,7 +1211,18 @@ export class NoeAlly implements Ally {
     return m;
   }
 
+  /**
+   * Un légume qui tombe à ses pieds éclate : un appui pour s'écarter, sinon il encaisse.
+   * En rafale (une vague qui s'effondre autour de lui), ses appuis n'y suffisent plus.
+   */
+  private splinters(id: number): void {
+    const f = this.world.foes().find((x) => x.id === id);
+    if (!f || !this.standing || Math.hypot(f.x - this.x, f.z - this.z) > NOE_REGLAGES.splashR) return;
+    this.world.after(0.12, () => this.hurt(0, undefined, { from: 'contact' }));
+  }
+
   foeDies(id: number): void {
+    this.splinters(id);
     this.gone += this.seen.get(id) ?? 0;
     this.seen.delete(id);
     this.told.delete(id);
