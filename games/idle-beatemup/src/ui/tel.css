@@ -105,7 +105,8 @@ body.tel #hud .ticket, body.tel #hud .purse, body.tel.tel-barre #pauseBtn {
   background: var(--d-fond); color: var(--d-encre); box-shadow: 2px 3px 0 rgba(10, 6, 4, 0.45); pointer-events: auto; cursor: pointer;
 }
 body.tel #hud .ticket {
-  left: var(--h-g); right: calc(var(--h-d) + 140px); display: flex; flex-direction: column; justify-content: center; padding: 2px 6px 2px 9px; border-left: 6px solid var(--d-tomate); border-radius: 6px 0 0 6px; overflow: hidden;
+  /* `stretch` : sans lui, un nom de stage long élargit le ticket sous les pièces. */
+  justify-self: stretch; left: var(--h-g); right: calc(var(--h-d) + 140px); display: flex; flex-direction: column; justify-content: center; padding: 2px 6px 2px 9px; border-left: 6px solid var(--d-tomate); border-radius: 6px 0 0 6px; overflow: hidden;
 }
 body.tel #hud #hudZone { display: none; }
 body.tel #hud .ticket b { font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

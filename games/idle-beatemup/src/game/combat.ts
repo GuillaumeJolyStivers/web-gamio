@@ -2407,6 +2407,10 @@ export class Combat {
         return own >= 0 && this.family.mixed ? own : placeOf(this.stage).step - 1;
       },
       portrait: () => this.scene.getEngine().getRenderWidth() < this.scene.getEngine().getRenderHeight(),
+      compact: () => {
+        const c = this.scene.getEngine().getRenderingCanvas();
+        return this.scene.getEngine().getRenderWidth() < this.scene.getEngine().getRenderHeight() || (!!c && c.clientHeight <= 520);
+      },
     };
   }
 

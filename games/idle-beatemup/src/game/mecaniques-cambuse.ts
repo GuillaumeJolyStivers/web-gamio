@@ -102,6 +102,8 @@ export interface CambuseHost {
   kill(e: Enemy): void;
   familyStep(e: Enemy): number;
   portrait(): boolean;
+  /** Petit écran : debout (cadre étroit) ou couché (boutons en bas à gauche). */
+  compact(): boolean;
 }
 
 export class Cambuse {
@@ -411,6 +413,14 @@ export class Cambuse {
       // Sur le flanc : il colle sa cible par-derrière et frappe une fois.
       e.view.root.rotation.y = -0.5;
       e.view.moving = 0;
+      // Il reste à côté de sa cible si elle avance.
+      const who = c.board?.ally;
+      if (who && e.stun <= 0) {
+        const s = this.spot(e, who);
+        const k = Math.min(1, dt * 8);
+        e.x += (s.x - e.x) * k;
+        e.z += (s.z - e.z) * k;
+      }
       if (e.cd <= 0 && !e.view.busy) {
         e.cd = d.cooldown;
         const who = c.board?.ally ?? null;
@@ -473,10 +483,9 @@ export class Cambuse {
     if (b.t < 0) return;
     if (was < 0) {
       b.ally = combat.team.any();
-      const at = b.ally?.position;
-      // Sur le flanc, côté salle : derrière la ligne, mais jamais caché ni hors champ.
-      b.x = at ? (at.x + combat.heroX) / 2 : combat.heroX - 1 - e.def.radius * 0.5;
-      b.z = Math.max(FLOOR_Z_MIN + 0.3, (at ? at.z : combat.heroZ) - 1.15);
+      const spot = this.spot(e, b.ally);
+      b.x = spot.x;
+      b.z = spot.z;
       b.x0 = combat.heroX + (this.h.portrait() ? 3 : 5);
       e.view.root.setEnabled(true);
       e.view.root.rotation.y = -0.5;
@@ -484,10 +493,27 @@ export class Cambuse {
       combat.sfx?.rope();
       combat.floating(new Vector3(b.x0 - 1, 3, b.z), 'À l’abordage !', '#ffe6a0');
     }
+    // L'allié visé marche pendant le vol : la corde le suit.
+    if (b.ally) ({ x: b.x, z: b.z } = this.spot(e, b.ally));
     const u = Math.min(1, b.t / ABORDAGE.time);
     e.x = b.x0 + (b.x - b.x0) * u;
     e.z = b.z;
     if (u >= 1) this.land(e, c);
+  }
+
+  /**
+   * Où il se pose, derrière la ligne. Contre un allié, à CÔTÉ de lui, à sa profondeur : posé
+   * devant, il le cachait. Le bord gauche tient dans le cadre du téléphone debout.
+   */
+  private spot(e: Enemy, ally: Ally | null): { x: number; z: number } {
+    const { combat } = this.h;
+    const r = e.def.radius;
+    if (!ally) return { x: combat.heroX - 1 - r * 0.5, z: Math.max(FLOOR_Z_MIN + 0.3, combat.heroZ - 1.15) };
+    const at = ally.position;
+    // Petit écran : le cadre est étroit, ou les boutons couvrent le bas à gauche. Il se serre
+    // un peu contre sa cible, un pas en retrait.
+    if (this.h.compact()) return { x: Math.max(at.x - r - 0.35, combat.heroX - 2.25), z: Math.min(FLOOR_Z_MAX - r, at.z + 0.6) };
+    return { x: at.x - r - 0.6, z: at.z - 0.1 };
   }
 
   /** Hauteur de l'abordeur en vol. */
