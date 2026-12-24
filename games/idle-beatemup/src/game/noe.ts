@@ -40,7 +40,7 @@ export const NOE_REGLAGES = {
    * maîtrises et réactions les multiplient bien au-delà de l'attaque affichée). C'est la
    * part de leurs dégâts par seconde qui fait sa frappe ; jamais sous NOE.atkMul.
    */
-  diapason: 0.4,
+  diapason: 0.26,
   /** Durée (s de combat) sur laquelle cette mesure est lissée. */
   diapasonS: 30,
   /** Bonus sur la ligne arrière : c'est là qu'il fait mal. */
@@ -66,8 +66,8 @@ export const NOE_REGLAGES = {
   tide: 0.15,
   rest: 3,
   /** PV des ennemis quand il est là : au premier stage, puis ensuite, et par Grande Tournée. */
-  foeHpFirst: 1.1,
-  foeHp: 1.25,
+  foeHpFirst: 1.25,
+  foeHp: 1.4,
   foeHpTour: 1.1,
   /** Vagues où un tireur remplace un sbire. */
   tireurWaves: [6, 9],

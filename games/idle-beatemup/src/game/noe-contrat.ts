@@ -57,8 +57,8 @@ export const PARE = {
   every: 4,
   max: 10,
   /** Dégâts subis en plus par cran (contre un caïd : `boss`). */
-  per: 0.01,
-  boss: 0.006,
+  per: 0.005,
+  boss: 0.003,
   /** Garde des costauds et caïds perdue par cran. */
   guard: 0.03,
   /** Sans coup pendant `idle` secondes, l'ennemi repousse de `decay` crans par seconde. */
