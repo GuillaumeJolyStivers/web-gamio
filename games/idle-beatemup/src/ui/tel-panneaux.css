@@ -403,8 +403,8 @@ body.tel .coin { flex: none; }
 @media (max-height: 640px) and (orientation: portrait) {
   body.tel:not(.tiroir-plein) #shop .views { position: static; }
 }
-/* Paysage étroit : choix du héros et quantité tiennent côte à côte dans l'en-tête. */
-@media (orientation: landscape) and (max-width: 720px) {
+/* Paysage étroit ou 320 px : choix du héros et quantité tiennent côte à côte dans l’en-tête. */
+@media (orientation: landscape) and (max-width: 720px), (max-width: 360px) {
   body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick { left: 6px; }
   body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick button { min-width: 41px; padding: 0 3px; }
   body.tel #shop .tp-qty button { min-width: 38px; padding: 0 2px; font-size: 12px; }

@@ -54,7 +54,9 @@ body.tel .wm .wm-head {
 }
 body.tel .wm .wm-head :is(h2, p, .wm-seek, .wm-close) { display: none; }
 body.tel .wm .wm-restos { display: flex; min-width: 0; height: 48px; overflow-x: auto; scrollbar-width: none; border: 2px solid var(--d-encre); border-radius: 8px; background: var(--d-carte); }
-body.tel .wm .wm-restos button { flex: none; min-width: 64px; padding: 0 10px; border: 0; background: none; color: var(--d-encre); font: inherit; font-size: 14px; font-weight: 900; cursor: pointer; }
+body.tel .wm .wm-restos button { flex: 1 0 auto; min-width: 44px; padding: 0 9px; border: 0; background: none; color: var(--d-encre); font: inherit; font-size: 14px; font-weight: 900; cursor: pointer; }
+/* Trois restaurants à côté des boutons du tiroir : lettres resserrées quand la place manque. */
+@media (max-width: 700px) { body.tel .wm .wm-restos button { padding: 0 4px; font-size: 12px; letter-spacing: -0.02em; } }
 body.tel .wm .wm-restos button + button { border-left: 2px solid var(--d-encre); }
 body.tel .wm .wm-restos button[aria-pressed='true'] { background: var(--d-encre); color: #f4ecdc; }
 body.tel .wm .wm-restos button:focus-visible { outline-offset: -4px; outline-color: #f0c648; }
