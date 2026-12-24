@@ -4,10 +4,16 @@
 
 import type { V3 } from './lowpoly';
 import { type RGB, fois, melange, nappe, pastille, rgb, ruban, tube } from './hero-forme';
-import type { Patron } from './noe-squelette';
+import type { Patron, Poids } from './noe-squelette';
 import type { NoeLook } from './noe-matiere';
 import { type Lame, repere, type Pose3 } from './noe-lames';
 import { buste, devant, dos } from './noe-torse';
+
+/** Demi-écart des hanches (voir noe.ts). */
+const HANCHE = 0.096;
+
+/** Le rouleau du Paquetage, en capsule (repère des hanches) : les lames le contournent. */
+export const ROULEAU = { a: [-0.15, 0.06, -0.325] as V3, b: [-0.165, 0.085, -0.055] as V3, r: 0.082 };
 
 const DORE = '#e8d9a8';
 
@@ -30,7 +36,7 @@ export const ETUIS: Record<Lame, Etui> = {
   canneleur: { os: 'torso', o: [0.168, 0.43, -0.135], d: [0.05, 1, -0.16], t: [0, 0, -1], k: 1.05, main: 1.6 },
   // Ceinture.
   desosseur: { os: 'hips', o: [0.075, 0.075, 0.212], d: [0.02, -1, 0.2], t: [1, 0, 0], k: 0.95, main: 1.55 },
-  huitres: { os: 'hips', o: [0.075, 0.075, -0.205], d: [0.05, -1, -0.16], t: [1, 0, 0], k: 1.15, main: 1.7 },
+  huitres: { os: 'hips', o: [0.075, 0.08, -0.232], d: [0.05, -1, -0.2], t: [1, 0, 0], k: 1.15, main: 1.7 },
   // Cuisses.
   fusil: { os: 'legR', o: [0.04, -0.09, -0.116], d: [-0.06, -1, -0.02], t: [1, 0, 0], k: 1.12, main: 1.25 },
   ciseaux: { os: 'legL', o: [0.104, -0.14, 0.05], d: [-0.05, -1, 0.05], t: [0, 0, 1], k: 1.2, main: 1.6 },
@@ -97,28 +103,44 @@ function rouleau(s: Patron, couleur: string): void {
   tube(s, face, () => [0.03, 0.01], s.n(20, 14), 4, fois(c, 0.8), { plat: [0, 0, 1], lustre: 0.2 });
   s.sur('hips');
   const n = s.n(10, 8);
-  tube(s, [[-0.15, 0.07, -0.31], [-0.19, 0.1, -0.05], [-0.16, 0.15, 0.2]], () => [0.078, 0.078], s.n(5, 4), n, (p) => fois(c, 0.85 + 1.2 * Math.max(-0.1, p[1] - 0.08)), { plat: [0, 1, 0], lustre: 0.15 });
+  // Court, sur la hanche droite : le fourreau de l'éminceur passe à côté.
+  tube(s, [[-0.15, 0.06, -0.31], [-0.175, 0.068, -0.19], [-0.165, 0.085, -0.06]], () => [0.076, 0.076], s.n(4, 3), n, (p) => fois(c, 0.9 + 1.2 * Math.max(-0.1, p[1] - 0.08)), { plat: [0, 1, 0], lustre: 0.15 });
   // Le bout du rouleau : la toile enroulée, puis deux sangles.
-  tube(s, [[-0.149, 0.069, -0.318], [-0.148, 0.068, -0.332]], () => [0.052, 0.052], 1, n, rgb('#d9c9a2'), { plat: [0, 1, 0] });
-  tube(s, [[-0.148, 0.068, -0.33], [-0.147, 0.067, -0.34]], () => [0.024, 0.024], 1, n, fois(c, 0.6), { plat: [0, 1, 0] });
-  for (const [x, y, z] of [[-0.167, 0.082, -0.2], [-0.18, 0.125, 0.09]]) {
-    tube(s, [[x, y, z - 0.018], [x, y + 0.002, z + 0.018]], () => [0.087, 0.087], 1, n, rgb('#c97a2b'), { plat: [0, 1, 0], lustre: 0.35 });
+  tube(s, [[-0.149, 0.059, -0.318], [-0.148, 0.058, -0.332]], () => [0.052, 0.052], 1, n, rgb('#d9c9a2'), { plat: [0, 1, 0] });
+  tube(s, [[-0.148, 0.058, -0.33], [-0.147, 0.057, -0.34]], () => [0.024, 0.024], 1, n, fois(c, 0.6), { plat: [0, 1, 0] });
+  for (const [x, y, z] of [[-0.168, 0.066, -0.24], [-0.17, 0.08, -0.1]]) {
+    tube(s, [[x, y, z - 0.018], [x, y + 0.001, z + 0.018]], () => [0.085, 0.085], 1, n, rgb('#c97a2b'), { plat: [0, 1, 0], lustre: 0.35 });
   }
 }
 
-/** Le tablier ciré du poissonnier : un pan sur chaque cuisse, qui suit la jambe. */
+/** Haut et bas du tablier (repère des hanches). */
+const TABLIER_Y = [0.035, -0.045, -0.13, -0.22, -0.31];
+
+/** Point de la face du tablier : il épouse le devant des deux cuisses et ponte entre elles. */
+export function facetablier(z: number, rang: number): V3 {
+  const rx = [0.098, 0.098, 0.095, 0.086, 0.076][rang];
+  const a = Math.min(1, Math.max(0, Math.abs(z) - HANCHE) / 0.092);
+  return [rx * Math.sqrt(1 - a * a) + (rang ? 0.036 : 0.042), TABLIER_Y[rang], z];
+}
+
+/** Influences d'un sommet : les hanches en haut, puis chaque cuisse de son côté. */
+export const poidsTablier: Poids = (p) => {
+  const h = p[1] > 0 ? 1 : p[1] > -0.07 ? 0.35 : 0;
+  const g = Math.min(1, Math.max(0, 0.5 + p[2] / 0.09));
+  return [['hips', h], ['robeL', (1 - h) * g], ['robeR', (1 - h) * (1 - g)]];
+};
+
+/** Le tablier ciré du poissonnier : court, d'un seul tenant devant, noué à la taille. */
 function tablier(s: Patron, couleur: string): void {
   const c = rgb(couleur);
-  const rangs = [[0.02, 0.098, 0.088], [-0.1, 0.112, 0.104], [-0.22, 0.104, 0.098], [-0.36, 0.09, 0.086]];
-  for (const k of [-1, 1]) {
-    s.sur(k < 0 ? 'legR' : 'legL');
-    const nu = s.n(7, 5);
-    nappe(s, nu, rangs.length, (i, j) => {
-      const a = (i / (nu - 1) - 0.5) * 2.7;
-      const [y, x, z] = rangs[j];
-      return [Math.cos(a) * x + 0.012, y, Math.sin(a) * z];
-    }, (p) => fois(c, 0.86 + 0.3 * Math.max(0, p[0] - 0.05) * 4), { double: true, lustre: 0.75, dedans: (p) => [0, p[1], 0] });
-  }
+  s.sur('hips');
+  s.poids = poidsTablier;
+  const nu = s.n(17, 11);
+  // Un peu évasé vers le bas.
+  const demi = [0.155, 0.17, 0.178, 0.18, 0.182];
+  nappe(s, nu, TABLIER_Y.length, (i, j) => facetablier((i / (nu - 1) - 0.5) * 2 * demi[j], j),
+    (_p, i, j) => fois(c, (j === TABLIER_Y.length - 1 ? 0.72 : 0.92 + 0.14 * Math.cos((i / (nu - 1) - 0.5) * 7)) * (i === 0 || i === nu - 1 ? 0.75 : 1)),
+    { double: true, lustre: 0.75, dedans: (p) => [-0.1, p[1], p[2]] });
   s.sur('torso');
   const tour = s.n(18, 12);
   tube(s, Array.from({ length: tour }, (_, i) => buste((i / tour) * Math.PI * 2, 0.04, 0.03)), () => [0.04, 0.012], tour, 4, fois(c, 0.82), { ferme: true, plat: [0, 1, 0], lustre: 0.6 });
@@ -146,7 +168,7 @@ export function harnais(s: Patron, look: NoeLook): void {
     if (look.cordage) {
       // Deux torons qui s'enroulent : clair et foncé, en alternance.
       const toron = (p: V3) => rgb(Math.sin((p[1] + p[2] * 0.6) * 150) > 0 ? '#e8d6a8' : '#8d7444');
-      tube(s, chemin, () => [0.024, 0.02], s.n(64, 34), s.n(6, 5), toron, { plat: [0, 0, 1], lustre: 0.15 });
+      tube(s, chemin, () => [0.024, 0.02], s.n(27, 20), 4, toron, { plat: [0, 0, 1], lustre: 0.15 });
     } else {
       tube(s, chemin, () => [0.028, 0.0095], s.n(18, 12), 4, cuir, { plat: [0, 0, 1], lustre: 0.35 });
       couture(s, face, 3);

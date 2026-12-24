@@ -46,9 +46,10 @@ const ACIER = rgb('#cdd6df');
 
 /** [y, tranchant (x), dos (x), demi-épaisseur] du talon à la pointe. */
 function fer(s: Patron, m: ReturnType<typeof repere>, stations: number[][], teinte = ACIER): void {
-  if (finition.damas) {
+  // Sur les trois grandes lames seulement : ailleurs, les veines ne se voient pas.
+  if (finition.damas && stations[stations.length - 1][0] > 0.4) {
     // Des stations en plus pour que les veines du damas aient de quoi onduler.
-    stations = stations.flatMap((st, i) => (i ? [1, 2, 3].map((k) => st.map((v, j) => stations[i - 1][j] + (v - stations[i - 1][j]) * (k / 3))) : [st]));
+    stations = stations.flatMap((st, i) => (i ? [1, 2].map((k) => st.map((v, j) => stations[i - 1][j] + (v - stations[i - 1][j]) * (k / 2))) : [st]));
   }
   const centres = stations.map(([y, a, b]) => m((a + b) / 2, y, 0));
   nappe(
