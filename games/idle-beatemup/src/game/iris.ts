@@ -260,6 +260,7 @@ export class IrisBrain {
       damage: (id, n, src) => host.damage(id, n, src),
       breakShell: (id, n) => host.breakShell(id, n),
       stun: (id, s) => host.stun(id, s),
+      sauceDur: (id) => host.sauceDur?.(id) ?? 1,
       emit: (ev) => {
         this.onEvent(ev);
         host.emit(ev);

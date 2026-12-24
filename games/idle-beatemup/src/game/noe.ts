@@ -21,6 +21,8 @@ import type { NoeProfile } from './profile';
 import { APPUIS, NOE, PARE, type Appuis } from './noe-contrat';
 import { ParePool } from './pare';
 import { noeMods, type NoeMods } from './noe-mods';
+import { TalentRuntime, type Cond, type Stat, type WorldAct } from './talent-effects';
+import { noeTalentAct } from './talents-noe-acts';
 import type { NoeLook } from '../render/noe-matiere';
 import { GESTE_NOE, GESTES_DEPART, type GesteDef } from './gestes';
 import { masteryOf } from './mastery';
@@ -33,6 +35,18 @@ export const NOE_REGLAGES = {
   /** Part des coups du caïd, et de ceux d'un ennemi qu'il découpe dans la mêlée, qui lui reviennent. */
   bossShare: 0.25,
   meleeShare: 0.7,
+  /**
+   * « Au diapason » : son attaque suit ce que Gaspard et Iris font vraiment (leurs talents,
+   * maîtrises et réactions les multiplient bien au-delà de l'attaque affichée). C'est la
+   * part de leurs dégâts par seconde qui fait sa frappe ; jamais sous NOE.atkMul.
+   */
+  diapason: 0.4,
+  /** Durée (s de combat) sur laquelle cette mesure est lissée. */
+  diapasonS: 30,
+  /** Bonus sur la ligne arrière : c'est là qu'il fait mal. */
+  backMul: 1.4,
+  /** Vitesse du saut : il doit arriver avant que la vague tombe. */
+  jumpRate: 1.5,
   /** Au-delà de cette distance de Gaspard, un ennemi est sur la ligne arrière. */
   backFrom: 3,
   /** À partir de cette distance de Gaspard, sa cible est « dans la file » et se retourne tout entière. */
@@ -209,7 +223,18 @@ export class NoeAlly implements Ally {
   private snd: DecoupeSfx | null = null;
   private low = false;
   private atk = 1;
+  private atkFloor = 1;
+  /** Mesure des dégâts des autres : total et durée lissés, PV vus, part à déduire. */
+  private others = 0;
+  private othersS = 0;
+  private readonly seen = new Map<number, number>();
+  private own = 0;
+  private gone = 0;
+  /** Ennemis forts dont la « Mise à nu » a déjà été annoncée. */
+  private readonly told = new Set<number>();
   mods: NoeMods = noeMods();
+  /** Talents décrits en données (talents-noe.ts). */
+  readonly tk = new TalentRuntime();
   private zoneT = 0;
   private hitN = 0;
   private jokerUsed = false;
@@ -249,6 +274,10 @@ export class NoeAlly implements Ally {
 
   constructor(private world: AllyWorld, private host: NoeHost) {
     this.pare = new ParePool((id) => this.world.breakShell(id, 1));
+    this.tk.host = {
+      act: (a: WorldAct, rank, name) => this.world.after(0.08, () => this.tk.quiet(() => noeTalentAct(this, this.world, this.atk, a, rank, name))),
+      show: (name) => this.world.fx.combo(`${name} !`),
+    };
   }
 
   // --- Présence --------------------------------------------------------------
@@ -351,8 +380,22 @@ export class NoeAlly implements Ally {
     return this.snd;
   }
 
+  talentStat(s: Stat): number {
+    return this.active ? this.tk.stat(s) : 0;
+  }
+
+  talentEvent(ev: 'kill' | 'wave' | 'boss'): void {
+    if (this.active) this.tk.fire(ev);
+  }
+
+  /** « Assaisonnement ». */
+  sauceDur(id: number): number {
+    return this.pare.crans(id) > 0 ? this.mods.sauceDur : 1;
+  }
+
   setStats(st: HeroStats): void {
     const m = (this.mods = this.host.mods?.() ?? noeMods());
+    this.tk.set(m.talents);
     this.pare.every = m.pareEvery;
     this.pare.max = m.pareMax;
     this.appuis.max = Math.min(APPUIS.ceil, m.appuis);
@@ -362,9 +405,42 @@ export class NoeAlly implements Ally {
     const ratio = this.hp / this.maxHp;
     this.maxHp = Math.max(1, Math.round((st.maxHp * NOE.hpMul + m.hpAdd) * m.hpMul));
     this.hp = Math.round(this.maxHp * ratio);
-    this.atk = (st.atk * NOE.atkMul + m.atkAdd) * m.atkMul;
+    this.atkFloor = st.atk * NOE.atkMul;
     this.crit = Math.min(0.75, st.crit + m.crit);
     this.critMul = st.critMul + m.critMul;
+    this.retune();
+  }
+
+  /** Ce que valent, par seconde de combat, les dégâts de Gaspard et d'Iris. */
+  get teamPower(): number {
+    return this.othersS > 0 ? this.others / this.othersS : 0;
+  }
+
+  /** Son attaque : au diapason de la brigade, puis son équipement. */
+  private retune(): void {
+    const critF = 1 + Math.min(0.75, this.crit) * Math.max(0, this.critMul - 1);
+    const base = Math.max(this.atkFloor, (NOE_REGLAGES.diapason * this.teamPower) / critF);
+    this.atk = (base + this.mods.atkAdd) * this.mods.atkMul;
+  }
+
+  /** Écoute le combat : les PV perdus en face, moins les siens, font la mesure. */
+  private listen(dt: number): void {
+    const h = this.world.hero();
+    let lost = this.gone;
+    let fighting = false;
+    for (const f of this.world.foes()) {
+      const last = this.seen.get(f.id);
+      if (last !== undefined && f.hp < last) lost += last - Math.max(0, f.hp);
+      this.seen.set(f.id, f.hp);
+      if (f.x - h.x < 8) fighting = true;
+    }
+    const d = Math.max(0, lost - this.own);
+    this.own = this.gone = 0;
+    if (!fighting && !d) return;
+    const keep = Math.exp(-dt / NOE_REGLAGES.diapasonS);
+    this.others = this.others * keep + d;
+    this.othersS = this.othersS * keep + dt;
+    if (this.othersS > 3) this.retune();
   }
 
   setLowDetail(low: boolean): void {
@@ -406,11 +482,15 @@ export class NoeAlly implements Ally {
     this.jokerUsed = false;
     this.rest = this.wait = this.perfect = this.chaud = 0;
     this.sureCrit = false;
+    this.tk.clear();
     this.placed = false;
     this.arriving = null;
     this.talkUntil = 0;
     for (const m of [this.marks, this.vulns, this.cuts, this.iris]) m.clear();
     this.inherit.clear();
+    this.seen.clear();
+    this.told.clear();
+    this.own = this.gone = 0;
   }
 
   private stop(): void {
@@ -435,6 +515,7 @@ export class NoeAlly implements Ally {
     }
     const v = this.ensure();
     const h = this.world.hero();
+    if (playing && !ko) this.listen(dt);
     if (!this.placed || Math.abs(this.x - h.x) > 14) {
       this.x = h.x - 0.4;
       this.z = h.z - 1.15;
@@ -475,7 +556,9 @@ export class NoeAlly implements Ally {
   private live(dt: number): void {
     const v = this.view!;
     const h = this.world.hero();
-    this.hp = Math.min(this.maxHp, this.hp + (h.regen * NOE.hpMul + this.mods.regen + this.maxHp * this.mods.regenPct) * dt);
+    this.hp = Math.min(this.maxHp, this.hp + (h.regen * NOE.hpMul * (1 + this.tk.stat('regen')) + this.mods.regen + this.maxHp * this.mods.regenPct) * dt);
+    this.tk.update(dt);
+    if (this.hp < this.maxHp * 0.35) this.tk.fire('lowhp');
     if (this.zoneT > 0) this.zoneT -= dt;
     this.appuis.update(dt, h.links);
     this.abilities.tick(dt);
@@ -509,6 +592,8 @@ export class NoeAlly implements Ally {
     if (!foes.length) {
       this.letGo();
       this.cadence = 0;
+      // La prochaine vague : il lui saute dessus dès qu'elle paraît.
+      this.jumpCd = 0;
       if (this.x - h.x > 3) this.goBack(home);
       else this.walkTo(home, dt);
       return;
@@ -620,7 +705,9 @@ export class NoeAlly implements Ally {
       const t = this.world.foes().find((f) => f.id === this.target);
       this.run = this.begin(null, t ? [t.id] : []);
     }
+    v.rate = NOE_REGLAGES.jumpRate;
     v.play('saut', onHit ?? (() => this.strike(this.run, NOE_REGLAGES.saut)), () => {
+      v.rate = 1;
       this.move = null;
       this.end();
       onDone?.();
@@ -680,7 +767,10 @@ export class NoeAlly implements Ally {
     if (!chained) {
       this.stats.broken++;
       this.sound()?.degaine();
-    } else this.stats.chained++;
+    } else {
+      this.stats.chained++;
+      this.tk.fire('chain');
+    }
     const run = this.begin(g, this.gather(t, foes, g.targets + (level >= 3 ? 1 : 0), !!g.fx.reach2));
     run.level = level;
     const m = this.mods;
@@ -703,7 +793,7 @@ export class NoeAlly implements Ally {
     const primary = this.pare.crans(t.id);
     // Le modèle dégaine en `NOE.draw` s : des « Poches » plus vives accélèrent tout le geste.
     const d = NOE_ACTIONS[g.id].dur;
-    v.rate = m.vitesse * (chained ? 1 : (d + NOE.draw) / (d + NOE.draw * m.degainage));
+    v.rate = m.vitesse * this.tk.buffRate * (chained ? 1 : (d + NOE.draw) / (d + NOE.draw * m.degainage));
     v.play(g.id, (i) => this.strike(run, g.dmg, i, primary), () => {
       v.rate = 1;
       this.cadence = run.cad;
@@ -777,14 +867,34 @@ export class NoeAlly implements Ally {
     const crans = this.pare.crans(f.id);
     let d = this.atk * dmg * (1 + this.mods.cadenceBonus * run.cad) * (run.level >= 10 ? 1.1 : 1);
     const md = this.mods;
-    d *= md.dmg * (run.boost ?? 1) * (boss ? md.dmgBoss : 1) * (f.x - this.world.hero().x > NOE_REGLAGES.backFrom ? md.dmgBack : md.dmgMelee);
+    d *= md.dmg * (run.boost ?? 1) * (boss ? md.dmgBoss : 1) * (f.x - this.world.hero().x > NOE_REGLAGES.backFrom ? md.dmgBack * NOE_REGLAGES.backMul : md.dmgMelee);
     if (md.fullAppuiDmg && this.appuis.n >= APPUIS.ceil) d *= 1 + md.fullAppuiDmg;
     if (md.doubleEvery && ++this.hitN % md.doubleEvery === 0) d *= 2;
+    const back = f.x - this.world.hero().x > NOE_REGLAGES.backFrom;
+    d *= this.tk.buffDmg * this.tk.mul((c: Cond) => {
+      switch (c) {
+        case 'boss': return boss;
+        case 'big': return big;
+        case 'low': return f.hp < f.maxHp * 0.3;
+        case 'healthy': return f.hp > f.maxHp * 0.8;
+        case 'back': return back;
+        case 'melee': return !back;
+        case 'pare': return crans >= 5;
+        case 'chained': return run.cad > 0;
+        case 'crowd': return this.world.foes().length >= 3;
+        case 'hurtHero': return this.world.hero().hpRatio < 0.5;
+        case 'farm': return this.farm;
+        default: return false;
+      }
+    });
     if (x.bonus?.roles.includes(role)) d *= x.bonus.mul;
     if (x.below && crans < x.below.n) d *= x.below.mul;
     if (x.finisher) d *= 1 + x.finisher.per * crans;
     const crit = run.crit || (!!x.critLast && last) || Math.random() < this.crit + (x.critPlus ?? 0);
-    if (crit) d *= this.critMul * (this.vulns.get(f.id)?.mul ?? 1);
+    if (crit) {
+      d *= this.critMul * (this.vulns.get(f.id)?.mul ?? 1);
+      this.tk.fire('crit');
+    }
     if (f.shell) d *= SHELL.burn;
     else if (big && !x.ignoreGuard) d *= this.world.guard(f.id);
     if (!x.ignoreShield && this.world.shielded(f)) d *= 0.7;
@@ -794,10 +904,14 @@ export class NoeAlly implements Ally {
       if (d < 1) return;
     }
     // Ses petites lames ne coupent pas l'élan de l'ennemi : qui le frappe le finit.
+    const before = f.hp;
+    // Compté avant de porter : un coup mortel fait passer par `foeDies`.
+    this.own += Math.min(before, d);
     const done = this.world.hurtFoe(f.id, d, '#8fc0ff', false, false, true);
     if (!done) return;
+    this.own += Math.max(0, Math.min(before, done) - Math.min(before, d));
     run.touched.add(f.id);
-    this.stats.dmg += done;
+    this.stats.dmg += Math.min(before, done);
     if (g) {
       const s = (this.stats.gestes[g.id] ??= { n: 0, hits: 0, dmg: 0 });
       s.hits++;
@@ -879,7 +993,10 @@ export class NoeAlly implements Ally {
     if (!v || this.down > 0 || !this.standing || this.move) return false;
     const h = this.world.hero();
     const foes = this.world.foes().filter((f) => f.burrow === 'none' && f.x - h.x < 13 && f.x - h.x > -1.6);
-    const done = () => (this.stats.caps[c] = (this.stats.caps[c] ?? 0) + 1) > 0;
+    const done = () => {
+      this.tk.fire('ability');
+      return (this.stats.caps[c] = (this.stats.caps[c] ?? 0) + 1) > 0;
+    };
     if (c === 'plats') {
       this.appuis.gain(APPUIS.max);
       this.perfect = 4 * this.mods.capDur;
@@ -957,6 +1074,7 @@ export class NoeAlly implements Ally {
     const at = new Vector3(this.x, 1.95, this.z);
     if (this.appuis.spend()) {
       this.stats.dodged++;
+      this.tk.fire('dodge');
       this.world.fx.number(at, 'Raté !', 'miss', '#8fc0ff');
       const perfect = info?.from !== 'phase' && (!!info?.heavy || this.perfect > 0);
       if (perfect && this.riposteCd <= 0 && info?.foe !== undefined && this.riposte(info.foe)) return;
@@ -971,7 +1089,9 @@ export class NoeAlly implements Ally {
   private wound(dmg: number): void {
     const v = this.view!;
     const at = new Vector3(this.x, 1.95, this.z);
+    dmg *= this.tk.buffTaken;
     this.hp -= dmg;
+    if (this.hp > 0) this.tk.fire('hurt');
     v.hurtFlash();
     this.world.fx.number(at, `-${fmt(Math.max(1, Math.round(dmg)))}`, 'hurt');
     if (this.hp > 0) {
@@ -994,6 +1114,7 @@ export class NoeAlly implements Ally {
     if (!f || Math.hypot(f.x - this.x, f.z - this.z) > 3 || this.move) return false;
     this.flush();
     this.stats.perfect++;
+    this.tk.fire('perfect');
     this.riposteCd = this.mods.riposteCd;
     this.appuis.hasten(1);
     this.sound()?.esquive(true);
@@ -1043,12 +1164,21 @@ export class NoeAlly implements Ally {
       m *= 1.25;
       this.pare.set(id, 5);
       const f = this.world.foes().find((x) => x.id === id);
-      if (f) this.world.fx.number(new Vector3(f.x, f.view.centerY() + 1.4, f.z), 'Mise à nu !', 'crit', '#8fc0ff');
+      if (f) {
+        // Une annonce par ennemi fort ; ensuite, et sur le menu fretin, un simple éclat.
+        const strong = (f.def.role === 'caid' || f.def.role === 'costaud') && !this.told.has(id);
+        if (strong) this.told.add(id);
+        const at = new Vector3(f.x, f.view.centerY() + (strong ? 1.4 : 0.9), f.z);
+        this.world.fx.number(at, strong ? 'Mise à nu !' : '✦', strong ? 'crit' : 'miss', '#8fc0ff');
+      }
     }
     return m;
   }
 
   foeDies(id: number): void {
+    this.gone += this.seen.get(id) ?? 0;
+    this.seen.delete(id);
+    this.told.delete(id);
     if (this.inherit.delete(id) || this.mods.pareSpread) {
       const me = this.world.foes().find((f) => f.id === id);
       const n = this.pare.crans(id);

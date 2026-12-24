@@ -63,6 +63,8 @@ export interface ReactionHost {
   damage(id: number, amount: number, source: DamageSource): void;
   breakShell(id: number, notches: number): void;
   stun(id: number, seconds: number): void;
+  /** Durée des sauces posées sur lui (équipe). */
+  sauceDur?(id: number): number;
   emit(ev: SauceEvent): void;
 }
 
@@ -355,7 +357,7 @@ export class SauceEngine {
   private pose(s: State, t: ReactionTarget, sauce: SauceId, o: { atk: number; duration?: number; potency?: number }): void {
     // « Émulsion onctueuse » : le lait de coco prend aussi, le givre tient plus longtemps.
     const frost = sauce === 'cocoGivree' && this.talents.has('onctueuse') ? IT.onctueuseDur : 1;
-    const dur = (o.duration ?? SAUCES[sauce].duration) * frost * (1 + (this.tk?.stat('dur') ?? 0));
+    const dur = (o.duration ?? SAUCES[sauce].duration) * frost * (1 + (this.tk?.stat('dur') ?? 0)) * (this.host.sauceDur?.(t.id) ?? 1);
     const old = s.posed.find((p) => p.sauce === sauce);
     if (old) {
       // Resservie, elle repasse au-dessus.

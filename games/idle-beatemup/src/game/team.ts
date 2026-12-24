@@ -126,6 +126,8 @@ export interface Ally {
   foeTaken?(id: number): number;
   /** Brûlures et réactions d'Iris sur cet ennemi (1 : rien). */
   reactionTaken?(id: number): number;
+  /** Durée des sauces posées sur cet ennemi (1 : rien). */
+  sauceDur?(id: number): number;
   /** Part de la garde (costauds, caïds) qui reste (1 : entière). */
   guardKeep?(id: number): number;
   /** Un coup de Gaspard va porter : multiplicateur (« Mise à nu ») et effets. */
@@ -173,6 +175,8 @@ export interface AllyWorld {
   cutLinks(n: number): void;
   /** Ce que l'équipe ajoute aux brûlures et réactions d'Iris (1 : rien). */
   reactionTaken(id: number): number;
+  /** Durée des sauces d'Iris sur cet ennemi (1 : rien). */
+  sauceDur?(id: number): number;
   stun(id: number, seconds: number): void;
   hero(): { x: number; z: number; hpRatio: number; regen: number; target: number | null; inked: boolean; links: number; nextHeavy: boolean };
   healGaspard(hp: number): void;
@@ -325,6 +329,12 @@ export class Team {
   reactionTaken(id: number): number {
     let m = 1;
     for (const a of this.list) if (a.active) m *= a.reactionTaken?.(id) ?? 1;
+    return m;
+  }
+
+  sauceDur(id: number): number {
+    let m = 1;
+    for (const a of this.list) if (a.active) m *= a.sauceDur?.(id) ?? 1;
     return m;
   }
 

@@ -4,6 +4,7 @@
 // restent appliqués (appuis : 4 au plus, recharge jamais sous 3 s).
 
 import { APPUIS, NOE, PARE } from './noe-contrat';
+import type { Active } from './talent-effects';
 
 export interface NoeMods {
   // --- Statistiques (équipement, améliorations) ------------------------------
@@ -80,6 +81,10 @@ export interface NoeMods {
   /** Multiplicateurs des recharges et des durées. */
   capCd: number;
   capDur: number;
+  /** « Assaisonnement » : durée des sauces d'Iris sur un ennemi paré (1,3 : +30 %). */
+  sauceDur: number;
+  /** Talents décrits en données : bonus conditionnels et effets déclenchés (talent-effects.ts). */
+  talents: Active[];
 }
 
 export const NOE_MODS: Readonly<NoeMods> = {
@@ -89,7 +94,7 @@ export const NOE_MODS: Readonly<NoeMods> = {
   cadenceMax: NOE.cadence.max, cadenceBonus: NOE.cadence.bonus, cadenceKeep: 0, joker: false, loopBonus: false,
   appuis: APPUIS.max, recharge: APPUIS.recharge, riposteHits: APPUIS.riposte.hits, riposteCd: APPUIS.riposte.cd, riposteStun: 0,
   koAppui: false, zoneEvery: 0, fullAppuiDmg: 0, downS: APPUIS.downS, revive: APPUIS.revive,
-  capCd: 1, capDur: 1,
+  capCd: 1, capDur: 1, sauceDur: 1, talents: [],
 };
 
 /** Des réglages neufs et neutres, à modifier librement. */

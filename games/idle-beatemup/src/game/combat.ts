@@ -365,6 +365,7 @@ export class Combat {
         if (e) e.noHealUntil = this.time + s;
       },
       reactionTaken: (id) => this.team.reactionTaken(id),
+      sauceDur: (id: number) => this.team.sauceDur(id),
       scene: this.scene,
       fx: this.fx,
       sfx: () => this.sfx,
