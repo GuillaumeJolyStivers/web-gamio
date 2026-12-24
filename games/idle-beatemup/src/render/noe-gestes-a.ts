@@ -17,8 +17,8 @@ export const gestes: Record<string, NoeActionDef> = {
       const t = 0.13 + i * 0.052;
       const x = 0.66 - i * 0.02;
       // Armé haut, choc à plat sur la planche ; la griffe est juste devant le fil.
-      mains(e, t - 0.028, vu(L, x - 0.12, 0.42, -0.3, 0.92, 0.22, 0.3), vu(L, x + 0.17, 0.2, -0.1, 0.4, -0.9, 0), { hz: (i % 2) * 0.02 });
-      mains(e, t, vu(L, x - 0.1, 0.17, -0.3, 0.95, -0.12, 0.3), vu(L, x + 0.15, 0.12, -0.1, 0.4, -0.9, 0), { hy: 0.6 + (i % 2) * 0.02 }, 'in');
+      mains(e, t - 0.028, vu(L, x - 0.16, 0.46, -0.36, 0.62, 0.2, 0.76), vu(L, x + 0.22, 0.16, -0.24, 0.4, -0.9, 0), { hz: (i % 2) * 0.02 });
+      mains(e, t, vu(L, x - 0.14, 0.18, -0.36, 0.66, -0.12, 0.74), vu(L, x + 0.2, 0.08, -0.24, 0.4, -0.9, 0), { hy: 0.6 + (i % 2) * 0.02 }, 'in');
       e.hits.push(t);
     }
     e.cle(0.87, { hy: 0.8, lean: 0.45, headR: 0 });

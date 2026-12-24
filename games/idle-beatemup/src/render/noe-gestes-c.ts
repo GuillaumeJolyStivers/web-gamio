@@ -46,21 +46,21 @@ export const gestes: Record<string, NoeActionDef> = {
       aliment: { teinte: '#ff8fb0', t0: 0.09, t1: 0.95, k: 0.85 },
     },
   }, (e) => {
-    const L = 0.55;
-    const tient = vu(L, 0.6, 0.62, -0.08, 0.1, 1, 0);
-    e.cle(0.09, { hy: 0.86, lean: L, headP: -0.1, headR: 0.34, headY: 0.2, sourcils: 0.6, langue: 1, twist: 0.15 });
+    const L = 0.82;
+    const tient = vu(L, 0.8, 0.44, -0.1, 0.1, 1, 0);
+    e.cle(0.09, { hy: 0.72, hx: -0.14, lean: L, headP: -0.45, headR: 0.34, headY: 0.2, sourcils: 0.6, langue: 1, twist: 0.15 });
     e.lame(0.04, 'L', null);
     e.pas('L', 0.01, 0.1, 0.24, 0.14).pas('R', 0.04, 0.13, -0.1, -0.14);
     for (let i = 0; i < 9; i++) {
       const t = 0.17 + i * 0.076;
       const a = i * 2.513;
       // Les pointes de l'étoile, l'une après l'autre.
-      const x = 0.47 + Math.cos(a) * 0.14, y = 0.76 + Math.sin(a) * 0.17;
+      const x = 0.54 + Math.cos(a) * 0.2, y = 0.6 + Math.sin(a) * 0.22;
       mains(e, t - 0.038, vu(L, x - 0.14, y + 0.1, -0.34, 0.8, -0.5, 0.3), tient);
-      mains(e, t, vu(L, x, y, -0.26, 0.85, -0.3, 0.35), tient, { headR: 0.34 - (i % 3) * 0.05, hy: 0.86 - (i % 2) * 0.015 }, 'in');
+      mains(e, t, vu(L, x, y, -0.26, 0.85, -0.3, 0.35), tient, { headR: 0.34 - (i % 3) * 0.05, hy: 0.72 - (i % 2) * 0.02 }, 'in');
       e.hits.push(t);
     }
-    e.cle(0.87, { langue: 0, headR: 0, headY: -0.1, lean: 0.3 });
+    e.cle(0.87, { langue: 0, headR: 0, headY: -0.1, lean: 0.4, hx: 0 });
     e.lame(0.93, 'L', 'office');
     replacer(e, 0.86, 0.99);
   }),
@@ -83,8 +83,8 @@ export const gestes: Record<string, NoeActionDef> = {
     e.pas('L', 0.01, 0.09, 0.34, 0.16).pas('R', 0.03, 0.11, -0.28, -0.18);
     for (let i = 0; i < 10; i++) {
       const t = 0.14 + i * 0.056;
-      mains(e, t - 0.028, vu(L, 0.64, 0.5, -0.3, -0.35, -0.9, 0.3), tient, { hx: 0.04 });
-      mains(e, t, vu(L, 0.22, 0.3, -0.36, 0.6, -0.75, 0.3), tient, { hx: -0.05 }, 'in');
+      mains(e, t - 0.028, vu(L, 0.7, 0.86, -0.34, -0.1, -0.98, 0.2), tient, { hx: 0.06, lean: 0.26, twist: -0.1 });
+      mains(e, t, vu(L, -0.12, 0.2, -0.5, 0.92, -0.3, 0.25), tient, { hx: -0.08, lean: 0.12, twist: 0.55 }, 'in');
       e.hits.push(t);
     }
     // Le coup de fouet : tout le corps se déplie.
@@ -137,11 +137,11 @@ export const gestes: Record<string, NoeActionDef> = {
       }],
     },
   }, (e) => {
-    const L = 0.3;
-    const tient = vu(L, 0.44, 0.14, -0.1, 0.2, 1, 0);
-    e.cle(0.1, { hy: 0.6, lean: L, headP: 0.3, sourcils: -0.8, twist: 0.3 });
+    const L = 0.12;
+    const tient = vu(L, 0.5, 0.2, -0.1, 0.2, 1, 0);
+    e.cle(0.1, { hy: 0.42, lean: L, headP: 0.3, sourcils: -0.8, twist: 0.3 });
     e.lame(0.04, 'L', null);
-    e.pas('L', 0.01, 0.11, 0.3, 0.3).pas('R', 0.03, 0.13, -0.22, -0.3);
+    e.pas('L', 0.01, 0.11, 0.46, 0.34, 0.12).pas('R', 0.03, 0.13, -0.42, -0.34, 0.1);
     for (let i = 0; i < 4; i++) {
       const t = 0.2 + i * 0.12;
       // Le coude part haut sur le côté, puis le poignet vrille dans la coquille.
@@ -151,9 +151,9 @@ export const gestes: Record<string, NoeActionDef> = {
       e.hits.push(t);
     }
     // Clac : le bras s'ouvre derrière, la paume passe sous la noix.
-    mains(e, 0.68, vu(-0.1, -0.35, 0.86, -0.55, -0.8, 0.5, -0.2), vu(0.1, 0.42, 0.24, -0.04, 0.9, 0.1, 0), { lean: 0.05, hy: 0.78, headP: -0.45, twist: 0.7, side: 0 }, 'out');
+    mains(e, 0.68, vu(-0.1, -0.35, 0.86, -0.55, -0.8, 0.5, -0.2), vu(0.1, 0.42, 0.24, -0.04, 0.9, 0.1, 0), { lean: 0.05, hy: 0.62, headP: -0.45, twist: 0.7, side: 0 }, 'out');
     e.hits.push(0.68);
-    mains(e, 0.8, vu(0.2, -0.3, 0.6, -0.52, -0.7, 0.5, -0.2), vu(0.2, 0.36, 0.34, -0.06, 0.9, 0.3, 0), { headP: 0.1, hy: 0.72 });
+    mains(e, 0.8, vu(0.2, -0.3, 0.6, -0.52, -0.7, 0.5, -0.2), vu(0.2, 0.36, 0.34, -0.06, 0.9, 0.3, 0), { headP: 0.1, hy: 0.56 });
     e.lame(0.93, 'L', 'office');
     replacer(e, 0.86, 0.99);
   }),
