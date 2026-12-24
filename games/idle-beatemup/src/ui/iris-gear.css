@@ -3,3 +3,8 @@
   .shop:not(.open) > .hero-pick { display: none; }
 }
 .shop > .hero-pick { flex: none; }
+.hero-pick button[hidden] { display: none; }
+/* À trois : portraits et noms doivent tenir ; dans le tiroir du téléphone, les portraits seuls. */
+.hero-pick.trois button { gap: 4px; padding-inline: 2px; }
+body.tel #shop .hero-pick.trois button { padding: 0 6px; }
+body.tel #shop .hero-pick.trois button span { display: none; }

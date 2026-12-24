@@ -11,9 +11,9 @@ import { STAT_ICON } from './gear-icons';
 import { estTel } from './tel';
 
 export interface GearHooks {
-  hero: () => 'gaspard' | 'iris';
+  hero: () => 'gaspard' | 'iris' | 'noe';
   slots: () => GearSlot[];
-  /** Sac commun : objets rangés, capacité, partagé avec Iris. */
+  /** Sac commun : objets rangés, capacité, partagé avec les compagnons. */
   bag: () => { used: number; size: number; shared: boolean };
   items: () => Item[];
   equipped: () => Partial<Record<GearSlot, number>>;
@@ -142,7 +142,7 @@ export class GearPanel {
     const wornIds = new Set(Object.values(eq));
     for (const slot of this.hooks.slots()) {
       const it = items.find((x) => x.id === eq[slot]);
-      out.push(it ? this.row(it, true) : `<div class="item empty"><span class="iname">${SLOT_LABEL[slot]} de base</span><span class="imeta">${this.hooks.hero() === 'iris' ? 'Rien de spécial. Scientifiquement neutre.' : 'Rien de spécial. Comme le menu enfant.'}</span></div>`);
+      out.push(it ? this.row(it, true) : `<div class="item empty"><span class="iname">${SLOT_LABEL[slot]} de base</span><span class="imeta">${{ gaspard: 'Rien de spécial. Comme le menu enfant.', iris: 'Rien de spécial. Scientifiquement neutre.', noe: 'Rien. La moitié d’un équipement.' }[this.hooks.hero()]}</span></div>`);
     }
     out.push('</div>');
     const bag = items.filter((x) => !wornIds.has(x.id)).sort((a, b) => this.hooks.delta(b) - this.hooks.delta(a));

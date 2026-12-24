@@ -66,7 +66,7 @@ export type Levels = Record<UpgradeId, number>;
 // sa base commune (part des statistiques de Gaspard, game/iris.ts), sauf la Convalescence.
 
 export type IrisUpgradeId = 'pression' | 'blouse' | 'debit' | 'dosage' | 'chimie' | 'convalescence';
-export type AnyUpgradeId = UpgradeId | IrisUpgradeId;
+export type AnyUpgradeId = UpgradeId | IrisUpgradeId | NoeUpgradeId;
 export type IrisLevels = Record<IrisUpgradeId, number>;
 
 export function emptyIrisLevels(): IrisLevels {
@@ -157,7 +157,44 @@ export const IRIS_UPGRADES: IrisUpgradeDef[] = [
   },
 ];
 
-const ALL_UPGRADES = Object.fromEntries([...UPGRADES, ...IRIS_UPGRADES].map((u) => [u.id, u])) as unknown as Record<
+// --- Noé ----------------------------------------------------------------------------
+// Trois améliorations à lui (HEROS3 §6), dans la même bourse. Il arrive vers le niveau 30 :
+// ses prix sont à cette échelle.
+
+export type NoeUpgradeId = 'fil' | 'jambes' | 'poches';
+export type NoeLevels = Record<NoeUpgradeId, number>;
+export const emptyNoeLevels = (): NoeLevels => ({ fil: 0, jambes: 0, poches: 0 });
+
+/** Réglages chiffrés (par niveau). Doux : sa part est déjà calée sans aucun achat. */
+export const NU = { atk: 0.01, appui: 0.01, degainage: 0.015, vitesse: 0.004 };
+
+export function noeBoost(l: NoeLevels): { atk: number; appui: number; degainage: number; vitesse: number } {
+  return { atk: 1 + NU.atk * l.fil, appui: 1 - NU.appui * l.jambes, degainage: 1 - NU.degainage * l.poches, vitesse: 1 + NU.vitesse * l.poches };
+}
+
+export interface NoeUpgradeDef extends Omit<UpgradeDef, 'id'> {
+  id: NoeUpgradeId;
+}
+
+export const NOE_UPGRADES: NoeUpgradeDef[] = [
+  {
+    id: 'fil', name: 'Fil', base: 200_000, growth: 1.3, max: 60,
+    desc: 'Affûté. Encore. Toujours.',
+    show: (l) => `Attaque ${times(1 + NU.atk * l)}`,
+  },
+  {
+    id: 'jambes', name: 'Jambes', base: 300_000, growth: 1.35, max: 30,
+    desc: 'Derrière avant qu’on le sache.',
+    show: (l) => `Recharge d’appui −${Math.round(NU.appui * l * 100)} %`,
+  },
+  {
+    id: 'poches', name: 'Poches', base: 100_000, growth: 1.35, max: 30,
+    desc: 'Le bon couteau. Tout de suite.',
+    show: (l) => `Gestes ${times(1 + NU.vitesse * l)} · dégainage −${Math.round(NU.degainage * l * 100)} %`,
+  },
+];
+
+const ALL_UPGRADES = Object.fromEntries([...UPGRADES, ...IRIS_UPGRADES, ...NOE_UPGRADES].map((u) => [u.id, u])) as unknown as Record<
   AnyUpgradeId,
   Pick<UpgradeDef, 'base' | 'growth' | 'max'>
 >;

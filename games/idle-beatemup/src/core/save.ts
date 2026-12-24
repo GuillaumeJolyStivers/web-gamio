@@ -5,12 +5,12 @@
 import { MAX_VERSION, STEPS, entryStage, fromLinear, openVersion, placeOf, stageAt, type Cleared } from '../game/versions';
 import { REGIONS, isRegionFree } from '../game/waves';
 import { NOE } from '../game/noe-contrat';
-import { IRIS_UPGRADES, UPGRADES, emptyLevels, type Levels } from '../game/economy';
+import { IRIS_UPGRADES, NOE_UPGRADES, UPGRADES, emptyLevels, type Levels } from '../game/economy';
 import { ALL_MOVES, DEFAULT_CHAIN, MAX_SLOTS, STARTING_MOVES, type AttackMove } from '../game/moves';
 import { FAMILY_SHEET, KILL_SHEETS, cleanMoves, ensureStarting, uniqueChain } from '../game/collection';
 import { convertLarder, emptyLarder, type Larder } from '../game/ingredients';
 import type { MasteryXp } from '../game/mastery';
-import { AFFIX_LABEL, ALL_SLOTS, IRIS_ONLY, IRIS_SLOTS, RARITY, SLOTS, baseCount, isIrisSlot, type Affix, type GearSlot, type Item } from '../game/gear';
+import { AFFIX_LABEL, ALL_SLOTS, IRIS_ONLY, IRIS_SLOTS, NOE_ONLY, NOE_SLOTS, RARITY, SLOTS, baseCount, isIrisSlot, isNoeSlot, type Affix, type GearSlot, type Item } from '../game/gear';
 import { NODE_BY_ID, PERK_IDS, regionCaids, type NodeId, type PerkId, type Tree } from '../game/prestige';
 import { CONDITIONS, TARGET_ROLES, type Rule } from '../game/rules';
 import { STEP_IDS, type GuideState } from '../game/guide';
@@ -237,7 +237,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     for (const a of list(it.affixes, 'items.affixes')) {
       const af = obj(a, 'items.affixes');
       // Les bonus propres à Iris ne vont que sur ses objets.
-      if (typeof af.k !== 'string' || !Object.hasOwn(AFFIX_LABEL, af.k) || (!isIrisSlot(String(slot)) && IRIS_ONLY.includes(af.k as Affix['k']))) bad('items.affixes');
+      if (typeof af.k !== 'string' || !Object.hasOwn(AFFIX_LABEL, af.k) || (!isIrisSlot(String(slot)) && IRIS_ONLY.includes(af.k as Affix['k'])) || (!isNoeSlot(String(slot)) && NOE_ONLY.includes(af.k as Affix['k']))) bad('items.affixes');
       else affixes.push({ k: af.k as Affix['k'], v: num(af.v, 0, 'items.affixes', 0, 1000) });
     }
     if (
@@ -308,7 +308,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   };
   const caidIds = REGIONS.flatMap((r) => r.families.map((f) => f.roster.caid.id));
   out.caids = ids4(d.caids, 'caids', (x) => caidIds.includes(x));
-  out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier|pistolets|lunettes|manteau):\d{1,2}|rarete:[0-4]|(couleur|teinte-iris):#[0-9a-f]{6})$/.test(x));
+  out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier|pistolets|lunettes|manteau|paire|harnais|chaussures):\d{1,2}|rarete:[0-4]|(couleur|teinte-iris|teinte-noe):#[0-9a-f]{6})$/.test(x));
   for (const it of out.items) rememberLooks(out, it);
   out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || Object.hasOwn(IRIS_COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
 
@@ -478,6 +478,16 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     if (h.bar !== undefined) {
       if (BARS.some((b) => b.id === `barre:${String(h.bar)}`)) p.bar = String(h.bar);
       else bad('noe.bar');
+    }
+    // Ses améliorations et son équipement : absents d'une partie d'avant, il part de zéro.
+    const levels = obj(h.levels, 'noe.levels');
+    for (const u of NOE_UPGRADES) p.levels[u.id] = int(levels[u.id], 0, `noe.levels.${u.id}`, 0, u.max);
+    const worn = obj(h.equipped, 'noe.equipped');
+    for (const sl of NOE_SLOTS) {
+      const id = worn[sl];
+      if (id === undefined) continue;
+      if (out.items.some((i) => i.id === id && i.slot === sl)) p.equipped[sl] = id as number;
+      else bad('noe.equipped');
     }
     return p;
   };

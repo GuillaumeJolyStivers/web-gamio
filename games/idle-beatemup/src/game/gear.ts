@@ -11,11 +11,18 @@ import {
 } from './iris-items';
 
 export { IRIS_SLOTS, isIrisSlot, type IrisSlot };
+import {
+  NOE_CAMBUSE_NAMES, NOE_DESCS, NOE_ITEM_COLORS, NOE_METAL, NOE_MODELS, NOE_PROFILES, NOE_QUAL, NOE_SLOTS, isNoeSlot, type NoeSlot,
+} from './noe-items';
+
+export { NOE_SLOTS, isNoeSlot, type NoeSlot };
 
 export type GaspardSlot = 'couteau' | 'bandana' | 'tablier';
-export type GearSlot = GaspardSlot | IrisSlot;
+export type GearSlot = GaspardSlot | IrisSlot | NoeSlot;
 /** Les quatre derniers n'existent que sur les objets d'Iris. */
-export type AffixKey = 'atk' | 'hp' | 'crit' | 'critMul' | 'rate' | 'regen' | 'coins' | 'reduc' | 'reaction' | 'duree' | 'precis' | 'carapace';
+export type AffixKey = 'atk' | 'hp' | 'crit' | 'critMul' | 'rate' | 'regen' | 'coins' | 'reduc' | 'reaction' | 'duree' | 'precis' | 'carapace'
+  /** Sur les objets de Noé. */
+  | 'pare' | 'draw' | 'appui' | 'riposte';
 
 export interface Affix {
   k: AffixKey;
@@ -42,12 +49,13 @@ export interface Item {
 
 /** Les emplacements de Gaspard ; ceux d'Iris : `IRIS_SLOTS`. */
 export const SLOTS: GearSlot[] = ['couteau', 'bandana', 'tablier'];
-export const ALL_SLOTS: GearSlot[] = [...SLOTS, ...IRIS_SLOTS];
+export const ALL_SLOTS: GearSlot[] = [...SLOTS, ...IRIS_SLOTS, ...NOE_SLOTS];
 export const SLOT_LABEL: Record<GearSlot, string> = {
   couteau: 'Couteau', bandana: 'Bandana', tablier: 'Tablier', pistolets: 'Pistolets', lunettes: 'Lunettes', manteau: 'Manteau',
+  paire: 'Couteaux', harnais: 'Harnais', chaussures: 'Chaussures',
 };
 /** Nombre de modèles d'un emplacement (contrôle des sauvegardes). */
-export const baseCount = (slot: GearSlot): number => (isIrisSlot(slot) ? IRIS_MODELS[slot].length : slot === 'couteau' ? KNIVES.length : 100);
+export const baseCount = (slot: GearSlot): number => (isIrisSlot(slot) ? IRIS_MODELS[slot].length : isNoeSlot(slot) ? NOE_MODELS[slot].length : slot === 'couteau' ? KNIVES.length : 100);
 
 export const RARITY = [
   { name: 'Commun', color: '#c9c3b6', mult: 1, extra: 0 },
@@ -60,6 +68,8 @@ export const RARITY = [
 export const INVENTORY_SIZE = 24;
 /** Sac commun quand Iris est là : ses butins s'y rangent aussi. */
 export const DUO_INVENTORY_SIZE = 40;
+/** Et avec Noé. */
+export const TRIO_INVENTORY_SIZE = 56;
 
 // --- Modèles de base ----------------------------------------------------------
 
@@ -125,12 +135,15 @@ const DESCS: Record<GaspardSlot, string[][]> = {
 const AFFIX_BASE: Record<AffixKey, number> = {
   atk: 0.08, hp: 0.1, crit: 0.012, critMul: 0.08, rate: 0.025, regen: 0.0012, coins: 0.06, reduc: 0.015,
   reaction: 0.06, duree: 0.035, precis: 0.05, carapace: 0.05,
+  pare: 0.04, draw: 0.05, appui: 0.03, riposte: 0.08,
 };
-const AFFIX_CAP: Partial<Record<AffixKey, number>> = { crit: 0.12, rate: 0.25, reduc: 0.18, regen: 0.012, duree: 0.35, precis: 0.6, carapace: 0.5 };
+const AFFIX_CAP: Partial<Record<AffixKey, number>> = { crit: 0.12, rate: 0.25, reduc: 0.18, regen: 0.012, duree: 0.35, precis: 0.6, carapace: 0.5, pare: 0.4, draw: 0.5, appui: 0.3, riposte: 1 };
 
-const PRIMARY: Record<GearSlot, AffixKey> = { couteau: 'atk', bandana: 'crit', tablier: 'hp', pistolets: 'atk', lunettes: 'crit', manteau: 'hp' };
+const PRIMARY: Record<GearSlot, AffixKey> = { couteau: 'atk', bandana: 'crit', tablier: 'hp', pistolets: 'atk', lunettes: 'crit', manteau: 'hp', paire: 'atk', harnais: 'hp', chaussures: 'appui' };
 /** Bonus qu'un objet de Gaspard ne porte jamais. */
 export const IRIS_ONLY: AffixKey[] = ['reaction', 'duree', 'precis', 'carapace'];
+/** Bonus que seuls les objets de Noé portent. */
+export const NOE_ONLY: AffixKey[] = ['pare', 'draw', 'appui', 'riposte'];
 const SECONDARY: Record<GearSlot, AffixKey[]> = {
   couteau: ['critMul', 'rate', 'crit', 'coins'],
   bandana: ['rate', 'coins', 'critMul', 'atk'],
@@ -138,12 +151,16 @@ const SECONDARY: Record<GearSlot, AffixKey[]> = {
   pistolets: ['reaction', 'precis', 'carapace', 'critMul', 'rate'],
   lunettes: ['precis', 'reaction', 'duree', 'critMul', 'rate'],
   manteau: ['duree', 'regen', 'reduc', 'reaction', 'atk'],
+  paire: ['critMul', 'crit', 'pare', 'rate'],
+  harnais: ['rate', 'draw', 'atk', 'critMul'],
+  chaussures: ['riposte', 'regen', 'hp', 'rate'],
 };
 
 export const AFFIX_LABEL: Record<AffixKey, string> = {
   atk: 'Attaque', hp: 'PV', crit: 'Critique', critMul: 'Dégâts critiques', rate: 'Vitesse',
   regen: 'Régénération', coins: 'Pièces', reduc: 'Encaissement',
   reaction: 'Réactions', duree: 'Durée des sauces', precis: 'Sauce précise', carapace: 'Casse-carapace',
+  pare: 'Paré', draw: 'Dégainage', appui: 'Recharge d’appui', riposte: 'Riposte',
 };
 
 /**
@@ -165,6 +182,9 @@ export function affixText(raw: Affix): string {
       return `+${(a.v * 100).toFixed(2)} % des PV/s`;
     case 'reduc':
       return `−${(a.v * 100).toFixed(1)} % de dégâts`;
+    case 'draw':
+    case 'appui':
+      return `−${(a.v * 100).toFixed(1)} %`;
     default:
       return `+${(a.v * 100).toFixed(1)} %`;
   }
@@ -200,12 +220,27 @@ function pick<T>(list: T[]): T {
 export const DUO_DROPS = 1.7;
 export const HER_SHARE = 0.4;
 
-export function rollDrop(role: Role, stage: number, nextId: number, chanceMul = 1, duo = false, cambuse = false): Item | null {
-  if (Math.random() >= DROP_CHANCE[role] * chanceMul * (duo ? DUO_DROPS : 1)) return null;
-  // Gaspard garde ainsi à peu près ses butins d'avant ; sans elle, rien ne change.
-  const slots = duo && Math.random() < HER_SHARE ? (IRIS_SLOTS as GearSlot[]) : SLOTS;
+/** Noé en plus d'Iris : chance des ennemis et parts (Gaspard, puis Iris ; le reste à Noé). */
+export const TRIO_DROPS = 2.4;
+export const TRIO_SHARES = [0.43, 0.29];
+
+/** Les emplacements visés par un butin. Sans Noé : le tirage d'avant, à l'identique. */
+function dropSlots(duo: boolean, noe: boolean): GearSlot[] {
+  if (!noe) return duo && Math.random() < HER_SHARE ? (IRIS_SLOTS as GearSlot[]) : SLOTS;
+  const r = Math.random();
+  if (!duo) return r < HER_SHARE ? (NOE_SLOTS as GearSlot[]) : SLOTS;
+  return r < TRIO_SHARES[0] ? SLOTS : ((r < TRIO_SHARES[0] + TRIO_SHARES[1] ? IRIS_SLOTS : NOE_SLOTS) as GearSlot[]);
+}
+
+export function rollDrop(role: Role, stage: number, nextId: number, chanceMul = 1, duo = false, cambuse = false, noe = false): Item | null {
+  if (Math.random() >= DROP_CHANCE[role] * chanceMul * (duo && noe ? TRIO_DROPS : duo || noe ? DUO_DROPS : 1)) return null;
+  // Gaspard garde ainsi à peu près ses butins d'avant ; sans compagnon, rien ne change.
+  const slots = dropSlots(duo, noe);
   return makeItem(pick(slots), pickRarity(role === 'caid'), stage, nextId, cambuse);
 }
+
+/** L'attaque d'une paire pèse moins que celle des autres armes : ses coups sont déjà nombreux. */
+const NOE_ATK = 0.4;
 
 export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: number, cambuse = false): Item {
   const affixes: Affix[] = [{ k: PRIMARY[slot], v: affixValue(PRIMARY[slot], rarity, ilvl) }];
@@ -214,10 +249,22 @@ export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: numbe
     const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     affixes.push({ k, v: affixValue(k, rarity, ilvl) * 0.7 });
   }
+  if (isNoeSlot(slot)) for (const a of affixes) if (a.k === 'atk') a.v *= NOE_ATK;
   let base = 0;
   let name: string;
   let color: string;
-  if (isIrisSlot(slot)) {
+  if (isNoeSlot(slot)) {
+    base = Math.floor(Math.random() * NOE_MODELS[slot].length);
+    const model = (cambuse ? NOE_CAMBUSE_NAMES : NOE_MODELS)[slot][base];
+    if (slot === 'paire') {
+      color = NOE_METAL[rarity];
+      name = `${model} ${NOE_QUAL[rarity]}`;
+    } else {
+      const c = pick(NOE_ITEM_COLORS);
+      color = c.hex;
+      name = `${model} ${c.name} ${NOE_QUAL[rarity]}`;
+    }
+  } else if (isIrisSlot(slot)) {
     base = Math.floor(Math.random() * IRIS_MODELS[slot].length);
     const model = cambuse ? IRIS_CAMBUSE_NAMES[slot][base] : IRIS_MODELS[slot][base].name;
     name = `${model} ${IRIS_QUAL[slot][rarity]}`;
@@ -244,7 +291,7 @@ export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: numbe
       name = `${(cambuse ? CAMBUSE_APRONS : APRONS)[base]} ${c.name} ${CLOTH_QUAL[rarity]}`;
     }
   }
-  const desc = pick((isIrisSlot(slot) ? IRIS_DESCS[slot] : DESCS[slot])[rarity]);
+  const desc = pick((isNoeSlot(slot) ? NOE_DESCS[slot] : isIrisSlot(slot) ? IRIS_DESCS[slot] : DESCS[slot])[rarity]);
   return { id, slot, base, rarity, ilvl, affixes, color, name, desc, isNew: true };
 }
 
@@ -312,6 +359,7 @@ type Profile = ItemStats & { line: string };
 
 export const PROFILES: Record<GearSlot, Profile[]> = {
   ...IRIS_PROFILES,
+  ...NOE_PROFILES,
   couteau: [
     { atk: 0.17, rate: 0.01, crit: 0.008, line: 'Bon à tout. Comme moi un lundi.' },
     { atk: 0.2, rate: -0.035, heavy: 0.06, line: 'Lourd et lent. Pour les grands coups.' },
@@ -385,10 +433,14 @@ export interface GearTotals {
   duree: number;
   precis: number;
   carapace: number;
+  pare: number;
+  draw: number;
+  appui: number;
+  riposte: number;
 }
 
 export function totals(items: (Item | undefined)[]): GearTotals {
-  const t: GearTotals = { atk: 0, hp: 0, crit: 0, critMul: 0, rate: 0, regen: 0, coins: 0, reduc: 0, reaction: 0, duree: 0, precis: 0, carapace: 0 };
+  const t: GearTotals = { atk: 0, hp: 0, crit: 0, critMul: 0, rate: 0, regen: 0, coins: 0, reduc: 0, reaction: 0, duree: 0, precis: 0, carapace: 0, pare: 0, draw: 0, appui: 0, riposte: 0 };
   for (const it of items) if (it) for (const a of it.affixes) t[a.k] += a.v;
   t.reduc = Math.min(0.5, t.reduc);
   return t;

@@ -6,22 +6,23 @@ import type { SaveData } from '../core/save';
 import type { HeroStats } from './combat';
 import { IRIS_UPGRADES, fmt, irisBoost } from './economy';
 import {
-  DUO_INVENTORY_SIZE, INVENTORY_SIZE, IRIS_SLOTS, SLOTS, SLOT_LABEL, armorReduction, bonusValue, capItem, isIrisSlot,
-  itemStats, sumStats, type AffixKey, type GearSlot, type Item, type StatKey,
+  DUO_INVENTORY_SIZE, INVENTORY_SIZE, IRIS_SLOTS, NOE_SLOTS, SLOTS, SLOT_LABEL, TRIO_INVENTORY_SIZE, armorReduction, bonusValue, capItem, isIrisSlot,
+  isNoeSlot, itemStats, sumStats, type AffixKey, type GearSlot, type Item, type StatKey,
 } from './gear';
 import { IRIS, irisStats, type IrisKit, type IrisStats } from './iris';
 import { irisUnlocked, lockedItems } from './profile';
+import { noeArrived, noePower } from './noe-gear';
 import { computeStats, type StatLine } from './stats';
 
-export type HeroPick = 'gaspard' | 'iris';
+export type HeroPick = 'gaspard' | 'iris' | 'noe';
 
-export const heroOf = (it: Pick<Item, 'slot'>): HeroPick => (isIrisSlot(it.slot) ? 'iris' : 'gaspard');
-export const slotsOf = (hero: HeroPick): GearSlot[] => (hero === 'iris' ? IRIS_SLOTS : SLOTS);
+export const heroOf = (it: Pick<Item, 'slot'>): HeroPick => (isIrisSlot(it.slot) ? 'iris' : isNoeSlot(it.slot) ? 'noe' : 'gaspard');
+export const slotsOf = (hero: HeroPick): GearSlot[] => (hero === 'iris' ? IRIS_SLOTS : hero === 'noe' ? NOE_SLOTS : SLOTS);
 export const equippedOf = (s: SaveData, hero: HeroPick): Partial<Record<GearSlot, number>> =>
-  hero === 'iris' ? s.heroes.iris.equipped : s.equipped;
+  hero === 'iris' ? s.heroes.iris.equipped : hero === 'noe' ? s.heroes.noe.equipped : s.equipped;
 
 /** Tout ce qui est sur quelqu'un : jamais dans le sac, jamais vendu. */
-export const wornIds = (s: SaveData): Set<number> => new Set([...Object.values(s.equipped), ...Object.values(s.heroes.iris.equipped)]);
+export const wornIds = (s: SaveData): Set<number> => new Set([...Object.values(s.equipped), ...Object.values(s.heroes.iris.equipped), ...Object.values(s.heroes.noe.equipped)]);
 
 /** Après une Grande Tournée, les bonus des objets sont bridés au stage atteint (+ 2). */
 export const capped = (s: SaveData, it: Item): Item => (s.grands ? capItem(it, s.runBest) : it);
@@ -57,6 +58,7 @@ export function irisPower(st: IrisStats): number {
 /** Puissance du porteur avec cet équipement (Gaspard : même calcul qu'avant Iris). */
 export function gearPower(s: SaveData, hero: HeroPick, eq: Partial<Record<GearSlot, number>>): number {
   if (hero === 'iris') return irisPower(computeIris(s, eq));
+  if (hero === 'noe') return noePower(s, eq);
   return computeStats({ levels: s.levels, worn: wornOf(s, 'gaspard', eq), tree: {}, cap: s.runBest }).power;
 }
 
@@ -77,8 +79,10 @@ export function worseItems(s: SaveData, hero: HeroPick): Item[] {
     .filter((i) => gearDelta(s, i) < -0.0001);
 }
 
-export const bagSize = (s: SaveData): number =>
-  irisUnlocked(s) || s.items.some((i) => isIrisSlot(i.slot)) ? DUO_INVENTORY_SIZE : INVENTORY_SIZE;
+export function bagSize(s: SaveData): number {
+  if (noeArrived(s) || s.items.some((i) => isNoeSlot(i.slot))) return TRIO_INVENTORY_SIZE;
+  return irisUnlocked(s) || s.items.some((i) => isIrisSlot(i.slot)) ? DUO_INVENTORY_SIZE : INVENTORY_SIZE;
+}
 
 export const bagItems = (s: SaveData): Item[] => {
   const worn = wornIds(s);
@@ -92,7 +96,7 @@ export function overflowItem(s: SaveData): Item | null {
   const keep = new Set(lockedItems(s).keys());
   const scored = bag.map((it) => ({ it, d: gearDelta(s, capped(s, it)) }));
   // Un emplacement vide garde son meilleur candidat : sinon les petits bonus partent les premiers.
-  for (const hero of ['gaspard', 'iris'] as const) {
+  for (const hero of ['gaspard', 'iris', 'noe'] as const) {
     for (const sl of slotsOf(hero)) {
       if (equippedOf(s, hero)[sl] !== undefined) continue;
       const best = scored.filter((x) => x.it.slot === sl).sort((a, b) => b.d - a.d)[0];

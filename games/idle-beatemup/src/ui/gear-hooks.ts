@@ -5,6 +5,7 @@ import type { SaveData } from '../core/save';
 import { equipBest, bagItems, bagSize, capped, equippedOf, gearDelta, heroOf, slotsOf, wornIds, worseItems, type HeroPick } from '../game/iris-gear';
 import type { Item } from '../game/gear';
 import { irisUnlocked, lockedItems } from '../game/profile';
+import { noeArrived } from '../game/noe-gear';
 import type { GearHooks } from './gear';
 
 export interface GearDeps {
@@ -27,7 +28,7 @@ export function gearHooks(d: GearDeps, hero: () => HeroPick): GearHooks {
   return {
     hero,
     slots: () => slotsOf(hero()),
-    bag: () => ({ used: bagItems(s()).length, size: bagSize(s()), shared: irisUnlocked(s()) }),
+    bag: () => ({ used: bagItems(s()).length, size: bagSize(s()), shared: irisUnlocked(s()) || noeArrived(s()) }),
     locked: () => lockedItems(s()),
     cap: () => s().runBest,
     items: () => mine().map((i) => capped(s(), i)),

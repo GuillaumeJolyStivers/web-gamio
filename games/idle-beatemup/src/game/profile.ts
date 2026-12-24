@@ -8,7 +8,7 @@ import {
 } from '../content/cosmetics';
 import { BAR_SKINS } from '../ui/healthbar';
 import { IRIS_SLOTS, SLOTS, type GearSlot, type Item } from './gear';
-import { emptyIrisLevels, type IrisLevels } from './economy';
+import { emptyIrisLevels, emptyNoeLevels, type IrisLevels, type NoeLevels } from './economy';
 import { uniqueChain } from './collection';
 import { NOE } from './noe-contrat';
 import { pointsFor, validTalents, type Points, type TalentId } from './talents';
@@ -132,10 +132,13 @@ export interface NoeProfile {
   attitudes: Record<string, string>;
   tone: string;
   bar: string;
+  /** Ses améliorations (game/economy.ts) et ce qu'il porte (le sac est commun). */
+  levels: NoeLevels;
+  equipped: Partial<Record<GearSlot, number>>;
 }
 
 export function defaultNoeProfile(): NoeProfile {
-  return { met: false, gestes: [], sheets: [], chain: [], slots: NOE.slotsMin, mastery: {}, talents: [], look: {}, attitudes: {}, tone: '', bar: BAR_SKINS[0].id };
+  return { met: false, gestes: [], sheets: [], chain: [], slots: NOE.slotsMin, mastery: {}, talents: [], look: {}, attitudes: {}, tone: '', bar: BAR_SKINS[0].id, levels: emptyNoeLevels(), equipped: {} };
 }
 
 /** Caïd de l'izakaya dont la victoire donne chaque fiche de sauce (voir `SAUCE_SHEETS`). */

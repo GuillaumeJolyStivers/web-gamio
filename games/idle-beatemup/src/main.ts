@@ -13,6 +13,8 @@ import { BARS, grantSauceSheets, irisUnlocked, pointsOf, progressOf, rememberLoo
 import { duoSetup } from './game/duo';
 import { NoeAlly } from './game/noe';
 import { NOE_REGLAGES } from './game/noe';
+import { noeGearMods, noePower, noeLook } from './game/noe-gear';
+import { NOE_PORTRAIT } from './render/noe-portrait';
 import { NOE_STAGE, NOE_WAVE, grantNoeSheet, meetNoe, noeArrival, tourNoe } from './game/noe-carriere';
 import { GESTE_NOE, GESTE_IDS } from './game/gestes';
 import { ARRIVAL } from './content/lines-iris';
@@ -71,7 +73,7 @@ import { ING_COLOR, ING_NAME, ING_TYPES, emptyLarder, rollIngredients } from './
 import { masteryOf, perkLabels, PERK_LEVELS } from './game/mastery';
 import { cook, freeLesson, gainXp, lesson, sheetsOnKill, spareMove, type LevelUp } from './game/collection';
 import {
-  COIN_GROWTH, OFFLINE_CAP_S, OFFLINE_EFFICIENCY, IRIS_UPGRADES, UPGRADES, affordable, coinMul, coinsFor, emptyIrisLevels, emptyLevels, fmt, type AnyUpgradeId, type IrisUpgradeId, type UpgradeId,
+  COIN_GROWTH, OFFLINE_CAP_S, OFFLINE_EFFICIENCY, IRIS_UPGRADES, NOE_UPGRADES, UPGRADES, affordable, coinMul, coinsFor, emptyIrisLevels, emptyLevels, emptyNoeLevels, fmt, type AnyUpgradeId, type IrisUpgradeId, type NoeUpgradeId, type UpgradeId,
 } from './game/economy';
 
 type State = 'title' | 'play' | 'pause' | 'offline' | 'stars' | 'wardrobe' | 'map' | 'scene';
@@ -253,7 +255,7 @@ let comboHero: HeroPick = 'gaspard';
 const shop = new Shop(
   hud.shop,
   () => save.coins,
-  () => (comboHero === 'iris' ? save.heroes.iris.levels : save.levels),
+  () => (comboHero === 'iris' ? save.heroes.iris.levels : comboHero === 'noe' ? save.heroes.noe.levels : save.levels),
   (id: AnyUpgradeId, n: number, price: number) => {
     save.coins -= price;
     addLevels(id, n);
@@ -265,6 +267,10 @@ const shop = new Shop(
 );
 /** Niveaux achetés, par le joueur ou le commis ; elle commente de temps en temps. */
 function addLevels(id: AnyUpgradeId, n: number): void {
+  if (NOE_UPGRADES.some((u) => u.id === id)) {
+    save.heroes.noe.levels[id as NoeUpgradeId] += n;
+    return;
+  }
   const hers = IRIS_UPGRADES.find((u) => u.id === id);
   if (!hers) {
     save.levels[id as UpgradeId] += n;
@@ -573,7 +579,7 @@ enc.events = {
       for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
     }
     const gain = coinsFor(def.role, level, save.levels) * gearCoinMul * enc.talentMul('coins');
-    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance * enc.talentMul('item'), irisUnlocked(save), regionOf(st).id === 'cambuse');
+    const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance * enc.talentMul('item'), irisUnlocked(save), regionOf(st).id === 'cambuse', noeHere());
     if (drop) {
       save.nextItemId++;
       gainItem(drop);
@@ -664,6 +670,10 @@ enc.sfx = audio;
 // NOÉ, le troisième héros. Tant que son interface n'existe pas, il reste derrière `?noe`
 // (il arrive comme prévu), `?noe=ici` (tout de suite) ou `?noe=tout` (tous ses gestes).
 let noe: NoeAlly | null = null;
+/** Noé est là et arrivé : ses butins, ses améliorations et son bouton existent. */
+function noeHere(): boolean {
+  return noe !== null && save.heroes.noe.met;
+}
 if (params.has('noe')) {
   const p = () => save.heroes.noe;
   if (params.get('noe') === 'ici') meetNoe(p());
@@ -675,6 +685,8 @@ if (params.has('noe')) {
   }
   noe = new NoeAlly(enc.allyWorld(), {
     profile: p,
+    mods: () => noeGearMods(save),
+    look: () => noeLook(save),
     foeHp: () => (enc.stage === NOE_STAGE ? NOE_REGLAGES.foeHpFirst : NOE_REGLAGES.foeHp) * (save.grands ? NOE_REGLAGES.foeHpTour : 1),
     mastered: (id, level) => toast(`${GESTE_NOE[id].name} : maîtrise ${level}`),
     arrived: () => {
@@ -908,6 +920,7 @@ function doPrestige(): void {
   save.coins = 0;
   save.levels = { affutage: 0, endurance: 0, cadence: 0, oeil: 0, recup: 0, pourboire: 0 };
   save.heroes.iris.levels = emptyIrisLevels();
+  save.heroes.noe.levels = emptyNoeLevels();
   save.stage = restartStage(save.tree, save.won);
   save.runBest = levelOf(save.stage);
   save.autoAdvance = true;
@@ -1130,25 +1143,36 @@ const heroPick = $('heroPick');
 hud.shop.querySelector('.shop-list')!.before(heroPick);
 heroPick.setAttribute('aria-label', 'De quel héros');
 heroPick.innerHTML =
-  `<button type="button" data-pick="gaspard">${PORTRAIT_GASPARD}Gaspard</button>` +
-  `<button type="button" data-pick="iris">${PORTRAIT_IRIS}Iris</button>`;
+  `<button type="button" data-pick="gaspard">${PORTRAIT_GASPARD}<span>Gaspard</span></button>` +
+  `<button type="button" data-pick="iris">${PORTRAIT_IRIS}<span>Iris</span></button>` +
+  `<button type="button" data-pick="noe">${NOE_PORTRAIT}<span>Noé</span></button>`;
+/** Les améliorations de chaque héros. */
+const upgradesOf = (h: HeroPick): ShopDef[] => (h === 'iris' ? IRIS_UPGRADES : h === 'noe' ? NOE_UPGRADES : UPGRADES);
 function syncHeroPick(): void {
-  const open = irisUnlocked(save);
-  if (!open) comboHero = 'gaspard';
-  heroPick.hidden = !open;
-  shop.use(comboHero === 'iris' ? IRIS_UPGRADES : UPGRADES);
+  // Noé n'a pas encore d'éditeur de gestes : il n'est pas proposé dans Combos.
+  const here: Record<HeroPick, boolean> = { gaspard: true, iris: irisUnlocked(save), noe: noeHere() && tab !== 'combo' };
+  if (!here[comboHero]) comboHero = 'gaspard';
+  const n = Object.values(here).filter(Boolean).length;
+  heroPick.hidden = n < 2;
+  heroPick.classList.toggle('trois', n > 2);
+  shop.use(upgradesOf(comboHero));
   comboPanel.hidden = comboHero !== 'gaspard';
   irisPanelEl.hidden = comboHero !== 'iris';
-  for (const b of heroPick.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.pick === comboHero));
+  for (const b of heroPick.querySelectorAll<HTMLElement>('button')) {
+    const who = b.dataset.pick as HeroPick;
+    b.hidden = !here[who];
+    b.setAttribute('aria-pressed', String(who === comboHero));
+    b.setAttribute('aria-label', who === 'iris' ? 'Iris' : who === 'noe' ? 'Noé' : 'Gaspard');
+  }
 }
 heroPick.addEventListener('click', (e) => {
-  const who = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset.pick as 'gaspard' | 'iris' | undefined;
+  const who = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset.pick as HeroPick | undefined;
   if (!who) return;
   comboHero = who;
   audio.blip();
   syncHeroPick();
   if (who === 'iris') irisPanel.refresh(true);
-  else editor.refresh(true);
+  else if (who === 'gaspard') editor.refresh(true);
   shop.refresh();
   if (tab === 'gear') gearPanel.refresh(true);
 });
@@ -1340,7 +1364,7 @@ document.querySelector('#hud .heropanel')!.addEventListener('click', (e) => {
 let eclair: AnyUpgradeId | null = null;
 const raccourcis = new Raccourcis(
   () => {
-    if (eclair && state === 'play') shop.buyId(eclair, UPGRADES.some((u) => u.id === eclair) ? UPGRADES : IRIS_UPGRADES);
+    if (eclair && state === 'play') shop.buyId(eclair, [UPGRADES, IRIS_UPGRADES, NOE_UPGRADES].find((l: ShopDef[]) => l.some((u) => u.id === eclair))!);
     syncRaccourcis();
   },
   (id) => gearHooks.equip(id),
@@ -1372,6 +1396,12 @@ function syncRaccourcis(): void {
       // Elle pèse un peu moins que lui dans la balance : c'est lui qui tient la ligne.
       for (const u of IRIS_UPGRADES)
         peser(u, iris.levels[u.id], (n) => 0.6 * (irisPower(computeIris({ ...save, heroes: { ...save.heroes, iris: { ...iris, levels: { ...iris.levels, [u.id]: iris.levels[u.id] + n } } } })) / elle - 1));
+    }
+    if (noeHere()) {
+      const noé = save.heroes.noe;
+      const lui = noePower(save);
+      for (const u of NOE_UPGRADES)
+        peser(u, noé.levels[u.id], (n) => 0.6 * (noePower({ ...save, heroes: { ...save.heroes, noe: { ...noé, levels: { ...noé.levels, [u.id]: noé.levels[u.id] + n } } } }) / lui - 1));
     }
   }
   raccourcis.achat(choix);
@@ -1772,10 +1802,13 @@ function doGrandTour(perk: PerkId | null): void {
     save.slots = 3;
     save.rules = save.rules.map((r) => (r && (r.act.kind !== 'move' || STARTING_MOVES.includes(r.act.move)) ? r : null));
   }
-  // « Le casier » : le couteau porté, et les pistolets d'Iris.
+  // « Le casier » : le couteau porté, les pistolets d'Iris et la paire de Noé.
   const knife = has('casier') ? save.equipped.couteau : undefined;
   const guns = has('casier') ? save.heroes.iris.equipped.pistolets : undefined;
-  save.items = save.items.filter((i) => i.id === knife || i.id === guns);
+  const blades = has('casier') ? save.heroes.noe.equipped.paire : undefined;
+  save.items = save.items.filter((i) => i.id === knife || i.id === guns || i.id === blades);
+  save.heroes.noe.equipped = blades === undefined ? {} : { paire: blades };
+  save.heroes.noe.levels = emptyNoeLevels();
   save.equipped = knife === undefined ? {} : { couteau: knife };
   save.heroes.iris.equipped = guns === undefined ? {} : { pistolets: guns };
   save.heroes.iris.levels = emptyIrisLevels();
@@ -1839,6 +1872,7 @@ function commis(): void {
   const all: [AnyUpgradeId, number][] = UPGRADES.map((u) => [u.id, save.levels[u.id]]);
   // Iris là : le commis fait aussi ses courses.
   if (irisUnlocked(save)) all.push(...IRIS_UPGRADES.map((u): [AnyUpgradeId, number] => [u.id, save.heroes.iris.levels[u.id]]));
+  if (noeHere()) all.push(...NOE_UPGRADES.map((u): [AnyUpgradeId, number] => [u.id, save.heroes.noe.levels[u.id]]));
   for (const [id, lvl] of all) {
     const { n, price } = affordable(id, lvl, save.coins * 0.25, 1);
     if (n && (!best || price < best.price)) best = { id, price };
