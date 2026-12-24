@@ -40,7 +40,7 @@ import { fmt } from './economy';
 import { RULE_COOLDOWN, check, type Rule, type RuleContext } from './rules';
 import { Duo, type DuoSetup, type DuoWorld } from './duo';
 import { FxLisible } from '../render/degats';
-import { IRIS } from './iris';
+import { Team, type Ally, type AllyWorld } from './team';
 import type { ReactionId, SauceId } from './sauces';
 import type { Abilities } from './abilities';
 import { Cambuse, type CambuseEnemy, type CambuseHost } from './mecaniques-cambuse';
@@ -113,6 +113,8 @@ export interface Enemy {
   vulnMul?: number;
   /** Distance restant à parcourir, emporté par la marée. */
   carry?: number;
+  /** Il s'est retourné contre un allié (`AllyWorld.claim`). */
+  prey?: { ally: Ally; share: number; slap?: number; turned?: boolean };
 }
 
 interface Shot {
@@ -121,8 +123,10 @@ interface Shot {
   vel: Vector3;
   life: number;
   dmg: number;
-  /** Elle vise Iris. */
-  iris?: boolean;
+  /** L'allié visé (sinon Gaspard), et le coup est-il lourd et annoncé. */
+  ally?: Ally | null;
+  heavy?: boolean;
+  foe?: number;
   /** Projectile qui aveugle (encre) ou qui attache (nouilles). */
   kind?: 'ink' | 'link';
 }
@@ -270,32 +274,70 @@ export class Combat {
     this.buildRegionFx();
     this.cambuse = new Cambuse(this.cambuseHost());
     this.duo = new Duo(this.duoWorld());
+    this.team.add(this.duo);
     this.tk.host = { act: (a, rank, name) => this.after(0.08, () => this.talentAct(a, rank, name)), show: (name) => this.fx.combo(`${name} !`) };
   }
 
-  // --- Iris (game/duo.ts) -------------------------------------------------------
+  // --- L'équipe (game/team.ts) et Iris (game/duo.ts) ---------------------------
+
+  /** Les héros qui accompagnent Gaspard, Iris la première. */
+  readonly team = new Team();
+
+  /** Fait entrer un héros de plus (statistiques de Gaspard comprises). */
+  addAlly(ally: Ally): void {
+    this.team.add(ally);
+    ally.setStats(this.stats);
+    this.stageView.duo = this.team.size > 0;
+  }
 
   /** Iris : sans effet tant que `setDuo` ne l'a pas fait entrer. */
   readonly duo: Duo;
   /** Dernière cible de Gaspard (Iris s'en sert). */
   private heroTarget: number | null = null;
 
-  /** Les têtes des deux héros (les bulles passent au-dessus). */
+  /** Les têtes des héros (les bulles passent au-dessus). */
   faces(): Vector3[] {
-    const out = [this.hero.anchor('head')];
-    const iris = this.duo.head;
-    if (iris) out.push(iris);
-    return out;
+    return [this.hero.anchor('head'), ...this.team.heads];
   }
 
   setDuo(setup: DuoSetup | null): void {
     this.duo.configure(setup, this.stats);
-    this.stageView.duo = setup !== null;
+    this.stageView.duo = this.team.size > 0;
+  }
+
+  /** Ce que le combat prête à un héros de plus. */
+  allyWorld(): AllyWorld {
+    return this.duoWorld();
   }
 
   private duoWorld(): DuoWorld {
     const foe = (id: number) => this.enemies.find((e) => e.id === id);
     return {
+      claim: (id, ally, o) => {
+        const e = foe(id);
+        if (e) this.claim(e, ally, o?.share ?? 1, o?.slap);
+      },
+      release: (id) => {
+        const e = foe(id);
+        if (e) this.unclaim(e);
+      },
+      intel: (id) => {
+        const e = foe(id);
+        return e ? this.cambuse.intel(e) : { fuse: false, parrot: false, parts: 0, boarding: false };
+      },
+      snuff: (id) => {
+        const e = foe(id);
+        if (e) this.cambuse.snuff(e);
+      },
+      scareParrot: (id) => {
+        const e = foe(id);
+        if (e) this.cambuse.scareParrot(e);
+      },
+      unpocket: (id) => {
+        const e = foe(id);
+        if (e) this.cambuse.unpocket(e);
+      },
+      sauces: (id) => this.duo.mods(id)?.sauces ?? [],
       scene: this.scene,
       fx: this.fx,
       sfx: () => this.sfx,
@@ -346,7 +388,11 @@ export class Combat {
       },
       cleanInk: () => this.clearInk(),
       cutLinks: (n) => this.cutLinks(n),
-      hastenGaspard: (t) => this.abilities?.hasten(t),
+      hastenGaspard: (t) => {
+        this.abilities?.hasten(t);
+        // « Les capacités des cuistots » : les héros de plus en profitent aussi.
+        for (const a of this.team.allies) a.hasten?.(t);
+      },
       reached: () => this.irisReached(),
       say: (text, at, dur) => this.fx.say(text, at, dur),
       onSauceHit: (x) => this.events.onSauceHit?.(x),
@@ -430,7 +476,7 @@ export class Combat {
     if (gained > 0) this.heroHp += gained;
     this.heroHp = Math.min(this.heroHp, this.stats.maxHp);
     // Iris part des statistiques sans les talents de Gaspard (elle a les siens).
-    this.duo.setStats(st);
+    this.team.setStats(st);
   }
 
   private applyStats(): void {
@@ -441,7 +487,7 @@ export class Combat {
 
   /** Bonus de talents hors combat (pièces, ingrédients, chance d'objet) : les deux héros. */
   talentMul(s: Stat): number {
-    return 1 + this.tk.stat(s) + this.duo.talentStat(s);
+    return 1 + this.tk.stat(s) + this.team.talentStat(s);
   }
 
   /** Une capacité vient d'être lancée (game/abilities.ts). */
@@ -475,7 +521,7 @@ export class Combat {
     for (const s of this.shots) s.mesh.dispose();
     this.shots = [];
     this.timers = [];
-    this.duo.reset();
+    this.team.reset();
     this.bossIntro = false;
     this.hitStop = 0;
     this.slowMo = 0;
@@ -504,7 +550,7 @@ export class Combat {
     // Le caïd n'a pas le bonus de vague : sa difficulté vient du niveau seul.
     const level = levelOf(this.stage);
     const region = this.family.region;
-    const maxHp = Math.round(def.hp * HP_UNIT * enemyHpMul(level, def.role === 'caid' ? 1 : this.wave, region));
+    const maxHp = Math.round(def.hp * HP_UNIT * enemyHpMul(level, def.role === 'caid' ? 1 : this.wave, region) * this.team.foeHpMul);
     return {
       id: this.nextId++, view, def, x, z, hp: maxHp, maxHp,
       dmg: ROLE_DMG[def.role] * enemyDmgMul(level, region),
@@ -516,7 +562,7 @@ export class Combat {
 
   private spawnWave(): void {
     this.waveT = 0;
-    const roles = waveRoles(this.wave);
+    const roles = this.team.waveRoles(this.wave, waveRoles(this.wave));
     const boss = roles.includes('caid') ? this.family.roster.caid : null;
     this.events.onWave?.(this.stage, this.wave, this.family, boss);
     const born: Enemy[] = [];
@@ -530,7 +576,7 @@ export class Combat {
     this.cambuse.onSpawn(born, this.wave);
     if (this.wave === 1) this.blague('arrivee');
     this.tk.fire('wave');
-    this.duo.talentEvent('wave');
+    this.team.talentEvent('wave');
     if (boss) {
       this.bossIntro = true;
       this.sfx?.bossIntro();
@@ -555,7 +601,7 @@ export class Combat {
         e.view.update(dt);
       }
       this.cambuse.draw(0);
-      this.duo.update(dt, false, false);
+      this.team.update(dt, false, false);
       this.fx.endBars();
       return;
     }
@@ -570,7 +616,7 @@ export class Combat {
         e.view.update(dt);
       }
       if (this.ko <= 0) this.recover();
-      this.duo.update(dt, true, true);
+      this.team.update(dt, true, true);
       this.fx.endBars();
       return;
     }
@@ -593,7 +639,7 @@ export class Combat {
     this.updateBurns(dt);
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
     this.separate(dt);
-    this.duo.update(dt, true, false);
+    this.team.update(dt, true, false);
     this.cambuse.draw(dt);
     for (const e of this.enemies) {
       if (e.shell) this.met.carapace = true;
@@ -621,7 +667,7 @@ export class Combat {
   }
 
   private updateHero(dt: number): void {
-    this.duo.farm = !this.autoAdvance;
+    this.team.setFarm(!this.autoAdvance);
     const hero = this.hero;
     const st = this.stats;
     const targets = this.enemies.filter((e) => e.burrow === 'none' && !e.cb?.mutin);
@@ -684,7 +730,7 @@ export class Combat {
       this.bossIntro = false;
       // Talents « quand un caïd arrive » : il est à portée de voix.
       this.tk.fire('boss');
-      this.duo.talentEvent('boss');
+      this.team.talentEvent('boss');
       hero.play(this.style.taunt);
       const l = LINES[this.style.tone];
       const caid = this.boss;
@@ -692,11 +738,11 @@ export class Combat {
         // À la Cambuse, le caïd annonce la couleur et Gaspard répond.
         const [lui, moi] = this.family.bossLines;
         const s = caid.def.scale ?? 1;
-        this.duo.hush();
+        this.team.hush();
         // La bulle reste à portée d'écran quand le caïd est encore loin.
         this.fx.say(lui, () => new Vector3(Math.min(caid.x - 0.3, this.heroX + 3.6), (caid.def.legLen + 2) * s, caid.z), 2.6);
         this.after(2.8, () => this.say(moi, 3));
-      } else if (!this.duo.bossTalk(this.family.id)) this.say(pick(l.family ? [...this.family.bossLines, ...l.bossStart] : l.bossStart));
+      } else if (!this.team.bossTalk(this.family.id)) this.say(pick(l.family ? [...this.family.bossLines, ...l.bossStart] : l.bossStart));
     }
     const intro = hero.currentAction === this.style.taunt;
 
@@ -881,7 +927,7 @@ export class Combat {
 
   /** Dégâts reçus en plus : cible entaillée (« Mille entailles ») ou carapace brisée. */
   private nickMul(e: Enemy): number {
-    return this.cambuse.taken(e) * (e.nicked && e.nicked.until > this.time ? 1 + e.nicked.bonus : 1) * ((e.vuln ?? 0) > 0 ? e.vulnMul ?? 1 : 1);
+    return this.team.foeTaken(e.id) * this.cambuse.taken(e) * (e.nicked && e.nicked.until > this.time ? 1 + e.nicked.bonus : 1) * ((e.vuln ?? 0) > 0 ? e.vulnMul ?? 1 : 1);
   }
 
   // --- Région 2 : marée, encre, nouilles ----------------------------------------
@@ -911,7 +957,7 @@ export class Combat {
   }
 
   setLowDetail(low: boolean): void {
-    this.duo.setLowDetail(low);
+    this.team.setLowDetail(low);
     this.tideView.setLowDetail(low);
     this.sabre.setLowDetail(low);
     this.lele.setLowDetail(low);
@@ -1028,7 +1074,7 @@ export class Combat {
     }
     e.stun = Math.max(e.stun, TIDE.stun);
     e.burn = undefined;
-    this.duo.rinse(e.id);
+    this.team.rinse(e.id);
     const to = Math.max(e.x - TIDE.carry, this.heroX + e.def.radius + 0.3);
     e.carry = Math.max(0, e.x - to);
     e.view.hurt(false);
@@ -1038,7 +1084,7 @@ export class Combat {
   private washHero(): void {
     this.clearInk();
     this.aff.cut();
-    this.duo.wash();
+    this.team.wash();
     if (this.surfing) {
       this.fx.combo('Il surfe !');
       this.sfx?.combo();
@@ -1330,7 +1376,7 @@ export class Combat {
         dmg *= mul;
         if (mul < 1 && !crit) kind = 'guard';
       } else if (big && !heavy) {
-        const guard = 1 - (1 - (e.def.role === 'caid' ? 0.75 : 0.6)) * (sauced?.guardKeep ?? 1);
+        const guard = 1 - (1 - (e.def.role === 'caid' ? 0.75 : 0.6)) * (sauced?.guardKeep ?? 1) * this.team.guardKeep(e.id);
         dmg *= e.broken ? 1 - (1 - guard) * T.brokenGuard : guard;
         if (!crit) kind = 'guard';
       }
@@ -1341,7 +1387,7 @@ export class Combat {
       if (this.shielded(e) && !billot) dmg *= 0.7;
       dmg *= this.tk.mul((c) => this.talentCond(c, e, move, !!syn, !!crit));
       // Peut briser un caramel (éclats sur les voisins) ou enflammer le gras.
-      dmg *= this.duo.gaspardHit(e.id, move.tags, !!crit, hit > 0);
+      dmg *= this.team.gaspardHit(e.id, move.tags, !!crit, hit > 0);
       if (!this.enemies.includes(e)) continue;
       dmg = Math.max(1, Math.round(dmg));
       e.hp -= dmg;
@@ -1395,7 +1441,7 @@ export class Combat {
     }
     if (sabre) {
       // Avant de retirer les vues : les effets photographient les cibles.
-      for (const e of hits) this.duo.release(e.id);
+      for (const e of hits) this.team.release(e.id);
       const sliced = this.sabre.impact(hit, targets);
       // Le caïd en dernier : sa chute emporte tous ceux qui restent.
       fallen.sort((a, b) => Number(a.e.def.role === 'caid') - Number(b.e.def.role === 'caid'));
@@ -1557,8 +1603,11 @@ export class Combat {
 
   private kill(e: Enemy, cut: 'tranches' | 'julienne' | 'des', sliced = false): void {
     if (!this.enemies.includes(e)) return;
-    this.duo.foeDies(e.id);
-    if (!this.enemies.includes(e)) return;
+    // Ce qu'un héros avait posé sur lui peut l'achever au passage (réactions).
+    for (const a of this.team.allies) {
+      a.foeDies?.(e.id);
+      if (!this.enemies.includes(e)) return;
+    }
     const boss = e.def.role === 'caid';
     this.sfx?.cut(e.def.matter);
     // Déjà séparé en tranches par le sabre : pas de morceaux en double, le jus seul.
@@ -1570,14 +1619,14 @@ export class Combat {
     this.events.onKill?.(e.def, this.stage);
     this.cambuse.onKill(e);
     this.tk.fire('kill');
-    this.duo.talentEvent('kill');
+    this.team.talentEvent('kill');
     if (boss) {
       this.stageView.shake(0.5);
       this.hitStop = Math.max(this.hitStop, 0.25);
       this.slowMo = 0.7;
       // Les sbires restants n'y survivent pas : découpés dans la foulée.
       for (const o of [...this.enemies]) {
-        this.duo.release(o.id);
+        this.team.release(o.id);
         this.sfx?.cut(o.def.matter);
         this.pieces.burst(o.def, 'des', new Vector3(o.x, o.view.centerY(), o.z), 1, 1);
         o.view.dispose();
@@ -1599,7 +1648,7 @@ export class Combat {
       const done = this.stage;
       this.failures = 0;
       this.events.onStageClear?.(done);
-      if (!this.duo.victory()) this.say(pick(LINES[this.style.tone].stageClear));
+      if (!this.team.victory()) this.say(pick(LINES[this.style.tone].stageClear));
       const pose = this.style.victory;
       if (pose) {
         this.after(0.5, () => {
@@ -1617,7 +1666,7 @@ export class Combat {
       this.heroHp = this.stats.maxHp;
       this.spawnIn = 3;
       this.resetRegion();
-      this.duo.reset();
+      this.team.reset();
       // Les dernières tranches ont le temps d'être admirées, puis on range le sabre.
       this.after(2.8, () => this.sabre.clear());
       return;
@@ -1748,7 +1797,7 @@ export class Combat {
       this.stageView.shake(0.4);
       const sec = this.family.region === 2;
       if (sec) this.blague('echec');
-      if (!this.duo.defeat() && !sec) this.say(pick(LINES[this.style.tone].failure), 2.6);
+      if (!this.team.defeat() && !sec) this.say(pick(LINES[this.style.tone].failure), 2.6);
     } else if (!this.hero.busy) {
       this.hero.play('hit');
     }
@@ -1853,7 +1902,7 @@ export class Combat {
     let wantZ = this.heroZ;
     if (melee) {
       const order = this.enemies
-        .filter((o) => o.burrow === 'none' && !this.cambuse.busy(o) && ['sbire', 'rapide', 'costaud', 'caid'].includes(o.def.role))
+        .filter((o) => o.burrow === 'none' && !this.cambuse.busy(o) && !this.preyOf(o) && ['sbire', 'rapide', 'costaud', 'caid'].includes(o.def.role))
         .sort((a, b) => a.x - b.x);
       const rank = order.indexOf(e);
       if (rank >= MELEE_TOKENS) wantX += 1.8 + (rank - MELEE_TOKENS) * 0.6;
@@ -1868,6 +1917,17 @@ export class Combat {
         wantZ = front.z;
       }
     }
+    // Retourné contre un allié : il va vers lui, de son côté.
+    const prey = this.preyOf(e)?.position;
+    if (prey) {
+      const side = e.x >= prey.x ? 1 : -1;
+      wantX = prey.x + side * (d.role === 'tireur' ? Math.max(0.6, Math.abs(e.x - prey.x)) : d.reach * 0.7 + d.radius);
+      wantZ = d.role === 'tireur' ? e.z : prey.z;
+      if (e.prey) {
+        e.view.root.rotation.y = side > 0 ? Math.PI - 0.85 : -0.85;
+        e.prey.turned = true;
+      }
+    }
     wantZ = Math.max(FLOOR_Z_MIN + d.radius * 0.5, Math.min(FLOOR_Z_MAX - d.radius * 0.5, wantZ));
 
     if (e.kb > 0) {
@@ -1878,7 +1938,7 @@ export class Combat {
     let dx = wantX - e.x;
     const dz = wantZ - e.z;
     // Au contact, la mêlée ne recule pas devant Gaspard (sauf le rapide, qui harcèle).
-    const engagedMelee = melee && d.role !== 'rapide' && e.x - d.radius - this.heroX < d.reach + 0.7;
+    const engagedMelee = !prey && melee && d.role !== 'rapide' && e.x - d.radius - this.heroX < d.reach + 0.7;
     // … sauf s'il le chevauche ou s'est retrouvé derrière : il reprend sa place devant.
     if (engagedMelee && dx > 0 && e.x - d.radius - this.heroX > 0.1) dx = 0;
     // Tireurs et soutiens cessent de fuir quand Gaspard est sur eux : sinon il frappe
@@ -1891,7 +1951,7 @@ export class Combat {
       if (sauced?.slippery) this.duo.step(e.id); // gras au sol : il tombe
       // Anti-blocage : distancé par les charges de Gaspard, un ennemi resté derrière lui
       // (donc hors d'atteinte) revient en courant au lieu de traîner jusqu'à `WAVE_LIMIT`.
-      const behind = e.x - d.radius < this.heroX - 0.3;
+      const behind = !prey && e.x - d.radius < this.heroX - 0.3;
       const sp = Math.max(d.speed * e.spdMul * pace * Math.min(1, dist + 0.3), behind ? 7 : 0);
       e.x += (dx / dist) * sp * dt;
       e.z += (dz / dist) * sp * dt;
@@ -1901,7 +1961,7 @@ export class Combat {
     }
 
     const inPlace = Math.abs(e.x - wantX) < 0.6 && e.x - this.heroX < 14;
-    const tokenOk = !melee || e.x - d.radius - this.heroX < d.reach + 0.7;
+    const tokenOk = !!prey || !melee || e.x - d.radius - this.heroX < d.reach + 0.7;
     if (e.cd <= 0 && inPlace && tokenOk && !v.busy) {
       e.cd = d.cooldown * (0.8 + Math.random() * 0.4);
       v.attack(() => this.enemyStrike(e));
@@ -1920,6 +1980,7 @@ export class Combat {
       this.fx.number(new Vector3(e.x - d.radius, e.view.centerY() + 0.5, e.z), 'À côté !', 'miss');
       return;
     }
+    if (this.strikeAlly(e)) return;
     if (this.cambuse.strike(e)) return;
     this.cambuse.echo(e);
     if (d.role === 'tireur') {
@@ -1954,6 +2015,54 @@ export class Combat {
       const heavy = d.role === 'caid' || d.role === 'costaud';
       this.heroDamage(e.dmg, d.role === 'caid' ? 0.35 : heavy ? 0.2 : 0.06, heavy ? 0.5 : 0);
     }
+  }
+
+  // --- Mêlée contre un allié (game/team.ts, « Cibles et dégâts ») --------------
+
+  private claim(e: Enemy, ally: Ally, share: number, slap?: number): void {
+    e.prey = { ally, share, slap };
+  }
+
+  private unclaim(e: Enemy): void {
+    if (e.prey?.turned) e.view.root.rotation.y = Math.PI - 0.85;
+    e.prey = undefined;
+  }
+
+  /** L'allié vers qui il s'est tourné tout entier (réclamé à 100 %, et debout). */
+  private preyOf(e: Enemy): Ally | null {
+    const p = e.prey;
+    if (!p) return null;
+    // Anti-blocage : resté derrière Gaspard (hors de sa portée), il lâche l'allié et revient,
+    // sinon la vague ne finirait jamais.
+    const stuck = e.x - e.def.radius < this.heroX - 0.3;
+    if (!stuck && p.share >= 1 && p.slap === undefined && p.ally.standing) return p.ally;
+    if (p.turned && (stuck || !p.ally.standing)) {
+      e.view.root.rotation.y = Math.PI - 0.85;
+      p.turned = false;
+    }
+    return null;
+  }
+
+  /** Vrai : ce coup était pour un allié (le porter, ou le manquer). */
+  private strikeAlly(e: Enemy): boolean {
+    const p = e.prey;
+    const d = e.def;
+    if (!p || !p.ally.standing || d.role === 'soutien' || e.x - d.radius < this.heroX - 0.3) return false;
+    const at = p.ally.position;
+    const gap = Math.abs(e.x - at.x) - d.radius;
+    if (p.slap !== undefined) {
+      // Tireur collé : il ne peut plus tirer, il gifle.
+      if (gap >= 1.2) return false;
+      p.ally.hurt(e.dmg * p.slap, undefined, { from: 'gifle', foe: e.id });
+      return true;
+    }
+    if (p.share < 1) {
+      if (Math.random() >= p.share) return false;
+      this.fx.number(new Vector3(e.x, e.view.centerY() + 1.2, e.z), '!', 'miss', '#ffd34d');
+    } else if (d.role === 'tireur') return false;
+    else if (gap > d.reach + 0.6) return true;
+    p.ally.hurt(e.dmg, undefined, { from: 'contact', heavy: d.role === 'caid' || d.role === 'costaud', foe: e.id });
+    return true;
   }
 
   // --- Caïds : phases spéciales ------------------------------------------------
@@ -2113,7 +2222,8 @@ export class Combat {
             if (!this.enemies.includes(e) || e.stun > 0 || this.ko > 0) return;
             for (let i = 0; i < 8; i++) this.pieces.splash('#161022', new Vector3(e.x + (this.heroX - e.x) * (i / 8), 1.8, e.z + (this.heroZ - e.z) * (i / 8)), -1, 1.4, 3);
             // Parfois, le jet part vers Iris.
-            if (this.duo.standing && Math.random() < 0.3) this.duo.hurt(e.dmg * 0.5, 'ink');
+            const who = this.team.pick(0.3);
+            if (who) who.hurt(e.dmg * 0.5, 'ink', { from: 'phase', foe: e.id });
             else {
               this.blind();
               this.heroDamage(e.dmg * 0.5, 0.1);
@@ -2125,7 +2235,8 @@ export class Combat {
         if (e.specialCd <= 0 && Math.abs(dx) < 6) {
           e.specialCd = 6;
           this.fx.number(new Vector3(e.x, 3.2, e.z), 'Fil à la patte !', 'miss', '#ffd84a');
-          if (this.duo.standing && Math.random() < 0.3) this.duo.hurt(e.dmg * 0.3, 'link');
+          const who = this.team.pick(0.3);
+          if (who) who.hurt(e.dmg * 0.3, 'link', { from: 'phase', foe: e.id });
           else this.tie(2);
         }
         return false;
@@ -2199,15 +2310,15 @@ export class Combat {
     const mesh = tpl.clone('shot', null, true) as Mesh;
     mesh.setEnabled(true);
     const from = new Vector3(e.x - 0.3, d.legLen + d.shoulder[1] + 0.2, e.z);
-    // Une part des projectiles vise Iris, au fond.
-    const iris = this.duo.standing && Math.random() < IRIS.aimShare;
-    const at = iris ? this.duo.position : new Vector3(this.heroX + 0.1, 0, this.heroZ);
+    // Une part des projectiles vise un allié (Iris au fond, par exemple).
+    const ally = this.team.aim();
+    const at = ally ? ally.position : new Vector3(this.heroX + 0.1, 0, this.heroZ);
     const to = new Vector3(at.x, 1.3, at.z + zOff);
     const T = 0.7;
     const vel = new Vector3((to.x - from.x) / T, (to.y - from.y) / T + 0.5 * 9 * T, (to.z - from.z) / T);
     mesh.position.copyFrom(from);
     const kind = ENCREURS.includes(d.id) ? 'ink' : FICELEURS.includes(d.id) ? 'link' : undefined;
-    this.shots.push({ mesh, pos: from, vel, life: T, dmg: e.dmg * mul, kind, iris });
+    this.shots.push({ mesh, pos: from, vel, life: T, dmg: e.dmg * mul, kind, ally, heavy: coco || e.def.role === 'caid', foe: e.id });
   }
 
   private updateShots(dt: number): void {
@@ -2220,7 +2331,7 @@ export class Combat {
       s.mesh.rotation.z += dt * 18;
       s.mesh.rotation.x += dt * 7;
       // « Paravent de mousse » : arrêté en vol.
-      if (this.duo.blocking > 0 && s.life < 0.3) {
+      if (this.team.blocking > 0 && s.life < 0.3) {
         this.pieces.splash('#f4f1ea', s.pos, -1, 1.2, 5);
         s.mesh.dispose();
         this.shots.splice(i, 1);
@@ -2229,7 +2340,7 @@ export class Combat {
       if (s.life <= 0) {
         s.mesh.dispose();
         this.shots.splice(i, 1);
-        if (s.iris) this.duo.hurt(s.dmg, s.kind);
+        if (s.ally) s.ally.hurt(s.dmg, s.kind, { from: 'tir', heavy: s.heavy, foe: s.foe });
         else if (Math.abs(s.pos.x - this.heroX) < 1.2) {
           this.heroDamage(s.dmg, 0.04);
           if (this.ko <= 0 && s.kind === 'ink') this.blind();
@@ -2266,7 +2377,7 @@ export class Combat {
     // gabarits : ils glissent juste ce qu'il faut pour rester devant lui, au contact.
     // (Pas ceux qui le traversent exprès.)
     for (const e of es) {
-      if (e.burrow !== 'none' || e.dash > 0 || this.cambuse.busy(e)) continue;
+      if (e.burrow !== 'none' || e.dash > 0 || this.cambuse.busy(e) || this.preyOf(e)) continue;
       const r = e.def.radius;
       const over = this.heroX + 0.75 + r - e.x;
       if (over > 0 && over < 1.25 + 2 * r && Math.abs(e.z - this.heroZ) < 0.7 + r) e.x += Math.min(over, 5 * dt);
@@ -2357,7 +2468,7 @@ export class Combat {
   }
 
   private say(text: string, dur = 3.2): void {
-    if (this.duo.talking) return; // une seule bulle à la fois
+    if (this.team.talking) return; // une seule bulle à la fois
     this.fx.say(text, () => new Vector3(this.heroX + 0.1, 2.45, this.heroZ), dur);
   }
 }

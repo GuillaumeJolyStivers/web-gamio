@@ -7,6 +7,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Combat, Enemy } from './combat';
+import type { Ally } from './team';
 import type { MoveDef } from './moves';
 import type { Role } from '../content/types';
 import { ButinFx } from '../render/butin-fx';
@@ -75,7 +76,7 @@ export interface CambuseEnemy {
   mutin?: boolean;
   demor?: number;
   boarder?: boolean;
-  board?: { t: number; x0: number; x: number; z: number; iris: boolean };
+  board?: { t: number; x0: number; x: number; z: number; ally: Ally | null };
   flank?: number;
   canon?: boolean;
   fuse?: { t: number; dur: number };
@@ -145,7 +146,7 @@ export class Cambuse {
   }
 
   get cases(): number {
-    return this.h.combat.duo.active ? MUTINERIE.casesDuo : MUTINERIE.cases;
+    return this.h.combat.team.size ? MUTINERIE.casesDuo : MUTINERIE.cases;
   }
 
   isMutin(e: Enemy): boolean {
@@ -184,7 +185,7 @@ export class Cambuse {
         const c = this.st(e);
         c.boarder = true;
         // Il attend un peu dans la mâture avant de se jeter à la corde.
-        c.board = { t: -(1.6 + Math.random() * 1.5), x0: 0, x: 0, z: 0, iris: false };
+        c.board = { t: -(1.6 + Math.random() * 1.5), x0: 0, x: 0, z: 0, ally: null };
         e.burrow = 'air';
         e.view.root.setEnabled(false);
       }
@@ -412,9 +413,9 @@ export class Cambuse {
       e.view.moving = 0;
       if (e.cd <= 0 && !e.view.busy) {
         e.cd = d.cooldown;
-        const iris = c.board?.iris ?? false;
+        const who = c.board?.ally ?? null;
         e.view.attack(() => {
-          if (iris) this.h.combat.duo.hurt(e.dmg * 0.7);
+          if (who) who.hurt(e.dmg * 0.7, undefined, { from: 'abordage', foe: e.id });
           else this.h.heroDamage(e.dmg, 0.1);
           c.flank = 0.25; // puis il repasse devant de lui-même
         });
@@ -471,11 +472,11 @@ export class Cambuse {
     b.t += dt;
     if (b.t < 0) return;
     if (was < 0) {
-      b.iris = combat.duo.standing;
-      const iris = combat.duo.position;
+      b.ally = combat.team.any();
+      const at = b.ally?.position;
       // Sur le flanc, côté salle : derrière la ligne, mais jamais caché ni hors champ.
-      b.x = b.iris ? (iris.x + combat.heroX) / 2 : combat.heroX - 1 - e.def.radius * 0.5;
-      b.z = Math.max(FLOOR_Z_MIN + 0.3, (b.iris ? iris.z : combat.heroZ) - 1.15);
+      b.x = at ? (at.x + combat.heroX) / 2 : combat.heroX - 1 - e.def.radius * 0.5;
+      b.z = Math.max(FLOOR_Z_MIN + 0.3, (at ? at.z : combat.heroZ) - 1.15);
       b.x0 = combat.heroX + (this.h.portrait() ? 3 : 5);
       e.view.root.setEnabled(true);
       e.view.root.rotation.y = -0.5;
@@ -504,11 +505,11 @@ export class Cambuse {
     e.cd = 0.9;
     combat.sfx?.land();
     combat.dust(e);
-    if (c.board!.iris) {
+    if (c.board!.ally) {
       // Une sauce Grasse sur le pont : il dérape à l'arrivée. Sinon sa chaîne saute 1 s.
       if (this.h.enemies().some((o) => o !== e && combat.sauced(o, 'grasse') && Math.abs(o.x - e.x) < 5)) {
         this.sprawl(e, 'Dérapage !');
-      } else combat.duo.interrupt(1);
+      } else c.board!.ally.interrupt(1);
     }
   }
 
@@ -551,7 +552,31 @@ export class Cambuse {
     if (this.h.combat.sauced(e, 'mousse') || this.h.combat.sauced(e, 'cocoGivree')) this.snuff(e);
   }
 
-  private snuff(e: Enemy): void {
+  /** Ce qu'un héros voit de lui (`AllyWorld.intel`). */
+  intel(e: Enemy): { fuse: boolean; parrot: boolean; parts: number; boarding: boolean } {
+    return { fuse: !!e.cb?.fuse, parrot: this.bird.on && this.bird.carrier === e, parts: e.cb?.parts ?? 0, boarding: e.burrow === 'air' || !!e.cb?.flank };
+  }
+
+  /** « Poche décousue » : une part retombe au sol, son bonus part avec. */
+  unpocket(e: Enemy): void {
+    const c = e.cb;
+    if (!this.on || !c || c.parts <= 0) return;
+    e.dmg *= (1 + BUTIN.dmgPerPart * (c.parts - 1)) / (1 + BUTIN.dmgPerPart * c.parts);
+    c.parts--;
+    this.spill(e.x, e.z, BUTIN.bossMax);
+  }
+
+  /** Le perroquet s'envole (dix petits coups de Noé, par exemple). */
+  scareParrot(e: Enemy): void {
+    const b = this.bird;
+    if (!b.on || b.carrier !== e) return;
+    b.away = PERROQUET.away;
+    b.carrier = null;
+    this.h.combat.floating(new Vector3(e.x, e.view.centerY() + 1.4, e.z), 'Envolé !', '#7fe05a');
+    this.h.combat.sfx?.squawk();
+  }
+
+  snuff(e: Enemy): void {
     if (!e.cb?.fuse) return;
     e.cb.fuse = undefined;
     e.cd = e.def.cooldown * 1.5;
@@ -676,7 +701,7 @@ export class Cambuse {
             const add = this.h.spawn('rapide', e.x, e.z);
             const c = this.st(add);
             c.boarder = true;
-            c.board = { t: -0.1 - i * 1.6, x0: 0, x: 0, z: 0, iris: false };
+            c.board = { t: -0.1 - i * 1.6, x0: 0, x: 0, z: 0, ally: null };
             add.burrow = 'air';
             add.view.root.setEnabled(false);
           }

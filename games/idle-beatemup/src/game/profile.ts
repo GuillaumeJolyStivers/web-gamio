@@ -10,6 +10,7 @@ import { BAR_SKINS } from '../ui/healthbar';
 import { IRIS_SLOTS, SLOTS, type GearSlot, type Item } from './gear';
 import { emptyIrisLevels, type IrisLevels } from './economy';
 import { uniqueChain } from './collection';
+import { NOE } from './noe-contrat';
 import { pointsFor, validTalents, type Points, type TalentId } from './talents';
 import { STAGES_PER_CYCLE } from './waves';
 import type { AttackMove } from './moves';
@@ -106,7 +107,34 @@ export function defaultIrisProfile(): IrisProfile {
  */
 export const irisUnlocked = (s: { won: readonly string[] }): boolean => s.won.includes('pot-au-feu');
 
-export type Profiles = { gaspard: HeroProfile; iris: IrisProfile };
+export type Profiles = { gaspard: HeroProfile; iris: IrisProfile; noe: NoeProfile };
+
+// --- Noé -----------------------------------------------------------------------
+
+/**
+ * Fiche du troisième héros (game/noe-contrat.ts). L'emplacement existe avant lui : rien
+ * ne s'en sert encore. Les identifiants sont gardés tels quels tant qu'ils sont bien
+ * formés ; le lot 3 les filtrera sur sa liste de gestes.
+ */
+export interface NoeProfile {
+  /** La scène d'arrivée a été jouée. */
+  met: boolean;
+  /** Gestes connus, chaîne en cours (dominos) et emplacements (4 à 10). */
+  gestes: string[];
+  chain: string[];
+  slots: number;
+  mastery: Record<string, number>;
+  talents: string[];
+  /** Tenues, attitudes, ton et habillage de sa barre. */
+  look: Record<string, string>;
+  attitudes: Record<string, string>;
+  tone: string;
+  bar: string;
+}
+
+export function defaultNoeProfile(): NoeProfile {
+  return { met: false, gestes: [], chain: [], slots: NOE.slotsMin, mastery: {}, talents: [], look: {}, attitudes: {}, tone: '', bar: BAR_SKINS[0].id };
+}
 
 /** Caïd de l'izakaya dont la victoire donne chaque fiche de sauce (voir `SAUCE_SHEETS`). */
 export const SHEET_CAID: Record<string, string> = { poissons: 'capitaine-daurade', saumure: 'pere-saumure', soja: 'colonel-caille' };

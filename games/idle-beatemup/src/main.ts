@@ -11,6 +11,7 @@ import { COSMETICS, COSMETIC_BY_ID, composeLook, unlocked } from './content/cosm
 import { computeStats } from './game/stats';
 import { BARS, grantSauceSheets, irisUnlocked, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { duoSetup } from './game/duo';
+import { Factice } from './game/factice';
 import { ARRIVAL } from './content/lines-iris';
 import { SAUCES, gainSauceXp } from './game/sauces';
 import { IrisIntro } from './ui/iris-intro';
@@ -655,6 +656,12 @@ function updateHud(dt: number): void {
 const audio = new Audio(save.muted);
 audio.setVolumes(save.volSfx, save.volMusic);
 enc.sfx = audio;
+// Essais seulement : ?factice ajoute un troisième héros en bâtons (game/factice.ts).
+if (params.has('factice')) {
+  const factice = new Factice(enc.allyWorld());
+  enc.addAlly(factice);
+  (window as unknown as { __factice?: Factice }).__factice = factice;
+}
 
 // --- Capacités activables ---
 const abilities = new Abilities({
@@ -1158,7 +1165,7 @@ function updateIrisHud(dt: number): void {
   if (irisSkin !== save.heroes.iris.bar) irisBar.setSkin((irisSkin = save.heroes.iris.bar));
   const b = enc.duo.brain;
   irisBar.update(b.isDown ? 0 : b.hp, b.stats.maxHp, dt);
-  enc.duo.abilities.auto = abilities.auto;
+  enc.team.setAuto(abilities.auto);
   irisAbilityBar.refresh(abilities.auto);
 }
 

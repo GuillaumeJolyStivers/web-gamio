@@ -4,6 +4,7 @@
 
 import { MAX_VERSION, STEPS, entryStage, fromLinear, openVersion, placeOf, stageAt, type Cleared } from '../game/versions';
 import { REGIONS, isRegionFree } from '../game/waves';
+import { NOE } from '../game/noe-contrat';
 import { IRIS_UPGRADES, UPGRADES, emptyLevels, type Levels } from '../game/economy';
 import { ALL_MOVES, DEFAULT_CHAIN, MAX_SLOTS, STARTING_MOVES, type AttackMove } from '../game/moves';
 import { FAMILY_SHEET, KILL_SHEETS, cleanMoves, ensureStarting, uniqueChain } from '../game/collection';
@@ -17,8 +18,8 @@ import {
   CAIDS_REGION1, COSMETICS, COSMETIC_BY_ID, DEFAULT_ATTITUDES, sanitizeAttitudes, sanitizeChoice, unlocked,
 } from '../content/cosmetics';
 import {
-  BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultIrisProfile, defaultProfile, grantSauceSheets, progressOf, rememberLooks, snapshot,
-  type Build, type HeroProfile, type IrisBuild, type IrisProfile, type Profiles,
+  BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultIrisProfile, defaultNoeProfile, defaultProfile, grantSauceSheets, progressOf, rememberLooks, snapshot,
+  type Build, type HeroProfile, type IrisBuild, type IrisProfile, type NoeProfile, type Profiles,
 } from '../game/profile';
 import { IRIS_COSMETICS, IRIS_COSMETIC_BY_ID, irisUnlocked as cosmeticOpen, sanitizeIrisChoice } from '../content/cosmetics-iris';
 import { IRIS_TONE_IDS } from '../content/lines-iris';
@@ -103,7 +104,7 @@ export function defaultSave(): SaveData {
     totalKills: 0, totalCoins: 0, ingredients: emptyLarder(), moves: [...STARTING_MOVES], sheets: [], mastery: {}, chain: [...DEFAULT_CHAIN],
     slots: 3, items: [], equipped: {}, nextItemId: 1, stars: 0, starsTotal: 0, tree: {}, runBest: 1, rules: [], muted: true,
     speed: 1, volSfx: 1, volMusic: 1, guide: { seen: [], off: false },
-    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, tourDue: false, perks: [], cleared: [], honors: [], commisOn: true, lastSeen: Date.now(),
+    heroes: { gaspard: defaultProfile(), iris: defaultIrisProfile(), noe: defaultNoeProfile() }, looks: [], caids: [], seen: [], won: [], grands: 0, tourDue: false, perks: [], cleared: [], honors: [], commisOn: true, lastSeen: Date.now(),
   };
 }
 
@@ -444,8 +445,43 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     }
     return p;
   };
+  // --- Noé (l'emplacement précède le héros) : absent de toutes les parties d'avant.
+  const noeProfile = (value: unknown): NoeProfile => {
+    const h = obj(value, 'heroes.noe');
+    const p = defaultNoeProfile();
+    const ID = /^[\w:#.-]{1,40}$/;
+    const ids = (v: unknown, what: string): string[] => {
+      const raw = list(v, what);
+      const ok = raw.filter((x): x is string => typeof x === 'string' && ID.test(x));
+      if (ok.length !== raw.length) bad(what);
+      return ok;
+    };
+    const words = (v: unknown, what: string): Record<string, string> => {
+      const found: Record<string, string> = {};
+      for (const [k, x] of Object.entries(obj(v, what)).slice(0, 30)) {
+        if (ID.test(k) && typeof x === 'string' && ID.test(x)) found[k] = x;
+        else bad(what);
+      }
+      return found;
+    };
+    p.met = bool(h.met, false, 'noe.met');
+    p.gestes = [...new Set(ids(h.gestes, 'noe.gestes'))];
+    p.slots = int(h.slots, NOE.slotsMin, 'noe.slots', NOE.slotsMin, NOE.slotsMax);
+    p.chain = [...new Set(ids(h.chain, 'noe.chain'))].slice(0, p.slots);
+    p.talents = ids(h.talents, 'noe.talents');
+    for (const [k, v] of Object.entries(obj(h.mastery, 'noe.mastery')).slice(0, 80)) if (ID.test(k)) p.mastery[k] = num(v, 0, 'noe.mastery');
+    p.look = words(h.look, 'noe.look');
+    p.attitudes = words(h.attitudes, 'noe.attitudes');
+    if (typeof h.tone === 'string' && (h.tone === '' || ID.test(h.tone))) p.tone = h.tone;
+    else if (h.tone !== undefined) bad('noe.tone');
+    if (h.bar !== undefined) {
+      if (BARS.some((b) => b.id === `barre:${String(h.bar)}`)) p.bar = String(h.bar);
+      else bad('noe.bar');
+    }
+    return p;
+  };
   const heroes = obj(d.heroes, 'heroes');
-  out.heroes = { gaspard: profile(heroes.gaspard), iris: irisProfile(heroes.iris) };
+  out.heroes = { gaspard: profile(heroes.gaspard), iris: irisProfile(heroes.iris), noe: noeProfile(heroes.noe) };
   grantSauceSheets(out);
 
   dropLocked(out);

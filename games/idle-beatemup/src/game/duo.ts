@@ -3,9 +3,7 @@
 // et `reactions.ts` ; `combat.ts` fournit le monde (`DuoWorld`) et appelle les accroches.
 
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { Scene } from '@babylonjs/core/scene';
-import type { EnemyDef } from '../content/types';
-import type { EnemyView } from '../render/enemy';
+import type { Ally, AllyWorld, TeamFoe } from './team';
 import { Iris } from '../render/iris';
 import { coteDuTir, type IrisAction as IrisPose } from '../render/iris-poses';
 import { mainDuTir, nomDuTir } from '../render/iris-tirs';
@@ -13,8 +11,6 @@ import type { IrisLook } from '../render/iris-wardrobe';
 import { SauceFx, type SauceTarget, type UltimateStep } from '../render/sauce-fx';
 import { FLOOR_Z_MAX, FLOOR_Z_MIN } from '../render/stage';
 import { SauceSfx } from '../core/sauce-sfx';
-import type { Audio } from '../core/audio';
-import type { Fx } from '../ui/fx';
 import { StatusPills, type Pill } from '../ui/iris-status';
 import {
   BOSS_TALKS, DEFEAT_TALKS, IRIS_LINES, REACTION_TALKS, VICTORY_TALKS, type IrisTone, type Speaker, type Talk,
@@ -49,43 +45,15 @@ export interface DuoSetup {
   idle?: IrisPose;
 }
 
-export interface DuoFoe {
-  id: number;
-  def: EnemyDef;
-  view: EnemyView;
-  x: number;
-  z: number;
-  hp: number;
-  maxHp: number;
-  shell?: number;
-  burrow: string;
-}
+export type DuoFoe = TeamFoe;
 
-/** Ce que le combat prête à Iris. */
-export interface DuoWorld {
-  scene: Scene;
-  fx: Fx;
-  sfx(): Audio | null;
-  shake(n: number): void;
-  slowMo(s: number): void;
-  after(s: number, fn: () => void): void;
-  foes(): readonly DuoFoe[];
-  shielded(f: DuoFoe): boolean;
-  /** Renvoie les dégâts faits ; `silent` : pas de chiffre (il sera regroupé). */
-  hurtFoe(id: number, amount: number, color: string | undefined, big: boolean, flinch: boolean, silent?: boolean): number;
-  /** Chiffre discret, pour les dégâts regroupés d'Iris. */
-  smallNumber(f: DuoFoe, amount: number, color: string): void;
-  breakShell(id: number, notches: number): void;
-  stun(id: number, seconds: number): void;
-  hero(): { x: number; z: number; hpRatio: number; regen: number; target: number | null; inked: boolean; links: number; nextHeavy: boolean };
-  healGaspard(hp: number): void;
+/** Ce que le combat prête à Iris : le monde d'un allié, plus ce qui est à ses sauces. */
+export interface DuoWorld extends AllyWorld {
   cleanInk(): void;
   cutLinks(n: number): void;
-  hastenGaspard(s: number): void;
   talentLoot(mobs: number): void;
   /** Record : débloque ses capacités. */
   reached(): number;
-  say(text: string, at: () => Vector3, dur: number): void;
   onSauceHit(s: SauceId): void;
   onReaction(r: ReactionId): void;
 }
@@ -108,7 +76,11 @@ const coupable = (a: IrisPose | null) => !a || /^(tir|embout|repos|degaine|victo
 /** Durée d'une réplique dans un échange. */
 const LINE_S = 2.4;
 
-export class Duo {
+export class Duo implements Ally {
+  readonly id = 'iris';
+  get aimShare(): number {
+    return IRIS.aimShare;
+  }
   readonly brain: IrisBrain;
   readonly abilities: IrisAbilities;
   private view: Iris | null = null;
