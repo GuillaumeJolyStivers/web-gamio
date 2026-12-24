@@ -30,9 +30,10 @@ const FORMES: Record<Forme, [number, number, number, number]> = {
   batonnet: [0.19, 0.034, 0.034, 1], tranche: [0.14, 0.02, 0.11, 0.7], ecaille: [0.045, 0.008, 0.045, 0.35], etincelle: [0.11, 0.012, 0.012, 1.4],
   laniere: [0.3, 0.022, 0.035, 0.8], rondelle: [0.13, 0.03, 0.13, 0.8], miette: [0.035, 0.03, 0.035, 1], noix: [0.16, 0.11, 0.14, 0.9],
   crouton: [0.09, 0.08, 0.09, 1], ficelle: [0.09, 0.012, 0.012, 0.3], zeste: [0.08, 0.008, 0.02, 0.2],
+  petale: [0.19, 0.012, 0.19, 0.35],
 };
 
-const LEGUMES = ['#f2862b', '#f6c945', '#7cb83c', '#d8412f', '#f3ead2'];
+const LEGUMES = ['#f2862b', '#f6c945', '#7cb83c', '#b98ac0', '#f3ead2'];
 
 /** Ce que chaque geste arrache : forme, nombre par impact, couleurs. */
 const GERBES: Record<string, { forme: Forme; n: number; couleurs: string[] }> = {
@@ -60,6 +61,9 @@ interface Morceau {
   masse: number;
   vie: number;
   duree: number;
+  /** Pétale : losange allongé ; `decal` écarte le revers du dessus. */
+  petale?: boolean;
+  decal?: number;
 }
 
 interface Echantillon {
@@ -70,7 +74,42 @@ interface Echantillon {
 }
 
 const couleurDe = (l: Lame): Color3 =>
-  Color3.FromHexString(l === 'eminceur' ? MANCHES.eminceur : l === 'filet' ? MANCHES.filet : l === 'pain' ? MANCHES.pain : l === 'desosseur' || l === 'huitres' ? MANCHES.desosseur : l === 'fusil' || l === 'ciseaux' ? '#c8d4e0' : MANCHES.petit);
+  Color3.FromHexString(l === 'eminceur' ? '#ffdfa6' : l === 'filet' ? MANCHES.filet : l === 'pain' ? MANCHES.pain : l === 'desosseur' || l === 'huitres' ? MANCHES.desosseur : l === 'fusil' || l === 'ciseaux' ? '#c8d4e0' : MANCHES.petit);
+
+/**
+ * La noix détachée (diamètre 1) : un palet bombé, ivoire, à dessus doré et croissant
+ * de corail. Ombrage peint dans les sommets.
+ */
+function noixBombee(scene: Scene, materiau: StandardMaterial): Mesh {
+  const cotes = 12;
+  const rangs: [number, number, string][] = [[0, -0.42, '#d9c6a4'], [0.44, -0.4, '#d9c6a4'], [0.52, -0.1, '#fff1da'], [0.47, 0.22, '#fff8ea'], [0.3, 0.4, '#f4c77a'], [0, 0.48, '#e8a54c']];
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  rangs.forEach(([r, y, teinte], j) => {
+    for (let i = 0; i < cotes; i++) {
+      const a = (i / cotes) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+      // Le corail : un croissant orangé sur le flanc côté caméra.
+      const corail = j === 2 && i >= 8 && i <= 10;
+      const c = Color3.FromHexString(corail ? '#ff9a2e' : teinte).scale(0.86 - 0.14 * Math.cos(a));
+      col.push(c.r, c.g, c.b, 1);
+      if (j) {
+        const b = (j - 1) * cotes, h = j * cotes, k = (i + 1) % cotes;
+        idx.push(b + i, b + k, h + k, b + i, h + k, h + i);
+      }
+    }
+  });
+  const mesh = new Mesh('decoupeNoix', scene);
+  const vd = new VertexData();
+  const normales: number[] = [];
+  VertexData.ComputeNormals(pos, idx, normales);
+  Object.assign(vd, { positions: pos, indices: idx, colors: col, normals: normales });
+  vd.applyToMesh(mesh);
+  mesh.material = materiau;
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.setEnabled(false);
+  return mesh;
+}
 
 const NAVET: Aliment = { teinte: '#ffffff', t0: 0.08, t1: 0.96, quarts: true, saut: 0.82 };
 const TRACES = 6;
@@ -91,6 +130,12 @@ export class DecoupeFx {
   private samples: Record<'R' | 'L', Echantillon[]> = { R: [], L: [] };
   private traces: { a: Vector3; b: Vector3; t: number }[] = [];
   private aliment: Mesh;
+  /** Deux jeux de couleurs : à pans (les quarts se voient) ou uni (une tomate reste une tomate). */
+  private pans: number[] = [];
+  private uni: number[] = [];
+  private coquille: number[] = [];
+  private jeu: number[] | null = null;
+  private noix: Mesh;
   private quart = 0;
   private fixes = 0;
   private t = 0;
@@ -158,18 +203,23 @@ export class DecoupeFx {
     this.matAliment.specularColor = Color3.Black();
     this.aliment = new Mesh('decoupeNavet', scene);
     const boule = CreateIcoSphereVertexData({ radius: 0.15, subdivisions: 2, flat: true });
-    const teinte: number[] = [];
+    const teinte = this.pans;
     const p = boule.positions!;
     for (let i = 0; i < p.length; i += 3) {
       const violet = p[i] > 0.02 ? 1 : 0;
       const vert = p[i + 1] > 0.12 ? 1 : 0;
       teinte.push(...(vert ? [0.45, 0.72, 0.25, 1] : violet ? [0.66, 0.34, 0.66, 1] : [0.96, 0.93, 0.82, 1]));
+      this.uni.push(...(vert ? [0.45, 0.8, 0.3, 1] : [0.97, 0.97, 0.97, 1]));
+      // Coquille : des côtes sombres en éventail, sans tige.
+      const cote = Math.floor((Math.atan2(p[i], p[i + 1]) / Math.PI) * 6 + 12) % 2;
+      this.coquille.push(...(cote ? [0.62, 0.55, 0.62, 1] : [1, 0.96, 0.92, 1]));
     }
     boule.colors = teinte;
-    boule.applyToMesh(this.aliment);
+    boule.applyToMesh(this.aliment, true);
     this.aliment.material = this.matAliment;
     this.aliment.isPickable = false;
     this.aliment.setEnabled(false);
+    this.noix = noixBombee(scene, this.matMorceaux);
 
     this.abonne = (a, i, total) => this.impact(a, i, total);
     noe.impacts.push(this.abonne);
@@ -180,7 +230,7 @@ export class DecoupeFx {
     return this.morceaux.reduce((n, m) => n + (m ? 1 : 0), 0);
   }
 
-  private semer(forme: Forme, p: Vector3, v: Vector3, couleur: string, duree: number): void {
+  private semer(forme: Forme, p: Vector3, v: Vector3, couleur: string, duree: number): Morceau {
     // Plein : le plus ancien emplacement est repris.
     const i = this.libre;
     this.libre = (this.libre + 1) % this.max;
@@ -193,6 +243,20 @@ export class DecoupeFx {
     };
     const c = Color3.FromHexString(couleur);
     this.couleurs.set([c.r, c.g, c.b, 1], i * 4);
+    return this.morceaux[i]!;
+  }
+
+  /** Un pétale de peau : le dessus, et son revers clair collé dessous. */
+  private petale(p: Vector3, v: Vector3, dessus: string, envers: string, duree: number): void {
+    const a = this.semer('petale', p, v, dessus, duree);
+    a.petale = true;
+    a.w.scaleInPlace(0.45);
+    const b = this.semer('petale', p, v.clone(), envers, duree);
+    b.petale = true;
+    b.decal = 0.014;
+    b.s = [a.s[0] * 0.74, a.s[1], a.s[2] * 0.74];
+    b.r.copyFrom(a.r);
+    b.w.copyFrom(a.w);
   }
 
   /** Impact d'un geste : la gerbe correspondante au point visé. */
@@ -263,6 +327,18 @@ export class DecoupeFx {
         }
         return;
       }
+      case 'petales':
+        // La croix (quatre premiers coups) reste claire et discrète ; ensuite la peau
+        // part en grands pétales, de plus en plus haut.
+        if (i < 4) {
+          for (let k = -2; k <= 2; k++) this.semer('miette', p.add(new Vector3(i < 2 ? 0 : k * 0.07, i < 2 ? k * 0.07 : 0, -0.1)), new Vector3(0, 0.4, 0), g.envers!, vie(0.3) * 0.4);
+          return;
+        }
+        // La peau se détache de la tomate tenue, pas de l'ennemi.
+        for (let k = 0; k < (fin ? 6 : n); k++) {
+          this.petale(this.ancre('mainL').addInPlaceFromFloats(sens * 0.08, 0.2, -0.1), new Vector3(-sens * (0.2 + Math.random() * 1.1) + hasard(0.8), 0.7 + Math.random() * 1.2, -0.5 + hasard(0.9)), c(k), g.envers!, vie(0.9));
+        }
+        return;
       case 'etoile':
         for (let k = 0; k < Math.max(5, n); k++) {
           const a = (k / Math.max(5, n)) * Math.PI * 2;
@@ -333,6 +409,7 @@ export class DecoupeFx {
         poser(Vector3.Lerp(x, y, 0.5), l.couleurs[k % l.couleurs.length]);
       }
     }
+    let noix = false;
     for (const b of fx?.blocs ?? []) {
       const c = b.cles;
       if (n >= this.fixes || t < c[0][0] || t > c[c.length - 1][0]) continue;
@@ -340,10 +417,20 @@ export class DecoupeFx {
       while (k < c.length - 2 && t > c[k + 1][0]) k++;
       const u = Math.min(1, Math.max(0, (t - c[k][0]) / (c[k + 1][0] - c[k][0] || 1)));
       const v = (j: number) => c[k][j] + (c[k + 1][j] - c[k][j]) * u;
+      const lieu = this.ancre(b.ancre).addInPlaceFromFloats(v(1) * this.sens, v(2), v(3));
+      if (b.forme === 'noix') {
+        noix = true;
+        this.noix.position.copyFrom(lieu);
+        this.noix.rotation.set(-0.45, 0, v(4) * this.sens);
+        this.noix.scaling.set(...b.taille);
+        continue;
+      }
       Quaternion.FromEulerAnglesToRef(0.12, 0, v(4) * this.sens, q);
       s.set(...b.taille);
-      poser(this.ancre(b.ancre).addInPlaceFromFloats(v(1) * this.sens, v(2), v(3)), b.couleur);
+      poser(lieu, b.couleur);
     }
+    this.noix.setEnabled(noix);
+    this.traine.setEnabled(!noix);
     this.matrices.fill(0, (this.max + n) * 16, (this.max + this.fixes) * 16);
     return n > 0;
   }
@@ -397,7 +484,9 @@ export class DecoupeFx {
     const p = noe.main('L');
     const saut = al.saut === undefined ? 0 : Math.max(0, (t - al.saut) / (al.t1 - al.saut));
     const k = al.k ?? 1;
-    this.aliment.scaling.setAll(k);
+    const jeu = al.quarts ? this.pans : al.coquille ? this.coquille : this.uni;
+    if (jeu !== this.jeu) this.aliment.updateVerticesData('color', (this.jeu = jeu));
+    this.aliment.scaling.set(k, al.coquille ? k * 0.55 : k, k);
     this.matAliment.diffuseColor.copyFrom(Color3.FromHexString(al.teinte));
     this.aliment.position.set(p.x + 0.02, p.y + 0.17 * k + saut * 1.1, p.z);
     this.aliment.rotation.set(0.25, this.quart, saut * 7);
@@ -472,7 +561,17 @@ export class DecoupeFx {
         const k = Math.min(1, (y.duree - y.vie) / 0.15);
         s.set(y.s[0] * k, y.s[1] * k, y.s[2] * k);
         Quaternion.FromEulerAnglesToRef(y.r.x, y.r.y, y.r.z, q);
-        Matrix.ComposeToRef(s, q, y.p, m);
+        if (y.petale) {
+          // Un carré tourné d'un huitième puis aplati : un losange en amande.
+          Matrix.RotationYToRef(Math.PI / 4, m);
+          const forme = Matrix.Scaling(s.x, s.y, s.z).multiply(m).multiply(Matrix.Scaling(1.25, 1, 0.68));
+          Matrix.ComposeToRef(new Vector3(1, 1, 1), q, y.p, m);
+          forme.multiplyToRef(m, m);
+          if (y.decal) {
+            const d = new Vector3(0, y.decal, 0).applyRotationQuaternion(q);
+            m.setTranslation(y.p.add(d));
+          }
+        } else Matrix.ComposeToRef(s, q, y.p, m);
         m.copyToArray(this.matrices, i * 16);
       } else this.matrices.fill(0, i * 16, i * 16 + 16);
     }
@@ -487,7 +586,7 @@ export class DecoupeFx {
   dispose(): void {
     const i = this.noe.impacts.indexOf(this.abonne);
     if (i >= 0) this.noe.impacts.splice(i, 1);
-    for (const m of [this.cube, this.traine, this.aliment]) m.dispose();
+    for (const m of [this.cube, this.traine, this.aliment, this.noix]) m.dispose();
     for (const m of [this.matMorceaux, this.matTraine, this.matAliment]) m.dispose();
   }
 }

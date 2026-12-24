@@ -56,11 +56,11 @@ export const gestes: Record<string, NoeActionDef> = {
   // libre levé derrière comme un escrimeur.
   escaloper: geste({
     dur: 0.9, exact: true, prend: 'filet', finit: 'eminceur', sortie: 0.87,
-    fx: { timbre: [5000, 300], gerbe: { forme: 'tranche', n: 2, couleurs: ['#f6b9a0', '#fbe0cf'], elan: [1.6, 0.9, -0.4], duree: 0.6 } },
+    fx: { timbre: [5000, 300], gerbe: { forme: 'tranche', n: 2, couleurs: ['#fdf1e0', '#f3e2c6'], elan: [1.6, 0.9, -0.4], duree: 0.6 } },
   }, (e) => {
     const L = 0.95;
-    e.pas('L', 0.01, 0.11, 0.62, 0.24, 0.1).pas('R', 0.03, 0.13, -0.5, -0.26, 0.05);
-    e.cle(0.12, { hy: 0.46, lean: L, side: 0.3, headP: -0.55, headR: -0.15, sourcils: -0.7, lyc: 0.4 });
+    e.pas('L', 0.01, 0.11, 0.62, 0.34, 0.1).pas('R', 0.03, 0.13, -0.5, -0.26, 0.05);
+    e.cle(0.12, { hy: 0.52, lean: 0.82, side: 0.3, headP: -0.55, headR: -0.15, sourcils: -0.7, lyc: 0.4 });
     const libre = vu(L, -0.3, 0.9, -0.34, -0.55, 0.83, -0.1);
     e.lame(0.05, 'L', null);
     for (let i = 0; i < 7; i++) {
@@ -81,8 +81,8 @@ export const gestes: Record<string, NoeActionDef> = {
     dur: 0.85, exact: true, prend: 'filet', finit: 'petit', sortie: 0.9,
     fx: {
       timbre: [3100, 190],
-      gerbe: { forme: 'laniere', n: 3, couleurs: ['#cfd8de', '#f6b9a0'], elan: [-1.8, 2.0, -0.4], duree: 0.6 },
-      liens: [{ de: 0.2, a: 0.72, p0: 'piedR', p1: 'mainL', couleurs: ['#c9d6e0', '#e8b9a6'], epaisseur: 0.055, fleche: 0.04 }],
+      gerbe: { forme: 'laniere', n: 3, couleurs: ['#cfd8de', '#9fb4c4'], elan: [-1.8, 2.0, -0.4], duree: 0.6 },
+      liens: [{ de: 0.2, a: 0.72, p0: 'piedR', p1: 'mainL', couleurs: ['#c9d6e0', '#93a9bb'], epaisseur: 0.055, fleche: 0.04 }],
     },
   }, (e) => {
     // Le pied droit avance et écrase le bout de la peau.

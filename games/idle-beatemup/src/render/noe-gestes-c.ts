@@ -9,9 +9,9 @@ export const gestes: Record<string, NoeActionDef> = {
     dur: 0.85, exact: true, prend: 'petit', finit: 'eminceur', sortie: 0.87, outil: 'office',
     fx: {
       timbre: [5600, 360],
-      gerbe: { forme: 'copeau', n: 2, couleurs: ['#d8321f', '#ff6a4a'], motif: 'croix' },
-      aliment: { teinte: '#ff5a44', t0: 0.09, t1: 0.95 },
-      liens: [{ de: 0.55, a: 0.86, p0: 'mainL', p1: 'mainR', couleurs: ['#d8321f', '#ef5038'], epaisseur: 0.05, fleche: -0.06 }],
+      gerbe: { forme: 'petale', n: 2, couleurs: ['#ffb51f', '#ff9d14'], envers: '#fff3bd', motif: 'petales', duree: 0.9 },
+      aliment: { teinte: '#ffb51f', t0: 0.09, t1: 0.95 },
+      liens: [{ de: 0.55, a: 0.86, p0: 'mainL', p1: 'mainR', couleurs: ['#ffb51f', '#ffc94a'], epaisseur: 0.05, fleche: -0.06 }],
     },
   }, (e) => {
     const L = 0.08;
@@ -130,9 +130,9 @@ export const gestes: Record<string, NoeActionDef> = {
     fx: {
       timbre: [3800, 700],
       gerbe: { forme: 'miette', n: 3, couleurs: ['#d9d2c4', '#f3ead2'], elan: [0.8, 1.6, -0.6], duree: 0.4 },
-      aliment: { teinte: '#b9b4c4', t0: 0.09, t1: 0.95, k: 0.9 },
+      aliment: { teinte: '#b9b4c4', t0: 0.09, t1: 0.95, coquille: true },
       blocs: [{
-        ancre: 'mainL', taille: [0.17, 0.12, 0.15], couleur: '#fff6e8',
+        ancre: 'mainL', forme: 'noix', taille: [0.21, 0.2, 0.21], couleur: '#fff6e8',
         cles: [[0.64, 0.02, 0.22, 0, 0], [0.71, -0.02, 0.85, -0.1, 3], [0.79, 0.0, 0.14, -0.05, 6.28], [0.9, 0.0, 0.14, -0.05, 6.28]],
       }],
     },

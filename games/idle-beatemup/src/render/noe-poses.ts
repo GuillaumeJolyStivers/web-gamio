@@ -61,7 +61,7 @@ export type Famille = 'eminceur' | 'petit' | 'pain' | 'desosseur' | 'filet';
 // --- Effets et sons propres à un geste (données, lues par decoupe-fx et decoupe-sfx) ------
 
 export type Forme =
-  | 'de' | 'des' | 'copeau' | 'ruban' | 'batonnet' | 'tranche' | 'ecaille' | 'etincelle' | 'laniere' | 'rondelle' | 'miette' | 'noix' | 'crouton' | 'ficelle' | 'zeste';
+  | 'de' | 'des' | 'copeau' | 'ruban' | 'batonnet' | 'tranche' | 'ecaille' | 'etincelle' | 'laniere' | 'rondelle' | 'miette' | 'noix' | 'crouton' | 'ficelle' | 'zeste' | 'petale';
 
 /** Point d'accroche. 'cible' = `fx.cible`, sinon 0,9 devant Noé à hauteur 0,9. */
 export type Ancre = 'mainR' | 'mainL' | 'pointeR' | 'pointeL' | 'piedR' | 'piedL' | 'cible';
@@ -71,6 +71,8 @@ export interface Gerbe {
   forme: Forme;
   n: number;
   couleurs: string[];
+  /** Revers d'un pétale (deuxième épaisseur, claire). */
+  envers?: string;
   /** Durée de vie (s). */
   duree?: number;
   /** Vitesse moyenne [x, y, z] : x devant Noé, z < 0 vers la salle. Remplace le motif. */
@@ -81,7 +83,7 @@ export interface Gerbe {
    * 'etoile' ; 'croix' : deux traits croisés ; 'quadrillage' ; 'zigzag' ; 'saut' : un
    * seul gros morceau qui bondit. 'etincelle' sans motif : au croisement des deux lames.
    */
-  motif?: 'gerbe' | 'ruban' | 'spirale' | 'fontaine' | 'file' | 'etoile' | 'croix' | 'quadrillage' | 'zigzag' | 'saut';
+  motif?: 'gerbe' | 'petales' | 'ruban' | 'spirale' | 'fontaine' | 'file' | 'etoile' | 'croix' | 'quadrillage' | 'zigzag' | 'saut';
 }
 
 /** Bout tendu (ficelle, peau, nerf) entre deux accroches, pendant `de` → `a` (progres). */
@@ -103,6 +105,8 @@ export interface Bloc {
   ancre: Ancre;
   taille: [number, number, number];
   couleur: string;
+  /** Forme propre au lieu d'un pavé. */
+  forme?: 'noix';
   cles: [number, number, number, number, number][];
 }
 
@@ -114,6 +118,8 @@ export interface Aliment {
   /** Taille (1 : un navet). */
   k?: number;
   quarts?: boolean;
+  /** Coquillage : aplati, à côtes. */
+  coquille?: boolean;
   /** Il saute à partir de cet instant. */
   saut?: number;
 }
