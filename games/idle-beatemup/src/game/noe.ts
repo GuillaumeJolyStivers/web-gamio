@@ -65,6 +65,8 @@ export const NOE_REGLAGES = {
   /** Coup non esquivé : part minimale de ses PV nus (léger, lourd annoncé). */
   hitLight: 0.42,
   hitHeavy: 0.7,
+  /** Plafond de ses bonus acquis sur son attaque calée (équipement, améliorations, talents). */
+  bonusCap: 1.2,
   /** Distance à laquelle un ennemi qui tombe l'éclabousse. */
   splashR: 1.8,
   /** Appuis dépensés pour éviter un coup lourd. */
@@ -232,6 +234,8 @@ export class NoeAlly implements Ally {
   private low = false;
   private atk = 1;
   private atkFloor = 1;
+  /** Ce que l'équipement et les talents multiplient son attaque calée. */
+  private gain = 1;
   /** Ses PV sans équipement ni talent. */
   private bareHp = 1;
   /** Mesure des dégâts des autres : total et durée lissés, PV vus, part à déduire. */
@@ -432,6 +436,7 @@ export class NoeAlly implements Ally {
     const critF = 1 + Math.min(0.75, this.crit) * Math.max(0, this.critMul - 1);
     const base = Math.max(this.atkFloor, (NOE_REGLAGES.diapason * this.teamPower) / critF);
     this.atk = (base + this.mods.atkAdd) * this.mods.atkMul;
+    this.gain = this.atk / base;
   }
 
   /** Écoute le combat : les PV perdus en face, moins les siens, font la mesure. */
@@ -886,11 +891,13 @@ export class NoeAlly implements Ally {
     const crans = this.pare.crans(f.id);
     let d = this.atk * dmg * (1 + this.mods.cadenceBonus * run.cad) * (run.level >= 10 ? 1.1 : 1);
     const md = this.mods;
-    d *= md.dmg * (run.boost ?? 1) * (boss ? md.dmgBoss : 1) * (f.x - this.world.hero().x > NOE_REGLAGES.backFrom ? md.dmgBack * NOE_REGLAGES.backMul : md.dmgMelee);
-    if (md.fullAppuiDmg && this.appuis.n >= APPUIS.ceil) d *= 1 + md.fullAppuiDmg;
-    if (md.doubleEvery && ++this.hitN % md.doubleEvery === 0) d *= 2;
     const back = f.x - this.world.hero().x > NOE_REGLAGES.backFrom;
-    d *= this.tk.buffDmg * this.tk.mul((c: Cond) => {
+    if (back) d *= NOE_REGLAGES.backMul;
+    // Ses bonus acquis (équipement, améliorations, talents), rassemblés pour les plafonner.
+    let bonus = md.dmg * (run.boost ?? 1) * (boss ? md.dmgBoss : 1) * (back ? md.dmgBack : md.dmgMelee);
+    if (md.fullAppuiDmg && this.appuis.n >= APPUIS.ceil) bonus *= 1 + md.fullAppuiDmg;
+    if (md.doubleEvery && ++this.hitN % md.doubleEvery === 0) bonus *= 2;
+    bonus *= this.tk.buffDmg * this.tk.mul((c: Cond) => {
       switch (c) {
         case 'boss': return boss;
         case 'big': return big;
@@ -906,6 +913,9 @@ export class NoeAlly implements Ally {
         default: return false;
       }
     });
+    // Au total (attaque et vitesse comprises), ils ne multiplient jamais plus que le plafond.
+    const whole = bonus * this.gain * md.vitesse;
+    d *= whole > NOE_REGLAGES.bonusCap ? (bonus * NOE_REGLAGES.bonusCap) / whole : bonus;
     if (x.bonus?.roles.includes(role)) d *= x.bonus.mul;
     if (x.below && crans < x.below.n) d *= x.below.mul;
     if (x.finisher) d *= 1 + x.finisher.per * crans;
