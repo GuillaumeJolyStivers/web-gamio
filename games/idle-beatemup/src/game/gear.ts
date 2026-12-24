@@ -73,6 +73,10 @@ export const KNIVES = [
 ];
 const BANDANAS = ['Bandana', 'Foulard', 'Bandeau', 'Fichu'];
 const APRONS = ['Tablier de toile', 'Tablier de cuir', 'Tablier de boucher', 'Tablier à bavette'];
+/** Ramassés à la Cambuse : mêmes modèles (même rang, même forme), noms d'ici. */
+const CAMBUSE_KNIVES = ['Surin de cambuse', 'Fendoir à giraumon', 'Sabre à boudin', 'Cure-lambi', 'Machette de marché'];
+const CAMBUSE_BANDANAS = ['Madras de quart', 'Mouchoir de flibuste', 'Serre-tête d’abordage', 'Torchon de pirate'];
+const CAMBUSE_APRONS = ['Tablier en hamac', 'Devantier de calfat', 'Tablier à écailles', 'Plastron à morue'];
 
 const COLORS: { hex: string; name: string; fem: string }[] = [
   { hex: '#c8321f', name: 'rouge tomate', fem: 'rouge tomate' },
@@ -227,17 +231,17 @@ export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: numbe
     base = Math.floor(Math.random() * KNIVES.length);
     const k = KNIVES[base];
     // Accord : « Feuille de boucher » est féminin.
-    name = `${k.name} ${(base === 4 ? KNIFE_QUAL_F : KNIFE_QUAL)[rarity]}`;
+    name = `${cambuse ? CAMBUSE_KNIVES[base] : k.name} ${(base === 4 ? KNIFE_QUAL_F : KNIFE_QUAL)[rarity]}`;
     color = BLADE[rarity];
   } else {
     const c = pick(COLORS);
     color = c.hex;
     if (slot === 'bandana') {
       base = Math.floor(Math.random() * BANDANAS.length);
-      name = `${BANDANAS[base]} ${c.name} ${CLOTH_QUAL[rarity]}`;
+      name = `${(cambuse ? CAMBUSE_BANDANAS : BANDANAS)[base]} ${c.name} ${CLOTH_QUAL[rarity]}`;
     } else {
       base = Math.floor(Math.random() * APRONS.length);
-      name = `${APRONS[base]} ${c.name} ${CLOTH_QUAL[rarity]}`;
+      name = `${(cambuse ? CAMBUSE_APRONS : APRONS)[base]} ${c.name} ${CLOTH_QUAL[rarity]}`;
     }
   }
   const desc = pick((isIrisSlot(slot) ? IRIS_DESCS[slot] : DESCS[slot])[rarity]);
