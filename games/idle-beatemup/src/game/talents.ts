@@ -7,6 +7,7 @@
 import type { HeroId } from '../content/cosmetics';
 import { IRIS_TALENTS, type IrisTalentId } from './talents-iris';
 import { GASPARD_TALENTS, type TalentId } from './talents-gaspard';
+import { NOE_TALENTS, type NoeTalentId } from './talents-noe';
 import { SLOT_NAMES, type Branch as AnyBranch, type Talent as AnyTalent } from './talents-layout';
 import { TalentRuntime, describe, type Active } from './talent-effects';
 import { masteryOf, type MasteryXp } from './mastery';
@@ -15,7 +16,9 @@ import { fmt } from './economy';
 import type { Cleared } from './versions';
 
 export type { TalentId } from './talents-gaspard';
-export type AnyTalentId = TalentId | IrisTalentId;
+export type AnyTalentId = TalentId | IrisTalentId | NoeTalentId;
+/** Les héros qui ont un arbre. */
+export type TalentHero = HeroId | 'noe';
 export type Talent = AnyTalent<AnyTalentId>;
 export type Branch = AnyBranch<AnyTalentId>;
 
@@ -58,11 +61,11 @@ export const T = {
   bouncerStun: 2,
 };
 
-export const TALENT_TREES: Record<HeroId, Branch[]> = { gaspard: GASPARD_TALENTS as Branch[], iris: IRIS_TALENTS as Branch[] };
+export const TALENT_TREES: Record<TalentHero, Branch[]> = { gaspard: GASPARD_TALENTS as Branch[], iris: IRIS_TALENTS as Branch[], noe: NOE_TALENTS as Branch[] };
 
-export const talentsOf = (hero: HeroId): Talent[] => TALENT_TREES[hero].flatMap((b) => b.talents);
+export const talentsOf = (hero: TalentHero): Talent[] => TALENT_TREES[hero].flatMap((b) => b.talents);
 
-export const TALENT_BY_ID = Object.fromEntries([...talentsOf('gaspard'), ...talentsOf('iris')].map((x) => [x.id, x])) as Record<AnyTalentId, Talent>;
+export const TALENT_BY_ID = Object.fromEntries([...talentsOf('gaspard'), ...talentsOf('iris'), ...talentsOf('noe')].map((x) => [x.id, x])) as Record<AnyTalentId, Talent>;
 
 /** Rang de chaque talent pris : un talent à rangs figure autant de fois qu'il a de rangs. */
 export function ranksOf<Id extends AnyTalentId = AnyTalentId>(ids: readonly Id[]): Map<Id, number> {
@@ -171,7 +174,7 @@ export function costOf(ids: readonly AnyTalentId[]): number {
 /** `caids` : nombre de caïds différents déjà battus ; `feats` : le reste de la progression. */
 export function pointsFor(
   caids: number, moves: readonly string[], mastery: MasteryXp | Partial<Record<string, number>>, taken: readonly AnyTalentId[],
-  hero: HeroId = 'gaspard', feats: Feats = {},
+  hero: TalentHero = 'gaspard', feats: Feats = {},
 ): Points {
   const levels = masteryLevels(moves, mastery);
   const steps = hero === 'iris' ? IRIS_MASTERY_POINTS : MASTERY_POINTS;
@@ -189,7 +192,7 @@ export function pointsFor(
 
 // --- Règles de l'arbre --------------------------------------------------------
 
-export const branchOf = (id: AnyTalentId, hero: HeroId): Branch | undefined => TALENT_TREES[hero].find((b) => b.talents.some((t) => t.id === id));
+export const branchOf = (id: AnyTalentId, hero: TalentHero): Branch | undefined => TALENT_TREES[hero].find((b) => b.talents.some((t) => t.id === id));
 
 /** Points dépensés dans une branche, sans compter `skip`. */
 export function spentIn(b: Branch, ranks: ReadonlyMap<AnyTalentId, number>, skip?: AnyTalentId): number {
@@ -197,7 +200,7 @@ export function spentIn(b: Branch, ranks: ReadonlyMap<AnyTalentId, number>, skip
 }
 
 /** Ce qui empêche le premier rang, hors prix : `null` si rien. */
-export function blockedBy(x: Talent, ranks: ReadonlyMap<AnyTalentId, number>, hero: HeroId): 'exclu' | 'bloque' | null {
+export function blockedBy(x: Talent, ranks: ReadonlyMap<AnyTalentId, number>, hero: TalentHero): 'exclu' | 'bloque' | null {
   if (x.excl && talentsOf(hero).some((o) => o.id !== x.id && o.excl === x.excl && ranks.get(o.id))) return 'exclu';
   if (x.req.length && !x.req.some((id) => ranks.get(id))) return 'bloque';
   if (x.gate && spentIn(branchOf(x.id, hero)!, ranks, x.id) < x.gate) return 'bloque';
@@ -208,7 +211,7 @@ export function blockedBy(x: Talent, ranks: ReadonlyMap<AnyTalentId, number>, he
  * Ne garde que des talents connus, dans la limite de leurs rangs, avec leurs prérequis (tous
  * reliés à une racine), un seul choix par groupe exclusif, et dans le budget.
  */
-export function validTalents<T extends AnyTalentId = TalentId>(ids: readonly unknown[], budget: number, hero: HeroId = 'gaspard'): T[] {
+export function validTalents<T extends AnyTalentId = TalentId>(ids: readonly unknown[], budget: number, hero: TalentHero = 'gaspard'): T[] {
   const want = ranksOf(ids as readonly AnyTalentId[]);
   const got = new Map<AnyTalentId, number>();
   const out: T[] = [];
@@ -232,7 +235,7 @@ export function validTalents<T extends AnyTalentId = TalentId>(ids: readonly unk
 export type TalentState = 'pris' | 'libre' | 'cher' | 'bloque' | 'exclu';
 
 /** « libre » : un rang de plus est possible ; « pris » : talent pris, rien à ajouter pour l'instant. */
-export function talentState(id: AnyTalentId, taken: readonly AnyTalentId[], free: number, hero: HeroId = 'gaspard'): TalentState {
+export function talentState(id: AnyTalentId, taken: readonly AnyTalentId[], free: number, hero: TalentHero = 'gaspard'): TalentState {
   const x = talentsOf(hero).find((t) => t.id === id);
   if (!x) return 'bloque';
   const ranks = ranksOf(taken);
@@ -244,7 +247,7 @@ export function talentState(id: AnyTalentId, taken: readonly AnyTalentId[], free
 }
 
 /** Retire un rang (gratuit), et tous les talents qui ne tiennent plus sans lui. */
-export function removeTalent<T extends AnyTalentId>(id: AnyTalentId, taken: readonly T[], hero: HeroId = 'gaspard'): T[] {
+export function removeTalent<T extends AnyTalentId>(id: AnyTalentId, taken: readonly T[], hero: TalentHero = 'gaspard'): T[] {
   const i = taken.lastIndexOf(id as T);
   if (i < 0) return [...taken];
   return validTalents<T>(taken.filter((_, k) => k !== i), Infinity, hero);
@@ -260,7 +263,7 @@ const ADVICE: [string, number][] = [
   ['a', 2], ['b', 2], ['d', 1], ['e', 1], ['a', 4], ['M2', 1], ['b', 4], ['k', 1], ['a', 5], ['b', 5], ['g', 1], ['h', 1], ['l', 1],
   ['i', 3], ['j', 3], ['C', 1], ['z', 5], ['c', 4], ['S', 1], ['f', 4], ['m', 3], ['n', 3], ['D', 1], ['M3', 1], ['S', 1],
 ];
-export function suggestTalents(hero: HeroId, branch: number, budget: number): AnyTalentId[] {
+export function suggestTalents(hero: TalentHero, branch: number, budget: number): AnyTalentId[] {
   const trees = TALENT_TREES[hero];
   const order = [branch, ...trees.map((_, i) => i).filter((i) => i !== branch).sort((a, b) => Math.abs(a - branch) - Math.abs(b - branch))];
   const steps = [...order.map((i) => [i, SPINE] as const), ...order.map((i) => [i, ADVICE] as const)];

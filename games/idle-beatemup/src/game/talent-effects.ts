@@ -6,15 +6,19 @@
 export type Cond =
   | 'lourd' | 'rapide' | 'corps'
   | 'boss' | 'big' | 'stunned' | 'low' | 'healthy' | 'synergy' | 'crit' | 'hurtHero' | 'farm' | 'crowd' | 'sauced' | 'duo'
-  | 'piquante' | 'acide' | 'brulure' | 'reaction' | 'two' | 'gsauced';
+  | 'piquante' | 'acide' | 'brulure' | 'reaction' | 'two' | 'gsauced'
+  // Noé : sa cible sur la ligne arrière ou dans la mêlée, épluchée, coup d'un geste enchaîné.
+  | 'back' | 'melee' | 'pare' | 'chained';
 
 export type Stat =
   | 'atk' | 'hp' | 'rate' | 'crit' | 'critMul' | 'regen' | 'reduc' | 'armor' | 'heavy' | 'quick'
-  | 'coins' | 'ing' | 'item' | 'cd' | 'dur';
+  | 'coins' | 'ing' | 'item' | 'cd' | 'dur'
+  // Noé.
+  | 'riposte' | 'appui' | 'draw' | 'cadence' | 'capDur' | 'revive';
 
 export type Ev =
   | 'move' | 'lourd' | 'rapide' | 'corps' | 'synergy' | 'crit' | 'kill' | 'stun' | 'hurt' | 'lowhp' | 'wave' | 'boss' | 'ability'
-  | 'shot' | 'react' | 'gsauce';
+  | 'shot' | 'react' | 'gsauce' | 'dodge' | 'perfect' | 'chain';
 
 export type Act =
   | { a: 'zone' | 'splash'; x: number }
@@ -25,6 +29,8 @@ export type Act =
   | { a: 'break'; n: number }
   | { a: 'loot'; x: number }
   | { a: 'sauce'; n: number }
+  | { a: 'appui'; n: number }
+  | { a: 'pare'; n: number; all?: boolean }
   | { a: 'quick' };
 
 export type Effect =
@@ -49,6 +55,7 @@ const COND_TEXT: Record<Cond, string> = {
   hurtHero: 'quand Gaspard est sous 50 % de PV', farm: 'en farm', crowd: 'à 3 ennemis ou plus', sauced: 'sur les ennemis saucés', duo: 'quand Iris est là',
   piquante: 'des jets de piquante', acide: 'des jets d’acide', brulure: 'des brûlures', reaction: 'des réactions',
   two: 'sur les ennemis à deux sauces', gsauced: 'de Gaspard sur les ennemis saucés',
+  back: 'sur la ligne arrière', melee: 'dans la mêlée', pare: 'sur les ennemis à 5 crans de Paré ou plus', chained: 'des gestes enchaînés',
 };
 
 const STAT_TEXT: Record<Stat, (v: number) => string> = {
@@ -59,6 +66,9 @@ const STAT_TEXT: Record<Stat, (v: number) => string> = {
   reduc: (v) => `dégâts reçus ${sign(-v)}${num(Math.abs(v) * 100)} %`,
   armor: (v) => `${pc(v)} d’armure d’équipement`, heavy: (v) => `${pc(v)} aux coups lourds (s’ajoute à la lame)`,
   quick: (v) => `${pc(v)} aux coups rapides (s’ajoute à la lame)`, coins: (v) => `${pc(v)} de pièces`, ing: (v) => `${pc(v)} d’ingrédients`,
+  riposte: (v) => `${pc(v)} de dégâts des ripostes`, appui: (v) => `appuis retrouvés ${num(v * 100)} % plus vite`,
+  draw: (v) => `rengaine et dégaine ${num(v * 100)} % plus courtes`, cadence: (v) => `${sign(v)}${num(Math.abs(v) * 100)} % de dégâts par cran de Cadence`,
+  capDur: (v) => `capacités à effet ${pc(v)} plus longues`, revive: (v) => `relevé avec ${num(v * 100)} % de PV en plus`,
   item: (v) => `${pc(v)} de chance d’objet`, cd: (v) => `capacités rechargées ${num(v * 100)} % plus vite`, dur: (v) => `sauces ${pc(v)} plus durables`,
 };
 
@@ -69,8 +79,9 @@ const EVERY: Record<Ev, [one: string, many: string]> = {
   lowhp: ['Sous 35 % de PV', ''], wave: ['À chaque vague', 'vagues'], boss: ['Quand un caïd arrive', ''],
   ability: ['À chaque capacité lancée', 'capacités lancées'], shot: ['À chaque tir', 'tirs'], react: ['À chaque réaction', 'réactions'],
   gsauce: ['Quand Gaspard frappe un ennemi saucé', 'coups de Gaspard sur un ennemi saucé'],
+  dodge: ['À chaque esquive', 'esquives'], perfect: ['À chaque riposte', 'ripostes'], chain: ['À chaque geste enchaîné', 'gestes enchaînés'],
 };
-const FEM: Ev[] = ['synergy', 'wave', 'ability', 'react'];
+const FEM: Ev[] = ['synergy', 'wave', 'ability', 'react', 'dodge', 'perfect'];
 
 function evText(e: Extract<Effect, { k: 'on' }>): string {
   const n = e.every ?? 1;
@@ -95,6 +106,8 @@ function actText(a: Act, r: number): string {
     case 'loot': return `pourboire : les pièces de ${num(a.x * r)} sbires`;
     case 'sauce': return `la sauce du jet gicle sur ${a.n * r} voisin${a.n * r > 1 ? 's' : ''}`;
     case 'quick': return 'le tir suivant part deux fois plus vite';
+    case 'appui': return `${a.n * r} appui${a.n * r > 1 ? 's' : ''} rendu${a.n * r > 1 ? 's' : ''}`;
+    case 'pare': return `+${a.n * r} cran${a.n * r > 1 ? 's' : ''} de Paré ${a.all ? 'à tous les ennemis' : 'à sa cible'}`;
   }
 }
 

@@ -88,6 +88,8 @@ export interface BranchDef<Id extends string> {
   old: [Id, string, string, string][];
   /** Les vingt nouveaux, dans l'ordre de `NEW_SLOTS`. */
   more: NewDef<Id>[];
+  /** Les six de la colonne du milieu sont tous des majeurs (Noé). */
+  allMajor?: boolean;
 }
 
 interface Slot {
@@ -123,8 +125,8 @@ export function buildBranches<Id extends string>(defs: BranchDef<Id>[]): Branch<
       };
       if (s.old !== undefined) {
         const [id, n, effect, quip] = b.old[s.old];
-        const major = s.old === 5;
-        return { ...base, id, name: n, effect, quip, fx: [], cost: major ? 3 : 1, major };
+        const last = s.old === 5;
+        return { ...base, id, name: n, effect, quip, fx: [], cost: last ? 3 : 1, major: last || b.allMajor };
       }
       const [id, n, fx, quip] = b.more[NEW_SLOTS.indexOf(name as (typeof NEW_SLOTS)[number])];
       return { ...base, id, name: n, effect: describe(fx), quip, fx, cost: s.cost ?? 1, major: s.major };
