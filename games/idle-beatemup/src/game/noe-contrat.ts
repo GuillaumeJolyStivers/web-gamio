@@ -37,8 +37,9 @@ export const raccorde = (a: Pick<Geste, 'finit'>, b: Pick<Geste, 'prend'>): bool
 
 /** Les réglages tranchés. */
 export const NOE = {
-  /** Coefficient unique de son attaque (à caler : 1,35 fois le duo). */
-  atkMul: 0.6,
+  /** Coefficient unique de son attaque, calé en simulation : 1,35 fois le duo. Gaspard cumule
+   * maîtrise, synergies et talents que Noé n’a pas : ce coefficient les remplace. */
+  atkMul: 8.5,
   hpMul: 0.5,
   slotsMin: 4,
   slotsMax: 10,

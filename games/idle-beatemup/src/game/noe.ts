@@ -33,7 +33,12 @@ import { fmt } from './economy';
 
 /** Ses autres réglages (les tranchés sont dans noe-contrat.ts). */
 export const NOE_REGLAGES = {
-  aimShare: 0.12,
+  aimShare: 0.35,
+  /** Part des coups du caïd, et de ceux d'un ennemi qu'il découpe dans la mêlée, qui lui reviennent. */
+  bossShare: 0.25,
+  meleeShare: 0.7,
+  /** À partir de cette distance de Gaspard, sa cible est « dans la file » et se retourne tout entière. */
+  fileFrom: 2,
   /** Dégâts des coups hors gestes (multiples de son attaque). */
   saut: 0.1,
   riposte: 0.25,
@@ -45,6 +50,8 @@ export const NOE_REGLAGES = {
   /** Retour près de Gaspard sous cette part de PV sans appui ; il souffle `rest` s. */
   fleeAt: 0.35,
   fleeCd: 8,
+  /** Part de ses PV que lui prend la marée. */
+  tide: 0.15,
   rest: 3,
   /** PV des ennemis quand il est là : au premier stage, puis ensuite, et par Grande Tournée. */
   foeHpFirst: 1.1,
@@ -345,7 +352,11 @@ export class NoeAlly implements Ally {
     this.view?.setDetail(low);
   }
 
-  wash(): void {}
+  /** Les zones ne s'esquivent pas : la marée lui prend une part de ses PV. */
+  wash(): void {
+    if (!this.standing) return;
+    this.wound(this.maxHp * NOE_REGLAGES.tide);
+  }
 
   interrupt(seconds: number): void {
     this.wait = Math.max(this.wait, seconds);
@@ -519,11 +530,13 @@ export class NoeAlly implements Ally {
     this.target = t.id;
     const role = t.def.role;
     // Un tireur collé gifle au lieu de tirer ; le caïd lui réserve une attaque sur quatre ;
-    // un seul ennemi de la file d'attente se retourne.
+    // un seul ennemi de la file d'attente se retourne tout entier ; dans la mêlée, celui
+    // qu'il découpe lui rend une partie de ses coups.
     if (role === 'tireur') this.world.claim(t.id, this, { slap: NOE.slap });
-    else if (role === 'caid') this.world.claim(t.id, this, { share: 0.25 });
-    else if (t.x - this.world.hero().x > 2.2) this.world.claim(t.id, this);
-    else return;
+    else if (role === 'caid') this.world.claim(t.id, this, { share: NOE_REGLAGES.bossShare });
+    else if (role === 'soutien') return;
+    else if (t.x - this.world.hero().x > NOE_REGLAGES.fileFrom) this.world.claim(t.id, this);
+    else this.world.claim(t.id, this, { share: NOE_REGLAGES.meleeShare });
     this.claimed = t.id;
   }
 
@@ -736,8 +749,8 @@ export class NoeAlly implements Ally {
       run.budget = Math.max(0, run.budget - d * Math.max(1, this.foeTaken(f.id)));
       if (d < 1) return;
     }
-    // Ses coups serrés ne font tressaillir qu'au premier et au dernier.
-    const done = this.world.hurtFoe(f.id, d, '#8fc0ff', false, first || last, true);
+    // Ses petites lames ne coupent pas l'élan de l'ennemi : qui le frappe le finit.
+    const done = this.world.hurtFoe(f.id, d, '#8fc0ff', false, false, true);
     if (!done) return;
     run.touched.add(f.id);
     this.stats.dmg += done;
@@ -905,6 +918,12 @@ export class NoeAlly implements Ally {
       return;
     }
     this.stats.taken++;
+    this.wound(dmg);
+  }
+
+  private wound(dmg: number): void {
+    const v = this.view!;
+    const at = new Vector3(this.x, 1.95, this.z);
     this.hp -= dmg;
     v.hurtFlash();
     this.world.fx.number(at, `-${fmt(Math.max(1, Math.round(dmg)))}`, 'hurt');
