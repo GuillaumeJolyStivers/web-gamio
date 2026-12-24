@@ -135,9 +135,9 @@ const DESCS: Record<GaspardSlot, string[][]> = {
 const AFFIX_BASE: Record<AffixKey, number> = {
   atk: 0.08, hp: 0.1, crit: 0.012, critMul: 0.08, rate: 0.025, regen: 0.0012, coins: 0.06, reduc: 0.015,
   reaction: 0.06, duree: 0.035, precis: 0.05, carapace: 0.05,
-  pare: 0.04, draw: 0.05, appui: 0.03, riposte: 0.08,
+  pare: 0.04, draw: 0.05, appui: 0.03, riposte: 0.04,
 };
-const AFFIX_CAP: Partial<Record<AffixKey, number>> = { crit: 0.12, rate: 0.25, reduc: 0.18, regen: 0.012, duree: 0.35, precis: 0.6, carapace: 0.5, pare: 0.4, draw: 0.5, appui: 0.3, riposte: 1 };
+const AFFIX_CAP: Partial<Record<AffixKey, number>> = { crit: 0.12, rate: 0.25, reduc: 0.18, regen: 0.012, duree: 0.35, precis: 0.6, carapace: 0.5, pare: 0.4, draw: 0.5, appui: 0.3, riposte: 0.5 };
 
 const PRIMARY: Record<GearSlot, AffixKey> = { couteau: 'atk', bandana: 'crit', tablier: 'hp', pistolets: 'atk', lunettes: 'crit', manteau: 'hp', paire: 'atk', harnais: 'hp', chaussures: 'appui' };
 /** Bonus qu'un objet de Gaspard ne porte jamais. */
@@ -239,8 +239,9 @@ export function rollDrop(role: Role, stage: number, nextId: number, chanceMul = 
   return makeItem(pick(slots), pickRarity(role === 'caid'), stage, nextId, cambuse);
 }
 
-/** L'attaque d'une paire pèse moins que celle des autres armes : ses coups sont déjà nombreux. */
-const NOE_ATK = 0.4;
+/** Sur ses objets, ces bonus pèsent moins qu'ailleurs : ses petits coups nombreux les multiplient
+ * (calage en simulation : pièces et améliorations ensemble, environ ×1,35 en fin de région 3). */
+const NOE_SCALE: Partial<Record<AffixKey, number>> = { atk: 0.15, crit: 0.4, critMul: 0.4, rate: 0.3 };
 
 export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: number, cambuse = false): Item {
   const affixes: Affix[] = [{ k: PRIMARY[slot], v: affixValue(PRIMARY[slot], rarity, ilvl) }];
@@ -249,7 +250,7 @@ export function makeItem(slot: GearSlot, rarity: number, ilvl: number, id: numbe
     const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     affixes.push({ k, v: affixValue(k, rarity, ilvl) * 0.7 });
   }
-  if (isNoeSlot(slot)) for (const a of affixes) if (a.k === 'atk') a.v *= NOE_ATK;
+  if (isNoeSlot(slot)) for (const a of affixes) a.v *= NOE_SCALE[a.k] ?? 1;
   let base = 0;
   let name: string;
   let color: string;

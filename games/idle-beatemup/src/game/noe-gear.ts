@@ -36,11 +36,11 @@ export function noeGearMods(s: SaveData, eq = s.heroes.noe.equipped): NoeMods {
     hpMul: 1 + BONUS_SHARE * t.hp,
     crit: f.crit + t.crit,
     critMul: t.critMul,
-    vitesse: (1 + f.rate) * (1 + Math.min(0.25, t.rate)) * up.vitesse,
+    vitesse: (1 + f.rate) * (1 + Math.min(0.06, t.rate)) * up.vitesse,
     degainage: up.degainage * (1 - Math.min(0.6, t.draw)),
     pare: Math.min(0.5, t.pare),
     appui: up.appui * (1 - Math.min(0.35, t.appui)),
-    riposte: 1 + Math.min(1.5, t.riposte),
+    riposte: 1 + Math.min(0.75, t.riposte),
     regen: f.regen,
     regenPct: t.regen,
   };

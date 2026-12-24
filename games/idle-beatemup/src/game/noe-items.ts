@@ -63,23 +63,23 @@ export const NOE_DESCS: Record<NoeSlot, string[][]> = {
  * ramenée à la sienne par game/noe-gear.ts). Jamais d'armure : il n'en porte pas. */
 export const NOE_PROFILES: Record<NoeSlot, { atk?: number; hp?: number; rate?: number; crit?: number; regen?: number; line: string }[]> = {
   paire: [
-    { atk: 0.16, crit: 0.008, line: 'La base. Bien tenue.' },
-    { atk: 0.14, rate: 0.045, line: 'Vives. Petits coups, vite.' },
-    { atk: 0.2, rate: -0.03, crit: 0.01, line: 'Plus longues. Plus lentes.' },
-    { atk: 0.14, crit: 0.028, line: 'Pointes fines. Point faible.' },
-    { atk: 0.17, rate: 0.015, line: 'Du légumier. Rien ne dépasse.' },
+    { atk: 0.04, crit: 0.004, line: 'La base. Bien tenue.' },
+    { atk: 0.035, rate: 0.018, line: 'Vives. Petits coups, vite.' },
+    { atk: 0.05, rate: -0.03, crit: 0.005, line: 'Plus longues. Plus lentes.' },
+    { atk: 0.035, crit: 0.014, line: 'Pointes fines. Point faible.' },
+    { atk: 0.0425, rate: 0.006, line: 'Du légumier. Rien ne dépasse.' },
   ],
   harnais: [
-    { hp: 0.09, rate: 0.02, line: 'Léger. Je saute mieux.' },
+    { hp: 0.09, rate: 0.008, line: 'Léger. Je saute mieux.' },
     { hp: 0.14, line: 'Du cuir partout. Ça amortit.' },
-    { hp: 0.09, crit: 0.012, line: 'Épaules libres. Je vise.' },
+    { hp: 0.09, crit: 0.006, line: 'Épaules libres. Je vise.' },
     { hp: 0.1, regen: 0.25, line: 'La corde respire. Moi aussi.' },
-    { hp: 0.11, rate: 0.01, line: 'Tout à la taille. Pratique.' },
+    { hp: 0.11, rate: 0.004, line: 'Tout à la taille. Pratique.' },
   ],
   chaussures: [
     { hp: 0.05, line: 'Solides. Sans histoires.' },
     { hp: 0.04, regen: 0.2, line: 'Confortables. Je récupère.' },
-    { hp: 0.035, rate: 0.025, line: 'Je cours. Je suis payé pareil.' },
-    { hp: 0.035, crit: 0.012, line: 'Bien campé. Bien placé.' },
+    { hp: 0.035, rate: 0.01, line: 'Je cours. Je suis payé pareil.' },
+    { hp: 0.035, crit: 0.006, line: 'Bien campé. Bien placé.' },
   ],
 };

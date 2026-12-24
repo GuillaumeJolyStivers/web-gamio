@@ -166,7 +166,7 @@ export type NoeLevels = Record<NoeUpgradeId, number>;
 export const emptyNoeLevels = (): NoeLevels => ({ fil: 0, jambes: 0, poches: 0 });
 
 /** Réglages chiffrés (par niveau). Doux : sa part est déjà calée sans aucun achat. */
-export const NU = { atk: 0.01, appui: 0.01, degainage: 0.015, vitesse: 0.004 };
+export const NU = { atk: 0.003, appui: 0.008, degainage: 0.015, vitesse: 0.001 };
 
 export function noeBoost(l: NoeLevels): { atk: number; appui: number; degainage: number; vitesse: number } {
   return { atk: 1 + NU.atk * l.fil, appui: 1 - NU.appui * l.jambes, degainage: 1 - NU.degainage * l.poches, vitesse: 1 + NU.vitesse * l.poches };
