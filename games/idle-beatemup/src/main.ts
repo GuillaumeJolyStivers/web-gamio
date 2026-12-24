@@ -14,6 +14,7 @@ import { duoSetup } from './game/duo';
 import { NoeAlly } from './game/noe';
 import { NOE_REGLAGES } from './game/noe';
 import { noeGearMods, noePower, noeLook } from './game/noe-gear';
+import { applyNoeTalents } from './game/talents-noe-acts';
 import { NOE_PORTRAIT } from './render/noe-portrait';
 import { NOE_STAGE, NOE_WAVE, grantNoeSheet, meetNoe, noeArrival, tourNoe } from './game/noe-carriere';
 import { GESTE_NOE, GESTE_IDS } from './game/gestes';
@@ -685,13 +686,13 @@ if (params.has('noe')) {
   }
   noe = new NoeAlly(enc.allyWorld(), {
     profile: p,
-    mods: () => noeGearMods(save),
+    mods: () => applyNoeTalents(noeGearMods(save), save.heroes.noe.talents),
     look: () => noeLook(save),
     foeHp: () => (enc.stage === NOE_STAGE ? NOE_REGLAGES.foeHpFirst : NOE_REGLAGES.foeHp) * (save.grands ? NOE_REGLAGES.foeHpTour : 1),
     mastered: (id, level) => toast(`${GESTE_NOE[id].name} : maîtrise ${level}`),
     arrived: () => {
       meetNoe(p());
-      enc.setStats(enc.stats);
+      refreshStats();
       persist();
     },
   });
