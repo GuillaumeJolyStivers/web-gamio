@@ -107,8 +107,15 @@ const CRIS: Record<string, { text: string; color?: string }> = {
 /** Région 2, l'izakaya : 12 familles puis la Passe (content/izakaya.ts). */
 export const FAMILIES_IZAKAYA: Family[] = FAMILLES_IZAKAYA.map((f) => ({ ...f, region: 1, cry: CRIS[f.id] }));
 
+/** Même chose à la Cambuse. */
+const CRIS_CAMBUSE: Record<string, { text: string; color?: string }> = {
+  lambi: { text: 'POUUUT !', color: '#ffc2a8' },
+  courges: { text: 'Pris dans la giraumonade !', color: '#f0a03a' },
+  boucaniere: { text: 'Tournebroche !', color: '#ffb070' },
+};
+
 /** Région 3, la Cambuse Échouée (content/cambuse.ts). */
-export const FAMILIES_CAMBUSE: Family[] = FAMILLES_CAMBUSE.map((f) => ({ ...f, region: 2 }));
+export const FAMILIES_CAMBUSE: Family[] = FAMILLES_CAMBUSE.map((f) => ({ ...f, region: 2, cry: CRIS_CAMBUSE[f.id] }));
 
 /** Une région compte toujours 13 stages (12 familles et la Passe). */
 export const REGION_LENGTH = 13;

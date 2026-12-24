@@ -665,6 +665,8 @@ export class RegionScene {
           `<span class="wm-ver done"><b>V${done.version}</b><small>✓</small></span>` +
           (done.version < MAX_VERSION ? `<span class="wm-to">→</span><span class="wm-ver new"><b>V${done.version + 1}</b><small>ouverte</small></span>` : '') +
           `</div>`
+        : kind === 'monde'
+        ? `<div class="wm-road">${[0, 1, 2].map((i) => `<div class="wm-end">${DISHES[i]}</div>`).join('')}</div>`
         : `<div class="wm-road"><div class="wm-end">${DISHES[kind === 'bistrot' ? 0 : 1]}</div><div class="wm-way">${TRAIL}${TRAIL}<span class="wm-hero">${GASPARD_PORTRAIT}</span></div><div class="wm-end">${DISHES[kind === 'bistrot' ? 1 : 2] ?? CLOCHE}</div></div>`) +
       t.lines.map((l, i) => `<p class="wm-line" style="--i:${i}">${l}</p>`).join('') +
       (t.open ? `<p class="wm-opened">${t.open}</p>` : '') +
