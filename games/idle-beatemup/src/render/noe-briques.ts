@@ -114,6 +114,15 @@ export function replacer(e: Ecrit, t0: number, t1: number, premier: 'L' | 'R' = 
 /** [x, y, z, direction de la lame] d'une main, écrite pour la DROITE (la gauche est en miroir). */
 export type Main = [number, number, number, number, number, number];
 
+/**
+ * Position « comme on la voit » (x devant, y AU-DESSUS DES HANCHES, buste droit) vers
+ * le repère du torse penché de `lean` : on écrit ce qu'on veut voir à l'écran.
+ */
+export function vu(lean: number, x: number, y: number, z: number, dx: number, dy: number, dz: number): Main {
+  const c = Math.cos(lean), s = Math.sin(lean);
+  return [x * c - y * s, x * s + y * c, z, dx * c - dy * s, dx * s + dy * c, dz];
+}
+
 /** Une clé des deux mains d'un coup, plus d'autres canaux. */
 export function mains(e: Ecrit, t: number, r: Main | null, l: Main | null, autres: P = {}, courbe: 'io' | 'in' | 'out' | 'lin' = 'io'): void {
   e.cle(t, { ...(r ? bras('r', r) : {}), ...(l ? bras('l', l) : {}), ...autres }, courbe);

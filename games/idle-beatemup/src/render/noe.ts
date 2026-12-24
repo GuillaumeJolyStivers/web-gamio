@@ -278,7 +278,7 @@ export class Noe {
       this.prendre('R', def.outil);
     }
     // Les gestes repartent avec l'office à gauche.
-    if (def.from === 'guard' && a !== 'releve' && this.tenu.L !== 'office') this.prendre('L', 'office');
+    if (def.from === 'guard' && a !== 'releve' && this.tenu.L !== 'office' && this.tenu.R !== 'office') this.prendre('L', 'office');
     this.actionT = 0;
     this.nextHit = 0;
     this.onHit = onHit ?? null;
@@ -540,7 +540,7 @@ export class Noe {
       // Au repos, il revient à l'éminceur et à l'office.
       this.prendre('R', 'eminceur');
       this.prendre('L', 'office');
-    } else if (!this.tenu.L) this.prendre('L', 'office');
+    } else if (!this.tenu.L && this.tenu.R !== 'office') this.prendre('L', 'office');
 
     this.apply(p, dt);
 
