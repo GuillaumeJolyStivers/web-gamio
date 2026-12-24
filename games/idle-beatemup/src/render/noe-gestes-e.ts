@@ -106,5 +106,6 @@ export const gestes: Record<string, NoeActionDef> = {
     e.hits.push(0.83);
     e.cle(0.91, { rootY: 0, aLy: 0, aRy: 0, hy: 0.66, cri: 0, headP: -0.3 }, 'in');
     e.lame(0.91, 'L', 'office');
+    replacer(e, 0.87, 0.995);
   }),
 };

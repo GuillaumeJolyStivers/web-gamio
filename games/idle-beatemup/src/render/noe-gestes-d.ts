@@ -7,7 +7,7 @@
 
 import { bras, Ecrit, geste, replacer, type NoeActionDef, type FxGeste } from './noe-briques';
 
-/** [x, y, z, dx, dy, dz] d'une main, tel qu'on la VOIT (hanches à l'origine, z en « main droite »). */
+/** [x, y, z, dx, dy, dz] d'une main, tel qu'on la VOIT (hanches à l'origine ; z < 0 à sa droite, côté salle, z > 0 à sa gauche, pour les deux mains). */
 export type Vu = [number, number, number, number, number, number];
 
 /**
@@ -17,7 +17,9 @@ export type Vu = [number, number, number, number, number, number];
 export function tenir(lean: number, r?: Vu, l?: Vu): Record<string, number> {
   const c = Math.cos(lean), s = Math.sin(lean);
   const torse = ([x, y, z, dx, dy, dz]: Vu): Vu => [x * c - y * s, x * s + y * c, z, dx * c - dy * s, dx * s + dy * c, dz];
-  return { lean, ...(r ? bras('r', torse(r)) : {}), ...(l ? bras('l', torse(l)) : {}) };
+  // `bras` écrit la gauche en miroir de la droite : on la remet à sa place.
+  const miroir = ([x, y, z, dx, dy, dz]: Vu): Vu => [x, y, -z, dx, dy, -dz];
+  return { lean, ...(r ? bras('r', torse(r)) : {}), ...(l ? bras('l', miroir(torse(l))) : {}) };
 }
 
 /** Un coup à `t` : armé `av` avant, impact tenu, puis le bras file `ap` après. */
@@ -164,8 +166,8 @@ export const gestes: Record<string, NoeActionDef> = {
       const gros = i === 3 ? 1 : 0;
       coup(e, t, 0.085, 0.04,
         { ...tenir(-0.08 - gros * 0.08, [0.14, 1.12 + gros * 0.06, -0.34, -0.55, 0.83, 0], garde), hy: 0.95 + gros * 0.03, headP: -0.3, rootY: 0, aLy: 0, aRy: 0 },
-        { ...tenir(0.66 + gros * 0.1, [0.56, 0.34 - gros * 0.04, -0.3, -0.25, 0.97, 0], garde), hy: 0.68 - gros * 0.08, headP: 0.05, cri: gros },
-        { ...tenir(0.56, [0.52, 0.46, -0.32, -0.3, 0.95, 0], garde), hy: 0.74, cri: 0 });
+        { ...tenir(0.66 + gros * 0.1, [0.6, 0.48 - gros * 0.04, -0.3, -0.25, 0.97, 0], garde), hy: 0.68 - gros * 0.08, headP: 0.05, cri: gros },
+        { ...tenir(0.56, [0.56, 0.58, -0.32, -0.3, 0.95, 0], garde), hy: 0.74, cri: 0 });
     });
     e.pas('R', 0.33, 0.43, -0.34, undefined, 0.1);
     // Le couvercle : il passe les doigts dessous, puis le lève à bout de bras.

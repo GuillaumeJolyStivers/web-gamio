@@ -13,7 +13,7 @@ const TRAITS: Bloc[] = [0, 1, 2, 3, 4, 5].map((i): Bloc => {
   const sens = i < 3 ? 1 : -1;
   const d = ((i % 3) - 1) * 0.15;
   const t = (i < 3 ? 0.16 : 0.5) + (i % 3) * 0.09;
-  const x = -d * sens * 0.7, y = 0.04 + d * 0.7;
+  const x = 0.07 - d * sens * 0.7, y = 0.04 + d * 0.7;
   return { ancre: 'cible', taille: [0.56, 0.035, 0.02], couleur: '#4a2410', cles: [[t, x, y, -0.36, sens * 0.79], [0.97, x, y, -0.36, sens * 0.79]] };
 });
 
