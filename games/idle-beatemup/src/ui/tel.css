@@ -105,7 +105,8 @@ body.tel #hud .ticket, body.tel #hud .purse, body.tel.tel-barre #pauseBtn {
   background: var(--d-fond); color: var(--d-encre); box-shadow: 2px 3px 0 rgba(10, 6, 4, 0.45); pointer-events: auto; cursor: pointer;
 }
 body.tel #hud .ticket {
-  left: var(--h-g); right: calc(var(--h-d) + 140px); display: flex; flex-direction: column; justify-content: center; padding: 2px 6px 2px 9px; border-left: 6px solid var(--d-tomate); border-radius: 6px 0 0 6px; overflow: hidden;
+  /* `stretch` : sans lui, un nom de stage long élargit le ticket sous les pièces. */
+  justify-self: stretch; left: var(--h-g); right: calc(var(--h-d) + 140px); display: flex; flex-direction: column; justify-content: center; padding: 2px 6px 2px 9px; border-left: 6px solid var(--d-tomate); border-radius: 6px 0 0 6px; overflow: hidden;
 }
 body.tel #hud #hudZone { display: none; }
 body.tel #hud .ticket b { font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -229,7 +230,9 @@ body.tel #hud #advanceBtn {
 
 /* --- Messages, carte de Gaspard, dialogue, combos, compteur --- */
 body.tel { --l-haut: 70px; --l-bas: 60vh; --l-x: 50vw; }
-body.tel #hud .toast { top: calc(var(--l-haut) + 4px); left: var(--l-x); width: max-content; max-width: min(340px, 90vw); white-space: normal; text-align: center; font-size: 14px; line-height: 1.25; padding: 7px 12px; z-index: 6; }
+/* L'annonce se centre entre les marges utiles : jamais hors de l'écran ni sous le tiroir. */
+body.tel #hud .toast { top: calc(var(--l-haut) + 4px); left: var(--h-g); right: var(--h-d); transform: none; margin: 0 auto; width: fit-content; max-width: min(340px, calc(100vw - var(--h-g) - var(--h-d))); white-space: normal; text-align: center; font-size: 14px; line-height: 1.25; padding: 7px 12px; z-index: 6; animation: telToast 0.35s ease-out; }
+@keyframes telToast { from { transform: scale(1.25); opacity: 0; } }
 body.tel #fx .combo { top: calc(var(--l-haut) + 56px) !important; left: var(--l-x) !important; font-size: 20px; }
 body.tel #fx .ult { top: calc(var(--l-haut) + 66px) !important; left: var(--l-x) !important; font-size: clamp(34px, 10vw, 56px); }
 body.tel #fx .bubble { max-width: min(210px, 60vw); font-size: 13px; }
@@ -271,7 +274,7 @@ body.tel:has(#hud .guide:not([hidden])) .tel-raccourcis, body.tel:has(.ir-intro:
   body.tel #hud .ticket { right: calc(var(--h-d) + 128px); }
   body.tel #hud .purse { width: 78px; }
   body.tel #hud .purse b { font-size: 14px; }
-  body.tel #hud .ticket b { font-size: 12px; }
+  body.tel #hud .ticket b { font-size: 12px; letter-spacing: -0.02em; }
 }
 /* Le dialogue d'Iris : en portrait il couvre tout le bloc héros (jamais à moitié) ; tiroir ouvert, il monte sous la ligne du haut. */
 body.tel-p:not(.tiroir) .ir-intro .ir-say { min-height: calc(var(--bloc-haut, 170px) - var(--nav) - var(--sa-b) - 8px); }
@@ -280,7 +283,7 @@ body.tel-p.tiroir .ir-intro { top: calc(var(--sa-t) + 62px); bottom: auto; }
 body.tel.in-wardrobe .corner { display: block; }
 body.tel.in-wardrobe #muteBtn { display: none; }
 /* Tiroir plein : les annonces se font petites, au ras de la barre, et les noms de combos se taisent. */
-body.tel.tiroir-plein #hud .toast { top: auto; bottom: calc(var(--nav) + var(--sa-b) + 4px); left: calc(var(--d-left) + var(--d-width) / 2); font-size: 12px; padding: 3px 10px; border-top-width: 3px; pointer-events: none; animation: none; }
+body.tel.tiroir-plein #hud .toast { top: auto; bottom: calc(var(--nav) + var(--sa-b) + 4px); left: var(--d-left); right: calc(100vw - var(--d-left) - var(--d-width)); max-width: var(--d-width); font-size: 12px; padding: 3px 10px; border-top-width: 3px; pointer-events: none; animation: none; }
 body.tel-l.tiroir-plein #hud .toast { bottom: calc(var(--sa-b) + 4px); }
 body.tel.tiroir-plein #fx :is(.combo, .ult) { display: none; }
 /* Très petit écran : le tiroir monte un peu, barres de vie et capacités se tassent. */
@@ -302,5 +305,20 @@ body.tel-l.tiroir #hud { --bl-w: min(292px, calc(var(--d-left) - var(--sa-l) - 1
 body.tel #hud .ticket .grogne { position: absolute; right: 5px; bottom: 6px; margin: 0; gap: 2px; }
 body.tel #hud .ticket .grogne em { display: none; }
 body.tel #hud .ticket .grogne i { width: 8px; height: 9px; }
-body.tel #hud .ticket:has(.grogne:not([hidden])) #hudWave { padding-right: 62px; }
+body.tel #hud .ticket:has(.grogne:not([hidden])) #hudWave { display: block; padding-right: 64px; text-overflow: ellipsis; }
 body.tel #hud .ticket:has(.grogne:not([hidden])) #hudWave::after { display: none; }
+/* Le titre du stage se lit en entier : deux lignes au lieu d'une coupure. */
+body.tel #hud .ticket { padding-block: 0; }
+body.tel #hud .ticket b { font-size: 12px; line-height: 1.1; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: none; overflow-wrap: anywhere; }
+@media (max-width: 360px) { body.tel #hud .ticket b { letter-spacing: -0.02em; } }
+/* Paysage étroit, tiroir ouvert : le titre du stage prend jusqu'à trois lignes, le ticket grandit. */
+@media (max-width: 700px) {
+  body.tel-l.tiroir #hud .ticket { height: auto; min-height: 48px; right: calc(var(--h-d) + 118px); }
+  body.tel-l.tiroir #hud .ticket b { -webkit-line-clamp: 3; }
+  body.tel-l.tiroir #hud .purse { width: 68px; }
+  body.tel-l.tiroir #hud .purse b { font-size: 14px; }
+  body.tel-l.tiroir #hud .bossbar { top: calc(var(--sa-t) + 80px); }
+  /* La Grogne passe sur sa ligne : la vague reste lisible. */
+  body.tel-l.tiroir #hud .ticket .grogne { position: static; margin: 1px 0 2px; }
+  body.tel-l.tiroir #hud .ticket:has(.grogne:not([hidden])) #hudWave { padding-right: 0; }
+}
