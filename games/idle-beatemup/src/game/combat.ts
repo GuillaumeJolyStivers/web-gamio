@@ -350,7 +350,7 @@ export class Combat {
       },
       otherTaken: (id) => {
         const e = foe(id);
-        return e ? (this.nickMul(e) / this.team.foeTaken(id)) * (this.duo.mods(id)?.taken ?? 1) : 1;
+        return e ? this.otherTaken(e) : 1;
       },
       weaken: (id, k, s) => {
         const e = foe(id);
@@ -955,6 +955,11 @@ export class Combat {
   /** Dégâts reçus en plus : cible entaillée (« Mille entailles ») ou carapace brisée. */
   private nickMul(e: Enemy): number {
     return this.team.foeTaken(e.id) * this.cambuse.taken(e) * (e.nicked && e.nicked.until > this.time ? 1 + e.nicked.bonus : 1) * ((e.vuln ?? 0) > 0 ? e.vulnMul ?? 1 : 1);
+  }
+
+  /** « Dégâts subis » hors équipe (sans rappeler `team.foeTaken`, qui s'en sert pour son plafond). */
+  private otherTaken(e: Enemy): number {
+    return this.cambuse.taken(e) * (e.nicked && e.nicked.until > this.time ? 1 + e.nicked.bonus : 1) * ((e.vuln ?? 0) > 0 ? e.vulnMul ?? 1 : 1) * (this.duo.mods(e.id)?.taken ?? 1);
   }
 
   // --- Région 2 : marée, encre, nouilles ----------------------------------------
