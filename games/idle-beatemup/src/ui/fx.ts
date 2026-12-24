@@ -168,6 +168,28 @@ export class Fx {
     b.shell.innerHTML = shell > 0 ? Array.from({ length: shellMax }, (_, i) => `<s${i < shell ? '' : ' class="gone"'}></s>`).join('') : '';
   }
 
+  /**
+   * Des losanges aux pieds d'un héros (les appuis de Noé), en page : aucun appel de dessin.
+   * Comme `bar` : à appeler à chaque image.
+   */
+  pips(key: object, pos: Vector3, n: number): void {
+    let b = this.bars.get(key);
+    if (!b) {
+      const el = this.make('epips');
+      const fill = document.createElement('i');
+      el.appendChild(fill);
+      b = { el, fill, used: true, drawn: '' };
+      this.bars.set(key, b);
+    }
+    b.used = true;
+    const s = this.project(pos);
+    b.el.style.display = s && n > 0 ? '' : 'none';
+    if (!s || n <= 0) return;
+    b.el.style.transform = `translate(${s.x}px, ${s.y}px)`;
+    const want = '◆'.repeat(n);
+    if (want !== b.drawn) b.fill.textContent = b.drawn = want;
+  }
+
   /** Encre : trois ou quatre taches sur les bords, qui fondent ; le centre reste libre. */
   ink(duration: number): void {
     this.inkClear();

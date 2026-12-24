@@ -231,6 +231,8 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.7);
 }
 .ebar i { display: block; height: 100%; background: #ff5a3c; }
+.epips { position: absolute; left: 0; top: 0; pointer-events: none; }
+.epips i { display: block; transform: translate(-50%, -50%); font-style: normal; font-size: 11px; letter-spacing: 3px; white-space: nowrap; color: #8fc0ff; text-shadow: 0 0 2px #0a0604, 0 1px 1px #0a0604; }
 .ebar.shielded { border-color: #7fd6ff; box-shadow: 0 0 0 1px #7fd6ff; }
 
 .ticket, .purse {

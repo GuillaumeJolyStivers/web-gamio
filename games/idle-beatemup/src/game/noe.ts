@@ -10,12 +10,6 @@
 // commande), `appuis`, `cadence`, `pare.crans(id)`, et les hooks de `NoeHost`.
 
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
-import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { NOE_ACTIONS, NOE_VITESSE, Noe } from '../render/noe';
 import { DecoupeFx } from '../render/decoupe-fx';
 import { DecoupeSfx } from '../core/decoupe-sfx';
@@ -203,8 +197,6 @@ export class NoeAlly implements Ally {
   private view: Noe | null = null;
   private fx: DecoupeFx | null = null;
   private snd: DecoupeSfx | null = null;
-  private ring: Mesh | null = null;
-  private ringN = -1;
   private low = false;
   private atk = 1;
   private crit = 0;
@@ -334,7 +326,6 @@ export class NoeAlly implements Ally {
     const v = (this.view = new Noe(this.world.scene, { bas: this.low }));
     this.fx = new DecoupeFx(this.world.scene, v, { bas: this.low });
     v.impacts.push((a, i, n) => this.sound()?.impact(a, i, n));
-    this.ring = buildRing(this.world);
     return v;
   }
 
@@ -431,7 +422,7 @@ export class NoeAlly implements Ally {
     v.root.position.set(this.x, 0, this.z);
     v.update(dt);
     if (this.fx) this.fx.update(dt);
-    this.placeRing();
+    if (this.down <= 0 && !this.airborne) this.world.fx.pips(this.appuis, new Vector3(this.x, 0, this.z - 0.35), this.appuis.n);
     if (playing && this.hp < this.maxHp && this.down <= 0) this.world.fx.bar(this, new Vector3(this.x, 1.85, this.z), this.hp / this.maxHp);
   }
 
@@ -440,9 +431,7 @@ export class NoeAlly implements Ally {
     if (!this.view) return;
     this.fx?.dispose();
     this.view.dispose();
-    this.ring?.dispose(false, true);
-    this.view = this.fx = this.ring = null;
-    this.ringN = -1;
+    this.view = this.fx = null;
   }
 
   private recover(dt: number): void {
@@ -1053,39 +1042,4 @@ export class NoeAlly implements Ally {
       },
     );
   }
-
-  // --- Appuis visibles ---------------------------------------------------------
-
-  private placeRing(): void {
-    const ring = this.ring!;
-    ring.position.set(this.x, 0.05, this.z);
-    const n = this.down > 0 || this.airborne ? 0 : this.appuis.n;
-    if (n === this.ringN) return;
-    this.ringN = n;
-    const data = new Float32Array(16 * Math.max(1, n));
-    for (let k = 0; k < n; k++) {
-      const a = -Math.PI / 2 + (k - (n - 1) / 2) * 0.62;
-      Matrix.Compose(Vector3.One(), Quaternion.RotationYawPitchRoll(-a, 0, 0), new Vector3(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5)).copyToArray(data, 16 * k);
-    }
-    ring.thinInstanceSetBuffer('matrix', data, 16);
-    ring.thinInstanceCount = n;
-    ring.isVisible = n > 0;
-  }
-}
-
-/** Un losange plat, instancié : un appel de dessin pour tous les appuis. */
-function buildRing(world: AllyWorld): Mesh {
-  const mesh = new Mesh('noe-appuis', world.scene);
-  const data = new VertexData();
-  data.positions = [0.11, 0, 0, 0, 0, 0.07, -0.11, 0, 0, 0, 0, -0.07];
-  data.indices = [0, 1, 2, 0, 2, 3];
-  data.applyToMesh(mesh);
-  const mat = new StandardMaterial('noe-appuis', world.scene);
-  mat.disableLighting = true;
-  mat.emissiveColor = Color3.FromHexString('#8fc0ff');
-  mat.backFaceCulling = false;
-  mesh.material = mat;
-  mesh.isPickable = false;
-  mesh.alwaysSelectAsActiveMesh = true;
-  return mesh;
 }
