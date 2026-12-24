@@ -5,14 +5,13 @@
 import './talent-tree.css';
 import {
   TALENT_TREES, activeTalents, blockedBy, effectText, ranksOf, removeTalent, spentIn, suggestTalents, talentState,
-  type AnyTalentId, type Branch, type Points, type Talent,
+  type AnyTalentId, type Branch, type Points, type Talent, type TalentHero,
 } from '../game/talents';
 import { effectLine, type Effect } from '../game/talent-effects';
 import { backdrop, frame, frameOf, talentIcon } from './talent-icons';
-import type { HeroId } from '../content/cosmetics';
 
 export interface TreeView {
-  hero: HeroId;
+  hero: TalentHero;
   taken: readonly AnyTalentId[];
   points: Points;
   /** Récupération (PV/s), pour les soins chiffrés. */
@@ -56,7 +55,7 @@ export class TalentTree {
   private nodes = new Map<AnyTalentId, HTMLButtonElement>();
   private edges: { from: AnyTalentId; to: AnyTalentId; line: SVGLineElement }[] = [];
   private at = new Map<AnyTalentId, { x: number; y: number; b: number; t: Talent }>();
-  private hero: HeroId | null = null;
+  private hero: TalentHero | null = null;
   private data!: TreeView;
   private selected: AnyTalentId | null = null;
   private panel: Panel = null;
@@ -313,10 +312,11 @@ export class TalentTree {
   private pointsHtml(): string {
     const p = this.data.points;
     const iris = this.data.hero === 'iris';
+    const mastery = iris ? 'Maîtrise des sauces' : this.data.hero === 'noe' ? 'Maîtrise des gestes' : 'Maîtrise des coups';
     const rows: [string, number, string][] = [
       ['Caïds différents battus', p.fromCaids, 'un point à la première victoire sur chacun'],
       ['Caïds des versions V2, V3…', p.fromVersions, 'un point par caïd en V2 et V3, un pour deux en V4 et V5, un pour quatre ensuite'],
-      [iris ? 'Maîtrise des sauces' : 'Maîtrise des coups', p.fromMastery, p.next ? `${p.levels} niveaux gagnés, prochain point à ${p.next}` : `les ${p.masterySteps} paliers sont acquis`],
+      [mastery, p.fromMastery, p.next ? `${p.levels} niveaux gagnés, prochain point à ${p.next}` : `les ${p.masterySteps} paliers sont acquis`],
       ['Objectifs', p.fromFeats, p.todo.length ? `à venir : ${p.todo.slice(0, 4).map((x) => `${x.label.toLowerCase()} (+${x.points})`).join(', ')}` : 'tous atteints'],
     ];
     return `<p class="tt-name"><b>D’où viennent les ${p.total} points</b></p><dl>${rows.map(([a, n, note]) => `<dt>${a} <b>${n}</b></dt><dd>${note}</dd>`).join('')}</dl><p class="tt-need">Redistribuer est gratuit.</p>`;

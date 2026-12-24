@@ -23,9 +23,13 @@ import { chainDps } from '../game/recommend';
 import { BAR_SKINS, GASPARD_PORTRAIT, HealthBar } from './healthbar';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { BACKDROP } from './wardrobe-decor';
-import { TALENT_BY_ID, TALENT_TREES, effectText, ranksOf, talentState, tkOf, type TalentId } from '../game/talents';
+import { TALENT_BY_ID, TALENT_TREES, effectText, ranksOf, talentState, tkOf, type AnyTalentId, type TalentId } from '../game/talents';
 import { withTalentStats } from '../game/talent-stats';
 import { TalentTree } from './talent-tree';
+import { NOE_LOOK_CATS, NoeWardrobe, type NoeCat } from './wardrobe-noe';
+import { NOE_BAR_HERO, NOE_PORTRAIT } from '../render/noe-portrait';
+import { noePoints } from '../game/talents-noe-acts';
+import { caidsBeaten } from '../game/profile';
 import { irisPoints } from '../game/iris-shop';
 import type { IrisTalentId } from '../game/talents-iris';
 import { TONES, TONE_IDS, type Tone } from '../game/lines';
@@ -44,7 +48,7 @@ export interface WardrobeHooks {
   save: () => SaveData;
   combos: ComboHooks;
   /** Équipement du héros choisi au Vestiaire (ui/gear-hooks.ts). */
-  gearFor: (hero: () => 'gaspard' | 'iris') => GearHooks;
+  gearFor: (hero: () => 'gaspard' | 'iris' | 'noe') => GearHooks;
   iris: IrisPanelHooks;
   abilities: Abilities;
   /** Applique la configuration (chaîne, équipement, talents, apparence…) et sauvegarde. */
@@ -58,7 +62,9 @@ const TABS: Tab[] = ['build', 'talents', 'look', 'attitude'];
 /** Catégories du volet Apparence : les pièces, puis la barre de vie. */
 type LookCat = Category | 'barre';
 type Section = 'combo' | 'gear' | 'abilities' | 'stats' | 'builds';
-type HeroPick = 'gaspard' | 'iris';
+type HeroPick = 'gaspard' | 'iris' | 'noe';
+/** Noé n'a son Vestiaire que derrière `?noe`, et une fois arrivé. */
+const NOE_PARAM = new URLSearchParams(location.search).has('noe');
 const SECTIONS: [Section, string][] = [['builds', 'Mes builds'], ['combo', 'Chaîne'], ['gear', 'Équipement'], ['abilities', 'Capacités'], ['stats', 'Stats']];
 
 const LOOK_CATS: LookCat[] = ['panoplie', 'coiffe', 'tenue', 'tablier', 'arme', 'coiffure', 'barbe', 'accessoire', 'barre'];
@@ -107,12 +113,14 @@ export class Wardrobe {
   private hero: HeroPick = 'gaspard';
   private iris: IrisWardrobe;
   private irisPanel: IrisPanel;
+  private noe: NoeWardrobe;
 
   constructor(private hooks: WardrobeHooks) {
     this.combos = new ComboEditor($('wCombo'), hooks.combos);
     this.gearPanel = new GearPanel($('wGear'), hooks.gearFor(() => this.hero));
     this.irisPanel = new IrisPanel($('wIris'), hooks.iris);
     this.iris = new IrisWardrobe(hooks.save, (t) => this.toast(t));
+    this.noe = new NoeWardrobe(hooks.save, (t) => this.toast(t));
     $('wardrobeClose').addEventListener('click', () => hooks.close());
     this.root.querySelector('.w-face')!.innerHTML = GASPARD_PORTRAIT;
     // Le décor passe sous le canvas, qui est effacé en transparent autour de Gaspard.
@@ -135,7 +143,8 @@ export class Wardrobe {
   open(): void {
     if (this.preview) return;
     this.root.hidden = false;
-    if (!irisUnlocked(this.hooks.save())) this.hero = 'gaspard';
+    if (!irisUnlocked(this.hooks.save()) && this.hero === 'iris') this.hero = 'gaspard';
+    if (this.hero === 'noe' && !this.hooks.save().heroes.noe.met) this.hero = 'gaspard';
     this.backdrop.hidden = false;
     this.armed = '';
     this.compare = null;
@@ -157,7 +166,7 @@ export class Wardrobe {
     (this.preview as unknown as { bg: Color4 }).bg = new Color4(0, 0, 0, 0);
     this.preview.attach();
     this.backdrop.innerHTML = this.hero === 'iris' ? IRIS_BACKDROP : BACKDROP;
-    this.view.setAttribute('aria-label', `Aperçu ${this.hero === 'iris' ? 'd’Iris' : 'de Gaspard'} : glisser ou flèches pour le faire tourner`);
+    this.view.setAttribute('aria-label', `Aperçu ${this.hero === 'iris' ? 'd’Iris' : this.hero === 'noe' ? 'de Noé' : 'de Gaspard'} : glisser ou flèches pour le faire tourner`);
     this.look = '';
     this.idleT = 0;
     this.poseT = 0;
@@ -181,11 +190,27 @@ export class Wardrobe {
       slot.setAttribute('aria-label', 'Emplacement de héros verrouillé');
       slot.textContent = '?';
     }
+    if (NOE_PARAM) this.syncNoeSlot();
     for (const b of this.root.querySelectorAll<HTMLElement>('.w-hero')) b.setAttribute('aria-pressed', String(b.dataset.hero === this.hero));
+    this.root.classList.toggle('hero-noe', this.hero === 'noe');
     this.root.classList.toggle('hero-iris', this.hero === 'iris');
     this.backdrop.classList.toggle('iris', this.hero === 'iris');
     const gear = this.root.querySelector<HTMLElement>('[data-cam="lame"]')!;
-    gear.textContent = this.hero === 'iris' ? 'Pistolets' : 'Lame';
+    gear.textContent = this.hero === 'iris' ? 'Pistolets' : this.hero === 'noe' ? 'Couteaux' : 'Lame';
+  }
+
+  /** Le troisième emplacement de héros, ajouté quand Noé est là. */
+  private syncNoeSlot(): void {
+    const group = this.root.querySelector<HTMLElement>('.w-heroes')!;
+    let slot = group.querySelector<HTMLElement>('[data-hero="noe"]');
+    if (!this.hooks.save().heroes.noe.met) return void slot?.remove();
+    if (slot) return;
+    slot = document.createElement('button');
+    slot.setAttribute('type', 'button');
+    slot.className = 'w-hero';
+    slot.dataset.hero = 'noe';
+    slot.innerHTML = `<span class="w-face">${NOE_PORTRAIT}</span><span>Noé</span>`;
+    group.append(slot);
   }
 
   private switchHero(hero: HeroPick): void {
@@ -224,7 +249,7 @@ export class Wardrobe {
     } else {
       this.idleT += dt;
       if (this.idleT > 7 && !pv.hero.busy) {
-        const a = this.hero === 'iris' ? this.iris.attitude('repos') : COSMETIC_BY_ID[this.profile.attitudes.repos]?.action;
+        const a = this.hero === 'iris' ? this.iris.attitude('repos') : this.hero === 'noe' ? this.noe.attitude('repos') : COSMETIC_BY_ID[this.profile.attitudes.repos]?.action;
         if (a) pv.play(a);
         this.idleT = 0;
       }
@@ -262,6 +287,7 @@ export class Wardrobe {
     for (const el of this.body.querySelectorAll<HTMLElement>('[data-bar]')) {
       const bar = new HealthBar(el);
       if (el.dataset.barhero === 'iris') bar.setHero(IRIS_BAR_HERO);
+      if (el.dataset.barhero === 'noe') bar.setHero(NOE_BAR_HERO);
       bar.setSkin(el.dataset.bar!);
       bar.update(100, 100, 0);
       this.bars.push(bar);
@@ -292,7 +318,7 @@ export class Wardrobe {
   }
 
   private syncLook(): void {
-    const look = this.hero === 'iris' ? this.iris.look() : composeLook(this.worn(), this.profile.look);
+    const look = this.hero === 'iris' ? this.iris.look() : this.hero === 'noe' ? this.noe.look() : composeLook(this.worn(), this.profile.look);
     const sig = JSON.stringify(look);
     if (sig === this.look) return;
     this.look = sig;
@@ -346,6 +372,7 @@ export class Wardrobe {
     const progress = progressOf(s);
     const isIris = this.hero === 'iris';
     this.syncHeroes();
+    if (this.hero === 'noe') return this.refreshNoe(progress);
     const fresh = isIris ? [] : this.fresh(progress);
     const hers = isIris ? this.iris.fresh(progress) : [];
     const news: { category: string }[] = isIris ? hers : fresh;
@@ -356,6 +383,7 @@ export class Wardrobe {
 
     const editor = this.tab === 'build' && (this.section === 'combo' || this.section === 'gear');
     this.sub.hidden = this.tab !== 'build';
+    this.showSections(SECTIONS.map(([id]) => id));
     $('wCombo').hidden = !(editor && this.section === 'combo' && !isIris);
     $('wGear').hidden = !(editor && this.section === 'gear');
     $('wIris').hidden = !(editor && this.section === 'combo' && isIris);
@@ -389,6 +417,53 @@ export class Wardrobe {
         this.tab === 'attitude' ? this.attitudeHtml(progress, fresh) :
         this.section === 'abilities' ? this.abilitiesHtml() :
         this.section === 'stats' ? this.statsHtml() : this.buildsHtml();
+    this.paint(html);
+  }
+
+  /** Le volet de Noé : équipement, capacités et statistiques (pas encore d'éditeur de gestes). */
+  private refreshNoe(progress: Progress): void {
+    const s = this.hooks.save();
+    const news = this.noe.fresh(progress);
+    this.dot('look', news.some((c) => (NOE_LOOK_CATS as string[]).includes(c.category)));
+    this.dot('attitude', news.some((c) => ['victoire', 'repos'].includes(c.category)));
+    const free = noePoints(s, caidsBeaten(s)).free;
+    this.dot('talents', free > 0 && TALENT_TREES.noe.some((b) => b.talents.some((t) => talentState(t.id, s.heroes.noe.talents as AnyTalentId[], free, 'noe') === 'libre')));
+    if (this.section === 'combo' || this.section === 'builds') this.section = 'gear';
+    const editor = this.tab === 'build' && this.section === 'gear';
+    this.sub.hidden = this.tab !== 'build';
+    $('wCombo').hidden = true;
+    $('wIris').hidden = true;
+    $('wGear').hidden = !editor;
+    this.body.hidden = editor;
+    if (this.tab === 'build') {
+      this.renderSub();
+      this.showSections(['gear', 'abilities', 'stats']);
+    }
+    if (editor) {
+      this.dropBars();
+      this.sig = '';
+      this.gearPanel.refresh();
+      return;
+    }
+    this.body.classList.toggle('tt-host', this.tab === 'talents');
+    if (this.tab === 'talents') {
+      this.dropBars();
+      this.sig = '';
+      this.talentTree().mount(this.body);
+      return;
+    }
+    this.paint(
+      this.tab === 'look' ? this.noe.lookHtml(progress, news, this.shownNew) :
+        this.tab === 'attitude' ? this.noe.attitudeHtml(progress, news, this.shownNew) :
+        this.section === 'abilities' ? this.noe.abilitiesHtml(this.hooks.abilities.auto) : this.noe.statsHtml(),
+    );
+  }
+
+  private showSections(open: Section[]): void {
+    for (const b of this.sub.querySelectorAll<HTMLElement>('[data-section]')) b.hidden = !open.includes(b.dataset.section as Section);
+  }
+
+  private paint(html: string): void {
     if (html === this.sig) return;
     this.sig = html;
     const active = document.activeElement as HTMLElement | null;
@@ -552,15 +627,17 @@ export class Wardrobe {
       get: () => {
         const s = this.hooks.save();
         const iris = this.hero === 'iris';
+        const noe = this.hero === 'noe';
         return {
           hero: this.hero,
-          taken: iris ? s.heroes.iris.talents : this.profile.talents,
-          points: iris ? irisPoints(s) : pointsOf(s),
+          taken: noe ? (s.heroes.noe.talents as AnyTalentId[]) : iris ? s.heroes.iris.talents : this.profile.talents,
+          points: noe ? noePoints(s, caidsBeaten(s)) : iris ? irisPoints(s) : pointsOf(s),
           regen: computeStats({ levels: s.levels, worn: this.worn(), tree: s.tree, cap: s.runBest, grands: s.grands }).stats.regen,
         };
       },
       set: (ids) => {
-        if (this.hero === 'iris') this.hooks.save().heroes.iris.talents = ids as IrisTalentId[];
+        if (this.hero === 'noe') this.hooks.save().heroes.noe.talents = ids;
+        else if (this.hero === 'iris') this.hooks.save().heroes.iris.talents = ids as IrisTalentId[];
         else this.profile.talents = ids as TalentId[];
         this.apply();
       },
@@ -708,6 +785,7 @@ export class Wardrobe {
   }
 
   private get lookCat(): LookCat {
+    if (this.hero === 'noe') return this.noe.cat === 'metal' ? 'arme' : (this.noe.cat as LookCat);
     return this.hero === 'iris' ? this.iris.cat : this.cat;
   }
 
@@ -750,6 +828,19 @@ export class Wardrobe {
         this.hooks.blip();
         this.switchHero(d.hero as HeroPick);
       }
+      return;
+    }
+    if (this.hero === 'noe' && !d.section && !d.auto && !d.cat) {
+      const res = this.noe.click(d);
+      if (!res) return;
+      if (res.play) {
+        this.frameZone('corps');
+        this.preview!.play(res.play);
+        this.poseT = 2.8;
+        this.idleT = 0;
+      }
+      this.hooks.blip(1.1);
+      this.apply();
       return;
     }
     if (this.hero === 'iris' && !d.section && !d.auto && !d.cat) {
@@ -796,7 +887,8 @@ export class Wardrobe {
       this.compare = this.compare === i ? null : i;
     } else if (d.cat) {
       this.markSeen();
-      if (this.hero === 'iris') this.iris.cat = d.cat as LookCat;
+      if (this.hero === 'noe') this.noe.cat = d.cat as NoeCat;
+      else if (this.hero === 'iris') this.iris.cat = d.cat as LookCat;
       else this.cat = d.cat as LookCat;
       this.frameZone(ZONES[this.lookCat]!);
     } else if (d.follow) {

@@ -126,7 +126,7 @@ export function buildBranches<Id extends string>(defs: BranchDef<Id>[]): Branch<
       if (s.old !== undefined) {
         const [id, n, effect, quip] = b.old[s.old];
         const last = s.old === 5;
-        return { ...base, id, name: n, effect, quip, fx: [], cost: last ? 3 : 1, major: last || b.allMajor };
+        return { ...base, id, name: n, effect, quip, fx: [], cost: last ? 3 : 1, major: last || !!b.allMajor };
       }
       const [id, n, fx, quip] = b.more[NEW_SLOTS.indexOf(name as (typeof NEW_SLOTS)[number])];
       return { ...base, id, name: n, effect: describe(fx), quip, fx, cost: s.cost ?? 1, major: s.major };

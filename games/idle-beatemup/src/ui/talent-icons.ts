@@ -67,6 +67,10 @@ const G = {
   piment: o('M21 8q7 3 4 12T5 29q9-7 9-14t7-7z', C) + l('M22 8q0-5 6-5', B, 2.4),
   bulles: c(12, 21, 8.5, A) + c(23, 12, 6.5, C) + c(10, 7, 4.5, A) + ink('M8 19q1-3 4-3M20 11q1-2 3-2', 1.6),
   mousse: o('M5 27q-4-6 3-9-3-8 6-8 2-7 9-4 7-1 5 7 6 4 0 8 2 6-5 6z', A) + c(12, 20, 2.5, B, 1.2) + c(20, 16, 3, B, 1.2),
+  appui: o('M16 2l9 14-9 14-9-14z', C) + o('M16 8l4.5 8-4.5 8z', A, 1.2),
+  pelure: l('M24 6q-12-4-15 7t10 11q8 0 8-7t-8-6q-5 2-3 7', C, 3.6) + o('M3 27l6-7 4 4-7 6z', B, 1.6),
+  harnais: l('M8 4l16 24M24 4L8 28', C, 3) + o('M11 11h10v9H11z', A) + o('M13 4h6v8h-6z', B, 1.6),
+  croix: l('M7 7l18 18M25 7L7 25', A, 3) + o('M3 3h8L3 11zM29 29h-8l8-8zM29 3v8l-8-8zM3 29v-8l8 8z', C, 1.6),
   coquille: o('M4 22Q4 6 16 6t12 16l-12 6z', C) + ink('M16 27L9 11M16 27V8M16 27l7-16', 1.4) + l('M19 4l-5 9 6 4-5 11', A, 2),
   porteVoix: o('M4 12h6l14-8v24l-14-8H4z', C) + o('M8 20h5l2 9h-5z', A) + l('M27 11q3 5 0 10', A, 2),
   sablier: o('M8 3h16M9 3q0 9 7 13-7 4-7 13h14q0-9-7-13 7-4 7-13z', A) + o('M12 28q4-9 8 0z', C, 1.2) + l('M6 3h20M6 29h20', C, 2.4),
@@ -86,6 +90,9 @@ const OLD: Record<string, [Glyph, Glyph?]> = {
   cuir: ['tablier', 'botte'], teteDure: ['etoiles'], belier: ['belier'], sonne: ['couteau', 'etoiles'], souffle: ['soin', 'etoiles'], videur: ['poing'],
   meche: ['piment'], braise: ['flamme'], caramelCroquant: ['coquille', 'goutte'], sucreFlambe: ['flamme', 'eclabous'], retourFlamme: ['vitesse', 'flamme'], grandFlambage: ['volee', 'flamme'],
   decapant: ['flacon', 'bouclier'], zeste: ['eclabous', 'bulles'], bulles: ['bulles'], levain: ['bocal'], marinadeExpress: ['flacon', 'vitesse'], geyser: ['bulles', 'vitesse'],
+  an_passchasse: ['appui', 'botte'], an_croix: ['croix', 'lames'], an_tete: ['botte', 'os'], an_troptard: ['horloge', 'bouclier'], an_glisse: ['goutte', 'etoiles'], an_intouchable: ['couronne', 'appui'],
+  pa_epluchures: ['pelure', 'foule'], pa_ablanc: ['pelure', 'eclat'], pa_passe: ['duo', 'appui'], pa_assaison: ['flacon', 'pelure'], pa_peau: ['bouclier', 'pelure'], pa_miseanu: ['cible', 'duo'],
+  ra_leste: ['chaine', 'vitesse'], ra_fond: ['lames', 'eclat'], ra_joker: ['etoiles', 'chaine'], ra_sept: ['vitesse', 'eclat'], ra_poches: ['harnais', 'piece'], ra_rein: ['poing', 'chaine'],
   nappe: ['goutte', 'etoiles'], goutez: ['tasse', 'duo'], filet: ['mousse', 'duo'], onctueuse: ['fiole', 'foule'], tandem: ['duo', 'horloge'], liaison: ['chaine', 'fiole'],
 };
 
@@ -93,18 +100,20 @@ const COND: Record<string, Glyph> = {
   lourd: 'hachoir', rapide: 'lames', corps: 'botte', boss: 'couronne', big: 'poids', stunned: 'etoiles', low: 'demiCoeur', healthy: 'coeur',
   synergy: 'chaine', crit: 'cible', hurtHero: 'demiCoeur', farm: 'lune', crowd: 'foule', sauced: 'goutte', duo: 'duo', piquante: 'piment',
   acide: 'bulles', brulure: 'flamme', reaction: 'fiole', two: 'flacon', gsauced: 'duo',
+  back: 'cible', melee: 'foule', pare: 'pelure', chained: 'chaine',
 };
 const STATS: Record<string, Glyph> = {
   atk: 'couteau', hp: 'coeur', rate: 'vitesse', crit: 'cible', critMul: 'eclat', regen: 'tasse', reduc: 'bouclier', armor: 'tablier', heavy: 'hachoir',
   quick: 'lames', coins: 'piece', ing: 'carotte', item: 'coffre', cd: 'horloge', dur: 'sablier',
+  riposte: 'croix', appui: 'appui', draw: 'harnais', cadence: 'chaine', capDur: 'sablier', revive: 'soin',
 };
 const ACTS: Record<string, Glyph> = {
   zone: 'volee', splash: 'eclabous', stun: 'etoiles', heal: 'soin', ally: 'duo', hasten: 'horloge', block: 'mousse', buff: 'porteVoix',
-  haste: 'vitesse', guard: 'bouclier', burn: 'flamme', break: 'coquille', loot: 'pourboire', sauce: 'flacon', quick: 'vitesse',
+  haste: 'vitesse', guard: 'bouclier', burn: 'flamme', break: 'coquille', loot: 'pourboire', sauce: 'flacon', quick: 'vitesse', appui: 'appui', pare: 'pelure',
 };
 const EVENTS: Record<string, Glyph | undefined> = {
   lourd: 'hachoir', rapide: 'lames', corps: 'botte', synergy: 'chaine', crit: 'cible', kill: 'os', stun: 'etoiles', hurt: 'demiCoeur', lowhp: 'demiCoeur',
-  wave: 'foule', boss: 'couronne', ability: 'horloge', shot: 'goutte', react: 'fiole', gsauce: 'duo',
+  wave: 'foule', boss: 'couronne', ability: 'horloge', shot: 'goutte', react: 'fiole', gsauce: 'duo', dodge: 'appui', perfect: 'croix', chain: 'chaine',
 };
 
 /** La famille d'un talent et sa pastille. */
@@ -190,6 +199,15 @@ export function backdrop(id: string, w: number, h: number): string {
     case 'acidulee': // verrerie : fioles et bulles
       return n(10, (x, y) => `<path transform="translate(${x} ${y}) scale(${(1.1 + r()).toFixed(2)})" d="M13 3h6M14 3v9L6 26q-2 4 2 4h16q4 0 2-4L18 12V3" fill="none" stroke="#cfe9d8" stroke-width="1.3" opacity=".24"/>`) +
         n(46, (x, y) => `<circle cx="${x}" cy="${y}" r="${2 + r() * 5}" fill="none" stroke="#b7d92a" stroke-width="1.4" opacity=".3"/>`);
+    case 'anguille': // eau vive et anguilles
+      return n(20, (x, y) => line(`M${x - 40} ${y}q20 -14 40 0t40 0t40 0`, '#8fe0da', 1.6, 0.22)) +
+        n(7, (x, y) => line(`M${x} ${y}c30 -24 34 22 62 0s30 -18 44 -4`, '#2fb8ae', 7, 0.2) + `<circle cx="${x}" cy="${y}" r="5" fill="#2fb8ae" opacity=".3"/>`);
+    case 'pareur': // épluchures
+      return n(30, (x, y, i) => line(`M${x} ${y}q14 -12 24 0t-4 18q-12 2-10-9t11-7`, ['#e8a24a', '#c9702a', '#b8d98a', '#e9e4d6'][i % 4], 3.2, 0.26)) +
+        n(24, (x, y) => `<ellipse cx="${x}" cy="${y}" rx="${3 + r() * 5}" ry="2" fill="#f4d9a8" opacity=".2" transform="rotate(${Math.round(r() * 180)} ${x} ${y})"/>`);
+    case 'rafale': // traits de lame, en biais
+      return n(44, (x, y) => line(`M${x} ${y}l${20 + r() * 34} ${-12 - r() * 20}`, r() < 0.5 ? '#ff9ac6' : '#8fc0ff', 1.2 + r() * 2.6, 0.24)) +
+        n(8, (x, y) => `<path transform="translate(${x} ${y}) rotate(${Math.round(r() * 360)})" d="M0 0l26-4q6 0 0 6L0 6zM-12 0h12v6h-12z" fill="#cfd6db" opacity=".16"/>`);
     default: // filets de sauce
       return n(13, (x, y, i) => line(`M${x - 60} ${y}q30 -22 60 0t60 0t60 0`, ['#9a5cd0', '#d97ab0', '#e8c07a'][i % 3], 3 + r() * 4, 0.22)) +
         n(18, (x, y) => `<path transform="translate(${x} ${y}) scale(.5)" d="${DROP}" fill="#c49ae8" opacity=".3"/>`);

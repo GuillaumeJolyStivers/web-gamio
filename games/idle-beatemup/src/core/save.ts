@@ -22,6 +22,7 @@ import {
   type Build, type HeroProfile, type IrisBuild, type IrisProfile, type NoeProfile, type Profiles,
 } from '../game/profile';
 import { IRIS_COSMETICS, IRIS_COSMETIC_BY_ID, irisUnlocked as cosmeticOpen, sanitizeIrisChoice } from '../content/cosmetics-iris';
+import { NOE_COSMETIC_BY_ID } from '../content/cosmetics-noe';
 import { IRIS_TONE_IDS } from '../content/lines-iris';
 import { MAX_CHAIN, MIN_CHAIN, REACTION_IDS, SAUCE_IDS, STARTING_SAUCES, uniqueSauceChain, type SauceId } from '../game/sauces';
 import { IRIS_CONDITIONS, type IrisRule } from '../game/iris';
@@ -310,7 +311,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
   out.caids = ids4(d.caids, 'caids', (x) => caidIds.includes(x));
   out.looks = ids4(d.looks, 'looks', (x) => /^((couteau|bandana|tablier|pistolets|lunettes|manteau|paire|harnais|chaussures):\d{1,2}|rarete:[0-4]|(couleur|teinte-iris|teinte-noe):#[0-9a-f]{6})$/.test(x));
   for (const it of out.items) rememberLooks(out, it);
-  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || Object.hasOwn(IRIS_COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
+  out.seen = ids4(d.seen, 'seen', (x) => Object.hasOwn(COSMETIC_BY_ID, x) || Object.hasOwn(IRIS_COSMETIC_BY_ID, x) || Object.hasOwn(NOE_COSMETIC_BY_ID, x) || BARS.some((b) => b.id === x));
 
   /** Talents relus : identifiants connus du héros, les rangs sont des répétitions. */
   const talentList = <Id extends AnyTalentId>(value: unknown, what: string, hero: 'gaspard' | 'iris'): Id[] => {
@@ -554,9 +555,10 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
  */
 function checkTalents(save: SaveData, bad: (what: string) => void): void {
   const her = save.heroes.iris;
-  const fit = <Id extends AnyTalentId>(ids: Id[], hero: 'gaspard' | 'iris', what: string): Id[] => {
-    const moves = hero === 'iris' ? her.sauces : save.moves;
-    const xp = hero === 'iris' ? her.mastery : save.mastery;
+  const him = save.heroes.noe;
+  const fit = <Id extends AnyTalentId>(ids: Id[], hero: 'gaspard' | 'iris' | 'noe', what: string): Id[] => {
+    const moves = hero === 'iris' ? her.sauces : hero === 'noe' ? him.gestes : save.moves;
+    const xp = hero === 'iris' ? her.mastery : hero === 'noe' ? him.mastery : save.mastery;
     const budget = pointsFor(caidsBeaten(save), moves, xp, [], hero, save).total;
     const ok = validTalents<Id>(ids, budget, hero);
     if (ok.length !== ids.length || ids.some((id) => !TALENT_BY_ID[id])) bad(what);
@@ -566,6 +568,7 @@ function checkTalents(save: SaveData, bad: (what: string) => void): void {
   g.talents = fit(g.talents, 'gaspard', 'talents');
   for (const b of g.builds) if (b) b.talents = fit(b.talents, 'gaspard', 'builds.talents');
   her.talents = fit(her.talents, 'iris', 'iris.talents');
+  him.talents = fit(him.talents as AnyTalentId[], 'noe', 'noe.talents');
   for (const b of her.builds) if (b) b.talents = fit(b.talents, 'iris', 'iris.builds.talents');
 }
 

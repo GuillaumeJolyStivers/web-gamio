@@ -16,14 +16,16 @@ import { Hero, type HeroAction, type HeroLook } from './hero';
 import { Iris } from './iris';
 import type { IrisAction } from './iris-poses';
 import type { IrisLook } from './iris-wardrobe';
+import { Noe, type NoeLook } from './noe';
+import type { NoeScene } from './noe-scenes';
 
 /** Ce que l'aperçu demande à un héros ; `Hero` et `Iris` le remplissent tels quels. */
 export interface HeroVisuel {
   readonly root: TransformNode;
   combat: number;
   readonly busy: boolean;
-  setLook(look: HeroLook | IrisLook): void;
-  play(a: HeroAction | IrisAction): void;
+  setLook(look: HeroLook | IrisLook | NoeLook): void;
+  play(a: HeroAction | IrisAction | NoeScene): void;
   stop(): void;
   update(dt: number): void;
   anchor(part: 'head' | 'torso' | 'knife'): Vector3;
@@ -50,7 +52,7 @@ export interface ApercuOptions {
   /** Efface tout le canvas avec le fond (le jeu n'est alors pas dessiné derrière). */
   pleinEcran?: boolean;
   /** Héros montré (Gaspard par défaut). Pour en changer : recréer l'aperçu. */
-  heros?: 'gaspard' | 'iris';
+  heros?: 'gaspard' | 'iris' | 'noe';
 }
 
 export class HeroPreview {
@@ -95,15 +97,19 @@ export class HeroPreview {
     rim.specular = new Color3(0.3, 0.35, 0.5);
     rim.intensity = 0.55;
 
-    this.hero = (opts.heros === 'iris' ? new Iris(this.scene) : new Hero(this.scene)) as unknown as HeroVisuel;
+    if (opts.heros === 'noe') {
+      const noe = new Noe(this.scene);
+      noe.manies = false;
+      this.hero = noe as unknown as HeroVisuel;
+    } else this.hero = (opts.heros === 'iris' ? new Iris(this.scene) : new Hero(this.scene)) as unknown as HeroVisuel;
   }
 
-  setLook(look: HeroLook | IrisLook): void {
+  setLook(look: HeroLook | IrisLook | NoeLook): void {
     this.hero.setLook(look);
   }
 
   /** Joue une action (attitude ou coup) ; les victoires restent figées. */
-  play(a: HeroAction | IrisAction): void {
+  play(a: HeroAction | IrisAction | NoeScene): void {
     this.hero.stop();
     this.hero.combat = 0;
     this.hero.play(a);
@@ -182,7 +188,7 @@ export class HeroPreview {
     // Cadrage : la zone demandée tient en hauteur ET en largeur.
     const f = FRAMES[this.zone];
     // Iris est plus petite d'environ 0,2.
-    const goal = new Vector3(0, this.opts.heros === 'iris' ? 1.3 : 1.4, 0);
+    const goal = new Vector3(0, this.opts.heros === 'iris' ? 1.3 : this.opts.heros === 'noe' ? 1.25 : 1.4, 0);
     if (this.zone === 'tete') goal.copyFrom(this.hero.anchor('head'));
     else if (this.zone === 'buste') goal.copyFrom(this.hero.anchor('torso'));
     else if (this.zone === 'lame') goal.copyFrom(this.hero.anchor('knife'));

@@ -82,7 +82,8 @@ export function noeTalentAct(noe: NoeAlly, world: AllyWorld, atk: number, a: Wor
       for (const f of a.all ? foes : [t]) world.stun(f.id, a.s * rank * (f.def.role === 'caid' ? 0.4 : 1));
       break;
     case 'pare': {
-      const list = a.all ? foes : t ? [t] : [];
+      // « À tous » vaut aussi pour la vague qui arrive, encore loin.
+      const list = a.all ? world.foes().filter((f) => f.hp > 0 && f.burrow === 'none') : t ? [t] : [];
       if (!list.length) return;
       say();
       for (const f of list) noe.pare.add(f.id, a.n * rank);
