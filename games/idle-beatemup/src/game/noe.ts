@@ -21,6 +21,7 @@ import type { NoeProfile } from './profile';
 import { APPUIS, NOE, PARE, type Appuis } from './noe-contrat';
 import { ParePool } from './pare';
 import { noeMods, type NoeMods } from './noe-mods';
+import type { NoeLook } from '../render/noe-matiere';
 import { GESTE_NOE, GESTES_DEPART, type GesteDef } from './gestes';
 import { masteryOf } from './mastery';
 import { SHELL } from './mecaniques';
@@ -81,6 +82,8 @@ export interface NoeHost {
   arrived?(): void;
   /** Talents et équipement (noe-mods.ts), relus à chaque `setStats`. Sans lui : neutre. */
   mods?(): NoeMods;
+  /** Ce que montrent les pièces portées, relu à chaque `setStats`. */
+  look?(): NoeLook;
 }
 
 const KO_LINES = ['Deux minutes.', 'Aïe. Compté.', 'Le harnais a pris cher.'];
@@ -336,6 +339,7 @@ export class NoeAlly implements Ally {
   private ensure(): Noe {
     if (this.view) return this.view;
     const v = (this.view = new Noe(this.world.scene, { bas: this.low }));
+    if (this.host.look) v.setLook(this.host.look());
     this.fx = new DecoupeFx(this.world.scene, v, { bas: this.low });
     v.impacts.push((a, i, n) => this.sound()?.impact(a, i, n));
     return v;
@@ -354,6 +358,7 @@ export class NoeAlly implements Ally {
     this.appuis.max = Math.min(APPUIS.ceil, m.appuis);
     this.appuis.n = Math.min(this.appuis.n, this.appuis.max);
     this.appuis.recharge = Math.max(APPUIS.floor, m.recharge * m.appui);
+    if (this.host.look) this.view?.setLook(this.host.look());
     const ratio = this.hp / this.maxHp;
     this.maxHp = Math.max(1, Math.round((st.maxHp * NOE.hpMul + m.hpAdd) * m.hpMul));
     this.hp = Math.round(this.maxHp * ratio);
