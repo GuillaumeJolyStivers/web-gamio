@@ -18,6 +18,9 @@ export class ParePool implements Pare {
   private map = new Map<number, Entry>();
   /** « Chaud devant ! » : crans posés deux fois plus vite. */
   rate = 1;
+  /** Coups par cran et crans au plus (talents, équipement : noe-mods.ts). */
+  every: number = PARE.every;
+  max: number = PARE.max;
 
   /** `full` : appelé la première fois qu'un ennemi atteint le maximum. */
   constructor(private full: (foe: number) => void = () => {}) {}
@@ -31,7 +34,7 @@ export class ParePool implements Pare {
   hit(foe: number, bonus = 0): void {
     const e = this.entry(foe);
     e.hits++;
-    this.add(foe, bonus + (e.hits % PARE.every === 0 ? 1 : 0));
+    this.add(foe, bonus + (e.hits % this.every === 0 ? 1 : 0));
   }
 
   /** Des crans sans coup (riposte, finisseur, héritage). */
@@ -39,7 +42,7 @@ export class ParePool implements Pare {
     const e = this.entry(foe);
     e.idle = 0;
     if (n <= 0) return;
-    e.n = Math.min(PARE.max, e.n + n * this.rate);
+    e.n = Math.min(this.max, e.n + n * this.rate);
     if (e.n >= PARE.max && !e.peeled) {
       e.peeled = true;
       this.full(foe);
@@ -51,7 +54,7 @@ export class ParePool implements Pare {
   }
 
   set(foe: number, n: number): void {
-    this.entry(foe).n = Math.min(PARE.max, Math.max(0, n));
+    this.entry(foe).n = Math.min(this.max, Math.max(0, n));
   }
 
   hold(foe: number, s: number): void {

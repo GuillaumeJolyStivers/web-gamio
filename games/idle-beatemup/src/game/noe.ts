@@ -20,6 +20,7 @@ import type { HeroStats } from './combat';
 import type { NoeProfile } from './profile';
 import { APPUIS, NOE, PARE, type Appuis } from './noe-contrat';
 import { ParePool } from './pare';
+import { noeMods, type NoeMods } from './noe-mods';
 import { GESTE_NOE, GESTES_DEPART, type GesteDef } from './gestes';
 import { masteryOf } from './mastery';
 import { SHELL } from './mecaniques';
@@ -31,6 +32,8 @@ export const NOE_REGLAGES = {
   /** Part des coups du caïd, et de ceux d'un ennemi qu'il découpe dans la mêlée, qui lui reviennent. */
   bossShare: 0.25,
   meleeShare: 0.7,
+  /** Au-delà de cette distance de Gaspard, un ennemi est sur la ligne arrière. */
+  backFrom: 3,
   /** À partir de cette distance de Gaspard, sa cible est « dans la file » et se retourne tout entière. */
   fileFrom: 2,
   /** Dégâts des coups hors gestes (multiples de son attaque). */
@@ -76,6 +79,8 @@ export interface NoeHost {
   mastered?(id: string, level: number): void;
   /** La scène d'arrivée est jouée. */
   arrived?(): void;
+  /** Talents et équipement (noe-mods.ts), relus à chaque `setStats`. Sans lui : neutre. */
+  mods?(): NoeMods;
 }
 
 const KO_LINES = ['Deux minutes.', 'Aïe. Compté.', 'Le harnais a pris cher.'];
@@ -154,7 +159,7 @@ export class NoeAbilities {
 
   use(c: NoeCap): boolean {
     if (!this.ready(c) || !this.owner.cast(c)) return false;
-    this.cds[c] = NOE_CAPS[c].cd;
+    this.cds[c] = NOE_CAPS[c].cd * this.owner.mods.capCd;
     return true;
   }
 
@@ -172,6 +177,8 @@ interface Run {
   cad: number;
   level: number;
   crit: boolean;
+  /** Multiplicateur de ce geste (« Coup de rein »). */
+  boost?: number;
   /** Part des PV du caïd encore permise (ripostes et ultime). */
   budget?: number;
 }
@@ -199,6 +206,11 @@ export class NoeAlly implements Ally {
   private snd: DecoupeSfx | null = null;
   private low = false;
   private atk = 1;
+  mods: NoeMods = noeMods();
+  private zoneT = 0;
+  private hitN = 0;
+  private jokerUsed = false;
+  private clean = 0;
   private crit = 0;
   private critMul = 2;
   private down = 0;
@@ -336,12 +348,18 @@ export class NoeAlly implements Ally {
   }
 
   setStats(st: HeroStats): void {
+    const m = (this.mods = this.host.mods?.() ?? noeMods());
+    this.pare.every = m.pareEvery;
+    this.pare.max = m.pareMax;
+    this.appuis.max = Math.min(APPUIS.ceil, m.appuis);
+    this.appuis.n = Math.min(this.appuis.n, this.appuis.max);
+    this.appuis.recharge = Math.max(APPUIS.floor, m.recharge * m.appui);
     const ratio = this.hp / this.maxHp;
-    this.maxHp = Math.max(1, Math.round(st.maxHp * NOE.hpMul));
+    this.maxHp = Math.max(1, Math.round((st.maxHp * NOE.hpMul + m.hpAdd) * m.hpMul));
     this.hp = Math.round(this.maxHp * ratio);
-    this.atk = st.atk * NOE.atkMul;
-    this.crit = st.crit;
-    this.critMul = st.critMul;
+    this.atk = (st.atk * NOE.atkMul + m.atkAdd) * m.atkMul;
+    this.crit = Math.min(0.75, st.crit + m.crit);
+    this.critMul = st.critMul + m.critMul;
   }
 
   setLowDetail(low: boolean): void {
@@ -352,6 +370,11 @@ export class NoeAlly implements Ally {
   /** Les zones ne s'esquivent pas : la marée lui prend une part de ses PV. */
   wash(): void {
     if (!this.standing) return;
+    if (this.mods.zoneEvery > 0 && this.zoneT <= 0) {
+      this.zoneT = this.mods.zoneEvery;
+      this.world.fx.number(new Vector3(this.x, 1.95, this.z), 'Trop tard !', 'miss', '#8fc0ff');
+      return;
+    }
     this.wound(this.maxHp * NOE_REGLAGES.tide);
   }
 
@@ -374,7 +397,8 @@ export class NoeAlly implements Ally {
     this.down = 0;
     this.appuis.reset();
     this.pare.clear();
-    this.cadence = this.idx = this.nextPare = 0;
+    this.cadence = this.idx = this.nextPare = this.zoneT = this.hitN = this.clean = 0;
+    this.jokerUsed = false;
     this.rest = this.wait = this.perfect = this.chaud = 0;
     this.sureCrit = false;
     this.placed = false;
@@ -437,7 +461,7 @@ export class NoeAlly implements Ally {
   private recover(dt: number): void {
     this.down -= dt;
     if (this.down > 0) return;
-    this.hp = Math.round(this.maxHp * APPUIS.revive);
+    this.hp = Math.round(this.maxHp * this.mods.revive);
     this.appuis.n = APPUIS.reviveAppuis;
     this.view!.play('releve');
     this.say('À mi-temps.', 1.8);
@@ -446,7 +470,8 @@ export class NoeAlly implements Ally {
   private live(dt: number): void {
     const v = this.view!;
     const h = this.world.hero();
-    this.hp = Math.min(this.maxHp, this.hp + h.regen * NOE.hpMul * dt);
+    this.hp = Math.min(this.maxHp, this.hp + (h.regen * NOE.hpMul + this.mods.regen + this.maxHp * this.mods.regenPct) * dt);
+    if (this.zoneT > 0) this.zoneT -= dt;
     this.appuis.update(dt, h.links);
     this.abilities.tick(dt);
     for (const k of ['jumpCd', 'fleeCd', 'riposteCd', 'perfect', 'rest', 'wait'] as const) if (this[k] > 0) this[k] -= dt;
@@ -653,7 +678,17 @@ export class NoeAlly implements Ally {
     } else this.stats.chained++;
     const run = this.begin(g, this.gather(t, foes, g.targets + (level >= 3 ? 1 : 0), !!g.fx.reach2));
     run.level = level;
-    run.cad = chained ? Math.min(NOE.cadence.max, this.cadence + 1) : 0;
+    const m = this.mods;
+    if (this.idx % chain.length === 0) this.jokerUsed = false;
+    const joker = !chained && m.joker && !this.jokerUsed && g.prend === 'petit' && this.idx > 0;
+    if (joker) this.jokerUsed = true;
+    run.cad = chained || joker ? Math.min(m.cadenceMax, this.cadence + 1) : Math.floor(this.cadence * m.cadenceKeep);
+    // « Coup de rein » : une boucle entière sans casse, et le geste suivant porte double.
+    this.clean = chained || joker ? this.clean + 1 : 0;
+    if (m.loopBonus && this.clean > chain.length) {
+      run.boost = 2;
+      this.clean = 0;
+    }
     if (this.sureCrit) {
       run.crit = true;
       this.sureCrit = false;
@@ -661,7 +696,11 @@ export class NoeAlly implements Ally {
     this.run = run;
     this.untouchable = !!g.fx.untouchable;
     const primary = this.pare.crans(t.id);
+    // Le modèle dégaine en `NOE.draw` s : des « Poches » plus vives accélèrent tout le geste.
+    const d = NOE_ACTIONS[g.id].dur;
+    v.rate = m.vitesse * (chained ? 1 : (d + NOE.draw) / (d + NOE.draw * m.degainage));
     v.play(g.id, (i) => this.strike(run, g.dmg, i, primary), () => {
+      v.rate = 1;
       this.cadence = run.cad;
       this.idx++;
       if (this.nextPare > 0 && g.id !== 'fusil') this.nextPare--;
@@ -731,7 +770,11 @@ export class NoeAlly implements Ally {
     const boss = role === 'caid';
     const big = boss || role === 'costaud';
     const crans = this.pare.crans(f.id);
-    let d = this.atk * dmg * (1 + NOE.cadence.bonus * run.cad) * (run.level >= 10 ? 1.1 : 1);
+    let d = this.atk * dmg * (1 + this.mods.cadenceBonus * run.cad) * (run.level >= 10 ? 1.1 : 1);
+    const md = this.mods;
+    d *= md.dmg * (run.boost ?? 1) * (boss ? md.dmgBoss : 1) * (f.x - this.world.hero().x > NOE_REGLAGES.backFrom ? md.dmgBack : md.dmgMelee);
+    if (md.fullAppuiDmg && this.appuis.n >= APPUIS.ceil) d *= 1 + md.fullAppuiDmg;
+    if (md.doubleEvery && ++this.hitN % md.doubleEvery === 0) d *= 2;
     if (x.bonus?.roles.includes(role)) d *= x.bonus.mul;
     if (x.below && crans < x.below.n) d *= x.below.mul;
     if (x.finisher) d *= 1 + x.finisher.per * crans;
@@ -763,6 +806,7 @@ export class NoeAlly implements Ally {
       // Tombé : son total s'affiche, et les croûtons sautent.
       this.world.smallNumber(f, run.sums.get(f.id)!.n, '#8fc0ff');
       run.sums.delete(f.id);
+      if (this.mods.koAppui) this.appuis.gain(1);
       if (x.splash) {
         for (const o of [...this.world.foes()]) {
           if (Math.hypot(o.x - f.x, o.z - f.z) < 1.6 && o.burrow === 'none') this.world.hurtFoe(o.id, this.atk * x.splash, '#8fc0ff', false, true);
@@ -771,6 +815,7 @@ export class NoeAlly implements Ally {
       return;
     }
     this.pare.hit(f.id);
+    if (this.mods.pare > 0 && Math.random() < this.mods.pare) this.pare.hit(f.id);
     if (crit && x.careCrit) this.pare.add(f.id, 1);
     if (x.pareEvery && i !== undefined && (i + 1) % x.pareEvery === 0) this.pare.add(f.id, 1);
     const id = f.id;
@@ -783,6 +828,7 @@ export class NoeAlly implements Ally {
       if (x.weaken) this.world.weaken(id, x.weaken.k, x.weaken.s * caid);
       if (x.noHeal) this.world.noHeal(id, x.noHeal * caid);
       if (x.noRegrow) this.pare.hold(id, x.noRegrow);
+      if (this.mods.noRegrow) this.pare.hold(id, 999);
       if (x.mark) this.marks.set(id, this.time + x.mark);
       if (x.critVuln) this.vulns.set(id, { mul: x.critVuln.mul, until: this.time + x.critVuln.s });
       if (x.irisBonus) this.iris.set(id, { mul: x.irisBonus.mul, until: this.time + x.irisBonus.s });
@@ -831,12 +877,12 @@ export class NoeAlly implements Ally {
     const done = () => (this.stats.caps[c] = (this.stats.caps[c] ?? 0) + 1) > 0;
     if (c === 'plats') {
       this.appuis.gain(APPUIS.max);
-      this.perfect = 4;
+      this.perfect = 4 * this.mods.capDur;
       this.say('Entre deux plats.', 1.4);
       return done();
     }
     if (c === 'chaud') {
-      this.chaud = 6;
+      this.chaud = 6 * this.mods.capDur;
       this.pare.rate = 2;
       this.say('Chaud devant !', 1.4);
       return done();
@@ -928,7 +974,7 @@ export class NoeAlly implements Ally {
       return;
     }
     this.hp = 0;
-    this.down = APPUIS.downS;
+    this.down = this.mods.downS;
     this.stats.downs++;
     this.stop();
     this.cadence = 0;
@@ -943,7 +989,7 @@ export class NoeAlly implements Ally {
     if (!f || Math.hypot(f.x - this.x, f.z - this.z) > 3 || this.move) return false;
     this.flush();
     this.stats.perfect++;
-    this.riposteCd = APPUIS.riposte.cd;
+    this.riposteCd = this.mods.riposteCd;
     this.appuis.hasten(1);
     this.sound()?.esquive(true);
     const run = (this.run = this.begin(null, [id]));
@@ -952,7 +998,10 @@ export class NoeAlly implements Ally {
     this.pare.add(id, APPUIS.riposte.pare);
     this.face(f.x >= this.x ? 1 : -1);
     const mark = this.marks.has(id) ? 1.1 : 1;
-    this.view!.play('riposte', () => this.strike(run, NOE_REGLAGES.riposte * mark), () => this.end());
+    // L'animation compte quatre coups : des coups en plus pèsent sur chacun.
+    const more = (this.mods.riposteHits / APPUIS.riposte.hits) * this.mods.riposte;
+    if (this.mods.riposteStun) this.world.stun(id, this.mods.riposteStun * (f.def.role === 'caid' ? 0.4 : 1));
+    this.view!.play('riposte', () => this.strike(run, NOE_REGLAGES.riposte * mark * more), () => this.end());
     return true;
   }
 
@@ -964,14 +1013,14 @@ export class NoeAlly implements Ally {
     const f = this.world.foes().find((x) => x.id === id);
     if (!f) return 1;
     const boss = f.def.role === 'caid';
-    const own = 1 + (boss ? PARE.boss : PARE.per) * n;
+    const own = 1 + (boss ? PARE.boss : PARE.per) * this.mods.parePer * n;
     // Tous les « dégâts subis » confondus ne passent pas le plafond.
     const cap = 1 + (boss ? PARE.capBoss : PARE.cap);
     return Math.max(1, Math.min(own, cap / this.world.otherTaken(id)));
   }
 
   guardKeep(id: number): number {
-    return (1 - PARE.guard * this.pare.crans(id)) * (this.cuts.get(id)?.keep ?? 1);
+    return (1 - PARE.guard * Math.min(PARE.max, this.pare.crans(id))) * (this.cuts.get(id)?.keep ?? 1);
   }
 
   reactionTaken(id: number): number {
@@ -980,6 +1029,10 @@ export class NoeAlly implements Ally {
 
   gaspardHit(id: number, tags: readonly string[], crit: boolean, suite: boolean): number {
     let m = this.marks.has(id) ? 1.1 : 1;
+    if (this.pare.crans(id) >= this.pare.max) {
+      if (crit) m *= this.mods.maxCritAll;
+      if (!suite && this.mods.passChef) this.appuis.gain(1);
+    }
     if (crit) m *= this.vulns.get(id)?.mul ?? 1;
     if (!suite && tags.includes('lourd') && this.pare.crans(id) >= PARE.max) {
       m *= 1.25;
@@ -991,7 +1044,7 @@ export class NoeAlly implements Ally {
   }
 
   foeDies(id: number): void {
-    if (this.inherit.delete(id)) {
+    if (this.inherit.delete(id) || this.mods.pareSpread) {
       const me = this.world.foes().find((f) => f.id === id);
       const n = this.pare.crans(id);
       const next = me && this.world.foes().filter((f) => f.id !== id).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
