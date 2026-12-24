@@ -8,3 +8,9 @@
 .hero-pick.trois button { gap: 4px; padding-inline: 2px; }
 body.tel #shop .hero-pick.trois button { padding: 0 6px; }
 body.tel #shop .hero-pick.trois button span { display: none; }
+body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick.trois button, body.tel #shop #heroPick.trois button { min-width: 44px; }
+/* À trois sur un tiroir étroit, la quantité passe sur une seconde rangée. */
+@media (orientation: portrait) and (max-width: 383px), (orientation: landscape) and (max-width: 859px) {
+  body.tel #shop:has(#heroPick.trois:not([hidden])):not(.tab-combo):not(.tab-gear) .shop-head { height: calc(var(--d-tete) + 52px); align-items: flex-end; padding-bottom: 2px; }
+  body.tel #shop:has(#heroPick.trois:not([hidden])):not(.tab-combo):not(.tab-gear) .tp-qty { margin-left: 0; }
+}

@@ -184,13 +184,13 @@ export const NOE_UPGRADES: NoeUpgradeDef[] = [
   },
   {
     id: 'jambes', name: 'Jambes', base: 300_000, growth: 1.35, max: 30,
-    desc: 'Derrière avant qu’on le sache.',
-    show: (l) => `Recharge d’appui −${Math.round(NU.appui * l * 100)} %`,
+    desc: 'Derrière avant qu’on le sache. Les appuis reviennent plus vite.',
+    show: (l) => `Recharge −${Math.round(NU.appui * l * 100)} %`,
   },
   {
     id: 'poches', name: 'Poches', base: 100_000, growth: 1.35, max: 30,
-    desc: 'Le bon couteau. Tout de suite.',
-    show: (l) => `Gestes ${times(1 + NU.vitesse * l)} · dégainage −${Math.round(NU.degainage * l * 100)} %`,
+    desc: 'Le bon couteau, tout de suite. Et des gestes un peu plus vifs.',
+    show: (l) => `Dégainage −${Math.round(NU.degainage * l * 100)} %`,
   },
 ];
 
