@@ -540,7 +540,12 @@ export class Noe {
       // Au repos, il revient à l'éminceur et à l'office.
       this.prendre('R', 'eminceur');
       this.prendre('L', 'office');
-    } else if (!this.tenu.L && this.tenu.R !== 'office') this.prendre('L', 'office');
+    } else if (this.tenu.L !== 'office') {
+      // En garde sans geste (après `stop()` par exemple) : un outil resté en main
+      // gauche retourne à son étui. Si la droite tient l'office, la gauche se vide.
+      if (this.tenu.R !== 'office') this.prendre('L', 'office');
+      else if (this.tenu.L) this.prendre('L', null);
+    }
 
     this.apply(p, dt);
 
