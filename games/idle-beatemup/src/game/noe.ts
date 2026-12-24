@@ -1,0 +1,1065 @@
+// NOÉ « SIFFLET », le troisième héros : son cerveau (HEROS3 §3 à §7, COUPS §2 et §3).
+// Il implémente `Ally` (team.ts). Le modèle et ses gestes sont dans render/noe*.ts : les
+// durées et les instants d'impact viennent de l'animation, jamais d'ici.
+//
+// En bref : il saute sur la ligne arrière et revient ; il enchaîne ses gestes comme des
+// dominos (le couteau tenu) pour monter la Cadence ; chaque petit coup pose du « Paré »
+// (pare.ts) ; il évite les coups avec ses appuis et riposte aux gros ; à terre il se relève.
+//
+// AU LOT 5 (interface) : `abilities` (cinq capacités, `manual` à vrai pour que « Auto »
+// commande), `appuis`, `cadence`, `pare.crans(id)`, et les hooks de `NoeHost`.
+
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { NOE_ACTIONS, NOE_VITESSE, Noe } from '../render/noe';
+import { DecoupeFx } from '../render/decoupe-fx';
+import { DecoupeSfx } from '../core/decoupe-sfx';
+import { FLOOR_Z_MAX, FLOOR_Z_MIN } from '../render/stage';
+import type { Role } from '../content/types';
+import type { Ally, AllyWorld, HitInfo, TeamFoe } from './team';
+import type { HeroStats } from './combat';
+import type { NoeProfile } from './profile';
+import { APPUIS, NOE, PARE, type Appuis } from './noe-contrat';
+import { ParePool } from './pare';
+import { GESTE_NOE, GESTES_DEPART, type GesteDef } from './gestes';
+import { masteryOf } from './mastery';
+import { SHELL } from './mecaniques';
+import { fmt } from './economy';
+
+/** Ses autres réglages (les tranchés sont dans noe-contrat.ts). */
+export const NOE_REGLAGES = {
+  aimShare: 0.12,
+  /** Dégâts des coups hors gestes (multiples de son attaque). */
+  saut: 0.1,
+  riposte: 0.25,
+  ultime: 0.09,
+  coupeFile: 0.4,
+  /** Le saut : au-delà de cette distance vers l'avant, et au plus souvent toutes les `jumpCd` s. */
+  jumpFrom: 3,
+  jumpCd: 3,
+  /** Retour près de Gaspard sous cette part de PV sans appui ; il souffle `rest` s. */
+  fleeAt: 0.35,
+  fleeCd: 8,
+  rest: 3,
+  /** PV des ennemis quand il est là : au premier stage, puis ensuite, et par Grande Tournée. */
+  foeHpFirst: 1.1,
+  foeHp: 1.25,
+  foeHpTour: 1.1,
+  /** Vagues où un tireur remplace un sbire. */
+  tireurWaves: [6, 9],
+};
+
+export type NoeCap = 'derriere' | 'coupeFile' | 'chaud' | 'plats' | 'ultime';
+/** Recharges (s) et gestes connus qu'il faut pour les avoir. */
+export const NOE_CAPS: Record<NoeCap, { name: string; cd: number; gestes: number }> = {
+  derriere: { name: 'Derrière !', cd: 30, gestes: 0 },
+  coupeFile: { name: 'Coupe-file', cd: 38, gestes: 0 },
+  chaud: { name: 'Chaud devant !', cd: 35, gestes: 6 },
+  plats: { name: 'Entre deux plats', cd: 45, gestes: 8 },
+  ultime: { name: 'Tout le harnais !', cd: 60, gestes: 10 },
+};
+
+export type Consigne = 'tireurs' | 'soutiens' | 'caid' | 'gaspard';
+
+export interface NoeHost {
+  /** Sa fiche dans la sauvegarde (relue à chaque geste). */
+  profile(): NoeProfile;
+  /** Multiplicateur des PV ennemis pour le stage en cours. */
+  foeHp(): number;
+  /** Un geste monte en maîtrise. */
+  mastered?(id: string, level: number): void;
+  /** La scène d'arrivée est jouée. */
+  arrived?(): void;
+}
+
+const KO_LINES = ['Deux minutes.', 'Aïe. Compté.', 'Le harnais a pris cher.'];
+
+/** La chaîne jouable : la sienne, filtrée sur ce qu'il sait, sinon les gestes connus. */
+export function noeChain(p: NoeProfile): string[] {
+  const known = (id: string) => p.gestes.includes(id) && !!GESTE_NOE[id];
+  const out = p.chain.filter(known).slice(0, p.slots);
+  if (out.length) return out;
+  const base = GESTES_DEPART.filter(known);
+  return (base.length ? base : GESTES_DEPART).slice(0, p.slots);
+}
+
+export class NoeAppuis implements Appuis {
+  n: number = APPUIS.max;
+  max: number = APPUIS.max;
+  recharge: number = APPUIS.recharge;
+  private acc = 0;
+
+  spend(): boolean {
+    if (this.n <= 0) return false;
+    this.n--;
+    return true;
+  }
+
+  gain(n: number): void {
+    this.n = Math.min(this.max, this.n + n);
+  }
+
+  /** La recharge en cours avance de `s` secondes. */
+  hasten(s: number): void {
+    this.acc += s;
+  }
+
+  update(dt: number, links: number): void {
+    if (this.n >= this.max) {
+      this.acc = 0;
+      return;
+    }
+    this.acc += dt * Math.max(0, 1 - APPUIS.linkSlow * links);
+    if (this.acc >= Math.max(APPUIS.floor, this.recharge)) {
+      this.acc = 0;
+      this.n++;
+    }
+  }
+
+  reset(): void {
+    this.n = this.max;
+    this.acc = 0;
+  }
+}
+
+export class NoeAbilities {
+  auto = true;
+  /** Vrai quand une barre existe (lot 5) : « Auto » coupé laisse alors la main au joueur. */
+  manual = false;
+  private cds: Record<NoeCap, number> = { derriere: 0, coupeFile: 0, chaud: 0, plats: 0, ultime: 0 };
+
+  constructor(private owner: NoeAlly) {}
+
+  unlocked(c: NoeCap): boolean {
+    return this.owner.knownCount >= NOE_CAPS[c].gestes;
+  }
+
+  left(c: NoeCap): number {
+    return this.cds[c];
+  }
+
+  ready(c: NoeCap): boolean {
+    return this.unlocked(c) && this.cds[c] <= 0;
+  }
+
+  tick(dt: number): void {
+    for (const k of Object.keys(this.cds) as NoeCap[]) if (this.cds[k] > 0) this.cds[k] -= dt;
+  }
+
+  use(c: NoeCap): boolean {
+    if (!this.ready(c) || !this.owner.cast(c)) return false;
+    this.cds[c] = NOE_CAPS[c].cd;
+    return true;
+  }
+
+  clear(): void {
+    for (const k of Object.keys(this.cds) as NoeCap[]) this.cds[k] = 0;
+  }
+}
+
+/** Un geste (ou une rafale) en cours : à qui vont les coups et ce qu'on a compté. */
+interface Run {
+  g: GesteDef | null;
+  ids: number[];
+  sums: Map<number, { f: TeamFoe; n: number }>;
+  touched: Set<number>;
+  cad: number;
+  level: number;
+  crit: boolean;
+  /** Part des PV du caïd encore permise (ripostes et ultime). */
+  budget?: number;
+}
+
+export class NoeAlly implements Ally {
+  readonly id = 'noe';
+  readonly talking = false;
+  readonly blocking = 0;
+  farm = false;
+  hp = 1;
+  maxHp = 1;
+  readonly pare: ParePool;
+  readonly appuis = new NoeAppuis();
+  readonly abilities = new NoeAbilities(this);
+  consigne: Consigne = 'tireurs';
+  cadence = 0;
+  /** Compteurs lus par les essais. */
+  readonly stats = {
+    gestes: {} as Record<string, { n: number; hits: number; dmg: number }>,
+    dmg: 0, jumps: 0, returns: 0, dodged: 0, perfect: 0, taken: 0, downs: 0, broken: 0, chained: 0,
+    caps: {} as Partial<Record<NoeCap, number>>,
+  };
+
+  private view: Noe | null = null;
+  private fx: DecoupeFx | null = null;
+  private snd: DecoupeSfx | null = null;
+  private ring: Mesh | null = null;
+  private ringN = -1;
+  private low = false;
+  private atk = 1;
+  private crit = 0;
+  private critMul = 2;
+  private down = 0;
+  private x = 0;
+  private z = 0;
+  private placed = false;
+  private idx = 0;
+  private target = 0;
+  private claimed = 0;
+  private wait = 0;
+  private rest = 0;
+  private jumpCd = 0;
+  private fleeCd = 0;
+  private riposteCd = 0;
+  private perfect = 0;
+  private chaud = 0;
+  private untouchable = false;
+  private nextPare = 0;
+  private sureCrit = false;
+  private time = 0;
+  private arriving: 'attente' | 'saut' | null = null;
+  private marks = new Map<number, number>();
+  private vulns = new Map<number, { mul: number; until: number }>();
+  private cuts = new Map<number, { keep: number; until: number }>();
+  private iris = new Map<number, { mul: number; until: number }>();
+  private inherit = new Set<number>();
+  /** Coups reçus par ennemi (perroquet, poche). */
+  private counts = new Map<number, number>();
+  private move: { from: Vector3; to: Vector3; vol: [number, number] } | null = null;
+  private run: Run | null = null;
+
+  constructor(private world: AllyWorld, private host: NoeHost) {
+    this.pare = new ParePool((id) => this.world.breakShell(id, 1));
+  }
+
+  // --- Présence --------------------------------------------------------------
+
+  get active(): boolean {
+    return this.host.profile().met || this.arriving !== null;
+  }
+
+  get airborne(): boolean {
+    const v = this.view;
+    if (!v || !this.move) return false;
+    const p = v.progres;
+    return p > this.move.vol[0] && p < this.move.vol[1];
+  }
+
+  get standing(): boolean {
+    return this.active && this.down <= 0 && this.arriving === null && !this.airborne && !this.untouchable;
+  }
+
+  get position(): Vector3 {
+    return new Vector3(this.x, 0, this.z);
+  }
+
+  get head(): Vector3 | null {
+    return this.active && this.view ? this.view.anchor('head') : null;
+  }
+
+  get aimShare(): number {
+    return NOE_REGLAGES.aimShare;
+  }
+
+  get foeHpMul(): number {
+    return this.host.foeHp();
+  }
+
+  get knownCount(): number {
+    return this.host.profile().gestes.length;
+  }
+
+  waveRoles(wave: number, roles: Role[]): Role[] {
+    if (!NOE_REGLAGES.tireurWaves.includes(wave)) return roles;
+    const i = roles.indexOf('sbire');
+    if (i < 0) return roles;
+    const out = [...roles];
+    out[i] = 'tireur';
+    return out;
+  }
+
+  private say(text: string, dur = 2.6): void {
+    this.world.say(text, () => this.view?.anchor('head') ?? this.position, dur);
+  }
+
+  /**
+   * L'arrivée (HEROS3 §7) : il passe par-dessus tout le monde sur le premier tireur venu.
+   * À appeler quand la vague est en place.
+   */
+  arrive(): void {
+    if (this.host.profile().met || this.arriving) return;
+    this.arriving = 'attente';
+    this.ensure();
+    const h = this.world.hero();
+    this.x = h.x - 3.4;
+    this.z = h.z - 0.8;
+    this.placed = true;
+  }
+
+  private dialogue(): void {
+    const h = () => new Vector3(this.world.hero().x, 2.45, this.world.hero().z);
+    const noe = () => this.view!.anchor('head');
+    const lines: [string, () => Vector3][] = [
+      ['Tu avais dit « bientôt ».', noe],
+      ['On est bientôt.', h],
+      ['Ça fait quatre ans. J’ai la date.', () => new Vector3(this.world.hero().x - 1, 2.3, this.world.hero().z)],
+      ['Demi-tarif.', noe],
+      ['Demi-pause.', h],
+      ['Ça marche.', noe],
+    ];
+    lines.forEach(([text, at], i) => this.world.after(1.3 + i * 1.9, () => this.world.say(text, at, 1.8)));
+  }
+
+  // --- Cycle -----------------------------------------------------------------
+
+  private ensure(): Noe {
+    if (this.view) return this.view;
+    const v = (this.view = new Noe(this.world.scene, { bas: this.low }));
+    this.fx = new DecoupeFx(this.world.scene, v, { bas: this.low });
+    v.impacts.push((a, i, n) => this.sound()?.impact(a, i, n));
+    this.ring = buildRing(this.world);
+    return v;
+  }
+
+  private sound(): DecoupeSfx | null {
+    const a = this.world.sfx();
+    if (a && !this.snd) this.snd = new DecoupeSfx(a);
+    return this.snd;
+  }
+
+  setStats(st: HeroStats): void {
+    const ratio = this.hp / this.maxHp;
+    this.maxHp = Math.max(1, Math.round(st.maxHp * NOE.hpMul));
+    this.hp = Math.round(this.maxHp * ratio);
+    this.atk = st.atk * NOE.atkMul;
+    this.crit = st.crit;
+    this.critMul = st.critMul;
+  }
+
+  setLowDetail(low: boolean): void {
+    this.low = low;
+    this.view?.setDetail(low);
+  }
+
+  wash(): void {}
+
+  interrupt(seconds: number): void {
+    this.wait = Math.max(this.wait, seconds);
+  }
+
+  hasten(seconds: number): void {
+    this.abilities.tick(seconds);
+  }
+
+  heal(hp: number): void {
+    if (this.down > 0 || hp <= 0 || !this.active) return;
+    this.hp = Math.min(this.maxHp, this.hp + hp);
+  }
+
+  reset(): void {
+    this.stop();
+    this.hp = this.maxHp;
+    this.down = 0;
+    this.appuis.reset();
+    this.pare.clear();
+    this.cadence = this.idx = this.nextPare = 0;
+    this.rest = this.wait = this.perfect = this.chaud = 0;
+    this.sureCrit = false;
+    this.placed = false;
+    this.arriving = null;
+    for (const m of [this.marks, this.vulns, this.cuts, this.iris]) m.clear();
+    this.inherit.clear();
+  }
+
+  private stop(): void {
+    this.flush();
+    this.letGo();
+    this.view?.stop();
+    this.move = null;
+    this.run = null;
+    this.untouchable = false;
+    this.target = 0;
+  }
+
+  private letGo(): void {
+    if (this.claimed) this.world.release(this.claimed);
+    this.claimed = 0;
+  }
+
+  update(dt: number, playing: boolean, ko: boolean): void {
+    if (!this.active) {
+      this.dispose();
+      return;
+    }
+    const v = this.ensure();
+    const h = this.world.hero();
+    if (!this.placed || Math.abs(this.x - h.x) > 14) {
+      this.x = h.x - 0.4;
+      this.z = h.z - 1.15;
+      this.placed = true;
+    }
+    v.walk = 0;
+    v.run = 0;
+    if (playing) this.time += dt;
+    if (playing && this.arriving) this.arrival();
+    else if (playing && this.down > 0) this.recover(dt);
+    else if (playing && !ko) this.live(dt);
+    else v.combat = 0;
+    if (this.move) this.fly();
+    v.root.position.set(this.x, 0, this.z);
+    v.update(dt);
+    if (this.fx) this.fx.update(dt);
+    this.placeRing();
+    if (playing && this.hp < this.maxHp && this.down <= 0) this.world.fx.bar(this, new Vector3(this.x, 1.85, this.z), this.hp / this.maxHp);
+  }
+
+  /** Parti (nouvelle partie) : tout est rendu. */
+  private dispose(): void {
+    if (!this.view) return;
+    this.fx?.dispose();
+    this.view.dispose();
+    this.ring?.dispose(false, true);
+    this.view = this.fx = this.ring = null;
+    this.ringN = -1;
+  }
+
+  private recover(dt: number): void {
+    this.down -= dt;
+    if (this.down > 0) return;
+    this.hp = Math.round(this.maxHp * APPUIS.revive);
+    this.appuis.n = APPUIS.reviveAppuis;
+    this.view!.play('releve');
+    this.say('À mi-temps.', 1.8);
+  }
+
+  private live(dt: number): void {
+    const v = this.view!;
+    const h = this.world.hero();
+    this.hp = Math.min(this.maxHp, this.hp + h.regen * NOE.hpMul * dt);
+    this.appuis.update(dt, h.links);
+    this.abilities.tick(dt);
+    for (const k of ['jumpCd', 'fleeCd', 'riposteCd', 'perfect', 'rest', 'wait'] as const) if (this[k] > 0) this[k] -= dt;
+    if (this.chaud > 0 && (this.chaud -= dt) <= 0) this.pare.rate = 1;
+    this.pare.update(dt, (id) => this.world.sauces(id).includes('acide'));
+    for (const [id, until] of this.marks) if (until <= this.time) this.marks.delete(id);
+    for (const m of [this.vulns, this.cuts, this.iris]) for (const [id, x] of m) if (x.until <= this.time) m.delete(id);
+
+    const all = this.world.foes();
+    const foes = all.filter((f) => f.burrow === 'none' && f.x - h.x < 13 && f.x - h.x > -1.6);
+    v.combat = foes.length ? 1 : 0;
+    // En l'air ou au sol sous un saut : l'animation mène.
+    if (this.move || v.currentAction === 'releve') return;
+    if (this.abilities.auto || !this.abilities.manual) this.autoCast(foes);
+    if (v.busy) {
+      this.drift(dt);
+      return;
+    }
+    if (this.wait > 0) return;
+    const home = new Vector3(h.x - 0.35, 0, h.z - 1.15);
+    const far = this.x - h.x > 1.8;
+    const flee = far && this.fleeCd <= 0 && this.appuis.n <= 0 && this.hp < this.maxHp * NOE_REGLAGES.fleeAt;
+    if (flee) {
+      this.fleeCd = NOE_REGLAGES.fleeCd;
+      this.rest = NOE_REGLAGES.rest;
+      this.say('Au passe.', 1.4);
+      this.goBack(home);
+      return;
+    }
+    if (!foes.length) {
+      this.letGo();
+      this.cadence = 0;
+      if (this.x - h.x > 3) this.goBack(home);
+      else this.walkTo(home, dt);
+      return;
+    }
+    let t: TeamFoe | undefined;
+    if (this.rest > 0) {
+      // Il souffle près de Gaspard, mais ne laisse rien l'approcher.
+      t = foes.find((f) => Math.hypot(f.x - this.x, f.z - this.z) < f.def.radius + 1.3);
+      if (!t) return this.walkTo(home, dt);
+    } else {
+      t = foes.find((f) => f.id === this.target) ?? this.choose(foes);
+    }
+    if (t.id !== this.target) this.aim(t);
+    const to = this.spot(t);
+    const d = Math.hypot(to.x - this.x, to.z - this.z);
+    if (d > NOE_REGLAGES.jumpFrom && to.x > this.x && this.jumpCd <= 0 && this.rest <= 0) return this.jump(to);
+    if (d > 0.45 && Math.hypot(t.x - this.x, t.z - this.z) > t.def.radius + 1.2) return this.walkTo(to, dt);
+    this.face(t.x >= this.x ? 1 : -1);
+    this.play(t, foes);
+  }
+
+  /** Les tireurs d'abord (mèche allumée, puis le plus entamé), les soutiens, les porteurs de butin ou du perroquet, le caïd, la file, puis la cible de Gaspard. */
+  private choose(foes: readonly TeamFoe[]): TeamFoe {
+    const h = this.world.hero();
+    const rank = (f: TeamFoe): number => {
+      const i = this.world.intel(f.id);
+      if (i.fuse) return 0;
+      if (this.consigne === 'gaspard' && f.id === h.target) return 1;
+      if (this.consigne === 'soutiens' && f.def.role === 'soutien') return 1;
+      if (this.consigne === 'caid' && f.def.role === 'caid') return 1;
+      if (f.def.role === 'tireur') return 2 + f.hp / f.maxHp / 2;
+      if (f.def.role === 'soutien') return 3;
+      if (i.parrot || i.parts > 0) return 4;
+      if (f.def.role === 'caid') return 5;
+      // La file d'attente, hors de portée de Gaspard.
+      if (f.x - h.x > 2.4 && f.id !== h.target) return 6;
+      return f.id === h.target ? 7 : 8;
+    };
+    return [...foes].sort((a, b) => rank(a) - rank(b) || Math.abs(a.x - this.x) - Math.abs(b.x - this.x))[0];
+  }
+
+  /** Change de cible : qui se retourne contre lui. */
+  private aim(t: TeamFoe): void {
+    this.letGo();
+    this.target = t.id;
+    const role = t.def.role;
+    // Un tireur collé gifle au lieu de tirer ; le caïd lui réserve une attaque sur quatre ;
+    // un seul ennemi de la file d'attente se retourne.
+    if (role === 'tireur') this.world.claim(t.id, this, { slap: NOE.slap });
+    else if (role === 'caid') this.world.claim(t.id, this, { share: 0.25 });
+    else if (t.x - this.world.hero().x > 2.2) this.world.claim(t.id, this);
+    else return;
+    this.claimed = t.id;
+  }
+
+  /** Derrière la cible (le caïd : décalé vers la salle). */
+  private spot(t: TeamFoe): Vector3 {
+    const r = t.def.radius * (t.def.scale ?? 1);
+    const z = t.z - (t.def.role === 'caid' ? 0.9 : 0.3);
+    return new Vector3(t.x + r + 0.45, 0, Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.3, z)));
+  }
+
+  /** Le modèle regarde `dir` (±1), quel que soit le sens où les sauts l'ont laissé. */
+  private face(dir: 1 | -1): void {
+    const v = this.view!;
+    v.root.rotation.y = v.sens === dir ? 0 : Math.PI;
+  }
+
+  private walkTo(to: Vector3, dt: number): void {
+    const v = this.view!;
+    const dx = to.x - this.x;
+    const dz = to.z - this.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.08) {
+      this.face(1);
+      return;
+    }
+    const run = d > 1.2;
+    const step = Math.min(d, (run ? NOE_VITESSE.course : NOE_VITESSE.marche) * dt);
+    this.x += (dx / d) * step;
+    this.z += (dz / d) * step;
+    v.walk = 1;
+    v.run = run ? 1 : 0;
+    if (Math.abs(dx) > 0.05) this.face(dx > 0 ? 1 : -1);
+  }
+
+  /** Pendant un geste, il suit sa cible qui bouge. */
+  private drift(dt: number): void {
+    const t = this.run?.g && this.world.foes().find((f) => f.id === this.run!.ids[0]);
+    if (!t) return;
+    const to = this.spot(t);
+    const k = Math.min(1, dt * 3);
+    this.x += Math.max(-4 * dt, Math.min(4 * dt, (to.x - this.x) * k));
+    this.z += Math.max(-4 * dt, Math.min(4 * dt, (to.z - this.z) * k));
+  }
+
+  // --- Saut et retour --------------------------------------------------------
+
+  private jump(to: Vector3, onHit?: (i: number) => void, onDone?: () => void): void {
+    const v = this.view!;
+    this.face(to.x >= this.x ? 1 : -1);
+    this.jumpCd = NOE_REGLAGES.jumpCd;
+    this.stats.jumps++;
+    this.sound()?.saut();
+    this.move = { from: this.position, to, vol: NOE_ACTIONS.saut.vol! };
+    if (!onHit) {
+      const t = this.world.foes().find((f) => f.id === this.target);
+      this.run = this.begin(null, t ? [t.id] : []);
+    }
+    v.play('saut', onHit ?? (() => this.strike(this.run, NOE_REGLAGES.saut)), () => {
+      this.move = null;
+      this.end();
+      onDone?.();
+    });
+  }
+
+  private goBack(home: Vector3): void {
+    this.letGo();
+    this.target = 0;
+    this.cadence = 0;
+    this.stats.returns++;
+    this.appuis.n = Math.max(this.appuis.n, APPUIS.reviveAppuis);
+    this.face(home.x >= this.x ? 1 : -1);
+    this.sound()?.saut();
+    this.move = { from: this.position, to: home, vol: NOE_ACTIONS.retour.vol! };
+    this.view!.play('retour', undefined, () => (this.move = null));
+  }
+
+  private fly(): void {
+    const m = this.move!;
+    const [a, b] = m.vol;
+    const u = Math.max(0, Math.min(1, (this.view!.progres - a) / (b - a)));
+    if (!this.view!.busy) {
+      this.move = null;
+      return;
+    }
+    this.x = m.from.x + (m.to.x - m.from.x) * u;
+    this.z = m.from.z + (m.to.z - m.from.z) * u;
+  }
+
+  // --- La chaîne ---------------------------------------------------------------
+
+  private begin(g: GesteDef | null, ids: number[]): Run {
+    return { g, ids, sums: new Map(), touched: new Set(), cad: this.cadence, level: 1, crit: false };
+  }
+
+  /** La cible et ses voisins, selon le geste. */
+  private gather(t: TeamFoe, foes: readonly TeamFoe[], n: number, reach2: boolean): number[] {
+    const near = foes
+      .filter((f) => f.id !== t.id && Math.abs(f.x - t.x) < 1.9 && Math.abs(f.z - t.z) < 1.7)
+      .sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z));
+    const ids = [t.id, ...near.slice(0, n - 1).map((f) => f.id)];
+    if (reach2) {
+      const back = foes.find((f) => !ids.includes(f.id) && f.def.role === 'tireur' && f.x > t.x && f.x - t.x < 4);
+      if (back) ids.push(back.id);
+    }
+    return ids;
+  }
+
+  private play(t: TeamFoe, foes: readonly TeamFoe[]): void {
+    const p = this.host.profile();
+    const chain = noeChain(p);
+    const g = GESTE_NOE[chain[this.idx % chain.length]];
+    const v = this.view!;
+    const level = masteryOf(p.mastery[g.id] ?? 0).level;
+    const chained = v.enchaine(g.id);
+    if (!chained) {
+      this.stats.broken++;
+      this.sound()?.degaine();
+    } else this.stats.chained++;
+    const run = this.begin(g, this.gather(t, foes, g.targets + (level >= 3 ? 1 : 0), !!g.fx.reach2));
+    run.level = level;
+    run.cad = chained ? Math.min(NOE.cadence.max, this.cadence + 1) : 0;
+    if (this.sureCrit) {
+      run.crit = true;
+      this.sureCrit = false;
+    }
+    this.run = run;
+    this.untouchable = !!g.fx.untouchable;
+    const primary = this.pare.crans(t.id);
+    v.play(g.id, (i) => this.strike(run, g.dmg, i, primary), () => {
+      this.cadence = run.cad;
+      this.idx++;
+      if (this.nextPare > 0 && g.id !== 'fusil') this.nextPare--;
+      if (run.touched.size) this.learn(g.id);
+      this.end();
+    });
+  }
+
+  private learn(id: string): void {
+    const m = this.host.profile().mastery;
+    const before = masteryOf(m[id] ?? 0).level;
+    m[id] = (m[id] ?? 0) + 1;
+    const after = masteryOf(m[id]).level;
+    if (after > before) this.host.mastered?.(id, after);
+  }
+
+  private end(): void {
+    this.flush();
+    this.run = null;
+    this.untouchable = false;
+  }
+
+  /** Un chiffre par cible et par geste. */
+  private flush(): void {
+    const run = this.run;
+    if (!run) return;
+    for (const s of run.sums.values()) this.world.smallNumber(s.f, s.n, '#8fc0ff');
+    run.sums.clear();
+  }
+
+  /** Un impact : à qui, combien, et les effets du geste. `i` : son rang (undefined : saut, riposte). */
+  private strike(run: Run | null, dmg: number, i?: number, primaryCrans = 0): void {
+    if (!run) return;
+    const g = run.g;
+    const foes = this.world.foes().filter((f) => f.burrow === 'none');
+    let ids = run.ids.filter((id) => foes.some((f) => f.id === id));
+    if (!ids.length) {
+      // Sa cible est tombée : le reste va au plus proche, s'il y en a un à portée.
+      const next = foes.filter((f) => Math.hypot(f.x - this.x, f.z - this.z) < 2.4)[0];
+      if (!next) return;
+      ids = run.ids = [next.id];
+    }
+    const n = g ? NOE_ACTIONS[g.id].hits!.length : 1;
+    const first = i === 0;
+    const last = i !== undefined && i === n - 1;
+    const spread = !!g?.fx.spread;
+    const share = ids.length > 1 && !spread ? Math.min(0.6, 1.4 / (ids.length - 1)) : 0;
+    const list = spread ? [ids[(i ?? 0) % ids.length]] : ids;
+    const center = foes.find((f) => f.id === list[0]);
+    if (center && this.fx) this.fx.cible = new Vector3(center.x, center.view.centerY(), center.z);
+    list.forEach((id, k) => {
+      const f = foes.find((x) => x.id === id);
+      if (f) this.hit(run, f, dmg * (k && !spread ? share : 1), k === 0 || spread, first, last, i);
+    });
+    if (!g) return;
+    if (first && g.fx.cutLinks) this.world.cutLinks(99);
+    if (last && g.fx.hasteAppui) this.appuis.hasten(g.fx.hasteAppui);
+    if (last && g.fx.appuiTargets && run.touched.size >= g.fx.appuiTargets) this.appuis.gain(1);
+    if (last && g.fx.appuiCrans && primaryCrans >= g.fx.appuiCrans) this.appuis.gain(1);
+    if (last && g.fx.nextPare) this.nextPare = g.fx.nextPare;
+  }
+
+  private hit(run: Run, f: TeamFoe, dmg: number, primary: boolean, first: boolean, last: boolean, i: number | undefined): void {
+    const g = run.g;
+    const x = g?.fx ?? {};
+    const role = f.def.role;
+    const boss = role === 'caid';
+    const big = boss || role === 'costaud';
+    const crans = this.pare.crans(f.id);
+    let d = this.atk * dmg * (1 + NOE.cadence.bonus * run.cad) * (run.level >= 10 ? 1.1 : 1);
+    if (x.bonus?.roles.includes(role)) d *= x.bonus.mul;
+    if (x.below && crans < x.below.n) d *= x.below.mul;
+    if (x.finisher) d *= 1 + x.finisher.per * crans;
+    const crit = run.crit || (!!x.critLast && last) || Math.random() < this.crit + (x.critPlus ?? 0);
+    if (crit) d *= this.critMul * (this.vulns.get(f.id)?.mul ?? 1);
+    if (f.shell) d *= SHELL.burn;
+    else if (big && !x.ignoreGuard) d *= this.world.guard(f.id);
+    if (!x.ignoreShield && this.world.shielded(f)) d *= 0.7;
+    if (boss && run.budget !== undefined) {
+      d = Math.min(d, run.budget / Math.max(1, this.foeTaken(f.id)));
+      run.budget = Math.max(0, run.budget - d * Math.max(1, this.foeTaken(f.id)));
+      if (d < 1) return;
+    }
+    // Ses coups serrés ne font tressaillir qu'au premier et au dernier.
+    const done = this.world.hurtFoe(f.id, d, '#8fc0ff', false, first || last, true);
+    if (!done) return;
+    run.touched.add(f.id);
+    this.stats.dmg += done;
+    if (g) {
+      const s = (this.stats.gestes[g.id] ??= { n: 0, hits: 0, dmg: 0 });
+      s.hits++;
+      s.dmg += done;
+      if (first && primary) s.n++;
+    }
+    const sum = run.sums.get(f.id);
+    if (sum) sum.n += done;
+    else run.sums.set(f.id, { f, n: done });
+    if (!this.world.foes().includes(f)) {
+      // Tombé : son total s'affiche, et les croûtons sautent.
+      this.world.smallNumber(f, run.sums.get(f.id)!.n, '#8fc0ff');
+      run.sums.delete(f.id);
+      if (x.splash) {
+        for (const o of [...this.world.foes()]) {
+          if (Math.hypot(o.x - f.x, o.z - f.z) < 1.6 && o.burrow === 'none') this.world.hurtFoe(o.id, this.atk * x.splash, '#8fc0ff', false, true);
+        }
+      }
+      return;
+    }
+    this.pare.hit(f.id);
+    if (crit && x.careCrit) this.pare.add(f.id, 1);
+    if (x.pareEvery && i !== undefined && (i + 1) % x.pareEvery === 0) this.pare.add(f.id, 1);
+    const id = f.id;
+    const caid = boss ? 0.4 : 1;
+    if (first || (x.spread && i !== undefined && i < run.ids.length)) {
+      const bonus = (x.pare ?? 0) + (run.level >= 6 ? 1 : 0) + (this.nextPare > 0 && g && g.id !== 'fusil' ? 1 : 0)
+        + (x.pareGreedy && (role === 'soutien' || this.world.intel(id).parts > 0) ? x.pareGreedy : 0);
+      if (g && bonus) this.pare.add(id, bonus);
+      if (x.guardCut) this.cuts.set(id, { keep: x.guardCut.keep, until: this.time + x.guardCut.s });
+      if (x.weaken) this.world.weaken(id, x.weaken.k, x.weaken.s * caid);
+      if (x.noHeal) this.world.noHeal(id, x.noHeal * caid);
+      if (x.noRegrow) this.pare.hold(id, x.noRegrow);
+      if (x.mark) this.marks.set(id, this.time + x.mark);
+      if (x.critVuln) this.vulns.set(id, { mul: x.critVuln.mul, until: this.time + x.critVuln.s });
+      if (x.irisBonus) this.iris.set(id, { mul: x.irisBonus.mul, until: this.time + x.irisBonus.s });
+      if (x.inherit) this.inherit.add(id);
+      if (x.shell) this.world.breakShell(id, x.shell);
+      if (x.snuff) this.world.snuff(id);
+    }
+    if (last) {
+      if (x.stun) this.world.stun(id, x.stun * caid);
+      if (x.blind) this.world.blind(id, x.blind);
+      if (x.finisher) this.pare.add(id, x.finisher.then);
+      if (x.rip && f.shell) this.world.breakShell(id, crans >= x.rip.need ? 99 : x.rip.else);
+      else if (x.rip) this.pare.add(id, x.rip.else);
+    }
+    // Perroquet : dix coups le font fuir. Cupide : après huit coups, la poche se découd.
+    const count = (this.counts.get(id) ?? 0) + 1;
+    this.counts.set(id, count);
+    const intel = this.world.intel(id);
+    if (intel.parrot && count >= 10) this.world.scareParrot(id);
+    if (intel.parts > 0 && count % 8 === 0) this.world.unpocket(id);
+  }
+
+  // --- Capacités -------------------------------------------------------------
+
+  private autoCast(foes: readonly TeamFoe[]): void {
+    if (!foes.length || this.rest > 0) return;
+    const boss = foes.some((f) => f.def.role === 'caid');
+    const crowd = foes.length >= 4;
+    if (this.appuis.n <= 0) this.abilities.use('plats');
+    if (this.view!.busy) return;
+    if (boss || crowd) {
+      this.abilities.use('chaud');
+      if (this.abilities.ready('ultime') && this.abilities.use('ultime')) return;
+    }
+    if (foes.length >= 3 && this.abilities.ready('coupeFile') && this.abilities.use('coupeFile')) return;
+    const h = this.world.hero();
+    if (foes.some((f) => f.x - h.x > 3 && (f.def.role === 'tireur' || f.def.role === 'soutien' || boss))) this.abilities.use('derriere');
+  }
+
+  /** Lance une capacité ; faux si rien à faire. */
+  cast(c: NoeCap): boolean {
+    const v = this.view;
+    if (!v || this.down > 0 || !this.standing || this.move) return false;
+    const h = this.world.hero();
+    const foes = this.world.foes().filter((f) => f.burrow === 'none' && f.x - h.x < 13 && f.x - h.x > -1.6);
+    const done = () => (this.stats.caps[c] = (this.stats.caps[c] ?? 0) + 1) > 0;
+    if (c === 'plats') {
+      this.appuis.gain(APPUIS.max);
+      this.perfect = 4;
+      this.say('Entre deux plats.', 1.4);
+      return done();
+    }
+    if (c === 'chaud') {
+      this.chaud = 6;
+      this.pare.rate = 2;
+      this.say('Chaud devant !', 1.4);
+      return done();
+    }
+    if (!foes.length) return false;
+    this.flush();
+    if (c === 'derriere') {
+      const t = this.choose(foes);
+      this.aim(t);
+      this.rest = 0;
+      this.sureCrit = true;
+      this.appuis.gain(1);
+      this.say('Derrière !', 1.2);
+      this.jump(this.spot(t));
+      return done();
+    }
+    if (c === 'coupeFile') {
+      const end = [...foes].sort((a, b) => b.x - a.x)[0];
+      this.letGo();
+      this.target = end.id;
+      const run = (this.run = this.begin(null, foes.map((f) => f.id)));
+      // Toute la ligne : un coup et trois crans à chacun, à la réception.
+      this.say('Coupe-file !', 1.2);
+      this.jump(
+        this.spot(end),
+        (i) => {
+          if (i !== 0) return;
+          for (const id of run.ids) {
+            const f = this.world.foes().find((x) => x.id === id && x.burrow === 'none');
+            if (!f) continue;
+            this.hit(run, f, NOE_REGLAGES.coupeFile, false, false, false, undefined);
+            this.pare.add(id, 3);
+          }
+        },
+      );
+      return done();
+    }
+    // « Tout le harnais ! » : quarante petits coups répartis, chaque cible monte à dix.
+    const near = [...foes].sort((a, b) => Math.abs(a.x - this.x) - Math.abs(b.x - this.x));
+    const run = (this.run = this.begin(null, near.slice(0, 5).map((f) => f.id)));
+    run.cad = this.cadence;
+    const boss = near.find((f) => f.def.role === 'caid');
+    if (boss) run.budget = boss.maxHp * PARE.bossHit;
+    this.face(near[0].x >= this.x ? 1 : -1);
+    this.sound()?.ultime();
+    this.say('Tout le harnais !', 1.6);
+    v.play(
+      'ultime',
+      (i) => {
+        const alive = run.ids.filter((id) => this.world.foes().some((f) => f.id === id && f.burrow === 'none'));
+        if (!alive.length) return;
+        const f = this.world.foes().find((x) => x.id === alive[i % alive.length])!;
+        if (this.fx) this.fx.cible = new Vector3(f.x, f.view.centerY(), f.z);
+        this.hit(run, f, NOE_REGLAGES.ultime, true, i < alive.length, false, undefined);
+        if (i >= 40 - alive.length) this.pare.add(f.id, PARE.max);
+      },
+      () => this.end(),
+    );
+    return done();
+  }
+
+  // --- Coups reçus -------------------------------------------------------------
+
+  hurt(dmg: number, _kind?: 'ink' | 'link', info?: HitInfo): void {
+    if (!this.standing) return;
+    const v = this.view!;
+    const at = new Vector3(this.x, 1.95, this.z);
+    if (this.appuis.spend()) {
+      this.stats.dodged++;
+      this.world.fx.number(at, 'Raté !', 'miss', '#8fc0ff');
+      const perfect = info?.from !== 'phase' && (!!info?.heavy || this.perfect > 0);
+      if (perfect && this.riposteCd <= 0 && info?.foe !== undefined && this.riposte(info.foe)) return;
+      this.sound()?.esquive();
+      if (!v.busy) v.esquiver(this.z > (FLOOR_Z_MIN + FLOOR_Z_MAX) / 2 ? 'salle' : 'mur');
+      return;
+    }
+    this.stats.taken++;
+    this.hp -= dmg;
+    v.hurtFlash();
+    this.world.fx.number(at, `-${fmt(Math.max(1, Math.round(dmg)))}`, 'hurt');
+    if (this.hp > 0) {
+      if (!v.busy) v.play('touche');
+      return;
+    }
+    this.hp = 0;
+    this.down = APPUIS.downS;
+    this.stats.downs++;
+    this.stop();
+    this.cadence = 0;
+    this.sound()?.chute();
+    v.play('ko');
+    this.say(KO_LINES[this.stats.downs % KO_LINES.length], 1.8);
+  }
+
+  /** Esquive parfaite : quatre coups éclair sur l'attaquant. Le geste coupé reprendra. */
+  private riposte(id: number): boolean {
+    const f = this.world.foes().find((x) => x.id === id && x.burrow === 'none');
+    if (!f || Math.hypot(f.x - this.x, f.z - this.z) > 3 || this.move) return false;
+    this.flush();
+    this.stats.perfect++;
+    this.riposteCd = APPUIS.riposte.cd;
+    this.appuis.hasten(1);
+    this.sound()?.esquive(true);
+    const run = (this.run = this.begin(null, [id]));
+    run.cad = this.cadence;
+    if (f.def.role === 'caid') run.budget = f.maxHp * PARE.bossHit;
+    this.pare.add(id, APPUIS.riposte.pare);
+    this.face(f.x >= this.x ? 1 : -1);
+    const mark = this.marks.has(id) ? 1.1 : 1;
+    this.view!.play('riposte', () => this.strike(run, NOE_REGLAGES.riposte * mark), () => this.end());
+    return true;
+  }
+
+  // --- Ce qu'il change pour l'équipe -----------------------------------------
+
+  foeTaken(id: number): number {
+    const n = this.pare.crans(id);
+    if (!n) return 1;
+    const f = this.world.foes().find((x) => x.id === id);
+    if (!f) return 1;
+    const boss = f.def.role === 'caid';
+    const own = 1 + (boss ? PARE.boss : PARE.per) * n;
+    // Tous les « dégâts subis » confondus ne passent pas le plafond.
+    const cap = 1 + (boss ? PARE.capBoss : PARE.cap);
+    return Math.max(1, Math.min(own, cap / this.world.otherTaken(id)));
+  }
+
+  guardKeep(id: number): number {
+    return (1 - PARE.guard * this.pare.crans(id)) * (this.cuts.get(id)?.keep ?? 1);
+  }
+
+  reactionTaken(id: number): number {
+    return this.iris.get(id)?.mul ?? 1;
+  }
+
+  gaspardHit(id: number, tags: readonly string[], crit: boolean, suite: boolean): number {
+    let m = this.marks.has(id) ? 1.1 : 1;
+    if (crit) m *= this.vulns.get(id)?.mul ?? 1;
+    if (!suite && tags.includes('lourd') && this.pare.crans(id) >= PARE.max) {
+      m *= 1.25;
+      this.pare.set(id, 5);
+      const f = this.world.foes().find((x) => x.id === id);
+      if (f) this.world.fx.number(new Vector3(f.x, f.view.centerY() + 1.4, f.z), 'Mise à nu !', 'crit', '#8fc0ff');
+    }
+    return m;
+  }
+
+  foeDies(id: number): void {
+    if (this.inherit.delete(id)) {
+      const me = this.world.foes().find((f) => f.id === id);
+      const n = this.pare.crans(id);
+      const next = me && this.world.foes().filter((f) => f.id !== id).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
+      if (next && n) this.pare.add(next.id, n);
+    }
+    this.pare.forget(id);
+    for (const m of [this.marks, this.vulns, this.cuts, this.iris, this.counts]) m.delete(id);
+    if (id === this.claimed) this.claimed = 0;
+    if (id === this.target) this.target = 0;
+  }
+
+  // --- Paroles et scènes -------------------------------------------------------
+
+  victory(): boolean {
+    if (this.active && this.down <= 0 && !this.move) {
+      this.stop();
+      this.view?.play('victoire');
+    }
+    return false;
+  }
+
+  /** La scène d'arrivée : il attend une cible, puis passe par-dessus. */
+  private arrival(): void {
+    const v = this.view!;
+    if (this.arriving === 'saut') return;
+    v.combat = 1;
+    const h = this.world.hero();
+    const foes = this.world.foes().filter((f) => f.burrow === 'none' && f.x - h.x < 9);
+    const t = foes.find((f) => f.def.role === 'tireur') ?? foes[0];
+    if (!t) return;
+    this.arriving = 'saut';
+    this.target = t.id;
+    this.sound()?.saut();
+    this.say('Derrière !', 1.4);
+    const run = (this.run = this.begin(null, [t.id]));
+    this.jump(
+      this.spot(t),
+      () => {
+        // Sept coups, et la cible tombe.
+        this.strike(run, 0);
+        const f = this.world.foes().find((x) => x.id === t.id);
+        if (f) this.world.hurtFoe(f.id, f.maxHp / 6.5, '#8fc0ff', false, true);
+      },
+      () => {
+        this.arriving = null;
+        this.host.arrived?.();
+        this.dialogue();
+      },
+    );
+  }
+
+  // --- Appuis visibles ---------------------------------------------------------
+
+  private placeRing(): void {
+    const ring = this.ring!;
+    ring.position.set(this.x, 0.05, this.z);
+    const n = this.down > 0 || this.airborne ? 0 : this.appuis.n;
+    if (n === this.ringN) return;
+    this.ringN = n;
+    const data = new Float32Array(16 * Math.max(1, n));
+    for (let k = 0; k < n; k++) {
+      const a = -Math.PI / 2 + (k - (n - 1) / 2) * 0.62;
+      Matrix.Compose(Vector3.One(), Quaternion.RotationYawPitchRoll(-a, 0, 0), new Vector3(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5)).copyToArray(data, 16 * k);
+    }
+    ring.thinInstanceSetBuffer('matrix', data, 16);
+    ring.thinInstanceCount = n;
+    ring.isVisible = n > 0;
+  }
+}
+
+/** Un losange plat, instancié : un appel de dessin pour tous les appuis. */
+function buildRing(world: AllyWorld): Mesh {
+  const mesh = new Mesh('noe-appuis', world.scene);
+  const data = new VertexData();
+  data.positions = [0.11, 0, 0, 0, 0, 0.07, -0.11, 0, 0, 0, 0, -0.07];
+  data.indices = [0, 1, 2, 0, 2, 3];
+  data.applyToMesh(mesh);
+  const mat = new StandardMaterial('noe-appuis', world.scene);
+  mat.disableLighting = true;
+  mat.emissiveColor = Color3.FromHexString('#8fc0ff');
+  mat.backFaceCulling = false;
+  mesh.material = mat;
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = true;
+  return mesh;
+}

@@ -452,7 +452,9 @@ export class Duo implements Ally {
     const n = this.world.shielded(f) ? amount * (1 - 0.3 * this.brain.engine.mods(id).guardKeep) : amount;
     const color = src === 'brulure' ? '#ff9a3c' : src === 'tir' ? SAUCES[this.view!.currentSauce].color : '#d9a6ff';
     const big = src === 'reaction';
-    const done = this.world.hurtFoe(id, Math.max(1, Math.round(n)), color, big, src !== 'brulure', !big);
+    // Un héros en plus peut rendre la cible plus sensible à ses brûlures et réactions.
+    const more = src === 'tir' ? 1 : this.world.reactionTaken(id);
+    const done = this.world.hurtFoe(id, Math.max(1, Math.round(n * more)), color, big, src !== 'brulure', !big);
     if (big || !done) return;
     const s = this.sums.get(id);
     if (s) {

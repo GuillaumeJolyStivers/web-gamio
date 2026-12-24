@@ -466,6 +466,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     };
     p.met = bool(h.met, false, 'noe.met');
     p.gestes = [...new Set(ids(h.gestes, 'noe.gestes'))];
+    p.sheets = [...new Set(ids(h.sheets ?? [], 'noe.sheets'))];
     p.slots = int(h.slots, NOE.slotsMin, 'noe.slots', NOE.slotsMin, NOE.slotsMax);
     p.chain = [...new Set(ids(h.chain, 'noe.chain'))].slice(0, p.slots);
     p.talents = ids(h.talents, 'noe.talents');

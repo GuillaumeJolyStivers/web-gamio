@@ -100,6 +100,10 @@ export interface Enemy {
   /** Talents : garde brisée (s restantes) et entailles. */
   broken?: number;
   cuts?: number;
+  /** Héros en plus (Noé) : frappe moins fort, prochain coup manqué, plus de soins. */
+  weak?: { k: number; until: number };
+  blindUntil?: number;
+  noHealUntil?: number;
   /** Brûlure en cours (chalumeau) : durée restante, dégâts par seconde, prochain affichage. */
   burn?: { t: number; dps: number; tick: number };
   /** Région 2 : crans de carapace restants (posés à la création, voir `breakShell`). */
@@ -338,6 +342,29 @@ export class Combat {
         if (e) this.cambuse.unpocket(e);
       },
       sauces: (id) => this.duo.mods(id)?.sauces ?? [],
+      guard: (id) => {
+        const e = foe(id);
+        if (!e || (e.def.role !== 'costaud' && e.def.role !== 'caid')) return 1;
+        const g = 1 - (1 - (e.def.role === 'caid' ? 0.75 : 0.6)) * (this.duo.mods(id)?.guardKeep ?? 1) * this.team.guardKeep(id);
+        return e.broken ? 1 - (1 - g) * T.brokenGuard : g;
+      },
+      otherTaken: (id) => {
+        const e = foe(id);
+        return e ? (this.nickMul(e) / this.team.foeTaken(id)) * (this.duo.mods(id)?.taken ?? 1) : 1;
+      },
+      weaken: (id, k, s) => {
+        const e = foe(id);
+        if (e) e.weak = { k, until: this.time + s };
+      },
+      blind: (id, s) => {
+        const e = foe(id);
+        if (e) e.blindUntil = this.time + s;
+      },
+      noHeal: (id, s) => {
+        const e = foe(id);
+        if (e) e.noHealUntil = this.time + s;
+      },
+      reactionTaken: (id) => this.team.reactionTaken(id),
       scene: this.scene,
       fx: this.fx,
       sfx: () => this.sfx,
@@ -1974,6 +2001,22 @@ export class Combat {
 
   private enemyStrike(e: Enemy): void {
     const d = e.def;
+    if (d.role !== 'soutien' && (e.blindUntil ?? 0) > this.time) {
+      e.blindUntil = 0;
+      this.fx.number(new Vector3(e.x - d.radius, e.view.centerY() + 0.5, e.z), 'À côté !', 'miss');
+      return;
+    }
+    if (e.weak && e.weak.until > this.time) {
+      // Affaibli : ce coup-ci seulement, ses dégâts sont rabaissés.
+      const { k, until } = e.weak;
+      const dmg = e.dmg;
+      e.weak = undefined;
+      e.dmg = dmg * (1 - k);
+      this.enemyStrike(e);
+      e.dmg *= dmg / (dmg * (1 - k));
+      e.weak = { k, until };
+      return;
+    }
     // « Enfumé » : il frappe à côté une fois sur quatre.
     const miss = this.duo.mods(e.id)?.miss ?? 0;
     if (miss && d.role !== 'soutien' && Math.random() < miss) {
@@ -2002,7 +2045,7 @@ export class Combat {
       // Sinon ses soins peuvent tenir jusqu'à `WAVE_LIMIT`, compté comme un échec.
       const tired = Math.max(0, 1 - Math.max(0, this.waveT - 30) / 30);
       for (const o of this.enemies) {
-        if (tired <= 0 || o.hp >= o.maxHp || Math.hypot(o.x - e.x, o.z - e.z) > 3) continue;
+        if (tired <= 0 || o.hp >= o.maxHp || (o.noHealUntil ?? 0) > this.time || Math.hypot(o.x - e.x, o.z - e.z) > 3) continue;
         const heal = Math.round(o.maxHp * 0.15 * tired * (this.duo.mods(e.id)?.heal ?? 1) * (this.duo.mods(o.id)?.heal ?? 1));
         o.hp = Math.min(o.maxHp, o.hp + heal);
         const s = o.def.scale ?? 1;

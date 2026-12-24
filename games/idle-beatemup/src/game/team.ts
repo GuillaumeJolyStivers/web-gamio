@@ -10,7 +10,7 @@
 //   1. implémenter `Ally` (les membres marqués `?` sont facultatifs) ;
 //   2. recevoir un `AllyWorld` (`combat.allyWorld()`), qui donne les ennemis, les dégâts,
 //      les soins, les bulles et les prises sur les mécaniques (mèche, perroquet, butin) ;
-//   3. l'ajouter avec `combat.addAlly(héros)`. Exemple complet et minimal : `factice.ts`.
+//   3. l’ajouter avec `combat.addAlly(héros)`. Exemple complet : `noe.ts`.
 //
 // RÈGLES QUI TIENNENT (identité à un ou deux héros)
 // - L'ordre des tirages au hasard ne change pas tant qu'aucun héros de plus n'est là :
@@ -124,6 +124,8 @@ export interface Ally {
   // --- Ce qu'il change pour toute l'équipe (Paré) ------------------------------
   /** Dégâts subis par cet ennemi, de la part des trois héros (1 : rien). */
   foeTaken?(id: number): number;
+  /** Brûlures et réactions d'Iris sur cet ennemi (1 : rien). */
+  reactionTaken?(id: number): number;
   /** Part de la garde (costauds, caïds) qui reste (1 : entière). */
   guardKeep?(id: number): number;
   /** Un coup de Gaspard va porter : multiplicateur (« Mise à nu ») et effets. */
@@ -157,6 +159,20 @@ export interface AllyWorld {
   /** Chiffre discret, pour les dégâts regroupés. */
   smallNumber(f: TeamFoe, amount: number, color: string): void;
   breakShell(id: number, notches: number): void;
+  /** Part d'un coup léger que la garde laisse passer (1 : pas de garde). */
+  guard(id: number): number;
+  /** « Dégâts subis » venus d'ailleurs que de l'équipe (nouilles, sauces, butin) : pour le plafond. */
+  otherTaken(id: number): number;
+  /** Il frappe moins fort (part retirée) pendant `s` secondes. */
+  weaken(id: number, k: number, s: number): void;
+  /** Son prochain coup rate, s'il vient dans les `s` secondes. */
+  blind(id: number, s: number): void;
+  /** Il ne reçoit plus de soins pendant `s` secondes. */
+  noHeal(id: number, s: number): void;
+  /** Coupe les liens de nouilles de Gaspard. */
+  cutLinks(n: number): void;
+  /** Ce que l'équipe ajoute aux brûlures et réactions d'Iris (1 : rien). */
+  reactionTaken(id: number): number;
   stun(id: number, seconds: number): void;
   hero(): { x: number; z: number; hpRatio: number; regen: number; target: number | null; inked: boolean; links: number; nextHeavy: boolean };
   healGaspard(hp: number): void;
@@ -303,6 +319,12 @@ export class Team {
   foeTaken(id: number): number {
     let m = 1;
     for (const a of this.list) if (a.active) m *= a.foeTaken?.(id) ?? 1;
+    return m;
+  }
+
+  reactionTaken(id: number): number {
+    let m = 1;
+    for (const a of this.list) if (a.active) m *= a.reactionTaken?.(id) ?? 1;
     return m;
   }
 

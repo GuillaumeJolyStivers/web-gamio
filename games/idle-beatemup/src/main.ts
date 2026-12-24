@@ -11,7 +11,10 @@ import { COSMETICS, COSMETIC_BY_ID, composeLook, unlocked } from './content/cosm
 import { computeStats } from './game/stats';
 import { BARS, grantSauceSheets, irisUnlocked, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { duoSetup } from './game/duo';
-import { Factice } from './game/factice';
+import { NoeAlly } from './game/noe';
+import { NOE_REGLAGES } from './game/noe';
+import { NOE_STAGE, NOE_WAVE, grantNoeSheet, meetNoe, noeArrival, tourNoe } from './game/noe-carriere';
+import { GESTE_NOE, GESTE_IDS } from './game/gestes';
 import { ARRIVAL } from './content/lines-iris';
 import { SAUCES, gainSauceXp } from './game/sauces';
 import { IrisIntro } from './ui/iris-intro';
@@ -517,6 +520,7 @@ enc.events = {
     if (!seen.includes(id)) seen.push(id);
   },
   onWave: (st, wave, family, boss) => {
+    noeWave(st, wave);
     hud.zone.textContent = REGIONS[family.region].postes[family.poste];
     stage.setTheme(themeOf(family));
     audio.setRegion(family.region);
@@ -564,6 +568,7 @@ enc.events = {
     if (def.role === 'caid' && !save.caids.includes(def.id)) save.caids.push(def.id);
     if (def.role === 'caid') {
       winCaid(def.id);
+      noeKill(def.id, st);
       // [C] Fiches de sauce des caïds de l'izakaya.
       for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
     }
@@ -656,11 +661,48 @@ function updateHud(dt: number): void {
 const audio = new Audio(save.muted);
 audio.setVolumes(save.volSfx, save.volMusic);
 enc.sfx = audio;
-// Essais seulement : ?factice ajoute un troisième héros en bâtons (game/factice.ts).
-if (params.has('factice')) {
-  const factice = new Factice(enc.allyWorld());
-  enc.addAlly(factice);
-  (window as unknown as { __factice?: Factice }).__factice = factice;
+// NOÉ, le troisième héros. Tant que son interface n'existe pas, il reste derrière `?noe`
+// (il arrive comme prévu), `?noe=ici` (tout de suite) ou `?noe=tout` (tous ses gestes).
+let noe: NoeAlly | null = null;
+if (params.has('noe')) {
+  const p = () => save.heroes.noe;
+  if (params.get('noe') === 'ici') meetNoe(p());
+  if (params.get('noe') === 'tout') {
+    meetNoe(p());
+    p().gestes = [...GESTE_IDS];
+    p().slots = 10;
+    p().chain = ['sifflets', 'quadriller', 'goujonnettes', 'croute', 'araser', 'denerver', 'chiffonnade', 'monder', 'julienne', 'mirepoix'];
+  }
+  noe = new NoeAlly(enc.allyWorld(), {
+    profile: p,
+    foeHp: () => (enc.stage === NOE_STAGE ? NOE_REGLAGES.foeHpFirst : NOE_REGLAGES.foeHp) * (save.grands ? NOE_REGLAGES.foeHpTour : 1),
+    mastered: (id, level) => toast(`${GESTE_NOE[id].name} : maîtrise ${level}`),
+    arrived: () => {
+      meetNoe(p());
+      enc.setStats(enc.stats);
+      persist();
+    },
+  });
+  enc.addAlly(noe);
+  (window as unknown as { __noe?: NoeAlly }).__noe = noe;
+}
+
+/** Il arrive au début du Jardin (ou tout de suite, pour qui est déjà plus loin). */
+function noeWave(st: number, wave: number): void {
+  if (!noe || save.heroes.noe.met) return;
+  const how = noeArrival(save, st);
+  if (how === 'now') {
+    meetNoe(save.heroes.noe);
+    toast('Noé « Sifflet » rejoint la brigade');
+    persist();
+  } else if (how === 'scene' && wave === NOE_WAVE) noe.arrive();
+}
+
+/** Les fiches de Noé tombent des caïds battus avec lui. */
+function noeKill(caid: string, st: number): void {
+  if (!noe) return;
+  const g = grantNoeSheet(save.heroes.noe, caid, placeOf(st).version);
+  if (g) enc.after(4.1, () => toast(g.needs ? `Fiche de Noé : ${g.name}` : `Noé apprend : ${g.name}`));
 }
 
 // --- Capacités activables ---
@@ -1737,6 +1779,7 @@ function doGrandTour(perk: PerkId | null): void {
   save.equipped = knife === undefined ? {} : { couteau: knife };
   save.heroes.iris.equipped = guns === undefined ? {} : { pistolets: guns };
   save.heroes.iris.levels = emptyIrisLevels();
+  if (!has('memoire')) tourNoe(save.heroes.noe);
   save.won = [];
   const iris = save.heroes.iris;
   iris.talents = validTalents<IrisTalentId>(iris.talents, irisPoints(save).total, 'iris');

@@ -121,6 +121,8 @@ export interface NoeProfile {
   met: boolean;
   /** Gestes connus, chaîne en cours (dominos) et emplacements (4 à 10). */
   gestes: string[];
+  /** Fiches reçues, pas encore cuisinées. */
+  sheets: string[];
   chain: string[];
   slots: number;
   mastery: Record<string, number>;
@@ -133,7 +135,7 @@ export interface NoeProfile {
 }
 
 export function defaultNoeProfile(): NoeProfile {
-  return { met: false, gestes: [], chain: [], slots: NOE.slotsMin, mastery: {}, talents: [], look: {}, attitudes: {}, tone: '', bar: BAR_SKINS[0].id };
+  return { met: false, gestes: [], sheets: [], chain: [], slots: NOE.slotsMin, mastery: {}, talents: [], look: {}, attitudes: {}, tone: '', bar: BAR_SKINS[0].id };
 }
 
 /** Caïd de l'izakaya dont la victoire donne chaque fiche de sauce (voir `SAUCE_SHEETS`). */
