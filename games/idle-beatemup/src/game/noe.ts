@@ -184,7 +184,6 @@ interface Run {
 
 export class NoeAlly implements Ally {
   readonly id = 'noe';
-  readonly talking = false;
   readonly blocking = 0;
   farm = false;
   hp = 1;
@@ -228,6 +227,8 @@ export class NoeAlly implements Ally {
   private nextPare = 0;
   private sureCrit = false;
   private time = 0;
+  /** La scène d'arrivée parle jusque-là : les autres se taisent. */
+  private talkUntil = 0;
   private arriving: 'attente' | 'saut' | null = null;
   private marks = new Map<number, number>();
   private vulns = new Map<number, { mul: number; until: number }>();
@@ -244,6 +245,10 @@ export class NoeAlly implements Ally {
   }
 
   // --- Présence --------------------------------------------------------------
+
+  get talking(): boolean {
+    return this.time < this.talkUntil;
+  }
 
   get active(): boolean {
     return this.host.profile().met || this.arriving !== null;
@@ -318,6 +323,7 @@ export class NoeAlly implements Ally {
       ['Demi-pause.', h],
       ['Ça marche.', noe],
     ];
+    this.talkUntil = this.time + 1.3 + lines.length * 1.9;
     lines.forEach(([text, at], i) => this.world.after(1.3 + i * 1.9, () => this.world.say(text, at, 1.8)));
   }
 
@@ -382,6 +388,7 @@ export class NoeAlly implements Ally {
     this.sureCrit = false;
     this.placed = false;
     this.arriving = null;
+    this.talkUntil = 0;
     for (const m of [this.marks, this.vulns, this.cuts, this.iris]) m.clear();
     this.inherit.clear();
   }
