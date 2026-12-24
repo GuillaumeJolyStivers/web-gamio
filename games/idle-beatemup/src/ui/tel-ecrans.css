@@ -513,3 +513,11 @@ body.tel #stars #prestigeBtn.off { opacity: 1; background: none; border: 2px das
 body.tel #stars #starsClose { position: sticky; bottom: 8px; z-index: 2; margin-top: auto; margin-bottom: 8px; border: 2px solid var(--d-encre); background: var(--d-carte); color: var(--d-encre); box-shadow: 0 0 0 8px var(--d-fond); }
 /* En paysage la croix suffit : le bouton ne recouvre pas les branches. */
 body.tel-l #stars #starsClose { position: static; box-shadow: none; }
+
+/* Glisser la rangée du haut : sans ceci le navigateur prend le geste vertical pour lui et la
+   coque ne reçoit jamais la fin du mouvement (ui/tel.ts, `glisser`). */
+body.tel-p.tiroir :is(.wm .wm-head, #wardrobe .w-head, #shop .shop-head, #heroPick, #pause #pauseName, #stars h2),
+body.tel-p.tiroir :is(.wm .wm-head, #wardrobe .w-head, #shop .shop-head, #heroPick, #pause #pauseName, #stars h2) * { touch-action: pan-x; }
+
+/* Une Grande Tournée prête se voit aussi à mi-hauteur. */
+body.tel .wm .wm-band.ready { display: flex; margin-bottom: 8px; }
