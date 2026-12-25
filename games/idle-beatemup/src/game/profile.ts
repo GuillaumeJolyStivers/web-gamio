@@ -8,6 +8,7 @@ import {
 } from '../content/cosmetics';
 import { BAR_SKINS } from '../ui/healthbar';
 import { IRIS_SLOTS, NOE_SLOTS, SLOTS, type GearSlot, type Item } from './gear';
+import type { Formes } from './formes';
 import { emptyIrisLevels, emptyNoeLevels, type IrisLevels, type NoeLevels } from './economy';
 import { uniqueChain } from './collection';
 import { NOE, type Consigne } from './noe-contrat';
@@ -62,6 +63,8 @@ export interface IrisBuild {
   chain: SauceId[];
   rules: (IrisRule | null)[];
   talents: IrisTalentId[];
+  /** Sauces jouées sous leur seconde forme (game/formes.ts). */
+  form?: Formes;
   /** Objets retenus ; absent d'un build d'avant son équipement : rien ne change. */
   equipped?: Build['equipped'];
 }
@@ -91,13 +94,17 @@ export interface IrisProfile {
   /** Ses améliorations (game/economy.ts) et ce qu'elle porte (le sac est commun). */
   levels: IrisLevels;
   equipped: Partial<Record<GearSlot, number>>;
+  /** Secondes formes : fiches reçues, cuisinées, et choisies (game/formes.ts). */
+  sheets2: SauceId[];
+  forms2: SauceId[];
+  form: Formes;
 }
 
 export function defaultIrisProfile(): IrisProfile {
   return {
     talents: [], builds: Array(BUILD_SLOTS).fill(null), look: {}, attitudes: { ...IRIS_DEFAULT_ATTITUDES }, tone: 'exaltee',
     bar: BAR_SKINS[0].id, chain: [...DEFAULT_SAUCE_CHAIN], slots: MIN_CHAIN, sauces: [...STARTING_SAUCES], sheets: [], mastery: {},
-    rules: [], reactions: [], read: [], met: false, levels: emptyIrisLevels(), equipped: {},
+    rules: [], reactions: [], read: [], met: false, levels: emptyIrisLevels(), equipped: {}, sheets2: [], forms2: [], form: {},
   };
 }
 

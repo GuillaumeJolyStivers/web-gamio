@@ -741,10 +741,21 @@ carte, pour des bonus et de l'argent en proportion. Ce n'est pas un reset.
   rapporte moins vite que rejouer depuis le début (87 étoiles en 63 à 70 min, contre 49 à
   52 min) : pas de boucle rentable.
 
+### Arbres de talents longs (faits, remplacent ceux de la V1.3)
+
+- **78 talents par héros**, trois branches, 195 points pour tout prendre ; choix exclusifs,
+  passerelles entre branches, un sommet par branche. Fichiers : `talents-gaspard.ts`,
+  `talents-iris.ts`, `talents-layout.ts` (dessin de l'arbre), `talent-effects.ts` (effets en
+  données) ; les six talents d'origine de chaque branche gardent leur effet.
+- **Points** : caïds battus par version, maîtrise, objectifs marquants (`FEATS`). Les anciennes
+  sauvegardes gardent leurs talents. Redistribution gratuite, « Conseil » dépense tout seul.
+- **Équilibre simulé** (joueur actif, « Conseil » toujours appliqué, 9 graines, contre la
+  version précédente) : bistrot V2 −9 %, V3 −7 %, izakaya V1 jouée après la V2 −25 %, izakaya
+  V2 −25 % ; aucune partie bloquée. Accepté pour cette version, à revoir avec la région 3.
+
 ### Demandes en cours : Iris et la troisième zone
 
-- **Iris** : de vraies animations de combat (elle paraît figée quand elle tire), son propre
-  équipement à looter, ses propres améliorations de statistiques.
+- **Iris** : animations de tir, équipement à elle et améliorations à elle (fait).
 - **Région 3 : un restaurant aux Caraïbes**, avec beaucoup de blagues de pirates (pirates
   génériques et originaux ; on rit de la piraterie et de la cuisine, jamais des gens).
 

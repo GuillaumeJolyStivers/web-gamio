@@ -65,7 +65,6 @@ type LookCat = Category | 'barre';
 type Section = 'combo' | 'gear' | 'abilities' | 'stats' | 'builds';
 type HeroPick = 'gaspard' | 'iris' | 'noe';
 /** Noé n'a son Vestiaire que derrière `?noe`, et une fois arrivé. */
-const NOE_PARAM = new URLSearchParams(location.search).has('noe');
 const SECTIONS: [Section, string][] = [['builds', 'Mes builds'], ['combo', 'Chaîne'], ['gear', 'Équipement'], ['abilities', 'Capacités'], ['stats', 'Stats']];
 
 const LOOK_CATS: LookCat[] = ['panoplie', 'coiffe', 'tenue', 'tablier', 'arme', 'coiffure', 'barbe', 'accessoire', 'barre'];
@@ -199,7 +198,7 @@ export class Wardrobe {
       slot.setAttribute('aria-label', 'Emplacement de héros verrouillé');
       slot.textContent = '?';
     }
-    if (NOE_PARAM) this.syncNoeSlot();
+    this.syncNoeSlot();
     for (const b of this.root.querySelectorAll<HTMLElement>('.w-hero')) b.setAttribute('aria-pressed', String(b.dataset.hero === this.hero));
     this.root.classList.toggle('hero-noe', this.hero === 'noe');
     this.root.classList.toggle('hero-iris', this.hero === 'iris');

@@ -1,5 +1,5 @@
 // Noé « Sifflet », demi-chef de partie à la découpe : modèle, squelette et animations.
-// PAS ENCORE BRANCHÉ DANS LE JEU (lot 3). Repère : il regarde vers +X, côté droit -Z.
+// Repère : il regarde vers +X, côté droit -Z.
 //
 //   const noe = new Noe(scene);             // { bas: true } : qualité basse
 //   noe.combat = 1;                         // 0 : repos (et ses manies) ; 1 : garde

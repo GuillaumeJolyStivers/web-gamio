@@ -153,3 +153,7 @@ body.tel .tt { min-height: 240px; }
   .tt-btn { padding: 0 6px; }
   .tt-tab { min-height: 22px; }
 }
+/* Et étroit : la recherche n'aurait que quelques pixels, elle revient en tiroir plein. */
+@container tt (max-height: 290px) and (max-width: 340px) {
+  .tt-search { display: none; }
+}

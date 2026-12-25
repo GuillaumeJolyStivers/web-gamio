@@ -13,10 +13,13 @@
 // Le conteneur défile lui-même ; styles : ui/iris.css (importé ici).
 
 import './iris.css';
-import { MAX_CHAIN, REACTIONS, SAUCES, reactionFor, sauceLevel, type SauceId, type SauceMasteryXp } from '../game/sauces';
-import { recommendSauces } from '../game/iris';
+import { MAX_CHAIN, REACTIONS, SAUCES, SAUCE_IDS, reactionFor, sauceLevel, type SauceId, type SauceMasteryXp } from '../game/sauces';
+import { SITUATIONS, recommendSauces, type IrisSituation } from '../game/iris';
 import type { IrisTalentId } from '../game/talents-iris';
-import { sauceIcon } from './iris-icons';
+import { formeIcon, sauceIcon } from './iris-icons';
+import { formeBadge, formeCard } from './iris-formes';
+import type { Formes } from '../game/formes';
+import type { Larder } from '../game/ingredients';
 import { estTel } from './tel';
 import { DragTel } from './drag-tel';
 import { fmt } from '../game/economy';
@@ -29,20 +32,35 @@ export interface SauceChainState {
   talents?: IrisTalentId[];
   /** Emplacement à acheter, montré dans la grille sur téléphone. */
   next?: { n: number; price: number; can: boolean } | null;
+  /** Secondes formes (game/formes.ts) : choisies, cuisinées, fiches reçues. */
+  form?: Formes;
+  forms2?: readonly SauceId[];
+  sheets2?: readonly SauceId[];
+  ingredients?: Larder;
 }
 
 export interface SauceChainHooks {
   get: () => SauceChainState;
   setChain: (chain: SauceId[]) => void;
   buy?: () => void;
+  choose?: (id: SauceId, forme: 1 | 2) => void;
+  cookForme?: (id: SauceId) => void;
+  /** Pose des formes sans sauvegarder : un `setChain` suit toujours. */
+  setForms?: (formes: FormChoice) => void;
 }
+
+/** La forme voulue, sauce par sauce. */
+export type FormChoice = Partial<Record<SauceId, 1 | 2>>;
+
+/** Le flacon pour le tir de base, le dessin de la trajectoire pour la seconde forme. */
+const tirIcon = (s: SauceId, forme: 1 | 2): string => (forme === 2 ? formeIcon(s) : sauceIcon(s));
 
 type DragSrc = { sauce: SauceId; from: number | null };
 
 export class SauceChainEditor {
   private selected: number | null = null;
   private note = '';
-  private undo: SauceId[] | null = null;
+  private undo: { chain: SauceId[]; formes: FormChoice } | null = null;
   private drag: { src: DragSrc; ghost: HTMLElement | null; x0: number; y0: number; id: number } | null = null;
   private suppressClick = false;
   private tel: DragTel;
@@ -107,9 +125,10 @@ export class SauceChainEditor {
       const d = SAUCES[s];
       const after = st.chain.length > 1 ? st.chain[(i + 1) % st.chain.length] : s;
       const near = after === s ? null : reactionFor(s, after);
+      const forme = st.form?.[s] ?? 1;
       out.push(
-        `<li><button type="button" class="ir-slot${sel}${near ? (near.full ? ' to-react' : ' to-react half') : ''}" style="--sc:${d.color}" data-slot="${i}" data-drag="${s}" data-key="slot${i}" aria-pressed="${this.selected === i}" aria-label="Emplacement ${i + 1} : ${d.name}">` +
-          `<span class="ir-grip" aria-hidden="true">⠿</span><span class="ir-n">${i + 1}</span>${sauceIcon(s)}<span class="ir-txt"><b>${d.name}</b><small>${d.effectName} · M${sauceLevel(st.mastery, s)}</small></span></button></li>`,
+        `<li><button type="button" class="ir-slot${sel}${near ? (near.full ? ' to-react' : ' to-react half') : ''}" style="--sc:${d.color}" data-slot="${i}" data-drag="${s}" data-key="slot${i}" aria-pressed="${this.selected === i}" aria-label="Emplacement ${i + 1} : ${d.name}, forme ${forme}">` +
+          `<span class="ir-grip" aria-hidden="true">⠿</span><span class="ir-n">${i + 1}</span>${tirIcon(s, forme)}${formeBadge(forme)}<span class="ir-txt"><b>${d.name.replace(' au bicarbonate', '<span class="long"> au bicarbonate</span>')}</b><small>${d.effectName} · M${sauceLevel(st.mastery, s)}</small></span></button></li>`,
       );
       if (st.chain.length > 1) {
         const wrap = i === st.chain.length - 1;
@@ -126,26 +145,38 @@ export class SauceChainEditor {
     const drag = estTel() ? 'maintiens une sauce et glisse-la' : 'glisse une sauce';
     const hint = this.note || (this.selected === null ? `Touche un emplacement, puis une sauce. Ou ${drag} sur un emplacement.` : `Emplacement ${this.selected + 1} : choisis une sauce.`);
     out.push(
-      `<div class="ir-actions"><button type="button" class="ir-btn reco" data-reco data-key="reco">★ Chaîne recommandée</button>` +
+      '<p class="ir-title">★ Chaîne recommandée</p><div class="ir-actions">' +
+        SITUATIONS.map(([id, label]) => `<button type="button" class="ir-btn reco" data-reco="${id}" data-key="reco-${id}">${label}</button>`).join('') +
         (this.undo ? '<button type="button" class="ir-btn" data-undo data-key="undo">↶ Annuler</button>' : '') +
         (this.selected !== null && st.chain[this.selected] && st.chain.length > 3 ? '<button type="button" class="ir-btn" data-remove data-key="remove">Retirer</button>' : '') +
         `</div><p class="ir-hint" role="status">${hint}</p>`,
     );
-    out.push(`<p class="ir-title">Sauces connues <small>${st.known.length} / ${Object.keys(SAUCES).length}</small></p><div class="ir-shelf">`);
+    out.push(this.sauces(st));
+    return out.join('');
+  }
+
+  /** Neuf lignes, une par sauce : la sauce (à poser dans la chaîne) et ses deux formes. */
+  private sauces(st: SauceChainState): string {
+    const out = [`<p class="ir-title">Sauces <small>${st.known.length} / ${SAUCE_IDS.length} · une forme par sauce</small></p><ul class="ir-shelf">`];
     const i = this.selected;
     const prev = i === null || !st.chain.length ? null : st.chain[(Math.min(i, st.chain.length) - 1 + st.chain.length) % st.chain.length];
-    for (const s of st.known) {
+    for (const s of SAUCE_IDS) {
       const d = SAUCES[s];
+      const known = st.known.includes(s);
       const at = st.chain.indexOf(s);
-      const r = prev && prev !== s ? reactionFor(prev, s) : null;
+      const r = prev && prev !== s && known ? reactionFor(prev, s) : null;
+      const head = `${sauceIcon(s)}<span class="ir-txt"><b>${d.name}${at >= 0 ? ` <em>en place ${at + 1}</em>` : ''}</b><small>${d.effectName}${known ? ` · M${sauceLevel(st.mastery, s)}` : ' · sauce à obtenir (Cuisine)'}</small>` +
+        (r ? `<span class="ir-after">✦ ${REACTIONS[r.id].name}${r.full ? '' : ' (moitié)'}</span>` : '') +
+        '</span>';
       out.push(
-        `<button type="button" class="ir-card${at >= 0 ? ' used' : ''}" style="--sc:${d.color}" data-sauce="${s}" data-drag="${s}" data-key="sauce-${s}" title="${d.effect}">` +
-          `<span class="ir-grip" aria-hidden="true">⠿</span>${sauceIcon(s)}<span class="ir-txt"><b>${d.name}${at >= 0 ? ` <em>en place ${at + 1}</em>` : ''}</b><small>${d.effectName} : ${d.effect}</small>` +
-          (r ? `<span class="ir-after">✦ ${REACTIONS[r.id].name}${r.full ? '' : ' (moitié)'}</span>` : '') +
-          `</span></button>`,
+        `<li class="ir-ligne${known ? '' : ' absente'}" style="--sc:${d.color}">` +
+          (known
+            ? `<button type="button" class="ir-card${at >= 0 ? ' used' : ''}" data-sauce="${s}" data-drag="${s}" data-key="sauce-${s}" title="${d.effect}" aria-label="Poser la sauce ${d.name} dans la chaîne"><span class="ir-grip" aria-hidden="true">⠿</span>${head}</button>`
+            : `<div class="ir-card off">${head}</div>`) +
+          `<div class="ir-duo" role="group" aria-label="Forme de la sauce ${d.name}">${formeCard(st, s, 1)}${formeCard(st, s, 2)}</div></li>`,
       );
     }
-    out.push('</div>');
+    out.push('</ul>');
     return out.join('');
   }
 
@@ -177,7 +208,17 @@ export class SauceChainEditor {
     if (!t || !this.root.contains(t)) return;
     const st = this.hooks.get();
     const d = t.dataset;
-    if (d.buy !== undefined) {
+    if (d.cookforme) {
+      this.hooks.cookForme?.(d.cookforme as SauceId);
+    } else if (d.forme) {
+      const s = d.de as SauceId;
+      this.hooks.choose?.(s, d.forme === '2' ? 2 : 1);
+      // Un emplacement choisi : la forme touchée y est aussi posée.
+      if (this.selected !== null) {
+        this.place(this.selected, s);
+        this.selected = (Math.min(this.selected, st.chain.length) + 1) % st.slots;
+      }
+    } else if (d.buy !== undefined) {
       this.hooks.buy?.();
     } else if (d.slot !== undefined) {
       const i = Number(d.slot);
@@ -194,17 +235,25 @@ export class SauceChainEditor {
         this.place(i, s);
         this.selected = this.selected === null ? null : (Math.min(i, st.chain.length) + 1) % st.slots;
       }
-    } else if (d.reco !== undefined) {
-      const r = recommendSauces(st.known, st.slots, st.mastery, st.chain, st.talents ?? []);
+    } else if (d.reco) {
+      const mode = d.reco as IrisSituation;
+      const name = SITUATIONS.find((x) => x[0] === mode)![1].toLowerCase();
+      const cooked = [...(st.forms2 ?? [])];
+      const r = recommendSauces(st.known, st.slots, st.mastery, st.chain, st.talents ?? [], { cooked, current: st.form ?? {} }, mode);
       this.selected = null;
-      if (r.chain.join() === st.chain.join()) this.note = 'Ta chaîne est déjà la meilleure. « Je l’ai vérifié trois fois ! »';
+      if (r.chain.join() === st.chain.join() && !r.formsChanged) this.note = `C’est déjà la meilleure chaîne « ${name} ». « Je l’ai vérifié trois fois ! »`;
       else {
-        this.undo = [...st.chain];
+        this.undo = { chain: [...st.chain], formes: Object.fromEntries(cooked.map((s) => [s, st.form?.[s] ?? 1])) };
+        this.hooks.setForms?.(Object.fromEntries(r.chain.filter((s) => cooked.includes(s)).map((s) => [s, r.forms[s] ? 2 : 1])));
         this.set(r.chain);
-        this.note = `${r.full} réaction(s) à plein effet par boucle. « Scientifiquement prouvé ! »`;
+        const two = Object.keys(r.forms).length;
+        this.note = `Chaîne « ${name} » : ${r.full} réaction(s) à plein effet par boucle${two ? `, ${two} seconde${two > 1 ? 's' : ''} forme${two > 1 ? 's' : ''}` : ''}. « Scientifiquement prouvé ! »`;
       }
     } else if (d.undo !== undefined) {
-      if (this.undo) this.set(this.undo);
+      if (this.undo) {
+        this.hooks.setForms?.(this.undo.formes);
+        this.set(this.undo.chain);
+      }
       this.undo = null;
       this.note = 'Chaîne précédente remise en place.';
     } else if (d.remove !== undefined && this.selected !== null) {
@@ -253,7 +302,7 @@ export class SauceChainEditor {
   private lift(d: NonNullable<SauceChainEditor['drag']>, x: number, y: number): void {
     d.ghost = document.createElement('div');
     d.ghost.className = 'ir-ghost';
-    d.ghost.innerHTML = `${sauceIcon(d.src.sauce)}<b>${SAUCES[d.src.sauce].name}</b>`;
+    d.ghost.innerHTML = `${tirIcon(d.src.sauce, this.hooks.get().form?.[d.src.sauce] ?? 1)}<b>${SAUCES[d.src.sauce].name}</b>`;
     d.ghost.style.transform = `translate(${x}px, ${y}px)`;
     document.body.appendChild(d.ghost);
   }

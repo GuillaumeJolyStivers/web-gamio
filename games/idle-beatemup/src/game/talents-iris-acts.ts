@@ -46,7 +46,11 @@ export function talentAct(duo: Duo, iris: IrisBrain, world: DuoWorld, a: WorldAc
       const list = foes.filter((f) => f !== t).sort((x, y) => Math.hypot(x.x - t.x, x.z - t.z) - Math.hypot(y.x - t.x, y.z - t.z)).slice(0, a.n * rank);
       if (!list.length) return;
       say();
-      for (const f of list) iris.engine.apply(f.id, last.sauce, { atk });
+      // Après une seconde forme, la goutte nappe sans réagir.
+      for (const f of list) {
+        if (last.forme) iris.engine.coat(f.id, last.sauce, { atk });
+        else iris.engine.apply(f.id, last.sauce, { atk });
+      }
       break;
     }
     case 'heal':

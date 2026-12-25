@@ -15,7 +15,7 @@ import { type Key, type Pose, resolveKeys } from './pose';
 import { IRIS_SCENES, IRIS_TIRS, type IrisScene, type IrisTir } from './iris-tirs';
 
 export type IrisK =
-  | 'yaw' | 'ecart' | 'rootX' | 'rootY' | 'hipsY' | 'lean' | 'twist' | 'side' | 'hipT' | 'headP' | 'headY' | 'headR' | 'shrug'
+  | 'yaw' | 'ecart' | 'pans' | 'rootX' | 'rootY' | 'hipsY' | 'lean' | 'twist' | 'side' | 'hipT' | 'headP' | 'headY' | 'headR' | 'shrug'
   | 'hipL' | 'kneeL' | 'hipR' | 'kneeR'
   | 'rx' | 'ry' | 'rz' | 'rRx' | 'rRy' | 'rRz' | 'rG' | 'rH' | 'rS'
   | 'lx' | 'ly' | 'lz' | 'lRx' | 'lRy' | 'lRz' | 'lG' | 'lH' | 'lS'
@@ -29,7 +29,7 @@ export type IrisAction =
 
 /** Repos : elle gribouille dans son carnet. */
 export const REPOS: Pose<IrisK> = {
-  yaw: 0, ecart: 0, rootX: 0, rootY: 0, hipsY: 0.928, lean: 0.01, twist: -0.06, side: 0.035, hipT: 0, headP: 0.2, headY: 0.06, headR: -0.06, shrug: 0,
+  yaw: 0, ecart: 0, pans: 0, rootX: 0, rootY: 0, hipsY: 0.928, lean: 0.01, twist: -0.06, side: 0.035, hipT: 0, headP: 0.2, headY: 0.06, headR: -0.06, shrug: 0,
   hipL: 0.08, kneeL: -0.12, hipR: -0.05, kneeR: -0.01,
   rx: 0.27, ry: 0.4, rz: -0.07, rRx: 0, rRy: 0, rRz: 0, rG: 0, rH: 0, rS: 0,
   lx: 0.24, ly: 0.33, lz: 0.13, lRx: 0, lRy: 0, lRz: 0, lG: 0, lH: 0, lS: 0,

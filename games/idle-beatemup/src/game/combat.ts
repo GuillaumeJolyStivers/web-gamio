@@ -2006,8 +2006,17 @@ export class Combat {
     if (v.footfall) this.pieces.dust(new Vector3(e.x + 0.1, 0.08, e.z), d.radius);
   }
 
-  private enemyStrike(e: Enemy): void {
+  private enemyStrike(e: Enemy, soft = true): void {
     const d = e.def;
+    // Ramolli par la Rondelle Ricochet : ce coup porte moins fort.
+    const weak = soft ? this.duo.mods(e.id)?.weak ?? 0 : 0;
+    if (weak && d.role !== 'soutien') {
+      const dmg = e.dmg;
+      e.dmg = dmg * (1 - weak);
+      this.enemyStrike(e, false);
+      e.dmg = dmg;
+      return;
+    }
     if (d.role !== 'soutien' && (e.blindUntil ?? 0) > this.time) {
       e.blindUntil = 0;
       this.fx.number(new Vector3(e.x - d.radius, e.view.centerY() + 0.5, e.z), 'À côté !', 'miss');
@@ -2019,7 +2028,7 @@ export class Combat {
       const dmg = e.dmg;
       e.weak = undefined;
       e.dmg = dmg * (1 - k);
-      this.enemyStrike(e);
+      this.enemyStrike(e, false);
       e.dmg *= dmg / (dmg * (1 - k));
       e.weak = { k, until };
       return;
@@ -2376,7 +2385,17 @@ export class Combat {
       const s = this.shots[i];
       s.life -= dt;
       s.vel.y -= 9 * dt;
+      const avant = s.pos.x;
       s.pos.addInPlace(s.vel.scale(dt));
+      // « Rideau Qui Pique » : un projectile ne traverse pas la fumée.
+      const rideau = this.duo.curtain();
+      if (rideau !== null && avant > rideau && s.pos.x <= rideau) {
+        this.pieces.splash('#b9b4ae', s.pos, -1, 1.2, 5);
+        this.duo.curtainBlocked();
+        s.mesh.dispose();
+        this.shots.splice(i, 1);
+        continue;
+      }
       s.mesh.position.copyFrom(s.pos);
       s.mesh.rotation.z += dt * 18;
       s.mesh.rotation.x += dt * 7;

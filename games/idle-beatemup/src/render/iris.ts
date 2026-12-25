@@ -562,8 +562,8 @@ export class Iris {
       mv = R[7].pas(borne(-tourne * 0.07, 0.9), 60, 7, s);
     }
     for (const [c, s, z] of [['L', 1, zL], ['R', -1, zR]] as const) {
-      n(`manteauA${c}`).rotation.set(-s * ecart * 0.75, 0, z * (1 - bas) - 1.3 * bas);
-      n(`manteauB${c}`).rotation.set(-s * (ecart * 0.45), 0, zB * (1 - bas) - 0.15 * bas);
+      n(`manteauA${c}`).rotation.set(-s * ecart * 0.75, 0, z * (1 - bas) - 1.3 * bas + p.pans * 1.3);
+      n(`manteauB${c}`).rotation.set(-s * (ecart * 0.45), 0, zB * (1 - bas) - 0.15 * bas + p.pans * 0.35);
     }
     n('meche1').rotation.set(0, mv * 0.6, m + bas * 0.5);
     n('meche2').rotation.set(0, mv * 0.6, m2 + bas * 0.3);

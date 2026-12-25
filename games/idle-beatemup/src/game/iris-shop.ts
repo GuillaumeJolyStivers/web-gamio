@@ -3,6 +3,7 @@
 
 import type { SaveData } from '../core/save';
 import { canAfford } from './collection';
+import { FORMES, type Formes } from './formes';
 import { caidsBeaten, type IrisBuild } from './profile';
 import type { IrisRule } from './iris';
 import {
@@ -58,6 +59,33 @@ export function buySauceSlot(s: SaveData): boolean {
   return true;
 }
 
+// --- Secondes formes (game/formes.ts) -------------------------------------------
+
+export const formeSheet = (s: SaveData, id: SauceId): boolean => s.heroes.iris.sheets2.includes(id);
+export const formeCooked = (s: SaveData, id: SauceId): boolean => s.heroes.iris.forms2.includes(id);
+export const formeOf = (s: SaveData, id: SauceId): 1 | 2 => s.heroes.iris.form[id] ?? 1;
+
+/** Fiche reçue, sauce de base connue, pas encore cuisinée. */
+export const formeTodo = (s: SaveData): SauceId[] =>
+  s.heroes.iris.sheets2.filter((id) => s.heroes.iris.sauces.includes(id) && !s.heroes.iris.forms2.includes(id));
+export const formeReady = (s: SaveData): boolean => formeTodo(s).some((id) => canAfford(s.ingredients, FORMES[id].recette));
+
+export function cookForme(s: SaveData, id: SauceId): boolean {
+  if (!formeTodo(s).includes(id) || !canAfford(s.ingredients, FORMES[id].recette)) return false;
+  pay(s, FORMES[id].recette);
+  s.heroes.iris.forms2.push(id);
+  return true;
+}
+
+/** La forme jouée pour cette sauce (la seconde doit être cuisinée). */
+export function chooseForme(s: SaveData, id: SauceId, forme: 1 | 2): boolean {
+  if (forme === 2) {
+    if (!formeCooked(s, id)) return false;
+    s.heroes.iris.form[id] = 2;
+  } else delete s.heroes.iris.form[id];
+  return true;
+}
+
 const copyRules = (r: (IrisRule | null)[]) => r.map((x) => (x ? { cond: x.cond, act: { ...x.act } } : null));
 
 export const irisSnapshot = (s: SaveData, name: string): IrisBuild => {
@@ -71,6 +99,7 @@ export const irisSnapshot = (s: SaveData, name: string): IrisBuild => {
     chain: [...s.heroes.iris.chain],
     rules: copyRules(s.heroes.iris.rules),
     talents: [...s.heroes.iris.talents],
+    form: { ...s.heroes.iris.form },
     equipped,
   };
 };
@@ -81,8 +110,12 @@ export function irisResolve(s: SaveData, b: IrisBuild): {
   rules: (IrisRule | null)[];
   talents: IrisTalentId[];
   equipped: Partial<Record<GearSlot, number>>;
+  form: Formes;
 } {
   const iris = s.heroes.iris;
+  // Un build d'avant les formes ne change pas le choix en cours.
+  const form: Formes = {};
+  for (const id of Object.keys(b.form ?? iris.form) as SauceId[]) if (iris.forms2.includes(id)) form[id] = 2;
   // Un objet vendu depuis est remplacé par celui qu'elle porte.
   const equipped = { ...iris.equipped };
   for (const sl of IRIS_SLOTS) {
@@ -91,6 +124,7 @@ export function irisResolve(s: SaveData, b: IrisBuild): {
   }
   return {
     equipped,
+    form,
     chain: uniqueSauceChain(b.chain, iris.sauces, iris.slots),
     rules: copyRules(b.rules),
     talents: validTalents<IrisTalentId>(b.talents, irisPoints(s).total, 'iris'),

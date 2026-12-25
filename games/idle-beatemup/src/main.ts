@@ -23,11 +23,12 @@ import { NOE_STAGE, NOE_WAVE, grantNoeSheet, meetNoe, noeArrival, tourNoe } from
 import { GESTE_NOE, GESTE_IDS } from './game/gestes';
 import { ARRIVAL } from './content/lines-iris';
 import { SAUCES, gainSauceXp } from './game/sauces';
+import { FORMES, grantFormeSheet, tourFormes } from './game/formes';
 import { IrisIntro } from './ui/iris-intro';
 import { IrisCodex } from './ui/iris-codex';
 import { IrisPanel, type IrisPanelHooks } from './ui/iris-panel';
 import { IRIS_KEYS, IrisAbilityBar } from './ui/iris-abilities';
-import { buySauceSlot, cookSauce, irisPoints, lessonSauce, sauceReady } from './game/iris-shop';
+import { buySauceSlot, cookSauce, formeReady, irisPoints, lessonSauce, sauceReady } from './game/iris-shop';
 import { IRIS_ABILITIES, IRIS_CONDITIONS, decodeIrisAct, type IrisAbilityId, type IrisCondId } from './game/iris';
 import { STARTING_SAUCES, uniqueSauceChain } from './game/sauces';
 import { PORTRAIT_GASPARD, PORTRAIT_IRIS } from './ui/iris-icons';
@@ -582,6 +583,9 @@ enc.events = {
       noeKill(def.id, st);
       // [C] Fiches de sauce des caïds de l'izakaya.
       for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
+      // Secondes formes : seulement d'un caïd battu avec elle, à la version voulue.
+      const forme = irisUnlocked(save) ? grantFormeSheet(save.heroes.iris, def.id, placeOf(st).version) : null;
+      if (forme) enc.after(4.8, () => toast(`Fiche de tir : ${FORMES[forme].name}`));
     }
     const gain = coinsFor(def.role, level, save.levels) * gearCoinMul * enc.talentMul('coins');
     const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance * enc.talentMul('item'), irisUnlocked(save), regionOf(st).id === 'cambuse', noeHere());
@@ -676,14 +680,14 @@ function updateHud(dt: number): void {
 const audio = new Audio(save.muted);
 audio.setVolumes(save.volSfx, save.volMusic);
 enc.sfx = audio;
-// NOÉ, le troisième héros. Tant que son interface n'existe pas, il reste derrière `?noe`
-// (il arrive comme prévu), `?noe=ici` (tout de suite) ou `?noe=tout` (tous ses gestes).
+// NOÉ, le troisième héros : il arrive au début du Jardin. Son modèle n'est construit qu'à ce
+// moment. Mise au point : `?noe=ici` (tout de suite) ou `?noe=tout` (tous ses gestes).
 let noe: NoeAlly | null = null;
 /** Noé est là et arrivé : ses butins, ses améliorations et son bouton existent. */
 function noeHere(): boolean {
   return noe !== null && save.heroes.noe.met;
 }
-if (params.has('noe')) {
+{
   const p = () => save.heroes.noe;
   if (params.get('noe') === 'ici') meetNoe(p());
   if (params.get('noe') === 'tout') {
@@ -1084,7 +1088,7 @@ const irisChanged = () => {
   refreshStats();
   persist();
 };
-const codex = new IrisCodex(document.body, () => ({ sauces: save.heroes.iris.sauces, reactions: save.heroes.iris.reactions }));
+const codex = new IrisCodex(document.body, () => ({ sauces: save.heroes.iris.sauces, reactions: save.heroes.iris.reactions, forms2: save.heroes.iris.forms2, sheets2: save.heroes.iris.sheets2 }));
 /** Découvertes pas encore lues (les sauces de départ ne comptent pas). */
 const codexUnread = () => {
   const i = save.heroes.iris;
@@ -1812,7 +1816,7 @@ function update(realDt: number): void {
       syncHeroPick();
       if (comboHero === 'gaspard') editor.refresh();
       else if (tab === 'combo') (comboHero === 'noe' ? noePanel : irisPanel).refresh();
-      if (irisUnlocked(save) && tab !== 'combo' && (sauceReady(save) || codexUnread())) comboBadge.hidden = false;
+      if (irisUnlocked(save) && tab !== 'combo' && (sauceReady(save) || formeReady(save) || codexUnread())) comboBadge.hidden = false;
       if (noeHere() && tab !== 'combo' && gesteReady(save)) comboBadge.hidden = false;
       syncCodexBadge();
       if (tab === 'gear') gearPanel.refresh();
@@ -1947,6 +1951,7 @@ function doGrandTour(perk: PerkId | null): void {
   save.heroes.iris.equipped = guns === undefined ? {} : { pistolets: guns };
   save.heroes.iris.levels = emptyIrisLevels();
   if (!has('memoire')) tourNoe(save.heroes.noe);
+  if (!has('memoire')) tourFormes(save.heroes.iris);
   save.won = [];
   const iris = save.heroes.iris;
   iris.talents = validTalents<IrisTalentId>(iris.talents, irisPoints(save).total, 'iris');

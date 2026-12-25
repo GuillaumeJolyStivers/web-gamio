@@ -409,3 +409,30 @@ body.tel .coin { flex: none; }
   body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick button { min-width: 41px; padding: 0 3px; }
   body.tel #shop .tp-qty button { min-width: 38px; padding: 0 2px; font-size: 12px; }
 }
+
+/* ===================== Iris : neuf lignes, deux formes ===================== */
+body.tel :is(#shop, #wardrobe) .ir-chain .ir-shelf { display: flex; flex-direction: column; gap: 10px; }
+body.tel :is(#shop, #wardrobe) .ir-ligne .ir-card { width: 100%; min-height: 48px; }
+body.tel :is(#shop, #wardrobe) .ir-ligne .ir-card small { display: block; }
+body.tel :is(#shop, #wardrobe) .ir-ligne .ir-card.off { opacity: 1; border-style: dashed; border-left-style: solid; background: none; cursor: default; }
+body.tel :is(#shop, #wardrobe) .ir-forme { min-height: 60px; padding: 5px; border: 2px solid var(--d-trait); border-radius: 9px; background: var(--d-carte); color: var(--d-encre); }
+body.tel :is(#shop, #wardrobe) .ir-forme b { font-size: 13px; }
+body.tel :is(#shop, #wardrobe) .ir-forme small { font-size: 12px; opacity: 1; }
+body.tel :is(#shop, #wardrobe) .ir-forme .ir-effet { display: none; color: var(--d-doux); }
+body.tel.tiroir-plein :is(#shop, #wardrobe) .ir-forme .ir-effet { display: block; }
+body.tel :is(#shop, #wardrobe) .ir-forme.on { border: 3px solid var(--d-vert); background: #e8f2df; }
+body.tel :is(#shop, #wardrobe) .ir-forme.lock { border-style: dashed; background: none; }
+body.tel :is(#shop, #wardrobe) .ir-forme.todo { border-color: var(--d-tomate); }
+body.tel :is(#shop, #wardrobe) .ir-forme .cook { min-height: 44px; }
+body.tel :is(#shop, #wardrobe) .ir-forme:focus-visible { outline: 3px solid var(--d-tomate); outline-offset: 1px; }
+body.tel :is(#shop, #wardrobe) .ir-forme .ir-src { color: var(--d-tomate); }
+body.tel :is(#shop, #wardrobe) .ir-needs em { color: var(--d-tomate); }
+body.tel :is(#shop, #wardrobe) .ir-needs em.got { color: var(--d-vert); }
+body.tel :is(#shop, #wardrobe) .ir-coche { color: var(--d-vert); }
+body.tel :is(#shop, #wardrobe) .ir-f { border-color: var(--d-encre); color: var(--d-encre); background: var(--d-carte); font-size: 12px; width: 18px; height: 18px; }
+body.tel :is(#shop, #wardrobe) .ir-f.f2 { background: var(--d-encre); color: var(--d-fond); }
+body.tel :is(#shop, #wardrobe) .ir-slot .ir-f { position: absolute; top: 2px; right: 2px; margin: 0; width: 16px; height: 16px; }
+@media (max-width: 359px) {
+  body.tel :is(#shop, #wardrobe) .ir-coche { display: none; }
+}
+body.tel .ir-second p { font-size: 13px; }

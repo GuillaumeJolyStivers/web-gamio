@@ -44,6 +44,8 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { gesteDe, type ReactionId, type SauceId } from '../game/sauces';
+import type { FormeFx, ZoneGenre } from '../game/formes';
+import { FormesFx } from './sauce-formes-fx';
 
 export interface SauceTarget {
   /** Racine de la vue de l'ennemi (`e.view.root`). */
@@ -488,7 +490,7 @@ interface Puddle {
   rot: number;
 }
 
-export class SauceFx {
+export class SauceFx implements FormeFx {
   private drop: Lot;
   private veil: Lot;
   private glow: Lot;
@@ -921,8 +923,51 @@ export class SauceFx {
     return flight;
   }
 
+  // --- Secondes formes (render/sauce-formes-fx.ts) ------------------------------
+
+  private formes_: FormesFx | null = null;
+
+  private get formes(): FormesFx {
+    return (this.formes_ ??= new FormesFx({
+      frame: (lot, x, y, z, sx, sy, sz, c, a, dir) => void this.frame.push([lot, x, y, z, sx, sy, sz, c, a, dir ? dir.clone() : null]),
+      bit: (lot, x, y, z, vx, vy, vz, life, size, c, o) => this.bit(lot, x, y, z, vx, vy, vz, life, size, c, o),
+      timer: (dur, run, end, delay) => this.timer(dur, run, end, delay),
+      pond: (c, x, z, r, life) => this.pond(c, x, z, r, life),
+      star: (x, y, z, size) => this.star(x, y, z, size),
+      center: (t, out) => this.center(t, out),
+      suivre: (t) => void this.stat(t),
+      q: (n) => this.q(n),
+      etroit: ecranEtroit,
+    }));
+  }
+
+  /**
+   * Seconde forme : lance l'effet, renvoie l'instant (s) de chaque impact. `bec` (facultatif)
+   * suit le pistolet pendant le geste (le jet continu reste accroché quand elle glisse).
+   */
+  tirForme(sauce: SauceId, depart: Vector3, cibles: SauceTarget[], bec?: () => Vector3): number[] {
+    const fixe = depart.clone();
+    return this.formes.tir(sauce, bec ?? (() => fixe), cibles);
+  }
+
+  zone(genre: ZoneGenre, centre: Vector3, rayon: number, duree: number): void {
+    this.formes.zone(genre, centre, rayon, duree);
+  }
+
+  zoneFin(genre: ZoneGenre): void {
+    this.formes.zoneFin(genre);
+  }
+
+  bombe(cible: SauceTarget, delai: number): void {
+    this.formes.bombe(cible, delai);
+  }
+
+  eclate(cible: SauceTarget, voisins: SauceTarget[]): void {
+    this.formes.eclate(cible, voisins);
+  }
+
   /** Copies dessinées pour une seule image (jets, fils, feuilles en orbite). */
-  private frame: [LotName, number, number, number, number, number, number, RGB, number, Vector3 | null][] = [];
+  private frame: [LotName | 'pool', number, number, number, number, number, number, RGB, number, Vector3 | null][] = [];
 
   /** Fil visqueux entre deux points, qui pend, avec des perles qui courent. */
   private strand(a: Vector3, b: Vector3, sag: number, width: number, c: RGB, c2: RGB, grow: number, phase: number): void {
@@ -1492,7 +1537,7 @@ export class SauceFx {
       this.drop.add(g.x, g.y, g.z, g.sx * k, g.sy * k, 0.03 * k, GLINT, 1);
     }
     for (const [lot, x, y, z, sx, sy, sz, c, a, dir] of this.frame) {
-      (lot === 'drop' ? this.drop : lot === 'veil' ? this.veil : lot === 'puff' ? this.puff : this.glow).add(x, y, z, sx, sy, sz, c, a, dir ?? undefined);
+      (lot === 'drop' ? this.drop : lot === 'veil' ? this.veil : lot === 'puff' ? this.puff : lot === 'pool' ? this.pool : this.glow).add(x, y, z, sx, sy, sz, c, a, dir ?? undefined);
     }
     this.frame.length = 0;
 
@@ -1643,6 +1688,7 @@ export class SauceFx {
 
   /** Retire tout ce qui est à l'écran. */
   clear(): void {
+    this.formes_?.clear();
     for (const s of this.stats.values()) {
       this.restore(s);
       this.undress(s);

@@ -16,9 +16,10 @@
 import type { SauceId } from '../game/sauces';
 import type { IrisActionDef, IrisK } from './iris-poses';
 import type { Key } from './pose';
+import { formesDeTir, nomDeForme, type IrisForme } from './iris-tirs-formes';
 
 export type Main = 'D' | 'G';
-export type IrisTir = `tir${Capitalize<SauceId>}${Main}` | `embout${Main}`;
+export type IrisTir = `tir${Capitalize<SauceId>}${Main}` | `embout${Main}` | IrisForme;
 
 /**
  * Image-clé vue de la main qui tire. `az`, `bz` : écart vers l'extérieur ; `tw` :
@@ -26,7 +27,7 @@ export type IrisTir = `tir${Capitalize<SauceId>}${Main}` | `embout${Main}`;
  * soit le buste ; `av` / `ar` : [hanche, genou] de la jambe avant / arrière (les
  * pieds restent au sol sauf `rootY`).
  */
-interface K {
+export interface K {
   ax?: number; ay?: number; az?: number; aRz?: number; aRy?: number; aS?: number; aG?: number;
   bx?: number; by?: number; bz?: number; bRz?: number; bRy?: number; bS?: number; bG?: number;
   tw?: number; vise?: number; bvise?: number;
@@ -83,7 +84,7 @@ function cle(main: Main, k: K): Partial<Record<IrisK, number>> {
   return p;
 }
 
-type Cle = [number, K, Key<IrisK>['ease']?];
+export type Cle = [number, K, Key<IrisK>['ease']?];
 
 function geste(main: Main, dur: number, hits: number[], cles: Cle[], fin: Partial<Record<IrisK, number>> = {}): IrisActionDef {
   return {
@@ -269,13 +270,15 @@ const TIRS: Record<SauceId, (m: Main) => IrisActionDef> = { piquante, acide, gra
 /** Saupoudrage : toujours de la main gauche, la seule qu'on voit quand elle fait face. */
 export const mainDuTir = (s: SauceId, main: Main): Main => (s === 'salee' ? 'G' : main);
 
-export const nomDuTir = (s: SauceId, main: Main): IrisTir => `tir${(s[0].toUpperCase() + s.slice(1)) as Capitalize<SauceId>}${main}`;
+/** `forme` 2 : le geste de la seconde forme (iris-tirs-formes.ts) ; il part au premier `onHit`. */
+export const nomDuTir = (s: SauceId, main: Main, forme?: 2): IrisTir =>
+  forme === 2 ? nomDeForme(s, main) : `tir${(s[0].toUpperCase() + s.slice(1)) as Capitalize<SauceId>}${main}`;
 
 export const IRIS_TIRS = Object.fromEntries(
   (['D', 'G'] as const).flatMap((m) => [
     ...(Object.keys(TIRS) as SauceId[]).map((s) => [nomDuTir(s, m), TIRS[s](m)]),
     [`embout${m}`, embout(m)],
-  ]),
+  ]).concat(Object.entries(formesDeTir(geste))),
 ) as Record<IrisTir, IrisActionDef>;
 
 // --- Capacités et réactions -------------------------------------------------------
