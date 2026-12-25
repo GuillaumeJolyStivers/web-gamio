@@ -576,7 +576,8 @@ export class FormesFx {
     this.genreZone = genre;
     // Sous un très gros, le centre de la règle est dans son ventre : on avance le dessin.
     const gros = this.vises.find((t) => t.radius >= 0.75 && !t.root.isDisposed() && Math.hypot(t.root.position.x - centre.x, t.root.position.z - centre.z) < 0.8);
-    if (gros) centre = new Vector3(centre.x, centre.y, centre.z - avancee(gros) * (genre === 'rideau' ? 1 : 0.7));
+    // Le mur se plante devant lui, côté cuisine ; la flaque s'étale devant ses pieds.
+    if (gros) centre = genre === 'rideau' ? new Vector3(centre.x - gros.radius - 0.4, centre.y, centre.z - 0.8) : new Vector3(centre.x, centre.y, centre.z - avancee(gros) * 0.7);
     (genre === 'flaque' ? flaque : rideau)(this.p, centre, rayon, duree, () => this.numeroZone === moi);
   }
 
