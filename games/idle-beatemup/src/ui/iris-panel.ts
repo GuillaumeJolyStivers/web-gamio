@@ -66,6 +66,9 @@ export class IrisPanel {
         if (chooseForme(hooks.save(), id, forme)) this.changed();
       },
       cookForme: (id) => this.cookSecond(id),
+      setForms: (formes) => {
+        for (const [id, n] of Object.entries(formes)) chooseForme(hooks.save(), id as SauceId, n);
+      },
       buy: () => {
         hooks.buySlot();
         this.refresh();

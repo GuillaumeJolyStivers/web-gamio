@@ -45,7 +45,12 @@ export interface SauceChainHooks {
   buy?: () => void;
   choose?: (id: SauceId, forme: 1 | 2) => void;
   cookForme?: (id: SauceId) => void;
+  /** Pose des formes sans sauvegarder : un `setChain` suit toujours. */
+  setForms?: (formes: FormChoice) => void;
 }
+
+/** La forme voulue, sauce par sauce. */
+export type FormChoice = Partial<Record<SauceId, 1 | 2>>;
 
 /** Le flacon pour le tir de base, le dessin de la trajectoire pour la seconde forme. */
 const tirIcon = (s: SauceId, forme: 1 | 2): string => (forme === 2 ? formeIcon(s) : sauceIcon(s));
@@ -55,7 +60,7 @@ type DragSrc = { sauce: SauceId; from: number | null };
 export class SauceChainEditor {
   private selected: number | null = null;
   private note = '';
-  private undo: SauceId[] | null = null;
+  private undo: { chain: SauceId[]; formes: FormChoice } | null = null;
   private drag: { src: DragSrc; ghost: HTMLElement | null; x0: number; y0: number; id: number } | null = null;
   private suppressClick = false;
   private tel: DragTel;
@@ -230,16 +235,21 @@ export class SauceChainEditor {
         this.selected = this.selected === null ? null : (Math.min(i, st.chain.length) + 1) % st.slots;
       }
     } else if (d.reco !== undefined) {
-      const r = recommendSauces(st.known, st.slots, st.mastery, st.chain, st.talents ?? []);
+      const cooked = [...(st.forms2 ?? [])];
+      const r = recommendSauces(st.known, st.slots, st.mastery, st.chain, st.talents ?? [], { cooked, current: st.form ?? {} });
       this.selected = null;
-      if (r.chain.join() === st.chain.join()) this.note = 'Ta chaîne est déjà la meilleure. « Je l’ai vérifié trois fois ! »';
+      if (r.chain.join() === st.chain.join() && !r.formsChanged) this.note = 'Ta chaîne est déjà la meilleure. « Je l’ai vérifié trois fois ! »';
       else {
-        this.undo = [...st.chain];
+        this.undo = { chain: [...st.chain], formes: Object.fromEntries(cooked.map((s) => [s, st.form?.[s] ?? 1])) };
+        this.hooks.setForms?.(Object.fromEntries(r.chain.filter((s) => cooked.includes(s)).map((s) => [s, r.forms[s] ? 2 : 1])));
         this.set(r.chain);
         this.note = `${r.full} réaction(s) à plein effet par boucle. « Scientifiquement prouvé ! »`;
       }
     } else if (d.undo !== undefined) {
-      if (this.undo) this.set(this.undo);
+      if (this.undo) {
+        this.hooks.setForms?.(this.undo.formes);
+        this.set(this.undo.chain);
+      }
       this.undo = null;
       this.note = 'Chaîne précédente remise en place.';
     } else if (d.remove !== undefined && this.selected !== null) {
