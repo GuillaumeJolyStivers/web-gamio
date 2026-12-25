@@ -206,14 +206,14 @@ export function stageLabel(stage: number): string {
  * au fil des stages (un tous les un à deux). Il monte vite entre les niveaux 16 et 20, là où la chaîne se remplit, puis se tasse ;
  * il remonte au niveau 27 puis reste constant. Les dégâts n'en prennent qu'une petite part.
  */
-const SABRE_RAMP: Ramp = [[14, 1], [16, 1.3], [18, 2.15], [20, 2.35], [22, 2.1], [24, 1.95], [26, 1.75], [27, 2.5]];
+const SABRE_RAMP: Ramp = [[14, 1.2], [16, 1.55], [18, 2.6], [20, 2.8], [22, 2.5], [24, 2.35], [26, 2.1], [27, 3]];
 /**
  * Bistrot V2 et au-delà : il n'offre aucune fiche au sabre, sa rampe reste donc bien plus
  * douce que celle de l'izakaya (DESIGN.md, « Versions des restaurants »).
  */
-const BISTROT_RAMP: Ramp = [[14, 1.1], [18, 1.2], [22, 1.25], [26, 1.1], [27, 2.8]];
+const BISTROT_RAMP: Ramp = [[13, 1.1], [14, 1.375], [18, 1.5], [22, 1.56], [26, 1.375], [27, 3.5]];
 /** La Cambuse (niveaux 27 à 39, puis V2…) : rampe propre, calée par simulation à deux héros. */
-const CAMBUSE_RAMP: Ramp = [[27, 1.45], [30, 1.4], [33, 1.35], [36, 1.2], [38, 1.15], [39, 1.15]];
+const CAMBUSE_RAMP: Ramp = [[27, 1.6], [30, 1.54], [33, 1.49], [36, 1.32], [38, 1.27], [39, 1.27]];
 const SABRE_DMG_SHARE = 0.12;
 
 type Ramp = [level: number, mul: number][];
