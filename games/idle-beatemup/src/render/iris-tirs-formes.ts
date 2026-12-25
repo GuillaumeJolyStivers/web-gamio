@@ -41,20 +41,22 @@ export function formesDeTir(geste: Geste): Record<IrisForme, IrisActionDef> {
     ]);
   };
 
-  /** Ricochet : un palet lancé à la hanche, puis la main en visière, trois hochements. */
+  /** Ricochet : un palet lancé à la hanche, puis pliée en avant, la main en visière, elle compte. */
   const acide = (m: Main): IrisActionDef => {
     const s = m === 'D' ? 1 : -1;
-    const compte = (headP: number): K => ({
-      ax: 0.34, ay: 0.14, az: 0.5, aRz: -0.3, bx: 0.3, by: 1.02, bz: -0.06, bG: 0, bRz: 0.2, tw: 0.2, av: [0.7, -0.6], ar: [-0.45, -0.25],
-      o: { lean: 0.3, headP, headY: 0.1 * s, sourcils: 0.9, bouche: 1 },
+    // La main libre en visière, devant le front ; elle se hausse à chaque rebond compté.
+    const compte = (haut: number): K => ({
+      ax: -0.3, ay: 0.3, az: 0.5, aRz: -0.9, bx: 0.46, by: 1.06, bz: -0.1, bG: 0, bRz: 0.1, tw: 0.35, av: [1.15, -1.2 + haut * 0.4], ar: [-0.8, -0.15 - haut * 0.2],
+      o: { yaw: 0.35, lean: 0.56 - haut * 0.2, rootX: 0.08, headP: -0.42 - haut * 0.1, headY: 0.1 * s, sourcils: 0.9, bouche: haut > 0 ? 1 : 0 },
     });
     return geste(m, 0.82, [0.3], [
-      [0.18, { ax: -0.34, ay: 0.34, az: 0.34, aRz: -0.2, aRy: 0.9, bx: 0.42, by: 0.5, bz: -0.04, tw: -0.9, av: [0.65, -0.9], ar: [-0.4, -0.7], o: { lean: 0.22, side: -0.22 * s, sourcils: -0.6 } }, 'out'],
-      [0.3, { ax: 0.54, ay: 0.2, az: 0.16, aRz: 0.0, vise: 1, bx: -0.3, by: 0.5, bz: 0.4, tw: 0.6, av: [0.95, -0.95], ar: [-0.75, -0.3], o: { lean: 0.42, side: 0.26 * s, rootX: 0.1, headP: -0.2, bouche: 1 } }, 'in'],
-      [0.46, compte(0.08), 'out'],
-      [0.58, compte(-0.2), 'io'],
-      [0.7, compte(0.1), 'io'],
-      [0.82, compte(-0.18), 'io'],
+      [0.18, { ax: -0.42, ay: 0.3, az: 0.36, aRz: -0.2, aRy: 0.9, bx: 0.44, by: 0.56, bz: -0.04, tw: -1.0, av: [0.8, -1.25], ar: [-0.45, -0.9], o: { lean: 0.3, side: -0.3 * s, sourcils: -0.6 } }, 'out'],
+      [0.3, { ax: 0.56, ay: 0.14, az: 0.18, aRz: 0.0, vise: 1, bx: -0.34, by: 0.66, bz: 0.46, tw: 0.7, av: [1.25, -1.35], ar: [-1.0, -0.15], o: { lean: 0.55, side: 0.34 * s, rootX: 0.14, headP: -0.3, bouche: 1 } }, 'in'],
+      [0.46, compte(0), 'out'],
+      [0.56, compte(1), 'io'],
+      [0.66, compte(-0.3), 'io'],
+      [0.76, compte(1), 'io'],
+      [0.86, compte(0), 'io'],
     ]);
   };
 
@@ -77,8 +79,8 @@ export function formesDeTir(geste: Geste): Record<IrisForme, IrisActionDef> {
   const sucree = (m: Main): IrisActionDef => {
     const oreilles = (hipsY: number, o: K['o'] = {}): K => ({
       // Les pompes à l'étui : les deux mains sont libres.
-      ax: -0.02, ay: 0.98, az: 0.34, aG: 0, bx: -0.02, by: 0.98, bz: 0.34, bG: 0, tw: 0, av: [0.55, -1.35], ar: [-0.1, -1.0],
-      o: { yaw: 0.85, hipsY, lean: 0.2, headP: 0.18, yeux: 1, bouche: 2, shrug: 1, sourcils: -0.6, ...o },
+      ax: 0.06, ay: 0.98, az: 0.46, aG: 0, bx: 0.06, by: 0.98, bz: 0.46, bG: 0, tw: 0, av: [0.55, -1.35], ar: [-0.1, -1.0],
+      o: { yaw: 1.2, headY: -0.4, hipsY, lean: 0.2, headP: 0.18, yeux: 1, bouche: 2, shrug: 1, sourcils: -0.6, ...o },
     });
     return geste(m, 1.0, [0.3], [
       [0.18, { ax: -0.38, ay: 0.86, az: 0.34, aRz: 2.3, bx: 0.46, by: 0.7, bz: 0.2, bRz: 0.4, tw: -0.6, av: [1.0, -0.9], ar: [-0.45, -0.6], o: { lean: -0.36, headP: -0.2, sourcils: 0.6, bouche: 1 } }, 'out'],
@@ -96,7 +98,7 @@ export function formesDeTir(geste: Geste): Record<IrisForme, IrisActionDef> {
     const tir: K = { ax: 0.18, ay: 1.12, az: 0.34, aRz: 1.55, bx: 0.3, by: 0.3, bz: 0.3, bRz: -0.4, tw: 0.05, ...genou, o: { hipsY: 0.93, lean: -0.1, headP: -0.5, sourcils: 1, bouche: 1 } };
     const abri = (by: number, dos: number): K => ({
       ax: 0.26, ay: 0.64, az: 0.06, aG: 0, bx: 0.26, by, bz: 0.04, bG: 0, tw: 0, av: [0.35, -0.75], ar: [-0.15, -0.55],
-      o: { yaw: 0.75, lean: dos, headP: 0.22, headR: 0.18, shrug: 0.9, yeux: 1, bouche: 0 },
+      o: { yaw: 1.05, headY: -0.3, lean: dos, headP: 0.22, headR: 0.18, shrug: 0.9, yeux: 1, bouche: 0 },
     });
     return geste(m, 0.92, [0.3], [
       [0.16, { ax: 0.34, ay: 0.14, az: 0.34, aRz: -1.2, bx: 0.3, by: 0.2, bz: 0.34, av: [0.7, -1.4], ar: [-0.2, -1.0], o: { lean: 0.4, headP: 0.25, sourcils: -0.5 } }, 'out'],
