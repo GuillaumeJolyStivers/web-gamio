@@ -1,4 +1,4 @@
-// Le Vestiaire côté Noé (derrière `?noe`) : ses capacités, ses statistiques, sa garde-robe
+// Le Vestiaire côté Noé : ses capacités, ses statistiques, sa garde-robe
 // (content/cosmetics-noe.ts) et ses attitudes. L'éditeur de gestes attend le choix de
 // l'utilisateur. `wardrobe.ts` garde l'écran, l'aperçu, l'équipement et les talents.
 

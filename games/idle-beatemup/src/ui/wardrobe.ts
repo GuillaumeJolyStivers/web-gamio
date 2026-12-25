@@ -64,7 +64,7 @@ const TABS: Tab[] = ['build', 'talents', 'look', 'attitude'];
 type LookCat = Category | 'barre';
 type Section = 'combo' | 'gear' | 'abilities' | 'stats' | 'builds';
 type HeroPick = 'gaspard' | 'iris' | 'noe';
-/** Noé n'a son Vestiaire que derrière `?noe`, et une fois arrivé. */
+/** Noé n'a son Vestiaire qu'une fois arrivé. */
 const SECTIONS: [Section, string][] = [['builds', 'Mes builds'], ['combo', 'Chaîne'], ['gear', 'Équipement'], ['abilities', 'Capacités'], ['stats', 'Stats']];
 
 const LOOK_CATS: LookCat[] = ['panoplie', 'coiffe', 'tenue', 'tablier', 'arme', 'coiffure', 'barbe', 'accessoire', 'barre'];
