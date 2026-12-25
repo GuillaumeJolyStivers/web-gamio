@@ -209,3 +209,6 @@ button.ir-forme { flex-wrap: nowrap; cursor: pointer; }
 .ir-second p { margin: 0; font-size: 12.5px; line-height: 1.35; }
 .ir-second b { display: block; }
 .ir-second.off .ir-ico { filter: brightness(0) opacity(0.4); }
+
+/* La scène d'arrivée d'Iris a la parole : la carte du guide attend. */
+body:has(.ir-intro:not([hidden])) #guide { display: none !important; }

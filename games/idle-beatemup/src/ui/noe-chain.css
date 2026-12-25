@@ -141,3 +141,7 @@ body.tel :is(#shop, #wardrobe) .nc-card .grip { display: none; }
 body.tel #wardrobe .w-panel:has(> #wNoe:not([hidden])) { display: flex; flex-direction: column; }
 body.tel #wardrobe #wNoe { flex: 1 1 0; min-height: min(200px, calc(var(--d-height) - var(--d-tete) - 52px)); overflow-y: auto; background: var(--d-fond); color: var(--d-encre); }
 body.tel #wardrobe #wNoe[hidden] { display: none; }
+
+/* Les onglets prennent la largeur de leur nom : « Désosseur », le plus long, ne touche plus les bords. */
+.nc-tabs, body.tel :is(#shop, #wardrobe) .nc-tabs { grid-template-columns: repeat(5, auto); justify-content: space-between; }
+.nc-tab, body.tel :is(#shop, #wardrobe) .nc-tab { padding-inline: 3px; letter-spacing: -0.05em; }

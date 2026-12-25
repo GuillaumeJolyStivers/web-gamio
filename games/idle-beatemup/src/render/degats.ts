@@ -94,6 +94,14 @@ export class FxLisible extends Fx {
     const xx = tel && y < coin.y1 && x + w > coin.x0 - 4 ? Math.max(libre.x0 + 6, coin.x0 - w - 6) : x;
     const t = tel ? coin.annonce : null;
     const yy = t && xx < t.right && xx + w > t.left && y < t.bottom && y + h > t.top ? t.bottom + 4 : y;
-    el.style.transform = `translate(${xx}px, ${yy}px)`;
+    // Ordinateur : le ticket et les boutons de gauche passent devant la scène, la bulle glisse à leur droite.
+    let libreX = xx;
+    if (!tel) {
+      for (const n of document.querySelectorAll('#hud .ticket, #hud .left-col > *, #hud .bossbar')) {
+        const r = n.getBoundingClientRect();
+        if (r.width && libreX < r.right && libreX + w > r.left && yy < r.bottom && yy + h > r.top) libreX = r.right + 8;
+      }
+    }
+    el.style.transform = `translate(${libreX}px, ${yy}px)`;
   }
 }

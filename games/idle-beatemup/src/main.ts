@@ -1829,9 +1829,12 @@ function update(realDt: number): void {
     abilityBar.refresh();
     trackRates(realDt * speed);
     if (state === 'play' && !gallery && !debugAnim) {
-      guide.update(realDt, guideContext());
+      // Pendant l'arrivée d'Iris, les cartes du guide attendent (et ne s'usent pas).
+      if (!irisIntro?.playing) {
+        guide.update(realDt, guideContext());
+        guideCard.tick();
+      }
       checkArrival(realDt);
-      guideCard.tick();
     }
     shopTimer -= realDt;
     if (shopTimer <= 0) {

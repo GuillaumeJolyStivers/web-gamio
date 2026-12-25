@@ -406,8 +406,11 @@ body.tel .coin { flex: none; }
 /* Paysage étroit ou 320 px : choix du héros et quantité tiennent côte à côte dans l’en-tête. */
 @media (orientation: landscape) and (max-width: 720px), (max-width: 360px) {
   body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick { left: 6px; }
-  body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick button { min-width: 41px; padding: 0 3px; }
-  body.tel #shop .tp-qty button { min-width: 38px; padding: 0 2px; font-size: 12px; }
+  body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick button { min-width: 44px; padding: 0 3px; }
+  body.tel #shop .tp-qty button { min-width: 44px; padding: 0 2px; font-size: 12px; }
+  /* Avec le choix du héros, pas la place pour trois cases : une seule, qui passe de ×1 à ×10 puis Max. */
+  body.tel #shop:not(.tab-combo):not(.tab-gear):has(#heroPick:not([hidden])) .tp-qty { display: none; }
+  body.tel #shop:not(.tab-combo):not(.tab-gear):has(#heroPick:not([hidden])) .shop-mode { display: block; order: 2; flex: none; margin-left: auto; width: 48px; height: 44px; min-height: 44px; padding: 0; border: 2px solid var(--d-trait); border-radius: 8px; background: var(--d-encre); color: var(--d-fond); font-size: 13px; font-weight: 900; }
 }
 
 /* ===================== Iris : neuf lignes, deux formes ===================== */
@@ -436,3 +439,16 @@ body.tel :is(#shop, #wardrobe) .ir-slot .ir-f { position: absolute; top: 2px; ri
   body.tel :is(#shop, #wardrobe) .ir-coche { display: none; }
 }
 body.tel .ir-second p { font-size: 13px; }
+
+/* Cases étroites : un long mot se coupe à la syllabe, sans toucher les bords. */
+body.tel :is(#shop, #wardrobe) .worn .item .imeta { -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
+/* Six sauces de front : « Boucanée » tient entière. */
+@media (min-width: 360px) and (orientation: portrait) {
+  body.tel :is(#shop, #wardrobe) .ir-slots { gap: 4px 2px; }
+  body.tel :is(#shop, #wardrobe) .ir-slots > li:not(.ir-link) { flex-basis: calc((100% - 10px) / 6); }
+  body.tel :is(#shop, #wardrobe) .ir-slot { padding-inline: 0; }
+  body.tel :is(#shop, #wardrobe) .ir-slot b { letter-spacing: -0.06em; overflow-wrap: normal; }
+}
+@media (min-width: 360px) and (max-width: 374px) and (orientation: portrait) {
+  body.tel :is(#shop, #wardrobe) .ir-slot b { letter-spacing: -0.09em; }
+}
