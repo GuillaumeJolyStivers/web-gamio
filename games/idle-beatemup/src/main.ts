@@ -12,7 +12,8 @@ import { computeStats } from './game/stats';
 import { BARS, grantSauceSheets, irisUnlocked, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { duoSetup } from './game/duo';
 import { NoeAlly } from './game/noe';
-import { NOE_REGLAGES } from './game/noe';
+import { NOE_CAPS, NOE_REGLAGES, type NoeCap } from './game/noe';
+import { Trio, type TrioHero, type TrioId } from './ui/trio';
 import { noeGearMods, noePower, noeLook } from './game/noe-gear';
 import { applyNoeTalents } from './game/talents-noe-acts';
 import { NOE_PORTRAIT } from './render/noe-portrait';
@@ -37,7 +38,7 @@ import { Input, moveFocus, type Action } from './core/input';
 import { loadSave, writeSave } from './core/save';
 import { Guide, STEP_IDS, type GuideContext } from './game/guide';
 import { GuideCard } from './ui/guide';
-import { BossBar, HealthBar } from './ui/healthbar';
+import { BossBar, GASPARD_PORTRAIT, HealthBar } from './ui/healthbar';
 import { PauseMenu } from './ui/pause';
 import { RECIPES, SLOT_COSTS } from './game/moves';
 import { canAfford } from './game/collection';
@@ -1213,6 +1214,92 @@ window.addEventListener('keydown', (e) => {
   useIrisAbility(id);
 });
 
+// --- Combat à trois (ui/trio.ts) : un héros à la fois, dès que Noé est là -------
+const svgDe = (sel: string): string => document.querySelector(`${sel} svg`)?.outerHTML ?? '';
+const trait = (d: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+const GASPARD_CAPS: Record<AbilityId, [string, string]> = { feu: ['Feu', 'F'], cafe: ['Café', 'G'], flambe: ['Flambé', 'H'], service: ['Service', 'J'] };
+const IRIS_CAPS: Record<IrisAbilityId, string> = { doubleDose: 'Double', nappage: 'Nappage', chaine: 'Chaîne', bouillon: 'Bouillon', paravent: 'Mousse' };
+/** Noé : nom sur le bouton, touche (main gauche, libres), icône. */
+const NOE_BOUTONS: Record<NoeCap, [string, string, string]> = {
+  derriere: ['Derrière !', 'A', 'M4 19C5 7 16 4 19 14M19 14l-5-2M19 14l2-5'],
+  coupeFile: ['Coupe-file', 'Z', 'M2 12h19M16 7l5 5-5 5M6 4v16M11 6v12'],
+  chaud: ['Chaud devant', 'Q', 'M4 20L18 6M14 4l6 6M4 8c2-1 2-3 4-4M15 20c1-2 3-2 4-4'],
+  plats: ['Entre 2 plats', 'S', 'M12 3l5 5-5 5-5-5zM5 14l4 4-4 4M19 14l-4 4 4 4'],
+  ultime: ['Le harnais', 'D', 'M4 4l16 16M20 4L4 20M12 2v20M2 12h20'],
+};
+const irisKey = (id: IrisAbilityId): string => Object.keys(IRIS_KEYS).find((k) => IRIS_KEYS[k] === id)!.toUpperCase();
+function trioHeroes(): TrioHero[] {
+  if (!noe) return [];
+  const her = enc.duo.brain;
+  const hers = enc.duo.abilities;
+  const lui = noe;
+  return [
+    {
+      id: 'gaspard', bar: { name: 'Gaspard', portrait: GASPARD_PORTRAIT }, skin: params.get('barre') ?? save.heroes.gaspard.bar, hp: enc.heroHp, maxHp: enc.stats.maxHp,
+      caps: ABILITIES.map((d) => ({
+        id: d.id, name: GASPARD_CAPS[d.id][0], key: GASPARD_CAPS[d.id][1], icon: svgDe(`#abilities [data-ability="${d.id}"]`),
+        locked: !abilities.unlocked(d), lockLabel: d.lockLabel, cd: abilities.cooldownLeft(d.id), cdMax: d.cooldown,
+        on: d.duration ? abilities.activeLeft(d.id) / d.duration : 0, ult: d.id === 'service',
+      })),
+    },
+    {
+      id: 'iris', bar: IRIS_BAR_HERO, skin: save.heroes.iris.bar, hp: her.isDown ? 0 : her.hp, maxHp: her.stats.maxHp,
+      caps: IRIS_ABILITIES.map((d) => ({
+        id: d.id, name: IRIS_CAPS[d.id], key: irisKey(d.id), icon: svgDe(`#irisAbilities [data-iris="${d.id}"]`),
+        locked: !hers.unlocked(d), lockLabel: stageLabel(d.unlockStage), cd: hers.cd[d.id], cdMax: d.cooldown,
+        on: d.duration ? hers.left[d.id] / d.duration : 0, ult: d.id === 'chaine',
+      })),
+    },
+    {
+      id: 'noe', bar: { name: 'Noé', portrait: NOE_PORTRAIT }, skin: save.heroes.noe.bar, hp: Math.max(0, lui.hp), maxHp: lui.maxHp,
+      appuis: { n: lui.appuis.n, max: lui.appuis.max },
+      caps: (Object.keys(NOE_CAPS) as NoeCap[]).map((c) => ({
+        id: c, name: NOE_BOUTONS[c][0], key: NOE_BOUTONS[c][1], icon: trait(NOE_BOUTONS[c][2]),
+        locked: !lui.abilities.unlocked(c), lockLabel: `${NOE_CAPS[c].gestes} gestes`, cd: lui.abilities.left(c), cdMax: NOE_CAPS[c].cd * lui.mods.capCd,
+        on: 0, ult: c === 'ultime',
+      })),
+    },
+  ];
+}
+function useNoeAbility(c: NoeCap): void {
+  if (!enCombat() || gallery || !noe || !trio.actif) return;
+  if (noe.abilities.use(c)) fx.combo(`${NOE_CAPS[c].name.replace(/ !$/, '')} !`);
+  else audio.blip(0.5);
+}
+function useTrio(hero: TrioId, cap: string): void {
+  if (hero === 'gaspard') useAbility(cap as AbilityId);
+  else if (hero === 'iris') useIrisAbility(cap as IrisAbilityId);
+  else useNoeAbility(cap as NoeCap);
+}
+const trio = new Trio(ui.hud, {
+  heroes: trioHeroes,
+  use: useTrio,
+  auto: () => abilities.auto,
+  toggleAuto: () => {
+    abilities.toggleAuto();
+    enc.team.setAuto(abilities.auto);
+    abilityBar.refresh();
+  },
+  blip: () => audio.blip(),
+});
+function updateTrio(dt: number): void {
+  const on = noeHere() && irisUnlocked(save) && enc.duo.active;
+  trio.activer(on, guide.unlocked('capacites'));
+  // Avec une barre à l'écran, « Auto » coupé laisse la main au joueur.
+  if (noe) noe.abilities.manual = on && guide.unlocked('capacites');
+  trio.update(dt);
+}
+// Noé : A Z Q S D (libres) ; X passe au héros suivant, R à celui dont l'ultime est prêt.
+window.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (!trio.actif || state !== 'play' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || t instanceof HTMLSelectElement || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
+  const k = e.key.toUpperCase();
+  const cap = (Object.keys(NOE_BOUTONS) as NoeCap[]).find((c) => NOE_BOUTONS[c][1] === k);
+  if (cap) useNoeAbility(cap);
+  else if (k === 'X') trio.suivant();
+  else if (k === 'R') trio.allerUltime();
+});
+
 /** Barre de vie, capacités et pastilles : tout ce qu'Iris ajoute au HUD. */
 function updateIrisHud(dt: number): void {
   const open = irisUnlocked(save) && enc.duo.active;
@@ -1328,6 +1415,8 @@ function cadrage(dt: number): void {
     droite: Math.min(6.2, Math.max(3.4, b.x - enc.heroX + b.def.radius * (b.def.scale ?? 1) * 2.1 + 0.3)),
     sommet: Math.min(6.2, Math.max(2.8, b.view.centerY() * 2.9)),
   };
+  // À trois : la ligne arrière entre dans le cadre quand Noé s'y trouve, sans trop reculer.
+  stage.large = trio.actif && noe ? Math.min(5, Math.max(3.5, noe.position.x - enc.heroX + 0.7)) : null;
   if ((cadreT -= dt) <= 0) {
     cadreT = 0.25;
     const places = mesurer();
@@ -1538,6 +1627,11 @@ input.on((a: Action) => {
     return;
   }
   if (a === 'ability1' || a === 'ability2' || a === 'ability3' || a === 'ability4') {
+    // À trois, à la manette : les gâchettes et R3 agissent sur le héros montré.
+    if (input.manette && trio.actif) {
+      trio.manette(Number(a.slice(-1)) - 1);
+      return;
+    }
     useAbility(ABILITIES[Number(a.slice(-1)) - 1].id);
     return;
   }
@@ -1662,6 +1756,7 @@ function update(realDt: number): void {
   if (playing) {
     updateHud(realDt);
     updateIrisHud(realDt);
+    updateTrio(realDt);
     abilityBar.refresh();
     trackRates(realDt * speed);
     if (state === 'play' && !gallery && !debugAnim) {

@@ -6,7 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Fx, type NumKind } from '../ui/fx';
-import { estTel, libre } from '../ui/tel';
+import { coin, estTel, libre } from '../ui/tel';
 
 interface Affiche {
   el: HTMLElement;
@@ -90,6 +90,8 @@ export class FxLisible extends Fx {
     const tel = estTel();
     const x = Math.max(tel ? libre.x0 + 6 : 12, Math.min((tel ? libre.x1 : this.toile.clientWidth) - w - (tel ? 6 : 12), s.x - w * 0.3));
     const y = Math.max(tel ? libre.y0 + 4 : 8, haut - h - 10);
-    el.style.transform = `translate(${x}px, ${y}px)`;
+    // Jamais sur le bouton du coin : la bulle glisse à sa gauche.
+    const xx = tel && y < coin.y1 && x + w > coin.x0 - 4 ? Math.max(libre.x0 + 6, coin.x0 - w - 6) : x;
+    el.style.transform = `translate(${xx}px, ${y}px)`;
   }
 }

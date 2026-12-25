@@ -54,6 +54,12 @@ const TARGETS_TEL: Partial<Record<StepId, string>> = {
   tournee: '#pauseBtn',
 };
 
+/** À trois, barres et capacités sont dans un seul bloc (ui/trio.ts). */
+function cible(id: StepId): string {
+  const s = (estTel() && TARGETS_TEL[id]) || TARGETS[id];
+  return document.body.classList.contains('a-trois') && ['.heropanel', '#abilities', '#irisAbilities'].includes(s) ? '#trio' : s;
+}
+
 export class GuideCard {
   private title: HTMLElement;
   private line: HTMLElement;
@@ -108,7 +114,7 @@ export class GuideCard {
     this.root.style.animation = 'none';
     void this.root.offsetWidth;
     this.root.style.animation = '';
-    this.target = document.querySelector<HTMLElement>((estTel() && TARGETS_TEL[step.id]) || TARGETS[step.id]);
+    this.target = document.querySelector<HTMLElement>(cible(step.id));
     this.target?.classList.add('guide-hl');
     this.place(true);
   }

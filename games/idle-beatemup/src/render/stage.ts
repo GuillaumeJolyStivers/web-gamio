@@ -372,6 +372,9 @@ export class Stage {
   places: { x0: number; y0: number; x1: number; y1: number }[] | null = null;
   /** La place retenue (null : cadrage habituel). */
   place: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  /** À trois, sur téléphone : bord droit à montrer (la ligne arrière), sinon null. */
+  large: number | null = null;
+
   /** Un caïd est là (bord droit par rapport au héros, sommet) : la vue s'ouvre pour le montrer en entier. */
   boss: { droite: number; sommet: number } | null = null;
   /** Recul de la caméra (lissé sur téléphone). */
@@ -390,8 +393,8 @@ export class Stage {
     const t = Math.tan(this.camera.fov / 2);
     const aspect = this.scene.getEngine().getAspectRatio(this.camera);
     // L'action, en unités du monde autour du héros : gauche, droite, sol, sommet.
-    const g = this.duo ? -2.8 : -1.2;
-    const d = this.boss?.droite ?? 3.2;
+    const g = this.duo ? (this.large === null ? -2.8 : -2.5) : -1.2;
+    const d = Math.max(this.boss?.droite ?? 3.2, this.large ?? 0);
     const bas = -0.35;
     const sommet = this.boss?.sommet ?? 2.6;
     let dist = Infinity;

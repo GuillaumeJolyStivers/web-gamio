@@ -4,7 +4,7 @@
 
 const KEEP = [
   '.back', '.corner button', '.left-col > .ticket', '.left-col > button', '.purse', '.shop', '.bossbar',
-  '.abilities button', '.heropanel .hpbar',
+  '.abilities button', '.heropanel .hpbar', '.trio',
 ];
 
 interface Box { x: number; y: number; w: number; h: number }

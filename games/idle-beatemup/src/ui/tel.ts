@@ -155,6 +155,9 @@ export class Coque {
 /** Rectangle en pixels CSS. */
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
 
+/** Coin haut droit occupé (bouton posé sur le combat) : rien à partir de `x0`, jusqu'à `y1`. */
+export const coin = { x0: Infinity, y1: 0 };
+
 /** Rectangle retenu par la caméra : les chiffres et les bulles y restent. */
 export const libre: Rect = { x0: 0, y0: 0, x1: window.innerWidth, y1: window.innerHeight };
 
@@ -186,12 +189,16 @@ export function mesurer(): Rect[] | null {
   const bas = portrait ? (tiroir?.top ?? nav?.top ?? H) : H;
   let blocHaut = bas;
   let blocDroite = 0;
-  for (const s of ['#hud .heropanel', '#abilities', '#irisAbilities']) {
+  for (const s of ['#hud .heropanel', '#abilities', '#irisAbilities', '#trio']) {
     const r = boite(s);
     if (!r) continue;
     blocHaut = Math.min(blocHaut, r.top - 6);
     blocDroite = Math.max(blocDroite, r.right + 8);
   }
+  // À trois, « Avancer » est en haut à droite : les bulles l'évitent.
+  const avance = c.contains('a-trois') ? boite('#hud #advanceBtn') : null;
+  coin.x0 = avance?.left ?? Infinity;
+  coin.y1 = avance?.bottom ?? 0;
   document.body.style.setProperty('--bloc-haut', `${Math.round(H - blocHaut)}px`);
   const places: Rect[] = [{ x0: 0, y0: haut, x1: droite, y1: Math.max(haut + 60, Math.min(blocHaut, caidBas ?? H)) }];
   if (!portrait && blocDroite && droite - blocDroite > 200) places.push({ x0: blocDroite, y0: haut, x1: droite, y1: caidBas ?? bas });

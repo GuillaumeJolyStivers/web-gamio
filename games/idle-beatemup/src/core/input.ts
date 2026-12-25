@@ -37,6 +37,8 @@ const PAD_BUTTONS: Record<number, Action> = {
 export class Input {
   private listeners: Listener[] = [];
   private prevPad = new Map<number, boolean>();
+  /** L'action en cours vient d'une manette (et non du clavier). */
+  manette = false;
   private axisHeld: Action | null = null;
   private axisRepeat = 0;
   /** Stick droit (-1 à 1), relevé par `pollGamepads` : il fait tourner l'aperçu du Vestiaire. */
@@ -105,7 +107,11 @@ export class Input {
         const i = Number(idx);
         const pressed = !!pad.buttons[i]?.pressed;
         const key = pad.index * 100 + i;
-        if (pressed && !this.prevPad.get(key)) this.emit(action);
+        if (pressed && !this.prevPad.get(key)) {
+          this.manette = true;
+          this.emit(action);
+          this.manette = false;
+        }
         this.prevPad.set(key, pressed);
       }
       const dead = (v: number) => (Math.abs(v) > 0.25 ? v : 0);
