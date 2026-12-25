@@ -214,6 +214,8 @@ export class NoeAlly implements Ally {
   readonly id = 'noe';
   readonly blocking = 0;
   farm = false;
+  /** Écran étroit : il ne va pas plus loin que Gaspard + `porteeMax` (réglé par main.ts). */
+  porteeMax = Infinity;
   hp = 1;
   maxHp = 1;
   readonly pare: ParePool;
@@ -548,6 +550,7 @@ export class NoeAlly implements Ally {
     else if (playing && !ko) this.live(dt);
     else v.combat = 0;
     if (this.move) this.fly();
+    this.x = Math.min(this.x, h.x + this.porteeMax);
     v.root.position.set(this.x, 0, this.z);
     v.update(dt);
     if (this.fx) this.fx.update(dt);
@@ -617,13 +620,16 @@ export class NoeAlly implements Ally {
       else this.walkTo(home, dt);
       return;
     }
+    // Au bord du cadre, il attend que les suivants s'approchent.
+    const near = this.porteeMax === Infinity ? foes : foes.filter((f) => f.x - h.x <= this.porteeMax + 1);
+    if (!near.length) return this.walkTo(new Vector3(h.x + this.porteeMax, 0, home.z), dt);
     let t: TeamFoe | undefined;
     if (this.rest > 0) {
       // Il souffle près de Gaspard, mais ne laisse rien l'approcher.
       t = foes.find((f) => Math.hypot(f.x - this.x, f.z - this.z) < f.def.radius + 1.3);
       if (!t) return this.walkTo(home, dt);
     } else {
-      t = foes.find((f) => f.id === this.target) ?? this.choose(foes);
+      t = near.find((f) => f.id === this.target) ?? this.choose(near);
     }
     if (t.id !== this.target) this.aim(t);
     const to = this.spot(t);
@@ -674,7 +680,7 @@ export class NoeAlly implements Ally {
   private spot(t: TeamFoe): Vector3 {
     const r = t.def.radius * (t.def.scale ?? 1);
     const z = t.z - (t.def.role === 'caid' ? 0.9 : 0.3);
-    return new Vector3(t.x + r + 0.45, 0, Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.3, z)));
+    return new Vector3(Math.min(t.x + r + 0.45, this.world.hero().x + this.porteeMax), 0, Math.max(FLOOR_Z_MIN + 0.3, Math.min(FLOOR_Z_MAX - 0.3, z)));
   }
 
   /** Le modèle regarde `dir` (±1), quel que soit le sens où les sauts l'ont laissé. */
@@ -1028,7 +1034,7 @@ export class NoeAlly implements Ally {
     const v = this.view;
     if (!v || this.down > 0 || !this.standing || this.move) return false;
     const h = this.world.hero();
-    const foes = this.world.foes().filter((f) => f.burrow === 'none' && f.x - h.x < 13 && f.x - h.x > -1.6);
+    const foes = this.world.foes().filter((f) => f.burrow === 'none' && f.x - h.x < 13 && f.x - h.x > -1.6 && f.x - h.x <= this.porteeMax + 1);
     const done = () => {
       this.tk.fire('ability');
       return (this.stats.caps[c] = (this.stats.caps[c] ?? 0) + 1) > 0;
