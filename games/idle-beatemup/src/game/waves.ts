@@ -211,9 +211,9 @@ const SABRE_RAMP: Ramp = [[14, 1.2], [16, 1.55], [18, 2.6], [20, 2.8], [22, 2.5]
  * Bistrot V2 et au-delà : il n'offre aucune fiche au sabre, sa rampe reste donc bien plus
  * douce que celle de l'izakaya (DESIGN.md, « Versions des restaurants »).
  */
-const BISTROT_RAMP: Ramp = [[13, 1.1], [14, 1.375], [18, 1.5], [22, 1.56], [26, 1.375], [27, 3.5]];
+const BISTROT_RAMP: Ramp = [[13, 1.1], [14, 1.27], [18, 1.38], [22, 1.44], [26, 1.27], [27, 3.2]];
 /** La Cambuse (niveaux 27 à 39, puis V2…) : rampe propre, calée par simulation à deux héros. */
-const CAMBUSE_RAMP: Ramp = [[27, 1.6], [30, 1.54], [33, 1.49], [36, 1.32], [38, 1.27], [39, 1.27]];
+const CAMBUSE_RAMP: Ramp = [[27, 1.72], [30, 1.66], [33, 1.6], [36, 1.43], [38, 1.37], [39, 1.37]];
 const SABRE_DMG_SHARE = 0.12;
 
 type Ramp = [level: number, mul: number][];
