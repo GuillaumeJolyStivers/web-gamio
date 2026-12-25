@@ -241,6 +241,7 @@ export class NoeAlly implements Ally {
   private atkFloor = 1;
   /** Ce que l'équipement et les talents multiplient son attaque calée. */
   private gain = 1;
+  private readonly depths = new Map<string, number>();
   /** Moyenne glissante de ce que ses acquis multiplient. */
   private invest = 1;
   /** Ses PV sans équipement ni talent. */
@@ -874,6 +875,32 @@ export class NoeAlly implements Ally {
     this.world.fx.number(at, fmt(n), 'crit', '#bfe4ff');
   }
 
+  /**
+   * Où ses effets « sur la cible » se posent : à la surface du gabarit, du côté de la salle
+   * et de Noé. Au centre, un gros ennemi les avalerait.
+   */
+  private showOn(f: TeamFoe): void {
+    if (!this.fx) return;
+    const d = this.depth(f);
+    // Avancé vers la salle, le point descend à l'image : on le remonte d'autant.
+    this.fx.cible = new Vector3(f.x + Math.sign(this.x - f.x) * f.def.radius * 0.3, f.view.centerY() + (d - f.def.radius * (f.def.scale ?? 1)) * 0.35, f.z - d);
+  }
+
+  /**
+   * Profondeur d'un modèle vers la salle : les gros (chaudron, coque) débordent largement de
+   * leur gabarit. Mesurée une fois par espèce, au premier coup.
+   */
+  private depth(f: TeamFoe): number {
+    let d = this.depths.get(f.def.id);
+    if (d === undefined) {
+      const r = f.def.radius * (f.def.scale ?? 1);
+      const min = f.view.root?.getHierarchyBoundingVectors?.(true, (m) => m.isVisible).min;
+      d = Math.max(r, Math.min(3, min ? f.z - min.z : r)) + 0.15;
+      this.depths.set(f.def.id, d);
+    }
+    return d;
+  }
+
   /** Un impact : à qui, combien, et les effets du geste. `i` : son rang (undefined : saut, riposte). */
   private strike(run: Run | null, dmg: number, i?: number, primaryCrans = 0): void {
     if (!run) return;
@@ -893,7 +920,7 @@ export class NoeAlly implements Ally {
     const share = ids.length > 1 && !spread ? Math.min(0.6, 1.4 / (ids.length - 1)) : 0;
     const list = spread ? [ids[(i ?? 0) % ids.length]] : ids;
     const center = foes.find((f) => f.id === list[0]);
-    if (center && this.fx) this.fx.cible = new Vector3(center.x, center.view.centerY(), center.z);
+    if (center) this.showOn(center);
     list.forEach((id, k) => {
       const f = foes.find((x) => x.id === id);
       if (f) this.hit(run, f, dmg * (k && !spread ? share : 1), k === 0 || spread, first, last, i);
@@ -1022,7 +1049,8 @@ export class NoeAlly implements Ally {
       if (x.stun) this.world.stun(id, x.stun * caid);
       if (x.blind) this.world.blind(id, x.blind);
       if (x.finisher) this.pare.add(id, x.finisher.then);
-      if (x.rip && f.shell) this.world.breakShell(id, crans >= x.rip.need ? 99 : x.rip.else);
+      // Dépouiller : assez paré, toute la carapace saute ; sinon, des crans.
+      if (x.rip && crans >= x.rip.need) this.world.breakShell(id, 99);
       else if (x.rip) this.pare.add(id, x.rip.else);
     }
     // Perroquet : dix coups le font fuir. Cupide : après huit coups, la poche se découd.
@@ -1120,7 +1148,7 @@ export class NoeAlly implements Ally {
         const alive = run.ids.filter((id) => this.world.foes().some((f) => f.id === id && f.burrow === 'none'));
         if (!alive.length) return;
         const f = this.world.foes().find((x) => x.id === alive[i % alive.length])!;
-        if (this.fx) this.fx.cible = new Vector3(f.x, f.view.centerY(), f.z);
+        this.showOn(f);
         this.hit(run, f, NOE_REGLAGES.ultime, true, i < alive.length, false, undefined);
         if (i >= 40 - alive.length) this.pare.add(f.id, PARE.max);
       },
