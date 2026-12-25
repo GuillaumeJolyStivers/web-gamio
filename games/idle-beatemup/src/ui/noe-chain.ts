@@ -446,8 +446,7 @@ export class NoePanel {
       else {
         this.undo = { from: chain, to: r.chain.join() };
         this.set(r.chain);
-        const short = r.chain.length < Math.min(s.heroes.noe.slots, s.heroes.noe.gestes.length) ? ` Volontairement ${r.chain.length} gestes : les plus forts reviennent plus souvent.` : '';
-        this.note = `Chaîne « ${name} » : ${r.links} raccord${r.links > 1 ? 's' : ''} sur ${r.chain.length}, environ +${Math.max(1, Math.round(r.gain * 100))} % de dégâts.${short}`;
+        this.note = `Chaîne « ${name} » : ${r.links} raccord${r.links > 1 ? 's' : ''} sur ${r.chain.length}, environ +${Math.max(1, Math.round(r.gain * 100))} % de dégâts.`;
       }
     } else if (d.undo !== undefined) {
       if (this.undo) this.set(this.undo.from);

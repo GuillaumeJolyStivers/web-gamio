@@ -7,7 +7,7 @@
 import { NOE_ACTIONS } from '../render/noe';
 import { GESTE_NOE, type GesteDef } from './gestes';
 import { masteryOf } from './mastery';
-import { NOE, PARE } from './noe-contrat';
+import { NOE, PARE, noeVarietyMul } from './noe-contrat';
 
 export type NoeSituation = 'caid' | 'melee' | 'arriere';
 export const SITUATIONS: [NoeSituation, string][] = [['caid', 'Caïd'], ['melee', 'Mêlée'], ['arriere', 'Ligne arrière']];
@@ -76,7 +76,8 @@ export function scoreNoeChain(chain: readonly string[], mastery: Record<string, 
   }
   // Le Paré : plafonné, et plus long à monter qu'à profiter sur un ennemi qui tombe vite.
   const stacks = Math.min(PARE.max, (pare / time) * (mode === 'caid' ? 3 : mode === 'melee' ? 1.2 : 1.5));
-  return (dmg / time) * (1 + stacks * (mode === 'caid' ? PARE.ownBoss + PARE.boss : PARE.own));
+  // La variété : chaque geste de plus dans la boucle renforce tous les autres.
+  return (dmg / time) * (1 + stacks * (mode === 'caid' ? PARE.ownBoss + PARE.boss : PARE.own)) * noeVarietyMul(gs.length);
 }
 
 /** Raccords par boucle. */
