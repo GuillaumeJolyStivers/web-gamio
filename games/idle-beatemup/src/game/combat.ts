@@ -603,7 +603,7 @@ export class Combat {
       born.push(e);
     });
     this.cambuse.onSpawn(born, this.wave);
-    if (this.wave === 1) this.blague('arrivee');
+    if (this.wave === 1 && this.family.region === 2) this.blague('arrivee');
     this.tk.fire('wave');
     this.team.talentEvent('wave');
     if (boss) {
