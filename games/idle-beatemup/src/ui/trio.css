@@ -143,3 +143,6 @@ body.tel .trio .tr-cap { padding: 1px; }
 body.tel .trio .tr-name { letter-spacing: -0.06em; }
 body.tel .trio .tr-row { gap: 3px; }
 body.tel-l.tiroir .trio .tr-name { font-size: 11px; }
+/* En recharge, le décompte prend la place de l'icône : le nom reste lisible dessous. */
+.trio .tr-cap.attente .tr-face svg { visibility: hidden; }
+.trio .tr-cap.attente .tr-time { place-items: start center; align-content: start; padding-top: 4px; font-size: 16px; line-height: 1; }

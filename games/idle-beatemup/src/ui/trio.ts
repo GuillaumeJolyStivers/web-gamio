@@ -148,10 +148,10 @@ export class Trio {
     }
   }
 
-  /** Manette : les gâchettes et R3 agissent sur le héros montré (R3, le dernier : son ultime). */
+  /** Manette, sur le héros montré : LT, X, RT (0 à 2), R3 son ultime (3), stick droit la 4e (4). */
   manette(i: number): void {
     const h = this.heroes.find((x) => x.id === this.choisi);
-    const c = i === 3 ? h?.caps.find((x) => x.ult) : h?.caps.filter((x) => !x.ult)[i];
+    const c = i === 3 ? h?.caps.find((x) => x.ult) : h?.caps.filter((x) => !x.ult)[i === 4 ? 3 : i];
     if (h && c) this.hooks.use(h.id, c.id);
   }
 
@@ -218,6 +218,7 @@ export class Trio {
         b.el.style.setProperty('--on', `${active}%`);
         b.el.classList.toggle('locked', cap.locked);
         b.el.classList.toggle('ready', pret(cap));
+        b.el.classList.toggle('attente', cd > 0);
         b.el.setAttribute('aria-disabled', String(!pret(cap)));
         b.el.setAttribute('aria-label', cap.locked ? `${cap.name} : verrouillée (${label})` : cd > 0 ? `${cap.name} : recharge ${label} s` : cap.name);
         b.time.textContent = label;

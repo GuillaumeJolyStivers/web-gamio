@@ -51,7 +51,7 @@ import { ABILITIES, Abilities, type AbilityId } from './game/abilities';
 import { AbilityBar } from './ui/abilities';
 import { REGIONS, regionOf, stageLabel, WAVES_PER_STAGE, type Family } from './game/waves';
 import { FxLisible } from './render/degats';
-import { Coque, Raccourcis, estTel, libre, mesurer, suivreFormat, type Ecran } from './ui/tel';
+import { Coque, Raccourcis, estTel, libre, mesurer, mesurerBureau, suivreFormat, type Ecran } from './ui/tel';
 import './ui/tel.css';
 import './ui/tel-panneaux.css';
 import './ui/tel-ecrans.css';
@@ -1451,6 +1451,15 @@ function heros(lui: NoeAlly): { x: number; z: number; r: number }[] {
   return out;
 }
 
+/** Ce que la place libre permet d'aller loin devant Gaspard (m), sans trop reculer la caméra. */
+function porteeBureau(): number {
+  const p = stage.bureau?.[0];
+  if (!p) return Infinity;
+  const demi = Math.tan(stage.camera.fov / 2) * (window.innerWidth / window.innerHeight);
+  const visible = 2 * demi * Math.max(10.5, 6.5 / demi) * ((p.x1 - p.x0) / window.innerWidth);
+  return Math.max(5, visible * 1.2 - 4);
+}
+
 function cadrage(dt: number): void {
   const b = enc.boss;
   stage.boss = b && {
@@ -1459,11 +1468,15 @@ function cadrage(dt: number): void {
   };
   // À trois : le cadre garde les héros entiers, y compris là où Noé va se poser.
   stage.equipe = trio.actif && noe ? heros(noe) : null;
+  // Ordinateur : le caïd entre aussi dans le cadre (le téléphone a sa propre marge pour lui).
+  if (stage.equipe && b && !estTel()) stage.equipe.push({ x: b.x, z: b.z, r: b.def.radius * (b.def.scale ?? 1) * 1.3, h: Math.min(6, b.view.centerY() * 2.1) });
   // Écran étroit : sa ligne arrière reste assez près pour tenir dans le cadre avec les deux autres.
-  if (noe) noe.porteeMax = trio.actif && estTel() && window.innerWidth < window.innerHeight ? 5 : Infinity;
+  // Ordinateur : sa portée suit la largeur libre à gauche du panneau.
+  if (noe) noe.porteeMax = !trio.actif ? Infinity : estTel() ? (window.innerWidth < window.innerHeight ? 5 : Infinity) : porteeBureau();
   if ((cadreT -= dt) <= 0) {
     cadreT = 0.25;
     const places = mesurer();
+    stage.bureau = state === 'play' || state === 'pause' ? mesurerBureau() : null;
     if (places || !estTel()) stage.places = places;
     if (state === 'title' || state === 'offline' || state === 'scene') stage.places = null;
   }
@@ -1668,6 +1681,11 @@ input.on((a: Action) => {
       if (el instanceof HTMLElement && root.contains(el)) el.click();
       else moveFocus(root, 1);
     }
+    return;
+  }
+  // Manette, stick droit vers le haut : la 4e capacité du héros montré (Iris, Noé).
+  if (a === 'ability5') {
+    if (state === 'play' && trio.actif) trio.manette(4);
     return;
   }
   if (a === 'ability1' || a === 'ability2' || a === 'ability3' || a === 'ability4') {

@@ -5,6 +5,8 @@ export type Action =
   | 'pause' | 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tabPrev' | 'tabNext' | 'advance' | 'mute'
   /** Capacités, dans l'ordre de la barre ; `autoAbility` : lancement automatique. */
   | 'ability1' | 'ability2' | 'ability3' | 'ability4' | 'autoAbility'
+  /** Manette seulement : la 4e capacité à trois (stick droit vers le haut). */
+  | 'ability5'
   /** Vitesse ×1 / ×2. */
   | 'speed';
 
@@ -37,6 +39,7 @@ const PAD_BUTTONS: Record<number, Action> = {
 export class Input {
   private listeners: Listener[] = [];
   private prevPad = new Map<number, boolean>();
+  private hautDroit = false;
   /** L'action en cours vient d'une manette (et non du clavier). */
   manette = false;
   private axisHeld: Action | null = null;
@@ -117,6 +120,14 @@ export class Input {
       const dead = (v: number) => (Math.abs(v) > 0.25 ? v : 0);
       this.stick.x += dead(pad.axes[2] ?? 0);
       this.stick.y += dead(pad.axes[3] ?? 0);
+      // Impulsion du stick droit vers le haut : une seule fois par poussée.
+      const haut = (pad.axes[3] ?? 0) < -0.75;
+      if (haut && !this.hautDroit) {
+        this.manette = true;
+        this.emit('ability5');
+        this.manette = false;
+      }
+      this.hautDroit = haut || (this.hautDroit && (pad.axes[3] ?? 0) < -0.3);
       const x = pad.axes[0] ?? 0;
       const y = pad.axes[1] ?? 0;
       if (y < -0.6) axis = 'up';

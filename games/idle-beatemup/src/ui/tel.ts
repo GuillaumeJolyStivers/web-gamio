@@ -206,6 +206,25 @@ export function mesurer(): Rect[] | null {
   return places;
 }
 
+/**
+ * Ordinateur, à trois : ce que laissent le panneau de droite, le bloc et le haut de l'écran
+ * (au-dessus du bloc, ou à sa droite). `null` : rien à réserver.
+ */
+export function mesurerBureau(): Rect[] | null {
+  const c = document.body.classList;
+  if (c.contains('tel') || !c.contains('a-trois')) return null;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  let haut = 0;
+  for (const s of ['#hud .bossbar', '#hud .ticket']) haut = Math.max(haut, boite(s)?.bottom ?? 0);
+  const droite = boite('#shop')?.left ?? W;
+  const bloc = boite('#trio');
+  if (!bloc) return [{ x0: 0, y0: haut, x1: droite, y1: H }];
+  const places: Rect[] = [{ x0: 0, y0: haut, x1: droite, y1: bloc.top - 4 }];
+  if (droite - bloc.right > 300) places.push({ x0: bloc.right + 4, y0: haut, x1: droite, y1: H });
+  return places;
+}
+
 // --- Raccourcis : achat éclair et objet à équiper -------------------------------
 
 export class Raccourcis {
