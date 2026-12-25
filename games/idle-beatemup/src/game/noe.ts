@@ -18,7 +18,7 @@ import type { Role } from '../content/types';
 import type { Ally, AllyWorld, HitInfo, TeamFoe } from './team';
 import type { HeroStats } from './combat';
 import type { NoeProfile } from './profile';
-import { APPUIS, NOE, PARE, type Appuis } from './noe-contrat';
+import { APPUIS, NOE, PARE, type Appuis, type Consigne } from './noe-contrat';
 import { ParePool } from './pare';
 import { noeMods, type NoeMods } from './noe-mods';
 import { TalentRuntime, type Cond, type Stat, type WorldAct } from './talent-effects';
@@ -92,7 +92,7 @@ export const NOE_CAPS: Record<NoeCap, { name: string; cd: number; gestes: number
   ultime: { name: 'Tout le harnais !', cd: 60, gestes: 10 },
 };
 
-export type Consigne = 'tireurs' | 'soutiens' | 'caid' | 'gaspard';
+export type { Consigne };
 
 export interface NoeHost {
   /** Sa fiche dans la sauvegarde (relue à chaque geste). */
@@ -219,7 +219,10 @@ export class NoeAlly implements Ally {
   readonly pare: ParePool;
   readonly appuis = new NoeAppuis();
   readonly abilities = new NoeAbilities(this);
-  consigne: Consigne = 'tireurs';
+  /** La consigne du joueur, relue à chaque choix de cible. */
+  get consigne(): Consigne {
+    return this.host.profile().consigne;
+  }
   cadence = 0;
   /** Compteurs lus par les essais. */
   readonly stats = {

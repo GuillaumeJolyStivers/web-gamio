@@ -95,4 +95,8 @@ export interface Appuis {
   update(dt: number, links: number): void;
   reset(): void;
 }
+/** Qui il va chercher d'abord : réglage du joueur (éditeur de gestes). */
+export const CONSIGNES = ['tireurs', 'soutiens', 'caid', 'gaspard'] as const;
+export type Consigne = (typeof CONSIGNES)[number];
+
 export const APPUIS = { max: 3, ceil: 4, recharge: 6, floor: 3, linkSlow: 0.25, riposte: { hits: 4, pare: 2, cd: 3 }, downS: 10, revive: 0.5, reviveAppuis: 2 } as const;

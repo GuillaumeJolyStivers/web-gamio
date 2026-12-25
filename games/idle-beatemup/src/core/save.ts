@@ -4,7 +4,8 @@
 
 import { MAX_VERSION, STEPS, entryStage, fromLinear, openVersion, placeOf, stageAt, type Cleared } from '../game/versions';
 import { REGIONS, isRegionFree } from '../game/waves';
-import { NOE } from '../game/noe-contrat';
+import { CONSIGNES, NOE } from '../game/noe-contrat';
+import { GESTE_NOE } from '../game/gestes';
 import { IRIS_UPGRADES, NOE_UPGRADES, UPGRADES, emptyLevels, type Levels } from '../game/economy';
 import { ALL_MOVES, DEFAULT_CHAIN, MAX_SLOTS, STARTING_MOVES, type AttackMove } from '../game/moves';
 import { FAMILY_SHEET, KILL_SHEETS, cleanMoves, ensureStarting, uniqueChain } from '../game/collection';
@@ -19,7 +20,7 @@ import {
 } from '../content/cosmetics';
 import {
   BARS, BUILD_NAME_MAX, BUILD_SLOTS, caidsBeaten, defaultIrisProfile, defaultNoeProfile, defaultProfile, grantSauceSheets, progressOf, rememberLooks, snapshot,
-  type Build, type HeroProfile, type IrisBuild, type IrisProfile, type NoeProfile, type Profiles,
+  type Build, type HeroProfile, type IrisBuild, type IrisProfile, type NoeBuild, type NoeProfile, type Profiles,
 } from '../game/profile';
 import { IRIS_COSMETICS, IRIS_COSMETIC_BY_ID, irisUnlocked as cosmeticOpen, sanitizeIrisChoice } from '../content/cosmetics-iris';
 import { NOE_COSMETIC_BY_ID } from '../content/cosmetics-noe';
@@ -472,6 +473,25 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     p.chain = [...new Set(ids(h.chain, 'noe.chain'))].slice(0, p.slots);
     p.talents = ids(h.talents, 'noe.talents');
     for (const [k, v] of Object.entries(obj(h.mastery, 'noe.mastery')).slice(0, 80)) if (ID.test(k)) p.mastery[k] = num(v, 0, 'noe.mastery');
+    const consigne = (v: unknown, what: string) => {
+      const found = CONSIGNES.find((c) => c === v);
+      if (!found && v !== undefined) bad(what);
+      return found ?? 'tireurs';
+    };
+    p.consigne = consigne(h.consigne, 'noe.consigne');
+    const builds = list(h.builds ?? [], 'noe.builds');
+    p.builds = Array.from({ length: BUILD_SLOTS }, (_, i): NoeBuild | null => {
+      if (builds[i] === null || builds[i] === undefined) return null;
+      const b = obj(builds[i], 'noe.builds');
+      if (!isObj(builds[i])) return null;
+      return {
+        name: text(b.name, 'noe.builds.name').trim().slice(0, BUILD_NAME_MAX) || `Build ${i + 1}`,
+        chain: [...new Set(ids(b.chain, 'noe.builds.chain'))].filter((id) => Object.hasOwn(GESTE_NOE, id)).slice(0, NOE.slotsMax),
+        consigne: consigne(b.consigne, 'noe.builds.consigne'),
+        talents: ids(b.talents, 'noe.builds.talents'),
+        equipped: buildGear(b.equipped, NOE_SLOTS),
+      };
+    });
     p.look = words(h.look, 'noe.look');
     p.attitudes = words(h.attitudes, 'noe.attitudes');
     if (typeof h.tone === 'string' && (h.tone === '' || ID.test(h.tone))) p.tone = h.tone;
