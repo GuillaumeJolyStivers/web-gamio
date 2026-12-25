@@ -40,7 +40,7 @@ export const NOE_REGLAGES = {
    * maîtrises et réactions les multiplient bien au-delà de l'attaque affichée). C'est la
    * part de leurs dégâts par seconde qui fait sa frappe ; jamais sous NOE.atkMul.
    */
-  diapason: 0.11,
+  diapason: 0.095,
   /** Durée (s de combat) sur laquelle cette mesure est lissée. */
   diapasonS: 30,
   /** Bonus sur la ligne arrière : c'est là qu'il fait mal. */
@@ -66,7 +66,7 @@ export const NOE_REGLAGES = {
   hitLight: 0.42,
   hitHeavy: 0.7,
   /** Plafond de ses bonus acquis sur son attaque calée (équipement, améliorations, talents). */
-  bonusCap: 1.2,
+  bonusCap: 1.1,
   /** Distance à laquelle un ennemi qui tombe l'éclabousse. */
   splashR: 2.2,
   /** Appuis dépensés pour éviter un coup lourd. */
