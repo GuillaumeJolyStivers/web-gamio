@@ -502,6 +502,15 @@ export class Duo implements Ally {
     return this.active ? this.brain.engine.mods(id) : null;
   }
 
+  /** Rideau Qui Pique : l'abscisse où les projectiles s'arrêtent, ou null. */
+  curtain(): number | null {
+    return this.active ? this.brain.engine.curtain() : null;
+  }
+
+  curtainBlocked(): void {
+    this.brain.engine.blocked();
+  }
+
   /** Coup de Gaspard : multiplicateur et effets (caramel brisé, huile enflammée, glissade). */
   gaspardHit(id: number, tags: readonly string[], crit: boolean, suite = false): number {
     return this.active ? this.brain.gaspardHit(id, { tags, crit, suite }) : 1;

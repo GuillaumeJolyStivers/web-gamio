@@ -588,7 +588,10 @@ export class IrisBrain {
       if (!first) s.devie = true;
       this.engine.direct(t.id, s.sauce, dose(t, k), t.id === main);
       if (k === 0) this.engine.apply(t.id, s.sauce, dose(t, 0));
-      else if (k === f.dmg.length - 1 && !s.devie) this.engine.boostBurn(main, RF.fontaineBrulure);
+      else if (k === f.dmg.length - 1 && !s.devie) {
+        this.engine.boostBurn(main, RF.fontaineBrulure);
+        this.engine.tenderize(main);
+      }
       return;
     }
     if (f.dmg.length > 1) {
@@ -598,6 +601,10 @@ export class IrisBrain {
       this.engine.direct(t.id, s.sauce, dose(t, k), k === 0);
       if (k === 0) this.engine.apply(t.id, s.sauce, dose(t, k));
       else this.engine.coat(t.id, s.sauce, dose(t, k));
+      // L'effet propre de la forme, sur chaque ennemi touché.
+      if (s.sauce === 'acide') this.engine.soften(t.id);
+      else if (s.sauce === 'cocoGivree') this.engine.chill(t.id);
+      else if (s.sauce === 'chien') this.engine.fullBite(t.id);
       return;
     }
     const t = find(main);

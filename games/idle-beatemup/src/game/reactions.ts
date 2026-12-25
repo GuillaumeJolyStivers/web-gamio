@@ -30,7 +30,7 @@ import type { Role } from '../content/types';
 import { S, SAUCES, reactionFor, sensitivity, type ReactionId, type SauceId } from './sauces';
 import { IT, type IrisTalentId } from './talents-iris';
 import type { Cond, TalentRuntime } from './talent-effects';
-import type { ZoneGenre } from './formes';
+import { RF, type ZoneGenre } from './formes';
 
 /** Ce que le moteur doit savoir d'un ennemi. */
 export interface ReactionTarget {
@@ -171,6 +171,8 @@ export interface Dose {
 
 /** La zone au sol en cours (une seule à la fois) : elle nappe chaque ennemi une fois. */
 interface Zone {
+  /** Rideau : projectiles qu'il peut encore arrêter. */
+  tirs?: number;
   genre: ZoneGenre;
   x: number;
   z: number;
@@ -202,6 +204,8 @@ interface State {
   biting: boolean;
   /** Boucanage : plus aucun soin reçu. */
   sealed: number;
+  /** Rondelle Ricochet : ses coups portent moins fort (part retirée, temps restant). */
+  weak?: { k: number; t: number };
 }
 
 export interface Mods {
@@ -228,6 +232,8 @@ export interface Mods {
   /** Part de ses coups qui tombent à côté. */
   miss: number;
   bitten: boolean;
+  /** Part retirée aux dégâts de ses coups. */
+  weak: number;
 }
 
 export interface GaspardHit {
@@ -237,7 +243,7 @@ export interface GaspardHit {
   suite?: boolean;
 }
 
-const NONE: Mods = { move: 1, attack: 1, guardKeep: 1, taken: 1, critBonus: 0, heal: 1, lifted: false, caramel: false, burning: false, slippery: false, sauces: [], quench: false, smoked: false, miss: 0, bitten: false };
+const NONE: Mods = { move: 1, attack: 1, guardKeep: 1, taken: 1, critBonus: 0, heal: 1, lifted: false, caramel: false, burning: false, slippery: false, sauces: [], quench: false, smoked: false, miss: 0, bitten: false, weak: 0 };
 
 const fresh = (): State => ({ posed: [], burnTick: S.burnTick, freeze: 0, freezeImmune: 0, float: 0, floatImmune: 0, corr: 0, slip: null, fallCd: 0, shellCd: 0, cd: {}, biting: false, sealed: 0 });
 
@@ -385,6 +391,47 @@ export class SauceEngine {
     return true;
   }
 
+  /** Fontaine à Regrets : la cible arrosée jusqu'au bout encaisse davantage, de tous. */
+  tenderize(id: number): void {
+    const t = this.target(id);
+    if (!t) return;
+    const s = this.get(id);
+    const taken = 1 + (t.role === 'caid' ? RF.attendriCaid : RF.attendri);
+    s.vuln = { t: Math.max(RF.attendriS, s.vuln?.t ?? 0), taken: Math.max(s.vuln?.taken ?? 1, taken), crit: s.vuln?.crit ?? 0 };
+  }
+
+  /** Rondelle Ricochet : pendant un moment, il frappe moins fort (le caïd un peu moins). */
+  soften(id: number): void {
+    const t = this.target(id);
+    if (t) this.get(id).weak = { k: t.role === 'caid' ? RF.mouCaid : RF.mou, t: RF.mouS };
+  }
+
+  /** Boule Polaire : gelé sur place (une fois toutes les quelques secondes). */
+  chill(id: number): void {
+    const t = this.target(id);
+    if (!t) return;
+    const s = this.get(id);
+    if (s.freezeImmune > 0) return;
+    s.freeze = t.role === 'caid' ? RF.gelCaidS : RF.gelS;
+    s.freezeImmune = s.freeze + RF.gelRepos;
+  }
+
+  /** Confetti : le Mordant vaut en entier sur chacun, voisins compris. */
+  fullBite(id: number): void {
+    if (!this.target(id)) return;
+    this.get(id).bite = { n: S.biteHits + (this.talents.has('goutez') ? 1 : 0), t: S.biteS };
+  }
+
+  /** Où tombe le rideau de fumée (les projectiles ne le traversent pas), ou null. */
+  curtain(): number | null {
+    return this.zone?.genre === 'rideau' && this.zone.tirs! > 0 ? this.zone.x : null;
+  }
+
+  /** Le rideau vient d'arrêter un projectile. */
+  blocked(): void {
+    if (this.zone?.tirs && --this.zone.tirs <= 0) this.endZone();
+  }
+
   /** Fontaine à Regrets : les cinq jets au but, sa brûlure monte. */
   boostBurn(id: number, mul: number): void {
     const p = this.states.get(id)?.posed.find((x) => x.sauce === 'piquante');
@@ -420,7 +467,7 @@ export class SauceEngine {
   /** Pose une zone au sol ; elle remplace la précédente. `deja` : les ennemis déjà servis. */
   layZone(genre: ZoneGenre, x: number, z: number, r: number, dur: number, dose: Dose, deja: readonly number[]): void {
     this.endZone();
-    this.zone = { genre, x, z, r, t: dur, seen: new Set(deja), dose };
+    this.zone = { genre, x, z, r, t: dur, seen: new Set(genre === 'flaque' ? [] : deja), dose, ...(genre === 'rideau' ? { tirs: RF.rideauTirs } : {}) };
     this.host.emit({ type: 'zone', genre, x, z, r, dur });
   }
 
@@ -440,6 +487,11 @@ export class SauceEngine {
       const sauce: SauceId = z.genre === 'flaque' ? 'grasse' : 'boucanee';
       if (z.genre === 'rideau') this.direct(t.id, sauce, z.dose, false);
       this.coat(t.id, sauce, z.dose);
+      // Le parquet ciré : qui y entre tombe.
+      if (z.genre === 'flaque') {
+        this.host.stun(t.id, t.role === 'caid' ? RF.chuteCaid : RF.chute);
+        this.host.emit({ type: 'fall', id: t.id });
+      }
     }
     if ((z.t -= dt) <= 0) this.endZone();
   }
@@ -799,6 +851,7 @@ export class SauceEngine {
       // « Braise tenace » : la fumée est plus épaisse.
       miss: smoked ? (boss ? S.smokeMissBoss : S.smokeMiss) * (this.talents.has('braise') ? IT.braiseSmoke : 1) : 0,
       bitten: !!s.bite && s.bite.n > 0,
+      weak: s.weak?.k ?? 0,
     };
   }
 
@@ -833,6 +886,7 @@ export class SauceEngine {
       if (s.caramel && (s.caramel.t -= dt) <= 0) s.caramel = undefined;
       if (s.vuln && (s.vuln.t -= dt) <= 0) s.vuln = undefined;
       if (s.slip && (s.slip.t -= dt) <= 0) s.slip = null;
+      if (s.weak && (s.weak.t -= dt) <= 0) s.weak = undefined;
       s.freeze = Math.max(0, s.freeze - dt);
       s.freezeImmune = Math.max(0, s.freezeImmune - dt);
       s.float = Math.max(0, s.float - dt);

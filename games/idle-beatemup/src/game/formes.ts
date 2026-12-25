@@ -59,19 +59,19 @@ export interface FormeDef {
 export const FORMES: Record<SauceId, FormeDef> = {
   piquante: {
     sauce: 'piquante', name: 'La Fontaine à Regrets', vu: 'Un filet rouge qui ne s’arrête pas et grossit.',
-    effet: 'Cinq impacts sur la même cible, de plus en plus forts ; les cinq au but : brûlure +25 %.',
+    effet: 'Cinq jets sur la même cible. Tous au but : brûlure +25 % et elle encaisse 12 % de plus pendant 5 s.',
     caid: 'marquis-matsutake', caidName: 'le Marquis Matsutake', version: 1, recette: { legume: 40, lipide: 20, epice: 3 },
-    dmg: [0.08, 0.1, 0.12, 0.14, 0.18], cadence: 1, range: 5.5, cibles: 1,
+    dmg: [0.1, 0.13, 0.16, 0.19, 0.24], cadence: 1, range: 5.5, cibles: 1,
   },
   acide: {
     sauce: 'acide', name: 'La Rondelle Ricochet', vu: 'Une goutte plate qui rebondit d’aliment en aliment.',
-    effet: 'Rebondit sur trois ennemis, qu’elle corrode.',
+    effet: 'Rebondit sur trois ennemis, corrodés et ramollis : leurs coups font 30 % de moins pendant 5 s (caïd : 20 %).',
     caid: 'grand-pere-lambi', caidName: 'Grand-Père Lambi', version: 1, recette: { proteine: 40, fruit: 20, epice: 3 },
-    dmg: [0.4, 0.29, 0.2], cadence: 0.75, range: 6.5, cibles: 3,
+    dmg: [0.36, 0.26, 0.18], cadence: 0.75, range: 6.5, cibles: 3,
   },
   grasse: {
     sauce: 'grasse', name: 'Le Parquet au Beurre', vu: 'Une flaque dorée qui s’étale devant la mêlée.',
-    effet: 'Trois ennemis, puis la flaque reste 3 s : qui y entre devient glissant.',
+    effet: 'Flaque de 5 s : qui y entre tombe, étourdi 0,9 s (caïd : 0,4 s).',
     caid: 'dame-kinchaku', caidName: 'Dame Kinchaku', version: 1, recette: { lipide: 40, glucide: 20, epice: 3 },
     dmg: [0.5], cadence: 0.85, range: 5, cibles: 3,
   },
@@ -85,29 +85,29 @@ export const FORMES: Record<SauceId, FormeDef> = {
     sauce: 'salee', name: 'L’Averse de Gros Sel', vu: 'Une gerbe blanche monte et retombe en grains.',
     effet: 'Quatre ennemis, la ligne arrière d’abord : les soutiens sont atteints.',
     caid: 'pere-saumure', caidName: 'le Père Saumure', version: 2, recette: { legume: 60, proteine: 25, epice: 5 },
-    dmg: [0.27], cadence: 1, range: 8, cibles: 4,
+    dmg: [0.25], cadence: 1, range: 8, cibles: 4,
   },
   mousse: {
     sauce: 'mousse', name: 'Le Cumulus Savant', vu: 'Un petit nuage qui dérive le long de la file.',
     effet: 'Gonfle tous ceux qu’il traverse (quatre au plus).',
     caid: 'colonel-caille', caidName: 'le Colonel Caillé', version: 2, recette: { proteine: 60, glucide: 25, epice: 5 },
-    dmg: [0.17, 0.17, 0.17, 0.17], cadence: 1.2, range: 7, cibles: 4,
+    dmg: [0.145, 0.145, 0.145, 0.145], cadence: 1.2, range: 7, cibles: 4,
   },
   chien: {
     sauce: 'chien', name: 'Le Confetti d’Oignon-Pays', vu: 'Trois giclées vertes et des brins qui volent.',
-    effet: 'Trois ennemis. Mordant : trois coups sur la cible principale, un sur les autres.',
+    effet: 'Trois ennemis, Mordant entier sur chacun : Gaspard mord les trois.',
     caid: 'grand-dessale', caidName: 'le Grand Dessalé', version: 2, recette: { proteine: 60, legume: 25, epice: 5 },
     dmg: [0.48, 0.48, 0.48], cadence: 0.8, range: 4.5, cibles: 3,
   },
   cocoGivree: {
     sauce: 'cocoGivree', name: 'La Boule Polaire à Roulettes', vu: 'Une boule blanche qui roule, grossit et laisse du givre.',
-    effet: 'Trois ennemis en ligne givrés, mèches éteintes.',
+    effet: 'Trois ennemis en ligne gelés sur place 1,5 s (caïd compris), givrés, mèches éteintes.',
     caid: 'quartier-maitre-coco', caidName: 'le Quartier-Maître Coco', version: 2, recette: { fruit: 60, lipide: 25, epice: 5 },
     dmg: [0.7, 0.55, 0.45], cadence: 1.1, range: 6.5, cibles: 3,
   },
   boucanee: {
     sauce: 'boucanee', name: 'Le Rideau Qui Pique', vu: 'Un mur de fumée ambrée devant la mêlée.',
-    effet: 'Rideau de 3 s : qui est dedans est enfumé (défensif).',
+    effet: 'Rideau de 4 s : il arrête un projectile puis se déchire ; qui est dedans est enfumé.',
     caid: 'boucan-fume', caidName: 'Boucan le Fumé', version: 2, recette: { proteine: 60, lipide: 25, epice: 5 },
     dmg: [0.38], cadence: 1.2, range: 4, cibles: 4,
   },
@@ -122,14 +122,31 @@ export const RF = {
   pralineR: 1.5,
   /** Parquet au beurre : rayon (les trois cibles y tiennent) et durée. */
   flaqueR: 1.2,
-  flaqueS: 3,
+  flaqueS: 5,
+  /** Qui entre dans la flaque tombe (mobs, caïd) : étourdi ce temps-là. */
+  chute: 0.9,
+  chuteCaid: 0.4,
   /** Rideau : profondeur et durée. */
   rideauR: 1.4,
-  rideauS: 3,
+  rideauS: 4,
+  /** Projectiles qu'un rideau arrête avant de se déchirer. */
+  rideauTirs: 1,
   /** Fontaine : brûlure en plus quand les cinq impacts touchent la même cible. */
   fontaineBrulure: 1.25,
+  /** Fontaine, les cinq au but : la cible encaisse davantage (mobs, caïd), ce temps-là. */
+  attendri: 0.12,
+  attendriCaid: 0.12,
+  attendriS: 5,
   /** Boule polaire : écart de profondeur encore « en ligne ». */
   ligneZ: 1,
+  /** Rondelle Ricochet : dégâts retirés aux coups de qui elle touche (mobs, caïd), et durée. */
+  mou: 0.3,
+  mouCaid: 0.2,
+  mouS: 5,
+  /** Boule Polaire : gel sur place (mobs, caïd), puis répit avant un nouveau gel. */
+  gelS: 1.5,
+  gelCaidS: 1.5,
+  gelRepos: 3,
 };
 
 /** Dégâts par seconde en multiple de l'attaque : sur la cible principale, et si tout touche. */
