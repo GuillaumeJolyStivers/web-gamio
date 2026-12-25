@@ -73,7 +73,7 @@ export const FORMES: Record<SauceId, FormeDef> = {
     sauce: 'grasse', name: 'Le Parquet au Beurre', vu: 'Une flaque dorée qui s’étale devant la mêlée.',
     effet: 'Flaque de 5 s : qui y entre tombe, étourdi 0,9 s (caïd : 0,4 s).',
     caid: 'dame-kinchaku', caidName: 'Dame Kinchaku', version: 1, recette: { lipide: 40, glucide: 20, epice: 3 },
-    dmg: [0.5], cadence: 0.85, range: 5, cibles: 3,
+    dmg: [0.5], cadence: 0.95, range: 5, cibles: 3,
   },
   sucree: {
     sauce: 'sucree', name: 'La Praline à Retardement', vu: 'Une boule de caramel qui colle, gonfle et éclate.',
@@ -83,9 +83,9 @@ export const FORMES: Record<SauceId, FormeDef> = {
   },
   salee: {
     sauce: 'salee', name: 'L’Averse de Gros Sel', vu: 'Une gerbe blanche monte et retombe en grains.',
-    effet: 'Quatre ennemis, la ligne arrière d’abord : les soutiens sont atteints.',
+    effet: 'Trois ennemis de loin, la ligne arrière d’abord : les soutiens sont atteints.',
     caid: 'pere-saumure', caidName: 'le Père Saumure', version: 2, recette: { legume: 60, proteine: 25, epice: 5 },
-    dmg: [0.25], cadence: 1, range: 8, cibles: 4,
+    dmg: [0.25], cadence: 1, range: 8, cibles: 3,
   },
   mousse: {
     sauce: 'mousse', name: 'Le Cumulus Savant', vu: 'Un petit nuage qui dérive le long de la file.',
