@@ -40,7 +40,7 @@ export const NOE_REGLAGES = {
    * maîtrises et réactions les multiplient bien au-delà de l'attaque affichée). C'est la
    * part de leurs dégâts par seconde qui fait sa frappe ; jamais sous NOE.atkMul.
    */
-  diapason: 0.095,
+  diapason: 0.1,
   /** Durée (s de combat) sur laquelle cette mesure est lissée. */
   diapasonS: 30,
   /** Bonus sur la ligne arrière : c'est là qu'il fait mal. */
@@ -66,7 +66,7 @@ export const NOE_REGLAGES = {
   hitLight: 0.42,
   hitHeavy: 0.7,
   /** Plafond de ses bonus acquis sur son attaque calée (équipement, améliorations, talents). */
-  bonusCap: 1.1,
+  bonusCap: 1.15,
   /** Distance à laquelle un ennemi qui tombe l'éclabousse. */
   splashR: 2.2,
   /** Appuis dépensés pour éviter un coup lourd. */
@@ -241,6 +241,8 @@ export class NoeAlly implements Ally {
   private atkFloor = 1;
   /** Ce que l'équipement et les talents multiplient son attaque calée. */
   private gain = 1;
+  /** Moyenne glissante de ce que ses acquis multiplient. */
+  private invest = 1;
   /** Ses PV sans équipement ni talent. */
   private bareHp = 1;
   /** Mesure des dégâts des autres : total et durée lissés, PV vus, part à déduire. */
@@ -933,14 +935,15 @@ export class NoeAlly implements Ally {
         default: return false;
       }
     });
-    // Au total (attaque et vitesse comprises), ils ne multiplient jamais plus que le plafond.
-    const whole = bonus * this.gain * md.vitesse;
-    d *= whole > NOE_REGLAGES.bonusCap ? (bonus * NOE_REGLAGES.bonusCap) / whole : bonus;
-    // Les trois majeurs annoncés en clair (Coup de rein, Intouchable, Double fond) passent
-    // au-dessus du plafond : leur effet doit se voir.
-    d *= run.boost ?? 1;
-    if (md.fullAppuiDmg && this.appuis.n >= APPUIS.ceil) d *= 1 + md.fullAppuiDmg;
-    if (md.doubleEvery && ++this.hitN % md.doubleEvery === 0) d *= 2;
+    // Les majeurs (Coup de rein, Intouchable, Double fond) : des pointes qui se voient.
+    let major = run.boost ?? 1;
+    if (md.fullAppuiDmg && this.appuis.n >= APPUIS.ceil) major *= 1 + md.fullAppuiDmg;
+    if (md.doubleEvery && ++this.hitN % md.doubleEvery === 0) major *= 2;
+    // Le plafond porte sur la MOYENNE de tous ses acquis (attaque et vitesse comprises) :
+    // les pointes restent entières, l'ensemble ne dépasse pas `bonusCap`.
+    this.invest += (bonus * major * this.gain * md.vitesse - this.invest) * 0.02;
+    const trim = this.invest > NOE_REGLAGES.bonusCap ? NOE_REGLAGES.bonusCap / this.invest : 1;
+    d *= bonus * major * trim;
     if (x.bonus?.roles.includes(role)) d *= x.bonus.mul;
     if (x.below && crans < x.below.n) d *= x.below.mul;
     if (x.finisher) d *= 1 + x.finisher.per * crans;
@@ -949,7 +952,7 @@ export class NoeAlly implements Ally {
     if (crit) {
       d *= this.critMul * (this.vulns.get(f.id)?.mul ?? 1);
       // « Mise à nu » sur ses propres critiques : elle compte dans le plafond de ses bonus.
-      d *= Math.min(this.critVuln(f.id), Math.max(1, NOE_REGLAGES.bonusCap / Math.min(whole, NOE_REGLAGES.bonusCap)));
+      d *= 1 + (this.critVuln(f.id) - 1) * trim;
       this.tk.fire('crit');
     }
     if (f.shell) d *= SHELL.burn;
