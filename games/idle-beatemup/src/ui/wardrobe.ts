@@ -27,6 +27,7 @@ import { TALENT_BY_ID, TALENT_TREES, effectText, ranksOf, talentState, tkOf, typ
 import { withTalentStats } from '../game/talent-stats';
 import { TalentTree } from './talent-tree';
 import { NOE_LOOK_CATS, NoeWardrobe, type NoeCat } from './wardrobe-noe';
+import { NoePanel, noeBuildClick, noeBuildsHtml } from './noe-chain';
 import { NOE_BAR_HERO, NOE_PORTRAIT } from '../render/noe-portrait';
 import { noePoints } from '../game/talents-noe-acts';
 import { caidsBeaten } from '../game/profile';
@@ -114,6 +115,8 @@ export class Wardrobe {
   private iris: IrisWardrobe;
   private irisPanel: IrisPanel;
   private noe: NoeWardrobe;
+  private noePanel: NoePanel;
+  private noeBox = document.createElement('div');
 
   constructor(private hooks: WardrobeHooks) {
     this.combos = new ComboEditor($('wCombo'), hooks.combos);
@@ -121,6 +124,12 @@ export class Wardrobe {
     this.irisPanel = new IrisPanel($('wIris'), hooks.iris);
     this.iris = new IrisWardrobe(hooks.save, (t) => this.toast(t));
     this.noe = new NoeWardrobe(hooks.save, (t) => this.toast(t));
+    // L'éditeur de gestes a son volet, à côté de ceux de Gaspard et d'Iris.
+    this.noeBox.id = 'wNoe';
+    this.noeBox.className = 'combo-panel';
+    this.noeBox.hidden = true;
+    $('wIris').after(this.noeBox);
+    this.noePanel = new NoePanel(this.noeBox, { save: hooks.save, persist: () => hooks.changed(), blip: (p) => hooks.blip(p ?? 1), toast: (t) => this.toast(t) });
     $('wardrobeClose').addEventListener('click', () => hooks.close());
     this.root.querySelector('.w-face')!.innerHTML = GASPARD_PORTRAIT;
     // Le décor passe sous le canvas, qui est effacé en transparent autour de Gaspard.
@@ -372,6 +381,7 @@ export class Wardrobe {
     const progress = progressOf(s);
     const isIris = this.hero === 'iris';
     this.syncHeroes();
+    this.noeBox.hidden = true;
     if (this.hero === 'noe') return this.refreshNoe(progress);
     const fresh = isIris ? [] : this.fresh(progress);
     const hers = isIris ? this.iris.fresh(progress) : [];
@@ -420,7 +430,7 @@ export class Wardrobe {
     this.paint(html);
   }
 
-  /** Le volet de Noé : équipement, capacités et statistiques (pas encore d'éditeur de gestes). */
+  /** Le volet de Noé : ses builds, sa chaîne de gestes, son équipement, ses capacités et ses statistiques. */
   private refreshNoe(progress: Progress): void {
     const s = this.hooks.save();
     const news = this.noe.fresh(progress);
@@ -428,23 +438,26 @@ export class Wardrobe {
     this.dot('attitude', news.some((c) => ['victoire', 'repos'].includes(c.category)));
     const free = noePoints(s, caidsBeaten(s)).free;
     this.dot('talents', free > 0 && TALENT_TREES.noe.some((b) => b.talents.some((t) => talentState(t.id, s.heroes.noe.talents as AnyTalentId[], free, 'noe') === 'libre')));
-    if (this.section === 'combo' || this.section === 'builds') this.section = 'gear';
-    const editor = this.tab === 'build' && this.section === 'gear';
+    const editor = this.tab === 'build' && (this.section === 'gear' || this.section === 'combo');
     this.sub.hidden = this.tab !== 'build';
     $('wCombo').hidden = true;
     $('wIris').hidden = true;
-    $('wGear').hidden = !editor;
+    $('wGear').hidden = !(editor && this.section === 'gear');
+    this.noeBox.hidden = !(editor && this.section === 'combo');
     this.body.hidden = editor;
     if (this.tab === 'build') {
       this.renderSub();
-      this.showSections(['gear', 'abilities', 'stats']);
+      this.showSections(SECTIONS.map(([id]) => id));
     }
     if (editor) {
       this.dropBars();
       this.sig = '';
-      this.gearPanel.refresh();
+      if (this.section === 'gear') this.gearPanel.refresh();
+      else this.noePanel.refresh();
       return;
     }
+    // On ne reconstruit pas pendant la saisie d'un nom.
+    if (document.activeElement instanceof HTMLInputElement && this.body.contains(document.activeElement)) return;
     this.body.classList.toggle('tt-host', this.tab === 'talents');
     if (this.tab === 'talents') {
       this.dropBars();
@@ -455,7 +468,8 @@ export class Wardrobe {
     this.paint(
       this.tab === 'look' ? this.noe.lookHtml(progress, news, this.shownNew) :
         this.tab === 'attitude' ? this.noe.attitudeHtml(progress, news, this.shownNew) :
-        this.section === 'abilities' ? this.noe.abilitiesHtml(this.hooks.abilities.auto) : this.noe.statsHtml(),
+        this.section === 'abilities' ? this.noe.abilitiesHtml(this.hooks.abilities.auto) :
+        this.section === 'stats' ? this.noe.statsHtml() : noeBuildsHtml(this.hooks.save(), this.armed, this.compare),
     );
   }
 
@@ -800,7 +814,7 @@ export class Wardrobe {
 
   private onClick(e: MouseEvent): void {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button');
-    if (!t || !this.root.contains(t) || t.closest('#wCombo, #wGear, #wIris')) {
+    if (!t || !this.root.contains(t) || t.closest('#wCombo, #wGear, #wIris, #wNoe')) {
       // Les éditeurs de chaîne et d'équipement se gèrent eux-mêmes.
       if (t) queueMicrotask(() => this.syncLook());
       return;
@@ -829,6 +843,17 @@ export class Wardrobe {
         this.switchHero(d.hero as HeroPick);
       }
       return;
+    }
+    // Ses builds : enregistrer, charger, comparer, effacer.
+    if (this.hero === 'noe') {
+      const state = { armed: '', compare: this.compare };
+      if (noeBuildClick(s, d, state, armed, (text) => this.toast(text))) {
+        this.armed = state.armed;
+        this.compare = state.compare;
+        this.hooks.blip(1.1);
+        this.apply();
+        return;
+      }
     }
     if (this.hero === 'noe' && !d.section && !d.auto && !d.cat) {
       const res = this.noe.click(d);
@@ -863,6 +888,7 @@ export class Wardrobe {
       this.combos.refresh(true);
       this.gearPanel.refresh(true);
       if (this.hero === 'iris') this.irisPanel.refresh(true);
+      if (this.hero === 'noe') this.noePanel.refresh(true);
     } else if (d.auto) {
       this.hooks.abilities.toggleAuto();
     } else if (d.bsave !== undefined) {
@@ -964,7 +990,8 @@ export class Wardrobe {
     const input = e.target as HTMLInputElement;
     if (input.dataset.bname === undefined) return;
     const i = Number(input.dataset.bname);
-    const b = (this.hero === 'iris' ? this.hooks.save().heroes.iris : this.profile).builds[i];
+    const heroes = this.hooks.save().heroes;
+    const b = (this.hero === 'iris' ? heroes.iris : this.hero === 'noe' ? heroes.noe : this.profile).builds[i];
     if (!b) return;
     // eslint-disable-next-line no-control-regex
     b.name = input.value.replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, BUILD_NAME_MAX) || `Build ${i + 1}`;
