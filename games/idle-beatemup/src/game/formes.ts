@@ -79,7 +79,7 @@ export const FORMES: Record<SauceId, FormeDef> = {
     sauce: 'sucree', name: 'La Praline à Retardement', vu: 'Une boule de caramel qui colle, gonfle et éclate.',
     effet: 'Éclate après 1,2 s : deux voisins touchés et collants ; la réaction a lieu à l’éclatement.',
     caid: 'veuve-tourment', caidName: 'La Veuve Tourment d’Amour', version: 1, recette: { glucide: 40, fruit: 20, epice: 3 },
-    dmg: [1.35], voisins: 0.7, cadence: 1, range: 6, cibles: 3,
+    dmg: [1.25], voisins: 0.65, cadence: 1, range: 6, cibles: 3,
   },
   salee: {
     sauce: 'salee', name: 'L’Averse de Gros Sel', vu: 'Une gerbe blanche monte et retombe en grains.',

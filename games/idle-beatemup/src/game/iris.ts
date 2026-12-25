@@ -796,6 +796,10 @@ export interface SauceRecommendation {
   full: number;
   /** Gain estimé sur l'apport d'Iris avec la chaîne actuelle (0,25 = +25 %). */
   gain: number;
+  /** Formes conseillées : les sauces de la chaîne à tirer en seconde forme (les autres en première). */
+  forms: Formes;
+  /** Vrai si au moins une sauce de la chaîne devrait changer de forme. */
+  formsChanged: boolean;
 }
 
 /** Table précalculée (millièmes d'apport au duo), ajustée sur le banc d'équilibrage des boucles à neuf sauces. */
@@ -937,6 +941,23 @@ function sauceScore(chain: readonly SauceId[], xp: SauceMasteryXp, talents: read
   return v;
 }
 
+/**
+ * Ce que chaque seconde forme change aux dégâts d'Iris, mesuré sur les boucles
+ * conseillées de trois à neuf sauces (caïd, duel, mêlée et file avec arrière-ligne).
+ * Seules les formes qui rapportent sont conseillées (aujourd'hui la Praline) ;
+ * les autres servent surtout à se protéger : au joueur de les choisir.
+ */
+const FORME_GAIN: Record<SauceId, number> = {
+  piquante: -0.04, acide: -0.03, grasse: -0.045, sucree: 0.07, salee: -0.06,
+  mousse: -0.08, chien: 0, cocoGivree: -0.015, boucanee: -0.03,
+};
+
+/** La forme conseillée d'une sauce : la seconde si elle est cuisinée et rapporte. */
+const bestForm = (s: SauceId, cooked: readonly SauceId[]): boolean => cooked.includes(s) && FORME_GAIN[s] > 0.01;
+
+const formFactor = (chain: readonly SauceId[], two: (s: SauceId) => boolean): number =>
+  1 + chain.reduce((a, s) => a + (two(s) ? FORME_GAIN[s] : 0), 0);
+
 /** Au-delà, la recherche ne passe plus toutes les boucles en revue. */
 const EXHAUSTIVE = 3000;
 const BEAM = 120;
@@ -947,14 +968,17 @@ const BEAM = 120;
  */
 export function recommendSauces(
   known: readonly SauceId[], slots: number, xp: SauceMasteryXp, current: readonly SauceId[], talents: readonly IrisTalentId[] = [],
+  formes: { cooked: readonly SauceId[]; current: Formes } = { cooked: [], current: {} },
 ): SauceRecommendation {
   const size = Math.max(1, Math.min(slots, known.length, MAX_CHAIN));
   const base = uniqueSauceChain(current, known, slots);
-  const before = sauceScore(base, xp, talents);
+  // La boucle de première forme reste la base ; les formes corrigent.
+  const score = (c: readonly SauceId[], t: readonly IrisTalentId[]) => sauceScore(c, xp, t) * formFactor(c, (s) => bestForm(s, formes.cooked));
+  const before = sauceScore(base, xp, talents) * formFactor(base, (s) => !!formes.current[s]);
   let chain = base;
-  let best = base.length === size ? before : -Infinity;
+  let best = base.length === size ? score(base, talents) : -Infinity;
   const offer = (c: SauceId[]): void => {
-    const v = sauceScore(c, xp, talents);
+    const v = score(c, talents);
     if (v > best * 1.005 || best === -Infinity) {
       best = v;
       chain = c;
@@ -973,7 +997,7 @@ export function recommendSauces(
   } else {
     // Sept à neuf sauces : des dizaines de milliers de boucles. On n'en construit que les
     // plus prometteuses (table seule), puis on retouche la meilleure.
-    const weigh = (c: SauceId[]) => sauceScore(c, xp, []);
+    const weigh = (c: SauceId[]) => score(c, []);
     let beam = known.map((s) => [s]);
     for (let len = 2; len <= size; len++) {
       beam = beam
@@ -1000,8 +1024,12 @@ export function recommendSauces(
   }
   const loop = sauceLoop(chain, xp, talents);
   const perLoop = (i: 0 | 1) => Object.values(loop.pairs).reduce((a, p) => a + p![i], 0) / 6;
+  const forms: Formes = {};
+  for (const s of chain) if (bestForm(s, formes.cooked)) forms[s] = 2;
   return {
     chain,
+    forms,
+    formsChanged: chain.some((s) => !!forms[s] !== !!formes.current[s]),
     full: Math.round(perLoop(0) * 10) / 10,
     reactions: Math.round((perLoop(0) + perLoop(1)) * 10) / 10,
     gain: before > 0 ? best / before - 1 : 0,
