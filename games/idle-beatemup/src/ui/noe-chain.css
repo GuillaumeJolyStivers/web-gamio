@@ -108,8 +108,8 @@ body.tel :is(#shop, #wardrobe) .nc-tabs { border-color: var(--d-encre); }
 body.tel :is(#shop, #wardrobe) .nc-tab { border-color: var(--d-trait); background: var(--d-carte); color: var(--d-encre); font-size: 12px; letter-spacing: -0.07em; }
 body.tel :is(#shop, #wardrobe) .nc-tab small { font-size: 12px; letter-spacing: 0; }
 body.tel :is(#shop, #wardrobe) .nc-tab.active { background: var(--d-encre); color: var(--d-fond); }
-body.tel :is(#shop, #wardrobe) .nc .filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 6px; padding: 0; overflow: visible; }
-body.tel :is(#shop, #wardrobe) .nc .filters .fchip { min-height: 44px; min-width: 44px; padding: 2px 8px; border: 2px solid var(--d-trait); border-radius: 999px; background: var(--d-carte); color: var(--d-encre); font-size: 12px; }
+body.tel :is(#shop, #wardrobe) .nc .filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 0; overflow: visible; }
+body.tel :is(#shop, #wardrobe) .nc .filters .fchip { min-height: 44px; min-width: 44px; padding: 2px 6px; letter-spacing: -0.03em; border: 2px solid var(--d-trait); border-radius: 999px; background: var(--d-carte); color: var(--d-encre); font-size: 12px; }
 body.tel :is(#shop, #wardrobe) .nc .filters .fchip.active { background: var(--d-encre); color: var(--d-fond); }
 body.tel :is(#shop, #wardrobe) .nc-card { border-color: var(--d-trait); border-radius: 8px; background: var(--d-carte); color: var(--d-encre); }
 body.tel :is(#shop, #wardrobe) .nc-card.used { background: #efe2c4; }
