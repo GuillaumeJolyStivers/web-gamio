@@ -29,6 +29,9 @@
 .ir-link.half b { opacity: 0.75; text-decoration: underline dashed; }
 .ir-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ir-btn.reco { flex: 1; background: var(--violet); border-color: #c9a0ff; }
+/* Les trois réglages tiennent sur une ligne ; « Annuler » passe dessous. */
+.ir-actions [data-reco] { flex: 1 1 0; min-width: 0; padding-inline: 4px; display: flex; align-items: center; justify-content: center; }
+.ir-actions [data-undo] { flex-basis: 100%; }
 .ir-hint { margin: 6px 0 0; font-size: 11px; opacity: 0.7; font-style: italic; }
 .ir-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
 .ir-card.used { opacity: 0.88; }
