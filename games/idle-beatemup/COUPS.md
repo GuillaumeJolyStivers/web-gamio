@@ -20,6 +20,7 @@ Règles communes : aucun ennemi repoussé, pas de sang, soins en PV fixes.
 - Les cibles secondaires sont **nappées** : la sauce se pose sans réagir. Si elles portent déjà un partenaire de réaction, rien n'est posé (la préparation est conservée, aucune paire gratuite).
 - Tir en plusieurs impacts : la sauce, la carapace, le critique, la maîtrise et les talents « à chaque tir » comptent **une fois**.
 - Une seule zone au sol à la fois (flaque ou rideau) ; la nouvelle remplace l'ancienne. Une zone nappe chaque ennemi une fois.
+- Une préparation **posée par nappage** (voisin ou zone) n'est qu'à moitié faite : la réaction qu'elle déclenche est **à demi**, même dans le bon ordre. Un tir direct sur la même sauce la rend entière. (Exception : « Marinade express ».)
 
 ### 1.2 Les 9 tirs actuels (inchangés)
 | Sauce | Dégâts × att. d'Iris | Cadence | Portée | Une cible, par s |
@@ -35,19 +36,31 @@ Règles communes : aucun ennemi repoussé, pas de sang, soins en PV fixes.
 | Boucanée | 0,68 | 0,65 s | 6,5 | 1,05 |
 
 ### 1.3 Les 9 secondes formes
-Principe : moins fort sur une cible (24 à 93 % de la forme de base), autre chose en échange. « Par s » : cible principale / total si tout touche.
+Principe : autre chose que la forme de base, à puissance voisine (au plus +10 % sur la meilleure chaîne). « Par s » : cible principale / total si tout touche. Les valeurs en vigueur sont celles de `src/game/formes.ts`, réglées au banc.
 
 | Sauce : nom | Ce qu'on voit | Geste du corps | Dégâts | Cadence | Portée, cibles | Par s | Effet propre (sauce et réactions inchangées) |
 |---|---|---|---|---|---|---|---|
-| Piquante : **La Fontaine à Regrets** (jet continu) | un filet rouge qui ne s'arrête pas et grossit | les deux mains sur un pistolet, talons plantés, le recul la fait reculer en glissant | 5 impacts : 0,09 / 0,11 / 0,13 / 0,16 / 0,21 (0,70) | 1,0 s | 5,5 ; 1 (passe au voisin si la cible tombe) | 0,70 / 0,70 | les 5 impacts sur la même cible : brûlure +25 % |
-| Acide : **La Rondelle Ricochet** (ricochet) | une goutte plate qui rebondit d'aliment en aliment | tir de côté à la hanche, comme un palet, puis elle suit des yeux en comptant | 0,34 puis 0,24 puis 0,16 | 0,75 s | 6,5 ; 3 | 0,45 / 0,99 | corrosion sur les trois |
-| Grasse : **Le Parquet au Beurre** (flaque) | une flaque dorée qui s'étale devant la mêlée | accroupie, elle étale au ras du sol en demi-cercle | 0,50 à chacun | 0,85 s | 5 ; 3 dans 1,2 m | 0,59 / 1,76 | la flaque reste 3 s : qui y entre est glissant |
-| Sucrée : **La Praline à Retardement** (bombe) | une boule de caramel collée qui gonfle, « tic », puis éclate en 1,2 s | lancer par-dessus la tête, puis elle se bouche les oreilles | 0,90 ; 0,45 aux voisins | 1,0 s | 6 ; 1 + 2 dans 1,5 m | 0,90 / 1,80 | voisins collants ; la réaction a lieu à l'éclatement |
-| Salée : **L'Averse de Gros Sel** (pluie en cloche) | une gerbe blanche monte, retombe en grains sur l'arrière | genou avancé, pistolet à la verticale, puis elle ouvre un parapluie imaginaire | 0,30 à chacun | 0,9 s | 8 ; 4, ligne arrière d'abord | 0,33 / 1,33 | desséché sur tous : les soutiens sont atteints |
-| Mousse : **Le Cumulus Savant** (nuage) | un petit nuage qui dérive lentement le long de la file | elle souffle dessus puis le pousse des deux paumes | 0,28 à chaque traversé | 1,2 s | 5,5 à 7 ; 4 | 0,23 / 0,93 | gonfle au passage (immunité normale) |
-| Chien : **Le Confetti d'Oignon-Pays** (éventail) | trois giclées vertes et des brins qui volent | pas chassé, bras qui balaie à plat d'un bout à l'autre | 0,40 ×3 | 0,8 s | 4,5 ; 3 | 0,50 / 1,50 | Mordant : 3 coups sur la principale, 1 sur les autres |
-| Coco givrée : **La Boule Polaire à Roulettes** (boule au sol) | une boule blanche qui roule, grossit et laisse du givre | geste de joueur de boules, puis elle souffle sur ses doigts | 0,55 / 0,45 / 0,35 | 1,1 s | 6,5 ; 3 en ligne | 0,50 / 1,23 | givré sur la ligne, mèches éteintes |
-| Boucanée : **Le Rideau Qui Pique** (écran) | un mur de fumée ambrée devant la mêlée | à reculons, elle agite son tablier comme pour chasser une fumée qu'elle fabrique | 0,30 une fois par ennemi | 1,2 s | 4 ; 4 | 0,25 / 1,00 | rideau 3 s : qui est dedans est enfumé (défensif) |
+| Piquante : **La Fontaine à Regrets** (jet continu) | un filet rouge qui ne s'arrête pas et grossit | les deux mains sur un pistolet, talons plantés, le recul la fait reculer en glissant | 5 impacts : 0,10 / 0,13 / 0,16 / 0,19 / 0,24 (0,82) | 1,0 s | 5,5 ; 1 (passe au voisin si la cible tombe) | 0,82 / 0,82 | les 5 sur la même cible : brûlure +25 %, et elle encaisse +12 % (caïd +9 %) pendant 5 s |
+| Acide : **La Rondelle Ricochet** (ricochet) | une goutte plate qui rebondit d'aliment en aliment | tir de côté à la hanche, comme un palet, puis elle suit des yeux en comptant | 0,36 puis 0,26 puis 0,18 | 0,75 s | 6,5 ; 3 | 0,48 / 1,07 | les deux premiers corrodés ; les trois ramollis : coups −30 % (caïd −20 %) pendant 5 s |
+| Grasse : **Le Parquet au Beurre** (flaque) | une flaque dorée qui s'étale devant la mêlée | accroupie, elle étale au ras du sol en demi-cercle | 0,50 à chacun | 0,95 s | 5 ; 3 dans 1,2 m | 0,53 / 1,58 | flaque 5 s : qui y entre tombe, étourdi 0,9 s (caïd 0,4 s), et il est nappé |
+| Sucrée : **La Praline à Retardement** (bombe) | une boule de caramel collée qui gonfle, « tic », puis éclate en 1,2 s | lancer par-dessus la tête, puis elle se bouche les oreilles | 1,15 ; 0,60 aux voisins | 1,0 s | 6 ; 1 + 2 dans 1,5 m | 1,15 / 2,35 | voisins collants ; la réaction a lieu à l'éclatement |
+| Salée : **L'Averse de Gros Sel** (pluie en cloche) | une gerbe blanche monte, retombe en grains sur l'arrière | genou avancé, pistolet à la verticale, puis elle ouvre un parapluie imaginaire | 0,25 à chacun | 1,0 s | 8 ; 3, ligne arrière d'abord | 0,25 / 0,75 | desséché sur tous : les soutiens sont atteints |
+| Mousse : **Le Cumulus Savant** (nuage) | un petit nuage qui dérive lentement le long de la file | elle souffle dessus puis le pousse des deux paumes | 0,145 à chaque traversé | 1,2 s | 7 ; 4 | 0,12 / 0,48 | gonfle au passage (immunité normale) |
+| Chien : **Le Confetti d'Oignon-Pays** (éventail) | trois giclées vertes et des brins qui volent | pas chassé, bras qui balaie à plat d'un bout à l'autre | 0,48 ×3 | 0,8 s | 4,5 ; 3 | 0,60 / 1,80 | Mordant entier sur les trois |
+| Coco givrée : **La Boule Polaire à Roulettes** (boule au sol) | une boule blanche qui roule, grossit et laisse du givre | geste de joueur de boules, puis elle souffle sur ses doigts | 0,70 / 0,55 / 0,45 | 1,1 s | 6,5 ; 3 en ligne | 0,64 / 1,55 | les trois gelés 1,5 s sur place (caïd compris, puis 3 s de répit), givrés, mèches éteintes |
+| Boucanée : **Le Rideau Qui Pique** (écran) | un mur de fumée ambrée devant la mêlée | à reculons, elle agite son tablier comme pour chasser une fumée qu'elle fabrique | 0,38 une fois par ennemi | 1,2 s | 4 ; 4 | 0,32 / 1,27 | rideau 4 s : arrête un projectile puis se déchire ; qui est dedans est enfumé |
+
+**Où chaque seconde forme est le bon choix** (mesuré en combat à deux, contre la forme de base de la même sauce) :
+
+| Situation | Formes |
+|---|---|
+| Caïd | Fontaine (un peu plus de dégâts), Boule Polaire (moins de PV perdus) |
+| Mêlée | Parquet et Boule Polaire (protection), Ricochet et Praline (dégâts) |
+| Longue file | Confetti (dégâts), Parquet (protection) |
+| Tireurs à l'arrière | Rideau (projectiles arrêtés), Averse, Cumulus |
+| Équipe en danger | Rideau, Cumulus |
+
+**Chaîne recommandée** : trois réglages, **Caïd / Mêlée / Défense** ; chacun choisit la chaîne et les formes (sans forme cuisinée, seule la chaîne change).
 
 ### 1.4 Apprentissage et coût
 La seconde forme demande la sauce de base, une **fiche** (caïd) et une **cuisine**. La maîtrise est **partagée** entre les deux formes. La Grande Tournée garde la fiche, pas la cuisine (comme le reste).
