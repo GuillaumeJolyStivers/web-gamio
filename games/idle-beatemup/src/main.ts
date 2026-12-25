@@ -14,6 +14,8 @@ import { duoSetup } from './game/duo';
 import { NoeAlly } from './game/noe';
 import { NOE_CAPS, NOE_REGLAGES, type NoeCap } from './game/noe';
 import { Trio, type TrioHero, type TrioId } from './ui/trio';
+import { NoePanel } from './ui/noe-chain';
+import { gesteReady } from './game/noe-shop';
 import { noeGearMods, noePower, noeLook } from './game/noe-gear';
 import { applyNoeTalents } from './game/talents-noe-acts';
 import { NOE_PORTRAIT } from './render/noe-portrait';
@@ -380,6 +382,7 @@ function setTab(t: 'up' | 'combo' | 'gear'): void {
   hud.shop.classList.toggle('tab-gear', t === 'gear');
   syncHeroPick();
   if (t === 'combo') {
+    if (comboHero === 'noe') noePanel.refresh(true);
     if (comboHero === 'iris') irisPanel.refresh(true);
     editor.refresh(true);
     comboBadge.hidden = true;
@@ -1139,6 +1142,21 @@ const irisHooks: IrisPanelHooks = {
 };
 const irisPanelEl = $('irisPanel');
 const irisPanel = new IrisPanel(irisPanelEl, irisHooks);
+// L'éditeur de gestes de Noé, rangé à côté de ceux de Gaspard et d'Iris.
+const noePanelEl = document.createElement('div');
+noePanelEl.id = 'noePanel';
+noePanelEl.className = 'combo-panel';
+noePanelEl.hidden = true;
+irisPanelEl.after(noePanelEl);
+const noePanel = new NoePanel(noePanelEl, {
+  save: () => save,
+  persist: () => {
+    updateCoins();
+    persist();
+  },
+  blip: (p) => audio.blip(p),
+  toast: (t) => toast(t),
+});
 
 const heroPick = $('heroPick');
 // Le même sélecteur sert aux trois onglets : il se range au-dessus d'eux.
@@ -1151,8 +1169,7 @@ heroPick.innerHTML =
 /** Les améliorations de chaque héros. */
 const upgradesOf = (h: HeroPick): ShopDef[] => (h === 'iris' ? IRIS_UPGRADES : h === 'noe' ? NOE_UPGRADES : UPGRADES);
 function syncHeroPick(): void {
-  // Noé n'a pas encore d'éditeur de gestes : il n'est pas proposé dans Combos.
-  const here: Record<HeroPick, boolean> = { gaspard: true, iris: irisUnlocked(save), noe: noeHere() && tab !== 'combo' };
+  const here: Record<HeroPick, boolean> = { gaspard: true, iris: irisUnlocked(save), noe: noeHere() };
   if (!here[comboHero]) comboHero = 'gaspard';
   const n = Object.values(here).filter(Boolean).length;
   heroPick.hidden = n < 2;
@@ -1160,6 +1177,7 @@ function syncHeroPick(): void {
   shop.use(upgradesOf(comboHero));
   comboPanel.hidden = comboHero !== 'gaspard';
   irisPanelEl.hidden = comboHero !== 'iris';
+  noePanelEl.hidden = comboHero !== 'noe';
   for (const b of heroPick.querySelectorAll<HTMLElement>('button')) {
     const who = b.dataset.pick as HeroPick;
     b.hidden = !here[who];
@@ -1174,6 +1192,7 @@ heroPick.addEventListener('click', (e) => {
   audio.blip();
   syncHeroPick();
   if (who === 'iris') irisPanel.refresh(true);
+  else if (who === 'noe') noePanel.refresh(true);
   else if (who === 'gaspard') editor.refresh(true);
   shop.refresh();
   if (tab === 'gear') gearPanel.refresh(true);
@@ -1774,8 +1793,9 @@ function update(realDt: number): void {
       syncRaccourcis();
       syncHeroPick();
       if (comboHero === 'gaspard') editor.refresh();
-      else if (tab === 'combo') irisPanel.refresh();
+      else if (tab === 'combo') (comboHero === 'noe' ? noePanel : irisPanel).refresh();
       if (irisUnlocked(save) && tab !== 'combo' && (sauceReady(save) || codexUnread())) comboBadge.hidden = false;
+      if (noeHere() && tab !== 'combo' && gesteReady(save)) comboBadge.hidden = false;
       syncCodexBadge();
       if (tab === 'gear') gearPanel.refresh();
       checkRecipesReady();
