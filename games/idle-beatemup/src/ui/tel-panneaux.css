@@ -408,9 +408,9 @@ body.tel .coin { flex: none; }
   body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick { left: 6px; }
   body.tel #shop:not(.tab-combo):not(.tab-gear) #heroPick button { min-width: 44px; padding: 0 3px; }
   body.tel #shop .tp-qty button { min-width: 44px; padding: 0 2px; font-size: 12px; }
-  /* Avec le choix du héros, pas la place pour trois cases : une seule, qui passe de ×1 à ×10 puis Max. */
-  body.tel #shop:not(.tab-combo):not(.tab-gear):has(#heroPick:not([hidden])) .tp-qty { display: none; }
-  body.tel #shop:not(.tab-combo):not(.tab-gear):has(#heroPick:not([hidden])) .shop-mode { display: block; order: 2; flex: none; margin-left: auto; width: 48px; height: 44px; min-height: 44px; padding: 0; border: 2px solid var(--d-trait); border-radius: 8px; background: var(--d-encre); color: var(--d-fond); font-size: 13px; font-weight: 900; }
+  /* À deux héros aussi (à trois : iris-gear.css), la quantité passe sur une seconde rangée. */
+  body.tel #shop:has(#heroPick:not([hidden])):not(.tab-combo):not(.tab-gear) .shop-head { height: calc(var(--d-tete) + 52px); align-items: flex-end; padding-bottom: 2px; }
+  body.tel #shop:has(#heroPick:not([hidden])):not(.tab-combo):not(.tab-gear) .tp-qty { margin-left: 0; }
 }
 
 /* ===================== Iris : neuf lignes, deux formes ===================== */
