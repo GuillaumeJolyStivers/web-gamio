@@ -156,7 +156,7 @@ export class Coque {
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
 
 /** Coin haut droit occupé (bouton posé sur le combat) : rien à partir de `x0`, jusqu'à `y1`. */
-export const coin = { x0: Infinity, y1: 0 };
+export const coin = { x0: Infinity, y1: 0, /** Annonce affichée : la bulle passe dessous. */ annonce: null as DOMRect | null };
 
 /** Rectangle retenu par la caméra : les chiffres et les bulles y restent. */
 export const libre: Rect = { x0: 0, y0: 0, x1: window.innerWidth, y1: window.innerHeight };
@@ -199,6 +199,7 @@ export function mesurer(): Rect[] | null {
   const avance = c.contains('a-trois') ? boite('#hud #advanceBtn') : null;
   coin.x0 = avance?.left ?? Infinity;
   coin.y1 = avance?.bottom ?? 0;
+  coin.annonce = c.contains('a-trois') ? boite('#hud .toast') : null;
   document.body.style.setProperty('--bloc-haut', `${Math.round(H - blocHaut)}px`);
   const places: Rect[] = [{ x0: 0, y0: haut, x1: droite, y1: Math.max(haut + 60, Math.min(blocHaut, caidBas ?? H)) }];
   if (!portrait && blocDroite && droite - blocDroite > 200) places.push({ x0: blocDroite, y0: haut, x1: droite, y1: caidBas ?? bas });

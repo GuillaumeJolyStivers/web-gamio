@@ -123,3 +123,5 @@ body.tel-l.a-trois .ir-intro { left: calc(var(--sa-l) + 348px); }
   body.tel-l.tiroir .trio .tr-name { font-size: 11px; }
   body.tel-l.tiroir .trio .tr-top, body.tel-l.tiroir .trio .tr-row { gap: 2px; }
 }
+/* Paysage : le raccourci « Équiper » et l'achat éclair restent à droite du bloc. */
+body.tel-l.tel-barre.a-trois:not(.tiroir) .tel-raccourcis { max-width: calc(100vw - var(--h-g) - var(--h-d) - 346px); }

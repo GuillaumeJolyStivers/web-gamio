@@ -92,6 +92,8 @@ export class FxLisible extends Fx {
     const y = Math.max(tel ? libre.y0 + 4 : 8, haut - h - 10);
     // Jamais sur le bouton du coin : la bulle glisse à sa gauche.
     const xx = tel && y < coin.y1 && x + w > coin.x0 - 4 ? Math.max(libre.x0 + 6, coin.x0 - w - 6) : x;
-    el.style.transform = `translate(${xx}px, ${y}px)`;
+    const t = tel ? coin.annonce : null;
+    const yy = t && xx < t.right && xx + w > t.left && y < t.bottom && y + h > t.top ? t.bottom + 4 : y;
+    el.style.transform = `translate(${xx}px, ${yy}px)`;
   }
 }
