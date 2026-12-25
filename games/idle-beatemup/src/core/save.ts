@@ -26,6 +26,7 @@ import { NOE_COSMETIC_BY_ID } from '../content/cosmetics-noe';
 import { IRIS_TONE_IDS } from '../content/lines-iris';
 import { MAX_CHAIN, MIN_CHAIN, REACTION_IDS, SAUCE_IDS, STARTING_SAUCES, uniqueSauceChain, type SauceId } from '../game/sauces';
 import { IRIS_CONDITIONS, type IrisRule } from '../game/iris';
+import type { Formes } from '../game/formes';
 import type { IrisTalentId } from '../game/talents-iris';
 import { TALENT_BY_ID, TALENT_TREES, mergeHonors, pointsFor, validTalents, type AnyTalentId, type TalentId } from '../game/talents';
 import { TONE_IDS } from '../game/lines';
@@ -388,6 +389,15 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
       bad(what);
       return null;
     });
+  /** Formes choisies : seulement des secondes formes cuisinées. */
+  const formes = (value: unknown, cooked: readonly SauceId[], what: string): Formes => {
+    const out: Formes = {};
+    for (const [k, v] of Object.entries(obj(value, what))) {
+      if (v === 2 && cooked.includes(k as SauceId)) out[k as SauceId] = 2;
+      else bad(what);
+    }
+    return out;
+  };
   const irisProfile = (value: unknown): IrisProfile => {
     const h = obj(value, 'heroes.iris');
     const p = defaultIrisProfile();
@@ -434,6 +444,14 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     p.reactions = ids4(h.reactions, 'iris.reactions', (x) => (REACTION_IDS as string[]).includes(x)) as IrisProfile['reactions'];
     p.read = ids4(h.read, 'iris.read', (x) => (REACTION_IDS as string[]).includes(x) || (SAUCE_IDS as string[]).includes(x));
     p.met = bool(h.met, false, 'iris.met');
+    // Secondes formes (absentes d'une partie d'avant) : fiches, cuisine, formes choisies.
+    p.sheets2 = sauceList(h.sheets2, 'iris.sheets2');
+    p.forms2 = sauceList(h.forms2, 'iris.forms2').filter((x) => p.sauces.includes(x));
+    p.form = formes(h.form, p.forms2, 'iris.form');
+    builds.forEach((b, i) => {
+      const kept = p.builds[i];
+      if (kept && isObj(b) && b.form !== undefined) kept.form = formes(b.form, p.forms2, 'iris.builds.form');
+    });
     // Ses améliorations et son équipement : absents d'une partie d'avant, elle part de zéro.
     const levels = obj(h.levels, 'iris.levels');
     for (const u of IRIS_UPGRADES) p.levels[u.id] = int(levels[u.id], 0, `iris.levels.${u.id}`, 0, u.max);

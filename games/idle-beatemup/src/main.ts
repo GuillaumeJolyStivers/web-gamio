@@ -20,6 +20,7 @@ import { NOE_STAGE, NOE_WAVE, grantNoeSheet, meetNoe, noeArrival, tourNoe } from
 import { GESTE_NOE, GESTE_IDS } from './game/gestes';
 import { ARRIVAL } from './content/lines-iris';
 import { SAUCES, gainSauceXp } from './game/sauces';
+import { FORMES, grantFormeSheet, tourFormes } from './game/formes';
 import { IrisIntro } from './ui/iris-intro';
 import { IrisCodex } from './ui/iris-codex';
 import { IrisPanel, type IrisPanelHooks } from './ui/iris-panel';
@@ -578,6 +579,9 @@ enc.events = {
       noeKill(def.id, st);
       // [C] Fiches de sauce des caïds de l'izakaya.
       for (const id of grantSauceSheets(save)) if (irisUnlocked(save)) enc.after(3.4, () => toast(`Fiche de sauce : ${SAUCES[id].name}`));
+      // Secondes formes : seulement d'un caïd battu avec elle, à la version voulue.
+      const forme = irisUnlocked(save) ? grantFormeSheet(save.heroes.iris, def.id, placeOf(st).version) : null;
+      if (forme) enc.after(4.8, () => toast(`Fiche de tir : ${FORMES[forme].name}`));
     }
     const gain = coinsFor(def.role, level, save.levels) * gearCoinMul * enc.talentMul('coins');
     const drop = rollDrop(def.role, level, save.nextItemId, effects(save.tree).itemChance * loot.itemChance * enc.talentMul('item'), irisUnlocked(save), regionOf(st).id === 'cambuse', noeHere());
@@ -1814,6 +1818,7 @@ function doGrandTour(perk: PerkId | null): void {
   save.heroes.iris.equipped = guns === undefined ? {} : { pistolets: guns };
   save.heroes.iris.levels = emptyIrisLevels();
   if (!has('memoire')) tourNoe(save.heroes.noe);
+  if (!has('memoire')) tourFormes(save.heroes.iris);
   save.won = [];
   const iris = save.heroes.iris;
   iris.talents = validTalents<IrisTalentId>(iris.talents, irisPoints(save).total, 'iris');

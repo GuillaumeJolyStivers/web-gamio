@@ -20,6 +20,7 @@ import { type DamageSource, type Mods, type ReactionTarget, type SauceEvent } fr
 import { REACTIONS, SAUCES, sauceLevel, type ReactionId, type SauceId } from './sauces';
 import { IRIS_COSMETIC_BY_ID, composeIrisLook } from '../content/cosmetics-iris';
 import type { IrisProfile } from './profile';
+import type { Formes } from './formes';
 import type { IrisTalentId } from './talents-iris';
 import { typesOf } from './ingredients';
 import type { HeroStats } from './combat';
@@ -32,6 +33,8 @@ export interface DuoSetup {
   chain: SauceId[];
   known: SauceId[];
   slots: number;
+  /** Sauces jouées sous leur seconde forme. */
+  form: Formes;
   talents: readonly IrisTalentId[];
   rules: IrisRule[];
   levelOf: (s: SauceId) => number;
@@ -210,6 +213,7 @@ export class Duo implements Ally {
     this.brain.setStats(irisStats(stats, setup.kit));
     this.brain.setChain(setup.chain, setup.known, setup.slots);
     this.brain.setTalents(setup.talents);
+    this.brain.forms = setup.form;
     this.brain.levelOf = setup.levelOf;
     if (JSON.stringify(setup.rules) !== JSON.stringify(this.brain.rules)) this.brain.setRules(setup.rules);
     if (!was) this.brain.hp = this.brain.stats.maxHp;
@@ -705,6 +709,7 @@ export function duoSetup(p: IrisProfile, ruleSlots: number, kit?: IrisKit): DuoS
   return {
     chain: p.chain,
     known: p.sauces,
+    form: p.form,
     slots: p.slots,
     talents: p.talents,
     rules: p.rules.slice(0, ruleSlots).filter((r): r is IrisRule => !!r),

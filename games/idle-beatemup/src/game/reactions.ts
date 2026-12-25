@@ -30,6 +30,7 @@ import type { Role } from '../content/types';
 import { S, SAUCES, reactionFor, sensitivity, type ReactionId, type SauceId } from './sauces';
 import { IT, type IrisTalentId } from './talents-iris';
 import type { Cond, TalentRuntime } from './talent-effects';
+import type { ZoneGenre } from './formes';
 
 /** Ce que le moteur doit savoir d'un ennemi. */
 export interface ReactionTarget {
@@ -56,7 +57,12 @@ export type SauceEvent =
   | { type: 'fall'; id: number }
   | { type: 'shatter'; id: number; neighbours: number[] }
   | { type: 'flambage'; ids: number[] }
-  | { type: 'rinse'; id: number };
+  | { type: 'rinse'; id: number }
+  // Secondes formes (game/formes.ts).
+  | { type: 'zone'; genre: ZoneGenre; x: number; z: number; r: number; dur: number }
+  | { type: 'zoneFin'; genre: ZoneGenre }
+  | { type: 'bombe'; id: number; delai: number }
+  | { type: 'eclate'; id: number; ids: number[] };
 
 export interface ReactionHost {
   targets(): readonly ReactionTarget[];

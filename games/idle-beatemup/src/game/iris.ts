@@ -26,6 +26,7 @@ import type { HeroStats } from './combat';
 import { BONUS_SHARE, armorReduction, sumStats, totals, type Item } from './gear';
 import { irisBoost, type IrisLevels } from './economy';
 import { RULE_COOLDOWN } from './rules';
+import { FORMES, type Formes } from './formes';
 import {
   DEFAULT_SAUCE_CHAIN, MAX_CHAIN, SAUCES, SAUCE_IDS, reactionFor, sauceLevel, sensitivity, tunedSauce, uniqueSauceChain,
   type ReactionId, type SauceId, type SauceMasteryXp,
@@ -213,6 +214,10 @@ export interface IrisShot {
   miss: boolean;
   /** Imposé par une règle. */
   rule: boolean;
+  /** Seconde forme : cibles (la principale d'abord) et nombre d'impacts (game/formes.ts). */
+  forme?: 2;
+  cibles?: number[];
+  coups?: number;
 }
 
 export class IrisBrain {
@@ -281,6 +286,9 @@ export class IrisBrain {
   setChain(chain: readonly SauceId[], known: readonly SauceId[] = chain, slots = MAX_CHAIN): void {
     this.chain = uniqueSauceChain(chain, known, slots);
   }
+
+  /** Les sauces jouées sous leur seconde forme. */
+  forms: Formes = {};
 
   setRules(rules: readonly IrisRule[]): void {
     this.rules = rules.map((r) => ({ ...r }));
@@ -508,7 +516,15 @@ export class IrisBrain {
       if (this.links > 0) this.links--;
       if (ctx.gaspardLinks > 0) this.host.cutLinks(1);
     }
-    return [{ sauce, targetId: target.id, hand: this.hand, dur, crit, miss, rule: !!rule }];
+    const shot: IrisShot = { sauce, targetId: target.id, hand: this.hand, dur, crit, miss, rule: !!rule };
+    if (this.forms[sauce] === 2) {
+      const f = FORMES[sauce];
+      const autres = this.inRange(ctx, sauce).filter((t) => t.id !== target.id).sort((a, b) => Math.abs(a.x - target.x) - Math.abs(b.x - target.x));
+      shot.forme = 2;
+      shot.cibles = [target.id, ...autres.slice(0, f.cibles - 1).map((t) => t.id)];
+      shot.coups = f.cibles === 1 ? f.dmg.length : f.dmg.length > 1 ? Math.min(f.dmg.length, shot.cibles.length) : 1;
+    }
+    return [shot];
   }
 
   /** Le jet arrive. */
