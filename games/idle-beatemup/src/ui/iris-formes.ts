@@ -40,7 +40,7 @@ export function formeCard(st: SauceChainState, id: SauceId, forme: 1 | 2): strin
   if (known && (forme === 1 || cooked)) {
     const stat = forme === 1 ? `1 cible · ${par(d.dmg / d.cadence)}` : `${cibles(f.cibles)} · ${par(parSeconde(f).tout)}`;
     return (
-      `<button type="button" class="ir-forme${on ? ' on' : ''}" data-forme="${forme}" data-de="${id}" data-key="forme-${id}-${forme}" aria-pressed="${on}" aria-label="${d.name}, ${name}, ${stat}">` +
+      `<button type="button" class="ir-forme${on ? ' on' : ''}" data-forme="${forme}" data-de="${id}" data-key="forme-${id}-${forme}" aria-pressed="${on}" aria-label="${d.name}, ${name}, ${stat}"${forme === 2 ? ` title="${f.effet}"` : ''}>` +
       `${badge}<span><b>${name}</b><small>${stat}</small>${forme === 2 ? `<small class="ir-effet">${f.effet}</small>` : ''}</span>` +
       `<i class="ir-coche" aria-hidden="true">${on ? '✓' : ''}</i></button>`
     );

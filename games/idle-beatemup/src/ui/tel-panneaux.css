@@ -412,9 +412,9 @@ body.tel .coin { flex: none; }
 
 /* ===================== Iris : neuf lignes, deux formes ===================== */
 body.tel :is(#shop, #wardrobe) .ir-chain .ir-shelf { display: flex; flex-direction: column; gap: 10px; }
-body.tel :is(#shop, #wardrobe) .ir-row .ir-card { width: 100%; min-height: 48px; }
-body.tel :is(#shop, #wardrobe) .ir-row .ir-card small { display: block; }
-body.tel :is(#shop, #wardrobe) .ir-row .ir-card.off { opacity: 1; border-style: dashed; border-left-style: solid; background: none; cursor: default; }
+body.tel :is(#shop, #wardrobe) .ir-ligne .ir-card { width: 100%; min-height: 48px; }
+body.tel :is(#shop, #wardrobe) .ir-ligne .ir-card small { display: block; }
+body.tel :is(#shop, #wardrobe) .ir-ligne .ir-card.off { opacity: 1; border-style: dashed; border-left-style: solid; background: none; cursor: default; }
 body.tel :is(#shop, #wardrobe) .ir-forme { min-height: 60px; padding: 5px; border: 2px solid var(--d-trait); border-radius: 9px; background: var(--d-carte); color: var(--d-encre); }
 body.tel :is(#shop, #wardrobe) .ir-forme b { font-size: 13px; }
 body.tel :is(#shop, #wardrobe) .ir-forme small { font-size: 12px; opacity: 1; }

@@ -123,7 +123,7 @@ export class SauceChainEditor {
       const forme = st.form?.[s] ?? 1;
       out.push(
         `<li><button type="button" class="ir-slot${sel}${near ? (near.full ? ' to-react' : ' to-react half') : ''}" style="--sc:${d.color}" data-slot="${i}" data-drag="${s}" data-key="slot${i}" aria-pressed="${this.selected === i}" aria-label="Emplacement ${i + 1} : ${d.name}, forme ${forme}">` +
-          `<span class="ir-grip" aria-hidden="true">⠿</span><span class="ir-n">${i + 1}</span>${tirIcon(s, forme)}${formeBadge(forme)}<span class="ir-txt"><b>${d.name}</b><small>${d.effectName} · M${sauceLevel(st.mastery, s)}</small></span></button></li>`,
+          `<span class="ir-grip" aria-hidden="true">⠿</span><span class="ir-n">${i + 1}</span>${tirIcon(s, forme)}${formeBadge(forme)}<span class="ir-txt"><b>${d.name.replace(' au bicarbonate', '<span class="long"> au bicarbonate</span>')}</b><small>${d.effectName} · M${sauceLevel(st.mastery, s)}</small></span></button></li>`,
       );
       if (st.chain.length > 1) {
         const wrap = i === st.chain.length - 1;
@@ -163,7 +163,7 @@ export class SauceChainEditor {
         (r ? `<span class="ir-after">✦ ${REACTIONS[r.id].name}${r.full ? '' : ' (moitié)'}</span>` : '') +
         '</span>';
       out.push(
-        `<li class="ir-row${known ? '' : ' unknown'}" style="--sc:${d.color}">` +
+        `<li class="ir-ligne${known ? '' : ' absente'}" style="--sc:${d.color}">` +
           (known
             ? `<button type="button" class="ir-card${at >= 0 ? ' used' : ''}" data-sauce="${s}" data-drag="${s}" data-key="sauce-${s}" title="${d.effect}" aria-label="Poser la sauce ${d.name} dans la chaîne"><span class="ir-grip" aria-hidden="true">⠿</span>${head}</button>`
             : `<div class="ir-card off">${head}</div>`) +
