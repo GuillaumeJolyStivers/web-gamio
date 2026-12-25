@@ -39,7 +39,7 @@ export const raccorde = (a: Pick<Geste, 'finit'>, b: Pick<Geste, 'prend'>): bool
 export const NOE = {
   /** Coefficient unique de son attaque, calé en simulation : 1,35 fois le duo. Gaspard cumule
    * maîtrise, synergies et talents que Noé n’a pas : ce coefficient les remplace. */
-  atkMul: 8.5,
+  atkMul: 6,
   hpMul: 0.5,
   slotsMin: 4,
   slotsMax: 10,
@@ -98,5 +98,13 @@ export interface Appuis {
 /** Qui il va chercher d'abord : réglage du joueur (éditeur de gestes). */
 export const CONSIGNES = ['tireurs', 'soutiens', 'caid', 'gaspard'] as const;
 export type Consigne = (typeof CONSIGNES)[number];
+
+/**
+ * Variété de sa chaîne (HEROS3 §6), de la forme de `varietyMul` : chaque geste en plus compte,
+ * et davantage encore au-delà du sixième. La meilleure chaîne prend tous les emplacements.
+ */
+export const NOE_VARIETY = { short: 0.1, long: 0.12 } as const;
+export const noeVarietyMul = (length: number): number =>
+  1 + NOE_VARIETY.short * Math.min(3, Math.max(0, length - 3)) + NOE_VARIETY.long * Math.max(0, length - 6);
 
 export const APPUIS = { max: 3, ceil: 4, recharge: 6, floor: 3, linkSlow: 0.25, riposte: { hits: 4, pare: 2, cd: 3 }, downS: 10, revive: 0.5, reviveAppuis: 2 } as const;

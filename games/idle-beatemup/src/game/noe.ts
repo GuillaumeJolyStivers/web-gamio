@@ -18,7 +18,7 @@ import type { Role } from '../content/types';
 import type { Ally, AllyWorld, HitInfo, TeamFoe } from './team';
 import type { HeroStats } from './combat';
 import type { NoeProfile } from './profile';
-import { APPUIS, NOE, PARE, type Appuis, type Consigne } from './noe-contrat';
+import { APPUIS, NOE, PARE, noeVarietyMul, type Appuis, type Consigne } from './noe-contrat';
 import { ParePool } from './pare';
 import { noeMods, type NoeMods } from './noe-mods';
 import { TalentRuntime, type Cond, type Stat, type WorldAct } from './talent-effects';
@@ -40,7 +40,7 @@ export const NOE_REGLAGES = {
    * maîtrises et réactions les multiplient bien au-delà de l'attaque affichée). C'est la
    * part de leurs dégâts par seconde qui fait sa frappe ; jamais sous NOE.atkMul.
    */
-  diapason: 0.15,
+  diapason: 0.11,
   /** Durée (s de combat) sur laquelle cette mesure est lissée. */
   diapasonS: 30,
   /** Bonus sur la ligne arrière : c'est là qu'il fait mal. */
@@ -922,7 +922,7 @@ export class NoeAlly implements Ally {
     if (x.bonus?.roles.includes(role)) d *= x.bonus.mul;
     if (x.below && crans < x.below.n) d *= x.below.mul;
     if (x.finisher) d *= 1 + x.finisher.per * crans;
-    d *= this.edge(f.id, boss, crans);
+    d *= this.edge(f.id, boss, crans) * noeVarietyMul(noeChain(this.host.profile()).length);
     const crit = run.crit || (!!x.critLast && last) || Math.random() < this.crit + (x.critPlus ?? 0);
     if (crit) {
       d *= this.critMul * (this.vulns.get(f.id)?.mul ?? 1);
