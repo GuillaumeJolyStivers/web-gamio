@@ -26,7 +26,7 @@ export const NOE_TALENTS: Branch<NoeTalentId>[] = buildBranches<NoeTalentId>([
       ['an_passchasse', 'Pas chassé', 'Un 4e appui.', 'Un de plus. Je les compte.'],
       ['an_croix', 'Riposte en croix', 'Tes ripostes comptent 8 coups au lieu de 4 : elles font le double.', 'Huit. Pas un de moins.'],
       ['an_tete', 'Appui sur la tête', 'Un ennemi qui tombe sous tes coups rend 1 appui.', 'Merci pour le marchepied.'],
-      ['an_troptard', 'Trop tard', 'Une zone (la marée) s’esquive, toutes les 20 s au plus.', 'Déjà parti. Désolé.'],
+      ['an_troptard', 'Trop tard', 'Une zone s’esquive toutes les 20 s au plus : marée, et à court d’appuis encre, fil ou éclats.', 'Déjà parti. Désolé.'],
       ['an_glisse', 'Glissade parfaite', 'La riposte étourdit 0,6 s (un caïd : 0,24 s).', 'Sol mouillé. Exprès.'],
       ['an_intouchable', 'Intouchable', 'À 4 appuis : +25 % de dégâts.', 'Quatre appuis. Zéro tache.'],
     ],
@@ -61,7 +61,7 @@ export const NOE_TALENTS: Branch<NoeTalentId>[] = buildBranches<NoeTalentId>([
       ['pa_passe', 'Passe au chef', 'Quand Gaspard frappe un ennemi au maximum de crans, tu retrouves 1 appui.', 'Servi, chef. De rien.'],
       ['pa_assaison', 'Assaisonnement', 'Les sauces d’Iris durent 30 % de plus sur un ennemi paré.', 'Ça pénètre mieux.'],
       ['pa_peau', 'Peau neuve interdite', 'Les crans ne repoussent plus.', 'Épluché reste épluché.'],
-      ['pa_miseanu', 'Mise à nu collective', 'Sur un ennemi au maximum de crans, les critiques de Gaspard font 20 % de plus.', 'Plus rien pour se cacher.'],
+      ['pa_miseanu', 'Mise à nu collective', 'Sur un ennemi au maximum de crans, les critiques des trois héros font 10 % de plus.', 'Plus rien pour se cacher.'],
     ],
     more: [
       ['pa_economes', 'Économe aiguisé', [d('pare', 0.016)], 'Une pelure à la fois.'],
@@ -93,7 +93,7 @@ export const NOE_TALENTS: Branch<NoeTalentId>[] = buildBranches<NoeTalentId>([
       ['ra_fond', 'Double fond', 'Chaque 10e coup compte double.', 'Dix. Le dixième pèse.'],
       ['ra_joker', 'Joker', 'Une fois par boucle, un geste pris avec un petit couteau raccorde avec tout.', 'Celui-là va partout.'],
       ['ra_sept', 'Septième vitesse', 'La Cadence monte à 7 crans.', 'Six, sept. Je compte.'],
-      ['ra_poches', 'Poches cousues', 'Tu ramasses en passant : +10 % de chance d’objet et d’ingrédients.', 'Recousues. Elles tiennent.'],
+      ['ra_poches', 'Poches cousues', 'Tu rafles en passant ce qui tombe : +10 % de chance d’objet et d’ingrédients.', 'Recousues. Elles tiennent.'],
       ['ra_rein', 'Coup de rein', 'Après une boucle sans casse, le geste suivant frappe deux fois plus fort.', 'Celui-là, offert.'],
     ],
     more: [

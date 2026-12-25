@@ -30,7 +30,7 @@
 // - Tout coup qui vise un allié passe par `hurt(dégâts, effet, info)` : c'est LÀ que
 //   vivent l'esquive (appuis, `noe-contrat.ts`), l'armure et le K.O. `info.heavy` marque
 //   un coup lourd et annoncé (costaud, caïd, canon).
-// - Les zones (marée, flaque, brûlure) passent par `wash` : elles ne s'esquivent pas.
+// - Les zones (marée) passent par `wash` : les appuis ne les esquivent pas (seul « Trop tard »).
 //
 // CE QUE L'INTERFACE DEVRA PRÉVOIR À TROIS (lot 5, rien n'est refait ici)
 // - une barre de vie par allié (aujourd'hui : Gaspard et Iris en dur dans `main.ts`) ;
@@ -54,6 +54,8 @@ export interface HitInfo {
   heavy?: boolean;
   /** L'ennemi qui frappe, s'il est connu. */
   foe?: number;
+  /** Zone (éclats d'un voisin qui tombe) : « Trop tard » l'esquive sans appui. */
+  zone?: boolean;
 }
 
 /** Ennemi vu par un héros. */
@@ -128,6 +130,8 @@ export interface Ally {
   reactionTaken?(id: number): number;
   /** Durée des sauces posées sur cet ennemi (1 : rien). */
   sauceDur?(id: number): number;
+  /** Ce que les critiques de l'équipe prennent en plus sur cet ennemi (« Mise à nu collective »). */
+  critVuln?(id: number): number;
   /** Part de la garde (costauds, caïds) qui reste (1 : entière). */
   guardKeep?(id: number): number;
   /** Un coup de Gaspard va porter : multiplicateur (« Mise à nu ») et effets. */
@@ -176,6 +180,7 @@ export interface AllyWorld {
   /** Ce que l'équipe ajoute aux brûlures et réactions d'Iris (1 : rien). */
   reactionTaken(id: number): number;
   /** Durée des sauces d'Iris sur cet ennemi (1 : rien). */
+  critVuln?(id: number): number;
   sauceDur?(id: number): number;
   stun(id: number, seconds: number): void;
   hero(): { x: number; z: number; hpRatio: number; regen: number; target: number | null; inked: boolean; links: number; nextHeavy: boolean };
@@ -329,6 +334,12 @@ export class Team {
   reactionTaken(id: number): number {
     let m = 1;
     for (const a of this.list) if (a.active) m *= a.reactionTaken?.(id) ?? 1;
+    return m;
+  }
+
+  critVuln(id: number): number {
+    let m = 1;
+    for (const a of this.list) if (a.active) m *= a.critVuln?.(id) ?? 1;
     return m;
   }
 

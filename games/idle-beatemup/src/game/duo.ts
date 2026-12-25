@@ -125,6 +125,7 @@ export class Duo implements Ally {
       breakShell: (id, n) => world.breakShell(id, n),
       stun: (id, s) => world.stun(id, s),
       sauceDur: (id) => world.sauceDur?.(id) ?? 1,
+      critVuln: (id) => world.critVuln?.(id) ?? 1,
       emit: (ev) => this.onEvent(ev),
       healGaspard: (hp) => world.healGaspard(hp),
       cleanInk: () => world.cleanInk(),

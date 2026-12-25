@@ -471,13 +471,26 @@ export class NoeAlly implements Ally {
 
   /** Les zones ne s'esquivent pas : la marée lui prend une part de ses PV. */
   wash(): void {
-    if (!this.standing) return;
-    if (this.mods.zoneEvery > 0 && this.zoneT <= 0) {
-      this.zoneT = this.mods.zoneEvery;
-      this.world.fx.number(new Vector3(this.x, 1.95, this.z), 'Trop tard !', 'miss', '#8fc0ff');
-      return;
-    }
+    if (!this.standing || this.zoneDodge()) return;
     this.wound(this.maxHp * NOE_REGLAGES.tide);
+  }
+
+  /** « Trop tard » : vrai si la zone qui arrive est esquivée. */
+  private zoneDodge(): boolean {
+    if (!(this.mods.zoneEvery > 0) || this.zoneT > 0) return false;
+    this.zoneT = this.mods.zoneEvery;
+    this.world.fx.number(new Vector3(this.x, 1.95, this.z), 'Trop tard !', 'miss', '#8fc0ff');
+    return true;
+  }
+
+  critVuln(id: number): number {
+    return this.pare.crans(id) >= this.pare.max ? this.mods.maxCritAll : 1;
+  }
+
+  /** « Poches cousues » : où va ce qu'il empoche ; null s'il ne peut pas. */
+  rafle(): Vector3 | null {
+    if (!this.mods.rafle || !this.standing) return null;
+    return new Vector3(this.x, 1.1, this.z);
   }
 
   interrupt(seconds: number): void {
@@ -903,9 +916,7 @@ export class NoeAlly implements Ally {
     const back = f.x - this.world.hero().x > NOE_REGLAGES.backFrom;
     if (back) d *= NOE_REGLAGES.backMul;
     // Ses bonus acquis (équipement, améliorations, talents), rassemblés pour les plafonner.
-    let bonus = md.dmg * (run.boost ?? 1) * (boss ? md.dmgBoss : 1) * (back ? md.dmgBack : md.dmgMelee);
-    if (md.fullAppuiDmg && this.appuis.n >= APPUIS.ceil) bonus *= 1 + md.fullAppuiDmg;
-    if (md.doubleEvery && ++this.hitN % md.doubleEvery === 0) bonus *= 2;
+    let bonus = md.dmg * (boss ? md.dmgBoss : 1) * (back ? md.dmgBack : md.dmgMelee);
     bonus *= this.tk.buffDmg * this.tk.mul((c: Cond) => {
       switch (c) {
         case 'boss': return boss;
@@ -925,6 +936,11 @@ export class NoeAlly implements Ally {
     // Au total (attaque et vitesse comprises), ils ne multiplient jamais plus que le plafond.
     const whole = bonus * this.gain * md.vitesse;
     d *= whole > NOE_REGLAGES.bonusCap ? (bonus * NOE_REGLAGES.bonusCap) / whole : bonus;
+    // Les trois majeurs annoncés en clair (Coup de rein, Intouchable, Double fond) passent
+    // au-dessus du plafond : leur effet doit se voir.
+    d *= run.boost ?? 1;
+    if (md.fullAppuiDmg && this.appuis.n >= APPUIS.ceil) d *= 1 + md.fullAppuiDmg;
+    if (md.doubleEvery && ++this.hitN % md.doubleEvery === 0) d *= 2;
     if (x.bonus?.roles.includes(role)) d *= x.bonus.mul;
     if (x.below && crans < x.below.n) d *= x.below.mul;
     if (x.finisher) d *= 1 + x.finisher.per * crans;
@@ -932,6 +948,8 @@ export class NoeAlly implements Ally {
     const crit = run.crit || (!!x.critLast && last) || Math.random() < this.crit + (x.critPlus ?? 0);
     if (crit) {
       d *= this.critMul * (this.vulns.get(f.id)?.mul ?? 1);
+      // « Mise à nu » sur ses propres critiques : elle compte dans le plafond de ses bonus.
+      d *= Math.min(this.critVuln(f.id), Math.max(1, NOE_REGLAGES.bonusCap / Math.min(whole, NOE_REGLAGES.bonusCap)));
       this.tk.fire('crit');
     }
     if (f.shell) d *= SHELL.burn;
@@ -1125,6 +1143,8 @@ export class NoeAlly implements Ally {
       if (!v.busy) v.esquiver(this.z > (FLOOR_Z_MIN + FLOOR_Z_MAX) / 2 ? 'salle' : 'mur');
       return;
     }
+    // Encre, fil, éclats : à court d'appuis, « Trop tard » les esquive aussi.
+    if ((info?.from === 'phase' || info?.zone) && this.zoneDodge()) return;
     this.stats.taken++;
     // Sans appui, il ne tient pas : un coup lui prend au moins cette part de ses PV nus.
     this.wound(Math.max(dmg, this.bareHp * (info?.heavy ? NOE_REGLAGES.hitHeavy : NOE_REGLAGES.hitLight)));
@@ -1239,7 +1259,7 @@ export class NoeAlly implements Ally {
     if (!f || !this.standing || Math.hypot(f.x - this.x, f.z - this.z) > NOE_REGLAGES.splashR) return;
     // Les gros éclatent plus fort : un coup lourd.
     const heavy = f.def.role === 'caid';
-    this.world.after(0.12, () => this.hurt(0, undefined, { from: 'contact', heavy }));
+    this.world.after(0.12, () => this.hurt(0, undefined, { from: 'contact', heavy, zone: true }));
   }
 
   foeDies(id: number): void {

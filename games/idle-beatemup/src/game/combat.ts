@@ -366,6 +366,7 @@ export class Combat {
       },
       reactionTaken: (id) => this.team.reactionTaken(id),
       sauceDur: (id: number) => this.team.sauceDur(id),
+      critVuln: (id: number) => this.team.critVuln(id),
       scene: this.scene,
       fx: this.fx,
       sfx: () => this.sfx,

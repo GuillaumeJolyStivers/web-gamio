@@ -235,6 +235,10 @@ body.tel #wardrobe .w-head {
 body.tel-p #wardrobe .w-head { border-radius: 14px 14px 0 0; }
 body.tel #wardrobe .w-head h2 { flex: 0 1 auto; min-width: 0; margin: 0 auto 0 0; overflow: hidden; font-size: 17px; line-height: 44px; white-space: nowrap; text-overflow: ellipsis; text-shadow: none; text-transform: none; color: var(--d-encre); }
 body.tel #wardrobe .w-close { display: none; }
+/* Trois portraits : un peu plus serrés, pour que « Vestiaire » reste entier (360 et 667 px). */
+body.tel #wardrobe .w-head:has(.w-hero:nth-child(3)) { gap: 4px; padding-left: 6px; }
+body.tel #wardrobe .w-head:has(.w-hero:nth-child(3)) h2 { font-size: 16px; }
+body.tel #wardrobe .w-heroes:has(.w-hero:nth-child(3)) .w-hero { width: 39px; min-width: 39px; }
 body.tel #wardrobe .w-heroes { flex: none; gap: 0; margin: 0; height: 48px; border: 2px solid var(--d-encre); border-radius: 8px; overflow: hidden; }
 body.tel #wardrobe .w-hero,
 body.tel #wardrobe .w-hero[aria-pressed] { justify-content: center; width: 44px; min-width: 44px; min-height: 44px; padding: 0; gap: 0; border: 0; border-radius: 0; background: var(--d-carte); color: var(--d-encre); font-size: 0; opacity: 1; }

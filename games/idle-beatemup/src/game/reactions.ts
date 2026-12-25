@@ -65,6 +65,8 @@ export interface ReactionHost {
   stun(id: number, seconds: number): void;
   /** Durée des sauces posées sur lui (équipe). */
   sauceDur?(id: number): number;
+  /** Ce qu'un critique prend en plus sur lui (équipe). */
+  critVuln?(id: number): number;
   emit(ev: SauceEvent): void;
 }
 
@@ -312,6 +314,7 @@ export class SauceEngine {
     this.atk = o.atk;
     const s = this.get(id);
     let d = o.atk * (o.dmg ?? SAUCES[sauce].dmg) * sensitivity(sauce, t.ing) * this.taken(s, t) * (o.critMul ?? 1);
+    if ((o.critMul ?? 1) > 1) d *= this.host.critVuln?.(t.id) ?? 1;
     // La garde des gros gabarits tient contre un jet, sauf si l'acide l'a entamée.
     if (t.role === 'costaud' || t.role === 'caid') {
       const guard = t.role === 'caid' ? 0.75 : 0.6;

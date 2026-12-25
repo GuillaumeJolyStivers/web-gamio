@@ -49,7 +49,7 @@ export interface NoeMods {
   pareSpread: boolean;
   /** « Passe au chef » : Gaspard lui rend 1 appui quand il frappe un ennemi au maximum de crans. */
   passChef: boolean;
-  /** « Mise à nu collective » : multiplicateur des critiques de Gaspard sur un ennemi au maximum. */
+  /** « Mise à nu collective » : multiplicateur des critiques des trois héros sur un ennemi au maximum. */
   maxCritAll: number;
   // --- Chaîne --------------------------------------------------------------------
   cadenceMax: number;
@@ -72,6 +72,8 @@ export interface NoeMods {
   koAppui: boolean;
   /** « Trop tard » : une zone s'esquive toutes les n secondes (0 : jamais). */
   zoneEvery: number;
+  /** « Poches cousues » : il empoche au vol ce qui tombe (visible, sans geste). */
+  rafle: boolean;
   /** « Intouchable » : bonus de dégâts à 4 appuis (0,25 : +25 %). */
   fullAppuiDmg: number;
   /** « À terre » : durée (s) et part de PV au relevé. */
@@ -93,7 +95,7 @@ export const NOE_MODS: Readonly<NoeMods> = {
   pareEvery: PARE.every, pareMax: PARE.max, parePer: 1, noRegrow: false, pareSpread: false, passChef: false, maxCritAll: 1,
   cadenceMax: NOE.cadence.max, cadenceBonus: NOE.cadence.bonus, cadenceKeep: 0, joker: false, loopBonus: false,
   appuis: APPUIS.max, recharge: APPUIS.recharge, riposteHits: APPUIS.riposte.hits, riposteCd: APPUIS.riposte.cd, riposteStun: 0,
-  koAppui: false, zoneEvery: 0, fullAppuiDmg: 0, downS: APPUIS.downS, revive: APPUIS.revive,
+  koAppui: false, zoneEvery: 0, rafle: false, fullAppuiDmg: 0, downS: APPUIS.downS, revive: APPUIS.revive,
   capCd: 1, capDur: 1, sauceDur: 1, talents: [],
 };
 

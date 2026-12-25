@@ -79,6 +79,24 @@ export class Fx {
     this.floaters.push({ el, pos: pos.clone(), t: 0, life: kind === 'crit' ? 1.0 : 0.8, rise: kind === 'heal' ? 40 : 55 });
   }
 
+  /** « Poches cousues » : un objet file de l'ennemi à la poche, sans rien arrêter. */
+  rafle(from: Vector3, to: Vector3, color: string): void {
+    const a = this.project(from.add(new Vector3(0, 0.7, 0)));
+    const b = this.project(to);
+    if (!a || !b) return;
+    const el = this.make('rafle-fly');
+    el.style.background = color;
+    el.style.transform = `translate(${a.x}px, ${a.y}px)`;
+    requestAnimationFrame(() => {
+      el.style.transition = 'transform 0.5s cubic-bezier(.45,-0.6,.6,1)';
+      el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(400deg) scale(0.7)`;
+    });
+    setTimeout(() => {
+      el.remove();
+      this.number(to.add(new Vector3(0, 0.5, 0)), 'Raflé !', 'loot', '#8fc0ff');
+    }, 520);
+  }
+
   /** Pièces qui volent de l'ennemi vers la bourse ; `onArrive` à l'arrivée de la première. */
   coins(pos: Vector3, count: number, target: HTMLElement, onArrive: () => void): void {
     const s = this.project(pos);

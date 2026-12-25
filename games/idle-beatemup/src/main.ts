@@ -595,10 +595,14 @@ enc.events = {
     rateCoins += gain;
     rateKills++;
     // Ingrédients lâchés, par type (recettes-coups), et fiches-recettes.
-    rollIngredients(def.id, def.role, effects(save.tree).ingredientMul * loot.ingredients * enc.talentMul('ing')).forEach(([t, got], i) => {
+    const ings = rollIngredients(def.id, def.role, effects(save.tree).ingredientMul * loot.ingredients * enc.talentMul('ing'));
+    ings.forEach(([t, got], i) => {
       save.ingredients[t] += got;
       fx.number(enc.lastKillPos.add(new Vector3(0, 0.8 + i * 0.35, 0)), `+${got} ${ING_NAME[t]}`, 'loot', ING_COLOR[t]);
     });
+    // « Poches cousues » : ce qui tombe file dans les poches de Noé (le butin est déjà compté).
+    const pocket = drop || ings.length ? noe?.rafle() : null;
+    if (pocket) fx.rafle(enc.lastKillPos, pocket, ings.length ? ING_COLOR[ings[0][0]] : '#ffe68a');
     // La fiche d'un caïd s'annonce après le « Stage libéré ».
     for (const m of sheetsOnKill(save, def.role, def.family, save.totalKills)) {
       if (def.role === 'caid') enc.after(2.7, () => announceSheet(m));

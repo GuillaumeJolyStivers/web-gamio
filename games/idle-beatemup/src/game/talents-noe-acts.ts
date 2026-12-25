@@ -23,12 +23,15 @@ const MAJORS: Record<NoeMajorId, (m: NoeMods, more: Active[]) => void> = {
   pa_passe: (m) => (m.passChef = true),
   pa_assaison: (m) => (m.sauceDur = 1.3),
   pa_peau: (m) => (m.noRegrow = true),
-  pa_miseanu: (m) => (m.maxCritAll = 1.2),
+  pa_miseanu: (m) => (m.maxCritAll = 1.1),
   ra_leste: (m) => (m.cadenceKeep = 0.5),
   ra_fond: (m) => (m.doubleEvery = 10),
   ra_joker: (m) => (m.joker = true),
   ra_sept: (m) => (m.cadenceMax = NOE.cadence.max + 2),
-  ra_poches: (_m, more) => more.push({ name: NOE_TALENT_BY_ID.ra_poches.name, rank: 1, fx: [stat('item', 0.1), stat('ing', 0.1)] }),
+  ra_poches: (m, more) => {
+    m.rafle = true;
+    more.push({ name: NOE_TALENT_BY_ID.ra_poches.name, rank: 1, fx: [stat('item', 0.1), stat('ing', 0.1)] });
+  },
   ra_rein: (m) => (m.loopBonus = true),
 };
 
