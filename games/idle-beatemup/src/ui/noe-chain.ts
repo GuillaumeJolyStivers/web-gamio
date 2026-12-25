@@ -187,7 +187,7 @@ export class NoePanel {
       `<button type="button" class="vtab${this.view === v ? ' active' : ''}" data-view="${v}" data-key="nc-view-${v}" aria-pressed="${this.view === v}">${label}</button>`;
     return (
       `<div class="views">${view('chain', 'Chaîne')}${view('kitchen', `Cuisine${ready ? ` <span class="vcount">${ready}</span>` : todo.length ? ` (${todo.length})` : ''}`)}</div>` +
-      (this.view === 'chain' ? `<div class="nc-chain"><div class="nc-left">${this.renderRibbon(s)}</div><div class="nc-right">${this.renderShelf(s)}</div></div>` : this.renderKitchen(s, todo))
+      (this.view === 'chain' ? `<div class="nc-chain"><div class="nc-left">${this.renderRibbon(s)}</div><div class="nc-right">${this.renderShelf(s)}</div><div class="nc-end">${this.renderConsigne()}</div></div>` : this.renderKitchen(s, todo))
     );
   }
 
@@ -249,11 +249,19 @@ export class NoePanel {
       '<p class="cp-title">★ Chaîne recommandée</p><div class="nc-row">' +
         SITUATIONS.map(([id, label]) => `<button type="button" class="ibtn nc-reco" data-reco="${id}" data-key="nc-reco-${id}">${label}</button>`).join('') +
         (this.undo?.to === chain.join() ? '<button type="button" class="ibtn" data-undo data-key="nc-undo">↶ Annuler</button>' : '') +
-        '</div><p class="cp-title">Saut « Derrière ! » <small>qui il vise d’abord</small></p><div class="nc-row">' +
-        CONSIGNES.map((c) => `<button type="button" class="fchip${p.consigne === c ? ' active' : ''}" data-consigne="${c}" data-key="nc-c-${c}" aria-pressed="${p.consigne === c}">${CONSIGNE_NOM[c]}</button>`).join('') +
-        '</div><p class="cp-hint">Un canonnier à la mèche allumée passe toujours en premier.</p>',
+        '</div>',
     );
     return out.join('');
+  }
+
+  /** Qui le saut vise d'abord. */
+  private renderConsigne(): string {
+    const p = this.p;
+    return (
+      '<p class="cp-title">Saut « Derrière ! » <small>qui il vise d’abord</small></p><div class="nc-row">' +
+      CONSIGNES.map((c) => `<button type="button" class="fchip${p.consigne === c ? ' active' : ''}" data-consigne="${c}" data-key="nc-c-${c}" aria-pressed="${p.consigne === c}">${CONSIGNE_NOM[c]}</button>`).join('') +
+      '</div><p class="cp-hint">Un canonnier à la mèche allumée passe toujours en premier.</p>'
+    );
   }
 
   // --- Gestes ------------------------------------------------------------------
@@ -438,7 +446,8 @@ export class NoePanel {
       else {
         this.undo = { from: chain, to: r.chain.join() };
         this.set(r.chain);
-        this.note = `Chaîne « ${name} » : ${r.links} raccord${r.links > 1 ? 's' : ''} sur ${r.chain.length}, environ +${Math.max(1, Math.round(r.gain * 100))} % de dégâts.`;
+        const short = r.chain.length < Math.min(s.heroes.noe.slots, s.heroes.noe.gestes.length) ? ` Volontairement ${r.chain.length} gestes : les plus forts reviennent plus souvent.` : '';
+        this.note = `Chaîne « ${name} » : ${r.links} raccord${r.links > 1 ? 's' : ''} sur ${r.chain.length}, environ +${Math.max(1, Math.round(r.gain * 100))} % de dégâts.${short}`;
       }
     } else if (d.undo !== undefined) {
       if (this.undo) this.set(this.undo.from);
