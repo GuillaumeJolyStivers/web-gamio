@@ -65,6 +65,16 @@ export function cookNoe(s: { ingredients: Larder }, p: NoeProfile, id: string): 
   return true;
 }
 
+/**
+ * La Grande Tournée le fait repartir, comme Iris : il reviendra au début du Jardin.
+ * Sa maîtrise, ses talents, ses fiches et ses apparences restent.
+ */
+export function partirNoe(p: NoeProfile): void {
+  if (!p.met) return;
+  p.met = false;
+  p.parti = true;
+}
+
 /** Grande Tournée : les fiches restent, la cuisine est à refaire, les quatre de départ restent. */
 export function tourNoe(p: NoeProfile): void {
   if (!p.met) return;

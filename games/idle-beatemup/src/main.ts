@@ -9,7 +9,7 @@ import { Graphics } from './render/graphics';
 import { Hero, type HeroAction } from './render/hero';
 import { COSMETICS, COSMETIC_BY_ID, composeLook, unlocked } from './content/cosmetics';
 import { computeStats } from './game/stats';
-import { BARS, grantSauceSheets, irisUnlocked, pointsOf, progressOf, rememberLooks } from './game/profile';
+import { BARS, caidsBeaten, grantSauceSheets, irisUnlocked, pointsOf, progressOf, rememberLooks } from './game/profile';
 import { duoSetup } from './game/duo';
 import { NoeAlly } from './game/noe';
 import { NOE_CAPS, NOE_REGLAGES, type NoeCap } from './game/noe';
@@ -19,7 +19,7 @@ import { gesteReady } from './game/noe-shop';
 import { noeGearMods, noePower, noeLook } from './game/noe-gear';
 import { applyNoeTalents } from './game/talents-noe-acts';
 import { NOE_PORTRAIT } from './render/noe-portrait';
-import { NOE_STAGE, NOE_WAVE, grantNoeSheet, meetNoe, noeArrival, tourNoe } from './game/noe-carriere';
+import { NOE_STAGE, NOE_WAVE, grantNoeSheet, meetNoe, noeArrival, partirNoe, tourNoe } from './game/noe-carriere';
 import { GESTE_NOE, GESTE_IDS } from './game/gestes';
 import { ARRIVAL } from './content/lines-iris';
 import { SAUCES, gainSauceXp } from './game/sauces';
@@ -33,7 +33,8 @@ import { IRIS_ABILITIES, IRIS_CONDITIONS, decodeIrisAct, type IrisAbilityId, typ
 import { STARTING_SAUCES, uniqueSauceChain } from './game/sauces';
 import { PORTRAIT_GASPARD, PORTRAIT_IRIS } from './ui/iris-icons';
 import { IRIS_BAR_HERO } from './render/iris-portrait';
-import { mergeHonors, validTalents } from './game/talents';
+import { mergeHonors, validTalents, type AnyTalentId } from './game/talents';
+import { noePoints } from './game/talents-noe-acts';
 import type { IrisTalentId } from './game/talents-iris';
 import { Wardrobe } from './ui/wardrobe';
 import { Audio } from './core/audio';
@@ -721,7 +722,7 @@ function noeWave(st: number, wave: number): void {
   const how = noeArrival(save, st);
   if (how === 'now') {
     meetNoe(save.heroes.noe);
-    toast('Noé « Sifflet » rejoint la brigade');
+    toast(save.heroes.noe.parti ? 'Noé est de retour' : 'Noé « Sifflet » rejoint la brigade');
     persist();
   } else if (how === 'scene' && wave === NOE_WAVE) noe.arrive();
 }
@@ -1258,12 +1259,14 @@ const NOE_BOUTONS: Record<NoeCap, [string, string, string]> = {
   ultime: ['Le harnais', 'D', 'M4 4l16 16M20 4L4 20M12 2v20M2 12h20'],
 };
 const irisKey = (id: IrisAbilityId): string => Object.keys(IRIS_KEYS).find((k) => IRIS_KEYS[k] === id)!.toUpperCase();
+/** Iris est à ses côtés (sinon Noé est seul avec Gaspard). */
+const irisHere = (): boolean => irisUnlocked(save) && enc.duo.active;
 function trioHeroes(): TrioHero[] {
   if (!noe) return [];
   const her = enc.duo.brain;
   const hers = enc.duo.abilities;
   const lui = noe;
-  return [
+  const tous: TrioHero[] = [
     {
       id: 'gaspard', bar: { name: 'Gaspard', portrait: GASPARD_PORTRAIT }, skin: params.get('barre') ?? save.heroes.gaspard.bar, hp: enc.heroHp, maxHp: enc.stats.maxHp,
       caps: ABILITIES.map((d) => ({
@@ -1290,6 +1293,7 @@ function trioHeroes(): TrioHero[] {
       })),
     },
   ];
+  return irisHere() ? tous : tous.filter((h) => h.id !== 'iris');
 }
 function useNoeAbility(c: NoeCap): void {
   if (!enCombat() || gallery || !noe || !trio.actif) return;
@@ -1313,7 +1317,8 @@ const trio = new Trio(ui.hud, {
   blip: () => audio.blip(),
 });
 function updateTrio(dt: number): void {
-  const on = noeHere() && irisUnlocked(save) && enc.duo.active;
+  // Dès que Noé est là, avec ou sans Iris : sa barre et ses capacités ne doivent jamais manquer.
+  const on = noeHere();
   trio.activer(on, guide.unlocked('capacites'));
   // Avec une barre à l'écran, « Auto » coupé laisse la main au joueur.
   if (noe) noe.abilities.manual = on && guide.unlocked('capacites');
@@ -1442,8 +1447,10 @@ function recadrer(): void {
 /** Les trois héros pour le cadrage : où ils sont, et l'arrivée du saut de Noé (anticipée). */
 function heros(lui: NoeAlly): { x: number; z: number; r: number }[] {
   const out = [{ x: enc.heroX, z: enc.heroZ, r: 0.75 }];
-  const elle = enc.duo.position;
-  out.push({ x: elle.x, z: elle.z, r: 0.65 });
+  if (irisHere()) {
+    const elle = enc.duo.position;
+    out.push({ x: elle.x, z: elle.z, r: 0.65 });
+  }
   const ici = lui.position;
   out.push({ x: ici.x, z: ici.z, r: 0.7 });
   const saut = (lui as unknown as { move: { to: Vector3 } | null }).move;
@@ -1972,6 +1979,10 @@ function doGrandTour(perk: PerkId | null): void {
   save.heroes.iris.equipped = guns === undefined ? {} : { pistolets: guns };
   save.heroes.iris.levels = emptyIrisLevels();
   if (!has('memoire')) tourNoe(save.heroes.noe);
+  // Il repart comme Iris et reviendra au Jardin (ses talents se relisent sur ce qu'il sait encore).
+  const lui = save.heroes.noe;
+  partirNoe(lui);
+  lui.talents = validTalents<AnyTalentId>(lui.talents as AnyTalentId[], noePoints(save, caidsBeaten(save)).total, 'noe') as typeof lui.talents;
   if (!has('memoire')) tourFormes(save.heroes.iris);
   save.won = [];
   const iris = save.heroes.iris;
@@ -1997,6 +2008,7 @@ function doGrandTour(perk: PerkId | null): void {
   pendingScene = null;
   enc.setChain(save.chain);
   refreshStats();
+  syncHeroPick();
   abilities.haste = hasteOf(save.perks);
   abilityBar.refresh();
   audio.setRegion(0);

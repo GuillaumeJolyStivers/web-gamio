@@ -124,6 +124,8 @@ export type Profiles = { gaspard: HeroProfile; iris: IrisProfile; noe: NoeProfil
  * formés ; le lot 3 les filtrera sur sa liste de gestes.
  */
 export interface NoeProfile {
+  /** Il est déjà venu, puis une Grande Tournée l'a fait repartir : à son retour, juste une réplique. */
+  parti?: boolean;
   /** Qui il va chercher d'abord, et ses trois builds. */
   consigne: Consigne;
   builds: (NoeBuild | null)[];

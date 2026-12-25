@@ -23,6 +23,7 @@ import {
   type Build, type HeroProfile, type IrisBuild, type IrisProfile, type NoeBuild, type NoeProfile, type Profiles,
 } from '../game/profile';
 import { IRIS_COSMETICS, IRIS_COSMETIC_BY_ID, irisUnlocked as cosmeticOpen, sanitizeIrisChoice } from '../content/cosmetics-iris';
+import { partirNoe } from '../game/noe-carriere';
 import { NOE_COSMETIC_BY_ID } from '../content/cosmetics-noe';
 import { IRIS_TONE_IDS } from '../content/lines-iris';
 import { MAX_CHAIN, MIN_CHAIN, REACTION_IDS, SAUCE_IDS, STARTING_SAUCES, uniqueSauceChain, type SauceId } from '../game/sauces';
@@ -485,6 +486,7 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
       return found;
     };
     p.met = bool(h.met, false, 'noe.met');
+    if (h.parti !== undefined) p.parti = bool(h.parti, false, 'noe.parti');
     p.gestes = [...new Set(ids(h.gestes, 'noe.gestes'))];
     p.sheets = [...new Set(ids(h.sheets ?? [], 'noe.sheets'))];
     p.slots = int(h.slots, NOE.slotsMin, 'noe.slots', NOE.slotsMin, NOE.slotsMax);
@@ -561,6 +563,8 @@ export function sanitizeSave(raw: unknown, strict: boolean): SaveData {
     }
   } else out.cleared = sanitizeCleared(d.cleared, bad);
   syncFreed(out);
+  // Tournée faite avant que Noé ne reparte avec Iris : il était resté seul au stage 1-1.
+  if (out.grands > 0 && !out.won.includes('pot-au-feu')) partirNoe(out.heroes.noe);
   // Sans le champ, la partie date d'avant la Cambuse : deux restaurants libérés donnaient
   // droit à la Tournée, ce droit lui reste une fois.
   out.tourDue = d.tourDue === undefined ? isRegionFree(0, out.won) && isRegionFree(1, out.won) : bool(d.tourDue, false, 'tourDue');

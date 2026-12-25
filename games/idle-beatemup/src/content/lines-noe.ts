@@ -135,6 +135,13 @@ export const NOE_ARRIVAL: NoeTalk = [
   N('Ça marche.'),
 ];
 
+/** Son retour après une Grande Tournée. */
+export const NOE_RETOUR: NoeTalk = [
+  N('Tu es reparti sans moi.'),
+  G('Tu as la date ?'),
+  N('Évidemment.'),
+];
+
 /** Avant un caïd (ceux qui nomment Iris demandent sa présence). */
 export const NOE_BOSS_TALKS: NoeTalk[] = [
   [N('Qui prend les tireurs ?'), G('Toi.'), N('Et les caïds ?'), G('Toi aussi, jusqu’à ce que j’arrive.')],

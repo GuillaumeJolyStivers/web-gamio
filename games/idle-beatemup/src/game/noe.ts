@@ -27,7 +27,7 @@ import type { NoeLook } from '../render/noe-matiere';
 import { GESTE_NOE, GESTES_DEPART, type GesteDef } from './gestes';
 import { masteryOf } from './mastery';
 import {
-  NOE_ARRIVAL, NOE_BOSS_TALKS, NOE_LINES, NOE_VICTORY_TALKS, noeTone, type NoeRegion, type NoeSay, type NoeTalk, type NoeToneLines,
+  NOE_ARRIVAL, NOE_BOSS_TALKS, NOE_RETOUR, NOE_LINES, NOE_VICTORY_TALKS, noeTone, type NoeRegion, type NoeSay, type NoeTalk, type NoeToneLines,
 } from '../content/lines-noe';
 import { SHELL } from './mecaniques';
 import { fmt } from './economy';
@@ -400,7 +400,7 @@ export class NoeAlly implements Ally {
   }
 
   private dialogue(): void {
-    this.converse(NOE_ARRIVAL, 1.3);
+    this.converse(this.host.profile().parti ? NOE_RETOUR : NOE_ARRIVAL, 1.3);
     this.scene = true;
   }
 

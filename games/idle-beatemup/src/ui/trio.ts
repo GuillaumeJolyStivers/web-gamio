@@ -132,7 +132,8 @@ export class Trio {
 
   /** Touche « héros suivant ». */
   suivant(): void {
-    this.choisir(IDS[(IDS.indexOf(this.choisi) + 1) % IDS.length]);
+    const ids = this.presents();
+    this.choisir(ids[(ids.indexOf(this.choisi) + 1) % ids.length]);
     this.hooks.blip();
   }
 
@@ -158,6 +159,16 @@ export class Trio {
   update(dt: number): void {
     if (!this.actif) return;
     this.heroes = this.hooks.heroes();
+    // Un héros absent (Gaspard et Noé sans Iris) n'a ni barre ni capacités.
+    const ici = this.presents();
+    for (const [id, c] of this.cards) {
+      const absent = !ici.includes(id);
+      if (c.el.hidden === absent) continue;
+      c.el.hidden = absent;
+      c.shown = '';
+      if (absent) c.row.hidden = true;
+    }
+    if (!ici.includes(this.choisi)) this.choisi = ici[0] ?? 'gaspard';
     for (const h of this.heroes) {
       const c = this.cards.get(h.id)!;
       if (c.skin !== h.skin) {
@@ -167,6 +178,10 @@ export class Trio {
       c.bar.update(h.hp, h.maxHp, dt);
     }
     this.peindre();
+  }
+
+  private presents(): TrioId[] {
+    return this.heroes.length ? this.heroes.map((h) => h.id) : [...IDS];
   }
 
   private bouton(h: TrioHero, cap: TrioCap): { el: HTMLButtonElement; time: HTMLElement; shown: string } {

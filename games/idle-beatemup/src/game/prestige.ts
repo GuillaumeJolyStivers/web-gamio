@@ -166,7 +166,7 @@ export const PERKS: Perk[] = [
     desc: 'Mes poignets n’oublient rien. Moi, si, mais eux non.',
   },
   {
-    id: 'casier', name: 'Le casier cadenassé', effect: 'Le couteau porté (et les pistolets d’Iris) part avec toi ; bridé au départ, il remonte avec les stages.',
+    id: 'casier', name: 'Le casier cadenassé', effect: 'Le couteau porté (avec les pistolets d’Iris et la paire de Noé) part avec toi ; bridé au départ, il remonte avec les stages.',
     desc: 'Mon couteau voyage en cabine. Ne posez pas de questions.',
   },
   {
