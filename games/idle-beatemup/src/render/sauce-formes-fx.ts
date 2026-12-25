@@ -151,7 +151,7 @@ function ricochet(p: Pinceau, depart: () => Vector3, cibles: SauceTarget[]): num
     if (time <= fin) {
       bond(i, u, tmp);
       // Une rondelle plate qui tourne : large disque, liseré clair, trois pépins.
-      const s = p.etroit() ? 0.46 : 0.4;
+      const s = p.etroit() ? 0.62 : 0.55;
       p.frame('drop', tmp.x, tmp.y, tmp.z, s, s * 0.3, s, ACIDE, 1);
       p.frame('drop', tmp.x, tmp.y + s * 0.09, tmp.z - 0.02, s * 0.62, s * 0.14, s * 0.62, ACIDE_CLAIR, 1);
       for (let k = 0; k < 3; k++) {
@@ -163,7 +163,7 @@ function ricochet(p: Pinceau, depart: () => Vector3, cibles: SauceTarget[]): num
         const v = u - k * 0.09;
         if (v < 0) break;
         bond(i, v, tmp2);
-        const g = 0.16 - k * 0.018;
+        const g = 0.22 - k * 0.025;
         p.frame('drop', tmp2.x, tmp2.y, tmp2.z, g, g * 0.45, g, ACIDE, 1);
       }
     }
@@ -310,7 +310,7 @@ function averse(p: Pinceau, depart: () => Vector3, cibles: SauceTarget[]): numbe
   const viseurs = cibles.slice(0, 4).map((c) => viseur(p, c, 0.25));
   const from = depart().clone();
   const coups = viseurs.map((_v, i) => 0.6 + i * 0.07);
-  const haut = from.y + 2.4;
+  const haut = from.y + 1.5;
   let touche = 0;
   p.timer(0.6 + 0.07 * 3 + 0.25, (_k, t) => {
     // La gerbe monte, droit.
@@ -369,8 +369,8 @@ function cumulus(p: Pinceau, depart: () => Vector3, cibles: SauceTarget[]): numb
     const fond = clamp01((fin - t) / 0.3);
     for (const [j, [x, y, z, d]] of BOSSES.entries()) {
       if (j > p.q(8)) break;
-      const s = d * (0.35 + 0.75 * gonfle) * (1 + 0.07 * Math.sin(t * 9 + j * 2));
-      p.frame('veil', c.x + x * gonfle, c.y + y * gonfle, c.z + z, s, s * 0.86, s, j === 5 ? MOUSSE_OMBRE : MOUSSE, 0.9 * fond);
+      const s = d * (0.4 + 0.9 * gonfle) * (1 + 0.07 * Math.sin(t * 9 + j * 2));
+      p.frame('veil', c.x + x * gonfle * 1.2, c.y + y * gonfle * 1.2, c.z + z, s, s * 0.86, s, j === 5 ? MOUSSE_OMBRE : MOUSSE, 0.9 * fond);
     }
     // Il bruine en avançant.
     if (Math.random() < 0.6) p.bit('drop', c.x + rnd(-0.35, 0.35), c.y - 0.15, c.z - 0.1, 0, -1.2, 0, 0.35, 0.06, MOUSSE_OMBRE, { g: 4, stretch: 0.3 });
@@ -505,13 +505,13 @@ function rideau(p: Pinceau, centre: Vector3, rayon: number, duree: number, vivan
   p.timer(duree, (_k, t, dt) => {
     if (!vivant()) return;
     const a = clamp01(t / 0.35) * clamp01((duree - t) / 0.5);
-    const n = p.q(42);
+    const n = p.q(36);
     for (let i = 0; i < n; i++) {
       // Chaque volute recommence au pied dès qu'elle arrive en haut.
       const h = (t * (0.4 + (i % 5) * 0.05) + (i * 0.618) % 1) % 1;
       const z = c.z + (((i * 0.381) % 1) * 2 - 1) * demi;
-      const s = 0.42 + 0.34 * h + 0.06 * Math.sin(i * 7);
-      p.frame('puff', c.x + Math.sin(i * 2.7 + t * 2.4) * (0.1 + 0.18 * h), 0.18 + h * 2.3, z, s, s * 1.3, s, i % 3 ? FUMEE : FUMEE_CLAIRE, 0.62 * a * clamp01((1 - h) * 2.5) * clamp01(h * 6 + 0.3));
+      const s = 0.34 + 0.26 * h + 0.06 * Math.sin(i * 7);
+      p.frame('puff', c.x + Math.sin(i * 2.7 + t * 2.4) * (0.1 + 0.18 * h), 0.18 + h * 2.3, z, s, s * 1.3, s, i % 3 ? FUMEE : FUMEE_CLAIRE, 0.42 * a * clamp01((1 - h) * 2.5) * clamp01(h * 6 + 0.3));
     }
     p.frame('pool', c.x, 0.022, c.z, 0.85, 1, demi * 2, FUMEE, 0.75 * a);
     if (Math.random() < dt * 14) p.bit('glow', c.x + rnd(-0.25, 0.25), rnd(0.1, 0.5), c.z + rnd(-demi, demi) * 0.7, rnd(-0.3, 0.3), rnd(0.8, 2), 0, rnd(0.4, 0.8), 0.07, BRAISE, { a: 0.95 });
