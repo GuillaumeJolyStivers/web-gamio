@@ -26,12 +26,12 @@ import type { HeroStats } from './combat';
 import { BONUS_SHARE, armorReduction, sumStats, totals, type Item } from './gear';
 import { irisBoost, type IrisLevels } from './economy';
 import { RULE_COOLDOWN } from './rules';
-import { FORMES, type Formes } from './formes';
+import { FORMES, RF, type FormeDef, type Formes } from './formes';
 import {
   DEFAULT_SAUCE_CHAIN, MAX_CHAIN, SAUCES, SAUCE_IDS, reactionFor, sauceLevel, sensitivity, tunedSauce, uniqueSauceChain,
   type ReactionId, type SauceId, type SauceMasteryXp,
 } from './sauces';
-import { R, SauceEngine, type GaspardHit, type ReactionHost, type ReactionTarget, type SauceEvent } from './reactions';
+import { R, SauceEngine, type GaspardHit, type ReactionHost, type Dose, type ReactionTarget, type SauceEvent } from './reactions';
 import { IT, type IrisTalentId } from './talents-iris';
 import { activeTalents, ranksOf } from './talents';
 import { TalentRuntime } from './talent-effects';
@@ -218,6 +218,8 @@ export interface IrisShot {
   forme?: 2;
   cibles?: number[];
   coups?: number;
+  /** La Fontaine a changé de cible en cours de tir. */
+  devie?: boolean;
 }
 
 export class IrisBrain {
@@ -234,7 +236,7 @@ export class IrisBrain {
   /** Statistiques avant les talents : `stats` les comprend. */
   private base: IrisStats | null = null;
   /** Dernier jet arrivé (cible des effets de talents). */
-  last: { sauce: SauceId; targetId: number } | null = null;
+  last: { sauce: SauceId; targetId: number; forme?: 2 } | null = null;
   quick = false;
   levelOf: (s: SauceId) => number = () => 1;
   /** Un tir a touché : expérience de maîtrise. */
@@ -366,10 +368,14 @@ export class IrisBrain {
     this.ink = this.links = 0;
   }
 
-  /** Portée de la sauce depuis sa place, `sauce` au choix. */
-  inRange(x: IrisContext, sauce: SauceId): ReactionTarget[] {
+  /** Portée du tir de cette sauce, sous la forme choisie. */
+  reach(sauce: SauceId): number {
+    return this.forms[sauce] === 2 ? FORMES[sauce].range : SAUCES[sauce].range;
+  }
+
+  /** Portée de la sauce depuis sa place, `sauce` au choix (`r` : une autre portée). */
+  inRange(x: IrisContext, sauce: SauceId, r = SAUCES[sauce].range): ReactionTarget[] {
     const ix = x.heroX + IRIS.offsetX;
-    const r = SAUCES[sauce].range;
     return this.host.targets().filter((t) => t.hp > 0 && !t.hidden && t.x - t.radius - ix < r && t.x - x.heroX > -1.5);
   }
 
@@ -481,7 +487,7 @@ export class IrisBrain {
     if (!rule && !(sauce === 'piquante' && this.talents.has('braise'))) {
       for (let k = 0; k < n; k++) {
         const s = this.chain[(this.at + k) % n];
-        const list = this.inRange(ctx, s);
+        const list = this.inRange(ctx, s, this.reach(s));
         if (!list.length || list.some((t) => !this.engine.posed(t.id).includes(s))) {
           sauce = s;
           step = k + 1;
@@ -489,7 +495,13 @@ export class IrisBrain {
         }
       }
     }
-    const target = this.choose(sauce, this.inRange(ctx, sauce), ctx, role, onGaspard);
+    let pool = this.inRange(ctx, sauce, this.reach(sauce));
+    // L'Averse vise la ligne arrière, sauf si une réaction attend ailleurs.
+    if (sauce === 'salee' && this.forms.salee === 2 && !role && !pool.some((t) => this.engine.wouldReact(t.id, sauce))) {
+      const arriere = pool.filter((t) => t.role === 'tireur' || t.role === 'soutien');
+      if (arriere.length) pool = arriere;
+    }
+    const target = this.choose(sauce, pool, ctx, role, onGaspard);
     if (!target) return [];
 
     if (rule) this.ruleCd[rule.i] = RULE_COOLDOWN;
@@ -497,7 +509,9 @@ export class IrisBrain {
     this.focus = target.id;
     this.hand = this.hand === 'g' ? 'd' : 'g';
     const tuned = tunedSauce(sauce, this.levelOf(sauce));
-    let dur = (tuned.cadence / (this.stats.rate * this.tk.buffRate)) * this.haste * (1 + IRIS.linkSlow * this.links);
+    const second = this.forms[sauce] === 2 ? FORMES[sauce] : null;
+    const cadence = second ? second.cadence * (this.levelOf(sauce) >= 10 ? 0.92 : 1) : tuned.cadence;
+    let dur = (cadence / (this.stats.rate * this.tk.buffRate)) * this.haste * (1 + IRIS.linkSlow * this.links);
     if (this.quick) {
       dur *= IT.quickShot;
       this.quick = false;
@@ -517,19 +531,98 @@ export class IrisBrain {
       if (ctx.gaspardLinks > 0) this.host.cutLinks(1);
     }
     const shot: IrisShot = { sauce, targetId: target.id, hand: this.hand, dur, crit, miss, rule: !!rule };
-    if (this.forms[sauce] === 2) {
-      const f = FORMES[sauce];
-      const autres = this.inRange(ctx, sauce).filter((t) => t.id !== target.id).sort((a, b) => Math.abs(a.x - target.x) - Math.abs(b.x - target.x));
+    if (second) {
       shot.forme = 2;
-      shot.cibles = [target.id, ...autres.slice(0, f.cibles - 1).map((t) => t.id)];
-      shot.coups = f.cibles === 1 ? f.dmg.length : f.dmg.length > 1 ? Math.min(f.dmg.length, shot.cibles.length) : 1;
+      shot.cibles = this.cibles(second, target, ctx);
+      shot.coups = second.cibles === 1 ? second.dmg.length : second.dmg.length > 1 ? Math.min(second.dmg.length, shot.cibles.length) : 1;
     }
     return [shot];
   }
 
-  /** Le jet arrive. */
-  impact(s: IrisShot): void {
+  /** Qui la seconde forme atteint, la cible principale en premier. */
+  private cibles(f: FormeDef, main: ReactionTarget, ctx: IrisContext): number[] {
+    const arriere = (t: ReactionTarget) => (t.role === 'tireur' || t.role === 'soutien' ? 1 : 0);
+    const near = (t: ReactionTarget) => Math.hypot(t.x - main.x, t.z - main.z);
+    let autres = this.inRange(ctx, f.sauce, f.range).filter((t) => t.id !== main.id);
+    // La praline ne vise qu'elle : ses voisins sont ceux de l'instant où elle éclate.
+    if (f.sauce === 'sucree') autres = [];
+    else if (f.sauce === 'grasse') autres = autres.filter((t) => near(t) < RF.flaqueR + t.radius * 0.5);
+    else if (f.sauce === 'cocoGivree') autres = autres.filter((t) => Math.abs(t.z - main.z) < RF.ligneZ);
+    autres.sort(
+      f.sauce === 'salee' ? (a, b) => arriere(b) - arriere(a) || b.x - a.x
+        : f.sauce === 'mousse' || f.sauce === 'cocoGivree' ? (a, b) => a.x - b.x
+          : (a, b) => near(a) - near(b),
+    );
+    return [main.id, ...autres.slice(0, f.cibles - 1).map((t) => t.id)];
+  }
+
+  /** Impact `k` d'une seconde forme. La sauce, la carapace, la maîtrise et les talents « à
+   * chaque tir » ne comptent qu'au premier. Seule la cible principale réagit. */
+  private impactForme(s: IrisShot, k: number): void {
+    const f = FORMES[s.sauce];
+    const tuned = tunedSauce(s.sauce, this.levelOf(s.sauce));
+    const st = this.stats;
+    const main = s.cibles![0];
+    const find = (id: number | undefined) => this.host.targets().find((x) => x.id === id && x.hp > 0 && !x.hidden);
+    // La maîtrise de la sauce vaut pour ses deux formes.
+    const mastery = tuned.dmg / SAUCES[s.sauce].dmg;
+    const dose = (t: ReactionTarget, i: number): Dose => ({
+      atk: st.atk * varietyMul(this.chain.length),
+      dmg: f.dmg[Math.min(i, f.dmg.length - 1)] * mastery * (st.precis > 0 && sensitivity(s.sauce, t.ing) > 1 ? 1 + st.precis : 1),
+      duration: tuned.duration * (1 + st.duree), potency: tuned.potency,
+      critMul: s.crit ? st.critMul : 1,
+    });
+    if (k === 0) {
+      this.onHit(s.sauce);
+      const t = find(main);
+      if (st.carapace > 0 && t?.shell && this.rng() < st.carapace) this.host.breakShell(t.id, 1);
+      this.last = { sauce: s.sauce, targetId: s.targetId, forme: 2 };
+      this.tk.fire('shot');
+    }
+
+    if (s.sauce === 'piquante') {
+      // Le filet passe au voisin si la cible tombe ; la sauce, elle, n'est posée qu'une fois.
+      const first = find(main);
+      const t = first ?? this.host.targets().filter((x) => x.hp > 0 && !x.hidden).sort((a, b) => a.x - b.x)[0];
+      if (!t) return;
+      if (!first) s.devie = true;
+      this.engine.direct(t.id, s.sauce, dose(t, k), t.id === main);
+      if (k === 0) this.engine.apply(t.id, s.sauce, dose(t, 0));
+      else if (k === f.dmg.length - 1 && !s.devie) this.engine.boostBurn(main, RF.fontaineBrulure);
+      return;
+    }
+    if (f.dmg.length > 1) {
+      // Ricochet, nuage, confetti, boule : un ennemi par impact.
+      const t = find(s.cibles![k]);
+      if (!t) return;
+      this.engine.direct(t.id, s.sauce, dose(t, k), k === 0);
+      if (k === 0) this.engine.apply(t.id, s.sauce, dose(t, k));
+      else this.engine.coat(t.id, s.sauce, dose(t, k));
+      return;
+    }
+    const t = find(main);
+    if (s.sauce === 'sucree') {
+      if (t) this.engine.bomb(t.id, s.sauce, dose(t, 0), f.voisins! * mastery, RF.pralineS, RF.pralineR, f.cibles - 1);
+      return;
+    }
+    // Flaque, averse, rideau : tous en même temps.
+    const served: number[] = [];
+    for (const [i, id] of s.cibles!.entries()) {
+      const x = find(id);
+      if (!x) continue;
+      served.push(id);
+      this.engine.direct(id, s.sauce, dose(x, 0), i === 0);
+      if (i === 0) this.engine.apply(id, s.sauce, dose(x, 0));
+      else this.engine.coat(id, s.sauce, dose(x, 0));
+    }
+    if (t && s.sauce === 'grasse') this.engine.layZone('flaque', t.x, t.z, RF.flaqueR, RF.flaqueS, dose(t, 0), served);
+    if (t && s.sauce === 'boucanee') this.engine.layZone('rideau', t.x, t.z, RF.rideauR, RF.rideauS, dose(t, 0), served);
+  }
+
+  /** Le jet arrive (`k` : rang de l'impact d'une seconde forme). */
+  impact(s: IrisShot, k = 0): void {
     if (s.miss) return;
+    if (s.forme === 2) return this.impactForme(s, k);
     const tuned = tunedSauce(s.sauce, this.levelOf(s.sauce));
     this.onHit(s.sauce);
     const st = this.stats;

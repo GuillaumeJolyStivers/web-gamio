@@ -20,7 +20,7 @@ import { type DamageSource, type Mods, type ReactionTarget, type SauceEvent } fr
 import { REACTIONS, SAUCES, sauceLevel, type ReactionId, type SauceId } from './sauces';
 import { IRIS_COSMETIC_BY_ID, composeIrisLook } from '../content/cosmetics-iris';
 import type { IrisProfile } from './profile';
-import type { Formes } from './formes';
+import type { FormeFx, FormeSfx, Formes } from './formes';
 import type { IrisTalentId } from './talents-iris';
 import { typesOf } from './ingredients';
 import type { HeroStats } from './combat';
@@ -355,7 +355,8 @@ export class Duo implements Ally {
     const boucle = tour && this.boucles % 2 === 0;
     // Toutes les deux boucles les mains s'échangent : chaque sauce se voit des deux côtés.
     const gauche = (s.hand === 'g') !== (this.boucles % 4 >= 2);
-    const main = mainDuTir(s.sauce, gauche ? 'G' : 'D');
+    // La salée tire de la gauche pour son tir de base seulement : la seconde forme alterne.
+    const main = s.forme ? (gauche ? 'G' : 'D') : mainDuTir(s.sauce, gauche ? 'G' : 'D');
     this.pas = [PAS[s.sauce][0], PAS[s.sauce][1] + (main === 'G' ? 0.07 : -0.07)];
 
     let parti = false;
@@ -369,10 +370,11 @@ export class Duo implements Ally {
       this.world.after(Math.min(0.2, s.dur * 0.34), partir);
       return;
     }
-    const geste: IrisPose = boucle ? `embout${main}` : nomDuTir(s.sauce, main);
+    const geste: IrisPose = boucle ? `embout${main}` : nomDuTir(s.sauce, main, s.forme);
     view.rate = Math.max(0.85, Iris.duration(geste) / Math.max(0.15, s.dur));
     view.play(geste, (i) => {
       if (i === 0) return partir();
+      if (s.forme) return;
       // Second bec (piquante, mousse) : le jet pour l'œil, sans dégâts.
       const t = this.sauceTarget(s.targetId);
       if (t && !s.miss) this.fx!.shoot(s.sauce, view.bec(coteDuTir(geste, i)).position, t);
@@ -380,7 +382,33 @@ export class Duo implements Ally {
     this.enJoue = { geste, partir };
   }
 
+  /** Seconde forme : le rendu montre, chaque impact compte à son instant. */
+  private launchForme(s: IrisShot, main: 'D' | 'G'): void {
+    const cibles = (s.cibles ?? [s.targetId]).map((id) => this.sauceTarget(id)).filter((t): t is SauceTarget => !!t);
+    if (!cibles.length || !this.standing) return;
+    const bec = this.view!.bec(main).position;
+    const son = this.sound() as (SauceSfx & FormeSfx) | null;
+    if (son?.forme) son.forme(s.sauce);
+    else son?.shot(s.sauce);
+    if (s.miss) {
+      this.world.fx.number(new Vector3(this.x + 0.6, 1.8, this.z), 'Raté !', 'miss');
+      return;
+    }
+    const fx = this.fx as SauceFx & FormeFx;
+    // Le bec en direct : le jet continu reste accroché au pistolet pendant qu'elle glisse.
+    const times = fx.tirForme?.(s.sauce, bec, cibles, () => this.view?.bec(main).position ?? bec) ?? [fx.shoot(s.sauce, bec, cibles[0])];
+    const dernier = times[times.length - 1] ?? 0.2;
+    for (let k = 0; k < (s.coups ?? 1); k++) {
+      this.world.after(times[k] ?? dernier + 0.1 * (k - times.length + 1), () => {
+        if (son?.formeImpact) son.formeImpact(s.sauce, k);
+        else son?.splat(s.sauce);
+        this.brain.impact(s, k);
+      });
+    }
+  }
+
   private launch(s: IrisShot, main: 'D' | 'G'): void {
+    if (s.forme) return this.launchForme(s, main);
     const t = this.sauceTarget(s.targetId);
     if (!t || !this.standing) return;
     const bec = this.view!.bec(main);
@@ -562,6 +590,23 @@ export class Duo implements Ally {
       case 'fall':
         this.sound()?.fall();
         break;
+      case 'zone':
+        (fx as SauceFx & FormeFx).zone?.(ev.genre, new Vector3(ev.x, 0, ev.z), ev.r, ev.dur);
+        break;
+      case 'zoneFin':
+        (fx as SauceFx & FormeFx).zoneFin?.(ev.genre);
+        break;
+      case 'bombe': {
+        const t = this.sauceTarget(ev.id);
+        if (t) (fx as SauceFx & FormeFx).bombe?.(t, ev.delai);
+        break;
+      }
+      case 'eclate': {
+        const t = this.sauceTarget(ev.id);
+        if (t) (fx as SauceFx & FormeFx).eclate?.(t, of(ev.ids));
+        (this.sound() as (SauceSfx & FormeSfx) | null)?.eclate?.();
+        break;
+      }
     }
   }
 

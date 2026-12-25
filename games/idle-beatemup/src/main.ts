@@ -25,7 +25,7 @@ import { IrisIntro } from './ui/iris-intro';
 import { IrisCodex } from './ui/iris-codex';
 import { IrisPanel, type IrisPanelHooks } from './ui/iris-panel';
 import { IRIS_KEYS, IrisAbilityBar } from './ui/iris-abilities';
-import { buySauceSlot, cookSauce, irisPoints, lessonSauce, sauceReady } from './game/iris-shop';
+import { buySauceSlot, cookSauce, formeReady, irisPoints, lessonSauce, sauceReady } from './game/iris-shop';
 import { IRIS_ABILITIES, IRIS_CONDITIONS, decodeIrisAct, type IrisAbilityId, type IrisCondId } from './game/iris';
 import { STARTING_SAUCES, uniqueSauceChain } from './game/sauces';
 import { PORTRAIT_GASPARD, PORTRAIT_IRIS } from './ui/iris-icons';
@@ -1080,7 +1080,7 @@ const irisChanged = () => {
   refreshStats();
   persist();
 };
-const codex = new IrisCodex(document.body, () => ({ sauces: save.heroes.iris.sauces, reactions: save.heroes.iris.reactions }));
+const codex = new IrisCodex(document.body, () => ({ sauces: save.heroes.iris.sauces, reactions: save.heroes.iris.reactions, forms2: save.heroes.iris.forms2, sheets2: save.heroes.iris.sheets2 }));
 /** Découvertes pas encore lues (les sauces de départ ne comptent pas). */
 const codexUnread = () => {
   const i = save.heroes.iris;
@@ -1684,7 +1684,7 @@ function update(realDt: number): void {
       syncHeroPick();
       if (comboHero === 'gaspard') editor.refresh();
       else if (tab === 'combo') irisPanel.refresh();
-      if (irisUnlocked(save) && tab !== 'combo' && (sauceReady(save) || codexUnread())) comboBadge.hidden = false;
+      if (irisUnlocked(save) && tab !== 'combo' && (sauceReady(save) || formeReady(save) || codexUnread())) comboBadge.hidden = false;
       syncCodexBadge();
       if (tab === 'gear') gearPanel.refresh();
       checkRecipesReady();

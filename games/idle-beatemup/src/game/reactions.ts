@@ -154,6 +154,30 @@ interface Posed {
   potency: number;
   /** Grasse : la chute a déjà eu lieu. Piquante : attisements (braise). */
   n: number;
+  /** Brûlure renforcée (Fontaine à Regrets). */
+  boost?: number;
+  /** Posée par nappage (voisin d'une seconde forme) : sa réaction n'a que demi-effet. */
+  light?: boolean;
+}
+
+/** Force d'un tir au moment où sa sauce se pose. */
+export interface Dose {
+  atk: number;
+  dmg?: number;
+  duration?: number;
+  potency?: number;
+  critMul?: number;
+}
+
+/** La zone au sol en cours (une seule à la fois) : elle nappe chaque ennemi une fois. */
+interface Zone {
+  genre: ZoneGenre;
+  x: number;
+  z: number;
+  r: number;
+  t: number;
+  seen: Set<number>;
+  dose: Dose;
 }
 
 interface State {
@@ -312,7 +336,15 @@ export class SauceEngine {
   // --- Tir d'Iris -----------------------------------------------------------------
 
   /** Impact d'un tir : dégâts directs puis sauce posée (ou réaction). */
-  shoot(id: number, sauce: SauceId, o: { atk: number; dmg?: number; duration?: number; potency?: number; critMul?: number }): void {
+  shoot(id: number, sauce: SauceId, o: Dose): void {
+    if (!this.target(id)) return;
+    this.direct(id, sauce, o);
+    this.apply(id, sauce, o);
+  }
+
+  /** Les dégâts directs d'un jet. `principale` : elle seule entame la carapace et reçoit les
+   * talents d'acide (Décapant, Zeste). */
+  direct(id: number, sauce: SauceId, o: Dose, principale = true): void {
     const t = this.target(id);
     if (!t) return;
     this.atk = o.atk;
@@ -327,17 +359,89 @@ export class SauceEngine {
     if (t.role === 'caid') d *= R.bossDmg;
     if (t.shell) {
       if (sauce !== 'acide') d *= R.shellMul;
-      else if (s.shellCd <= 0) {
+      else if (principale && s.shellCd <= 0) {
         s.shellCd = R.shellCd;
         this.host.breakShell(id, this.talents.has('decapant') ? IT.decapantNotches : 1);
       }
     }
-    if (sauce === 'acide' && this.talents.has('decapant')) d *= IT.acideDmg;
+    if (principale && sauce === 'acide' && this.talents.has('decapant')) d *= IT.acideDmg;
     this.host.damage(id, Math.max(1, Math.round(d)), 'tir');
-    if (sauce === 'acide' && this.talents.has('zeste')) {
+    if (principale && sauce === 'acide' && this.talents.has('zeste')) {
       for (const n of this.near(id, t.x, t.z, IT.zesteR, 1)) this.hurt(n.id, d * IT.zesteSplash, 'eclats');
     }
-    this.apply(id, sauce, o);
+  }
+
+  /**
+   * Nappage des secondes formes : la sauce se pose sans jamais réagir. Sur un ennemi qui
+   * porte déjà un partenaire de réaction, rien n'est posé : la préparation reste intacte.
+   */
+  coat(id: number, sauce: SauceId, o: Dose): boolean {
+    const t = this.target(id);
+    if (!t) return false;
+    const s = this.get(id);
+    if (s.posed.some((p) => reactionFor(p.sauce, sauce))) return false;
+    this.atk = o.atk;
+    this.pose(s, t, sauce, o, true);
+    return true;
+  }
+
+  /** Fontaine à Regrets : les cinq jets au but, sa brûlure monte. */
+  boostBurn(id: number, mul: number): void {
+    const p = this.states.get(id)?.posed.find((x) => x.sauce === 'piquante');
+    if (p) p.boost = mul;
+  }
+
+  /**
+   * Praline à Retardement : collée, elle éclate après `delai`. La cible principale encaisse
+   * et réagit à l'éclatement ; `n` voisins à `r` m sont touchés (`voisins`) et nappés.
+   */
+  bomb(id: number, sauce: SauceId, o: Dose, voisins: number, delai: number, r: number, n: number): void {
+    const t = this.target(id);
+    if (!t) return;
+    const at = { x: t.x, z: t.z };
+    this.host.emit({ type: 'bombe', id, delai });
+    this.later.push({
+      t: delai,
+      fn: () => {
+        const main = this.target(id);
+        const around = this.near(id, main?.x ?? at.x, main?.z ?? at.z, r, n);
+        this.host.emit({ type: 'eclate', id, ids: around.map((x) => x.id) });
+        this.shoot(id, sauce, o);
+        for (const x of around) {
+          this.direct(x.id, sauce, { ...o, dmg: voisins }, false);
+          this.coat(x.id, sauce, o);
+        }
+      },
+    });
+  }
+
+  private zone: Zone | null = null;
+
+  /** Pose une zone au sol ; elle remplace la précédente. `deja` : les ennemis déjà servis. */
+  layZone(genre: ZoneGenre, x: number, z: number, r: number, dur: number, dose: Dose, deja: readonly number[]): void {
+    this.endZone();
+    this.zone = { genre, x, z, r, t: dur, seen: new Set(deja), dose };
+    this.host.emit({ type: 'zone', genre, x, z, r, dur });
+  }
+
+  private endZone(): void {
+    if (!this.zone) return;
+    this.host.emit({ type: 'zoneFin', genre: this.zone.genre });
+    this.zone = null;
+  }
+
+  /** Qui entre dans la zone est nappé, une fois ; le rideau lui pique aussi la peau. */
+  private tickZone(dt: number): void {
+    const z = this.zone;
+    if (!z) return;
+    for (const t of this.near(-1, z.x, z.z, z.r, 99)) {
+      if (z.seen.has(t.id)) continue;
+      z.seen.add(t.id);
+      const sauce: SauceId = z.genre === 'flaque' ? 'grasse' : 'boucanee';
+      if (z.genre === 'rideau') this.direct(t.id, sauce, z.dose, false);
+      this.coat(t.id, sauce, z.dose);
+    }
+    if ((z.t -= dt) <= 0) this.endZone();
   }
 
   /** Pose une sauce sans dégâts directs (nappage, filet de secours, et `shoot`). */
@@ -349,7 +453,8 @@ export class SauceEngine {
     const found = this.partner(s, sauce);
     if (found) {
       s.posed.splice(s.posed.indexOf(found.p), 1);
-      let full = found.r.full;
+      // Une préparation nappée n'est qu'à moitié faite : réaction à demi, même dans l'ordre.
+      let full = found.r.full && !found.p.light;
       if (found.r.id === 'marinade' && this.talents.has('marinadeExpress')) full = true;
       // Liaison parfaite : la seconde sauce reste et pourra réagir à son tour.
       if (this.talents.has('liaison') && ++this.links % 2 === 1) this.pose(s, t, sauce, o);
@@ -360,7 +465,7 @@ export class SauceEngine {
     return null;
   }
 
-  private pose(s: State, t: ReactionTarget, sauce: SauceId, o: { atk: number; duration?: number; potency?: number }): void {
+  private pose(s: State, t: ReactionTarget, sauce: SauceId, o: { atk: number; duration?: number; potency?: number }, nappe = false): void {
     // « Émulsion onctueuse » : le lait de coco prend aussi, le givre tient plus longtemps.
     const frost = sauce === 'cocoGivree' && this.talents.has('onctueuse') ? IT.onctueuseDur : 1;
     const dur = (o.duration ?? SAUCES[sauce].duration) * frost * (1 + (this.tk?.stat('dur') ?? 0)) * (this.host.sauceDur?.(t.id) ?? 1);
@@ -372,15 +477,17 @@ export class SauceEngine {
       old.t = Math.max(old.t, dur);
       old.atk = o.atk;
       old.potency = o.potency ?? 1;
-      if (sauce === 'piquante' && this.talents.has('braise')) old.n = Math.min(IT.braiseMax, old.n + 1);
+      if (!nappe) old.light = false;
+      if (!nappe && sauce === 'piquante' && this.talents.has('braise')) old.n = Math.min(IT.braiseMax, old.n + 1);
     } else {
-      s.posed.push({ sauce, t: dur, atk: o.atk, potency: o.potency ?? 1, n: 0 });
+      s.posed.push({ sauce, t: dur, atk: o.atk, potency: o.potency ?? 1, n: 0, ...(nappe ? { light: true } : {}) });
       // Deux couches au plus : la plus ancienne coule.
       if (s.posed.length > R.layers) s.posed.shift();
       if (sauce === 'mousse') this.puff(s, t, S.puffFloatS);
     }
     // « Goûte-moi ça » : le Mordant tient un coup de plus.
-    if (sauce === 'chien') s.bite = { n: S.biteHits + (this.talents.has('goutez') ? 1 : 0), t: S.biteS };
+    // Nappé (voisin d'une seconde forme) : un seul coup, sans entamer un Mordant plus long.
+    if (sauce === 'chien') s.bite = { n: nappe ? Math.max(1, s.bite?.n ?? 0) : S.biteHits + (this.talents.has('goutez') ? 1 : 0), t: S.biteS };
     if (sauce === 'cocoGivree') {
       // Le froid éteint ce qui brûle sur lui.
       s.hot = undefined;
@@ -708,7 +815,7 @@ export class SauceEngine {
       // Brûlures : la plus forte l'emporte, elles ne s'additionnent pas.
       let dps = s.hot?.dps ?? 0;
       for (const p of s.posed) {
-        if (p.sauce === 'piquante') dps = Math.max(dps, p.atk * S.burnDps * this.heat() * p.potency * (1 + IT.braiseStack * p.n) * sensitivity('piquante', t.ing));
+        if (p.sauce === 'piquante') dps = Math.max(dps, p.atk * S.burnDps * this.heat() * p.potency * (p.boost ?? 1) * (1 + IT.braiseStack * p.n) * sensitivity('piquante', t.ing));
       }
       if (dps > 0 && !t.hidden) {
         s.burnTick -= dt;
@@ -737,6 +844,7 @@ export class SauceEngine {
       if (s.bite && ((s.bite.t -= dt) <= 0 || s.bite.n <= 0)) s.bite = undefined;
       for (const k of Object.keys(s.cd) as ReactionId[]) s.cd[k] = Math.max(0, s.cd[k]! - dt);
     }
+    this.tickZone(dt);
     const due: (() => void)[] = [];
     this.later = this.later.filter((x) => {
       x.t -= dt;
@@ -783,6 +891,7 @@ export class SauceEngine {
   }
 
   clear(): void {
+    this.endZone();
     this.states.clear();
     this.later = [];
     this.fires = this.links = 0;

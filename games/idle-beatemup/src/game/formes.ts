@@ -19,13 +19,20 @@ export type ZoneGenre = 'flaque' | 'rideau';
 
 export interface FormeFx {
   /** Jette la seconde forme ; renvoie l'instant (s) de chaque impact, dans l'ordre. */
-  tirForme?(sauce: SauceId, depart: Vector3, cibles: SauceTarget[]): number[];
+  tirForme?(sauce: SauceId, depart: Vector3, cibles: SauceTarget[], bec?: () => Vector3): number[];
   /** Zone au sol (une seule à la fois), puis sa fin. */
   zone?(genre: ZoneGenre, centre: Vector3, rayon: number, duree: number): void;
   zoneFin?(genre: ZoneGenre): void;
   /** Praline : collée sur la cible, elle éclate dans `delai` secondes. */
   bombe?(cible: SauceTarget, delai: number): void;
   eclate?(cible: SauceTarget, voisins: SauceTarget[]): void;
+}
+
+/** Sons des secondes formes, sur SauceSfx (absents : ceux du tir de base). */
+export interface FormeSfx {
+  forme?(sauce: SauceId): void;
+  formeImpact?(sauce: SauceId, k: number): void;
+  eclate?(): void;
 }
 
 export interface FormeDef {
@@ -54,13 +61,13 @@ export const FORMES: Record<SauceId, FormeDef> = {
     sauce: 'piquante', name: 'La Fontaine à Regrets', vu: 'Un filet rouge qui ne s’arrête pas et grossit.',
     effet: 'Cinq impacts sur la même cible, de plus en plus forts ; les cinq au but : brûlure +25 %.',
     caid: 'marquis-matsutake', caidName: 'le Marquis Matsutake', version: 1, recette: { legume: 40, lipide: 20, epice: 3 },
-    dmg: [0.09, 0.11, 0.13, 0.16, 0.21], cadence: 1, range: 5.5, cibles: 1,
+    dmg: [0.08, 0.1, 0.12, 0.14, 0.18], cadence: 1, range: 5.5, cibles: 1,
   },
   acide: {
     sauce: 'acide', name: 'La Rondelle Ricochet', vu: 'Une goutte plate qui rebondit d’aliment en aliment.',
     effet: 'Rebondit sur trois ennemis, qu’elle corrode.',
     caid: 'grand-pere-lambi', caidName: 'Grand-Père Lambi', version: 1, recette: { proteine: 40, fruit: 20, epice: 3 },
-    dmg: [0.34, 0.24, 0.16], cadence: 0.75, range: 6.5, cibles: 3,
+    dmg: [0.4, 0.29, 0.2], cadence: 0.75, range: 6.5, cibles: 3,
   },
   grasse: {
     sauce: 'grasse', name: 'Le Parquet au Beurre', vu: 'Une flaque dorée qui s’étale devant la mêlée.',
@@ -72,41 +79,58 @@ export const FORMES: Record<SauceId, FormeDef> = {
     sauce: 'sucree', name: 'La Praline à Retardement', vu: 'Une boule de caramel qui colle, gonfle et éclate.',
     effet: 'Éclate après 1,2 s : deux voisins touchés et collants ; la réaction a lieu à l’éclatement.',
     caid: 'veuve-tourment', caidName: 'La Veuve Tourment d’Amour', version: 1, recette: { glucide: 40, fruit: 20, epice: 3 },
-    dmg: [0.9], voisins: 0.45, cadence: 1, range: 6, cibles: 3,
+    dmg: [1.35], voisins: 0.7, cadence: 1, range: 6, cibles: 3,
   },
   salee: {
     sauce: 'salee', name: 'L’Averse de Gros Sel', vu: 'Une gerbe blanche monte et retombe en grains.',
     effet: 'Quatre ennemis, la ligne arrière d’abord : les soutiens sont atteints.',
     caid: 'pere-saumure', caidName: 'le Père Saumure', version: 2, recette: { legume: 60, proteine: 25, epice: 5 },
-    dmg: [0.3], cadence: 0.9, range: 8, cibles: 4,
+    dmg: [0.27], cadence: 1, range: 8, cibles: 4,
   },
   mousse: {
     sauce: 'mousse', name: 'Le Cumulus Savant', vu: 'Un petit nuage qui dérive le long de la file.',
     effet: 'Gonfle tous ceux qu’il traverse (quatre au plus).',
     caid: 'colonel-caille', caidName: 'le Colonel Caillé', version: 2, recette: { proteine: 60, glucide: 25, epice: 5 },
-    dmg: [0.28, 0.28, 0.28, 0.28], cadence: 1.2, range: 7, cibles: 4,
+    dmg: [0.17, 0.17, 0.17, 0.17], cadence: 1.2, range: 7, cibles: 4,
   },
   chien: {
     sauce: 'chien', name: 'Le Confetti d’Oignon-Pays', vu: 'Trois giclées vertes et des brins qui volent.',
     effet: 'Trois ennemis. Mordant : trois coups sur la cible principale, un sur les autres.',
     caid: 'grand-dessale', caidName: 'le Grand Dessalé', version: 2, recette: { proteine: 60, legume: 25, epice: 5 },
-    dmg: [0.4, 0.4, 0.4], cadence: 0.8, range: 4.5, cibles: 3,
+    dmg: [0.48, 0.48, 0.48], cadence: 0.8, range: 4.5, cibles: 3,
   },
   cocoGivree: {
     sauce: 'cocoGivree', name: 'La Boule Polaire à Roulettes', vu: 'Une boule blanche qui roule, grossit et laisse du givre.',
     effet: 'Trois ennemis en ligne givrés, mèches éteintes.',
     caid: 'quartier-maitre-coco', caidName: 'le Quartier-Maître Coco', version: 2, recette: { fruit: 60, lipide: 25, epice: 5 },
-    dmg: [0.55, 0.45, 0.35], cadence: 1.1, range: 6.5, cibles: 3,
+    dmg: [0.7, 0.55, 0.45], cadence: 1.1, range: 6.5, cibles: 3,
   },
   boucanee: {
     sauce: 'boucanee', name: 'Le Rideau Qui Pique', vu: 'Un mur de fumée ambrée devant la mêlée.',
     effet: 'Rideau de 3 s : qui est dedans est enfumé (défensif).',
     caid: 'boucan-fume', caidName: 'Boucan le Fumé', version: 2, recette: { proteine: 60, lipide: 25, epice: 5 },
-    dmg: [0.3], cadence: 1.2, range: 4, cibles: 4,
+    dmg: [0.38], cadence: 1.2, range: 4, cibles: 4,
   },
 };
 
 export type Formes = Partial<Record<SauceId, 2>>;
+
+/** Ce qui fait chaque forme, hors du tableau ci-dessous. */
+export const RF = {
+  /** Praline : délai avant l'éclatement, et rayon de ses éclats. */
+  pralineS: 1.2,
+  pralineR: 1.5,
+  /** Parquet au beurre : rayon (les trois cibles y tiennent) et durée. */
+  flaqueR: 1.2,
+  flaqueS: 3,
+  /** Rideau : profondeur et durée. */
+  rideauR: 1.4,
+  rideauS: 3,
+  /** Fontaine : brûlure en plus quand les cinq impacts touchent la même cible. */
+  fontaineBrulure: 1.25,
+  /** Boule polaire : écart de profondeur encore « en ligne ». */
+  ligneZ: 1,
+};
 
 /** Dégâts par seconde en multiple de l'attaque : sur la cible principale, et si tout touche. */
 export function parSeconde(f: FormeDef): { une: number; tout: number } {
