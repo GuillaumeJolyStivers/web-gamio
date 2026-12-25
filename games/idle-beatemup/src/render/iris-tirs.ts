@@ -16,7 +16,7 @@
 import type { SauceId } from '../game/sauces';
 import type { IrisActionDef, IrisK } from './iris-poses';
 import type { Key } from './pose';
-import { formesDeTir, type IrisForme } from './iris-tirs-formes';
+import { formesDeTir, nomDeForme, type IrisForme } from './iris-tirs-formes';
 
 export type Main = 'D' | 'G';
 export type IrisTir = `tir${Capitalize<SauceId>}${Main}` | `embout${Main}` | IrisForme;
@@ -270,7 +270,9 @@ const TIRS: Record<SauceId, (m: Main) => IrisActionDef> = { piquante, acide, gra
 /** Saupoudrage : toujours de la main gauche, la seule qu'on voit quand elle fait face. */
 export const mainDuTir = (s: SauceId, main: Main): Main => (s === 'salee' ? 'G' : main);
 
-export const nomDuTir = (s: SauceId, main: Main): IrisTir => `tir${(s[0].toUpperCase() + s.slice(1)) as Capitalize<SauceId>}${main}`;
+/** `forme` 2 : le geste de la seconde forme (iris-tirs-formes.ts) ; il part au premier `onHit`. */
+export const nomDuTir = (s: SauceId, main: Main, forme?: 2): IrisTir =>
+  forme === 2 ? nomDeForme(s, main) : `tir${(s[0].toUpperCase() + s.slice(1)) as Capitalize<SauceId>}${main}`;
 
 export const IRIS_TIRS = Object.fromEntries(
   (['D', 'G'] as const).flatMap((m) => [
