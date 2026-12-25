@@ -6,6 +6,7 @@
 // jamais de flaque ni de gerbe rouge sombre, elle doit se lire comme de la sauce.
 
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { SauceId } from '../game/sauces';
 import type { ZoneGenre } from '../game/formes';
 import type { SauceTarget } from './sauce-fx';
@@ -60,6 +61,25 @@ const BRAISE: RGB = [1, 0.62, 0.12];
 const tmp = new Vector3();
 const tmp2 = new Vector3();
 
+const profondeurs = new WeakMap<TransformNode, number>();
+
+/**
+ * De combien avancer un effet vers la salle depuis le centre de la cible. Les très gros
+ * (chaudron, coque) débordent largement de leur gabarit et l'avaleraient : on mesure leur
+ * modèle, une fois.
+ */
+function avancee(t: SauceTarget): number {
+  const gabarit = t.radius * 0.8;
+  if (t.radius < 0.75) return gabarit;
+  let d = profondeurs.get(t.root);
+  if (d === undefined) {
+    const min = t.root.getHierarchyBoundingVectors(true, (m) => m.isVisible && m.isEnabled()).min.z;
+    d = Math.min(3, Math.max(gabarit, t.root.getAbsolutePosition().z - min + 0.15));
+    profondeurs.set(t.root, d);
+  }
+  return d;
+}
+
 /** Point d'impact d'une cible, côté salle ; garde sa dernière place si elle disparaît. */
 function viseur(p: Pinceau, t: SauceTarget, haut = 0.12): () => Vector3 {
   p.suivre(t);
@@ -68,8 +88,10 @@ function viseur(p: Pinceau, t: SauceTarget, haut = 0.12): () => Vector3 {
     if (!t.root.isDisposed() && t.root.isEnabled()) {
       p.center(t, dernier);
       dernier.x -= t.radius * 0.35;
-      dernier.y += t.height * haut;
-      dernier.z -= t.radius * 0.8;
+      // Avancé vers la salle, le point descend à l'image : on le remonte d'autant.
+      const devant = avancee(t);
+      dernier.y += t.height * haut + (devant - t.radius * 0.8) * 0.3;
+      dernier.z -= devant;
     }
     return dernier;
   };
@@ -96,13 +118,14 @@ function gerbe(p: Pinceau, at: Vector3, couleurs: readonly RGB[], n: number, for
 
 // --- Jet continu : la Fontaine à Regrets ---------------------------------------
 
-function fontaine(p: Pinceau, depart: () => Vector3, cibles: SauceTarget[]): number[] {
+function fontaine(p: Pinceau, depart: () => Vector3, cibles: SauceTarget[], vivant: () => boolean): number[] {
   const coups = [0.14, 0.27, 0.4, 0.53, 0.66];
   const fin = 0.74;
   const viser = viseur(p, cibles[0]);
   const a = new Vector3();
   let prochain = 0;
   p.timer(fin + 0.12, (_k, t) => {
+    if (!vivant()) return;
     const from = depart();
     const to = viser();
     const force = clamp01(t / fin); // il grossit
@@ -520,7 +543,7 @@ function rideau(p: Pinceau, centre: Vector3, rayon: number, duree: number, vivan
 
 // --- Ce que SauceFx expose ------------------------------------------------------
 
-const TIRS: Record<SauceId, (p: Pinceau, depart: () => Vector3, cibles: SauceTarget[]) => number[]> = {
+const TIRS: Record<SauceId, (p: Pinceau, depart: () => Vector3, cibles: SauceTarget[], vivant: () => boolean) => number[]> = {
   piquante: fontaine, acide: ricochet, grasse: beurre, sucree: praline, salee: averse, mousse: cumulus, chien: confetti, cocoGivree: polaire, boucanee: boucane,
 };
 
@@ -530,16 +553,30 @@ export class FormesFx {
   private genreZone: ZoneGenre | null = null;
   private meches = new Map<SauceTarget, number>();
   private numeroMeche = 0;
+  /** Les derniers visés : une zone posée sous un très gros passe devant lui. */
+  private vises: SauceTarget[] = [];
+  private numeroJet = 0;
 
   constructor(private p: Pinceau) {}
 
   tir(sauce: SauceId, depart: () => Vector3, cibles: SauceTarget[]): number[] {
-    return cibles.length ? TIRS[sauce](this.p, depart, cibles) : [];
+    if (!cibles.length) return [];
+    this.vises = cibles;
+    const jet = this.numeroJet;
+    return TIRS[sauce](this.p, depart, cibles, () => this.numeroJet === jet);
+  }
+
+  /** Elle tombe : le jet continu s'arrête net (ce qui est déjà parti vole). */
+  couperJet(): void {
+    this.numeroJet++;
   }
 
   zone(genre: ZoneGenre, centre: Vector3, rayon: number, duree: number): void {
     const moi = ++this.numeroZone;
     this.genreZone = genre;
+    // Sous un très gros, le centre de la règle est dans son ventre : on avance le dessin.
+    const gros = this.vises.find((t) => t.radius >= 0.75 && !t.root.isDisposed() && Math.hypot(t.root.position.x - centre.x, t.root.position.z - centre.z) < 0.8);
+    if (gros) centre = new Vector3(centre.x, centre.y, centre.z - avancee(gros) * (genre === 'rideau' ? 1 : 0.7));
     (genre === 'flaque' ? flaque : rideau)(this.p, centre, rayon, duree, () => this.numeroZone === moi);
   }
 

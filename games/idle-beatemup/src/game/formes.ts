@@ -23,6 +23,8 @@ export interface FormeFx {
   /** Zone au sol (une seule à la fois), puis sa fin. */
   zone?(genre: ZoneGenre, centre: Vector3, rayon: number, duree: number): void;
   zoneFin?(genre: ZoneGenre): void;
+  /** Elle tombe : le jet continu (Fontaine) s'arrête. */
+  couperJet?(): void;
   /** Praline : collée sur la cible, elle éclate dans `delai` secondes. */
   bombe?(cible: SauceTarget, delai: number): void;
   eclate?(cible: SauceTarget, voisins: SauceTarget[]): void;

@@ -399,8 +399,11 @@ export class Duo implements Ally {
     // Le bec en direct : le jet continu reste accroché au pistolet pendant qu'elle glisse.
     const times = fx.tirForme?.(s.sauce, bec, cibles, () => this.view?.bec(main).position ?? bec) ?? [fx.shoot(s.sauce, bec, cibles[0])];
     const dernier = times[times.length - 1] ?? 0.2;
+    // La Fontaine est un jet tenu : à terre, elle ne le tient plus.
+    const tenu = s.sauce === 'piquante';
     for (let k = 0; k < (s.coups ?? 1); k++) {
       this.world.after(times[k] ?? dernier + 0.1 * (k - times.length + 1), () => {
+        if (tenu && !this.standing) return;
         if (son?.formeImpact) son.formeImpact(s.sauce, k);
         else son?.splat(s.sauce);
         this.brain.impact(s, k);
@@ -650,7 +653,10 @@ export class Duo implements Ally {
     const down = this.brain.hurt(dmg);
     this.world.fx.number(new Vector3(this.x, 1.9, this.z), `-${fmt(Math.max(1, Math.round(dmg)))}`, 'hurt');
     view.hurtFlash();
-    if (down) return;
+    if (down) {
+      (this.fx as FormeFx | null)?.couperJet?.();
+      return;
+    }
     if (coupable(view.currentAction)) view.play('hit');
     if (kind === 'ink' && this.brain.blind()) this.world.fx.number(new Vector3(this.x, 2.2, this.z), 'Aveuglée !', 'miss', '#b9a8ff');
     if (kind === 'link' && this.brain.tie()) this.world.fx.number(new Vector3(this.x, 1.4, this.z), 'Attachée !', 'miss', '#ffd84a');

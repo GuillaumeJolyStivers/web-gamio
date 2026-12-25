@@ -950,6 +950,10 @@ export class SauceFx implements FormeFx {
     return this.formes.tir(sauce, bec ?? (() => fixe), cibles);
   }
 
+  couperJet(): void {
+    this.formes_?.couperJet();
+  }
+
   zone(genre: ZoneGenre, centre: Vector3, rayon: number, duree: number): void {
     this.formes.zone(genre, centre, rayon, duree);
   }
