@@ -1428,14 +1428,28 @@ let cadreT = 0;
 function recadrer(): void {
   cadreT = 0;
 }
+/** Les trois héros pour le cadrage : où ils sont, et l'arrivée du saut de Noé (anticipée). */
+function heros(lui: NoeAlly): { x: number; z: number; r: number }[] {
+  const out = [{ x: enc.heroX, z: enc.heroZ, r: 0.75 }];
+  const elle = enc.duo.position;
+  out.push({ x: elle.x, z: elle.z, r: 0.65 });
+  const ici = lui.position;
+  out.push({ x: ici.x, z: ici.z, r: 0.7 });
+  const saut = (lui as unknown as { move: { to: Vector3 } | null }).move;
+  if (saut) out.push({ x: saut.to.x, z: saut.to.z, r: 0.7 });
+  return out;
+}
+
 function cadrage(dt: number): void {
   const b = enc.boss;
   stage.boss = b && {
     droite: Math.min(6.2, Math.max(3.4, b.x - enc.heroX + b.def.radius * (b.def.scale ?? 1) * 2.1 + 0.3)),
     sommet: Math.min(6.2, Math.max(2.8, b.view.centerY() * 2.9)),
   };
-  // À trois : la ligne arrière entre dans le cadre quand Noé s'y trouve, sans trop reculer.
-  stage.large = trio.actif && noe ? Math.min(5, Math.max(3.5, noe.position.x - enc.heroX + 0.7)) : null;
+  // À trois : le cadre garde les héros entiers, y compris là où Noé va se poser.
+  stage.equipe = trio.actif && noe ? heros(noe) : null;
+  // Écran étroit : sa ligne arrière reste assez près pour tenir dans le cadre avec les deux autres.
+  if (noe) noe.porteeMax = trio.actif && estTel() && window.innerWidth < window.innerHeight ? 5 : Infinity;
   if ((cadreT -= dt) <= 0) {
     cadreT = 0.25;
     const places = mesurer();

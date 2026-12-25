@@ -372,8 +372,69 @@ export class Stage {
   places: { x0: number; y0: number; x1: number; y1: number }[] | null = null;
   /** La place retenue (null : cadrage habituel). */
   place: { x0: number; y0: number; x1: number; y1: number } | null = null;
-  /** À trois, sur téléphone : bord droit à montrer (la ligne arrière), sinon null. */
-  large: number | null = null;
+  /**
+   * À trois, sur téléphone : les héros à garder entiers à l'écran (position au sol, demi-largeur),
+   * arrivée d'un saut comprise. null : cadrage habituel.
+   */
+  equipe: { x: number; z: number; r: number }[] | null = null;
+  /** Écart lissé entre la caméra et Gaspard (à trois : pas de retard quand il marche). */
+  private ecart: number | null = null;
+
+  /**
+   * Le recul le plus court (au moins `dist`) pour que tous les héros tiennent, des pieds à la
+   * tête, dans la place `p`, et le point visé le plus proche du cadrage habituel. Calcul exact de
+   * la perspective : ceux du devant sont plus larges et plus bas à l'écran.
+   */
+  private tenir(p: { x0: number; y0: number; x1: number; y1: number }, W: number, H: number, dist: number, camX: number, lookY: number) {
+    const t = Math.tan(this.camera.fov / 2);
+    const K = t * this.scene.getEngine().getAspectRatio(this.camera);
+    const nx0 = (2 * (p.x0 + 4)) / W - 1;
+    const nx1 = (2 * (p.x1 - 4)) / W - 1;
+    const ny1 = 1 - (2 * (p.y0 + 2)) / H;
+    const ny0 = 1 - (2 * (p.y1 - 2)) / H;
+    const essai = (d: number) => {
+      const c = 0.4 + 0.3 * d;
+      const a = Math.atan(c / d);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      let yMin = -Infinity;
+      let yMax = Infinity;
+      for (const h of this.equipe!) {
+        for (const y of [0, 2.05]) {
+          const A = (y - c) * cos + (h.z + d) * sin;
+          const B = (h.z + d) * cos - (y - c) * sin;
+          yMin = Math.max(yMin, (A - ny1 * t * B) / (cos + ny1 * t * sin));
+          yMax = Math.min(yMax, (A - ny0 * t * B) / (cos + ny0 * t * sin));
+        }
+      }
+      const vise = yMin <= yMax ? Math.min(yMax, Math.max(yMin, lookY)) : (yMin + yMax) / 2;
+      let xMin = -Infinity;
+      let xMax = Infinity;
+      for (const h of this.equipe!) {
+        const prof = (h.z + d) * cos + c * sin + vise * sin - 1.2 * sin;
+        xMin = Math.max(xMin, h.x + h.r - nx1 * K * prof);
+        xMax = Math.min(xMax, h.x - h.r - nx0 * K * prof);
+      }
+      return {
+        ok: yMin <= yMax && xMin <= xMax,
+        dist: d,
+        camX: xMin <= xMax ? Math.min(xMax, Math.max(xMin, camX)) : (xMin + xMax) / 2,
+        lookY: vise,
+      };
+    };
+    let lo = dist;
+    let r = essai(lo);
+    if (r.ok) return r;
+    let hi = 34;
+    if (!essai(hi).ok) return essai(hi);
+    for (let i = 0; i < 10; i++) {
+      const m = (lo + hi) / 2;
+      r = essai(m);
+      if (r.ok) hi = m;
+      else lo = m;
+    }
+    return essai(hi);
+  }
 
   /** Un caïd est là (bord droit par rapport au héros, sommet) : la vue s'ouvre pour le montrer en entier. */
   boss: { droite: number; sommet: number } | null = null;
@@ -384,7 +445,8 @@ export class Stage {
    * Téléphone : l'action (les héros et ce qu'ils frappent) au centre de la place libre, aussi
    * grande que possible. Décalage de la caméra sans la tourner : la perspective ne change pas.
    */
-  private cadrer(k: number, targetX: number): { dist: number; camX: number; lookY: number } | null {
+  private cadrer(k: number, targetX: number, dt: number): { dist: number; camX: number; lookY: number } | null {
+    const avant = this.place;
     this.place = null;
     if (!this.places) return null;
     const canvas = this.scene.getEngine().getRenderingCanvas()!;
@@ -393,8 +455,8 @@ export class Stage {
     const t = Math.tan(this.camera.fov / 2);
     const aspect = this.scene.getEngine().getAspectRatio(this.camera);
     // L'action, en unités du monde autour du héros : gauche, droite, sol, sommet.
-    const g = this.duo ? (this.large === null ? -2.8 : -2.5) : -1.2;
-    const d = Math.max(this.boss?.droite ?? 3.2, this.large ?? 0);
+    const g = this.duo ? (this.equipe ? -2.5 : -2.8) : -1.2;
+    const d = this.boss?.droite ?? 3.2;
     const bas = -0.35;
     const sommet = this.boss?.sommet ?? 2.6;
     let dist = Infinity;
@@ -405,10 +467,37 @@ export class Stage {
         this.place = p;
       }
     }
-    const p = this.place!;
+    let p: { x0: number; y0: number; x1: number; y1: number } = this.place!;
     dist = Math.min(30, Math.max(7.5, dist));
-    const u = (p.x0 + p.x1) / W - 1;
-    const v = 1 - (p.y0 + p.y1) / H;
+    let u = (p.x0 + p.x1) / W - 1;
+    let v = 1 - (p.y0 + p.y1) / H;
+    if (this.equipe) {
+      // À trois : la place qui demande le moins de recul (celle d'avant garde l'avantage).
+      let choix: ReturnType<Stage['tenir']> | null = null;
+      let note = Infinity;
+      for (const q of this.places) {
+        const qu = (q.x0 + q.x1) / W - 1;
+        const qv = 1 - (q.y0 + q.y1) / H;
+        const r = this.tenir(q, W, H, dist, targetX + (g + d) / 2 - qu * t * aspect * dist, (bas + sommet) / 2 - qv * t * dist * 1.04);
+        const n = (r.ok ? r.dist : 100 + r.dist) * (avant && avant.x0 === q.x0 && avant.y1 === q.y1 ? 0.92 : 1);
+        if (n < note) {
+          note = n;
+          choix = r;
+          p = q;
+        }
+      }
+      this.place = p;
+      // Recul vite pris, rendu lentement : pas de pompage quand Noé va et vient.
+      const vite = 1 - Math.exp(-dt * (choix!.dist > this.dist ? 10 : 1.2));
+      this.dist += (choix!.dist - this.dist) * (k === 1 ? 1 : vite);
+      const ecart = choix!.camX - targetX;
+      if (this.ecart === null || k === 1) this.ecart = ecart;
+      else this.ecart += (ecart - this.ecart) * (1 - Math.exp(-dt * 7));
+      return { dist: this.dist, camX: targetX + this.ecart, lookY: choix!.lookY };
+    }
+    this.ecart = null;
+    u = (p.x0 + p.x1) / W - 1;
+    v = 1 - (p.y0 + p.y1) / H;
     this.dist += (dist - this.dist) * k;
     return {
       dist: this.dist,
@@ -434,10 +523,11 @@ export class Stage {
     const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) - (this.duo ? 1.05 : 0) : short && hud === 'open' ? 4.4 : 2.8;
     // Paysage bas : un peu plus haut à l'écran, au-dessus des capacités.
     const lookY = portrait ? (hud === 'closed' ? 0.9 : -1.6) : short ? 0.7 : 1.2;
-    const tel = this.cadrer(k, targetX);
+    const tel = this.cadrer(k, targetX, dt);
     this.lead += (lead - this.lead) * k;
     this.lookY += ((tel?.lookY ?? lookY) - this.lookY) * k;
-    this.camX += ((tel?.camX ?? targetX + this.lead) - this.camX) * k;
+    // À trois, l'écart à Gaspard est déjà lissé : suivre sans retard.
+    this.camX += ((tel?.camX ?? targetX + this.lead) - this.camX) * (this.ecart === null ? k : 1);
     const recul = tel?.dist ?? dist;
     if (!tel) this.dist = dist;
     // Loin derrière (petite place), la brume recule d'autant : l'action ne s'assombrit pas.

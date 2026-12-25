@@ -38,7 +38,9 @@ export function placeCard(card: HTMLElement, force = false): boolean {
   if (!force && fits && hidden({ x: now.left, y: now.top, w: now.width, h: now.height }) === 0) return true;
   // La mêlée (centre gauche) : à éviter quand on a le choix.
   const fight: Box = { x: W * 0.12, y: H * 0.36, w: W * 0.55, h: H * 0.32 };
-  const widths = [...new Set([440, 360, 300, 260, W - 20].map((w) => Math.min(w, W - 20)))];
+  // À trois, le bloc laisse une bande libre sur toute la largeur : la carte garde sa taille.
+  const max = document.body.classList.contains('a-trois') ? 440 : W - 20;
+  const widths = [...new Set([440, 360, 300, 260, W - 20].map((w) => Math.min(w, W - 20, max)))];
   const set = (s: Partial<CSSStyleDeclaration>) => Object.assign(card.style, s);
   let best = null as { x: number; y: number; w: number; mini: boolean; score: number } | null;
   // `mini` (sans la réplique) seulement si la carte entière ne tient nulle part.

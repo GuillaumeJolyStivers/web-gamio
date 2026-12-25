@@ -46,16 +46,16 @@
 .trio .hpbar[data-skin='izakaya'] .hp-box { padding-bottom: 3px; }
 .trio .hpbar[data-skin='izakaya'] .hp-deco, .trio .hpbar[data-skin='cambuse'] .hp-deco { display: none; }
 
-.tr-auto {
+.trio .tr-auto {
   flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0;
   border: 2px dashed rgba(244, 236, 220, 0.6); border-radius: 9px; background: none; font-size: 12px; font-weight: 900;
 }
-.tr-auto svg { width: 18px; height: 18px; }
-.tr-auto[aria-pressed='true'] { border: 2px solid #f4ecdc; background: #2f6b2f; }
+.trio .tr-auto svg { width: 18px; height: 18px; }
+.trio .tr-auto[aria-pressed='true'] { border: 2px solid #f4ecdc; background: #2f6b2f; }
 
 .tr-row { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 4px; }
 .tr-row[hidden] { display: none; }
-.sans-capacites .tr-caps, .sans-capacites .tr-auto, .sans-capacites .tr-icons, .sans-capacites .tr-ready { display: none; }
+.sans-capacites .tr-caps, .trio.sans-capacites .tr-auto, .sans-capacites .tr-icons, .sans-capacites .tr-ready { display: none; }
 .tr-cap {
   position: relative; height: 50px; min-width: 0; padding: 2px; border: 0; border-radius: 9px;
   background: conic-gradient(#ffd34d var(--on, 0%), rgba(244, 236, 220, 0.5) 0);
@@ -77,7 +77,7 @@
 .tr-cap.locked .tr-time { align-content: end; padding-bottom: 4px; font-size: 12px; line-height: 1.05; text-align: center; }
 .tr-cap[aria-disabled='true'] { cursor: default; }
 .trio kbd { position: absolute; top: -5px; right: -2px; min-width: 16px; padding: 0 3px; border-radius: 3px; background: #f4ecdc; color: #1d1410; font: 900 11px/15px inherit; }
-.tr-auto { position: relative; }
+.trio .tr-auto { position: relative; }
 @media (pointer: coarse) { .trio kbd { display: none; } }
 
 /* --- Téléphone --- */
@@ -125,3 +125,21 @@ body.tel-l.a-trois .ir-intro { left: calc(var(--sa-l) + 348px); }
 }
 /* Paysage : le raccourci « Équiper » et l'achat éclair restent à droite du bloc. */
 body.tel-l.tel-barre.a-trois:not(.tiroir) .tel-raccourcis { max-width: calc(100vw - var(--h-g) - var(--h-d) - 346px); }
+/* Paysage étroit, tiroir ouvert : les PV prennent toute la largeur de la carte, le portrait passe
+   à côté de la jauge ; les noms sur deux lignes tiennent dans le bouton. */
+@media (max-width: 720px) {
+  body.tel-l.tiroir .trio .hpbar { height: 30px; --face: 14px; --gh: 14px; --num: 12px; }
+  body.tel-l.tiroir .trio .hp-box { grid-template-columns: var(--face) minmax(0, 1fr); grid-template-rows: auto var(--gh); }
+  body.tel-l.tiroir .trio .hp-foot { grid-row: 1; grid-column: 1 / -1; justify-content: center; }
+  body.tel-l.tiroir .trio .hp-face { grid-row: 2; grid-column: 1; padding: 1px; }
+  body.tel-l.tiroir .trio .hp-gauge { grid-row: 2; grid-column: 2; height: 9px; align-self: center; }
+  body.tel-l.tiroir .trio .tr-cap { height: 48px; }
+  body.tel-l.tiroir .trio .tr-face svg { width: 14px; height: 14px; }
+  body.tel-l.tiroir .trio .tr-name { line-height: 1; }
+  body.tel-l.tiroir .trio .tr-cap.locked .tr-time { font-size: 11px; }
+}
+/* Les noms de capacité tiennent en largeur sur les blocs étroits. */
+body.tel .trio .tr-cap { padding: 1px; }
+body.tel .trio .tr-name { letter-spacing: -0.06em; }
+body.tel .trio .tr-row { gap: 3px; }
+body.tel-l.tiroir .trio .tr-name { font-size: 11px; }
