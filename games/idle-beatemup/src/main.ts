@@ -503,7 +503,7 @@ enc.events = {
       iris: enc.duo.standing && save.heroes.iris.met && !irisIntro?.playing,
       speak: (text) => enc.speak(text),
       converse: (talk) => {
-        if (!enc.duo.talking) enc.duo.converse(talk);
+        if (!enc.duo.talking && !noe?.talking) enc.duo.converse(talk);
       },
       // La voix vient du passe-plat, au fond.
       cook: (text) => {
@@ -702,6 +702,9 @@ function noeHere(): boolean {
     look: () => noeLook(save),
     foeHp: () => (enc.stage === NOE_STAGE ? NOE_REGLAGES.foeHpFirst : NOE_REGLAGES.foeHp) * (save.grands ? NOE_REGLAGES.foeHpTour : 1),
     mastered: (id, level) => toast(`${GESTE_NOE[id].name} : maîtrise ${level}`),
+    busyTalk: () => enc.duo.talking || !!irisIntro?.playing,
+    withIris: () => enc.duo.standing && save.heroes.iris.met && !irisIntro?.playing,
+    place: () => ({ region: regionOf(enc.stage).id, stage: enc.stage }),
     arrived: () => {
       meetNoe(p());
       refreshStats();

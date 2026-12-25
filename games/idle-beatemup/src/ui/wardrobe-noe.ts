@@ -20,6 +20,7 @@ import { TALENT_BY_ID, effectText, ranksOf, type AnyTalentId } from '../game/tal
 import { masteryOf } from '../game/mastery';
 import { fmt } from '../game/economy';
 import type { NoeScene } from '../render/noe-scenes';
+import { NOE_TONES, NOE_TONE_IDS, noeTone } from '../content/lines-noe';
 import { BAR_SKINS } from './healthbar';
 import { LOCK } from './wardrobe-icons';
 
@@ -193,6 +194,15 @@ export class NoeWardrobe {
       const chosen = this.me.attitudes[cat] ?? list[0].id;
       out.push(`<p class="cp-title">${title}</p><div class="w-grid">${list.map((c) => this.card(c, noeUnlocked(c, progress), chosen === c.id, isNew.has(c.id), '', shown)).join('')}</div>`);
     }
+    out.push('<p class="cp-title">Ton des bulles</p><div class="w-tones">');
+    for (const id of NOE_TONE_IDS) {
+      const t = NOE_TONES[id];
+      out.push(
+        `<button type="button" class="w-tone" data-tone="${id}" data-key="tone-${id}" aria-pressed="${noeTone(this.me.tone) === id}"><span class="w-art">${art('repos', '')}</span>` +
+          `<span><b>${t.name}</b><small>${t.desc}</small><small>« ${t.sample} »</small></span></button>`,
+      );
+    }
+    out.push('</div>');
     return out.join('');
   }
 
@@ -200,7 +210,8 @@ export class NoeWardrobe {
   click(d: DOMStringMap): { play?: NoeScene } | null {
     const me = this.me;
     const progress = progressOf(this.save());
-    if (d.follow) me.look = {};
+    if (d.tone) me.tone = d.tone;
+    else if (d.follow) me.look = {};
     else if (d.barpick) {
       const c = BARS.find((b) => b.id === `barre:${d.barpick}`)!;
       if (unlocked(c, progress)) me.bar = d.barpick;

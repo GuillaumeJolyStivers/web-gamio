@@ -45,7 +45,7 @@ export const NOE_TALENTS: Branch<NoeTalentId>[] = buildBranches<NoeTalentId>([
       ['an_sauve', 'Vite relevé', [stat('revive', 0.08)], 'À mi-temps, mais mieux.'],
       ['an_revers', 'Manche dans les côtes', [on('perfect', { a: 'stun', s: 0.8 })], 'Le manche. Gratuit.'],
       ['an_harnais', 'Susceptible', [on('hurt', { a: 'buff', v: x(0.18), s: 5 }, 1, 8)], 'Pas touche au harnais.'],
-      ['an_pourboire', 'Au noir', [stat('coins', 0.04)], 'Payé de la main à la main.'],
+      ['an_pourboire', 'Rab de rondelles', [stat('coins', 0.04)], 'Un pourboire dans la poche à couteaux.'],
       ['an_oeil', 'Coup d’œil', [stat('crit', 0.006 * P)], 'Vu. Coupé.'],
       ['an_funambule', 'Sans filet', [stat('atk', 0.12 * P), stat('hp', -0.08)], 'Plus léger. Plus méchant.'],
       ['an_prudent', 'Plastron', [stat('hp', 0.16 * P), stat('atk', -0.04)], 'Lourd. Mais vivant.'],

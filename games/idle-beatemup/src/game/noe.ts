@@ -26,6 +26,9 @@ import { noeTalentAct } from './talents-noe-acts';
 import type { NoeLook } from '../render/noe-matiere';
 import { GESTE_NOE, GESTES_DEPART, type GesteDef } from './gestes';
 import { masteryOf } from './mastery';
+import {
+  NOE_ARRIVAL, NOE_BOSS_TALKS, NOE_LINES, NOE_VICTORY_TALKS, noeTone, type NoeRegion, type NoeSay, type NoeTalk, type NoeToneLines,
+} from '../content/lines-noe';
 import { SHELL } from './mecaniques';
 import { fmt } from './economy';
 
@@ -103,13 +106,30 @@ export interface NoeHost {
   mastered?(id: string, level: number): void;
   /** La scène d'arrivée est jouée. */
   arrived?(): void;
+  /** Quelqu'un d'autre tient une conversation : on ne la coupe pas. */
+  busyTalk?(): boolean;
+  /** Iris est là, debout : les échanges à trois sont possibles. */
+  withIris?(): boolean;
+  /** Le restaurant et le numéro de stage en cours (ambiances). */
+  place?(): { region: NoeRegion; stage: number };
   /** Talents et équipement (noe-mods.ts), relus à chaque `setStats`. Sans lui : neutre. */
   mods?(): NoeMods;
   /** Ce que montrent les pièces portées, relu à chaque `setStats`. */
   look?(): NoeLook;
 }
 
-const KO_LINES = ['Deux minutes.', 'Aïe. Compté.', 'Le harnais a pris cher.'];
+/** Secondes entre deux répliques spontanées, et chances par occasion (rares : une seule bulle). */
+const TALK_CD = 20;
+const CHANCE: Record<Spontane, number> = {
+  // Comme Iris sur un KO ; il frappe beaucoup et esquive souvent, ces chances-là sont basses.
+  kill: 0.025, crit: 0.006, survive: 0.02, target: 0.02, draw: 0.03, dodge: 0.06, perfect: 0.12, hurt: 0.08, jump: 0.08, shooters: 0.2, idle: 1,
+};
+/** Sans personne en face depuis ce temps : il s'ennuie, à voix haute. */
+const IDLE_S = 9;
+/** Durée d'une bulle dans un échange. */
+const LINE_S = 1.9;
+
+type Spontane = 'kill' | 'crit' | 'survive' | 'target' | 'draw' | 'dodge' | 'perfect' | 'hurt' | 'jump' | 'shooters' | 'idle';
 
 /** La chaîne jouable : la sienne, filtrée sur ce qu'il sait, sinon les gestes connus. */
 export function noeChain(p: NoeProfile): string[] {
@@ -282,7 +302,15 @@ export class NoeAlly implements Ally {
   private sureCrit = false;
   private time = 0;
   /** La scène d'arrivée parle jusque-là : les autres se taisent. */
-  private talkUntil = 0;
+  /** L'échange en cours, et s'il s'agit de sa scène d'arrivée (jamais perdue). */
+  private talk: NoeSay[] = [];
+  private talkT = 0;
+  private said: NoeSay | null = null;
+  private scene = false;
+  private chatterAt = 0;
+  private idleT = 0;
+  private regions = new Set<string>();
+  private lastStage = -1;
   private arriving: 'attente' | 'saut' | null = null;
   private marks = new Map<number, number>();
   private vulns = new Map<number, { mul: number; until: number }>();
@@ -305,7 +333,7 @@ export class NoeAlly implements Ally {
   // --- Présence --------------------------------------------------------------
 
   get talking(): boolean {
-    return this.time < this.talkUntil;
+    return this.talk.length > 0 || this.talkT > 0;
   }
 
   get active(): boolean {
@@ -353,6 +381,7 @@ export class NoeAlly implements Ally {
   }
 
   private say(text: string, dur = 2.6): void {
+    if (this.scene) return;
     this.world.say(text, () => this.view?.anchor('head') ?? this.position, dur);
   }
 
@@ -371,18 +400,84 @@ export class NoeAlly implements Ally {
   }
 
   private dialogue(): void {
-    const h = () => new Vector3(this.world.hero().x, 2.45, this.world.hero().z);
-    const noe = () => this.view!.anchor('head');
-    const lines: [string, () => Vector3][] = [
-      ['Tu avais dit « bientôt ».', noe],
-      ['On est bientôt.', h],
-      ['Ça fait quatre ans. J’ai la date.', () => new Vector3(this.world.hero().x - 1, 2.3, this.world.hero().z)],
-      ['Demi-tarif.', noe],
-      ['Demi-pause.', h],
-      ['Ça marche.', noe],
-    ];
-    this.talkUntil = this.time + 1.3 + lines.length * 1.9;
-    lines.forEach(([text, at], i) => this.world.after(1.3 + i * 1.9, () => this.world.say(text, at, 1.8)));
+    this.converse(NOE_ARRIVAL, 1.3);
+    this.scene = true;
+  }
+
+  // --- Répliques --------------------------------------------------------------
+
+  private lines(): NoeToneLines {
+    return NOE_LINES[noeTone(this.host.profile().tone)];
+  }
+
+  private any<T>(list: T[]): T {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  /** Personne d'autre n'a la parole. */
+  private free(): boolean {
+    return !this.talking && !this.host.busyTalk?.();
+  }
+
+  /** Une réplique en passant : parfois, et jamais à la suite. Vrai si elle est dite. */
+  private chatter(key: Spontane): boolean {
+    if (this.time < this.chatterAt || !this.standing || !this.free() || Math.random() > CHANCE[key]) return false;
+    this.chatterAt = this.time + TALK_CD;
+    this.say(this.any(this.lines()[key]), 1.8);
+    return true;
+  }
+
+  private converse(talk: NoeTalk, delay = 0): void {
+    this.talk = [...talk];
+    this.talkT = delay;
+    this.said = null;
+  }
+
+  private place(who: NoeSay['who']): () => Vector3 {
+    if (who === 'noe') return () => this.view?.anchor('head') ?? this.position;
+    return () => {
+      const h = this.world.hero();
+      if (who === 'gaspard') return new Vector3(h.x + 0.1, 2.45, h.z);
+      if (who === 'iris') return new Vector3(h.x - 1, 2.3, h.z);
+      // Le caïd, sans sortir du cadre quand il est encore loin.
+      const caid = this.world.foes().find((f) => f.def.role === 'caid');
+      return new Vector3(Math.min((caid?.x ?? h.x + 4) - 0.3, h.x + 3.6), 3.4, caid?.z ?? h.z);
+    };
+  }
+
+  /** Une bulle à la fois ; Gaspard à terre : la scène attend son relevé, sans rien perdre. */
+  private speak(dt: number, ko: boolean): void {
+    if (ko) {
+      if (this.scene && this.said) {
+        this.talk.unshift(this.said);
+        this.said = null;
+        this.talkT = 0.8;
+      }
+      return;
+    }
+    this.talkT = Math.max(0, this.talkT - dt);
+    if (this.talkT > 0) return;
+    if (!this.talk.length) {
+      this.said = null;
+      this.scene = false;
+      return;
+    }
+    if (this.scene && this.host.busyTalk?.()) return;
+    const l = (this.said = this.talk.shift()!);
+    this.talkT = LINE_S;
+    this.world.say(l.text, this.place(l.who), LINE_S - 0.1);
+  }
+
+  /** Arrivée sur un restaurant (la première fois), puis de loin en loin à un nouveau stage. */
+  private ambiance(): void {
+    const at = this.host.place?.();
+    if (!at || at.stage === this.lastStage || !this.standing || !this.free()) return;
+    this.lastStage = at.stage;
+    const first = !this.regions.has(at.region);
+    this.regions.add(at.region);
+    if (this.time < this.chatterAt || (!first && Math.random() > 0.12)) return;
+    this.chatterAt = this.time + TALK_CD;
+    this.say(this.any(this.lines().region[at.region]), 2.2);
   }
 
   // --- Cycle -----------------------------------------------------------------
@@ -522,7 +617,8 @@ export class NoeAlly implements Ally {
     this.tk.clear();
     this.placed = false;
     this.arriving = null;
-    this.talkUntil = 0;
+    // La scène d'arrivée survit au K.O. de Gaspard et au changement de stage.
+    this.hush();
     for (const m of [this.marks, this.vulns, this.cuts, this.iris]) m.clear();
     this.inherit.clear();
     this.seen.clear();
@@ -561,6 +657,7 @@ export class NoeAlly implements Ally {
     v.walk = 0;
     v.run = 0;
     if (playing) this.time += dt;
+    if (playing) this.speak(dt, ko);
     if (playing && this.arriving) this.arrival();
     else if (playing && this.down > 0) this.recover(dt);
     else if (playing && !ko) this.live(dt);
@@ -588,7 +685,7 @@ export class NoeAlly implements Ally {
     this.hp = Math.round(this.maxHp * this.mods.revive);
     this.appuis.n = APPUIS.reviveAppuis;
     this.view!.play('releve');
-    this.say('À mi-temps.', 1.8);
+    this.say(this.any(this.lines().revive), 1.8);
   }
 
   private live(dt: number): void {
@@ -627,7 +724,9 @@ export class NoeAlly implements Ally {
       this.goBack(home);
       return;
     }
+    this.ambiance();
     if (!foes.length) {
+      if ((this.idleT += dt) > IDLE_S && this.chatter('idle')) this.idleT = -30;
       this.letGo();
       this.cadence = 0;
       // La prochaine vague : il lui saute dessus dès qu'elle paraît.
@@ -636,6 +735,8 @@ export class NoeAlly implements Ally {
       else this.walkTo(home, dt);
       return;
     }
+    this.idleT = 0;
+    if (foes.every((f) => f.def.role === 'tireur')) this.chatter('shooters');
     // Au bord du cadre, il attend que les suivants s'approchent.
     const near = this.porteeMax === Infinity ? foes : foes.filter((f) => f.x - h.x <= this.porteeMax + 1);
     if (!near.length) return this.walkTo(new Vector3(h.x + this.porteeMax, 0, home.z), dt);
@@ -806,6 +907,7 @@ export class NoeAlly implements Ally {
     const level = masteryOf(p.mastery[g.id] ?? 0).level;
     const chained = v.enchaine(g.id);
     if (!chained) {
+      this.chatter('draw');
       this.stats.broken++;
       this.sound()?.degaine();
     } else {
@@ -841,6 +943,8 @@ export class NoeAlly implements Ally {
       this.idx++;
       if (this.nextPare > 0 && g.id !== 'fusil') this.nextPare--;
       if (run.touched.size) this.learn(g.id);
+      if (this.world.foes().some((f) => f.id === t.id)) this.chatter('survive');
+      else this.chatter('kill');
       this.end();
     });
   }
@@ -981,6 +1085,7 @@ export class NoeAlly implements Ally {
       // « Mise à nu » sur ses propres critiques : elle compte dans le plafond de ses bonus.
       d *= 1 + (this.critVuln(f.id) - 1) * trim;
       this.tk.fire('crit');
+      this.chatter('crit');
     }
     if (f.shell) d *= SHELL.burn;
     else if (big && !x.ignoreGuard) d *= this.world.guard(f.id);
@@ -1167,6 +1272,7 @@ export class NoeAlly implements Ally {
     if (this.appuis.spend(info?.heavy && this.perfect <= 0 ? NOE_REGLAGES.heavyCost : 1)) {
       this.stats.dodged++;
       this.tk.fire('dodge');
+      this.chatter('dodge');
       this.world.fx.number(at, 'Raté !', 'miss', '#8fc0ff');
       const perfect = info?.from !== 'phase' && (!!info?.heavy || this.perfect > 0);
       if (perfect && this.riposteCd <= 0 && info?.foe !== undefined && this.riposte(info.foe)) return;
@@ -1190,6 +1296,7 @@ export class NoeAlly implements Ally {
     v.hurtFlash();
     this.world.fx.number(at, `-${fmt(Math.max(1, Math.round(dmg)))}`, 'hurt');
     if (this.hp > 0) {
+      this.chatter('hurt');
       if (!v.busy) v.play('touche');
       return;
     }
@@ -1200,7 +1307,7 @@ export class NoeAlly implements Ally {
     this.cadence = 0;
     this.sound()?.chute();
     v.play('ko');
-    this.say(KO_LINES[this.stats.downs % KO_LINES.length], 1.8);
+    this.say(this.any(this.lines().down), 1.8);
   }
 
   /** Esquive parfaite : quatre coups éclair sur l'attaquant. Le geste coupé reprendra. */
@@ -1210,6 +1317,7 @@ export class NoeAlly implements Ally {
     this.flush();
     this.stats.perfect++;
     this.tk.fire('perfect');
+    this.chatter('perfect');
     this.riposteCd = this.mods.riposteCd;
     this.appuis.hasten(1);
     this.sound()?.esquive(true);
@@ -1312,12 +1420,31 @@ export class NoeAlly implements Ally {
 
   // --- Paroles et scènes -------------------------------------------------------
 
+  /** Avant un caïd, si personne n'a pris la parole avant lui. */
+  bossTalk(_family: string): boolean {
+    if (!this.standing || !this.free() || Math.random() > 0.35) return false;
+    const talks = NOE_BOSS_TALKS.filter((t) => this.host.withIris?.() || t.every((l) => l.who !== 'iris'));
+    if (talks.length && Math.random() < 0.5) this.converse(this.any(talks), 0.3);
+    else this.say(this.any(this.lines().bossStart));
+    return true;
+  }
+
   victory(): boolean {
-    if (this.active && this.down <= 0 && !this.move) {
-      this.stop();
-      this.view?.play('victoire');
-    }
-    return false;
+    if (!this.active || this.down > 0 || this.move) return false;
+    this.stop();
+    this.view?.play('victoire');
+    if (!this.standing || !this.free() || Math.random() > 0.3) return false;
+    if (this.host.withIris?.() && Math.random() < 0.6) this.converse(this.any(NOE_VICTORY_TALKS), 0.4);
+    else this.say(this.any(this.lines().stageClear));
+    return true;
+  }
+
+  /** Il se tait (un autre a la scène), sauf pendant son arrivée. */
+  hush(): void {
+    if (this.scene) return;
+    this.talk = [];
+    this.talkT = 0;
+    this.said = null;
   }
 
   /** La scène d'arrivée : il attend une cible, puis passe par-dessus. */
