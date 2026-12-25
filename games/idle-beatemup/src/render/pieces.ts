@@ -1,10 +1,12 @@
 // Découpe des ennemis vaincus : morceaux low-poly (tranches, julienne, dés) qui
 // volent et rebondissent, gouttes de jus, taches au sol. Les gabarits sont
-// construits une fois par (ennemi, coupe) puis clonés (géométrie partagée).
+// construits une fois par (ennemi, coupe) et dessinés en exemplaires (`thinInstances`) :
+// un seul appel de dessin par gabarit, quel que soit le nombre de morceaux en l'air.
 
 import type { Scene } from '@babylonjs/core/scene';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Shape, type V3 } from './lowpoly';
 import { materiauEnnemi, preparer } from './matiere';
@@ -13,8 +15,18 @@ import type { EnemyDef } from '../content/types';
 
 export type Cut = 'tranches' | 'julienne' | 'des';
 
-interface Bit {
+/** Un gabarit et les matrices de ses exemplaires vivants. */
+interface Gabarit {
   mesh: Mesh;
+  matrices: Float32Array;
+  n: number;
+}
+
+interface Bit {
+  gabarit: Gabarit;
+  position: Vector3;
+  rotation: Vector3;
+  scaling: Vector3;
   vel: Vector3;
   spin: Vector3;
   life: number;
@@ -25,6 +37,9 @@ interface Bit {
 }
 
 const MAX_BITS = 260;
+
+const qTmp = new Quaternion();
+const mTmp = new Matrix();
 
 /** Rondelle couchée (axe Y) : peau, liseré clair, chair fibreuse et cœur. */
 function rondelle(s: Shape, def: EnemyDef, d: number): void {
@@ -84,7 +99,7 @@ function flaque(juice: string): Shape {
 }
 
 export class Pieces {
-  private templates = new Map<string, Mesh>();
+  private templates = new Map<string, Gabarit>();
   private bits: Bit[] = [];
 
   private mat: StandardMaterial;
@@ -95,19 +110,49 @@ export class Pieces {
     _mat?: StandardMaterial,
   ) {
     this.mat = materiauEnnemi(scene, 'morceaux');
+    // Juste avant le rendu : un morceau né après `update` se voit dès cette image.
+    scene.onBeforeRenderObservable.add(() => this.ecrire());
   }
 
-  private template(key: string, build: () => Shape): Mesh {
-    let m = this.templates.get(key);
-    if (!m) {
-      m = preparer(build().mesh(`tpl-${key}`, this.scene, this.mat));
-      m.setEnabled(false);
-      this.templates.set(key, m);
+  private template(key: string, build: () => Shape): Gabarit {
+    let g = this.templates.get(key);
+    if (!g) {
+      const mesh = preparer(build().mesh(`tpl-${key}`, this.scene, this.mat));
+      mesh.setEnabled(false);
+      mesh.isPickable = false;
+      // La boîte englobante reste celle du gabarit : pas de tri par le champ de la caméra.
+      mesh.alwaysSelectAsActiveMesh = true;
+      g = { mesh, matrices: new Float32Array(16 * 16), n: 0 };
+      mesh.thinInstanceSetBuffer('matrix', g.matrices, 16, false);
+      this.templates.set(key, g);
     }
-    return m;
+    return g;
   }
 
-  private pieceTemplate(def: EnemyDef, cut: Cut): Mesh {
+  /** Recopie les morceaux vivants dans les exemplaires de leur gabarit. */
+  private ecrire(): void {
+    for (const g of this.templates.values()) g.n = 0;
+    for (const b of this.bits) {
+      const g = b.gabarit;
+      if ((g.n + 1) * 16 > g.matrices.length) {
+        const plus = new Float32Array(g.matrices.length * 2);
+        plus.set(g.matrices);
+        g.matrices = plus;
+        g.mesh.thinInstanceSetBuffer('matrix', plus, 16, false);
+      }
+      Quaternion.RotationYawPitchRollToRef(b.rotation.y, b.rotation.x, b.rotation.z, qTmp);
+      Matrix.ComposeToRef(b.scaling, qTmp, b.position, mTmp);
+      mTmp.copyToArray(g.matrices, g.n++ * 16);
+    }
+    for (const g of this.templates.values()) {
+      g.mesh.setEnabled(g.n > 0);
+      if (!g.n) continue;
+      g.mesh.thinInstanceCount = g.n;
+      g.mesh.thinInstanceBufferUpdated('matrix');
+    }
+  }
+
+  private pieceTemplate(def: EnemyDef, cut: Cut): Gabarit {
     return this.template(`${def.id}:${cut}`, () => {
       const s = new Shape(false);
       const d = def.sliceD;
@@ -118,15 +163,13 @@ export class Pieces {
     });
   }
 
-  private spawn(tpl: Mesh, pos: Vector3, vel: Vector3, life: number, size: number, kind: Bit['kind'], floor: number): Bit {
+  private spawn(tpl: Gabarit, pos: Vector3, vel: Vector3, life: number, size: number, kind: Bit['kind'], floor: number): Bit {
     if (this.bits.length >= MAX_BITS) this.remove(0);
-    const mesh = preparer(tpl.clone(`${tpl.name}-c`, null, true) as Mesh);
-    mesh.setEnabled(true);
-    mesh.position.copyFrom(pos);
-    mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    mesh.scaling.setAll(size);
     const bit: Bit = {
-      mesh,
+      gabarit: tpl,
+      position: pos.clone(),
+      rotation: new Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6),
+      scaling: new Vector3(size, size, size),
       vel,
       spin: new Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16),
       life: 0,
@@ -166,7 +209,7 @@ export class Pieces {
     // Tache au sol.
     const stain = this.template(`stain:${def.juice}`, () => flaque(def.juice));
     const st = this.spawn(stain, new Vector3(at.x + dir * 0.4, 0.012, at.z), Vector3.Zero(), def.stain ?? 4, (0.6 + Math.random() * 0.3) * scale, 'stain', 0.012);
-    st.mesh.rotation.set(0, Math.random() * 6, 0);
+    st.rotation.set(0, Math.random() * 6, 0);
     st.spin.setAll(0);
   }
 
@@ -202,7 +245,7 @@ export class Pieces {
         this.remove(i);
         continue;
       }
-      const m = b.mesh;
+      const m = b;
       if (b.kind === 'stain') {
         // La tache s'étale vite puis s'efface lentement.
         const k = Math.min(1, b.life / 0.25) * (1 - Math.max(0, (b.life - b.maxLife * 0.7) / (b.maxLife * 0.3)));
@@ -240,7 +283,6 @@ export class Pieces {
   }
 
   private remove(i: number): void {
-    this.bits[i].mesh.dispose();
     this.bits.splice(i, 1);
   }
 }
