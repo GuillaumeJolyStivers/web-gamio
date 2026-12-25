@@ -14,7 +14,7 @@
 
 import './iris.css';
 import { MAX_CHAIN, REACTIONS, SAUCES, SAUCE_IDS, reactionFor, sauceLevel, type SauceId, type SauceMasteryXp } from '../game/sauces';
-import { recommendSauces } from '../game/iris';
+import { SITUATIONS, recommendSauces, type IrisSituation } from '../game/iris';
 import type { IrisTalentId } from '../game/talents-iris';
 import { formeIcon, sauceIcon } from './iris-icons';
 import { formeBadge, formeCard } from './iris-formes';
@@ -145,7 +145,8 @@ export class SauceChainEditor {
     const drag = estTel() ? 'maintiens une sauce et glisse-la' : 'glisse une sauce';
     const hint = this.note || (this.selected === null ? `Touche un emplacement, puis une sauce. Ou ${drag} sur un emplacement.` : `Emplacement ${this.selected + 1} : choisis une sauce.`);
     out.push(
-      `<div class="ir-actions"><button type="button" class="ir-btn reco" data-reco data-key="reco">★ Chaîne recommandée</button>` +
+      '<p class="ir-title">★ Chaîne recommandée</p><div class="ir-actions">' +
+        SITUATIONS.map(([id, label]) => `<button type="button" class="ir-btn reco" data-reco="${id}" data-key="reco-${id}">${label}</button>`).join('') +
         (this.undo ? '<button type="button" class="ir-btn" data-undo data-key="undo">↶ Annuler</button>' : '') +
         (this.selected !== null && st.chain[this.selected] && st.chain.length > 3 ? '<button type="button" class="ir-btn" data-remove data-key="remove">Retirer</button>' : '') +
         `</div><p class="ir-hint" role="status">${hint}</p>`,
@@ -234,16 +235,19 @@ export class SauceChainEditor {
         this.place(i, s);
         this.selected = this.selected === null ? null : (Math.min(i, st.chain.length) + 1) % st.slots;
       }
-    } else if (d.reco !== undefined) {
+    } else if (d.reco) {
+      const mode = d.reco as IrisSituation;
+      const name = SITUATIONS.find((x) => x[0] === mode)![1].toLowerCase();
       const cooked = [...(st.forms2 ?? [])];
-      const r = recommendSauces(st.known, st.slots, st.mastery, st.chain, st.talents ?? [], { cooked, current: st.form ?? {} });
+      const r = recommendSauces(st.known, st.slots, st.mastery, st.chain, st.talents ?? [], { cooked, current: st.form ?? {} }, mode);
       this.selected = null;
-      if (r.chain.join() === st.chain.join() && !r.formsChanged) this.note = 'Ta chaîne est déjà la meilleure. « Je l’ai vérifié trois fois ! »';
+      if (r.chain.join() === st.chain.join() && !r.formsChanged) this.note = `C’est déjà la meilleure chaîne « ${name} ». « Je l’ai vérifié trois fois ! »`;
       else {
         this.undo = { chain: [...st.chain], formes: Object.fromEntries(cooked.map((s) => [s, st.form?.[s] ?? 1])) };
         this.hooks.setForms?.(Object.fromEntries(r.chain.filter((s) => cooked.includes(s)).map((s) => [s, r.forms[s] ? 2 : 1])));
         this.set(r.chain);
-        this.note = `${r.full} réaction(s) à plein effet par boucle. « Scientifiquement prouvé ! »`;
+        const two = Object.keys(r.forms).length;
+        this.note = `Chaîne « ${name} » : ${r.full} réaction(s) à plein effet par boucle${two ? `, ${two} seconde${two > 1 ? 's' : ''} forme${two > 1 ? 's' : ''}` : ''}. « Scientifiquement prouvé ! »`;
       }
     } else if (d.undo !== undefined) {
       if (this.undo) {

@@ -65,7 +65,7 @@ export const FORMES: Record<SauceId, FormeDef> = {
   },
   acide: {
     sauce: 'acide', name: 'La Rondelle Ricochet', vu: 'Une goutte plate qui rebondit d’aliment en aliment.',
-    effet: 'Rebondit sur trois ennemis, corrodés et ramollis : leurs coups font 30 % de moins pendant 5 s (caïd : 20 %).',
+    effet: 'Rebondit sur trois ennemis (les deux premiers corrodés), ramollis : leurs coups font 30 % de moins pendant 5 s (caïd : 20 %).',
     caid: 'grand-pere-lambi', caidName: 'Grand-Père Lambi', version: 1, recette: { proteine: 40, fruit: 20, epice: 3 },
     dmg: [0.36, 0.26, 0.18], cadence: 0.75, range: 6.5, cibles: 3,
   },
