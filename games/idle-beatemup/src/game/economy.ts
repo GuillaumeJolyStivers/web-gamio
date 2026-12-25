@@ -19,7 +19,12 @@ export interface UpgradeDef {
   unit?: string;
   /** Valeur affichée pour un niveau donné. */
   show: (lvl: number) => string;
+  /** Le gain de `n` niveaux, montré quand les deux valeurs s'écrivent pareil (grands nombres). */
+  gain?: (lvl: number, n: number) => string;
 }
+
+/** Nombre à la française, au plus `d` décimales. */
+const dec = (n: number, d = 1) => n.toLocaleString('fr-FR', { maximumFractionDigits: d });
 
 /** Palier : ×2 tous les 25 niveaux d'affûtage et d'endurance. */
 const milestone = (lvl: number) => 2 ** Math.floor(lvl / 25);
@@ -29,11 +34,13 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'affutage', name: 'Affûtage', base: 10, growth: 1.145,
     desc: 'Une lame qui coupe, ça change la vie. Surtout la leur.',
     show: (l) => `Attaque ${fmt(atkOf(l))}`,
+    gain: (l, n) => `+${dec((atkOf(l + n) / atkOf(l) - 1) * 100)} %`,
   },
   {
     id: 'endurance', name: 'Endurance', base: 10, growth: 1.145,
     desc: 'Quinze ans de coups de feu. Je ne sens plus rien. Pratique.',
     show: (l) => `PV ${fmt(hpOf(l))}`,
+    gain: (l, n) => `+${dec((hpOf(l + n) / hpOf(l) - 1) * 100)} %`,
   },
   {
     id: 'cadence', name: 'Cadence', base: 40, growth: 1.3, max: 50,
@@ -48,7 +55,8 @@ export const UPGRADES: UpgradeDef[] = [
   {
     id: 'recup', name: 'Récupération', base: 30, growth: 1.22, unit: ' PV/s',
     desc: "Un verre d'eau entre deux vagues. Le luxe.",
-    show: (l) => `Récupération ${recupOf(l).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}`,
+    show: (l) => `Récupération ${recupOf(l) < 1000 ? dec(recupOf(l)) : fmt(recupOf(l))}`,
+    gain: (l, n) => `+${dec((recupOf(l + n) / recupOf(l) - 1) * 100)} %`,
   },
   {
     id: 'pourboire', name: 'Pourboires', base: 80, growth: 1.32,
@@ -152,7 +160,7 @@ export const IRIS_UPGRADES: IrisUpgradeDef[] = [
   {
     id: 'convalescence', name: 'Convalescence', base: 30, growth: 1.21, max: 100, unit: ' PV/s',
     desc: 'Un sirop maison : je récupère mieux et me relève plus vite. Ne demandez pas la recette.',
-    show: (l) => `Soin +${fmt(herRegen(l))}`,
+    show: (l) => `Soin +${herRegen(l) < 100 ? dec(herRegen(l)) : fmt(herRegen(l))}`,
     lines: ['Debout ! Enfin, bientôt.', 'Goût affreux. Efficacité remarquable.'],
   },
 ];
@@ -180,17 +188,17 @@ export const NOE_UPGRADES: NoeUpgradeDef[] = [
   {
     id: 'fil', name: 'Fil', base: 200_000, growth: 1.3, max: 60,
     desc: 'Affûté. Encore. Toujours.',
-    show: (l) => `Attaque ${times(1 + NU.atk * l)}`,
+    show: (l) => `Attaque +${dec(NU.atk * l * 100)} %`,
   },
   {
     id: 'jambes', name: 'Jambes', base: 300_000, growth: 1.35, max: 30,
     desc: 'Derrière avant qu’on le sache. Les appuis reviennent plus vite.',
-    show: (l) => `Recharge −${Math.round(NU.appui * l * 100)} %`,
+    show: (l) => `Recharge −${dec(NU.appui * l * 100)} %`,
   },
   {
     id: 'poches', name: 'Poches', base: 100_000, growth: 1.35, max: 30,
     desc: 'Le bon couteau, tout de suite. Et des gestes un peu plus vifs.',
-    show: (l) => `Dégainage −${Math.round(NU.degainage * l * 100)} %`,
+    show: (l) => `Dégainage −${dec(NU.degainage * l * 100)} %`,
   },
 ];
 

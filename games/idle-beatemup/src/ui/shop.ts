@@ -148,7 +148,11 @@ export class Shop {
       const price = this.mode === 'max' && can.n > 0 ? can.price : priceOf(r.id, lvl, n);
       const shownN = maxed ? 0 : u.max !== undefined ? Math.min(n, u.max - lvl) : n;
       r.lvl.textContent = maxed ? 'MAX' : `niv. ${lvl}`;
-      r.eff.textContent = (maxed ? u.show(lvl) : `${u.show(lvl)} → ${u.show(lvl + shownN).replace(/^[^0-9×]*/, '')}`) + (u.unit ?? '');
+      const now = u.show(lvl);
+      const next = u.show(lvl + shownN);
+      // Deux valeurs qui s'écrivent pareil : on donne le gain, sinon la carte semble ne rien faire.
+      const after = next === now && u.gain ? u.gain(lvl, shownN) : next.replace(/^[^0-9×+−]*/, '');
+      r.eff.textContent = maxed ? now + (u.unit ?? '') : next === now && u.gain ? `${now}${u.unit ?? ''} (${after})` : `${now} → ${after}${u.unit ?? ''}`;
       r.cost.innerHTML = maxed ? '—' : `<i class="coin"></i>${fmt(price)}${shownN > 1 ? ` <small>(×${shownN})</small>` : ''}`;
       const ok = !maxed && can.n > 0 && (this.mode === 'max' || can.n >= Math.min(n, shownN));
       r.btn.classList.toggle('can', ok);
