@@ -110,3 +110,16 @@ body.tel-l.a-trois .ir-intro { left: calc(var(--sa-l) + 348px); }
   body.tel .trio .hp-box { gap: 1px 2px; padding: 0 2px; }
   body.tel .trio .tr-name { font-size: 11px; }
 }
+/* Tiroir ouvert sur petit écran : les icônes cèdent la place au combat (le chiffre reste). */
+@media (max-height: 600px) {
+  body.tel-p.tiroir .trio .tr-icons { display: none; }
+  body.tel-p.tiroir .trio .tr-hero { gap: 0; padding-bottom: 1px; }
+}
+/* Paysage étroit, tiroir ouvert : cartes serrées, portraits et chiffres plus petits. */
+@media (max-width: 720px) {
+  body.tel-l.tiroir .trio { padding: 3px; gap: 3px; }
+  body.tel-l.tiroir .trio .hpbar { --face: 16px; --num: 12px; }
+  body.tel-l.tiroir .trio .hp-box { gap: 1px 2px; padding: 0 1px; }
+  body.tel-l.tiroir .trio .tr-name { font-size: 11px; }
+  body.tel-l.tiroir .trio .tr-top, body.tel-l.tiroir .trio .tr-row { gap: 2px; }
+}
