@@ -3,6 +3,7 @@
 
 import type { Role } from '../content/types';
 import { TYPES_IZAKAYA } from '../content/izakaya';
+import { TYPES_CAMBUSE } from '../content/cambuse';
 
 export type IngType = 'legume' | 'fruit' | 'proteine' | 'glucide' | 'lipide' | 'epice';
 
@@ -50,6 +51,8 @@ export const ENEMY_TYPES: Record<string, [IngType, IngType?]> = {
   'pot-au-feu': ['proteine', 'legume'],
   // Région 2 (content/izakaya.ts).
   ...TYPES_IZAKAYA,
+  // Région 3 (content/cambuse.ts).
+  ...TYPES_CAMBUSE,
 };
 
 export function typesOf(id: string): [IngType, IngType?] {

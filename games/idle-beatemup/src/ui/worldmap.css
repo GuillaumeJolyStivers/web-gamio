@@ -236,7 +236,7 @@ button.wm-face { cursor: pointer; }
 .wm-card { position: relative; margin: auto; width: 100%; max-width: 620px; padding: 16px 20px 20px; background: #f4ecdc; border-top: 7px solid #c8321f; border-radius: 4px; text-align: center; z-index: 1; }
 .wm-kicker { margin: 0; font-size: 12px; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; color: #a92a18; }
 .wm-card h2 { font-size: clamp(24px, 5vw, 38px); }
-.wm-road { display: flex; align-items: center; margin: 10px 0; }
+.wm-road { display: flex; align-items: center; justify-content: center; margin: 10px 0; }
 .wm-end { flex: 0 0 30%; }
 .wm-end svg { width: 100%; }
 .wm-way { position: relative; flex: 1; display: flex; }
@@ -359,4 +359,14 @@ button.wm-face { cursor: pointer; }
   .wm-feat .wm-dish { width: 110px; }
   .wm-opened { margin-top: 2px; }
   .wm-scene .wm-skip { margin-top: 4px; }
+}
+
+/* Ordinateur peu haut (1280 × 720) : le titre remonte entre les boutons du coin et les plats
+   rapetissent, pour que « Aller jouer » et la Grande Tournée tiennent ensemble à l'écran. */
+@media (min-width: 1001px) and (max-height: 800px) {
+  body:not(.tel) .wm-scroll { padding-top: 10px; gap: 5px; }
+  body:not(.tel) .wm-dish { width: min(100%, 118px); }
+  body:not(.tel) .wm-region { gap: 4px; padding-top: 5px; padding-bottom: 8px; }
+  body:not(.tel) .wm-band { padding-block: 3px; }
+  body:not(.tel) .wm-band p { font-size: 12px; line-height: 1.25; }
 }

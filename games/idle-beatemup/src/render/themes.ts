@@ -51,6 +51,11 @@ import { bouillons } from './themes-bouillons';
 import { friture } from './themes-braise';
 import { passeIzakaya } from './themes-passe-izakaya';
 
+import { criee } from './themes-criee';
+import { jardin } from './themes-jardin';
+import { boucan } from './themes-boucan';
+import { passeCambuse } from './themes-passe-cambuse';
+
 export { SEG_LEN } from './themes-commun';
 
 /**
@@ -99,5 +104,6 @@ export interface Theme {
 }
 
 /** Index = poste. Bistrot : 0 légumes, 1 grill, 2 pâtisserie, 3 la Passe. Izakaya :
- * 4 comptoir cru, 5 bouillons, 6 friture et braise, 7 la Passe. */
-export const THEMES: Theme[] = [legumes, grill, patisserie, passe, cru, bouillons, friture, passeIzakaya];
+ * 4 comptoir cru, 5 bouillons, 6 friture et braise, 7 la Passe. Cambuse : 8 la Criée,
+ * 9 le Jardin, 10 le Boucan, 11 la Passe. */
+export const THEMES: Theme[] = [legumes, grill, patisserie, passe, cru, bouillons, friture, passeIzakaya, criee, jardin, boucan, passeCambuse];

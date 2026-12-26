@@ -22,7 +22,9 @@ export interface BarSkin {
   /** Ornement accroché au cadre (la lanterne). */
   deco?: string;
   /** Région dont c'est la barre (absent : hors région). */
-  world?: 'bistrot' | 'izakaya';
+  world?: 'bistrot' | 'izakaya' | 'cambuse';
+  /** Jauge en tranches qui tombent (les planches de la Cambuse) : leur nombre. */
+  planks?: number;
   /** Comment l'obtenir (le Vestiaire l'applique ; ici, rien n'est verrouillé). */
   unlock: Condition;
 }
@@ -176,6 +178,7 @@ export class HealthBar {
   private hold = 0;
   private shakeWait = 0;
   private shown = { fill: '', ghost: '', cur: '', max: '', state: '' };
+  private planksDirty = true;
   private effects: Record<keyof BarEffects, boolean> = { slow: false, root: false, tears: false };
 
   /** Ajoute sa barre à `el` sans toucher aux autres : deux héros s'empilent. */
@@ -189,7 +192,7 @@ export class HealthBar {
       EFFECTS.map(([id, label, icon]) => `<span data-fx="${id}" title="${label}" hidden>${icon}<span>${label}</span></span>`).join('') +
       '</span></span>' +
       '<span class="hp-gauge"><span class="hp-cap hp-start"></span><span class="hp-track"><span class="hp-in">' +
-      '<i class="hp-ghost"></i><i class="hp-fill"><span class="hp-row"></span></i><i class="hp-edge"></i><i class="hp-heal"></i><i class="hp-ticks"></i></span></span><span class="hp-cap hp-end"></span></span>' +
+      '<i class="hp-ghost"></i><i class="hp-fill"><span class="hp-row"></span></i><i class="hp-edge"></i><i class="hp-heal"></i><i class="hp-ticks"></i></span><span class="hp-planks"></span></span><span class="hp-cap hp-end"></span></span>' +
       '<span class="hp-foot"><b class="hp-num"><span class="hp-cur"></span><small class="hp-max"></small></b><em class="hp-word"></em></span>' +
       '<span class="hp-deco"></span><span class="hp-alarm"></span><span class="hp-hit"></span><span class="hp-cure"></span></div>';
     el.appendChild(this.root);
@@ -209,6 +212,9 @@ export class HealthBar {
     this.q('.hp-end').innerHTML = skin.end;
     this.q('.hp-row').innerHTML = skin.row ?? '';
     this.q('.hp-deco').innerHTML = skin.deco ?? '';
+    const n = skin.planks ?? 0;
+    this.q('.hp-planks').innerHTML = n ? `${'<i></i>'.repeat(n)}<b class="hp-fin"></b>` : '';
+    this.planksDirty = true;
   }
 
   setHero(hero: BarHero): void {
@@ -262,6 +268,7 @@ export class HealthBar {
       this.q<HTMLElement>('.hp-row').style.transform = v.replace('-', '');
       this.root.classList.toggle('full', ratio > 0.999);
     });
+    if (this.skin.planks) this.drop(ratio, first || this.planksDirty);
     this.write('ghost', shift(this.ghost), (v) => (this.q<HTMLElement>('.hp-ghost').style.transform = v));
     const cur = fmt(Math.ceil(Math.max(0, hp)));
     const total = fmt(max);
@@ -280,6 +287,24 @@ export class HealthBar {
       this.root.dataset.state = v;
       this.q('.hp-word').textContent = WORDS[state];
     });
+  }
+
+  /** Les planches : chacune vaut une tranche de vie ; vide, elle tombe à l'eau. */
+  private drop(ratio: number, sec: boolean): void {
+    const n = this.skin.planks!;
+    const planks = this.q('.hp-planks').children;
+    let left = 0;
+    for (let i = 0; i < n; i++) {
+      const part = Math.min(1, Math.max(0, ratio * n - i));
+      const el = planks[i] as HTMLElement;
+      if (part > 0) {
+        left++;
+        el.className = '';
+        el.style.setProperty('--f', part.toFixed(2));
+      } else if (!el.className) el.className = sec ? 'sunk' : 'falls';
+    }
+    this.root.classList.toggle('few', left > 0 && left <= 3);
+    this.planksDirty = false;
   }
 
   dispose(): void {

@@ -8,7 +8,8 @@ import { Hero } from '../render/hero';
 import { moveAnim } from './moveAnim';
 import { masteryOf, tuned, type MasteryXp } from './mastery';
 import { ULT_GAP, synergyFor, varietyMul, type AttackMove, type MoveDef } from './moves';
-import { T, type TalentId } from './talents';
+import { T, activeTalents, type TalentId } from './talents';
+import type { Cond, Effect, Ev } from './talent-effects';
 
 /** Cibles touchées en pratique : la mêlée ne se présente que quelques ennemis à la fois. */
 const CROWD = 2.4;
@@ -27,8 +28,9 @@ const beamAt = (len: number): number => (len <= 3 ? 120 : len <= 6 ? 40 : 20);
 export interface Fighter {
   crit: number;
   critMul: number;
-  /** Talents actifs (aucun par défaut). */
-  talents?: ReadonlySet<TalentId>;
+  /** Talents actifs, avec leur rang (aucun par défaut). Leurs bonus permanents de
+   * statistiques sont déjà dans les valeurs reçues (game/talent-stats.ts). */
+  talents?: ReadonlyMap<TalentId, number>;
   /** Affinités de la lame portée. */
   heavy?: number;
   quick?: number;
@@ -43,6 +45,19 @@ function rate(m: AttackMove, level: number): Rated {
   return { d: tuned(m, level), dur: Hero.duration(moveAnim(m).action) };
 }
 
+/** Part moyenne du temps où chaque condition d'un bonus est vraie (hors tags du coup). */
+const UPTIME: Partial<Record<Cond, number>> = {
+  boss: 0.15, big: 0.3, stunned: 0.2, low: 0.25, healthy: 0.3, hurtHero: 0.2, crowd: 0.5, sauced: 0.4, duo: 0.6,
+};
+/** Occurrences par coup joué des événements que le coup lui-même ne dit pas. */
+const PER_MOVE: Partial<Record<Ev, number>> = { move: 1, kill: 0.5, hurt: 0.3, wave: 0.12, ability: 0.1, boss: 0.01, lowhp: 0.02 };
+
+/** Les effets en données des talents actifs, au rang pris. */
+function effectsOf(talents: Fighter['talents']): { e: Effect; rank: number }[] {
+  const ids = talents ? [...talents].flatMap(([id, n]) => Array<TalentId>(n).fill(id)) : [];
+  return activeTalents(ids).flatMap((a) => a.fx.map((e) => ({ e, rank: a.rank })));
+}
+
 /**
  * Dégâts par seconde de la boucle, pour une attaque et une vitesse de 1. `value` : compte
  * aussi ce que vaut un étourdissement (pour choisir), sinon les dégâts seuls (pour comparer).
@@ -51,6 +66,7 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
   const n = c.length;
   if (!n) return 0;
   const has = (id: TalentId) => !!st.talents?.has(id);
+  const fx = effectsOf(st.talents);
   const variety = varietyMul(n);
   const plain = c.some((m) => !rated.get(m)!.d.ultimate);
   let prev: AttackMove | null = null;
@@ -92,6 +108,8 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
     // Le dernier impact a parfois son propre multiplicateur (« Le grand plateau »).
     let hit = (d.dmg * (d.hits - 1) + (d.finalDmg ?? d.dmg)) * targets * variety * (syn?.mult ?? 1);
     if (d.vsBig) hit *= 1 + d.vsBig * BIG_SHARE;
+    // « Blaff ! » : plus fort sur une cible étourdie (parfois par les capacités).
+    if (d.vsStunned) hit *= 1 + d.vsStunned * (time < stunned ? 1 : 0.1);
     if (time < nicked) hit *= 1 + nickBonus * NICK_OVERLAP;
     if (d.nick) hit *= 1 + Math.min(d.nick.max, (d.nick.perHit * (d.hits - 1)) / 2);
 
@@ -126,12 +144,33 @@ function loop(c: AttackMove[], rated: Map<AttackMove, Rated>, st: Fighter, value
 
     const critMul = st.critMul + (heavy && has('trancheNette') ? T.heavyCritMul : 0);
     const crit = syn?.crit || sure ? 1 : Math.min(1, st.crit + (d.crit ?? 0));
-    hit *= 1 + crit * (critMul - 1);
+    // « Ouvrir la coco » : le dernier impact est toujours critique.
+    hit *= 1 + (d.lastCrit && crit < 1 ? crit + (1 - crit) / d.hits : crit) * (critMul - 1);
     hit += (d.burn ?? 0) * (d.burnS ?? 3) * targets * variety;
     if (syn && has('milleTranches') && ++synergies % T.slicesEvery === 0) hit += T.slicesDmg * CROWD;
     if (value) hit *= 1 + STUN_VALUE * stun;
 
-    const cost = base / (has('poignet') && quick ? T.quickRate : 1);
+    let cost = base / (has('poignet') && quick ? T.quickRate : 1);
+    // Talents décrits en données : bonus conditionnels et effets qui se déclenchent.
+    let bonus = 0;
+    let flat = 0;
+    for (const { e, rank } of fx) {
+      if (e.k === 'dmg') {
+        const share = e.c === 'lourd' ? +heavy : e.c === 'rapide' ? +quick : e.c === 'corps' ? +body : e.c === 'synergy' ? +!!syn : e.c === 'crit' ? crit : UPTIME[e.c] ?? 0;
+        bonus += e.v * rank * share;
+      } else if (e.k === 'on') {
+        const per = e.ev === 'lourd' ? +heavy : e.ev === 'rapide' ? +quick : e.ev === 'corps' ? +body : e.ev === 'synergy' ? +!!syn : e.ev === 'crit' ? crit : e.ev === 'stun' ? +!!stun : PER_MOVE[e.ev] ?? 0;
+        const freq = Math.min(per / (e.every ?? 1), e.cd ? cost / e.cd : 1);
+        const a = e.act;
+        if (a.a === 'zone') flat += a.x * rank * CROWD * freq;
+        else if (a.a === 'splash') flat += a.x * rank * 1.8 * freq;
+        else if (a.a === 'burn') flat += a.x * rank * a.s * CROWD * freq;
+        else if (a.a === 'buff') bonus += a.v * rank * Math.min(1, (freq * a.s) / cost);
+        else if (a.a === 'haste') cost /= 1 + a.v * rank * Math.min(1, (freq * a.s) / cost);
+        else if (a.a === 'stun' && value) flat += STUN_VALUE * a.s * rank * (a.all ? CROWD : 1) * freq;
+      }
+    }
+    hit = hit * (1 + bonus) + flat;
     time += cost;
     if (d.nick) {
       nicked = time + d.nick.duration;

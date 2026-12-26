@@ -129,12 +129,16 @@ export const regionBoss = (region: number): string => regionCaids(region)[REGION
 
 export const worldFreed = (won: readonly string[]): boolean => REGIONS.every((r) => isRegionFree(r.index, won));
 
+/** La Grande Tournée est ouverte : les trois restaurants libérés, ou un droit d'avant la Cambuse. */
+export const canTour = (s: { won: readonly string[]; tourDue?: boolean }): boolean => worldFreed(s.won) || !!s.tourDue;
+
 export type RegionStatus = 'libre' | 'cours' | 'verrou';
 
 /** Une région s'ouvre quand la précédente est libérée (ou que la partie y est déjà). */
 export function regionStatus(won: readonly string[], runBest: number, region: number): RegionStatus {
   if (isRegionFree(region, won)) return 'libre';
-  if (region === 0 || isRegionFree(region - 1, won) || runBest > region * REGION_LENGTH) return 'cours';
+  // Le record ne vaut preuve que pour l'izakaya (parties d'avant la V2).
+  if (region === 0 || isRegionFree(region - 1, won) || (region === 1 && runBest > REGION_LENGTH)) return 'cours';
   return 'verrou';
 }
 
@@ -162,7 +166,7 @@ export const PERKS: Perk[] = [
     desc: 'Mes poignets n’oublient rien. Moi, si, mais eux non.',
   },
   {
-    id: 'casier', name: 'Le casier cadenassé', effect: 'Le couteau porté part avec toi ; bridé au départ, il remonte avec les stages.',
+    id: 'casier', name: 'Le casier cadenassé', effect: 'Le couteau porté (avec les pistolets d’Iris et la paire de Noé) part avec toi ; bridé au départ, il remonte avec les stages.',
     desc: 'Mon couteau voyage en cabine. Ne posez pas de questions.',
   },
   {

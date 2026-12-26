@@ -10,7 +10,7 @@ import { GASPARD_PORTRAIT, BAR_SKINS } from './healthbar';
 import { CLOCHE, DISHES, LOCK, MACARON, TRAIL, caidPortrait } from './worldmap-art';
 import { CAID_NAMES } from '../content/cosmetics';
 import { REGIONS, REGION_LENGTH, WAVES_PER_STAGE, isRegionFree, stageLabel, waveRoles } from '../game/waves';
-import { PERKS, effects, regionBoss, regionCaids, renownOf, toquesOf, worldFreed, type PerkId } from '../game/prestige';
+import { PERKS, effects, regionBoss, regionCaids, renownOf, toquesOf, canTour, worldFreed, type PerkId } from '../game/prestige';
 import { ING_COLOR, ING_NAME, ING_TYPES, emptyLarder, rollIngredients, type IngType, type Larder } from '../game/ingredients';
 import {
   MAX_VERSION, clearedIn, entryStage, isVersionDone, levelOf, openVersion, placeOf, stageAt, versionLoot,
@@ -19,7 +19,7 @@ import { COIN_GROWTH, fmt } from '../game/economy';
 import type { SaveData } from '../core/save';
 
 /** « le bistrot », « l’izakaya ». */
-const the = (region: number): string => (region ? `l’${REGIONS[region].short.toLowerCase()}` : `le ${REGIONS[region].short.toLowerCase()}`);
+const the = (region: number): string => `${['le ', 'l’', 'la '][region]}${REGIONS[region].short.toLowerCase()}`;
 const times = (n: number): string => `×${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`;
 /** Combien de fois plus de pièces rapportent `levels` niveaux de plus. */
 const coinTimes = (levels: number): string => `×${fmt(COIN_GROWTH ** levels)}`;
@@ -62,17 +62,24 @@ function keyOf(el: HTMLElement | null): string | undefined {
 /** Ce que la Grande Tournée remet à zéro, et ce qu'elle laisse. */
 function losses(save: SaveData, perk: PerkId | null): { lost: string[]; kept: string[] } {
   const has = (p: PerkId) => perk === p || save.perks.includes(p);
-  const lost = ['Les pièces et toutes les améliorations', 'Les stages : retour au stage 1-1, deux cuisines à libérer', 'Les versions des restaurants (V2, V3…) : tout repart en V1', 'Les étoiles et la Carte du chef', 'Les ingrédients du garde-manger'];
+  const iris = save.heroes.iris.met;
+  const noe = save.heroes.noe.met;
+  const lost = [noe ? 'Les pièces et les améliorations des trois héros' : iris ? 'Les pièces et les améliorations des deux héros' : 'Les pièces et toutes les améliorations', 'Les stages : retour au stage 1-1, trois restaurants à libérer', 'Les versions des restaurants (V2, V3…) : tout repart en V1', 'Les étoiles et la Carte du chef', 'Les ingrédients du garde-manger'];
   const kept = ['Les apparences et les barres de vie', 'Les fiches-recettes et la maîtrise des coups', 'Le Vestiaire : talents, builds, attitudes', 'Le record, les KO et les fermetures'];
   (has('memoire') ? kept : lost).push('Les coups cuisinés, la chaîne et ses emplacements');
   if (has('casier')) {
-    kept.push('Le couteau porté, bridé au stage atteint');
+    kept.push(noe ? 'Le couteau de Gaspard, les pistolets d’Iris et la paire de Noé, bridés au stage atteint' : iris ? 'Le couteau de Gaspard et les pistolets d’Iris, bridés au stage atteint' : 'Le couteau porté, bridé au stage atteint');
     lost.push('Tout le reste de l’équipement (les looks restent)');
-  } else lost.push('Tout l’équipement (les looks restent)');
+  } else lost.push(noe ? 'Tout l’équipement, celui d’Iris et de Noé compris (les looks restent)' : iris ? 'Tout l’équipement, celui d’Iris compris (les looks restent)' : 'Tout l’équipement (les looks restent)');
   if (save.heroes.iris.met) {
     kept.push('Iris : ses apparences, ses sauces apprises et leur maîtrise, son carnet');
     lost.push('Iris elle-même, jusqu’au prochain Pot-au-feu Suprême');
     if (!has('memoire')) lost.push('Les emplacements de sauce d’Iris');
+  }
+  if (noe) {
+    kept.push('Noé : ses apparences, sa maîtrise, ses talents et ses fiches');
+    lost.push('Noé lui-même, jusqu’au Jardin de la Cambuse');
+    if (!has('memoire')) lost.push('Les gestes cuisinés de Noé et ses emplacements');
   }
   return { lost, kept };
 }
@@ -99,6 +106,8 @@ export class WorldMap {
   private tourStep = 0;
   /** Version affichée sur chaque plat : un choix de lecture, c'est le bouton qui part. */
   private picked: number[] = [];
+  /** Téléphone : restaurant montré (un seul à la fois dans le tiroir). */
+  private resto = 0;
   /** Étape choisie sur chaque plat (aucune : « Aller jouer » comme d'habitude). */
   private spot: (number | undefined)[] = [];
   /** Ingrédient cherché, et filtre déplié ou non. */
@@ -135,6 +144,7 @@ export class WorldMap {
     this.seeking = false;
     this.live.setAttribute('aria-live', 'polite');
     this.live.textContent = '';
+    this.resto = Math.max(0, Math.min(REGIONS.length - 1, placeOf(this.hooks.save().stage).region));
     this.root.hidden = false;
     this.render();
     const scroll = this.root.querySelector<HTMLElement>('.wm-scroll')!;
@@ -198,9 +208,10 @@ export class WorldMap {
       if (b.dataset.step) this.hooks.travel(region, Number(b.dataset.version), Number(b.dataset.step));
       else this.hooks.travel(region, Number(b.dataset.version));
     } else if (act === 'step' || act === 'unstep') this.choose(Number(b.dataset.region), Number(b.dataset.step));
+    else if (act === 'resto') this.show(Number(b.dataset.region));
     else if (act === 'seek' || act === 'ing') this.search(act, b.dataset.ing as IngType | undefined);
     else if (act === 'ver' || act === 'prev' || act === 'next') this.pick(act, Number(b.dataset.region), Number(b.dataset.version));
-    else if (act === 'tour' && worldFreed(save.won)) this.step(1, '[data-perk], [data-wm="ask"]');
+    else if (act === 'tour' && canTour(save)) this.step(1, '[data-perk], [data-wm="ask"]');
     else if (act === 'perk') {
       const id = b.dataset.perk as PerkId;
       this.perk = this.perk === id ? null : id;
@@ -211,7 +222,16 @@ export class WorldMap {
     } else if (act === 'ask') this.step(2, '[data-wm="cancel"]');
     else if (act === 'sure') this.step(3, '[data-wm="cancel"]');
     else if (act === 'cancel') this.back();
-    else if (act === 'leave' && this.tourStep === 3 && worldFreed(save.won)) this.hooks.grandTour(this.perk);
+    else if (act === 'leave' && this.tourStep === 3 && canTour(save)) this.hooks.grandTour(this.perk);
+  }
+
+  /** Téléphone : un autre restaurant ; les plats sont déjà là, on change seulement celui qu'on voit. */
+  private show(region: number): void {
+    this.resto = region;
+    this.hooks.blip(1.1);
+    for (const a of this.root.querySelectorAll<HTMLElement>('.wm-region')) a.classList.toggle('vu', Number(a.dataset.dish) === region);
+    for (const t of this.root.querySelectorAll<HTMLElement>('[data-wm="resto"]')) t.setAttribute('aria-pressed', String(Number(t.dataset.region) === region));
+    this.root.querySelector('.wm-scroll')!.scrollTop = 0;
   }
 
   /** Autre version affichée : seul le plat concerné est redessiné, le focus reste en place. */
@@ -246,8 +266,10 @@ export class WorldMap {
     } else this.want = this.want === type ? null : type!;
     this.hooks.blip(1.1);
     const top = this.root.querySelector<HTMLElement>('.wm-scroll')!.scrollTop;
+    const side = this.root.querySelector<HTMLElement>('.wm-filter')!.scrollLeft;
     this.render();
     this.root.querySelector<HTMLElement>('.wm-scroll')!.scrollTop = top;
+    this.root.querySelector<HTMLElement>('.wm-filter')!.scrollLeft = side;
     this.root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
   }
 
@@ -283,21 +305,23 @@ export class WorldMap {
     const save = this.hooks.save();
     this.shown = save.stage;
     const dishes = REGIONS.map((r) => this.region(save, r.index)).join(`<div class="wm-trail">${TRAIL}</div>`);
-    const soon = `<div class="wm-soon">${[0, 1].map(() => `<div class="wm-cloche" role="img" aria-label="Région à venir">${CLOCHE}<span>Bientôt</span></div>`).join('')}</div>`;
+    const soon = `<div class="wm-soon">${[0].map(() => `<div class="wm-cloche" role="img" aria-label="Région à venir">${CLOCHE}<span>Bientôt</span></div>`).join('')}</div>`;
     this.root.innerHTML =
       `<div class="wm-scroll"${this.tourStep ? ' inert' : ''}>` +
       `<header class="wm-head${this.seeking ? ' seeking' : ''}"><h2 id="wmTitle">La carte</h2><p>Les cuisines à reprendre, plat par plat.</p>` +
       `<button type="button" class="wm-seek" data-wm="seek" aria-expanded="${this.seeking}">Ingrédients <span aria-hidden="true">${this.seeking ? '▴' : '▾'}</span></button>` +
+      `<div class="wm-restos wm-tel" role="group" aria-label="Restaurant">` +
+      REGIONS.map((r) => `<button type="button" data-wm="resto" data-region="${r.index}" aria-pressed="${r.index === this.resto}">${r.short}</button>`).join('') +
+      `</div>` +
       `<button type="button" class="wm-close" data-wm="close" aria-label="Fermer la carte" title="Fermer (Échap ou P)">✕</button></header>` +
       (this.auto ? `<p class="wm-auto" role="status">Retour au service dans <b>${Math.ceil(this.auto)}</b> s</p>` : '') +
       `<p class="wm-rule">${REGIONS.some((r) => openVersion(save.cleared, r.index) > 1)
         ? 'Rejouer en V2, V3… ne remet rien à zéro : ennemis plus forts, butin plus gros.'
         : 'Finis un restaurant pour le rejouer en V2 : rien n’est remis à zéro.'}</p>` +
-      (this.seeking
-        ? `<div class="wm-filter" role="group" aria-label="Chercher un ingrédient">` +
-          ING_TYPES.map((t) => `<button type="button" data-wm="ing" data-ing="${t}" aria-pressed="${this.want === t}">${dot(t)}${ING_NAME[t]}</button>`).join('') +
-          `</div>`
-        : '') +
+      // Au téléphone le filtre est toujours là ; ailleurs, derrière « Ingrédients ».
+      `<div class="wm-filter${this.seeking ? '' : ' wm-tel'}" role="group" aria-label="Chercher un ingrédient">` +
+      ING_TYPES.map((t) => `<button type="button" data-wm="ing" data-ing="${t}" aria-pressed="${this.want === t}">${dot(t)}${ING_NAME[t]}</button>`).join('') +
+      `</div>` +
       `<div class="wm-table">${dishes}<div class="wm-trail soon">${TRAIL}</div>${soon}</div>` +
       this.tourBand(save) +
       `</div>` +
@@ -331,10 +355,11 @@ export class WorldMap {
       const id = ids[i];
       const big = id === boss;
       const won = beaten(id, i);
-      const name = won ? CAID_NAMES[id].replace(/^(le |la |l’)/, (m) => m.toUpperCase().slice(0, 1) + m.slice(1)) : big ? 'Boss inconnu' : 'Caïd inconnu';
+      const name = won ? (CAID_NAMES[id] ?? REGIONS.flatMap((x) => x.families).find((f) => f.roster.caid.id === id)!.roster.caid.name).replace(/^(le |la |l’)/, (m) => m.toUpperCase().slice(0, 1) + m.slice(1)) : big ? 'Boss inconnu' : 'Caïd inconnu';
       const cls = `wm-face${big ? ' boss' : ''}${won ? ' won' : ''}`;
+      const lbl = `<span class="wm-lbl wm-tel" aria-hidden="true">${i === REGION_LENGTH - 1 ? 'Passe' : `${Math.floor(i / PER_POST) + 1}-${(i % PER_POST) + 1}`}</span>`;
       const g = gives[i];
-      if (!g) return `<span class="${cls}" role="img" aria-label="${name}, étape pas encore atteinte" title="${name}">${caidPortrait(id)}</span>`;
+      if (!g) return `<span class="${cls}" role="img" aria-label="${name}, étape pas encore atteinte" title="${name}">${caidPortrait(id)}${lbl}</span>`;
       const n = this.want ? g[this.want] : 0;
       const mark = !this.want ? '' : n <= 0 ? ' none' : n >= best * 0.999 ? ' best' : '';
       const say = `${r.families[i].name}, stage ${stageLabel(stageAt(index, version, i + 1))}, ${name}${won ? ' vaincu' : ''}, ${i < steps ? 'libérée' : 'à libérer'}` +
@@ -342,7 +367,7 @@ export class WorldMap {
       return `<button type="button" class="${cls}${i < steps ? '' : ' next'}${mark}" data-wm="step" data-region="${index}" data-step="${i + 1}" ` +
         `aria-pressed="${spot === i + 1}" aria-label="${say}" title="${r.families[i].name}">${caidPortrait(id)}` +
         (n > 0 ? `<b class="wm-qty" style="--c:${ING_COLOR[this.want!]}" aria-hidden="true">${about(n)}</b>` : '') +
-        `</button>`;
+        `${lbl}</button>`;
     };
     // Une rangée par poste (4 familles), puis la Passe.
     const posts = r.postes.map((post, p) => {
@@ -371,9 +396,19 @@ export class WorldMap {
       : `<button type="button" class="wm-go" data-wm="go" data-region="${index}" data-version="${version}"${spot ? ` data-step="${spot}"` : ''}>` +
         `${farm ? 'Farmer ici' : spot ? 'Aller jouer' : playing ? 'Reprendre' : done ? 'Rejouer' : 'Aller jouer'} <small>Stage ${stageLabel(target)}</small></button>`;
 
+    // Téléphone, sans étape choisie : ce que rapporte celle où le bouton envoie.
+    let now = '';
+    if (open && !spot) {
+      const step = placeOf(target).step;
+      const got = harvest(index, step, mul);
+      const list = ING_TYPES.filter((t) => got[t] > 0).sort((a, b) => got[b] - got[a]);
+      now = `<p class="wm-now wm-tel"><b>${r.families[step - 1].name}</b><span>` +
+        list.map((t) => `${ING_NAME[t]} ≈${about(got[t])}`).join(' · ') + ` par tour</span></p>`;
+    }
+
     return (
-      `<article class="wm-region ${status} gild${Math.min(3, trophies)}${spot ? ' picking' : ''}" data-dish="${index}" aria-label="${r.name}">` +
-      `<div class="wm-dish">${open ? DISHES[index] : CLOCHE}<span class="wm-stamp">${stamp}</span>${medals}</div>` +
+      `<article class="wm-region ${status} gild${Math.min(3, trophies)}${spot ? ' picking' : ''}${index === this.resto ? ' vu' : ''}" data-dish="${index}" aria-label="${r.name}">` +
+      `<div class="wm-dish">${open ? DISHES[index] ?? CLOCHE : CLOCHE}<span class="wm-stamp">${stamp}</span>${medals}</div>` +
       `<h3>${r.name}</h3>` +
       (open ? this.versions(save, index, open, version) : '') +
       `<div class="wm-progress" role="img" aria-label="${open ? `Version ${version} : ` : ''}${count} stages sur ${REGION_LENGTH}"><span class="wm-pips">${pips}</span><b>${count}/${REGION_LENGTH}</b></div>` +
@@ -383,7 +418,7 @@ export class WorldMap {
         ? `<p class="wm-reward${barWon ? ' won' : ''}"><span class="wm-bar" style="--a:${bar.vars['--plate']};--b:${bar.vars['--edge']};--c:${bar.vars['--ok']}"><i></i></span>` +
           `<span><b>${bar.name}</b><small>${barWon ? 'Barre de vie gagnée (Vestiaire)' : 'Barre de vie : à gagner sur le boss'}</small></span></p>`
         : '') +
-      `<div class="wm-foot">${spot ? this.spotCard(save, index, version, spot, gives[spot - 1]!) : ''}${button}</div>` +
+      `<div class="wm-foot">${spot ? this.spotCard(save, index, version, spot, gives[spot - 1]!) : now}${button}</div>` +
       `</article>`
     );
   }
@@ -460,12 +495,15 @@ export class WorldMap {
 
   /** Bandeau du bas : la Grande Tournée et les secrets déjà pris. */
   private tourBand(save: SaveData): string {
-    const ready = worldFreed(save.won);
+    const ready = canTour(save);
     const owned = save.perks.map(perkName).join(' · ');
     const left = REGIONS.filter((r) => !isRegionFree(r, save.won)).map((r) => r.short.toLowerCase());
+    const reste = left.length > 1 ? `${left.slice(0, -1).join(', ')} et ${left[left.length - 1]}` : left.join('');
     const hint = ready
-      ? 'Tout est libéré. Repars de zéro contre une toque d’or et un secret de maison.'
-      : `Libère les deux cuisines pour partir en Grande Tournée (reste : ${left.join(' et ')}).`;
+      ? worldFreed(save.won)
+        ? 'Tout est libéré. Repars de zéro contre une toque d’or et un secret de maison.'
+        : 'Ton droit d’avant la Cambuse tient toujours : une Tournée, quand tu veux. Ou libère-la d’abord.'
+      : `Libère les trois restaurants pour partir en Grande Tournée (reste : ${reste}).`;
     return (
       `<footer class="wm-band${ready ? ' ready' : ''}"><div><b>La Grande Tournée</b><p>${hint}</p>` +
       (save.grands ? `<p class="wm-owned">${save.grands} Tournée${save.grands > 1 ? 's' : ''} · Renommée : attaque et pièces +${Math.round((renownOf(save.grands) - 1) * 100)} %${owned ? ` · ${owned}` : ''}</p>` : '') +
@@ -501,6 +539,7 @@ export class WorldMap {
       `<div class="wm-veil"><div class="wm-tour" role="dialog" aria-modal="true" aria-labelledby="wmTourTitle">` +
       `<h3 id="wmTourTitle">La Grande Tournée</h3>` +
       `<p class="wm-gain">Tu gagnes <b>1 toque d’or</b> (à dépenser : ${toques}) et la Renommée : attaque et pièces <b>+${Math.round((renownOf(save.grands + 1) - 1) * 100)} %</b>.</p>` +
+      (save.heroes.iris.met ? `<p class="wm-note">${save.heroes.noe.met ? 'Iris et Noé repartent de leur côté. Ils te retrouveront en route : elle après le Pot-au-feu Suprême, lui au Jardin de la Cambuse.' : 'Iris repart de son côté. Elle te retrouvera après le Pot-au-feu Suprême.'}</p>` : '') +
       `<div class="wm-cols"><div class="lost"><h4>Tu perds</h4><ul>${list(lost)}</ul></div><div class="kept"><h4>Tu gardes</h4><ul>${list(kept)}</ul></div></div>` +
       (free ? `<h4 class="wm-pick">Un secret de maison, pour toujours</h4>` : '') +
       `<div class="wm-perks">${cards}</div>${confirm}</div></div>`
@@ -510,7 +549,7 @@ export class WorldMap {
 
 // --- Scène de passage ----------------------------------------------------------
 
-export type SceneKind = 'bistrot' | 'monde' | 'version';
+export type SceneKind = 'bistrot' | 'izakaya' | 'monde' | 'version';
 
 /** La version qui vient d'être finie. */
 export interface VersionDone {
@@ -537,15 +576,25 @@ const SCENES: Record<Exclude<SceneKind, 'version'>, SceneText> = {
     ],
     open: 'Sur la carte : l’izakaya, et le bistrot en V2.',
   },
-  monde: {
-    kicker: 'Les deux cuisines sont libres',
-    title: 'Tournée générale !',
+  izakaya: {
+    kicker: 'Région libérée',
+    title: 'L’izakaya est à toi',
     lines: [
       'Le Bol Sans Fond a un fond. Il suffisait de chercher.',
-      '« Deux cuisines rendues à leurs casseroles. Personne n’a dit merci. Ça me va. »',
+      '« On nous demande sur une plage. Un restaurant dans une épave. Tenu par des pirates. J’ai dit oui trop vite. »',
+      'Arrivée à la Cambuse Échouée. L’équipage s’est réfugié dans le tonneau à farine.',
+    ],
+    open: 'Sur la carte : la Cambuse, et l’izakaya en V2.',
+  },
+  monde: {
+    kicker: 'Les trois restaurants sont libres',
+    title: 'Tournée générale !',
+    lines: [
+      'Le Commodore mijote à feu doux. L’équipage ressort du tonneau, blanc de farine.',
+      '« Trois restaurants rendus à leurs casseroles. Personne n’a dit merci. Ça me va. »',
       'La Grande Tournée t’attend sur la carte. Quand tu veux. Ou jamais.',
     ],
-    open: 'Sur la carte : l’izakaya se rejoue aussi en V2.',
+    open: 'Sur la carte : la Cambuse se rejoue aussi en V2.',
   },
 };
 
@@ -560,6 +609,11 @@ const VERSION_QUIPS: string[][] = [
     '« Le bouillon a réduit. Ma patience aussi. »',
     '« Refaire un dashi, passe encore. Refaire un poulpe… »',
     '« Cuisson parfaite. Personne n’a goûté, ils couraient. »',
+  ],
+  [
+    '« L’équipage redemande des accras. La mutinerie attendra. »',
+    '« Deuxième marée. J’ai gardé mes chaussettes sèches. Une des deux. »',
+    '« Ils sont revenus avec plus de noix de coco. Évidemment. »',
   ],
 ];
 
@@ -613,12 +667,14 @@ export class RegionScene {
     this.root.innerHTML =
       `${party}<div class="wm-card"><p class="wm-kicker">${t.kicker}</p><h2>${t.title}</h2>` +
       (kind === 'version'
-        ? `<div class="wm-feat gild${Math.min(3, done.version)}" aria-hidden="true"><div class="wm-dish">${DISHES[done.region]}` +
+        ? `<div class="wm-feat gild${Math.min(3, done.version)}" aria-hidden="true"><div class="wm-dish">${DISHES[done.region] ?? CLOCHE}` +
           `<span class="wm-medals">${done.version <= 4 ? MACARON.repeat(done.version) : `${MACARON}<b>×${done.version}</b>`}</span></div>` +
           `<span class="wm-ver done"><b>V${done.version}</b><small>✓</small></span>` +
           (done.version < MAX_VERSION ? `<span class="wm-to">→</span><span class="wm-ver new"><b>V${done.version + 1}</b><small>ouverte</small></span>` : '') +
           `</div>`
-        : `<div class="wm-road"><div class="wm-end">${DISHES[0]}</div><div class="wm-way">${TRAIL}${TRAIL}<span class="wm-hero">${GASPARD_PORTRAIT}</span></div><div class="wm-end">${DISHES[1]}</div></div>`) +
+        : kind === 'monde'
+        ? `<div class="wm-road">${[0, 1, 2].map((i) => `<div class="wm-end">${DISHES[i]}</div>`).join('')}</div>`
+        : `<div class="wm-road"><div class="wm-end">${DISHES[kind === 'bistrot' ? 0 : 1]}</div><div class="wm-way">${TRAIL}${TRAIL}<span class="wm-hero">${GASPARD_PORTRAIT}</span></div><div class="wm-end">${DISHES[kind === 'bistrot' ? 1 : 2] ?? CLOCHE}</div></div>`) +
       t.lines.map((l, i) => `<p class="wm-line" style="--i:${i}">${l}</p>`).join('') +
       (t.open ? `<p class="wm-opened">${t.open}</p>` : '') +
       `<button type="button" class="wm-btn wm-skip">Passer</button><i class="wm-time" style="animation-duration:${SCENE_SECONDS}s"></i></div>`;

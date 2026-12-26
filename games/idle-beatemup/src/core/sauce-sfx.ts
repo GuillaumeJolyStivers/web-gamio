@@ -12,7 +12,7 @@
 // En les rendant publics dans audio.ts, l'interface `Voix` ci-dessous devient inutile.
 
 import type { Audio } from './audio';
-import type { ReactionId, SauceId } from '../game/sauces';
+import { gesteDe, type ReactionId, type SauceId } from '../game/sauces';
 
 interface Ton {
   type?: OscillatorType;
@@ -76,7 +76,11 @@ export class SauceSfx {
       const { a } = this;
       // Le piston du pistolet, commun à tous.
       a.tone({ type: 'triangle', f: 300 * v, f2: 130, dur: 0.05, vol: 0.16 });
-      switch (sauce) {
+      // Les sauces de la Cambuse empruntent le son du geste, avec leur grain à elles.
+      if (sauce === 'cocoGivree') this.crepite(7, 0.02, 0.2, 0.18, 7000);
+      else if (sauce === 'boucanee') a.noise({ filter: 'lowpass', f: 500, f2: 200, dur: 0.3, attack: 0.08, vol: 0.4 });
+      else if (sauce === 'chien') this.crepite(6, 0.03, 0.14, 0.3, 2000);
+      switch (gesteDe(sauce)) {
         case 'piquante':
           a.noise({ filter: 'bandpass', f: 900 * v, f2: 3200, q: 2.5, dur: 0.16, attack: 0.02, vol: 0.5 });
           this.crepite(5, 0.04, 0.16, 0.3);
@@ -110,16 +114,99 @@ export class SauceSfx {
   splat(sauce: SauceId): void {
     this.jouer(`splash:${sauce}`, 0.35, (v) => {
       const { a } = this;
-      const epais = sauce === 'grasse' || sauce === 'sucree' || sauce === 'mousse';
+      const forme = gesteDe(sauce);
+      const epais = forme === 'grasse' || forme === 'sucree' || forme === 'mousse';
       a.noise({ filter: 'lowpass', f: (epais ? 900 : 2200) * v, f2: epais ? 180 : 500, q: epais ? 4 : 1, dur: epais ? 0.14 : 0.09, vol: 0.5 });
       a.tone({ f: (epais ? 160 : 260) * v, f2: epais ? 60 : 110, dur: 0.09, vol: 0.28 });
-      if (sauce === 'piquante') a.noise({ filter: 'highpass', f: 4500, at: 0.04, dur: 0.22, attack: 0.03, vol: 0.14 });
+      if (sauce === 'cocoGivree') [2100, 2800, 3500].forEach((h, i) => a.tone({ type: 'triangle', f: h * v, at: 0.03 + i * 0.04, dur: 0.12, vol: 0.07 }));
+      else if (sauce === 'boucanee') a.noise({ filter: 'lowpass', f: 700, f2: 250, at: 0.05, dur: 0.25, attack: 0.05, vol: 0.3 });
+      else if (sauce === 'chien') this.crepite(8, 0.02, 0.18, 0.25, 2600);
+      else if (sauce === 'piquante') a.noise({ filter: 'highpass', f: 4500, at: 0.04, dur: 0.22, attack: 0.03, vol: 0.14 });
       else if (sauce === 'acide') this.bulles(9, 0.04, 0.24, 1700, 0.07);
       else if (sauce === 'grasse') a.noise({ filter: 'bandpass', f: 500 * v, f2: 1100, q: 6, at: 0.08, dur: 0.1, vol: 0.25 });
       else if (sauce === 'sucree') a.tone({ type: 'triangle', f: 700 * v, f2: 260, at: 0.07, dur: 0.18, vol: 0.12, vib: [30, 40] });
       else if (sauce === 'salee') this.crepite(6, 0.03, 0.15, 0.22, 5500);
       else this.bulles(10, 0.03, 0.25, 650, 0.1);
     });
+  }
+
+  // --- Secondes formes ------------------------------------------------------------
+
+  /** Le départ d'une seconde forme : chacune a son timbre. */
+  forme(sauce: SauceId): void {
+    this.jouer(`forme:${sauce}`, 0.9, (v) => {
+      const { a } = this;
+      switch (sauce) {
+        case 'piquante': // Le jet continu : un souffle tenu qui monte, et le piston qui bat.
+          a.noise({ filter: 'bandpass', f: 800 * v, f2: 2600, q: 3, dur: 0.75, attack: 0.12, vol: 0.42 });
+          for (let i = 0; i < 5; i++) a.tone({ type: 'triangle', f: (240 + i * 40) * v, f2: 150, at: 0.14 + i * 0.13, dur: 0.06, vol: 0.14 });
+          break;
+        case 'acide': // Un palet lancé : sifflement qui file.
+          a.tone({ f: 500 * v, f2: 1500, dur: 0.14, attack: 0.02, vol: 0.2 });
+          a.noise({ filter: 'bandpass', f: 2600, f2: 4200, q: 6, dur: 0.14, vol: 0.3 });
+          break;
+        case 'grasse': // Le beurre qui file sur le parquet.
+          a.noise({ filter: 'lowpass', f: 600 * v, f2: 1800, q: 6, dur: 0.34, attack: 0.08, vol: 0.55 });
+          a.tone({ f: 120 * v, f2: 260, dur: 0.3, attack: 0.06, vol: 0.2, vib: [18, 14] });
+          break;
+        case 'sucree': // Lancer en cloche.
+          a.tone({ type: 'sine', f: 330 * v, f2: 920, dur: 0.34, attack: 0.05, vol: 0.2 });
+          a.noise({ filter: 'bandpass', f: 900, f2: 2200, q: 4, dur: 0.2, attack: 0.08, vol: 0.25 });
+          break;
+        case 'salee': // La gerbe monte.
+          a.noise({ filter: 'highpass', f: 3500 * v, f2: 7500, dur: 0.34, attack: 0.04, vol: 0.34 });
+          this.crepite(8, 0.02, 0.3, 0.16, 6500);
+          break;
+        case 'mousse': // Elle souffle, le nuage gonfle.
+          a.noise({ filter: 'lowpass', f: 700 * v, f2: 1500, dur: 0.55, attack: 0.2, vol: 0.34 });
+          this.bulles(12, 0.1, 0.7, 520, 0.07);
+          break;
+        case 'chien': // Trois giclées et un bruissement de cive.
+          for (let i = 0; i < 3; i++) a.noise({ filter: 'bandpass', f: (1200 + i * 450) * v, f2: 2800, q: 3, at: i * 0.12, dur: 0.09, attack: 0.01, vol: 0.45 });
+          this.crepite(14, 0.05, 0.4, 0.22, 2800);
+          break;
+        case 'cocoGivree': // La boule roule en grondant.
+          a.noise({ filter: 'lowpass', f: 260 * v, f2: 500, dur: 0.6, attack: 0.1, vol: 0.6 });
+          for (let i = 0; i < 6; i++) a.tone({ f: (90 + (i % 2) * 25) * v, f2: 60, at: 0.1 + i * 0.075, dur: 0.06, vol: 0.2 });
+          break;
+        case 'boucanee': // Un long « fouf » et la veste qui claque.
+          a.noise({ filter: 'lowpass', f: 420 * v, f2: 180, dur: 0.6, attack: 0.15, vol: 0.5 });
+          for (let i = 0; i < 4; i++) a.noise({ filter: 'bandpass', f: 1100 * v, q: 1.5, at: 0.25 + i * 0.13, dur: 0.05, vol: 0.4 });
+          break;
+      }
+    });
+  }
+
+  /** Le `k`-ième impact d'une seconde forme : il monte d'un cran à chaque fois. */
+  formeImpact(sauce: SauceId, k = 0): void {
+    this.jouer(`impact:${sauce}:${k}`, 0.2, (v) => {
+      const { a } = this;
+      const monte = v * Math.pow(2, k / 7);
+      if (sauce === 'acide') {
+        a.tone({ type: 'triangle', f: 700 * monte, f2: 1050 * monte, dur: 0.09, vol: 0.24 });
+        this.bulles(3, 0.02, 0.08, 1600, 0.06);
+      } else if (sauce === 'salee') this.crepite(7, 0, 0.12, 0.24, 5200 * monte);
+      else if (sauce === 'mousse') {
+        a.tone({ f: 260 * monte, f2: 520 * monte, dur: 0.1, vol: 0.18 });
+        this.bulles(5, 0.02, 0.12, 700, 0.09);
+      } else if (sauce === 'cocoGivree') [1900, 2500].forEach((h, i) => a.tone({ type: 'triangle', f: h * monte, at: i * 0.03, dur: 0.12, vol: 0.09 }));
+      else if (sauce === 'boucanee') a.noise({ filter: 'lowpass', f: 800, f2: 250, dur: 0.2, attack: 0.04, vol: 0.3 });
+      else {
+        a.noise({ filter: 'lowpass', f: (sauce === 'grasse' ? 900 : 2200) * monte, f2: 400, q: 2, dur: 0.08, vol: 0.36 });
+        a.tone({ f: (sauce === 'grasse' ? 150 : 240) * monte, f2: 100, dur: 0.07, vol: 0.2 });
+      }
+    });
+  }
+
+  /** La praline éclate : un « tic », puis la croûte qui vole. */
+  eclate(): void {
+    this.jouer('praline', 0.7, (v) => {
+      const { a } = this;
+      a.tone({ type: 'square', f: 1600 * v, dur: 0.03, vol: 0.12, lp: 3000 });
+      a.noise({ filter: 'lowpass', f: 3000 * v, f2: 200, at: 0.03, dur: 0.3, vol: 0.75 });
+      a.tone({ f: 140 * v, f2: 45, at: 0.03, dur: 0.25, vol: 0.5 });
+      this.crepite(12, 0.08, 0.35, 0.35, 3800);
+    }, true);
   }
 
   reaction(id: ReactionId, inverse = false): void {
@@ -156,6 +243,25 @@ export class SauceSfx {
           this.bulles(9, 0.15, 0.55, 280, 0.16 * k);
           a.tone({ type: 'triangle', f: 210 * v, f2: 150, at: 0.62, dur: 0.14, vol: 0.3 * k });
           a.tone({ f: 1250 * v, at: 0.63, dur: 0.18, vol: 0.06 * k });
+          break;
+        case 'chocThermique':
+          // « Krrac » : la glace qui cède.
+          a.noise({ filter: 'highpass', f: 3000 * v, dur: 0.06, vol: 0.8 * k });
+          a.tone({ f: 180 * v, f2: 50, dur: 0.18, vol: 0.5 * k });
+          this.crepite(14, 0.03, 0.35, 0.4 * k, 5000);
+          [2400, 1900, 3100].forEach((h, i) => a.tone({ type: 'triangle', f: h * v, at: 0.08 + i * 0.05, dur: 0.15, vol: 0.08 * k }));
+          break;
+        case 'boucanage':
+          a.noise({ filter: 'lowpass', f: 250, f2: 900 * v, dur: 0.7, attack: 0.25, vol: 0.6 * k });
+          this.crepite(12, 0.1, 0.8, 0.3 * k, 1800);
+          a.tone({ type: 'sawtooth', f: 90 * v, f2: 70, dur: 0.5, attack: 0.1, vol: 0.18 * k, lp: 400 });
+          break;
+        case 'bonneMorsure':
+          // « Chomp », puis un par voisin.
+          for (let i = 0; i < 4; i++) {
+            a.tone({ type: 'square', f: (170 + i * 45) * v, f2: 70, at: 0.15 + i * 0.12, dur: 0.08, vol: 0.2 * k, lp: 1400 });
+            a.noise({ filter: 'bandpass', f: 1500 + i * 300, q: 4, at: 0.15 + i * 0.12, dur: 0.05, vol: 0.45 * k });
+          }
           break;
       }
     });

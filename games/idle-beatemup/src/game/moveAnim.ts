@@ -5,6 +5,8 @@ import { CUT_OF, Hero, type HeroAction } from '../render/hero';
 import { EXTRA_CUTS } from '../render/moveAnims';
 import { SABRE_CUTS } from '../render/moveAnims-sabre';
 import type { SabreMove } from './moves-sabre';
+import { LELE_CUTS } from '../render/moveAnims-lele';
+import type { LeleMove } from './moves-lele';
 import { MOVES, type AttackMove, type BaseMove, type ExtraMove } from './moves';
 
 /** Nombre d'impacts des animations d'origine. */
@@ -27,5 +29,5 @@ export function moveAnim(id: AttackMove): MoveAnim {
 }
 
 export function cutOf(id: AttackMove): 'tranches' | 'julienne' | 'des' {
-  return SABRE_CUTS[id as SabreMove] ?? EXTRA_CUTS[id as ExtraMove] ?? CUT_OF[id as BaseMove] ?? 'tranches';
+  return LELE_CUTS[id as LeleMove] ?? SABRE_CUTS[id as SabreMove] ?? EXTRA_CUTS[id as ExtraMove] ?? CUT_OF[id as BaseMove] ?? 'tranches';
 }

@@ -94,8 +94,7 @@ d'un boss.
 - **Manette** : A valider, B retour (en jeu : vitesse ×2), Start pause, croix / stick focus (tout le HUD ;
   gauche / droite change une liste de règle), LB / RB onglets, Y Avancer / Farmer,
   Select son.
-- **Mobile** : en portrait, l'action descend quand le tiroir est fermé ; en paysage
-  téléphone, le panneau est repliable et l'action se décale quand il est ouvert.
+- **Mobile** : interface propre au téléphone (voir « le passe-plat » plus bas).
 - **Ressentis** : blanc prolongé et secousse sur critique, « Service ! » en grand,
   ralenti après le coup fatal d'un caïd, poussière sous les gros gabarits.
 
@@ -742,18 +741,42 @@ carte, pour des bonus et de l'argent en proportion. Ce n'est pas un reset.
   rapporte moins vite que rejouer depuis le début (87 étoiles en 63 à 70 min, contre 49 à
   52 min) : pas de boucle rentable.
 
-### Prochaine version : refonte complète de l'interface téléphone
+### Arbres de talents longs (faits, remplacent ceux de la V1.3)
 
-Demande de l'utilisateur : revoir **entièrement** l'interface sur téléphone, pas la
-retoucher. À partir de maquettes validées avant de coder. Constats de départ :
+- **78 talents par héros**, trois branches, 195 points pour tout prendre ; choix exclusifs,
+  passerelles entre branches, un sommet par branche. Fichiers : `talents-gaspard.ts`,
+  `talents-iris.ts`, `talents-layout.ts` (dessin de l'arbre), `talent-effects.ts` (effets en
+  données) ; les six talents d'origine de chaque branche gardent leur effet.
+- **Points** : caïds battus par version, maîtrise, objectifs marquants (`FEATS`). Les anciennes
+  sauvegardes gardent leurs talents. Redistribution gratuite, « Conseil » dépense tout seul.
+- **Équilibre simulé** (joueur actif, « Conseil » toujours appliqué, 9 graines, contre la
+  version précédente) : bistrot V2 −9 %, V3 −7 %, izakaya V1 jouée après la V2 −25 %, izakaya
+  V2 −25 % ; aucune partie bloquée. Accepté pour cette version, à revoir avec la région 3.
 
-- trop d'éléments superposés au combat (ticket, pièces, cinq boutons, capacités, deux
-  barres de vie, onglets) : la mêlée n'occupe qu'une petite part de l'écran ;
-- portrait et paysage à penser séparément, avec des commandes à portée de pouce ;
-- panneaux (Améliorer, Combos, Équipement), Carte, Vestiaire et Pause à revoir comme un
-  seul ensemble, avec une navigation unique ;
-- deux héros dès l'izakaya : barres et capacités doivent rester lisibles ;
-- cibles d'au moins 40 px, encoches respectées, l'ordinateur ne change pas.
+### Demandes en cours : Iris et la troisième zone
+
+- **Iris** : animations de tir, équipement à elle et améliorations à elle (fait).
+- **Région 3 : un restaurant aux Caraïbes**, avec beaucoup de blagues de pirates (pirates
+  génériques et originaux ; on rit de la piraterie et de la cuisine, jamais des gens).
+
+### Interface téléphone : « le passe-plat » (faite)
+
+Active quand l'écran fait au plus 600 px de large ou 520 px de haut (`body.tel`, puis `tel-p`
+ou `tel-l`, voir `src/ui/tel.ts`) ; l'ordinateur ne change pas.
+
+- **Barre unique** : Améliorer, Combos, Équipement, Carte, Vestiaire (en bas en portrait, à
+  droite en paysage). Une entrée n'apparaît qu'une fois présentée par Gaspard.
+- **Tiroir** : mi-hauteur (le combat continue et se recadre au-dessus) ou plein ; la Pause
+  l'occupe en entier. Échap / retour le referment.
+- **En haut** : stage et vague, pièces, pause (étoile quand une Fermeture rapporte). La
+  vitesse, la carte du chef, le son et « ← Jeux » sont dans la Pause.
+- **Bloc héros** : deux barres de vie, Avancer / Farmer, une rangée de capacités nommées par
+  héros (une seule, avec le portrait pour changer, sur petit écran tiroir ouvert).
+- **Raccourcis** : ticket → Carte, pièces → Améliorer, barre de vie → Combos du héros, achat
+  éclair (meilleur gain de puissance par pièce, à la quantité choisie), objet meilleur →
+  « Équiper ».
+- **Cadrage** : la caméra centre l'action dans la place réellement libre, mesurée quelques
+  fois par seconde (`mesurer`, puis `Stage.cadrer`) ; chiffres et bulles y restent.
 
 ## Après la V1
 

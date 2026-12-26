@@ -9,11 +9,16 @@
 import './iris.css';
 import { REACTIONS, REACTION_IDS, SAUCES, SAUCE_IDS, type ReactionId, type SauceId } from '../game/sauces';
 import { IRIS_LINES } from '../content/lines-iris';
-import { reactionIcon, sauceIcon } from './iris-icons';
+import { formeIcon, reactionIcon, sauceIcon } from './iris-icons';
+import { FORMES } from '../game/formes';
+import { sourceText } from './iris-formes';
 
 export interface CodexState {
   sauces: readonly SauceId[];
   reactions: readonly ReactionId[];
+  /** Secondes formes cuisinées, et fiches reçues. */
+  forms2?: readonly SauceId[];
+  sheets2?: readonly SauceId[];
 }
 
 export class IrisCodex {
@@ -79,7 +84,7 @@ export class IrisCodex {
         ? SAUCE_IDS.map((id) => {
             const d = SAUCES[id];
             if (!st.sauces.includes(id)) return this.blank(sauceIcon(id), 'Sauce inconnue', 'Une fiche à gagner sur un caïd de l’izakaya.');
-            return this.page(sauceIcon(id), d.color, d.name, `${d.effectName} : ${d.effect}`, d.principle, d.quip);
+            return this.page(sauceIcon(id), d.color, d.name, `${d.effectName} : ${d.effect}`, d.principle, d.quip, this.forme(st, id));
           })
         : REACTION_IDS.map((id) => {
             const d = REACTIONS[id];
@@ -95,10 +100,18 @@ export class IrisCodex {
       `<nav>${tab('sauces', 'Sauces')}${tab('reactions', 'Réactions')}</nav><div class="ir-pages">${pages.join('')}</div></div>`;
   }
 
-  private page(icon: string, color: string, name: string, effect: string, principle: string, note: string): string {
+  /** La seconde forme de la sauce, en bas de sa page. */
+  private forme(st: CodexState, id: SauceId): string {
+    const f = FORMES[id];
+    const cooked = st.forms2?.includes(id);
+    const state = cooked ? `${f.vu} ${f.effet}` : st.sheets2?.includes(id) ? 'Fiche obtenue : à cuisiner dans la Cuisine d’Iris.' : `${sourceText(id)}.`;
+    return `<div class="ir-second${cooked ? '' : ' off'}">${formeIcon(id)}<p><b>Seconde forme : ${f.name}</b>${state}</p></div>`;
+  }
+
+  private page(icon: string, color: string, name: string, effect: string, principle: string, note: string, extra = ''): string {
     return (
       `<article style="--sc:${color}"><div class="ir-draw">${icon}</div><h3>${name}</h3><p class="ir-effect">${effect}</p>` +
-      `<p class="ir-fact"><b>En vrai</b> ${principle}</p><p class="ir-note">« ${note} » <span>Iris</span></p></article>`
+      `<p class="ir-fact"><b>En vrai</b> ${principle}</p><p class="ir-note">« ${note} » <span>Iris</span></p>${extra}</article>`
     );
   }
 

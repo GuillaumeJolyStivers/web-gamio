@@ -14,6 +14,9 @@ import { Shadow } from './shadow';
 import { EXTRA_ACTIONS } from './moveAnims';
 import { SABRE_ACTIONS } from './moveAnims-sabre';
 import type { SabreMove } from '../game/moves-sabre';
+import { LELE_ACTIONS } from './moveAnims-lele';
+import { AttitudeProps } from './attitude-props';
+import type { LeleMove } from '../game/moves-lele';
 import { ATTITUDE_ACTIONS, type AttitudeAction } from './attitudes';
 import { BUILDERS, type HeroLook, type Part } from './wardrobe';
 import type { ExtraMove } from '../game/moves';
@@ -31,6 +34,7 @@ export type HeroAction =
   | 'hit' | 'shrug' | 'bandana' | 'wipe' | 'ko'
   | ExtraMove
   | SabreMove
+  | LeleMove
   | AttitudeAction;
 
 export type { HeroLook };
@@ -84,6 +88,8 @@ const ACTIONS: Record<HeroAction, ActionDef> = {
   ...(EXTRA_ACTIONS as Record<ExtraMove, ActionDef>),
   // École du sabre (src/render/moveAnims-sabre.ts).
   ...(SABRE_ACTIONS as Record<SabreMove, ActionDef>),
+  // École du lélé (src/render/moveAnims-lele.ts).
+  ...(LELE_ACTIONS as Record<LeleMove, ActionDef>),
   // Attitudes du Vestiaire (src/render/attitudes.ts).
   ...(ATTITUDE_ACTIONS as Record<AttitudeAction, ActionDef>),
   // Chaque coup : anticipation (armé), frappe accélérée, dépassement, puis une
@@ -313,6 +319,8 @@ export class Hero {
   walk = 0;
   private action: HeroAction | null = null;
   private actionT = 0;
+  /** Objets tenus le temps d'une attitude (lélé planté, noix de coco). */
+  private attitudeProps: AttitudeProps | null = null;
   private onHit: ((i: number) => void) | null = null;
   private nextHit = 0;
   private onDone: (() => void) | null = null;
@@ -503,6 +511,7 @@ export class Hero {
 
   update(dt: number): void {
     this.t += dt;
+    (this.attitudeProps ??= new AttitudeProps(this.scene)).update(this.action, this.actionT, { main: this.handL, torse: this.torso, lame: () => this.meshes.get('knife') });
     this.updateBase(dt);
 
     // Action ponctuelle : elle remplace la base, en partant de la pose courante.

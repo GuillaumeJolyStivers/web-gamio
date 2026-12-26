@@ -79,6 +79,24 @@ export class Fx {
     this.floaters.push({ el, pos: pos.clone(), t: 0, life: kind === 'crit' ? 1.0 : 0.8, rise: kind === 'heal' ? 40 : 55 });
   }
 
+  /** « Poches cousues » : un objet file de l'ennemi à la poche, sans rien arrêter. */
+  rafle(from: Vector3, to: Vector3, color: string): void {
+    const a = this.project(from.add(new Vector3(0, 0.7, 0)));
+    const b = this.project(to);
+    if (!a || !b) return;
+    const el = this.make('rafle-fly');
+    el.style.background = color;
+    el.style.transform = `translate(${a.x}px, ${a.y}px)`;
+    requestAnimationFrame(() => {
+      el.style.transition = 'transform 0.5s cubic-bezier(.45,-0.6,.6,1)';
+      el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(400deg) scale(0.7)`;
+    });
+    setTimeout(() => {
+      el.remove();
+      this.number(to.add(new Vector3(0, 0.5, 0)), 'Raflé !', 'loot', '#8fc0ff');
+    }, 520);
+  }
+
   /** Pièces qui volent de l'ennemi vers la bourse ; `onArrive` à l'arrivée de la première. */
   coins(pos: Vector3, count: number, target: HTMLElement, onArrive: () => void): void {
     const s = this.project(pos);
@@ -168,6 +186,28 @@ export class Fx {
     b.shell.innerHTML = shell > 0 ? Array.from({ length: shellMax }, (_, i) => `<s${i < shell ? '' : ' class="gone"'}></s>`).join('') : '';
   }
 
+  /**
+   * Des losanges aux pieds d'un héros (les appuis de Noé), en page : aucun appel de dessin.
+   * Comme `bar` : à appeler à chaque image.
+   */
+  pips(key: object, pos: Vector3, n: number): void {
+    let b = this.bars.get(key);
+    if (!b) {
+      const el = this.make('epips');
+      const fill = document.createElement('i');
+      el.appendChild(fill);
+      b = { el, fill, used: true, drawn: '' };
+      this.bars.set(key, b);
+    }
+    b.used = true;
+    const s = this.project(pos);
+    b.el.style.display = s && n > 0 ? '' : 'none';
+    if (!s || n <= 0) return;
+    b.el.style.transform = `translate(${s.x}px, ${s.y}px)`;
+    const want = '◆'.repeat(n);
+    if (want !== b.drawn) b.fill.textContent = b.drawn = want;
+  }
+
   /** Encre : trois ou quatre taches sur les bords, qui fondent ; le centre reste libre. */
   ink(duration: number): void {
     this.inkClear();
@@ -212,6 +252,11 @@ export class Fx {
     this.inkClear();
   }
 
+  /** Où un chiffre a le droit de se poser (voir render/degats.ts). */
+  protected borner(x: number, y: number): [number, number] {
+    return [x, y];
+  }
+
   /** `speed` : en ×2 les chiffres défilent deux fois plus vite ; les répliques, non. */
   update(dt: number, speed = 1): void {
     // L'encre suit le temps de jeu (vitesse ×2 comprise).
@@ -230,9 +275,9 @@ export class Fx {
       }
       const s = this.project(f.pos);
       if (!s) continue;
-      const y = s.y - f.rise * (1 - (1 - k) ** 2);
+      const [x, y] = this.borner(s.x, s.y - f.rise * (1 - (1 - k) ** 2));
       const sc = k < 0.15 ? 0.6 + (k / 0.15) * 0.6 : 1.2 - Math.min(0.2, (k - 0.15) * 0.5);
-      f.el.style.transform = `translate(-50%, -50%) translate(${s.x}px, ${y}px) scale(${sc})`;
+      f.el.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${sc})`;
       f.el.style.opacity = String(k > 0.7 ? (1 - k) / 0.3 : 1);
     }
     if (this.bubbleT > 0) {

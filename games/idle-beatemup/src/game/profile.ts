@@ -7,11 +7,15 @@ import {
   type LookChoice, type Progress,
 } from '../content/cosmetics';
 import { BAR_SKINS } from '../ui/healthbar';
-import { SLOTS, type GearSlot, type Item } from './gear';
+import { IRIS_SLOTS, NOE_SLOTS, SLOTS, type GearSlot, type Item } from './gear';
+import type { Formes } from './formes';
+import { emptyIrisLevels, emptyNoeLevels, type IrisLevels, type NoeLevels } from './economy';
 import { uniqueChain } from './collection';
+import { NOE, type Consigne } from './noe-contrat';
 import { pointsFor, validTalents, type Points, type TalentId } from './talents';
 import { STAGES_PER_CYCLE } from './waves';
 import type { AttackMove } from './moves';
+import type { Cleared } from './versions';
 import type { Rule } from './rules';
 import type { MasteryXp } from './mastery';
 import type { Tone } from './lines';
@@ -59,6 +63,10 @@ export interface IrisBuild {
   chain: SauceId[];
   rules: (IrisRule | null)[];
   talents: IrisTalentId[];
+  /** Sauces jouées sous leur seconde forme (game/formes.ts). */
+  form?: Formes;
+  /** Objets retenus ; absent d'un build d'avant son équipement : rien ne change. */
+  equipped?: Build['equipped'];
 }
 
 /** Fiche d'Iris : la même que celle de Gaspard, plus sa chaîne de sauces et sa collection. */
@@ -83,13 +91,20 @@ export interface IrisProfile {
   read: string[];
   /** La scène d'arrivée a été jouée. */
   met: boolean;
+  /** Ses améliorations (game/economy.ts) et ce qu'elle porte (le sac est commun). */
+  levels: IrisLevels;
+  equipped: Partial<Record<GearSlot, number>>;
+  /** Secondes formes : fiches reçues, cuisinées, et choisies (game/formes.ts). */
+  sheets2: SauceId[];
+  forms2: SauceId[];
+  form: Formes;
 }
 
 export function defaultIrisProfile(): IrisProfile {
   return {
     talents: [], builds: Array(BUILD_SLOTS).fill(null), look: {}, attitudes: { ...IRIS_DEFAULT_ATTITUDES }, tone: 'exaltee',
     bar: BAR_SKINS[0].id, chain: [...DEFAULT_SAUCE_CHAIN], slots: MIN_CHAIN, sauces: [...STARTING_SAUCES], sheets: [], mastery: {},
-    rules: [], reactions: [], read: [], met: false,
+    rules: [], reactions: [], read: [], met: false, levels: emptyIrisLevels(), equipped: {}, sheets2: [], forms2: [], form: {},
   };
 }
 
@@ -99,10 +114,58 @@ export function defaultIrisProfile(): IrisProfile {
  */
 export const irisUnlocked = (s: { won: readonly string[] }): boolean => s.won.includes('pot-au-feu');
 
-export type Profiles = { gaspard: HeroProfile; iris: IrisProfile };
+export type Profiles = { gaspard: HeroProfile; iris: IrisProfile; noe: NoeProfile };
+
+// --- Noé -----------------------------------------------------------------------
+
+/**
+ * Fiche du troisième héros (game/noe-contrat.ts). L'emplacement existe avant lui : rien
+ * ne s'en sert encore. Les identifiants sont gardés tels quels tant qu'ils sont bien
+ * formés ; le lot 3 les filtrera sur sa liste de gestes.
+ */
+export interface NoeProfile {
+  /** Il est déjà venu, puis une Grande Tournée l'a fait repartir : à son retour, juste une réplique. */
+  parti?: boolean;
+  /** Qui il va chercher d'abord, et ses trois builds. */
+  consigne: Consigne;
+  builds: (NoeBuild | null)[];
+  /** La scène d'arrivée a été jouée. */
+  met: boolean;
+  /** Gestes connus, chaîne en cours (dominos) et emplacements (4 à 10). */
+  gestes: string[];
+  /** Fiches reçues, pas encore cuisinées. */
+  sheets: string[];
+  chain: string[];
+  slots: number;
+  mastery: Record<string, number>;
+  talents: string[];
+  /** Tenues, attitudes, ton et habillage de sa barre. */
+  look: Record<string, string>;
+  attitudes: Record<string, string>;
+  tone: string;
+  bar: string;
+  /** Ses améliorations (game/economy.ts) et ce qu'il porte (le sac est commun). */
+  levels: NoeLevels;
+  equipped: Partial<Record<GearSlot, number>>;
+}
+
+export interface NoeBuild {
+  name: string;
+  chain: string[];
+  consigne: Consigne;
+  talents: string[];
+  equipped?: Build['equipped'];
+}
+
+export function defaultNoeProfile(): NoeProfile {
+  return { consigne: 'tireurs', builds: Array(BUILD_SLOTS).fill(null), met: false, gestes: [], sheets: [], chain: [], slots: NOE.slotsMin, mastery: {}, talents: [], look: {}, attitudes: {}, tone: '', bar: BAR_SKINS[0].id, levels: emptyNoeLevels(), equipped: {} };
+}
 
 /** Caïd de l'izakaya dont la victoire donne chaque fiche de sauce (voir `SAUCE_SHEETS`). */
-export const SHEET_CAID: Record<string, string> = { poissons: 'capitaine-daurade', saumure: 'pere-saumure', soja: 'colonel-caille' };
+export const SHEET_CAID: Record<string, string> = {
+  poissons: 'capitaine-daurade', saumure: 'pere-saumure', soja: 'colonel-caille',
+  morue: 'grand-dessale', fruits: 'quartier-maitre-coco', boucaniere: 'boucan-fume',
+};
 
 /** Donne les fiches des caïds déjà battus ; renvoie les nouvelles (à annoncer). */
 export function grantSauceSheets(s: { caids: readonly string[]; heroes: Profiles }): SauceId[] {
@@ -132,6 +195,11 @@ export interface WardrobeState {
   caids: string[];
   seen: string[];
   heroes: Profiles;
+  /** Ce qui donne aussi des points de talent (game/talents.ts). */
+  won?: string[];
+  grands?: number;
+  cleared?: Cleared;
+  honors?: Cleared;
 }
 
 export function progressOf(s: WardrobeState): Progress {
@@ -151,15 +219,15 @@ export function caidsBeaten(s: { caids: readonly string[]; bestStage: number }):
 }
 
 export function pointsOf(s: WardrobeState): Points {
-  return pointsFor(caidsBeaten(s), s.moves, s.mastery, s.heroes.gaspard.talents);
+  return pointsFor(caidsBeaten(s), s.moves, s.mastery, s.heroes.gaspard.talents, 'gaspard', s);
 }
 
 /** Objets retenus par au moins un build : id → noms des builds. */
 export function lockedItems(s: { heroes: Profiles }): Map<number, string[]> {
   const out = new Map<number, string[]>();
-  for (const b of s.heroes.gaspard.builds) {
-    if (!b) continue;
-    for (const sl of SLOTS) {
+  for (const b of [...s.heroes.gaspard.builds, ...s.heroes.iris.builds, ...s.heroes.noe.builds]) {
+    if (!b?.equipped) continue;
+    for (const sl of [...SLOTS, ...IRIS_SLOTS, ...NOE_SLOTS]) {
       const ref = b.equipped[sl];
       if (ref) out.set(ref.id, [...(out.get(ref.id) ?? []), b.name]);
     }

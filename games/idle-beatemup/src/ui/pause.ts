@@ -6,6 +6,8 @@ import { SaveError, type SaveData } from '../core/save';
 import { STEPS } from '../game/guide';
 import { stageLabel } from '../game/waves';
 import { fmt } from '../game/economy';
+import { starsFor } from '../game/prestige';
+import { consigne } from './tel';
 
 export interface PauseHooks {
   save: () => SaveData;
@@ -17,6 +19,10 @@ export interface PauseHooks {
   toggleMute: () => void;
   skipGuide: () => void;
   blip: (pitch?: number) => void;
+  /** Téléphone : bascule ×1 / ×2 (permis en pause). */
+  vitesse: () => void;
+  /** Téléphone : ouvre la Carte du chef. */
+  carteDuChef: () => void;
 }
 
 type Tab = 'reglages' | 'graphismes' | 'aide' | 'sauvegarde';
@@ -32,7 +38,12 @@ export class PauseMenu {
   private msg = $('saveMsg');
   private file = $<HTMLInputElement>('saveFile');
 
+  /** Téléphone : ce que le HUD ne montre plus, repris dans les Réglages. */
+  private tel = document.createElement('div');
+  private bourse = Object.assign(document.createElement('b'), { className: 'p-bourse' });
+
   constructor(private hooks: PauseHooks) {
+    this.monterTel();
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-ptab]')) {
       b.addEventListener('click', () => {
         hooks.blip();
@@ -80,6 +91,58 @@ export class PauseMenu {
     for (const b of this.root.querySelectorAll('.wipe-no')) b.addEventListener('click', () => this.wipeStep(0, true));
   }
 
+  private monterTel(): void {
+    const choix = (nom: string, id: string, opts: [string, string][]) =>
+      `<div class="p-ligne" data-ligne="${id}"><span id="p-${id}">${nom}</span><div class="p-choix" role="group" aria-labelledby="p-${id}">` +
+      opts.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('') + '</div></div>';
+    const relais = (id: string, texte: string) => `<button type="button" class="ibtn" data-relais="${id}">${texte}</button>`;
+    this.tel.className = 'p-tel';
+    this.tel.innerHTML =
+      choix('Vitesse du combat', 'vitesse', [['1', '×1'], ['2', '×2']]) +
+      choix('Son', 'son', [['coupe', 'Coupé'], ['actif', 'Activé']]) +
+      '<button type="button" class="ibtn" data-chef></button>' +
+      relais('codexPauseBtn', 'Carnet de chimie') +
+      `<div class="p-paire">${relais('mapPauseBtn', 'Carte du monde')}${relais('wardrobePauseBtn', 'Vestiaire')}</div>` +
+      `<div class="p-paire"><a class="ibtn" href="../../">← Jeux</a>${relais('quitBtn', 'Retour au titre')}</div>`;
+    this.root.querySelector('[data-ppanel="reglages"]')!.appendChild(this.tel);
+    $('pauseName').after(this.bourse);
+    this.tel.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+      if (!b) return;
+      if (b.dataset.relais) $(b.dataset.relais).click();
+      else if (b.dataset.chef !== undefined) {
+        this.hooks.blip();
+        this.hooks.carteDuChef();
+      } else if (b.getAttribute('aria-pressed') !== 'true') {
+        if (b.closest('[data-ligne="vitesse"]')) {
+          this.hooks.vitesse();
+          this.hooks.blip(this.hooks.save().speed === 2 ? 1.4 : 0.9);
+        } else this.hooks.toggleMute();
+        this.sync();
+      }
+    });
+  }
+
+  private syncTel(): void {
+    const s = this.hooks.save();
+    const q = (sel: string) => this.tel.querySelector<HTMLElement>(sel)!;
+    const choisir = (ligne: string, v: string) => {
+      for (const b of this.tel.querySelectorAll<HTMLElement>(`[data-ligne="${ligne}"] button`)) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+    };
+    this.bourse.textContent = fmt(s.coins);
+    // Ce que Gaspard n'a pas encore présenté reste caché, comme dans le HUD.
+    q('[data-ligne="vitesse"]').hidden = $('speedBtn').hidden;
+    choisir('vitesse', String(s.speed));
+    choisir('son', s.muted ? 'coupe' : 'actif');
+    const chef = q('[data-chef]');
+    const gain = starsFor(s.runBest);
+    chef.hidden = $('starsBtn').hidden;
+    chef.textContent = gain > 0 ? `★ Fermer le restaurant : +${gain} étoile${gain > 1 ? 's' : ''}` : `★ Carte du chef (${s.stars} à dépenser)`;
+    const carnet = q('[data-relais="codexPauseBtn"]');
+    carnet.hidden = $('codexPauseBtn').hidden;
+    carnet.textContent = $('codexPauseBtn').textContent;
+  }
+
   /** À chaque ouverture de la Pause : volets remis à zéro. */
   open(): void {
     this.cancel();
@@ -125,6 +188,7 @@ export class PauseMenu {
       $<HTMLInputElement>(id).value = String(pct);
       $(`${id}Out`).textContent = `${pct} %`;
     }
+    this.syncTel();
   }
 
   private renderHelp(): void {
@@ -135,7 +199,7 @@ export class PauseMenu {
       // Les cartes « toujours » ne sont relues qu'une fois vues, même guide passé.
       if (!g.seen.includes(step.id) && (!g.off || step.always)) continue;
       const item = document.createElement('article');
-      for (const [tag, cls, value] of [['h3', '', step.title], ['p', 'quip', `« ${step.line} »`], ['p', '', step.todo]] as const) {
+      for (const [tag, cls, value] of [['h3', '', step.title], ['p', 'quip', `« ${step.line} »`], ['p', '', consigne(step.id, step.todo)]] as const) {
         const el = document.createElement(tag);
         el.className = cls;
         el.textContent = value;

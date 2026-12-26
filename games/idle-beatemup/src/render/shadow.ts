@@ -3,6 +3,8 @@
 
 import type { Scene } from '@babylonjs/core/scene';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
+import '@babylonjs/core/Meshes/instancedMesh';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
@@ -17,7 +19,7 @@ const HEIGHT = 0.022;
 export const OMBRES: { masquees: Scene | null } = { masquees: null };
 
 const materials = new WeakMap<Scene, StandardMaterial>();
-/** Une seule géométrie de disque, partagée par tous les personnages. */
+/** Un seul disque et ses exemplaires : toutes les ombres partent en un appel de dessin. */
 const templates = new WeakMap<Scene, Mesh>();
 
 function disc(scene: Scene): Mesh {
@@ -26,7 +28,8 @@ function disc(scene: Scene): Mesh {
     t = CreateGround('ombre-modele', { width: 1, height: 1 }, scene) as unknown as Mesh;
     t.material = material(scene);
     t.isPickable = false;
-    t.setEnabled(false);
+    // Caché mais actif : un modèle désactivé ne dessinerait aucun exemplaire.
+    t.isVisible = false;
     templates.set(scene, t);
   }
   return t;
@@ -56,14 +59,14 @@ function material(scene: Scene): StandardMaterial {
 }
 
 export class Shadow {
-  private mesh: Mesh;
+  private mesh: InstancedMesh;
 
   constructor(
     scene: Scene,
     private size: number,
   ) {
-    this.mesh = disc(scene).clone('ombre');
-    this.mesh.setEnabled(true);
+    this.mesh = disc(scene).createInstance('ombre');
+    this.mesh.isPickable = false;
   }
 
   /** `lift` : hauteur du personnage (l'ombre rétrécit en l'air, disparaît sous terre). */

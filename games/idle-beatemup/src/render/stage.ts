@@ -364,6 +364,177 @@ export class Stage {
 
   /** Deux héros : en portrait, on recule un peu et on cadre plus à gauche (Iris est derrière). */
   duo = false;
+  /** Très grand boss : recul en plus en portrait (demi-largeur visible, m), adouci. */
+  wide = 0;
+  private widen = 0;
+
+  /** Téléphone : les places libres de l'écran (ui/tel.ts, pixels CSS) ; null : cadrage habituel. */
+  places: { x0: number; y0: number; x1: number; y1: number }[] | null = null;
+  /** La place retenue (null : cadrage habituel). */
+  place: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  /**
+   * À trois, sur téléphone : les héros à garder entiers à l'écran (position au sol, demi-largeur),
+   * arrivée d'un saut comprise. null : cadrage habituel.
+   */
+  equipe: { x: number; z: number; r: number; h?: number }[] | null = null;
+  /** À trois sur ordinateur : la place laissée libre par le panneau et le bloc ; null sinon. */
+  bureau: { x0: number; y0: number; x1: number; y1: number }[] | null = null;
+  /** Écart lissé entre la caméra et Gaspard (à trois : pas de retard quand il marche). */
+  private ecart: number | null = null;
+
+  /**
+   * Le recul le plus court (au moins `dist`) pour que tous les héros tiennent, des pieds à la
+   * tête, dans la place `p`, et le point visé le plus proche du cadrage habituel. Calcul exact de
+   * la perspective : ceux du devant sont plus larges et plus bas à l'écran.
+   */
+  private tenir(p: { x0: number; y0: number; x1: number; y1: number }, W: number, H: number, dist: number, camX: number, lookY: number, pente = 0.3, base = 0.4) {
+    const t = Math.tan(this.camera.fov / 2);
+    const K = t * this.scene.getEngine().getAspectRatio(this.camera);
+    const nx0 = (2 * (p.x0 + 4)) / W - 1;
+    const nx1 = (2 * (p.x1 - 4)) / W - 1;
+    const ny1 = 1 - (2 * (p.y0 + 2)) / H;
+    const ny0 = 1 - (2 * (p.y1 - 2)) / H;
+    const essai = (d: number) => {
+      const c = base + pente * d;
+      const a = Math.atan(c / d);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      let yMin = -Infinity;
+      let yMax = Infinity;
+      for (const h of this.equipe!) {
+        for (const y of [0, h.h ?? 2.05]) {
+          const A = (y - c) * cos + (h.z + d) * sin;
+          const B = (h.z + d) * cos - (y - c) * sin;
+          yMin = Math.max(yMin, (A - ny1 * t * B) / (cos + ny1 * t * sin));
+          yMax = Math.min(yMax, (A - ny0 * t * B) / (cos + ny0 * t * sin));
+        }
+      }
+      const vise = yMin <= yMax ? Math.min(yMax, Math.max(yMin, lookY)) : (yMin + yMax) / 2;
+      let xMin = -Infinity;
+      let xMax = Infinity;
+      for (const h of this.equipe!) {
+        const prof = (h.z + d) * cos + c * sin + vise * sin - 1.2 * sin;
+        xMin = Math.max(xMin, h.x + h.r - nx1 * K * prof);
+        xMax = Math.min(xMax, h.x - h.r - nx0 * K * prof);
+      }
+      return {
+        ok: yMin <= yMax && xMin <= xMax,
+        dist: d,
+        camX: xMin <= xMax ? Math.min(xMax, Math.max(xMin, camX)) : (xMin + xMax) / 2,
+        lookY: vise,
+      };
+    };
+    let lo = dist;
+    let r = essai(lo);
+    if (r.ok) return r;
+    let hi = 34;
+    if (!essai(hi).ok) return essai(hi);
+    for (let i = 0; i < 10; i++) {
+      const m = (lo + hi) / 2;
+      r = essai(m);
+      if (r.ok) hi = m;
+      else lo = m;
+    }
+    return essai(hi);
+  }
+
+  /** Un caïd est là (bord droit par rapport au héros, sommet) : la vue s'ouvre pour le montrer en entier. */
+  boss: { droite: number; sommet: number } | null = null;
+  /** Recul de la caméra (lissé sur téléphone). */
+  private dist = 12;
+
+  /**
+   * Téléphone : l'action (les héros et ce qu'ils frappent) au centre de la place libre, aussi
+   * grande que possible. Décalage de la caméra sans la tourner : la perspective ne change pas.
+   */
+  private cadrer(k: number, targetX: number, dt: number): { dist: number; camX: number; lookY: number } | null {
+    const avant = this.place;
+    this.place = null;
+    if (!this.places) return null;
+    const canvas = this.scene.getEngine().getRenderingCanvas()!;
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    const t = Math.tan(this.camera.fov / 2);
+    const aspect = this.scene.getEngine().getAspectRatio(this.camera);
+    // L'action, en unités du monde autour du héros : gauche, droite, sol, sommet.
+    const g = this.duo ? (this.equipe ? -2.5 : -2.8) : -1.2;
+    const d = this.boss?.droite ?? 3.2;
+    const bas = -0.35;
+    const sommet = this.boss?.sommet ?? 2.6;
+    let dist = Infinity;
+    for (const p of this.places) {
+      const besoin = Math.max((d - g) / 2 / (t * aspect * ((p.x1 - p.x0) / W)), (sommet - bas) / 2 / (t * ((p.y1 - p.y0) / H)));
+      if (besoin < dist) {
+        dist = besoin;
+        this.place = p;
+      }
+    }
+    let p: { x0: number; y0: number; x1: number; y1: number } = this.place!;
+    dist = Math.min(30, Math.max(7.5, dist));
+    let u = (p.x0 + p.x1) / W - 1;
+    let v = 1 - (p.y0 + p.y1) / H;
+    if (this.equipe) {
+      // À trois : la place qui demande le moins de recul (celle d'avant garde l'avantage).
+      let choix: ReturnType<Stage['tenir']> | null = null;
+      let note = Infinity;
+      for (const q of this.places) {
+        const qu = (q.x0 + q.x1) / W - 1;
+        const qv = 1 - (q.y0 + q.y1) / H;
+        const r = this.tenir(q, W, H, dist, targetX + (g + d) / 2 - qu * t * aspect * dist, (bas + sommet) / 2 - qv * t * dist * 1.04);
+        const n = (r.ok ? r.dist : 100 + r.dist) * (avant && avant.x0 === q.x0 && avant.y1 === q.y1 ? 0.92 : 1);
+        if (n < note) {
+          note = n;
+          choix = r;
+          p = q;
+        }
+      }
+      this.place = p;
+      // Recul vite pris, rendu lentement : pas de pompage quand Noé va et vient.
+      const vite = 1 - Math.exp(-dt * (choix!.dist > this.dist ? 10 : 1.2));
+      this.dist += (choix!.dist - this.dist) * (k === 1 ? 1 : vite);
+      const ecart = choix!.camX - targetX;
+      if (this.ecart === null || k === 1) this.ecart = ecart;
+      else this.ecart += (ecart - this.ecart) * (1 - Math.exp(-dt * 7));
+      return { dist: this.dist, camX: targetX + this.ecart, lookY: choix!.lookY };
+    }
+    this.ecart = null;
+    u = (p.x0 + p.x1) / W - 1;
+    v = 1 - (p.y0 + p.y1) / H;
+    this.dist += (dist - this.dist) * k;
+    return {
+      dist: this.dist,
+      camX: targetX + (g + d) / 2 - u * t * aspect * this.dist,
+      lookY: (bas + sommet) / 2 - v * t * this.dist * 1.04,
+    };
+  }
+
+  /**
+   * Ordinateur, à trois : le cadrage habituel tant que les héros (et le caïd) tiennent à côté du
+   * panneau et du bloc ; sinon le plus petit décalage, puis recul, qui les y fait tenir. La caméra
+   * garde sa pente (au repos, exactement la position habituelle).
+   */
+  private cadrerBureau(k: number, targetX: number, dt: number, dist: number, lead: number, lookY: number): { dist: number; camX: number; lookY: number } | null {
+    if (!this.bureau || !this.equipe) return null;
+    const canvas = this.scene.getEngine().getRenderingCanvas()!;
+    let choix: ReturnType<Stage['tenir']> | null = null;
+    let note = Infinity;
+    for (const q of this.bureau) {
+      const r = this.tenir(q, canvas.clientWidth, canvas.clientHeight, dist, targetX + lead, lookY, 0.29, 0);
+      // À recul égal, la place qui déplace le moins la caméra.
+      const n = (r.ok ? r.dist : 100 + r.dist) + Math.abs(r.camX - targetX - lead) * 0.3;
+      if (n < note) {
+        note = n;
+        choix = r;
+      }
+    }
+    if (this.ecart === null) {
+      this.ecart = this.camX - targetX;
+      this.dist = dist;
+    }
+    this.dist += (choix!.dist - this.dist) * (k === 1 ? 1 : 1 - Math.exp(-dt * (choix!.dist > this.dist ? 10 : 1.2)));
+    this.ecart += (choix!.camX - targetX - this.ecart) * (k === 1 ? 1 : 1 - Math.exp(-dt * 7));
+    return { dist: this.dist, camX: targetX + this.ecart, lookY: choix!.lookY };
+  }
 
   /** Suit la cible et recycle les segments de couloir passés derrière la caméra. */
   update(dt: number, targetX: number, snap = false, hud: 'none' | 'closed' | 'open' = 'none'): void {
@@ -374,21 +545,33 @@ export class Stage {
     const aspect = this.scene.getEngine().getAspectRatio(this.camera);
     const portrait = aspect < 1;
     const halfW = Math.tan(this.camera.fov / 2) * aspect;
-    const dist = Math.min(22, Math.max(10.5, (portrait ? (this.duo ? 3.75 : 3.3) : 6.5) / halfW));
+    const dist = Math.min(22, Math.max(10.5, (portrait ? (this.duo ? 3.75 : 3.3) + this.widen : 6.5) / halfW));
     // Téléphone en paysage, panneau ouvert à droite : l'action se décale à gauche.
     const short = !portrait && this.scene.getEngine().getRenderingCanvas()!.clientHeight <= 520;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3);
+    this.widen += (this.wide - this.widen) * k;
     const lead = portrait ? (hud === 'none' ? 1.5 : 1.9) - (this.duo ? 1.05 : 0) : short && hud === 'open' ? 4.4 : 2.8;
     // Paysage bas : un peu plus haut à l'écran, au-dessus des capacités.
     const lookY = portrait ? (hud === 'closed' ? 0.9 : -1.6) : short ? 0.7 : 1.2;
+    const tel = this.cadrer(k, targetX, dt);
+    const bureau = tel ? null : this.cadrerBureau(k, targetX, dt, dist, lead, lookY);
     this.lead += (lead - this.lead) * k;
-    this.lookY += (lookY - this.lookY) * k;
-    this.camX += (targetX + this.lead - this.camX) * k;
+    this.lookY += ((tel?.lookY ?? bureau?.lookY ?? lookY) - this.lookY) * k;
+    // À trois, l'écart à Gaspard est déjà lissé : suivre sans retard.
+    this.camX += ((tel?.camX ?? bureau?.camX ?? targetX + this.lead) - this.camX) * (this.ecart === null ? k : 1);
+    const recul = tel?.dist ?? bureau?.dist ?? dist;
+    if (!tel && !bureau) {
+      this.dist = dist;
+      this.ecart = null;
+    }
+    // Loin derrière (petite place), la brume recule d'autant : l'action ne s'assombrit pas.
+    this.scene.fogStart = tel || (bureau && recul > dist + 0.5) ? Math.max(19, recul + 5) : 19;
+    this.scene.fogEnd = this.scene.fogStart + 29;
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.8);
     const sh = this.shakeAmt * this.shakeAmt * this.reglages.secousses;
     const ox = (Math.random() - 0.5) * sh;
     const oy = (Math.random() - 0.5) * sh;
-    this.camera.position.set(this.camX + ox, 1.2 + dist * 0.29 + oy, -dist);
+    this.camera.position.set(this.camX + ox, (tel ? this.lookY + 0.4 + recul * 0.3 : bureau ? this.lookY + recul * 0.29 : 1.2 + dist * 0.29) + oy, -recul);
     this.camera.setTarget(new Vector3(this.camX + ox, this.lookY + oy, 0));
 
     this.time += dt;

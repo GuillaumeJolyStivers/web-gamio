@@ -10,9 +10,12 @@ import { ALL_MOVES, MOVES, RECIPES, RECIPE_BY_MOVE, SLOT_COSTS, MAX_SLOTS, TAGS,
 import { ING_COLOR, ING_NAME, ING_TYPES, type IngType, type Larder } from '../game/ingredients';
 import { MAX_LEVEL, PERK_LEVELS, lessonCost, masteryOf, perkLabels, type MasteryXp } from '../game/mastery';
 import { canAfford, placeMove, sheetHint } from '../game/collection';
+import { moveIcon } from './lele-icons';
 import { fmt } from '../game/economy';
 import { recommendChain, type Fighter } from '../game/recommend';
 import { CONDITIONS, TARGET_ROLES, decodeAct, defaultRule, encodeAct, type CondId, type Rule } from '../game/rules';
+import { estTel } from './tel';
+import { DragTel } from './drag-tel';
 
 export interface ComboState {
   chain: AttackMove[];
@@ -43,7 +46,11 @@ type View = 'chain' | 'kitchen';
 const needText = (needs: Partial<Record<IngType, number>>) =>
   ING_TYPES.filter((t) => needs[t]).map((t) => `${needs[t]} ${ING_NAME[t]}`).join(' + ');
 
-const tagText = (m: AttackMove) => MOVES[m].tags.join(' · ');
+/** L'identifiant d'étiquette n'a pas d'accents ; l'affichage, si. */
+const tagName = (t: MoveTag) => (t === 'lele' ? 'lélé' : t);
+/** La flèche d'une liaison : isolée sur téléphone seulement, où la grille la masque. */
+const larr = (wrap: boolean) => (estTel() ? `<span class="larr">${wrap ? '↺' : '↓'}</span>` : wrap ? '↺' : '↓');
+const tagText = (m: AttackMove) => MOVES[m].tags.map(tagName).join(' · ');
 
 export class ComboEditor {
   private selected: number | null = null;
@@ -56,6 +63,7 @@ export class ComboEditor {
   private drag: { src: DragSrc; ghost: HTMLElement | null; x0: number; y0: number; id: number } | null = null;
   private pressing = false;
   private suppressClick = false;
+  private tel: DragTel;
 
   constructor(
     private root: HTMLElement,
@@ -68,8 +76,10 @@ export class ComboEditor {
     window.addEventListener('pointerup', (e) => this.onUp(e));
     window.addEventListener('pointercancel', () => {
       this.pressing = false;
+      this.tel.stop();
       this.endDrag();
     });
+    this.tel = new DragTel(root, '.slot[data-slot]');
   }
 
   /**
@@ -84,7 +94,7 @@ export class ComboEditor {
     const st = this.hooks.get();
     const price = SLOT_COSTS[st.slots - 3];
     const sig = JSON.stringify([
-      st.chain, st.slots, st.moves, st.sheets, this.selected, this.view, this.filter, this.note, st.rules, st.ruleSlots,
+      estTel(), st.chain, st.slots, st.moves, st.sheets, this.selected, this.view, this.filter, this.note, st.rules, st.ruleSlots,
       price !== undefined && st.coins >= price,
       st.moves.map((m) => {
         const lv = masteryOf(st.mastery[m] ?? 0).level;
@@ -132,8 +142,8 @@ export class ComboEditor {
       `<button type="button" class="vtab${this.view === v ? ' active' : ''}" data-view="${v}" data-key="view-${v}" aria-pressed="${this.view === v}">${label}</button>`;
     return (
       `<div class="views">${view('chain', 'Chaîne')}${view('kitchen', `Cuisine${ready ? ` <span class="vcount">${ready}</span>` : todo.length ? ` (${todo.length})` : ''}`)}</div>` +
-      `<div${this.view === 'chain' ? '' : ' hidden'}>${this.renderChain(st)}<div class="rules-sec${st.ruleSlots > 0 ? '' : ' none'}">${this.renderRules(st)}</div>${this.renderMoves(st)}</div>` +
-      `<div${this.view === 'kitchen' ? '' : ' hidden'}>${this.renderKitchen(st, todo)}</div>`
+      `<div class="chain-view"${this.view === 'chain' ? '' : ' hidden'}>${this.renderChain(st)}<div class="rules-sec${st.ruleSlots > 0 ? '' : ' none'}">${this.renderRules(st)}</div>${this.renderMoves(st)}</div>` +
+      `<div class="kitchen-view"${this.view === 'kitchen' ? '' : ' hidden'}>${this.renderKitchen(st, todo)}</div>`
     );
   }
 
@@ -151,19 +161,19 @@ export class ComboEditor {
       if (!m) {
         out.push(
           `<li><button type="button" class="slot empty${sel}" data-slot="${i}" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
-            `<span class="slot-n">${i + 1}</span><b>Emplacement libre</b><span class="tags">touche un coup</span></button></li>`,
+            `<span class="slot-n">${i + 1}</span><b><span class="long">Emplacement </span>libre</b><span class="tags">touche un coup</span></button></li>`,
         );
         continue;
       }
-      out.push(
-        `<li><button type="button" class="slot${sel}" data-slot="${i}" data-drag="slot" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
-          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}${MOVES[m].ultimate ? ` · <em class="ult-note">ultime : prêt tous les ${ULT_GAP} autres coups</em>` : ''}</span></button></li>`,
-      );
       const next = st.chain[(i + 1) % st.chain.length];
       const syn = next === m ? null : synergyFor(m, next);
+      out.push(
+        `<li><button type="button" class="slot${sel}${syn ? ' to-syn' : ''}${MOVES[m].ultimate ? ' a-ult' : ''}" data-slot="${i}" data-drag="slot" data-key="slot${i}" aria-pressed="${this.selected === i}">` +
+          `<span class="grip" aria-hidden="true">⠿</span><span class="slot-n">${i + 1}</span><b>${moveIcon(m)}${MOVES[m].name} <em class="lv">M${masteryOf(st.mastery[m] ?? 0).level}</em></b><span class="tags">${tagText(m)}${MOVES[m].ultimate ? ` · <em class="ult-note">ultime : prêt tous les ${ULT_GAP} autres coups</em>` : ''}</span></button></li>`,
+      );
       const wrap = i === st.chain.length - 1;
       out.push(
-        `<li class="link${syn ? ' syn' : ''}" aria-hidden="${!syn}">${wrap ? '↺' : '↓'} ${syn ? `${syn.name} ×${syn.mult}${syn.crit ? ' + critique' : ''}` : wrap ? 'retour au début' : ''}</li>`,
+        `<li class="link${syn ? ' syn' : ''}" aria-hidden="${!syn}" data-pair="${i + 1}▸${wrap ? 1 : i + 2}">${larr(wrap)} ${syn ? `${syn.name} ×${syn.mult}${syn.crit ? ' + critique' : ''}` : wrap ? 'retour au début' : ''}</li>`,
       );
     }
     if (st.slots < MAX_SLOTS) {
@@ -179,13 +189,27 @@ export class ComboEditor {
     out.push(
       `<p class="variety">Variété : <b>+${bonus} %</b> de dégâts <small>(+${Math.round(VARIETY_BONUS * 100)} % par coup dès le 4e, +${Math.round(VARIETY_LONG * 100)} % dès le 7e)</small></p>`,
     );
-    const hint = this.note || (this.selected === null ? 'Touche un emplacement, puis un coup. Ou glisse un coup sur un emplacement.' : `Emplacement ${this.selected + 1} : choisis un coup.`);
+    const drag = estTel() ? 'maintiens un coup et glisse-le' : 'glisse un coup';
+    const hint = this.note || (this.selected === null ? `Touche un emplacement, puis un coup. Ou ${drag} sur un emplacement.` : `Emplacement ${this.selected + 1} : choisis un coup.`);
     out.push(
       `<div class="reco"><button type="button" class="ibtn" data-reco data-key="reco" title="Compose la meilleure chaîne avec les coups connus">★ Combo recommandé</button>` +
         (this.undo?.to === st.chain.join() ? '<button type="button" class="ibtn" data-reco-undo data-key="reco-undo">↶ Annuler</button>' : '') +
-        `</div><p class="cp-hint" role="status">${hint}</p>`,
+        `</div><p class="cp-hint" role="status">${hint}${this.slotInfo(st)}</p>`,
     );
     return out.join('');
+  }
+
+  /** Téléphone : la grille est serrée, le détail de l'emplacement choisi se lit dessous. */
+  private slotInfo(st: ComboState): string {
+    const i = this.selected;
+    const m = i === null ? undefined : st.chain[i];
+    if (i === null || !m) return '';
+    const next = st.chain[(i + 1) % st.chain.length];
+    const syn = next === m ? null : synergyFor(m, next);
+    return (
+      `<span class="tel-info">${tagText(m)}${MOVES[m].ultimate ? ` · ultime, prêt tous les ${ULT_GAP} autres coups` : ''}` +
+      `${syn ? ` · <b>vers ${((i + 1) % st.chain.length) + 1} : ${syn.name} ×${syn.mult}</b>` : ''}</span>`
+    );
   }
 
   private renderRules(st: ComboState): string {
@@ -218,7 +242,8 @@ export class ComboEditor {
     const chip = (t: MoveTag | null, label: string) =>
       `<button type="button" class="fchip${this.filter === t ? ' active' : ''}" data-filter="${t ?? ''}" data-key="f-${t ?? 'all'}" aria-pressed="${this.filter === t}">${label}</button>`;
     const out = [`<p class="cp-title">Coups connus <small>${st.moves.length} / ${ALL_MOVES.length}</small></p>`];
-    out.push(`<div class="filters">${chip(null, 'Tous')}${tags.map((t) => chip(t, t)).join('')}</div><div class="moves">`);
+    const jump = st.ruleSlots > 0 ? '<button type="button" class="fchip torules" data-torules data-key="torules">Règles ↓</button>' : '';
+    out.push(`<div class="filters">${jump}${chip(null, 'Tous')}${tags.map((t) => chip(t, tagName(t))).join('')}</div><div class="moves">`);
     // Coup précédent l'emplacement choisi : on signale les coups qui s'y enchaînent bien.
     const i = this.selected;
     const prev = i === null || !st.chain.length ? null : st.chain[(Math.min(i, st.chain.length) - 1 + st.chain.length) % st.chain.length];
@@ -233,7 +258,7 @@ export class ComboEditor {
       out.push(
         `<div class="mcard${at >= 0 ? ' used' : ''}">` +
           `<button type="button" class="move-card" data-move="${m}" data-drag="move" data-key="move-${m}" title="${mv.desc}">` +
-          `<span class="grip" aria-hidden="true">⠿</span><b>${mv.name}${at >= 0 ? ` <em class="inchain">en place ${at + 1}</em>` : ''}</b>` +
+          `<span class="grip" aria-hidden="true">⠿</span><b>${moveIcon(m)}${mv.name}${at >= 0 ? ` <em class="inchain">en place ${at + 1}</em>` : ''}</b>` +
           `<span class="tags">${tagText(m)}</span>${syn ? `<span class="msyn">✦ ${syn.name} ×${syn.mult}</span>` : ''}<span class="mdesc">« ${mv.desc} »</span></button>` +
           `<div class="mast"><span>Maîtrise <b>${lv}</b></span><span class="xpbar"><i data-xp="${m}"></i></span>` +
           (lv < MAX_LEVEL
@@ -254,7 +279,7 @@ export class ComboEditor {
         `<div class="gauge" style="--gc:${ING_COLOR[t]}"><span>${ING_NAME[t]}</span><b data-have="${t}">0</b><span class="gbar"><i data-gauge="${t}" data-max="${max}"></i></span></div>`,
       );
     }
-    out.push('</div><p class="cp-hint">Chaque ennemi lâche son type d’ingrédient. Les épices, seuls les caïds.</p>');
+    out.push('</div><p class="cp-hint">Chaque ennemi lâche son type d’ingrédient. Les épices viennent des caïds, parfois des costauds.</p>');
 
     out.push('<p class="cp-title">Recettes <small>fiches obtenues</small></p>');
     if (todo.length) {
@@ -266,7 +291,7 @@ export class ComboEditor {
           .join('');
         const mv = MOVES[r.move];
         out.push(
-          `<div class="recipe"><b>${mv.name}</b><span class="needs">${needs}</span><span class="rdesc">${tagText(r.move)} — « ${mv.desc} »</span>` +
+          `<div class="recipe"><b>${moveIcon(r.move)}${mv.name}</b><span class="needs">${needs}</span><span class="rdesc">${tagText(r.move)} — « ${mv.desc} »</span>` +
             `<button type="button" class="cook${ok ? ' can' : ''}" data-cook="${r.move}" data-key="cook-${r.move}" aria-disabled="${!ok}">Cuisiner</button></div>`,
         );
       }
@@ -275,16 +300,42 @@ export class ComboEditor {
       out.push('<p class="cp-hint">Aucune fiche en attente. Les caïds en donnent.</p>');
     }
 
+    out.push(this.renderLessons(st));
+
     const unknown = ALL_MOVES.filter((m) => RECIPE_BY_MOVE[m] && !st.sheets.includes(m) && !st.moves.includes(m));
-    // L'école du sabre à part : ses fiches se gagnent à l'izakaya.
-    for (const school of [false, true]) {
-      const list = unknown.filter((m) => MOVES[m].tags.includes('sabre') === school);
+    // Les écoles à part : leurs fiches se gagnent à l'izakaya et à la Cambuse.
+    const schoolOf = (m: AttackMove) => (MOVES[m].tags.includes('sabre') ? 1 : MOVES[m].tags.includes('lele') ? 2 : 0);
+    for (const [school, title, where] of [[0, 'À découvrir', ''], [1, 'École du sabre', ' à l’izakaya'], [2, 'École du lélé', ' à la Cambuse']] as const) {
+      const list = unknown.filter((m) => schoolOf(m) === school);
       if (!list.length) continue;
-      out.push(`<p class="cp-title">${school ? 'École du sabre' : 'À découvrir'} <small>${list.length} fiches${school ? ' à l’izakaya' : ''}</small></p><div class="unknown">`);
+      out.push(`<p class="cp-title">${title} <small>${list.length} fiches${where}</small></p><div class="unknown">`);
       for (const m of list) out.push(`<div class="ghost-card"><b>???</b><span>${sheetHint(m)}</span></div>`);
       out.push('</div>');
     }
     return out.join('');
+  }
+
+  /** Téléphone : toutes les leçons au même endroit, les possibles d'abord. */
+  private renderLessons(st: ComboState): string {
+    const rows = st.moves
+      .map((m) => {
+        const lv = masteryOf(st.mastery[m] ?? 0).level;
+        const cost = lessonCost(m, lv);
+        return { m, lv, cost, ok: lv < MAX_LEVEL && canAfford(st.ingredients, cost) };
+      })
+      .sort((a, b) => Number(b.ok) - Number(a.ok))
+      .map(({ m, lv, cost, ok }) => {
+        const k = PERK_LEVELS.findIndex((p) => p > lv);
+        return (
+          `<div class="lrow"><span class="lname"><b>${moveIcon(m)}${MOVES[m].name}</b> Maîtrise ${lv}<span class="xpbar"><i data-xp="${m}"></i></span>` +
+          `${k >= 0 ? `<span class="perk">Niv. ${PERK_LEVELS[k]} : ${perkLabels(m)[k]}</span>` : ''}</span>` +
+          (lv < MAX_LEVEL
+            ? `<button type="button" class="lesson${ok ? ' can' : ''}" data-lesson="${m}" data-key="klesson-${m}" aria-disabled="${!ok}">Leçon<small>${needText(cost)}</small></button>`
+            : '<span class="maxed">Maître</span>') +
+          '</div>'
+        );
+      });
+    return `<div class="tel-lessons"><p class="cp-title">Leçons</p>${rows.join('')}</div>`;
   }
 
   // --- Clic / tap ------------------------------------------------------------
@@ -309,6 +360,13 @@ export class ComboEditor {
     if (d.view) {
       this.view = d.view as View;
       this.root.scrollTop = 0;
+    } else if (d.torules !== undefined) {
+      const rules = this.root.querySelector<HTMLElement>('.rules-sec');
+      const head = this.root.querySelector<HTMLElement>('.views')?.offsetHeight ?? 0;
+      let box: HTMLElement | null = this.root;
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      if (rules && box) box.scrollTop += rules.getBoundingClientRect().top - box.getBoundingClientRect().top - head;
+      return;
     } else if (d.filter !== undefined) {
       this.filter = (d.filter || null) as MoveTag | null;
     } else if (d.slot !== undefined) {
@@ -376,34 +434,53 @@ export class ComboEditor {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-drag]');
     if (!t) return;
     // Au doigt, on ne glisse que depuis la poignée : le reste de la carte fait défiler la liste.
-    if (e.pointerType === 'touch' && !(e.target as HTMLElement).closest('.grip')) return;
+    // Sur téléphone il n'y a pas de poignée : on maintient, ou on tire de côté (drag-tel.ts).
+    const hold = e.pointerType === 'touch' && estTel();
+    if (e.pointerType === 'touch' && !hold && !(e.target as HTMLElement).closest('.grip')) return;
     const src: DragSrc = t.dataset.drag === 'move' ? { kind: 'move', move: t.dataset.move as AttackMove } : { kind: 'slot', i: Number(t.dataset.slot) };
     this.drag = { src, ghost: null, x0: e.clientX, y0: e.clientY, id: e.pointerId };
+    if (hold) {
+      this.tel.press(
+        e,
+        () => this.drag && this.lift(this.drag, e.clientX, e.clientY),
+        () => (this.drag = null),
+      );
+    }
+  }
+
+  private lift(d: NonNullable<ComboEditor['drag']>, x: number, y: number): void {
+    d.ghost = document.createElement('div');
+    d.ghost.className = 'drag-ghost';
+    d.ghost.textContent = d.src.kind === 'move' ? MOVES[d.src.move].name : MOVES[this.hooks.get().chain[d.src.i]].name;
+    d.ghost.style.transform = `translate(${x}px, ${y}px)`;
+    document.body.appendChild(d.ghost);
   }
 
   private onMove(e: PointerEvent): void {
     const d = this.drag;
     if (!d || e.pointerId !== d.id) return;
+    if (this.tel.waiting) return;
     if (!d.ghost) {
       if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
-      d.ghost = document.createElement('div');
-      d.ghost.className = 'drag-ghost';
-      d.ghost.textContent = d.src.kind === 'move' ? MOVES[d.src.move].name : MOVES[this.hooks.get().chain[d.src.i]].name;
-      document.body.appendChild(d.ghost);
+      this.lift(d, e.clientX, e.clientY);
     }
+    if (!d.ghost) return;
     e.preventDefault();
     d.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     // Défilement automatique près des bords : la chaîne et les coups ne tiennent pas
     // toujours ensemble à l'écran.
-    const r = this.root.getBoundingClientRect();
-    if (e.clientY < r.top + 40) this.root.scrollTop -= 14;
-    else if (e.clientY > r.bottom - 40) this.root.scrollTop += 14;
+    if (!this.tel.follow(e)) {
+      const r = this.root.getBoundingClientRect();
+      if (e.clientY < r.top + 40) this.root.scrollTop -= 14;
+      else if (e.clientY > r.bottom - 40) this.root.scrollTop += 14;
+    }
     for (const s of this.root.querySelectorAll('.slot.over')) s.classList.remove('over');
     this.slotAt(e.clientX, e.clientY)?.classList.add('over');
   }
 
   private onUp(e: PointerEvent): void {
     this.pressing = false;
+    this.tel.stop();
     const d = this.drag;
     if (!d || e.pointerId !== d.id) return;
     if (d.ghost) {

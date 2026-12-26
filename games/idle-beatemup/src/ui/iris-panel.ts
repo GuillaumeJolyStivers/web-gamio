@@ -7,12 +7,14 @@ import { canAfford } from '../game/collection';
 import { fmt } from '../game/economy';
 import { ING_COLOR, ING_NAME, ING_TYPES, type IngType } from '../game/ingredients';
 import { IRIS_CONDITIONS, decodeIrisAct, defaultIrisRule, encodeIrisAct, type IrisCondId } from '../game/iris';
-import { IRIS_SLOT_COSTS, sauceTodo } from '../game/iris-shop';
+import { IRIS_SLOT_COSTS, chooseForme, cookForme, formeTodo, sauceTodo } from '../game/iris-shop';
+import { FORMES } from '../game/formes';
 import { MAX_LEVEL } from '../game/mastery';
 import { TARGET_ROLES } from '../game/rules';
 import { MAX_CHAIN, SAUCES, SAUCE_IDS, SAUCE_SHEETS, sauceLessonCost, sauceLevel, type SauceId } from '../game/sauces';
 import { SauceChainEditor } from './iris-chain';
-import { sauceIcon } from './iris-icons';
+import { formeIcon, sauceIcon } from './iris-icons';
+import { recetteText } from './iris-formes';
 import { gearNote } from './wardrobe-iris';
 
 export interface IrisPanelHooks {
@@ -52,12 +54,40 @@ export class IrisPanel {
     this.editor = new SauceChainEditor(this.editorBox, {
       get: () => {
         const i = hooks.save().heroes.iris;
-        return { chain: i.chain, slots: i.slots, known: i.sauces, mastery: i.mastery, talents: i.talents };
+        const price = i.slots < MAX_CHAIN ? IRIS_SLOT_COSTS[i.slots - 3] : undefined;
+        const next = price === undefined ? null : { n: i.slots + 1, price, can: hooks.save().coins >= price };
+        return {
+          chain: i.chain, slots: i.slots, known: i.sauces, mastery: i.mastery, talents: i.talents, next,
+          form: i.form, forms2: i.forms2, sheets2: i.sheets2, ingredients: hooks.save().ingredients,
+        };
       },
       setChain: (c) => hooks.setChain(c),
+      choose: (id, forme) => {
+        if (chooseForme(hooks.save(), id, forme)) this.changed();
+      },
+      cookForme: (id) => this.cookSecond(id),
+      setForms: (formes) => {
+        for (const [id, n] of Object.entries(formes)) chooseForme(hooks.save(), id as SauceId, n);
+      },
+      buy: () => {
+        hooks.buySlot();
+        this.refresh();
+      },
     });
     root.addEventListener('click', (e) => this.onClick(e));
     root.addEventListener('change', (e) => this.onChange(e));
+  }
+
+  /** Forme choisie ou cuisinée : la chaîne, inchangée, repasse par le jeu qui sauvegarde. */
+  private changed(): void {
+    this.hooks.setChain([...this.hooks.save().heroes.iris.chain]);
+  }
+
+  /** Cuisine la seconde forme et la choisit. */
+  private cookSecond(id: SauceId): void {
+    if (!cookForme(this.hooks.save(), id)) return;
+    chooseForme(this.hooks.save(), id, 2);
+    this.changed();
   }
 
   /** Reconstruit seulement ce qui a changé : appelé souvent pendant le combat. */
@@ -67,18 +97,19 @@ export class IrisPanel {
     const s = this.hooks.save();
     const iris = s.heroes.iris;
     const todo = sauceTodo(s);
-    const ready = todo.filter((id) => canAfford(s.ingredients, SAUCES[id].recipe)).length;
+    const todo2 = formeTodo(s);
+    const ready = todo.filter((id) => canAfford(s.ingredients, SAUCES[id].recipe)).length + todo2.filter((id) => canAfford(s.ingredients, FORMES[id].recette)).length;
     const unread = this.hooks.unread();
     const focus = (document.activeElement as HTMLElement | null)?.dataset?.key;
     const tab = (v: View, label: string) => `<button type="button" class="vtab${this.view === v ? ' active' : ''}" data-view="${v}" data-key="ir-view-${v}" aria-pressed="${this.view === v}">${label}</button>`;
     let changed = this.put(0, this.views,
       tab('chain', 'Chaîne') +
-      tab('kitchen', `Cuisine${ready ? ` <span class="vcount">${ready}</span>` : todo.length ? ` (${todo.length})` : ''}`) +
+      tab('kitchen', `Cuisine${ready ? ` <span class="vcount">${ready}</span>` : todo.length + todo2.length ? ` (${todo.length + todo2.length})` : ''}`) +
       `<button type="button" class="vtab ir-codexbtn" data-codex data-key="ir-codex">Carnet${unread ? ` <span class="vcount">${unread}</span>` : ''}</button>`);
     this.chainBox.hidden = this.view !== 'chain';
     this.kitchen.hidden = this.view !== 'kitchen';
 
-    const chainSig = JSON.stringify([iris.chain, iris.slots, iris.sauces, iris.sauces.map((id) => sauceLevel(iris.mastery, id)), iris.talents]);
+    const chainSig = JSON.stringify([iris.chain, iris.slots, iris.sauces, iris.sauces.map((id) => sauceLevel(iris.mastery, id)), iris.talents, s.coins >= (IRIS_SLOT_COSTS[iris.slots - 3] ?? Infinity), iris.form, iris.forms2, iris.sheets2, formeTodo(s).map((id) => canAfford(s.ingredients, FORMES[id].recette))]);
     if (chainSig !== this.sigs[1]) {
       this.sigs[1] = chainSig;
       this.editor.refresh();
@@ -115,7 +146,8 @@ export class IrisPanel {
         const cur = r ? encodeIrisAct(r.act) : '';
         const opt = (v: string, label: string) => `<option value="${v}"${cur === v ? ' selected' : ''}>${label}</option>`;
         const acts =
-          iris.sauces.map((id) => opt(`sauce:${id}`, `tirer ${SAUCES[id].name}`)).join('') +
+          // Une règle tire la sauce sous la forme choisie plus haut.
+          iris.sauces.map((id) => opt(`sauce:${id}`, `tirer ${SAUCES[id].name}${iris.form[id] === 2 ? ` · ${FORMES[id].name}` : ''}`)).join('') +
           TARGET_ROLES.map((t) => opt(`target:${t.role}`, `viser ${t.label}`)).join('') +
           opt('gaspard', 'suivre la cible de Gaspard');
         out.push(
@@ -147,10 +179,22 @@ export class IrisPanel {
         out.push(row(id, `${SAUCES[id].effect}<br>${list}`, `<button type="button" class="cook${ok ? ' can' : ''}" data-cook="${id}" data-key="ir-cook-${id}" aria-disabled="${!ok}">Préparer</button>`));
       }
     }
+    const todo2 = formeTodo(s);
+    if (todo2.length) {
+      out.push('<p class="cp-title">Secondes formes à cuisiner</p>');
+      for (const id of todo2) {
+        const f = FORMES[id];
+        const ok = canAfford(s.ingredients, f.recette);
+        out.push(
+          `<div class="ir-recipe" style="--sc:${SAUCES[id].color}">${formeIcon(id)}<span><b>${f.name}</b><small>${f.effet}<br><span class="ir-needs">${recetteText(f.recette, s.ingredients)}</span></small></span>` +
+            `<button type="button" class="cook${ok ? ' can' : ''}" data-cookforme="${id}" data-key="ir-kforme-${id}" aria-disabled="${!ok}">Cuisiner</button></div>`,
+        );
+      }
+    }
     const missing = SAUCE_IDS.filter((id) => !iris.sauces.includes(id) && !todo.includes(id));
     if (missing.length) {
       out.push('<p class="cp-title">Fiches à gagner</p><ul class="ir-hints">');
-      for (const id of missing) out.push(`<li>${SAUCES[id].name} : vaincre ${SAUCE_SHEETS.find((x) => x[1] === id)?.[2] ?? '?'} à l’izakaya</li>`);
+      for (const id of missing) out.push(`<li>${SAUCES[id].name} : vaincre ${SAUCE_SHEETS.find((x) => x[1] === id)?.[2] ?? '?'} ${SAUCES[id].geste ? 'à la Cambuse' : 'à l’izakaya'}</li>`);
       out.push('</ul>');
     }
     out.push('<p class="cp-title">Leçons</p>');
@@ -175,6 +219,7 @@ export class IrisPanel {
     else if (d.codex !== undefined) this.hooks.openCodex();
     else if (d.buy !== undefined) this.hooks.buySlot();
     else if (d.cook) this.hooks.cook(d.cook as SauceId);
+    else if (d.cookforme) this.cookSecond(d.cookforme as SauceId);
     else if (d.lesson) this.hooks.lesson(d.lesson as SauceId);
     else return;
     this.refresh();

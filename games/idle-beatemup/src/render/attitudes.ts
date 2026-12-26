@@ -10,7 +10,8 @@ import type { MoveK } from './moveAnims';
 export type AttitudeAction =
   | 'victoireEpaule' | 'victoirePoing' | 'victoireSalut' | 'victoireToupie' | 'victoireChef'
   | 'provocPointe' | 'provocViens' | 'provocNuque'
-  | 'reposAffutage' | 'reposBaillement';
+  | 'reposAffutage' | 'reposBaillement'
+  | 'victoireMat' | 'provocLele' | 'reposCoco';
 
 export interface Attitude {
   dur: number;
@@ -115,6 +116,43 @@ export const ATTITUDE_ACTIONS: Record<AttitudeAction, Attitude> = {
       { t: 0.5, ease: 'io', p: { gz: -0.48, side: -0.16, headY: 0.6, headP: -0.2, shrug: 0.8, lSh: -0.3, lElb: 0.9 } },
       { t: 0.62, ease: 'in', p: { gz: -0.48, side: -0.2, headY: 0.75, headP: -0.26, shrug: 1.1, lSh: -0.32, lElb: 0.95 } },
       { t: 0.82, ease: 'out', p: { hipsY: 0.86, lean: 0.14, headP: 0.2, headY: 0, gy: 0.46, gx: 0.36, gRz: -0.6, two: 1, hipL: 0.45, kneeL: -0.6, hipR: -0.35, kneeR: -0.4 } },
+      { t: 1, ease: 'io', p: {} },
+    ],
+  },
+  // --- La Cambuse -------------------------------------------------------------
+  // Le lélé planté comme un mât (attitude-props.ts), la main en visière vers l'horizon.
+  victoireMat: {
+    dur: 2.2, from: 'rest', hold: true,
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.16, ease: 'io', p: { gx: 0.4, gy: 0.5, gz: -0.42, gRz: 0, gRx: 0, hipsY: 0.94, lean: 0.06 } },
+      { t: 0.3, ease: 'in', p: { gx: 0.42, gy: 0.3, gz: -0.46, gRz: 0, gRx: 0, hipsY: 0.86, lean: 0.18, hipL: 0.3, kneeL: -0.4, hipR: -0.25, kneeR: -0.3 } },
+      { t: 0.52, ease: 'out', p: { gx: 0.4, gy: 0.34, gz: -0.48, gRz: 0, gRx: -0.05, hipsY: 1.0, lean: -0.08, twist: -0.2, lIK: 1, lx: 0.3, ly: 1.12, lz: 0.16, headP: -0.12, headY: 0.35, hipL: 0.22, hipR: -0.2 } },
+      { t: 0.75, ease: 'io', p: { gx: 0.4, gy: 0.34, gz: -0.48, gRz: 0, gRx: -0.05, hipsY: 0.99, lean: 0.04, twist: -0.35, lIK: 1, lx: 0.32, ly: 1.11, lz: 0.14, headP: -0.08, headY: 0.7, hipL: 0.22, hipR: -0.2 } },
+      { t: 1, ease: 'io', p: { gx: 0.4, gy: 0.34, gz: -0.48, gRz: 0, gRx: -0.05, hipsY: 0.99, lean: 0.02, twist: -0.1, lIK: 1, lx: 0.31, ly: 1.12, lz: 0.15, headP: -0.1, headY: 0.1, hipL: 0.2, hipR: -0.2 } },
+    ],
+  },
+  // Deux mains sur le manche, il fait tourner, puis montre l'assiette.
+  provocLele: {
+    dur: 2.1, from: 'rest',
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.14, ease: 'io', p: { gx: 0.44, gy: 0.36, gz: -0.06, gRz: 0, gRx: 0, two: 1, hipsY: 0.9, lean: 0.1, headP: 0.14, hipL: 0.3, kneeL: -0.4, hipR: -0.3, kneeR: -0.3 } },
+      { t: 0.55, ease: 'io', p: { gx: 0.46, gy: 0.4, gz: -0.06, gRz: -0.12, gRx: 0, two: 1, hipsY: 0.92, lean: 0.06, headP: 0.1, twist: 0.16 } },
+      { t: 0.7, ease: 'out', p: { gx: 0.2, gy: 0.6, gz: -0.38, gRz: 0.6, two: 0, lIK: 1, lx: 0.66, ly: 0.52, lz: 0.16, lean: 0.16, headP: 0.0, twist: -0.3, headY: 0.2 } },
+      { t: 0.86, ease: 'io', p: { gx: 0.2, gy: 0.6, gz: -0.38, gRz: 0.6, two: 0, lIK: 1, lx: 0.68, ly: 0.56, lz: 0.16, lean: 0.14, headP: -0.08, twist: -0.3, headY: 0.3 } },
+      { t: 1, ease: 'io', p: {} },
+    ],
+  },
+  // Il boit à la paille, sans quitter l'air las.
+  reposCoco: {
+    dur: 2.8, from: 'rest',
+    keys: [
+      { t: 0, p: {} },
+      { t: 0.2, ease: 'io', p: { lIK: 1, lx: 0.34, ly: 0.66, lz: 0.2, headP: 0.14 } },
+      { t: 0.36, ease: 'io', p: { lIK: 1, lx: 0.27, ly: 0.82, lz: 0.08, headP: 0.2, lean: 0.06 } },
+      { t: 0.72, ease: 'io', p: { lIK: 1, lx: 0.27, ly: 0.83, lz: 0.08, headP: 0.12, lean: 0.02, shrug: 0.3 } },
+      { t: 0.86, ease: 'io', p: { lIK: 1, lx: 0.34, ly: 0.62, lz: 0.22, headP: -0.16, lean: -0.06 } },
       { t: 1, ease: 'io', p: {} },
     ],
   },

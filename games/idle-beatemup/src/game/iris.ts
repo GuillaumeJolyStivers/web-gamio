@@ -23,13 +23,19 @@ import type { Role } from '../content/types';
 import { varietyMul } from './moves';
 import { DMG_PER_LEVEL } from './mastery';
 import type { HeroStats } from './combat';
+import { BONUS_SHARE, armorReduction, sumStats, totals, type Item } from './gear';
+import { irisBoost, type IrisLevels } from './economy';
 import { RULE_COOLDOWN } from './rules';
+import { FORMES, RF, type FormeDef, type Formes } from './formes';
 import {
-  DEFAULT_SAUCE_CHAIN, MAX_CHAIN, SAUCES, SAUCE_IDS, reactionFor, sauceLevel, tunedSauce, uniqueSauceChain,
+  DEFAULT_SAUCE_CHAIN, MAX_CHAIN, SAUCES, SAUCE_IDS, reactionFor, sauceLevel, sensitivity, tunedSauce, uniqueSauceChain,
   type ReactionId, type SauceId, type SauceMasteryXp,
 } from './sauces';
-import { R, SauceEngine, type GaspardHit, type ReactionHost, type ReactionTarget, type SauceEvent } from './reactions';
+import { R, SauceEngine, type GaspardHit, type ReactionHost, type Dose, type ReactionTarget, type SauceEvent } from './reactions';
 import { IT, type IrisTalentId } from './talents-iris';
+import { activeTalents, ranksOf } from './talents';
+import { TalentRuntime } from './talent-effects';
+import { withTalentStats } from './talent-stats';
 
 export const IRIS = {
   /** Attaque d'Iris, en part de celle de Gaspard (calée pour un duo à 1,5 fois). */
@@ -51,9 +57,55 @@ export const IRIS = {
   inkMiss: 0.3,
 };
 
-/** Statistiques d'Iris tirées de celles de Gaspard (améliorations et Carte du chef communes). */
-export function irisStats(g: HeroStats): HeroStats {
-  return { ...g, atk: g.atk * IRIS.atkMul, maxHp: Math.round(g.maxHp * IRIS.hpMul) };
+/** Ce qu'Iris ajoute de son côté : ses améliorations et ce qu'elle porte. */
+export interface IrisKit {
+  levels: IrisLevels;
+  worn: readonly Item[];
+  /** Stage atteint dans le service en cours (bride des objets, armure). */
+  cap: number;
+}
+
+export interface IrisStats extends HeroStats {
+  /** Dégâts des réactions et durée des sauces en plus (0,2 = +20 %). */
+  reaction: number;
+  duree: number;
+  /** Dégâts en plus quand la sauce vise le point faible de l'ennemi. */
+  precis: number;
+  /** Chance qu'un jet entame une carapace. */
+  carapace: number;
+  /** Secondes à terre. */
+  downS: number;
+}
+
+/**
+ * Statistiques d'Iris : une base commune tirée de celles de Gaspard (ses améliorations, son
+ * équipement, la Carte du chef), puis son équipement à elle (valeurs fixes, puis bonus), puis
+ * ses améliorations. Sans rien à elle, c'est exactement sa part de Gaspard.
+ */
+export function irisStats(g: HeroStats, kit?: IrisKit): IrisStats {
+  const atk = g.atk * IRIS.atkMul;
+  const hp = g.maxHp * IRIS.hpMul;
+  if (!kit) return { ...g, atk, maxHp: Math.round(hp), reaction: 0, duree: 0, precis: 0, carapace: 0, downS: IRIS.downS };
+  const t = totals([...kit.worn]);
+  const f = sumStats(kit.worn, kit.cap);
+  const up = irisBoost(kit.levels, IRIS.downS);
+  const s = BONUS_SHARE;
+  return {
+    ...g,
+    atk: (atk + f.atk) * (1 + s * t.atk) * up.atk,
+    maxHp: Math.round((hp + f.hp) * (1 + s * t.hp) * up.hp),
+    rate: (g.rate + f.rate) * (1 + t.rate) * up.rate,
+    crit: Math.min(0.75, g.crit + f.crit + t.crit + up.crit),
+    critMul: g.critMul + t.critMul + up.critMul,
+    regen: g.regen + f.regen + up.regen,
+    regenPct: (g.regenPct ?? 0) + t.regen,
+    reduc: Math.min(0.5, (g.reduc ?? 0) + t.reduc + armorReduction(f.armor, kit.cap)),
+    reaction: t.reaction + up.reaction,
+    duree: t.duree + up.duree,
+    precis: t.precis,
+    carapace: t.carapace,
+    downS: up.down,
+  };
 }
 
 export interface IrisHost extends ReactionHost {
@@ -162,17 +214,30 @@ export interface IrisShot {
   miss: boolean;
   /** Imposé par une règle. */
   rule: boolean;
+  /** Seconde forme : cibles (la principale d'abord) et nombre d'impacts (game/formes.ts). */
+  forme?: 2;
+  cibles?: number[];
+  coups?: number;
+  /** La Fontaine a changé de cible en cours de tir. */
+  devie?: boolean;
 }
 
 export class IrisBrain {
   readonly engine: SauceEngine;
-  stats: HeroStats = irisStats({ maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 1 });
+  stats: IrisStats = irisStats({ maxHp: 120, atk: 10, rate: 1, crit: 0.08, critMul: 2, regen: 1 });
   hp = this.stats.maxHp;
   /** Secondes avant la relève (0 : debout). */
   down = 0;
   chain: SauceId[] = [...DEFAULT_SAUCE_CHAIN];
   rules: IrisRule[] = [];
-  talents: ReadonlySet<IrisTalentId> = new Set();
+  talents: ReadonlyMap<IrisTalentId, number> = new Map();
+  /** Effets des talents décrits en données (game/talent-effects.ts). */
+  readonly tk = new TalentRuntime();
+  /** Statistiques avant les talents : `stats` les comprend. */
+  private base: IrisStats | null = null;
+  /** Dernier jet arrivé (cible des effets de talents). */
+  last: { sauce: SauceId; targetId: number; forme?: 2 } | null = null;
+  quick = false;
   levelOf: (s: SauceId) => number = () => 1;
   /** Un tir a touché : expérience de maîtrise. */
   onHit: (s: SauceId) => void = () => {};
@@ -188,7 +253,6 @@ export class IrisBrain {
   private at = 0;
   private hand: 'g' | 'd' = 'd';
   private focus: number | null = null;
-  private quick = false;
   private ink = 0;
   private inkImmune = 0;
   private links = 0;
@@ -203,6 +267,8 @@ export class IrisBrain {
       damage: (id, n, src) => host.damage(id, n, src),
       breakShell: (id, n) => host.breakShell(id, n),
       stun: (id, s) => host.stun(id, s),
+      sauceDur: (id) => host.sauceDur?.(id) ?? 1,
+      critVuln: (id) => host.critVuln?.(id) ?? 1,
       emit: (ev) => {
         this.onEvent(ev);
         host.emit(ev);
@@ -210,7 +276,10 @@ export class IrisBrain {
     });
   }
 
-  setStats(st: HeroStats): void {
+  setStats(st: IrisStats): void {
+    this.base = st;
+    st = withTalentStats(st, this.tk);
+    this.engine.reactionMul = 1 + st.reaction;
     const gained = st.maxHp - this.stats.maxHp;
     this.stats = st;
     if (gained > 0 && this.down <= 0) this.hp += gained;
@@ -221,13 +290,23 @@ export class IrisBrain {
     this.chain = uniqueSauceChain(chain, known, slots);
   }
 
+  /** Les sauces jouées sous leur seconde forme. */
+  forms: Formes = {};
+
   setRules(rules: readonly IrisRule[]): void {
     this.rules = rules.map((r) => ({ ...r }));
     this.ruleCd = rules.map(() => 0);
   }
 
   setTalents(ids: readonly IrisTalentId[]): void {
-    this.talents = this.engine.talents = new Set(ids);
+    this.talents = ranksOf(ids);
+    this.engine.talents = this.talents;
+    this.tk.set(activeTalents(ids));
+    this.engine.tk = this.tk;
+    if (!this.base) return;
+    const ratio = this.hp / this.stats.maxHp;
+    this.setStats(this.base);
+    this.hp = ratio * this.stats.maxHp;
   }
 
   reset(): void {
@@ -238,6 +317,8 @@ export class IrisBrain {
     this.at = 0;
     this.focus = null;
     this.quick = false;
+    this.last = null;
+    this.tk.clear();
     this.haste = 1;
     this.hold = 0;
   }
@@ -257,10 +338,11 @@ export class IrisBrain {
   /** Renvoie vrai si ce coup la met à terre. */
   hurt(dmg: number): boolean {
     if (this.down > 0) return false;
-    this.hp -= Math.max(1, Math.round(dmg * (1 - (this.stats.reduc ?? 0))));
+    this.hp -= Math.max(1, Math.round(dmg * (1 - (this.stats.reduc ?? 0)) * this.tk.buffTaken));
+    if (this.hp > 0) this.tk.fire('hurt');
     if (this.hp > 0) return false;
     this.hp = 0;
-    this.down = IRIS.downS;
+    this.down = this.stats.downS;
     this.ink = this.links = 0;
     return true;
   }
@@ -287,15 +369,20 @@ export class IrisBrain {
     this.ink = this.links = 0;
   }
 
-  /** Portée de la sauce depuis sa place, `sauce` au choix. */
-  inRange(x: IrisContext, sauce: SauceId): ReactionTarget[] {
+  /** Portée du tir de cette sauce, sous la forme choisie. */
+  reach(sauce: SauceId): number {
+    return this.forms[sauce] === 2 ? FORMES[sauce].range : SAUCES[sauce].range;
+  }
+
+  /** Portée de la sauce depuis sa place, `sauce` au choix (`r` : une autre portée). */
+  inRange(x: IrisContext, sauce: SauceId, r = SAUCES[sauce].range): ReactionTarget[] {
     const ix = x.heroX + IRIS.offsetX;
-    const r = SAUCES[sauce].range;
     return this.host.targets().filter((t) => t.hp > 0 && !t.hidden && t.x - t.radius - ix < r && t.x - x.heroX > -1.5);
   }
 
   private onEvent(ev: SauceEvent): void {
     if (ev.type !== 'reaction') return;
+    this.tk.fire('react');
     if (this.talents.has('retourFlamme') && (ev.reaction === 'huilePimentee' || ev.reaction === 'caramelisation')) this.quick = true;
     if (this.talents.has('tandem')) {
       this.abilities?.hasten(IT.tandem);
@@ -310,6 +397,7 @@ export class IrisBrain {
       this.goutezCd = IT.goutezCd;
       this.host.healGaspard(this.ctx.gaspardRegen * IT.goutezS);
     }
+    if (sauced) this.tk.fire('gsauce');
     return this.engine.gaspardHit(id, hit);
   }
 
@@ -342,6 +430,10 @@ export class IrisBrain {
   /** Avance le temps (effets compris) ; renvoie les tirs à jouer. */
   update(dt: number, ctx: IrisContext): IrisShot[] {
     this.ctx = ctx;
+    this.engine.env.hurtHero = ctx.gaspardHpRatio < 0.5;
+    this.tk.update(dt);
+    if (this.tk.stat('cd')) this.abilities?.hasten(dt * this.tk.stat('cd'));
+    if (ctx.gaspardHpRatio < 0.35 && this.down <= 0) this.tk.fire('lowhp');
     this.engine.update(dt);
     this.goutezCd = Math.max(0, this.goutezCd - dt);
     this.filetCd = Math.max(0, this.filetCd - dt);
@@ -396,7 +488,7 @@ export class IrisBrain {
     if (!rule && !(sauce === 'piquante' && this.talents.has('braise'))) {
       for (let k = 0; k < n; k++) {
         const s = this.chain[(this.at + k) % n];
-        const list = this.inRange(ctx, s);
+        const list = this.inRange(ctx, s, this.reach(s));
         if (!list.length || list.some((t) => !this.engine.posed(t.id).includes(s))) {
           sauce = s;
           step = k + 1;
@@ -404,7 +496,13 @@ export class IrisBrain {
         }
       }
     }
-    const target = this.choose(sauce, this.inRange(ctx, sauce), ctx, role, onGaspard);
+    let pool = this.inRange(ctx, sauce, this.reach(sauce));
+    // L'Averse vise la ligne arrière, sauf si une réaction attend ailleurs.
+    if (sauce === 'salee' && this.forms.salee === 2 && !role && !pool.some((t) => this.engine.wouldReact(t.id, sauce))) {
+      const arriere = pool.filter((t) => t.role === 'tireur' || t.role === 'soutien');
+      if (arriere.length) pool = arriere;
+    }
+    const target = this.choose(sauce, pool, ctx, role, onGaspard);
     if (!target) return [];
 
     if (rule) this.ruleCd[rule.i] = RULE_COOLDOWN;
@@ -412,7 +510,9 @@ export class IrisBrain {
     this.focus = target.id;
     this.hand = this.hand === 'g' ? 'd' : 'g';
     const tuned = tunedSauce(sauce, this.levelOf(sauce));
-    let dur = (tuned.cadence / this.stats.rate) * this.haste * (1 + IRIS.linkSlow * this.links);
+    const second = this.forms[sauce] === 2 ? FORMES[sauce] : null;
+    const cadence = second ? second.cadence * (this.levelOf(sauce) >= 10 ? 0.92 : 1) : tuned.cadence;
+    let dur = (cadence / (this.stats.rate * this.tk.buffRate)) * this.haste * (1 + IRIS.linkSlow * this.links);
     if (this.quick) {
       dur *= IT.quickShot;
       this.quick = false;
@@ -431,17 +531,120 @@ export class IrisBrain {
       if (this.links > 0) this.links--;
       if (ctx.gaspardLinks > 0) this.host.cutLinks(1);
     }
-    return [{ sauce, targetId: target.id, hand: this.hand, dur, crit, miss, rule: !!rule }];
+    const shot: IrisShot = { sauce, targetId: target.id, hand: this.hand, dur, crit, miss, rule: !!rule };
+    if (second) {
+      shot.forme = 2;
+      shot.cibles = this.cibles(second, target, ctx);
+      shot.coups = second.cibles === 1 ? second.dmg.length : second.dmg.length > 1 ? Math.min(second.dmg.length, shot.cibles.length) : 1;
+    }
+    return [shot];
   }
 
-  /** Le jet arrive. */
-  impact(s: IrisShot): void {
+  /** Qui la seconde forme atteint, la cible principale en premier. */
+  private cibles(f: FormeDef, main: ReactionTarget, ctx: IrisContext): number[] {
+    const arriere = (t: ReactionTarget) => (t.role === 'tireur' || t.role === 'soutien' ? 1 : 0);
+    const near = (t: ReactionTarget) => Math.hypot(t.x - main.x, t.z - main.z);
+    let autres = this.inRange(ctx, f.sauce, f.range).filter((t) => t.id !== main.id);
+    // La praline ne vise qu'elle : ses voisins sont ceux de l'instant où elle éclate.
+    if (f.sauce === 'sucree') autres = [];
+    else if (f.sauce === 'grasse') autres = autres.filter((t) => near(t) < RF.flaqueR + t.radius * 0.5);
+    else if (f.sauce === 'cocoGivree') autres = autres.filter((t) => Math.abs(t.z - main.z) < RF.ligneZ);
+    autres.sort(
+      f.sauce === 'salee' ? (a, b) => arriere(b) - arriere(a) || b.x - a.x
+        : f.sauce === 'mousse' || f.sauce === 'cocoGivree' ? (a, b) => a.x - b.x
+          : (a, b) => near(a) - near(b),
+    );
+    return [main.id, ...autres.slice(0, f.cibles - 1).map((t) => t.id)];
+  }
+
+  /** Impact `k` d'une seconde forme. La sauce, la carapace, la maîtrise et les talents « à
+   * chaque tir » ne comptent qu'au premier. Seule la cible principale réagit. */
+  private impactForme(s: IrisShot, k: number): void {
+    const f = FORMES[s.sauce];
+    const tuned = tunedSauce(s.sauce, this.levelOf(s.sauce));
+    const st = this.stats;
+    const main = s.cibles![0];
+    const find = (id: number | undefined) => this.host.targets().find((x) => x.id === id && x.hp > 0 && !x.hidden);
+    // La maîtrise de la sauce vaut pour ses deux formes.
+    const mastery = tuned.dmg / SAUCES[s.sauce].dmg;
+    const dose = (t: ReactionTarget, i: number): Dose => ({
+      atk: st.atk * varietyMul(this.chain.length),
+      dmg: f.dmg[Math.min(i, f.dmg.length - 1)] * mastery * (st.precis > 0 && sensitivity(s.sauce, t.ing) > 1 ? 1 + st.precis : 1),
+      duration: tuned.duration * (1 + st.duree), potency: tuned.potency,
+      critMul: s.crit ? st.critMul : 1,
+    });
+    if (k === 0) {
+      this.onHit(s.sauce);
+      const t = find(main);
+      if (st.carapace > 0 && t?.shell && this.rng() < st.carapace) this.host.breakShell(t.id, 1);
+      this.last = { sauce: s.sauce, targetId: s.targetId, forme: 2 };
+      this.tk.fire('shot');
+    }
+
+    if (s.sauce === 'piquante') {
+      // Le filet passe au voisin si la cible tombe ; la sauce, elle, n'est posée qu'une fois.
+      const first = find(main);
+      const t = first ?? this.host.targets().filter((x) => x.hp > 0 && !x.hidden).sort((a, b) => a.x - b.x)[0];
+      if (!t) return;
+      if (!first) s.devie = true;
+      this.engine.direct(t.id, s.sauce, dose(t, k), t.id === main);
+      if (k === 0) this.engine.apply(t.id, s.sauce, dose(t, 0));
+      else if (k === f.dmg.length - 1 && !s.devie) {
+        this.engine.boostBurn(main, RF.fontaineBrulure);
+        this.engine.tenderize(main);
+      }
+      return;
+    }
+    if (f.dmg.length > 1) {
+      // Ricochet, nuage, confetti, boule : un ennemi par impact.
+      const t = find(s.cibles![k]);
+      if (!t) return;
+      this.engine.direct(t.id, s.sauce, dose(t, k), k === 0);
+      if (k === 0) this.engine.apply(t.id, s.sauce, dose(t, k));
+      // La Rondelle n'a de sauce que pour ses deux premiers rebonds.
+      else if (s.sauce !== 'acide' || k === 1) this.engine.coat(t.id, s.sauce, dose(t, k));
+      // L'effet propre de la forme, sur chaque ennemi touché.
+      if (s.sauce === 'acide') this.engine.soften(t.id);
+      else if (s.sauce === 'cocoGivree') this.engine.chill(t.id);
+      else if (s.sauce === 'chien') this.engine.fullBite(t.id);
+      return;
+    }
+    const t = find(main);
+    if (s.sauce === 'sucree') {
+      if (t) this.engine.bomb(t.id, s.sauce, dose(t, 0), f.voisins! * mastery, RF.pralineS, RF.pralineR, f.cibles - 1);
+      return;
+    }
+    // Flaque, averse, rideau : tous en même temps.
+    const served: number[] = [];
+    for (const [i, id] of s.cibles!.entries()) {
+      const x = find(id);
+      if (!x) continue;
+      served.push(id);
+      this.engine.direct(id, s.sauce, dose(x, 0), i === 0);
+      if (i === 0) this.engine.apply(id, s.sauce, dose(x, 0));
+      else this.engine.coat(id, s.sauce, dose(x, 0));
+    }
+    if (t && s.sauce === 'grasse') this.engine.layZone('flaque', t.x, t.z, RF.flaqueR, RF.flaqueS, dose(t, 0), served);
+    if (t && s.sauce === 'boucanee') this.engine.layZone('rideau', t.x, t.z, RF.rideauR, RF.rideauS, dose(t, 0), served);
+  }
+
+  /** Le jet arrive (`k` : rang de l'impact d'une seconde forme). */
+  impact(s: IrisShot, k = 0): void {
     if (s.miss) return;
+    if (s.forme === 2) return this.impactForme(s, k);
     const tuned = tunedSauce(s.sauce, this.levelOf(s.sauce));
     this.onHit(s.sauce);
+    const st = this.stats;
+    const t = this.host.targets().find((x) => x.id === s.targetId);
+    // « Casse-carapace » : le jet entame parfois un cran (l'acide le fait déjà de lui-même).
+    if (st.carapace > 0 && t?.shell && this.rng() < st.carapace) this.host.breakShell(t.id, 1);
+    this.last = { sauce: s.sauce, targetId: s.targetId };
+    this.tk.fire('shot');
     this.engine.shoot(s.targetId, s.sauce, {
       // Variété : même bonus que la chaîne de Gaspard (+5 % par sauce au-delà de la 3e).
-      atk: this.stats.atk * varietyMul(this.chain.length), dmg: tuned.dmg, duration: tuned.duration, potency: tuned.potency,
+      atk: this.stats.atk * varietyMul(this.chain.length),
+      dmg: tuned.dmg * (st.precis > 0 && t && sensitivity(s.sauce, t.ing) > 1 ? 1 + st.precis : 1),
+      duration: tuned.duration * (1 + st.duree), potency: tuned.potency,
       critMul: s.crit ? this.stats.critMul : 1,
     });
   }
@@ -533,7 +736,10 @@ export class IrisAbilities {
     if (id === 'doubleDose') iris.haste = IRIS_TUNING.doubleRate;
     else if (id === 'nappage') {
       if (!list.length || !next) return false;
-      for (const t of list) iris.engine.apply(t.id, next, { atk: iris.stats.atk, potency: tunedSauce(next, iris.levelOf(next)).potency });
+      for (const t of list) {
+        const dose = tunedSauce(next, iris.levelOf(next));
+        iris.engine.apply(t.id, next, { atk: iris.stats.atk, duration: dose.duration * (1 + iris.stats.duree), potency: dose.potency });
+      }
     } else if (id === 'chaine') {
       if (!list.length) return false;
       const detonate = () => void iris.engine.detonate(iris.stats.atk);
@@ -552,6 +758,7 @@ export class IrisAbilities {
     }
     this.cd[id] = a.cooldown;
     this.left[id] = a.duration;
+    iris.tk.fire('ability');
     return true;
   }
 
@@ -598,30 +805,40 @@ export interface SauceRecommendation {
   full: number;
   /** Gain estimé sur l'apport d'Iris avec la chaîne actuelle (0,25 = +25 %). */
   gain: number;
+  /** Formes conseillées : les sauces de la chaîne à tirer en seconde forme (les autres en première). */
+  forms: Formes;
+  /** Vrai si au moins une sauce de la chaîne devrait changer de forme. */
+  formsChanged: boolean;
 }
 
-/** Table précalculée (millièmes d'apport au duo), ajustée sur le banc d'équilibrage de toutes les boucles. */
-const ALONE = [107, 121, 70, 71, 45, 52];
+/** Table précalculée (millièmes d'apport au duo), ajustée sur le banc d'équilibrage des boucles à neuf sauces. */
+const ALONE = [123, 134, 87, 80, 71, 66, 106, 17, 30];
 /** Valeur d'une paire : la seconde tirée juste après la première, puis à deux tirs d'écart. */
 const NEXT: number[][] = [
-  [0, -17, 39, 49, 20, 17], // piquante
-  [-7, 0, 49, 19, 31, 29], // acide
-  [53, -1, 0, 0, 13, 5], // grasse
-  [83, -6, -3, 0, 4, -6], // sucree
-  [-4, 29, 3, 10, 0, 7], // salee
-  [-18, 116, -17, -6, -22, 0], // mousse
+  [0, -22, -4, 33, -4, 6, -10, 10, -2], // piquante
+  [-28, 0, 32, 2, -3, 23, -10, 5, -15], // acide
+  [-2, -21, 0, -3, -2, -7, 45, -5, 0], // grasse
+  [83, -19, -13, 0, -5, -9, -6, -17, -10], // sucree
+  [-20, 12, -9, -4, 0, -14, -4, 2, 40], // salee
+  [-26, 110, -20, -16, -16, 0, -14, -6, -9], // mousse
+  [-23, -19, 19, 6, 9, 3, 0, 8, 1], // chien
+  [36, -11, -3, -17, 1, -4, 2, 0, -3], // cocoGivree
+  [-15, -24, 2, 3, 23, 6, 3, 4, 0], // boucanee
 ];
 const SKIP: number[][] = [
-  [0, 5, 31, 37, 17, 16], // piquante
-  [17, 0, 35, 15, 28, 27], // acide
-  [42, 7, 0, 10, 3, 8], // grasse
-  [55, 5, 8, 0, 4, -1], // sucree
-  [-1, 40, 0, 5, 0, 1], // salee
-  [-6, 64, -3, 4, -7, 0], // mousse
+  [0, -10, 3, 17, -7, 2, -3, 4, -1], // piquante
+  [-15, 0, 15, -2, 3, 12, -3, 5, -11], // acide
+  [7, -9, 0, -5, -2, -4, 24, -9, 0], // grasse
+  [57, -21, -3, 0, -5, -7, -5, -6, -8], // sucree
+  [-14, 24, -12, -1, 0, -8, -7, -8, 28], // salee
+  [-19, 74, -10, -10, -14, 0, -7, -4, -9], // mousse
+  [-19, -15, 10, 3, 8, 2, 0, 13, 3], // chien
+  [24, -18, -4, -2, 0, -1, 3, 0, -1], // cocoGivree
+  [-18, -21, 5, 4, 19, 6, 1, 6, 0], // boucanee
 ];
-const LENGTH: Record<number, number> = { 3: 74, 4: 53, 5: 21, 6: -12 };
-/** Les 40 boucles de trois sauces, mesurées une à une (indices des sauces). */
-const TRIOS: Record<string, number> = { '012': 443, '021': 418, '013': 471, '031': 430, '014': 339, '041': 376, '015': 381, '051': 514, '023': 582, '032': 596, '024': 389, '042': 421, '025': 367, '052': 393, '034': 454, '043': 500, '035': 421, '053': 440, '045': 231, '054': 245, '123': 404, '132': 406, '124': 480, '142': 458, '125': 545, '152': 511, '134': 383, '143': 360, '135': 429, '153': 412, '145': 631, '154': 479, '234': 287, '243': 306, '235': 260, '253': 267, '245': 254, '254': 267, '345': 255, '354': 286 };
+const LENGTH: Record<number, number> = { 3: 126, 4: 100, 5: 60, 6: 22, 7: -16, 8: -40, 9: -73 };
+/** Les 168 boucles de trois sauces, mesurées une à une (indices des sauces). */
+const TRIOS: Record<string, number> = { '012': 444, '013': 477, '014': 336, '015': 382, '016': 334, '017': 349, '018': 259, '021': 416, '023': 576, '024': 385, '025': 365, '026': 453, '027': 425, '028': 396, '031': 427, '032': 585, '034': 455, '035': 429, '036': 522, '037': 517, '038': 446, '041': 370, '042': 413, '043': 495, '045': 227, '046': 356, '047': 363, '048': 354, '051': 518, '052': 392, '053': 441, '054': 232, '056': 331, '057': 322, '058': 252, '061': 351, '062': 462, '063': 566, '064': 354, '065': 313, '067': 422, '068': 373, '071': 344, '072': 388, '073': 508, '074': 354, '075': 327, '076': 412, '078': 348, '081': 263, '082': 422, '083': 482, '084': 298, '085': 206, '086': 379, '087': 357, '123': 404, '124': 473, '125': 543, '126': 522, '127': 385, '128': 426, '132': 405, '134': 387, '135': 437, '136': 377, '137': 270, '138': 264, '142': 461, '143': 349, '145': 617, '146': 459, '147': 356, '148': 372, '152': 494, '153': 410, '154': 474, '156': 500, '157': 402, '158': 391, '162': 492, '163': 364, '164': 479, '165': 525, '167': 346, '168': 372, '172': 358, '173': 249, '174': 371, '175': 450, '176': 347, '178': 258, '182': 367, '183': 247, '184': 365, '185': 462, '186': 361, '187': 269, '234': 289, '235': 256, '236': 445, '237': 280, '238': 293, '243': 313, '245': 249, '246': 445, '247': 260, '248': 378, '253': 264, '254': 266, '256': 440, '257': 232, '258': 262, '263': 446, '264': 478, '265': 460, '267': 437, '268': 455, '273': 254, '274': 259, '275': 235, '276': 415, '278': 253, '283': 305, '284': 295, '285': 257, '286': 425, '287': 263, '345': 246, '346': 370, '347': 286, '348': 342, '354': 281, '356': 386, '357': 238, '358': 266, '364': 365, '365': 336, '367': 368, '368': 362, '374': 281, '375': 254, '376': 377, '378': 260, '384': 306, '385': 237, '386': 364, '387': 270, '456': 377, '457': 240, '458': 351, '465': 370, '467': 365, '468': 444, '475': 233, '476': 375, '478': 328, '485': 342, '486': 432, '487': 325, '567': 318, '568': 349, '576': 308, '578': 225, '586': 349, '587': 223, '678': 358, '687': 364 };
 
 export interface SauceLoop {
   /** Durée mesurée (s), tirs par sauce, réactions [pleines, à demi]. */
@@ -684,14 +901,22 @@ export function sauceLoop(chain: readonly SauceId[], xp: SauceMasteryXp = {}, ta
 
 /** Ce que les talents ajoutent à un tir ou à une réaction, pour le classement. */
 const TALENT_WEIGHT: Partial<Record<IrisTalentId, Partial<Record<SauceId | ReactionId, number>>>> = {
-  braise: { piquante: 1.5, huilePimentee: 1.3 },
+  braise: { piquante: 1.5, huilePimentee: 1.3, boucanee: 1.08 },
+  ip_espelette: { piquante: 1.03 },
+  ip_artificiere: { huilePimentee: 1.16, caramelisation: 1.16, effervescence: 1.16, emulsion: 1.16 },
+  ip_eruption: { huilePimentee: 1.4, caramelisation: 1.4 },
+  ia_ph: { acide: 1.03 },
+  ia_concentre: { acide: 1.2 },
+  ia_dosage: { effervescence: 1.05, emulsion: 1.05 },
+  ia_nobel: { effervescence: 1.3, emulsion: 1.3 },
   caramelCroquant: { caramelisation: 1.25 },
   grandFlambage: { huilePimentee: 1.4, caramelisation: 1.4 },
   decapant: { acide: 1.5 },
   bulles: { effervescence: 1.3 },
   geyser: { effervescence: 1.45 },
   marinadeExpress: { marinade: 1.5 },
-  onctueuse: { emulsion: 1.8 },
+  onctueuse: { emulsion: 1.8, cocoGivree: 1.08 },
+  goutez: { chien: 1.08 },
   nappe: { grasse: 1.3, emulsion: 1.2 },
 };
 
@@ -725,35 +950,106 @@ function sauceScore(chain: readonly SauceId[], xp: SauceMasteryXp, talents: read
   return v;
 }
 
+/** Les trois réglages de la chaîne recommandée. */
+export type IrisSituation = 'caid' | 'melee' | 'defense';
+export const SITUATIONS: [IrisSituation, string][] = [['caid', 'Caïd'], ['melee', 'Mêlée'], ['defense', 'Défense']];
+
+/**
+ * Les secondes formes conseillées par réglage, avec ce qu'elles apportent en combat à deux
+ * (à peu près : part de dégâts en plus, ou de PV perdus en moins). Les autres sauces
+ * de la chaîne restent en première forme.
+ */
+const FORME_GAIN: Record<IrisSituation, Partial<Record<SauceId, number>>> = {
+  caid: { piquante: 0.04, cocoGivree: 0.035 },
+  melee: { acide: 0.08, sucree: 0.08, chien: 0.08, piquante: 0.05 },
+  defense: { boucanee: 0.09, mousse: 0.07, grasse: 0.07, cocoGivree: 0.06, acide: 0.04, salee: 0.03, chien: 0.03 },
+};
+/** La place que chaque sauce mérite en plus, selon le réglage (le caïd suit la table mesurée). */
+const SITUATION_SAUCE: Record<IrisSituation, Partial<Record<SauceId, number>>> = {
+  caid: {},
+  melee: { acide: 0.06, mousse: 0.06, grasse: 0.04 },
+  defense: { sucree: 0.12, mousse: 0.12, cocoGivree: 0.12, boucanee: 0.15, grasse: 0.08 },
+};
+
+const formFactor = (chain: readonly SauceId[], mode: IrisSituation, two: (s: SauceId) => boolean): number =>
+  1 + chain.reduce((a, s) => a + (two(s) ? FORME_GAIN[mode][s] ?? 0 : 0), 0);
+const situationFactor = (chain: readonly SauceId[], mode: IrisSituation): number =>
+  1 + chain.reduce((a, s) => a + (SITUATION_SAUCE[mode][s] ?? 0), 0);
+
+/** Au-delà, la recherche ne passe plus toutes les boucles en revue. */
+const EXHAUSTIVE = 3000;
+const BEAM = 120;
+
 /**
  * La meilleure chaîne avec les sauces connues : elle remplit tous les emplacements
- * (chaque sauce de plus rapporte), et toutes les boucles de cette longueur sont essayées.
+ * (chaque sauce de plus rapporte) ; jusqu'à six sauces, toutes les boucles sont essayées.
  */
 export function recommendSauces(
   known: readonly SauceId[], slots: number, xp: SauceMasteryXp, current: readonly SauceId[], talents: readonly IrisTalentId[] = [],
+  formes: { cooked: readonly SauceId[]; current: Formes } = { cooked: [], current: {} },
+  mode: IrisSituation = 'caid',
 ): SauceRecommendation {
   const size = Math.max(1, Math.min(slots, known.length, MAX_CHAIN));
   const base = uniqueSauceChain(current, known, slots);
-  const before = sauceScore(base, xp, talents);
+  // La boucle de première forme reste la base ; les formes corrigent.
+  const two = (s: SauceId) => formes.cooked.includes(s) && (FORME_GAIN[mode][s] ?? 0) > 0;
+  const score = (c: readonly SauceId[], t: readonly IrisTalentId[]) => sauceScore(c, xp, t) * situationFactor(c, mode) * formFactor(c, mode, two);
+  const before = sauceScore(base, xp, talents) * situationFactor(base, mode) * formFactor(base, mode, (s) => !!formes.current[s]);
   let chain = base;
-  let best = base.length === size ? before : -Infinity;
-  const walk = (c: SauceId[]): void => {
-    if (c.length === size) {
-      const v = sauceScore(c, xp, talents);
-      if (v > best * 1.005 || best === -Infinity) {
-        best = v;
-        chain = c;
-      }
-      return;
+  let best = base.length === size ? score(base, talents) : -Infinity;
+  const offer = (c: SauceId[]): void => {
+    const v = score(c, talents);
+    if (v > best * 1.005 || best === -Infinity) {
+      best = v;
+      chain = c;
     }
-    // Une boucle qui tourne reste la même : la première sauce est la première des connues.
-    for (const s of known) if (!c.includes(s) && known.indexOf(s) > known.indexOf(c[0])) walk([...c, s]);
   };
-  for (const s of known) walk([s]);
+  // Une boucle qui tourne reste la même : la première sauce est la première de ses connues.
+  let count = 1;
+  for (let i = 0; i < size; i++) count *= (known.length - i) / (i + 1);
+  for (let i = 2; i < size; i++) count *= i;
+  if (count <= EXHAUSTIVE) {
+    const walk = (c: SauceId[]): void => {
+      if (c.length === size) return offer(c);
+      for (const s of known) if (!c.includes(s) && known.indexOf(s) > known.indexOf(c[0])) walk([...c, s]);
+    };
+    for (const s of known) walk([s]);
+  } else {
+    // Sept à neuf sauces : des dizaines de milliers de boucles. On n'en construit que les
+    // plus prometteuses (table seule), puis on retouche la meilleure.
+    const weigh = (c: SauceId[]) => score(c, []);
+    let beam = known.map((s) => [s]);
+    for (let len = 2; len <= size; len++) {
+      beam = beam
+        .flatMap((c) => known.filter((s) => !c.includes(s)).map((s) => [...c, s]))
+        .map((c) => ({ c, v: weigh(c) }))
+        .sort((a, b) => b.v - a.v)
+        .slice(0, BEAM)
+        .map((x) => x.c);
+    }
+    for (const c of beam.slice(0, talents.length ? 40 : BEAM)) offer(c);
+    // Retouches : échanger deux places, ou faire entrer une sauce restée sur l'étagère.
+    for (let pass = 0; pass < 4 && chain.length === size; pass++) {
+      const from = chain;
+      for (let i = 0; i < size; i++) {
+        for (let j = i + 1; j < size; j++) {
+          const c = [...from];
+          [c[i], c[j]] = [c[j], c[i]];
+          offer(c);
+        }
+        for (const s of known) if (!from.includes(s)) offer(from.map((x, k) => (k === i ? s : x)));
+      }
+      if (chain === from) break;
+    }
+  }
   const loop = sauceLoop(chain, xp, talents);
   const perLoop = (i: 0 | 1) => Object.values(loop.pairs).reduce((a, p) => a + p![i], 0) / 6;
+  const forms: Formes = {};
+  for (const s of chain) if (two(s)) forms[s] = 2;
   return {
     chain,
+    forms,
+    formsChanged: chain.some((s) => !!forms[s] !== !!formes.current[s]),
     full: Math.round(perLoop(0) * 10) / 10,
     reactions: Math.round((perLoop(0) + perLoop(1)) * 10) / 10,
     gain: before > 0 ? best / before - 1 : 0,

@@ -1,5 +1,6 @@
 // Types communs du bestiaire (voir ENNEMIS.md).
 
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Shape } from '../render/lowpoly';
 
 export type Role = 'sbire' | 'costaud' | 'tireur' | 'rapide' | 'soutien' | 'caid';
@@ -48,6 +49,19 @@ export interface LidDef {
   size: number;
 }
 
+/** Pièce mobile d'un boss (voile, volet, canon…), pendue au corps à `at`. */
+export interface RigPiece {
+  id: string;
+  at: [number, number, number];
+  build: (s: Shape) => void;
+  /** Cachée tant que le caïd n'a pas atteint cette phase (1 = première). */
+  depuis?: number;
+  /** La pièce se tourne par `rotationQuaternion`. */
+  quaternion?: boolean;
+  /** `etape` : phases franchies ; `depuis(n)` : secondes depuis la phase n. */
+  anim: (node: TransformNode, t: number, etape: number, depuis: (n: number) => number) => void;
+}
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -78,6 +92,8 @@ export interface EnemyDef {
   offhand?: (s: Shape) => void;
   /** Projectile lancé par un tireur. */
   projectile?: (s: Shape) => void;
+  /** Pièces mobiles (boss), animées selon la phase. */
+  rig?: RigPiece[];
   /** Carapace à couvercle qui se ferme. */
   lid?: LidDef;
   /** Couleur des gants. */

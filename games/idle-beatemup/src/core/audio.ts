@@ -72,6 +72,35 @@ const IZ_MELODY: [number, number, number][][] = [
   [[2, 69, 2], [6, 74, 1], [8, 76, 2], [12, 73, 3]],
 ];
 
+// --- La Cambuse (région 3) ------------------------------------------------------
+// Thème original : sol majeur, 112 à la noire, petite danse syncopée de fond de cale.
+// Fûts chantants (timbre métallique doux), basse qui rebondit, bois entrechoqués et
+// secoueur ; par-dessus, le ressac et des mouettes au loin.
+const CA_BPM = 112;
+const CA_STEP = 60 / CA_BPM / 4;
+
+const CA_CHORDS: [number, number[]][] = [
+  [43, [59, 62, 67]], // Sol
+  [36, [60, 64, 67]], // Do
+  [38, [60, 62, 66]], // Ré7
+  [43, [59, 62, 67]],
+  [40, [59, 64, 67]], // Mim
+  [33, [60, 64, 69]], // Lam
+  [38, [60, 66, 69]], // Ré7
+  [43, [62, 67, 71]],
+];
+
+const CA_MELODY: [number, number, number][][] = [
+  [[0, 74, 2], [3, 79, 1], [6, 78, 2], [10, 74, 1], [12, 71, 2]],
+  [[2, 76, 1], [4, 79, 2], [7, 76, 1], [10, 72, 2], [14, 76, 1]],
+  [[0, 78, 2], [3, 81, 2], [8, 78, 1], [11, 74, 2], [14, 72, 1]],
+  [[0, 71, 2], [4, 74, 1], [6, 79, 3]],
+  [[0, 76, 1], [3, 79, 1], [6, 83, 2], [10, 79, 2], [13, 76, 1]],
+  [[2, 81, 2], [6, 76, 1], [8, 72, 2], [12, 76, 2]],
+  [[0, 74, 1], [2, 78, 1], [4, 81, 2], [8, 84, 2], [11, 81, 1], [14, 78, 1]],
+  [[0, 79, 3], [6, 74, 1], [8, 79, 2]],
+];
+
 const hz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
 const vary = (amount = 0.08): number => 1 + (Math.random() * 2 - 1) * amount;
 
@@ -645,8 +674,9 @@ export class Audio {
       if (this.nextTime < ctx.currentTime) this.nextTime = ctx.currentTime + 0.05;
       while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
         if (this.region === 1) this.playIzakaya(this.step, this.nextTime);
+        else if (this.region === 2) this.playCambuse(this.step, this.nextTime);
         else this.playStep(this.step, this.nextTime);
-        this.nextTime += this.region === 1 ? IZ_STEP : STEP;
+        this.nextTime += this.region === 1 ? IZ_STEP : this.region === 2 ? CA_STEP : STEP;
         this.step = (this.step + 1) % (BARS * 16);
       }
     } catch {
@@ -700,6 +730,131 @@ export class Audio {
       if (s === 9 || s === 15) this.noise({ filter: 'bandpass', f: 1600, q: 1, dur: 0.07, vol: 0.3 * x });
       if (bar % 2 === 1 && s >= 13) this.tone({ f: 220 - (s - 13) * 45, f2: 70, dur: 0.14, vol: 0.45 * x });
     }
+  }
+
+  private playCambuse(step: number, time: number): void {
+    const bar = Math.floor(step / 16);
+    const s = step % 16;
+    const [root, chord] = CA_CHORDS[bar];
+    const x = this.intensity;
+    this.out = this.run;
+    this.t0 = time + (s % 2 ? CA_STEP * 0.14 : 0);
+
+    // Grosse caisse sur les temps forts, bois entrechoqués en 3 puis 2, secoueur.
+    if (s === 0 || s === 8) this.tone({ f: 125, f2: 46, dur: 0.15, vol: 0.62 });
+    if ((bar % 2 === 0 ? [0, 6, 12] : [4, 8]).includes(s)) this.tone({ type: 'triangle', f: 1480, f2: 1360, dur: 0.035, vol: 0.14 });
+    if (s === 4 || s === 12) this.noise({ filter: 'bandpass', f: 1500, q: 1.4, dur: 0.09, vol: 0.34 });
+    this.noise({ filter: 'highpass', f: 7800, dur: 0.03, attack: 0.01, vol: s % 4 === 2 ? 0.17 : 0.07 });
+
+    // Basse bondissante.
+    for (const [at, semi, len] of [[0, 0, 2], [3, 0, 2], [6, 7, 2], [8, 12, 2], [11, 7, 2], [14, 4, 1]]) {
+      if (at !== s) continue;
+      const third = semi === 4 && chord.some((n) => (n - root) % 12 === 3) ? 3 : semi;
+      this.tone({ type: 'triangle', f: hz(root + third), dur: len * CA_STEP, vol: 0.46, lp: 800 });
+      this.tone({ f: hz(root + third), dur: len * CA_STEP * 1.1, vol: 0.3 });
+    }
+
+    // Accords courts à contretemps.
+    if (s % 4 === 2) for (const n of chord) this.tone({ type: 'triangle', f: hz(n), dur: CA_STEP * 0.9, attack: 0.006, vol: 0.085 });
+
+    // Fûts chantants : fondamentale, octave désaccordée et douzième brève.
+    for (const [at, note, len] of CA_MELODY[bar]) {
+      if (at !== s) continue;
+      const dur = len * CA_STEP + 0.14;
+      this.tone({ f: hz(note), dur, vol: 0.23, vib: [6, 2.5] });
+      this.tone({ f: hz(note) * 2.01, dur: dur * 0.6, vol: 0.09 });
+      this.tone({ type: 'triangle', f: hz(note) * 3.02, dur: dur * 0.25, vol: 0.045 });
+    }
+
+    // Ressac toutes les deux mesures, mouettes de loin en loin.
+    if (s === 0 && bar % 2 === 0) this.noise({ filter: 'lowpass', f: 250, f2: 1100, q: 0.7, dur: CA_STEP * 26, attack: CA_STEP * 14, vol: 0.16 });
+    if (s === 8 && (bar === 2 || bar === 6) && Math.random() < 0.6) {
+      for (let i = 0; i < 2; i++) this.tone({ f: 1800 * vary(0.1), f2: 1150, at: i * 0.22, dur: 0.18, attack: 0.04, vol: 0.05 });
+    }
+
+    // Couche de caïd : tambours serrés et cuivre grave.
+    if (x > 0.05) {
+      if (s === 3 || s === 10 || s === 14) this.tone({ f: 110, f2: 48, dur: 0.12, vol: 0.55 * x });
+      if (s % 2 === 1) this.noise({ filter: 'bandpass', f: 900, q: 2, dur: 0.05, vol: 0.2 * x });
+      if (s % 4 === 0) this.tone({ type: 'sawtooth', f: hz(root + 12), dur: CA_STEP * 2.4, vol: 0.13 * x, lp: 1200, lp2: 350 });
+    }
+  }
+
+  // ---------------------------------------------------------------- La Cambuse
+
+  /** « Gling » : une bourse tombe au sol. */
+  purse(): void {
+    this.play('purse', 0.25, () => {
+      for (const [i, f] of [2093, 2794, 3520].entries()) this.tone({ f: f * vary(0.02), at: i * 0.05, dur: 0.22, vol: 0.12 });
+      this.noise({ filter: 'bandpass', f: 5000, q: 2, dur: 0.06, vol: 0.18 });
+    });
+  }
+
+  /** Gaspard l'empoche. */
+  takePurse(): void {
+    this.play('takePurse', 0.25, () => this.notes([[79, 0, 0.09], [83, 0.06, 0.09], [86, 0.12, 0.2]], 'triangle', 0.2));
+  }
+
+  /** Un matelot la prend. */
+  stolen(): void {
+    this.play('stolen', 0.3, () => this.notes([[67, 0, 0.1], [61, 0.08, 0.22]], 'square', 0.11, 2400));
+  }
+
+  /** Mutinerie : corne et roulement. */
+  mutiny(): void {
+    this.play('mutiny', 1.3, () => {
+      for (const [at, f] of [[0, 147], [0.32, 196]]) {
+        this.tone({ type: 'sawtooth', f, f2: f * 1.01, at, dur: 0.6, attack: 0.05, vol: 0.28, lp: 1500, vib: [6, 2] });
+        this.tone({ type: 'sawtooth', f: f * 1.5, at, dur: 0.55, attack: 0.07, vol: 0.14, lp: 1800 });
+      }
+      for (let i = 0; i < 12; i++) this.noise({ filter: 'bandpass', f: 250, q: 1.2, at: i * 0.05, dur: 0.06, vol: 0.12 + i * 0.02 });
+    }, true);
+  }
+
+  /** La corde qui file. */
+  rope(): void {
+    this.play('rope', 0.5, () => {
+      this.noise({ filter: 'bandpass', f: 500, f2: 2600, q: 3, dur: 0.7, attack: 0.3, vol: 0.34 });
+      this.tone({ type: 'sawtooth', f: 90, f2: 140, dur: 0.5, attack: 0.1, vol: 0.12, lp: 600, vib: [22, 8] });
+    });
+  }
+
+  /** Atterrissage sur les planches. */
+  land(): void {
+    this.play('land', 0.25, () => {
+      this.tone({ f: 130, f2: 50, dur: 0.18, vol: 0.5 });
+      this.noise({ filter: 'lowpass', f: 900, f2: 200, dur: 0.16, vol: 0.4 });
+    });
+  }
+
+  /** Mèche qui grésille pendant `dur` secondes. */
+  fuse(dur: number): void {
+    this.play('fuse', 0.8, () => {
+      this.noise({ filter: 'highpass', f: 4500, dur, attack: 0.1, vol: 0.14 });
+      for (let i = 0; i < dur * 9; i++) this.noise({ filter: 'bandpass', f: 3000 * vary(0.3), q: 6, at: Math.random() * dur, dur: 0.018, vol: 0.34 });
+    });
+  }
+
+  /** Coup de canon à noix de coco. */
+  cannon(): void {
+    this.play('cannon', 0.4, () => {
+      this.tone({ f: 110, f2: 34, dur: 0.4, vol: 0.7 });
+      this.noise({ filter: 'lowpass', f: 1800, f2: 150, q: 1.5, dur: 0.35, vol: 0.55 });
+    });
+  }
+
+  /** « Pschit. » */
+  snuff(): void {
+    this.play('snuff', 0.3, () => this.noise({ filter: 'highpass', f: 6500, f2: 2500, dur: 0.3, attack: 0.02, vol: 0.34 }));
+  }
+
+  /** Perroquet. */
+  squawk(): void {
+    this.play('squawk', 0.5, () => {
+      for (const [at, f] of [[0, 900], [0.14, 1250]]) {
+        this.tone({ type: 'sawtooth', f: f * vary(0.06), f2: f * 0.7, at, dur: 0.13, attack: 0.012, vol: 0.14, lp: 3200, q: 6, vib: [38, 120] });
+      }
+    });
   }
 
   private playIzakaya(step: number, time: number): void {

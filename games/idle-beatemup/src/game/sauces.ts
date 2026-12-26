@@ -1,4 +1,4 @@
-// Les six sauces d'Iris « Ravigote » et les types communs de la V3 (SauceId, ReactionId),
+// Les neuf sauces d'Iris « Ravigote » et les types communs de la V3 (SauceId, ReactionId),
 // importés par le modèle, les effets et les sons. Données et fonctions pures : aucun rendu.
 //
 // Comment brancher
@@ -14,8 +14,12 @@
 import { ING_TYPES, type IngType } from './ingredients';
 import { MAX_LEVEL, DMG_PER_LEVEL, masteryOf, xpToNext } from './mastery';
 
-export type SauceId = 'piquante' | 'acide' | 'grasse' | 'sucree' | 'salee' | 'mousse';
-export type ReactionId = 'huilePimentee' | 'caramelisation' | 'effervescence' | 'emulsion' | 'marinade';
+/** Les six formes de jet (et sons de tir) : render/sauce-fx.ts, core/sauce-sfx.ts. */
+export type SauceGeste = 'piquante' | 'acide' | 'grasse' | 'sucree' | 'salee' | 'mousse';
+export type SauceId = SauceGeste | 'chien' | 'cocoGivree' | 'boucanee';
+export type ReactionId =
+  | 'huilePimentee' | 'caramelisation' | 'effervescence' | 'emulsion' | 'marinade'
+  | 'chocThermique' | 'boucanage' | 'bonneMorsure';
 
 export interface SauceDef {
   id: SauceId;
@@ -41,6 +45,11 @@ export interface SauceDef {
   principle: string;
   /** Ingrédients par type (vide : sauce connue dès l'arrivée). */
   recipe: Partial<Record<IngType, number>>;
+  /**
+   * Forme du jet et son du tir : la sauce a les siens (son identifiant) ou emprunte la plus
+   * proche des six. Le geste d'Iris, lui, est propre à chacune (render/iris-tirs.ts).
+   */
+  geste?: SauceGeste;
 }
 
 /** Réglages des effets posés (lus par reactions.ts) : un seul endroit à retoucher. */
@@ -68,7 +77,20 @@ export const S = {
   puffAttackBoss: 0.8,
   puffFloatS: 2,
   puffImmune: 3,
+  /** Chien : « Mordant », les prochains coups de Gaspard font plus mal. */
+  biteHits: 3,
+  biteMul: 1.2,
+  biteS: 8,
+  /** Coco givrée : part de la cadence d'attaque qui reste (et mèches éteintes). */
+  chillAttack: 0.6,
+  chillAttackBoss: 0.8,
+  /** Boucanée : part des coups de l'ennemi enfumé qui tombent à côté. */
+  smokeMiss: 0.25,
+  smokeMissBoss: 0.15,
 };
+
+/** La forme de jet de cette sauce. */
+export const gesteDe = (id: SauceId): SauceGeste => SAUCES[id].geste ?? (id as SauceGeste);
 
 export const SAUCES: Record<SauceId, SauceDef> = {
   piquante: {
@@ -119,6 +141,37 @@ export const SAUCES: Record<SauceId, SauceDef> = {
     principle: 'Le bicarbonate est une base : au contact d’un acide, il libère du dioxyde de carbone, un gaz qui fait des bulles.',
     recipe: { lipide: 18, glucide: 30, fruit: 12, epice: 4 },
   },
+  // --- La Cambuse (région 3). Gestes voulus, à dessiner avec ceux d'Iris : ------
+  // chien      : à genoux, elle secoue le bocal à deux mains puis le lance d'un coup
+  //              de poignet bas, comme on jette une poignée d'herbes (repli : salée).
+  // cocoGivree : elle tourne la manivelle d'une sorbetière à la hanche, puis tire bras
+  //              tendu en détournant la tête du froid (repli : mousse).
+  // boucanee   : elle souffle dans l'embout comme sur des braises, puis balaie de
+  //              gauche à droite en reculant, l'autre main chassant la fumée (repli : sucrée).
+  chien: {
+    id: 'chien', name: 'Chien', color: '#4f9a2e', dmg: 0.62, cadence: 0.65, range: 6.5, duration: 6, geste: 'salee',
+    effectName: 'Mordant', effect: 'Les 3 prochains coups de Gaspard sur la cible font 20 % de plus.',
+    sens: { proteine: 1.3, glucide: 0.9 },
+    quip: 'Sauce chien. Aucun chien. Je précise à chaque fois.',
+    principle: 'Versées sur les herbes hachées, l’huile et l’eau chaudes libèrent leurs arômes sans les cuire.',
+    recipe: { legume: 34, proteine: 20, lipide: 10, epice: 3 },
+  },
+  cocoGivree: {
+    id: 'cocoGivree', name: 'Coco givrée', color: '#eef6f4', dmg: 0.74, cadence: 0.75, range: 6, duration: 4, geste: 'mousse',
+    effectName: 'Givré', effect: 'Attaque 40 % moins vite ; mèche et feu éteints sur lui.',
+    sens: { fruit: 1.3, lipide: 0.85 },
+    quip: 'Moins six degrés. Mes doigts aussi.',
+    principle: 'Le sel abaisse la température de fusion de la glace : la sorbetière descend sous zéro et le lait de coco prend.',
+    recipe: { fruit: 30, lipide: 18, glucide: 14, epice: 3 },
+  },
+  boucanee: {
+    id: 'boucanee', name: 'Boucanée', color: '#a8652a', dmg: 0.68, cadence: 0.65, range: 6.5, duration: 5, geste: 'sucree',
+    effectName: 'Enfumé', effect: 'Ne voit plus la bourse ni les soins ; frappe à côté une fois sur quatre.',
+    sens: { lipide: 1.2, legume: 0.9 },
+    quip: 'Fumée de bagasse. Toussez, c’est artisanal.',
+    principle: 'La fumée de bois dépose des composés aromatiques qui parfument et aident à conserver.',
+    recipe: { proteine: 32, lipide: 20, legume: 16, epice: 4 },
+  },
 };
 
 export const SAUCE_IDS = Object.keys(SAUCES) as SauceId[];
@@ -127,13 +180,16 @@ export const SAUCE_IDS = Object.keys(SAUCES) as SauceId[];
 export const STARTING_SAUCES: SauceId[] = ['piquante', 'acide', 'grasse'];
 export const DEFAULT_SAUCE_CHAIN: SauceId[] = ['grasse', 'piquante', 'acide'];
 export const MIN_CHAIN = 3;
-export const MAX_CHAIN = 6;
+export const MAX_CHAIN = 9;
 
-/** Fiche offerte par un caïd de l'izakaya (id de famille) à la première victoire. */
+/** Fiche offerte par un caïd de l'izakaya ou de la Cambuse (id de famille) à la première victoire. */
 export const SAUCE_SHEETS: [family: string, sauce: SauceId, boss: string][] = [
   ['poissons', 'sucree', 'le Capitaine Daurade'],
   ['saumure', 'salee', 'le Père Saumure'],
   ['soja', 'mousse', 'le Colonel Caillé'],
+  ['morue', 'chien', 'le Grand Dessalé'],
+  ['fruits', 'cocoGivree', 'le Quartier-Maître Coco'],
+  ['boucaniere', 'boucanee', 'Boucan le Fumé'],
 ];
 
 export const sensitivity = (sauce: SauceId, ing: IngType): number => SAUCES[sauce].sens[ing] ?? 1;
@@ -174,6 +230,21 @@ export const REACTIONS: Record<ReactionId, ReactionDef> = {
     id: 'marinade', name: 'Marinade', first: 'salee', second: 'acide', color: '#c9854a',
     effect: 'Chair attendrie : dégâts subis et critiques de Gaspard en hausse.',
     principle: 'Dans une marinade, le sel aide la chair à retenir son eau et l’acide détend les protéines de surface : elle devient tendre.',
+  },
+  chocThermique: {
+    id: 'chocThermique', name: 'Choc thermique', first: 'cocoGivree', second: 'piquante', color: '#8fe0ff',
+    effect: 'Craquement : deux fois l’attaque d’Iris sur la cible et deux voisins.',
+    principle: 'Un brusque changement de température dilate un côté avant l’autre : la matière craque.',
+  },
+  boucanage: {
+    id: 'boucanage', name: 'Boucanage', first: 'salee', second: 'boucanee', color: '#d09048',
+    effect: 'Plus aucun soin reçu et 10 % de dégâts subis en plus.',
+    principle: 'Saler puis fumer retire l’eau et dépose des composés qui freinent les microbes : la vieille conservation des marins.',
+  },
+  bonneMorsure: {
+    id: 'bonneMorsure', name: 'Bonne morsure', first: 'grasse', second: 'chien', color: '#7ac038',
+    effect: 'Le Mordant saute sur trois voisins.',
+    principle: 'Beaucoup d’arômes se dissolvent mieux dans le gras que dans l’eau : l’huile les porte partout.',
   },
 };
 

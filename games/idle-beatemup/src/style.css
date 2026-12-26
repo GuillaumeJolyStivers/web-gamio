@@ -231,6 +231,8 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.7);
 }
 .ebar i { display: block; height: 100%; background: #ff5a3c; }
+.epips { position: absolute; left: 0; top: 0; pointer-events: none; }
+.epips i { display: block; transform: translate(-50%, -50%); font-style: normal; font-size: 11px; letter-spacing: 3px; white-space: nowrap; color: #8fc0ff; text-shadow: 0 0 2px #0a0604, 0 1px 1px #0a0604; }
 .ebar.shielded { border-color: #7fd6ff; box-shadow: 0 0 0 1px #7fd6ff; }
 
 .ticket, .purse {
@@ -319,21 +321,6 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .btn { width: 100%; }
 }
 
-@media (max-width: 600px) {
-  /* Entre « ← Jeux » et les boutons du coin : jamais sur la mêlée ni le tiroir. */
-  .bossbar {
-    top: max(8px, env(safe-area-inset-top));
-    left: 92px;
-    right: 112px;
-    width: auto;
-    transform: none;
-    font-size: 10px;
-    line-height: 1.2;
-    letter-spacing: 0.02em;
-  }
-  .combo { top: 33% !important; }
-}
-
 /* --- Bourse et améliorations --- */
 .right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .purse.bump { animation: bump 0.25s ease-out; }
@@ -348,6 +335,16 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   background: radial-gradient(circle at 35% 35%, #ffe68a, #e2a92c 60%, #9a6a10);
   box-shadow: inset 0 0 0 1px #7a5208;
 }
+.fx > .rafle-fly {
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+  z-index: 40;
+}
+
 .fx > .coin-fly {
   width: 14px;
   height: 14px;
@@ -429,24 +426,6 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 
 @media (max-width: 600px), (max-height: 520px) {
   .up-desc, .up-key { display: none; }
-}
-
-/* Mobile portrait : tiroir en bas de l'écran. */
-@media (max-width: 600px) {
-  .shop {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    max-height: 48vh;
-    border-radius: 10px 10px 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .shop:not(.open) [data-panel] { display: none !important; }
-  .shop-toggle { display: block; }
-  .shop-toggle::after { content: '▴'; }
-  .shop.open .shop-toggle::after { content: '▾'; }
 }
 
 /* --- Onglets du panneau --- */
@@ -603,10 +582,6 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .move-card .mdesc { display: none; }
 }
 
-@media (max-width: 600px) {
-  .shop-toggle { display: block; }
-  .toast { top: 26%; }
-}
 
 /* --- Équipement --- */
 .tab { font-size: 12px; letter-spacing: 0; }
@@ -737,18 +712,8 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   .ndesc { display: none; }
 }
 
-/* --- Téléphone en paysage : panneau repliable --- */
+/* --- Écran bas (téléphone en paysage) : le titre tient dans la hauteur --- */
 @media (max-height: 520px) and (min-width: 601px) {
-  .shop { width: 336px; max-height: calc(100vh - 136px); }
-  .shop:not(.open) [data-panel] { display: none !important; }
-  .shop-toggle { display: block; }
-  .shop-toggle::after { content: '▾'; }
-  .shop.open .shop-toggle::after { content: '▴'; }
-  .shop-head { padding: 4px 6px; }
-  .tabs { gap: 2px; }
-  .tab { font-size: 11px; letter-spacing: 0; }
-  .bossbar { width: min(420px, 44vw); }
-  .combo { top: 30% !important; }
   .card h1 { font-size: 52px; }
   .title .card { gap: 6px; }
   .title { padding: 56px 16px 10px; }
@@ -864,24 +829,6 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 .ability:active:not([aria-disabled='true']) { transform: scale(0.93); }
 @media (pointer: coarse) {
   .ability kbd { display: none; }
-}
-/* Portrait : au-dessus de la barre de PV, qui suit elle-même le tiroir. */
-@media (max-width: 600px) {
-  .abilities { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 96px); }
-  /* Tiroir ouvert : une seule rangée compacte (PV à gauche, capacités à droite), pour
-     ne pas cacher la mêlée. */
-  .hud:has(.shop.open) .abilities { left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; bottom: calc(48vh + 6px); gap: 4px; }
-  .hud:has(.shop.open) .ability { width: 46px; height: 46px; }
-  .hud:has(.shop.open) .ability svg { width: 19px; height: 19px; }
-  .hud:has(.shop.open) .ab-name { font-size: 8px; }
-  .hud:has(.shop.open) .ab-auto { width: 44px; height: 44px; margin-bottom: 1px; }
-}
-/* Téléphone en paysage : à gauche, au-dessus de la barre de PV (le panneau est à droite). */
-@media (max-height: 520px) and (min-width: 601px) {
-  .abilities { left: max(12px, env(safe-area-inset-left)); transform: none; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 40px); gap: 6px; }
-  .ability { width: 52px; height: 52px; }
-  .ability svg { width: 22px; height: 22px; }
-  .ab-auto { width: 44px; height: 44px; margin-bottom: 4px; }
 }
 /* Fenêtre étroite sur grand écran : le panneau de droite mord sur le centre. */
 @media (min-width: 601px) and (max-width: 1000px) and (min-height: 521px) {
@@ -1050,9 +997,6 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 }
 @media (max-width: 600px) {
   .btn { width: 100%; }
-  .guide { left: 10px; right: 10px; width: auto; top: 236px; }
-  /* Boutique fermée : sous la mêlée, au-dessus des capacités. */
-  .hud:not(:has(.shop.open)) .guide { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 170px); }
   .overlay#pause { padding: 58px 10px 10px; }
   .p-main .quip { display: none; }
 }
@@ -1069,17 +1013,8 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
   #pause .card.pause-card { max-width: 700px; gap: 16px; padding: 56px 16px 10px; height: 100%; }
   .p-main h2 { font-size: 24px; }
   .p-main .quip { display: none; }
-  /* En bas à droite : « Avancer », la vitesse et les capacités restent dégagés. */
-  .guide { top: auto; left: auto; right: 12px; bottom: 10px; width: 300px; padding: 7px 10px 9px; }
-  /* Boutique ouverte : entre les capacités et la boutique si l'écran est assez large ;
-     sinon la fiche reste à droite, sur le bas de la boutique. Jamais sur les capacités. */
-  .guide p { font-size: 12px; margin-bottom: 4px; }
 }
 
-@media (max-height: 520px) and (min-width: 800px) {
-  .hud:has(.shop.open) .guide { left: 300px; right: 356px; width: auto; }
-  .hud:has(.shop.open) .guide .g-line { display: none; }
-}
 .variety { margin: 8px 0 0; font-size: 12px; }
 .variety b { color: #7dff8a; }
 .variety small { opacity: 0.7; }
@@ -1137,3 +1072,10 @@ h2 { margin: 0; font-size: 34px; text-transform: uppercase; }
 .ibulk { margin: 8px 0; padding: 8px 10px; border: 2px solid var(--tomato); border-radius: 4px; background: rgba(0, 0, 0, 0.35); font-size: 13px; }
 .ibulk p { margin: 0 0 8px; }
 .ibtn:disabled { opacity: 0.45; cursor: default; }
+
+/* La Cambuse : le pavillon de Grogne, sous le numéro de vague. */
+.grogne { display: flex; align-items: center; gap: 3px; margin-top: 4px; }
+.grogne[hidden] { display: none; }
+.grogne em { font: 800 10px/1 inherit; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 3px; }
+.grogne i { width: 13px; height: 10px; border: 1.5px solid #3a2a1c; background: #e6d8b8; clip-path: polygon(0 0, 100% 0, 80% 50%, 100% 100%, 0 100%); }
+.grogne i.on { background: var(--tomato, #d8432f); }

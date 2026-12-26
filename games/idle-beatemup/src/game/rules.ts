@@ -5,7 +5,7 @@
 import type { AttackMove } from './moves';
 import type { Role } from '../content/types';
 
-export type CondId = 'caid' | 'foule' | 'soutien' | 'tireur' | 'pvBas' | 'etourdi' | 'maree' | 'toujours';
+export type CondId = 'caid' | 'foule' | 'soutien' | 'tireur' | 'pvBas' | 'etourdi' | 'maree' | 'bourse' | 'toujours';
 
 export type RuleAction = { kind: 'move'; move: AttackMove } | { kind: 'target'; role: Role };
 
@@ -22,6 +22,7 @@ export const CONDITIONS: { id: CondId; label: string }[] = [
   { id: 'pvBas', label: 'mes PV sont sous 40 %' },
   { id: 'etourdi', label: 'un ennemi est étourdi' },
   { id: 'maree', label: 'la marée arrive' },
+  { id: 'bourse', label: 'une bourse est au sol' },
   { id: 'toujours', label: 'toujours' },
 ];
 
@@ -45,6 +46,8 @@ export interface RuleContext {
   hasStunned: boolean;
   /** Une marée est annoncée ou en route (région 2). */
   tide: boolean;
+  /** Une bourse est au sol (la Cambuse). */
+  butin?: boolean;
 }
 
 export function check(c: CondId, x: RuleContext): boolean {
@@ -63,6 +66,8 @@ export function check(c: CondId, x: RuleContext): boolean {
       return x.hasStunned;
     case 'maree':
       return x.tide;
+    case 'bourse':
+      return !!x.butin;
     default:
       return true;
   }

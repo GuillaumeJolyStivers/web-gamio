@@ -47,6 +47,9 @@ export const IRIS_LINES: Record<IrisTone, IrisToneLines> = {
       effervescence: ['BOUM ! Du gaz carbonique partout !', 'Mousse générale !'],
       emulsion: ['Ça prend comme une mayonnaise !', 'Liés pour toujours ! Enfin, six secondes !'],
       marinade: ['Tendre ! Tellement tendre !', 'Il marine en direct !'],
+      chocThermique: ['Du froid, du feu, et CRAC !', 'Contraste thermique ! Magnifique !'],
+      boucanage: ['Fumé à cœur ! Plus rien ne rentre !', 'Une conserve ! Vivante !'],
+      bonneMorsure: ['Ça mord ! Ça mord partout !', 'La chienne de sauce ! Enfin, la sauce chien !'],
     },
   },
   precise: {
@@ -62,6 +65,9 @@ export const IRIS_LINES: Record<IrisTone, IrisToneLines> = {
       effervescence: ['Acide plus base : dégagement gazeux.', 'Volume multiplié. Comme prévu.'],
       emulsion: ['Gouttelettes dispersées.', 'Émulsion stable. Pour l’instant.'],
       marinade: ['Protéines détendues.', 'Attendrissement en cours.'],
+      chocThermique: ['Écart de température : cent soixante degrés.', 'Fracture conforme.'],
+      boucanage: ['Surface saturée. Soins : zéro.', 'Fumage accéléré, noté.'],
+      bonneMorsure: ['Diffusion des arômes : trois sujets.', 'Vecteur gras confirmé.'],
     },
   },
   espiegle: {
@@ -77,6 +83,9 @@ export const IRIS_LINES: Record<IrisTone, IrisToneLines> = {
       effervescence: ['Volcan de kermesse, grand modèle !', 'À vos souhaits !'],
       emulsion: ['Tout le monde dans la vinaigrette !', 'Partage équitable, c’est la maison qui régale.'],
       marinade: ['Une nuit au frais, en express.', 'Il va être fondant. Il sera ravi.'],
+      chocThermique: ['Glaçon flambé, servi !', 'Oups, ça a craqué.'],
+      boucanage: ['Il va sentir le feu de bois jusqu’à Noël.', 'Ferme la porte, ça garde le goût.'],
+      bonneMorsure: ['Il mord, et il n’est même pas méchant.', 'Partage, partage !'],
     },
   },
 };
@@ -156,6 +165,18 @@ export const REACTION_TALKS: Record<ReactionId, Talk[]> = {
   marinade: [
     [I('Il est attendri. Profite.'), G('Moi aussi, à ce rythme.')],
     [G('Tu le fais mariner debout ?'), I('Méthode accélérée. Déposée nulle part.')],
+  ],
+  chocThermique: [
+    [I('Choc thermique ! Tu as entendu ce craquement ?'), G('J’ai cru que c’était mon dos.')],
+    [G('Glacé puis flambé.'), I('Une omelette norvégienne. En plus agressive.')],
+  ],
+  boucanage: [
+    [I('Salé, puis fumé : plus aucun soin ne pénètre !'), G('Comme les conseils sur moi.')],
+    [G('Il sent la cheminée.'), I('Il se conserve. C’est un service qu’on lui rend.')],
+  ],
+  bonneMorsure: [
+    [I('L’huile emporte les herbes chez les voisins ! Tape, tape !'), G('Je tape. Je tape toujours.')],
+    [G('Pourquoi « chien » ?'), I('Personne n’est d’accord. J’ai lu trois versions.')],
   ],
 };
 

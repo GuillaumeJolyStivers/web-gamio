@@ -82,6 +82,7 @@ export const COUPES: Record<string, Coupe> = {
   blouse: { bas: -0.47, evase: 0.82, manches: 'longues', revers: 0.6, col: 'revers', boutons: 5, lustre: 0.05 },
   veste: { bas: -0.24, evase: 0.9, manches: 'courtes', revers: 1.25, col: 'droit', boutons: 2, lustre: 0.4 },
   redingote: { bas: -0.66, evase: 1.16, manches: 'longues', revers: 1.4, col: 'cape', boutons: 2, lustre: 0.22 },
+  gabiere: { bas: -0.27, evase: 0.94, manches: 'longues', revers: 0.8, col: 'droit', boutons: 3, lustre: 0.55 },
   cire: { bas: -0.56, evase: 1.04, manches: 'longues', revers: 0.75, col: 'capuche', boutons: 3, lustre: 0.62 },
 };
 export const coupe = (look: IrisLook): Coupe => COUPES[look.manteau] ?? COUPES.cache;

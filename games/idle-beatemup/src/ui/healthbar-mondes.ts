@@ -1,5 +1,6 @@
 // Habillages de barre de vie des mondes (un par région, gagné sur son boss). Voir STYLE.md.
 
+import './healthbar-mondes.css';
 import type { BarSkin } from './healthbar';
 
 const svg = (box: string, body: string): string => `<svg viewBox="${box}" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -18,6 +19,25 @@ const OMELETTE = sushi(RICE + '<path d="M3 6q9-3 18 0v6q-9-2-18 0z" fill="#ffd23
 const MAKI = sushi('<circle cx="12" cy="12" r="9.500" fill="#243528" stroke="#1d1410" stroke-width="1.6"/><circle cx="12" cy="12" r="6.800" fill="#fffaf0"/>' +
   '<path d="M9 9h4v4H9z" fill="#d8313c"/><path d="M13 11h3v4h-4v-2h1z" fill="#7fbf4a"/>');
 const ROW = [THON, SAUMON, MAKI, CREVETTE, OMELETTE, THON, MAKI, SAUMON].join('');
+
+// --- La Cambuse : le perroquet du bout de la passerelle et le nœud de cordage. -----
+const INK = 'stroke="#1d1410" stroke-width="1.400" stroke-linejoin="round" stroke-linecap="round"';
+// Il regarde la jauge ; sous 25 %, il se cache les yeux (classes pq-voit et pq-cache).
+const PARROT = svg('0 0 24 30',
+  `<path d="M7 20l-4 9 7-4z" fill="#2a6f8f" ${INK}/>` +
+  `<path d="M6 12q0-9 8-9t8 9q0 12-8 14-8-2-8-14z" fill="#d8432f" ${INK}/>` +
+  `<path d="M11 3q1-3 6-2-2 1-1 3z" fill="#eaa021" ${INK}/>` +
+  `<path d="M9 26l-1 3M15 26l1 3" ${INK}/>` +
+  `<g class="pq-voit"><circle cx="15" cy="10" r="4" fill="#f6efe2" ${INK}/><circle cx="16.200" cy="10" r="1.700" fill="#1d1410"/>` +
+  `<path d="M18 11q6 0 4 7-4-1-5-4z" fill="#f4d9a0" ${INK}/>` +
+  `<path d="M6 14q7 0 7 9-7 0-7-9z" fill="#3f9a3a" ${INK}/></g>` +
+  `<g class="pq-cache"><path d="M18 12q5 1 3 7-3-1-4-4z" fill="#f4d9a0" ${INK}/>` +
+  `<path d="M4 20Q5 8 20 6l-2 3 4 1-3 2 2 3q-9 1-17 5z" fill="#3f9a3a" ${INK}/><path d="M8 16l9-6M9 19l10-5" stroke="#256a24" stroke-width="1.200"/></g>`);
+const KNOT = svg('0 0 18 30',
+  '<path d="M0 15h6" stroke="#1d1410" stroke-width="7"/><path d="M0 15h6" stroke="#c8a870" stroke-width="4.200"/>' +
+  `<circle cx="10" cy="15" r="6.500" fill="#d8b884" ${INK}/>` +
+  '<path d="M5 12q6 1 10 7M6 19q3-6 10-8M9 9q4 5 3 12" stroke="#8a6a40" stroke-width="1.500" fill="none"/>' +
+  `<path d="M11 21l-1 8 3-1 2 1-1-9z" fill="#c8a870" ${INK}/>`);
 
 export const WORLD_SKINS: BarSkin[] = [
   {
@@ -60,5 +80,20 @@ export const WORLD_SKINS: BarSkin[] = [
       '<ellipse cx="12" cy="17" rx="5.500" ry="8.500" fill="#ffb04a"/><ellipse cx="12" cy="17" rx="2.500" ry="6" fill="#ffe9a0"/>' +
       '<path d="M2.500 13q9.500 3 19 0M2.500 21q9.500 3 19 0" stroke="#8f1a0a" stroke-width="1" fill="none"/>' +
       '<path d="M7 5h10v3H7zM7 26h10v3H7z" fill="#2a150c" stroke="#1d1410"/><path d="M12 29v3" stroke="#ffd34d" stroke-width="2"/>'),
+  },
+  {
+    id: 'cambuse',
+    name: 'La planche du bord',
+    description: '« Chaque coup, une planche à l’eau. La passerelle n’était déjà pas aux normes. »',
+    world: 'cambuse',
+    unlock: { type: 'caid', id: 'commodore' },
+    vars: {
+      '--plate': '#4a3426', '--edge': '#d8b884', '--text': '#f6ecd6', '--sub': '#d0bc98',
+      '--rim': '#2a1c12', '--well': '#14586a', '--ok': '#4fae4a', '--mi': '#eea01c', '--bas': '#e0391f',
+      '--clip': 'none',
+    },
+    planks: 10,
+    start: PARROT,
+    end: KNOT,
   },
 ];
