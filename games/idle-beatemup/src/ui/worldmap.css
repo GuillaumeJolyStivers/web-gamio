@@ -361,8 +361,12 @@ button.wm-face { cursor: pointer; }
   .wm-scene .wm-skip { margin-top: 4px; }
 }
 
-/* Ordinateur peu haut (1280 × 720) : le bandeau de la Grande Tournée reste en vue. */
-@media (min-width: 1001px) and (max-height: 780px) {
-  body:not(.tel) .wm-dish { width: min(100%, 150px); }
-  body:not(.tel) .wm-band { position: sticky; bottom: 0; z-index: 4; }
+/* Ordinateur peu haut (1280 × 720) : le titre remonte entre les boutons du coin et les plats
+   rapetissent, pour que « Aller jouer » et la Grande Tournée tiennent ensemble à l'écran. */
+@media (min-width: 1001px) and (max-height: 800px) {
+  body:not(.tel) .wm-scroll { padding-top: 10px; gap: 5px; }
+  body:not(.tel) .wm-dish { width: min(100%, 118px); }
+  body:not(.tel) .wm-region { gap: 4px; padding-top: 5px; padding-bottom: 8px; }
+  body:not(.tel) .wm-band { padding-block: 3px; }
+  body:not(.tel) .wm-band p { font-size: 12px; line-height: 1.25; }
 }
